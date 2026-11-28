@@ -25,6 +25,8 @@ import { HOLE_TIME_LIMIT, maxStrokesOf } from '../config.js';
 import { PERF, perf } from './perfProbe.js';
 import { INTRO_SKIP } from './loadingFlags.js';
 import { introSkipAction } from './introSkip.js';
+import { t } from '../screens/texts/index.js';
+import '../screens/texts/common.js';
 import { beginTouch, blockPageGestures, hasFinePointer, pinchMove, releaseTouches, resetInput, shouldRequestPointerLock, touchGone, touchUp } from './pointerRules.js';
 import { aimPower, approachZoom, clampZoom, dragPower, touchAimPhase, touchReleaseShoots, wheelZoom } from './gestureRules.js';
 import { chunk, collectTextures, keyOf, runSteps, withCap, yieldToMain } from './warmupRules.js';
@@ -1772,7 +1774,11 @@ export class GolfGame {
         d.maxDist = Math.max(d.maxDist || 0, dist);
         const phase = touchAimPhase({ dist, maxDist: d.maxDist });
         if (phase !== d.phase) {
-          if (phase === 'cancel') this.#vibrate(8);
+          if (phase === 'cancel') {
+            this.#vibrate(8);
+            // el CSS de .aim-cancel lo pinta junto a la barra de fuerza
+            this.container?.style.setProperty('--aim-cancel-label', JSON.stringify(t('common.aimCancel')));
+          }
           d.phase = phase;
           this.container?.classList.toggle('aim-cancel', phase === 'cancel');
         }
