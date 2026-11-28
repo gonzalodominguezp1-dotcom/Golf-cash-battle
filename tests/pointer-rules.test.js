@@ -7,7 +7,9 @@ import {
   releaseTouches,
   resetInput,
   shouldRequestPointerLock,
+  pinchMove,
   touchDownAction,
+  touchGone,
   touchUp,
 } from '../src/game/pointerRules.js';
 
@@ -36,12 +38,19 @@ test('puntero fino: protegido sin matchMedia y válido en portátil táctil con 
 
 test('toque nuevo con un drag viejo sin captura: se descarta el viejo', () => {
   assert.equal(touchDownAction({ drag: null, pointerId: 1, dragHasCapture: false }), 'start');
-  // otro dedo con el primero aún capturado: segundo dedo real, se deja (lo usará el pellizco)
-  assert.equal(touchDownAction({ drag: { id: 1 }, pointerId: 2, dragHasCapture: true }), 'ignore');
+  // otro dedo con el primero aún capturado: segundo dedo real, empieza el pellizco (tarea 7)
+  assert.equal(touchDownAction({ drag: { id: 1 }, pointerId: 2, dragHasCapture: true }), 'pinch');
   // el dedo del drag ya no tiene captura: el drag está colgado
   assert.equal(touchDownAction({ drag: { id: 1 }, pointerId: 2, dragHasCapture: false }), 'replace');
   // mismo id que vuelve a bajar: el contacto anterior ya terminó
   assert.equal(touchDownAction({ drag: { id: 1 }, pointerId: 1, dragHasCapture: true }), 'replace');
+});
+
+test('toque nuevo con un pellizco: tercer dedo se ignora, pellizco colgado se descarta', () => {
+  const pinch = { a: 1, b: 2 };
+  assert.equal(touchDownAction({ pinch, pointerId: 3, pinchHasCapture: true }), 'ignore');
+  assert.equal(touchDownAction({ pinch, pointerId: 3, pinchHasCapture: false }), 'replace');
+  assert.equal(touchDownAction({ pinch, pointerId: 2, pinchHasCapture: true }), 'replace');
 });
 
 // Simulación de la secuencia del fallo: dedo abajo → aviso de Chrome (sin pointerup, se pierde la
@@ -51,7 +60,7 @@ function simulate(decide) {
   let drag = null;
   const down = (id) => {
     const action = decide({ drag, pointerId: id, dragHasCapture: drag ? captured.has(drag.id) : false });
-    if (action === 'ignore') return false;
+    if (action !== 'start' && action !== 'replace') return false; // segundo dedo: no arranca drag
     if (drag) captured.delete(drag.id);
     captured.add(id);
     drag = { id };
@@ -87,21 +96,25 @@ function fakeCanvas() {
   };
 }
 
-// Lo mismo que hace GolfGame con un dedo, con las mismas funciones.
+// Lo mismo que hace GolfGame con uno o dos dedos, con las mismas funciones.
 function touchGame() {
   const el = fakeCanvas();
-  const touches = new Set();
-  const g = { drag: null, orbiting: false, orbitYaw: 0, mouseTurns: 0, charging: false, power: 0, paused: false, overview: false, shots: 0, aimCancels: 0 };
+  const touches = new Map();
+  const g = { drag: null, pinch: null, zoom: 1, orbiting: false, orbitYaw: 0, mouseTurns: 0, charging: false, power: 0, paused: false, overview: false, shots: 0, aimCancels: 0 };
   const cancelAim = () => { g.drag = null; g.charging = false; g.power = 0; g.aimCancels++; };
   const reset = () => resetInput(g, touches, el, cancelAim);
   return {
     g, el, touches, reset,
-    down(id, shoot = true) {
-      if (!beginTouch(g, touches, el, id, reset)) return false;
-      g.drag = { id, shoot: g.overview ? false : shoot };
-      return true;
+    down(id, shoot = true, x = 0, y = 0) {
+      const r = beginTouch(g, touches, el, id, { x, y }, { reset, cancelAim, zoom: g.zoom });
+      if (r === 'start') g.drag = { id, shoot: g.overview ? false : shoot };
+      return r;
     },
-    move(id, power) { if (g.drag?.id === id && g.drag.shoot) g.power = power; },
+    move(id, power, x = 0, y = 0) {
+      const z = pinchMove(g, touches, id, { x, y }, g.overview);
+      if (z != null) g.zoom = z;
+      if (g.drag?.id === id && g.drag.shoot) g.power = power;
+    },
     up(id) {
       const d = touchUp(g, touches, id, g.paused || g.overview);
       if (d) { g.shots++; g.power = 0; }
@@ -109,17 +122,19 @@ function touchGame() {
   };
 }
 
-test('#resetInput: suelta capturas, quita drag, dedos y órbita, y cancela la carga', () => {
+test('#resetInput: suelta capturas, quita drag, pellizco, dedos y órbita, y cancela la carga', () => {
   const t = touchGame();
   t.down(1);
   t.move(1, 0.6);
-  t.touches.add(5); // un dedo ignorado
+  t.touches.set(5, { x: 0, y: 0 }); // un dedo sin drag
+  t.g.pinch = { a: 1, b: 5, startDist: 10, startZoom: 1 };
   t.g.orbiting = true;
   t.g.orbitYaw = 0.3;
   t.g.mouseTurns = 2;
   t.g.charging = true;
   t.reset();
   assert.equal(t.g.drag, null);
+  assert.equal(t.g.pinch, null, 'también limpia el pellizco');
   assert.equal(t.touches.size, 0);
   assert.equal(t.el.captured.size, 0);
   assert.equal(t.g.orbiting, false);
@@ -152,35 +167,117 @@ test('dedo colgado tras un aviso: el toque nuevo resetea antes de entrar y no du
   const t = touchGame();
   t.down(7);
   t.el.captured.delete(7); // el aviso se come el pointerup y la captura
-  assert.equal(t.down(8), true);
+  assert.equal(t.down(8), 'start');
   assert.equal(t.g.aimCancels, 1, 'reseteo completo del drag colgado');
-  assert.deepEqual([...t.touches], [8]);
+  assert.deepEqual([...t.touches.keys()], [8]);
   t.up(8);
   assert.equal(t.g.shots, 1, 'el toque nuevo tira');
   assert.equal(t.touches.size, 0);
 });
 
-test('un dedo ignorado sin pointerup no se queda en los dedos', () => {
+test('un dedo que se fue sin pointerup no se queda en los dedos', () => {
   const t = touchGame();
   t.down(1);
-  assert.equal(t.down(2), false, 'segundo dedo con el primero vivo');
-  assert.deepEqual([...t.touches].sort(), [1, 2]);
-  t.up(1); // el 2 se va sin pointerup
-  assert.equal(t.down(3), true);
-  assert.deepEqual([...t.touches], [3]);
+  assert.equal(t.down(2), 'pinch', 'segundo dedo con el primero vivo');
+  assert.deepEqual([...t.touches.keys()].sort(), [1, 2]);
+  t.up(1);
+  t.el.captured.delete(2); // el 2 se va sin pointerup: el navegador le quita la captura
+  assert.equal(t.down(3), 'start');
+  assert.deepEqual([...t.touches.keys()], [3]);
+});
+
+test('sin drag, un dedo vivo sigue contando: los restos sin captura se olvidan antes de vaciar', () => {
+  const t = touchGame();
+  t.down(1, false, 0, 0);
+  t.down(2, false, 100, 0); // pellizco
+  t.up(1); // fin del pellizco: el 2 sigue apoyado
+  assert.equal(t.g.pinch, null);
+  assert.equal(t.g.drag, null);
+  t.touches.set(9, { x: 0, y: 0 }); // resto sin pointerup ni captura
+  assert.equal(t.down(4, false, 0, 0), 'pinch', 'el 2 vivo y el 4 vuelven a pellizcar');
+  assert.ok(!t.touches.has(9), 'el resto se olvida');
+  assert.deepEqual([...t.touches.keys()].sort(), [2, 4]);
+});
+
+test('segundo dedo mientras se carga el tiro: cancela la carga sin tirar y pasa a pellizco', () => {
+  const t = touchGame();
+  t.down(1, true, 100, 100);
+  t.move(1, 0.7, 100, 200);
+  assert.equal(t.g.power, 0.7);
+  assert.equal(t.down(2, false, 300, 200), 'pinch');
+  assert.equal(t.g.aimCancels, 1);
+  assert.equal(t.g.power, 0);
+  assert.equal(t.g.drag, null);
+  assert.equal(t.g.pinch.startDist, 200);
+  t.up(1);
+  t.up(2);
+  assert.equal(t.g.shots, 0, 'soltar los dedos del pellizco no tira');
+});
+
+test('pellizco: el zoom sigue la distancia entre dedos y soltar uno no da salto', () => {
+  const t = touchGame();
+  t.down(1, false, 0, 0);
+  t.down(2, false, 100, 0);
+  t.move(2, 0, 125, 0); // separa: acerca
+  assert.equal(t.g.zoom, 0.8);
+  t.move(1, 0, 25, 0); // los dos se mueven: vuelve a 100 px
+  assert.equal(t.g.zoom, 1);
+  t.move(1, 0, -100, 0); // 225 px: tope de juego
+  assert.equal(t.g.zoom, 0.65);
+  t.up(1);
+  const before = t.g.zoom;
+  t.move(2, 0, 500, 0); // el dedo que queda no hace nada
+  assert.equal(t.g.zoom, before);
+  assert.equal(t.g.drag, null);
+  t.up(2);
+  assert.equal(t.g.shots, 0);
+  assert.equal(t.touches.size, 0);
+});
+
+test('pellizco en la vista del mapa: límites de la vista', () => {
+  const t = touchGame();
+  t.g.overview = true;
+  t.down(1, false, 0, 0);
+  t.down(2, false, 100, 0);
+  t.move(2, 0, 10, 0);
+  assert.equal(t.g.zoom, 1.9);
+});
+
+test('tercer dedo durante el pellizco se ignora; un pellizco colgado no bloquea', () => {
+  const t = touchGame();
+  t.down(1, false, 0, 0);
+  t.down(2, false, 100, 0);
+  assert.equal(t.down(3), 'ignore');
+  t.el.captured.delete(1); // aviso del navegador durante el pellizco
+  assert.equal(t.down(5), 'start', 'el toque siguiente no se ignora');
+  assert.equal(t.g.pinch, null);
+  assert.deepEqual([...t.touches.keys()], [5]);
+});
+
+test('touchGone: perder un dedo del gesto avisa para limpiar', () => {
+  const t = touchGame();
+  t.down(1, false, 0, 0);
+  t.down(2, false, 100, 0);
+  assert.equal(touchGone(t.g, t.touches, 7), false);
+  assert.equal(touchGone(t.g, t.touches, 2), true);
+  assert.equal(t.g.pinch, null, 'el pellizco acaba');
+  assert.ok(!t.touches.has(2));
+  t.reset();
+  t.down(8);
+  assert.equal(touchGone(t.g, t.touches, 8), true, 'el del drag también');
 });
 
 test('vista completa: arrastrar, soltar, salir y volver a tocar funciona', () => {
   const t = touchGame();
   t.g.overview = true;
-  assert.equal(t.down(1), true);
+  assert.equal(t.down(1), 'start');
   t.up(1);
   assert.equal(t.g.drag, null, 'el pointerup en la vista no deja el drag colgado');
   assert.equal(t.g.shots, 0, 'en la vista no se tira');
   t.g.overview = false;
   // el canvas pesimista sigue con la captura del 1: con el drag colgado, el 2 se ignoraría
   assert.ok(t.el.captured.has(1));
-  assert.equal(t.down(2), true, 'el toque nuevo funciona');
+  assert.equal(t.down(2), 'start', 'el toque nuevo funciona');
   t.move(2, 0.5);
   t.up(2);
   assert.equal(t.g.shots, 1);
@@ -194,7 +291,7 @@ test('pausa: el pointerup del dedo no tira pero lo suelta', () => {
   assert.equal(t.g.drag, null);
   assert.equal(t.g.shots, 0);
   t.g.paused = false;
-  assert.equal(t.down(2), true);
+  assert.equal(t.down(2), 'start');
 });
 
 // ---- Cableado en GolfGame (no se instancia en Node: necesita WebGL) ----
@@ -214,8 +311,39 @@ test('GolfGame: #resetInput y #resetTouch usan las reglas', () => {
   const reset = method('#resetInput()');
   assert.match(reset, /resetInput\(this, this\.#touches, this\.renderer\?\.domElement, \(\) => this\.#cancelAim\(\)\)/);
   assert.match(method('#resetTouch()'), /releaseTouches\(this, this\.#touches, this\.renderer\?\.domElement\)/);
-  assert.match(method('#beginTouch(e)'), /beginTouch\(this, this\.#touches, this\.renderer\.domElement, e\.pointerId, \(\) => this\.#resetInput\(\)\)/);
-  assert.match(src, /#touches = new Set\(\);/);
+  const begin = method('#beginTouch(e)');
+  assert.match(begin, /beginTouch\(this, this\.#touches, this\.renderer\.domElement, e\.pointerId, \{ x: e\.clientX, y: e\.clientY \}, \{/);
+  assert.match(begin, /reset: \(\) => this\.#resetInput\(\)/);
+  assert.match(begin, /cancelAim: \(\) => this\.#cancelAim\(\)/);
+  assert.match(src, /#touches = new Map\(\);/, 'posición por dedo para el pellizco');
+});
+
+test('GolfGame: cancelar y perder la captura limpian el pellizco con touchGone', () => {
+  assert.match(handler('#onPointerCancel'), /if \(touchGone\(this, this\.#touches, e\.pointerId\)\) this\.#cancelAim\(\);/);
+  assert.match(handler('#onLostCapture'), /if \(touchGone\(this, this\.#touches, e\.pointerId\)\) this\.#resetInput\(\);/);
+});
+
+test('GolfGame: el pellizco mueve el zoom y un dedo fuera de la bola ya no hace zoom', () => {
+  const move = handler('#onPointerMove');
+  assert.match(move, /pinchMove\(this, this\.#touches, e\.pointerId, \{ x: e\.clientX, y: e\.clientY \}, this\.overview\)/);
+  const cam = move.slice(move.indexOf('if (!d.shoot) {'), move.indexOf('const canShoot'));
+  assert.ok(cam.length > 0);
+  assert.doesNotMatch(cam, /zoomLevel|zoomTarget/, 'arrastre vertical de un dedo sin zoom');
+});
+
+test('GolfGame: el tiro táctil pasa por la zona muerta, la potencia mínima y el cancelar', () => {
+  const move = handler('#onPointerMove');
+  assert.match(move, /touchAimPhase\(/);
+  const up = handler('#onPointerUp');
+  assert.match(up, /touchReleaseShoots\(\{ phase: d\.phase, power \}\)/);
+});
+
+test('GolfGame: la rueda solo hace zoom (nada de fuerza) y se evita el zoom de página en iOS', () => {
+  const wheel = handler('#onWheel');
+  assert.match(wheel, /wheelZoom\(/);
+  assert.doesNotMatch(wheel, /this\.power|wheelPower|setCharge/);
+  assert.match(src, /addEventListener\('gesturestart'/);
+  assert.match(src, /removeEventListener\('gesturestart'/);
 });
 
 test('GolfGame: salir del pointer lock solo limpia lo táctil; pausa y avisos, todo', () => {
@@ -235,8 +363,8 @@ test('GolfGame: salir del pointer lock solo limpia lo táctil; pausa y avisos, t
 test('GolfGame: toques y pointerup pasan por las reglas', () => {
   const down = handler('#onPointerDown');
   assert.doesNotMatch(down, /if \(this\.drag\)\s*return/, 'sin return ciego en táctil');
-  assert.match(down, /if \(!this\.#beginTouch\(e\)\) return;/);
-  assert.match(down, /e\.pointerType !== 'mouse' && this\.#beginTouch\(e\)/, 'vista completa');
+  assert.match(down, /if \(this\.#beginTouch\(e\) !== 'start'\) return;/);
+  assert.match(down, /e\.pointerType !== 'mouse' && this\.#beginTouch\(e\) === 'start'/, 'vista completa');
   const up = handler('#onPointerUp');
   const blocked = up.slice(up.indexOf('if (this.paused || this.overview) {'), up.indexOf('if (isMouse) {'));
   assert.match(blocked, /if \(!isMouse\) touchUp\(this, this\.#touches, e\.pointerId, true\);/, 'en pausa o vista el dedo se suelta');

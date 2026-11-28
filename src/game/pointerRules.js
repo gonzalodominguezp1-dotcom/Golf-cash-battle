@@ -122,8 +122,12 @@ export function touchUp(host, touches, pointerId, blocked) {
   return d.shoot && !blocked ? d : null;
 }
 
-/** Dedo perdido (pointercancel, lostpointercapture): lo olvida. @returns true si llevaba el drag o el pellizco. */
+/** Dedo perdido (pointercancel, lostpointercapture): lo olvida y acaba su pellizco. @returns true si llevaba el drag o el pellizco. */
 export function touchGone(host, touches, pointerId) {
   touches.delete(pointerId);
-  return host.drag?.id === pointerId || inPinch(host.pinch, pointerId);
+  if (inPinch(host.pinch, pointerId)) {
+    host.pinch = null;
+    return true;
+  }
+  return host.drag?.id === pointerId;
 }
