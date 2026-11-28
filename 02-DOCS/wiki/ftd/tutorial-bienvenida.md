@@ -77,6 +77,10 @@ Cuando un jugador nuevo verifica su cuenta desde el correo y entra al juego, le 
 - Ronda 2, GREEN: los cuatro ficheros del tutorial: `pass 35 · fail 0`. `verified-channel` con los de auth: `pass 17 · fail 0`.
 - Ronda 2, `pnpm test`: `ℹ tests 1393 · pass 1393 · fail 0` (161,9 s).
 - Ronda 2, `pnpm run build`: solo `Could not resolve "./game/render/hubScene.js" from "src/main.js"`, el error que ya había.
+- Ronda 3, mutante `uid: null` en `exchangeCode` (`AuthService.js`) con `tests/auth-exchange.test.js`: `pass 2 · fail 1`; `AssertionError ... + actual - expected { ok: true, + uid: null - uid: 'u1' }`. Restaurado: `pass 3 · fail 0`. Un test de texto comprueba que `supabase.js` pasa `res.uid` a `announceVerified`.
+- Ronda 3, mutante «quitar `!pending() &&` en `start()`» (`welcomeFlow.js`): `tests 19 · pass 17 · fail 2` (`pendiente de esta cuenta sin recién verificada: se abre` con `false !== true`, y `pestaña duplicada` con `'u1' !== null`). Restaurado: `pass 19 · fail 0`.
+- Ronda 3, `pnpm test`: `ℹ tests 1401 · pass 1401 · fail 0` (142,0 s).
+- Ronda 3, `pnpm run build`: solo `Could not resolve "./game/render/hubScene.js" from "src/main.js"`, el error que ya había.
 - `pnpm run build`: `error during build: Could not resolve "./game/render/hubScene.js" from "src/main.js"`. Es el mismo error de la rama base y no se ha tocado.
 - `vite build` con una config temporal que sustituye `hubScene.js` por un stub (fuera del repo): `✓ built in 1.62s`. Chunks propios: `tutorial-*.css` de 5,66 kB y `tutorial-*.js` de 7,16 kB y 1,90 kB, cargados bajo demanda. El único aviso es uno que ya había (`matchmaking.js`, import estático y dinámico).
 
