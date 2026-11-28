@@ -66,6 +66,24 @@ Fuente: `02-DOCS/raw/prompts-2026-11-24/07-zoom-pellizco-rueda.md`. Va después 
   canvas del juego, no en `document`. `detach()` los quita, `attach()` los vuelve a poner y al soltar
   la entrada (`dispose`) también se quitan.
 - **Ajuste «Confirmar tiro»:** no se añade.
+- **Dedo fantasma sin captura, `STALE_TOUCH_MS` = 500 ms (ronda 2):** cada dedo guarda `lastSeen`
+  (su `pointerdown` o su último `pointermove`, con un reloj `now` inyectable; por defecto
+  `performance.now()`). Al bajar un dedo nuevo, un dedo `uncaptured` con `now - lastSeen > 500` cuenta
+  como ido y se descarta. Antes, un dedo sin captura que se iba sin `pointerup` ni `pointercancel` (el
+  aviso de Chrome de la tarea 6) vivía para siempre y cada toque nuevo era un pellizco con él: ya no se
+  podía tirar. Un dedo con captura real no caduca por tiempo. Coste aceptado: sin captura, un dedo
+  apoyado más de 500 ms sin ningún `pointermove` y un segundo dedo después no hacen pellizco, sino un
+  drag nuevo. El invariante de la tarea 6 no cambia: blur, `visibilitychange`, `pagehide` y la pausa
+  siguen limpiándolo todo.
+- **Ctrl + rueda con tope propio, `WHEEL_PINCH_MAX_PX` = ±30 px por evento (ronda 2):** con un ratón
+  normal, una muesca de 100 px con Ctrl daba ×2.7 (`exp(100 × 0.01)`); con el tope da ×1.35. El
+  trackpad manda deltas pequeños (por debajo de 30 px) y no cambia. Sin Ctrl sigue el tope de ±160 px.
+- **Tiro fino con sensibilidad alta (ronda 2):** con la sensibilidad alta, un arrastre corto pasa de
+  la potencia mínima de 0.06 y sí dispara. Es coherente con el diseño: la sensibilidad escala la
+  fuerza del arrastre y la zona muerta de 14 px sigue evitando el toque corto en la bola.
+- **`gesturestart` sobre los botones del HUD (ronda 2):** como los gestos de iOS se escuchan en el
+  canvas, un `gesturestart` sobre un botón `.pill` ya no se previene. Lo cubren `touch-action: none`
+  de `.play-screen` y `user-scalable=no` del viewport.
 
 ## Checklist
 - [x] Pellizco: zoom con los límites de juego y de la vista del mapa → `tests/gesture-rules.test.js`, `tests/pointer-rules.test.js`
@@ -77,6 +95,8 @@ Fuente: `02-DOCS/raw/prompts-2026-11-24/07-zoom-pellizco-rueda.md`. Va después 
 - [x] Indicador «Suelta para cancelar» y pellizco en el banner del mapa → `tests/aim-cancel-hint.test.js`
 - [x] Invariante de la tarea 6: blur, ocultar la pestaña, pagehide, pausa y lostpointercapture limpian todo, también el pellizco → `tests/pointer-rules.test.js`
 - [x] Un `wheel` viejo en los ajustes se ignora sin errores → `tests/settings.test.js`
+- [x] Dedo fantasma sin captura: pasados 500 ms quieto, el dedo nuevo empieza un drag y tira; un pellizco real sin captura sigue → `tests/pointer-rules.test.js` («dedo fantasma…», «pellizco real sin captura…»)
+- [x] Ctrl + rueda con tope de ±30 px por evento → `tests/gesture-rules.test.js` («ctrl + rueda con un ratón normal…»)
 - [x] `pnpm test` y `pnpm run build` en verde
 - [ ] Prueba manual en un móvil real:
   - [ ] Pellizcar acerca y aleja con suavidad, sin tirar y sin salto al soltar un dedo.
@@ -113,6 +133,17 @@ Fuente: `02-DOCS/raw/prompts-2026-11-24/07-zoom-pellizco-rueda.md`. Va después 
     gestos». Y `detach()` sin quitar los gestos: falla «GolfGame: los gestos de iOS van al canvas…»
     (`detach() los quita`). En los dos casos, 28 pasan y 1 falla.
 - Final de la ronda 1: `pnpm test` con 1491 tests, 1491 pasan y 0 fallan (145,6 s).
+  `pnpm run build` correcto, solo con el aviso de siempre del tamaño del chunk de three.
+- Ronda 2 de arreglos (2026-11-28), RED → GREEN:
+  - Dedo fantasma: con el código de antes (solo con `STALE_TOUCH_MS` exportada, sin el cambio)
+    `tests/pointer-rules.test.js` da 34 tests, 32 pasan y 2 fallan: «dedo fantasma sin captura:
+    pasado STALE_TOUCH_MS…» («el fantasma no pellizca con el dedo nuevo») y «dedo fantasma: con el
+    pellizco acabado, el dedo C…» («C no pellizca con el fantasma»), los dos con `actual: 'pinch'`,
+    `expected: 'start'`. Con el arreglo, 34 de 34.
+  - Ctrl + rueda: sin el tope, «ctrl + rueda con un ratón normal…» falla (`1.55 ≠ 1.3498588075760032`;
+    18 tests, 17 pasan, 1 falla). Con el tope, 18 de 18. El test viejo «dentro de los límites» ahora
+    parte de 1.4 para seguir llegando al tope de 1.55.
+- Final de la ronda 2: `pnpm test` con 1497 tests, 1497 pasan y 0 fallan (170,9 s).
   `pnpm run build` correcto, solo con el aviso de siempre del tamaño del chunk de three.
 - No se abrió navegador ni Playwright: el encargo lo pide así. Los dos dedos se simulan en
   `node --test` con un canvas falso.
