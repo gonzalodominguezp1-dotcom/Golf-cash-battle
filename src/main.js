@@ -1878,7 +1878,7 @@ if (skinLab) {
     // bienvenida + tutorial: solo la primera entrada tras verificar el email, con el hub ya a la vista (src/ui/welcomeFlow.js)
     // si la espera caduca o la vista no carga, se reintenta al volver a montar el hub (reviveHubScene)
     if (b.account && b.db) welcome = createWelcome({
-      uid: b.user.id, justVerified: peekJustVerified, consumeJustVerified: takeJustVerified,
+      uid: b.user.id, justVerified: () => peekJustVerified(b.user.id), consumeJustVerified: takeJustVerified,
       storage: globalThis.localStorage, getState: tutorialState, load: loadTutorial,
       claim: () => b.db.rpc('claim_welcome_tutorial').then(({ data, error }) => { if (error) throw error; return data; }),
       open: (view) => showTutorial(view, true),

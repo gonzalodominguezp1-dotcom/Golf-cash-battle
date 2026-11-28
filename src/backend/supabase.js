@@ -72,7 +72,7 @@ export async function connectSupabase() {
           justVerified = true;
           // JWT nuevo con el email confirmado y aviso a las demás pestañas (la del registro entra sola)
           await db.auth.refreshSession().catch(() => {});
-          announceVerified();
+          announceVerified(res.uid);
         }
       } else linkError = res.code;
     }
