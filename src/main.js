@@ -521,13 +521,13 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
       <div class="cup-banner"></div>
       <div class="hole-timer" hidden><small>Tiempo para embocar</small><b>${timeLimit ?? ''}</b></div>
       <div class="hint">
-        <span class="hint-touch">Desliza: cámara · Arrastra la bola hacia atrás: tiro</span>
-        <span class="hint-mouse">Ratón para apuntar · Clic Izquierdo para calcular y disparar · <kbd>Espacio</kbd> Ver mapa · <kbd>Esc</kbd> Ajustes</span>
+        <span class="hint-touch">Desliza: cámara · Pellizca: zoom · Arrastra la bola hacia atrás: tiro</span>
+        <span class="hint-mouse">Ratón para apuntar · Clic Izquierdo para calcular y disparar · Rueda: zoom · <kbd>Espacio</kbd> Ver mapa · <kbd>Esc</kbd> Ajustes</span>
       </div>
       <div class="desktop-controls-bar">
         <span><kbd>Ratón</kbd> Apuntar y Disparar</span>
         <span><kbd>Clic Der</kbd> Cámara</span>
-        <span><kbd>Rueda</kbd> Zoom / Fuerza</span>
+        <span><kbd>Rueda</kbd> Zoom</span>
         <span><kbd>Espacio</kbd> Vista mapa completo</span>
         <span><kbd>Esc</kbd> Ajustes</span>
         ${freePlay ? '<span><kbd>R</kbd> Reiniciar hoyo</span>' : ''}
