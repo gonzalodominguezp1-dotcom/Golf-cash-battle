@@ -389,3 +389,8 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Por qué facetas planas:** el muro llena el mismo cuadrado hasta 0,37, así que cualquier relieve hacia dentro quedaría tapado. Las facetas son caras planas sobre los lados y la tapa, con la normal inclinada y un tono propio por faceta. La semilla varía un poco la inclinación y el tono.
 - **Pruebas:** `tests/wall-corners.test.js` 7/7; `tests/wall-corners-top.test.js` 7/7; `tests/walls-course.test.js` 13/13; `pnpm build` correcto. La física no cambia. `course.js` y `GolfGame.js` no se tocan.
 - **Abierto:** revisión visual en `assets-lab.html`. Si gusta, falta decidir si la top sustituye a la normal en el juego.
+
+## 2026-11-28 · Esquinas: sin valla, más altas
+- **Qué:** `wallCorners.js`: las vallas de playa y otoño (`fence-beach`, `fence-autumn`) no llevan esquina (`makeWallCorner` devuelve un grupo vacío con `userData.corner.none = true`). `CORNER_H` pasa de 0,37 a 0,5 m. Sale el código de la valla que ya no se usa.
+- **Pruebas:** `wall-corners`, `wall-corners-top` y `walls-course` pasan 28/28. `pnpm build` correcto.
+- **Abierto:** revisar en assets-lab si 0,5 m queda bien en cada familia; sobre todo el cuerpo de la corona y la piedra, que escalan con la altura.
