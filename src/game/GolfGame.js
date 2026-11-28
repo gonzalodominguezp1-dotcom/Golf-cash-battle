@@ -849,6 +849,19 @@ export class GolfGame {
     this.onOverviewChange?.(this.overview);
   }
 
+  /**
+   * Reposo del dibujo mientras se ve la pantalla de resultado (el juego sigue vivo para el hoyo siguiente, F3).
+   * `true` para el bucle; `false` lo rearranca. Todos los load() ya rearrancan el bucle si está parado.
+   */
+  setIdle(on) {
+    if (on) {
+      if (this.running) {
+        this.running = false;
+        this.renderer.setAnimationLoop(null);
+      }
+    } else if (!this.running && !this.disposed) this.#startLoop();
+  }
+
   setPaused(on) {
     this.paused = !!on;
     if (this.paused) this.#resetInput();

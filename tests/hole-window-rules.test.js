@@ -97,3 +97,14 @@ test('GolfGame: prepareNext no toca tick, bola de física, golpes, bots, bucle n
     assert.doesNotMatch(body, bad, `prepareNext no debe usar ${bad}`);
   }
 });
+
+test('GolfGame.setIdle: para el bucle al ver el resultado y lo rearranca con #startLoop; prepareNext no lo usa', () => {
+  const start = game.indexOf('  setIdle(on) {');
+  assert.ok(start > 0, 'falta setIdle');
+  const body = game.slice(start, game.indexOf('\n  }\n', start));
+  assert.match(body, /setAnimationLoop\(null\)/);
+  assert.match(body, /!this\.running && !this\.disposed\) this\.#startLoop\(\)/);
+  const next = game.indexOf('  async prepareNext(');
+  const nextBody = game.slice(next, game.indexOf('\n  }\n', next));
+  assert.doesNotMatch(nextBody, /setIdle/);
+});
