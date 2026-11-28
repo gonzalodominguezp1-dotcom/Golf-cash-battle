@@ -25,6 +25,7 @@ import { HOLE_TIME_LIMIT, maxStrokesOf } from '../config.js';
 import { PERF, perf } from './perfProbe.js';
 import { INTRO_SKIP } from './loadingFlags.js';
 import { introSkipAction } from './introSkip.js';
+import { hasFinePointer, pointerTypeOf, shouldRequestPointerLock, touchDownAction } from './pointerRules.js';
 import { chunk, collectTextures, keyOf, runSteps, withCap, yieldToMain } from './warmupRules.js';
 import { collectSceneResources, disposeSceneResources } from './render/sceneDisposal.js';
 import { setWindField } from './render/assets/wind.js';
@@ -85,6 +86,13 @@ export class GolfGame {
   #onPointerLockError = null;
   #onClickCanvas = null;
   #onBlur = null;
+  #onVisibility = null;
+  #onPageHide = null;
+  #onLostCapture = null;
+  #onAnyPointerDown = null;
+  #lastPointerType = '';
+  /** Dedos tocando el canvas (pointerId → { x, y }). Hoy solo se usa uno; la tarea 7 (pellizco) usará dos. */
+  #touches = new Map();
   #loadToken = 0;
   ready = Promise.resolve();
   // vectores reutilizados por los efectos de skin (sin asignar en cada golpe o choque)
@@ -857,22 +865,22 @@ export class GolfGame {
 
   setPaused(on) {
     this.paused = !!on;
-    if (this.paused) {
-      if (this.charging || this.power > 0) {
-        this.charging = false;
-        this.chargeAnchor = null;
-        this.power = 0;
-        this.fullPower = false;
-        setCharge(0);
-        this.onAim?.(0);
-        this.aimDots?.hide();
-      }
-    }
+    if (this.paused) this.#resetInput();
   }
 
-  requestPointerLock() {
+  /**
+   * Oculta el ratón (Desktop). Solo con ratón de verdad y puntero fino: en móvil el click que sigue a
+   * un toque lo pedía y Chrome sacaba su aviso. Sin tipo explícito usa el del último pointerdown.
+   */
+  requestPointerLock(pointerType) {
     const el = this.renderer?.domElement;
     if (!el || typeof document === 'undefined') return;
+    const ok = shouldRequestPointerLock({
+      pointerType: pointerTypeOf(pointerType, this.#lastPointerType),
+      finePointer: hasFinePointer(typeof window === 'undefined' ? undefined : window),
+      supported: typeof el.requestPointerLock === 'function',
+    });
+    if (!ok) return;
     if (document.pointerLockElement === el || this.isPointerLocked) return;
     if (!el.isConnected) return;
     const retry = () => {
@@ -945,6 +953,26 @@ export class GolfGame {
     setCharge(0);
     this.onAim?.(0);
     this.aimDots?.hide();
+  }
+
+  /**
+   * Deja la entrada a limpio: sin drag, sin carga, sin órbita y sin capturas. Se llama cuando el
+   * navegador puede habernos robado el puntero sin mandar pointerup (aviso, cambio de app, pausa…).
+   * No toca paused/locked/overview: esos solo los cambia el juego, nunca el navegador.
+   */
+  #resetInput() {
+    const el = this.renderer?.domElement;
+    const ids = new Set(this.#touches.keys());
+    if (this.drag) ids.add(this.drag.id);
+    for (const id of ids) {
+      try { if (el?.hasPointerCapture?.(id)) el.releasePointerCapture(id); } catch {}
+    }
+    this.#touches.clear();
+    this.drag = null;
+    this.orbiting = false;
+    this.orbitYaw = 0;
+    this.mouseTurns = 0;
+    this.#cancelAim();
   }
 
   #timeUp() {
@@ -1534,7 +1562,9 @@ export class GolfGame {
 
     this.#onPointerLockChange = () => {
       const isLocked = typeof document !== 'undefined' && document.pointerLockElement === el;
+      const wasLocked = this.isPointerLocked;
       this.isPointerLocked = isLocked;
+      if (wasLocked && !isLocked) this.#resetInput();
       if (this.container) {
         this.container.classList.toggle('pointer-locked', isLocked);
       }
@@ -1547,10 +1577,10 @@ export class GolfGame {
       document.addEventListener('pointerlockerror', this.#onPointerLockError);
     }
 
-    this.#onClickCanvas = () => {
+    this.#onClickCanvas = (e) => {
       if (this.#skipClick) { this.#skipClick = false; return; } // el toque que saltó la intro no hace nada más
       if (!this.sunk && !this.locked && this.intro >= 1) {
-        this.requestPointerLock();
+        this.requestPointerLock(e?.pointerType);
       }
     };
     el.addEventListener('click', this.#onClickCanvas);
@@ -1572,8 +1602,7 @@ export class GolfGame {
       if (this.course.noCup && this.strokes >= 1) return;
       if (this.overview) {
         // En la vista completa del mapa no se tira: con el dedo se gira la maqueta
-        if (e.pointerType !== 'mouse' && !this.drag) {
-          try { el.setPointerCapture?.(e.pointerId); } catch {}
+        if (e.pointerType !== 'mouse' && this.#beginTouch(e)) {
           this.drag = { id: e.pointerId, shoot: false, x: e.clientX, y: e.clientY, yaw: this.yaw, zoom: this.zoomLevel ?? 1, lastTick: this.yaw, start: this.tick, turns: 0, dir: 0 };
         }
         return;
@@ -1582,7 +1611,7 @@ export class GolfGame {
       const isMouse = e.pointerType === 'mouse';
       if (isMouse) {
         // Bloquear puntero en pantalla para no salir de ventana ni pasar a otros monitores
-        this.requestPointerLock();
+        this.requestPointerLock(e.pointerType);
         if (e.button === 0) {
           if (isMoving(this.ball)) return;
           // NOTA: NO llamamos a setPointerCapture en ratón porque en Pointer Lock lanza InvalidStateError
@@ -1616,8 +1645,7 @@ export class GolfGame {
           }
         }
       } else {
-        if (this.drag) return;
-        try { el.setPointerCapture?.(e.pointerId); } catch {}
+        if (!this.#beginTouch(e)) return;
         // solo se carga el tiro si el dedo empieza en la bola; si no, es la cámara
         const shoot = !isMoving(this.ball) && this.#touchesBall(e.clientX, e.clientY);
         this.drag = { id: e.pointerId, shoot, x: e.clientX, y: e.clientY, yaw: this.yaw, zoom: this.zoomLevel ?? 1, lastTick: this.yaw, start: this.tick, turns: 0, dir: 0 };
@@ -1760,8 +1788,12 @@ export class GolfGame {
     };
 
     this.#onPointerUp = (e) => {
-      if (this.paused || this.overview) return;
       const isMouse = e.pointerType === 'mouse';
+      if (!isMouse) this.#touches.delete(e.pointerId);
+      if (this.paused || this.overview) {
+        if (!isMouse && this.drag?.id === e.pointerId) this.drag = null; // sin tiro, pero sin dejarlo colgado
+        return;
+      }
       if (isMouse) {
         if (e.button === 0 && this.charging) {
           if (el.hasPointerCapture?.(e.pointerId)) {
@@ -1805,13 +1837,9 @@ export class GolfGame {
         // Al entrar en pointer lock o cambiar captura, el navegador emite pointercancel en mouse.
         // No cancelamos el tiro en ratón por este evento de transición.
         return;
-      } else if (this.drag?.id === e.pointerId) {
-        this.drag = null;
-        this.power = 0;
-        this.fullPower = false;
-        setCharge(0);
-        this.onAim?.(0);
       }
+      this.#touches.delete(e.pointerId);
+      if (this.drag?.id === e.pointerId) this.#cancelAim();
     };
 
     this.#onWheel = (e) => {
@@ -1881,17 +1909,18 @@ export class GolfGame {
 
     this.#onKeyUp = () => {};
 
-    this.#onBlur = () => {
-      if (this.charging || this.power > 0) {
-        this.charging = false;
-        this.chargeAnchor = null;
-        this.power = 0;
-        this.fullPower = false;
-        setCharge(0);
-        this.onAim?.(0);
-        this.aimDots.hide();
-      }
+    // Avisos del navegador (permiso, notificación, cambio de app): pueden comerse el pointerup.
+    this.#onBlur = () => this.#resetInput();
+    this.#onVisibility = () => { if (document.hidden) this.#resetInput(); };
+    this.#onPageHide = () => this.#resetInput();
+    // Captura perdida del dedo que lleva el drag sin haber llegado pointerup (el pointerup normal llega antes)
+    this.#onLostCapture = (e) => {
+      this.#touches.delete(e.pointerId);
+      if (this.drag?.id === e.pointerId) this.#resetInput();
     };
+    // Tipo del último puntero en toda la página: main.js pide pointer lock en clics sin pasar el evento
+    this.#onAnyPointerDown = (e) => { this.#lastPointerType = e.pointerType || ''; };
+    window.addEventListener('pointerdown', this.#onAnyPointerDown, true);
 
     el.addEventListener('pointerdown', this.#onPointerDown);
     window.addEventListener('pointermove', this.#onPointerMove);
@@ -1901,6 +1930,26 @@ export class GolfGame {
     window.addEventListener('keydown', this.#onKeyDown);
     window.addEventListener('keyup', this.#onKeyUp);
     window.addEventListener('blur', this.#onBlur);
+    window.addEventListener('pagehide', this.#onPageHide);
+    el.addEventListener('lostpointercapture', this.#onLostCapture);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.#onVisibility);
+  }
+
+  /** Toque nuevo en el canvas: descarta un drag colgado y captura el dedo. false = segundo dedo, se ignora. */
+  #beginTouch(e) {
+    const el = this.renderer.domElement;
+    const d = this.drag;
+    let dragHasCapture = false;
+    try { dragHasCapture = !!d && !!el.hasPointerCapture?.(d.id); } catch {}
+    const action = touchDownAction({ drag: d, pointerId: e.pointerId, dragHasCapture });
+    this.#touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (action === 'ignore') return false;
+    if (action === 'replace') {
+      this.#resetInput();
+      this.#touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    try { el.setPointerCapture?.(e.pointerId); } catch {}
+    return true;
   }
 
   #unbindInput() {
@@ -1915,6 +1964,7 @@ export class GolfGame {
       if (this.#onContextMenu) el.removeEventListener('contextmenu', this.#onContextMenu);
       if (this.#onPointerDown) el.removeEventListener('pointerdown', this.#onPointerDown);
       if (this.#onWheel) el.removeEventListener('wheel', this.#onWheel);
+      if (this.#onLostCapture) el.removeEventListener('lostpointercapture', this.#onLostCapture);
     }
     if (this.#onPointerMove) window.removeEventListener('pointermove', this.#onPointerMove);
     if (this.#onPointerUp) window.removeEventListener('pointerup', this.#onPointerUp);
@@ -1922,6 +1972,10 @@ export class GolfGame {
     if (this.#onKeyDown) window.removeEventListener('keydown', this.#onKeyDown);
     if (this.#onKeyUp) window.removeEventListener('keyup', this.#onKeyUp);
     if (this.#onBlur) window.removeEventListener('blur', this.#onBlur);
+    if (this.#onPageHide) window.removeEventListener('pagehide', this.#onPageHide);
+    if (this.#onAnyPointerDown) window.removeEventListener('pointerdown', this.#onAnyPointerDown, true);
+    if (this.#onVisibility && typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.#onVisibility);
+    this.#touches.clear();
   }
 
   #predictPath() {
