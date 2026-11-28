@@ -10,7 +10,7 @@ test('textos: cada paso tiene título y los de controles existen para los dos di
     assert.ok(t(`tutorial.${id}Title`));
   }
   for (const k of ['controlsTitleMobile', 'controlsTitleDesktop', 'mobileShot', 'mobileCamera', 'mobilePinch',
-    'desktopShot', 'desktopCamera', 'desktopKeys', 'showMobile', 'showDesktop', 'tablesNote', 'finishFreeplay', 'finishTables', 'replay']) {
+    'desktopShot', 'desktopCamera', 'desktopKeys', 'showMobile', 'showDesktop', 'tablesNote', 'finishFreeplay', 'replay']) {
     assert.ok(t(`tutorial.${k}`), k);
   }
 });
@@ -20,4 +20,18 @@ test('textos: créditos sin valor real, cuenta atrás con segundos y progreso co
   assert.match(t('tutorial.timerText', { s: 30 }), /30 s/);
   assert.equal(t('tutorial.progress', { current: 2, total: 7 }), 'Paso 2 de 7');
   assert.match(t('tutorial.welcomeName', { name: 'Ana' }), /Ana/);
+});
+
+test('textos: el bote menos la comisión para quien gana, y los empates reparten', () => {
+  const txt = t('tutorial.tablesText', { pct: 10 });
+  assert.match(txt, /10 %/);
+  assert.match(txt, /comisión/);
+  assert.match(txt, /empate/);
+  assert.doesNotMatch(txt, /se lo lleva el ganador/);
+  assert.doesNotMatch(t('tutorial.welcomeTitle'), /Bienvenido/);
+});
+
+test('textos: sin el final alternativo de Mesas (Mapas nunca se bloquea)', () => {
+  assert.throws(() => t('tutorial.finishTables'), /Texto inexistente/);
+  assert.throws(() => t('tutorial.finishTextTables'), /Texto inexistente/);
 });

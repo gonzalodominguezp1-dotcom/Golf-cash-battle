@@ -3,7 +3,7 @@ import { register } from './index.js';
 // Textos del popup de bienvenida y del tutorial (src/ui/tutorial.js).
 register('tutorial', {
   welcomeKicker: 'Cuenta verificada',
-  welcomeTitle: 'Bienvenido a Golf Cash Battle',
+  welcomeTitle: 'Te damos la bienvenida a Golf Cash Battle',
   welcomeName: '{name}, ya estás dentro.',
   welcomeText: 'Te enseñamos lo básico en un minuto.',
   start: 'Empezar tutorial',
@@ -33,7 +33,7 @@ register('tutorial', {
   timerText: 'Cuando el primero emboca empieza la cuenta atrás: el resto tiene {s} s para embocar.',
 
   tablesTitle: 'Mesas y bote',
-  tablesText: 'Cada mesa tiene una entrada. Las entradas forman el bote y se lo lleva el ganador.',
+  tablesText: 'Cada mesa tiene una entrada y todas juntas forman el bote. Quien gana se lleva el bote menos un {pct} % de comisión. Si hay empate, se reparte.',
   tablesNote: 'Son créditos de demostración: no tienen valor real.',
 
   skinsTitle: 'Skins, marcos y avatar',
@@ -44,9 +44,7 @@ register('tutorial', {
 
   finishTitle: '¡A jugar!',
   finishText: 'Practica en Modo Libre sin rivales ni entrada.',
-  finishTextTables: 'Elige una mesa y empieza.',
   finishFreeplay: 'Ir a Modo Libre',
-  finishTables: 'Ir a Mesas',
 
   replay: 'Ver tutorial',
   replayHint: 'Vuelve a ver cómo se juega.',
