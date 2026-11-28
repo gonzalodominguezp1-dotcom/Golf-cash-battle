@@ -41,6 +41,15 @@ export function onVerified(onVerifiedCb) {
   return () => cleanups.forEach((fn) => fn());
 }
 
+/** true si esta pestaña acaba de confirmar el email, sin borrarlo (el tutorial lo borra con takeJustVerified al enseñarlo). */
+export function peekJustVerified() {
+  try {
+    return sessionStorage.getItem(JUST_VERIFIED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 /** true una vez si esta pestaña acaba de confirmar el email (y lo borra). */
 export function takeJustVerified() {
   try {

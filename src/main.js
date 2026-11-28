@@ -66,8 +66,8 @@ import { NEXT_WAIT_MS, canReuseGame, nextToPrepare } from './game/holeWindowRule
 import { mountNetStats } from './ui/netStats.js';
 import { startVersionCheck } from './ui/versionCheck.js';
 import { lobbyButton } from './screens/components.js';
-import { takeJustVerified } from './account/verifiedChannel.js';
-import { startWelcome } from './ui/welcomeFlow.js';
+import { peekJustVerified, takeJustVerified } from './account/verifiedChannel.js';
+import { createWelcome } from './ui/welcomeFlow.js';
 import { deviceFromPointer } from './screens/tutorialRules.js';
 
 // hitos del arranque hacia el splash (no-op si no hay #splash: ?skinlab=1)
@@ -304,6 +304,7 @@ let go = () => {};
 // Si el juego sigue vivo se libera primero (su contexto WebGL), así nunca coexisten dos; sin esperarla: el hub
 // se pinta con la imagen fija y la escena entra al llegar. Nada si hay sala en vivo sin acabar.
 function reviveHubScene() {
+  welcome?.start(); // popup de bienvenida pendiente (caducó la espera o no cargó la vista): se reintenta al llegar
   if (currentLive && !currentLive.finished && !currentLive.searching) return;
   if (game) releasePlay();
   hubPreloader.reload().then((scene) => {
@@ -1340,6 +1341,7 @@ async function beginLive(live) {
 
 function playLiveHole(live, index) {
   const { match } = live;
+  tutorialView?.closeTutorial(); // la partida empieza: el tutorial no se queda encima (ya cuenta como visto)
   app.querySelector('.overlay')?.remove();
   const course = COURSES[match.courses[index]];
   perf.setContext({ hole: index, course: course.name, courseIndex: match.courses[index] });
@@ -1870,11 +1872,14 @@ if (skinLab) {
     });
     startRouting(b);
     // bienvenida + tutorial: solo la primera entrada tras verificar el email, con el hub ya a la vista (src/ui/welcomeFlow.js)
-    if (b.account && b.db) startWelcome({
-      uid: b.user.id, takeJustVerified, storage: globalThis.localStorage, getState: tutorialState,
+    // si la espera caduca o la vista no carga, se reintenta al volver a montar el hub (reviveHubScene)
+    if (b.account && b.db) welcome = createWelcome({
+      uid: b.user.id, justVerified: peekJustVerified, consumeJustVerified: takeJustVerified,
+      storage: globalThis.localStorage, getState: tutorialState, load: loadTutorial,
       claim: () => b.db.rpc('claim_welcome_tutorial').then(({ data, error }) => { if (error) throw error; return data; }),
-      open: () => openTutorialNow(true),
+      open: (view) => showTutorial(view, true),
     });
+    welcome?.start();
     hubScene.then((scene) => { if (scene && hubPreloader.current() === scene) startCtx.setHubScene(scene); });
     // `hub` espera al lobby pintado y a que la escena llegue o se omita (margen de 8 s)
     const maxMs = Number(document.getElementById('splash')?.dataset.maxMs) || 15000;
@@ -1927,17 +1932,22 @@ function tutorialState() {
     blocked: !!document.querySelector('.sr-root, .overlay, .tut-root, [role="dialog"]') || !!screenHost?.isBusy(),
   };
 }
+let welcome = null; // espera del popup de bienvenida (src/ui/welcomeFlow.js)
+let tutorialView = null; // módulo src/ui/tutorial.js, una vez cargado
 // la vista se descarga al abrirla: el arranque no la paga
-function openTutorialNow(welcome) {
+const loadTutorial = () => import('./ui/tutorial.js').then((m) => (tutorialView = m));
+function showTutorial(view, isWelcome) {
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  return import('./ui/tutorial.js').then((m) => m.openTutorial({
-    welcome,
+  return view.openTutorial({
+    welcome: isWelcome,
     name: backend?.account?.profile?.username ?? '',
     device: deviceFromPointer(coarse),
     go: (to) => go(to),
     vibrate: coarse && settings.peek().controls.vibration,
-  })).catch((err) => console.error('[gcb] tutorial:', err));
+  });
 }
+// «Ver tutorial» de Ajustes
+const openTutorialNow = () => loadTutorial().then((m) => showTutorial(m, false)).catch((err) => console.error('[gcb] tutorial:', err));
 
 // ---------- navegación ----------
 // El router y el host llevan la pila de pantallas; las pantallas aún no migradas se pintan con sus show* de siempre.
@@ -1960,7 +1970,7 @@ function startRouting(b) {
       // llegar al hub (también con la búsqueda activa) descarta el hoyo preparado antes de que el hub recree su escena 3D
       reviveHubScene: () => { gamePreloader.release(); reviveHubScene(); },
       playFreePlay: (i) => playFreePlay(i),
-      openTutorial: () => openTutorialNow(false), // «Ver tutorial» de Ajustes
+      openTutorial: () => openTutorialNow(), // «Ver tutorial» de Ajustes
     },
     // al entrar en Mesas, Ajustes o Mapas: cerrar el final y la sala en vivo, y liberar la partida
     leavePlay: () => { leaveFinale(); stopLive(); releasePlay(); },
