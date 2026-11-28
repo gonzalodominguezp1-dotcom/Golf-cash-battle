@@ -1,6 +1,8 @@
 // Reglas de entrada de puntero (tarea 6: en móvil los controles se quedaban muertos tras un aviso
-// de Chrome). Sin DOM ni WebGL: GolfGame les pasa su estado (`host`, con `drag`), el Set de dedos y
+// de Chrome). Sin DOM ni WebGL: GolfGame les pasa su estado (`host`, con `drag`), el Map de dedos (id → posición) y
 // el canvas, y así se prueban en Node con un canvas falso.
+
+import { pinchZoom } from './gestureRules.js';
 
 /** ¿Hay un puntero fino (ratón/trackpad)? `any-pointer` cubre el portátil táctil con ratón. Nunca lanza. */
 export function hasFinePointer(win) {
@@ -16,32 +18,41 @@ export function hasFinePointer(win) {
 export function shouldRequestPointerLock({ pointerType, finePointer, supported = true }) {
   return supported !== false && pointerType === 'mouse' && !!finePointer;
 }
-
 /**
- * Toque nuevo en el canvas con o sin drag en curso.
+ * Toque nuevo en el canvas con o sin gesto en curso.
  * - 'start': no hay drag, empieza uno.
- * - 'replace': el drag es viejo (su dedo ya no tiene captura, o el mismo id vuelve a bajar): se descarta y empieza el nuevo.
- * - 'ignore': segundo dedo con el primero aún vivo (queda para el pellizco de la tarea 7).
- * @returns {'start'|'replace'|'ignore'}
+ * - 'replace': el gesto es viejo (su dedo ya no tiene captura, o el mismo id vuelve a bajar): se descarta y empieza el nuevo.
+ * - 'pinch': segundo dedo con el primero aún vivo: empieza el pellizco (tarea 7).
+ * - 'ignore': tercer dedo con un pellizco vivo.
+ * @returns {'start'|'replace'|'pinch'|'ignore'}
  */
-export function touchDownAction({ drag, pointerId, dragHasCapture }) {
+export function touchDownAction({ drag, pinch, pointerId, dragHasCapture, pinchHasCapture }) {
+  if (pinch) {
+    if (pinch.a === pointerId || pinch.b === pointerId || !pinchHasCapture) return 'replace';
+    return 'ignore';
+  }
   if (!drag) return 'start';
   if (drag.id === pointerId || !dragHasCapture) return 'replace';
-  return 'ignore';
+  return 'pinch';
 }
 
-/** Suelta las capturas de los dedos y del drag, olvida los dedos y quita el drag. No toca la carga ni la órbita. */
+const inPinch = (pinch, id) => !!pinch && (pinch.a === id || pinch.b === id);
+const gap = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+
+/** Suelta las capturas de los dedos, del drag y del pellizco, olvida los dedos y quita los gestos. No toca la carga ni la órbita. */
 export function releaseTouches(host, touches, el) {
-  const ids = new Set(touches);
+  const ids = new Set(touches.keys());
   if (host.drag) ids.add(host.drag.id);
+  if (host.pinch) { ids.add(host.pinch.a); ids.add(host.pinch.b); }
   for (const id of ids) {
     try { if (el?.hasPointerCapture?.(id)) el.releasePointerCapture(id); } catch {}
   }
   touches.clear();
   host.drag = null;
+  host.pinch = null;
 }
 
-/** Entrada a limpio: lo táctil, la órbita del ratón y la carga (`cancelAim`). */
+/** Entrada a limpio: lo táctil (con el pellizco), la órbita del ratón y la carga (`cancelAim`). */
 export function resetInput(host, touches, el, cancelAim) {
   releaseTouches(host, touches, el);
   host.orbiting = false;
@@ -51,32 +62,68 @@ export function resetInput(host, touches, el, cancelAim) {
 }
 
 /**
- * Toque nuevo en el canvas. Un drag colgado se descarta con `reset` (reseteo completo) antes de
- * meter el dedo nuevo. Sin drag vivo, los dedos que queden son de contactos que se fueron sin
- * pointerup: se olvidan. @returns {boolean} false = segundo dedo con el primero vivo, se ignora.
+ * Toque nuevo en el canvas. Un gesto colgado se descarta con `reset` (reseteo completo) antes de
+ * meter el dedo nuevo. Después se olvidan los dedos que no tienen captura (contactos que se fueron
+ * sin pointerup); los vivos se quedan. Con otro dedo vivo empieza el pellizco: la carga del tiro se
+ * cancela sin tirar (`cancelAim`) y el zoom parte de `zoom`.
+ * @returns {'start'|'pinch'|'ignore'} 'start' = el que llama crea el drag de un dedo.
  */
-export function beginTouch(host, touches, el, pointerId, reset) {
-  const d = host.drag;
-  const action = touchDownAction({ drag: d, pointerId, dragHasCapture: !!d && !!el.hasPointerCapture?.(d.id) });
-  if (action === 'ignore') {
-    touches.add(pointerId);
-    return false;
-  }
+export function beginTouch(host, touches, el, pointerId, pos, { reset, cancelAim, zoom = 1 }) {
+  const d = host.drag, p = host.pinch;
+  const has = (id) => !!el.hasPointerCapture?.(id);
+  const action = touchDownAction({
+    drag: d, pinch: p, pointerId,
+    dragHasCapture: !!d && has(d.id),
+    pinchHasCapture: !!p && has(p.a) && has(p.b),
+  });
+  if (action === 'ignore') return 'ignore';
   if (action === 'replace') reset();
-  else touches.clear();
-  touches.add(pointerId);
+  for (const id of [...touches.keys()]) {
+    if (id === pointerId || !has(id)) touches.delete(id);
+  }
+  touches.set(pointerId, { x: pos.x, y: pos.y });
   try { el.setPointerCapture?.(pointerId); } catch {}
-  return true;
+  const other = [...touches.keys()].find((id) => id !== pointerId);
+  if (other === undefined) return 'start';
+  cancelAim();
+  host.drag = null;
+  host.pinch = { a: other, b: pointerId, startDist: gap(touches.get(other), pos), startZoom: zoom };
+  return 'pinch';
 }
 
 /**
- * pointerup de un dedo: lo olvida y, si era el del drag, lo quita (también en pausa o en la vista
- * completa, para no dejarlo colgado). @returns el drag que debe tirar, o null.
+ * pointermove de un dedo: guarda su posición y, si es del pellizco, devuelve el zoom nuevo.
+ * @returns {number|null} null = no es del pellizco.
+ */
+export function pinchMove(host, touches, pointerId, pos, overview) {
+  if (!touches.has(pointerId)) return null;
+  touches.set(pointerId, { x: pos.x, y: pos.y });
+  const p = host.pinch;
+  if (!inPinch(p, pointerId)) return null;
+  const a = touches.get(p.a), b = touches.get(p.b);
+  if (!a || !b) return null;
+  return pinchZoom({ startZoom: p.startZoom, startDist: p.startDist, dist: gap(a, b), overview });
+}
+
+/**
+ * pointerup de un dedo: lo olvida. Si era del pellizco, el pellizco acaba sin tiro (el dedo que
+ * queda no hace nada hasta levantarse: así no hay salto de cámara). Si era el del drag, lo quita
+ * (también en pausa o en la vista completa, para no dejarlo colgado). @returns el drag que debe tirar, o null.
  */
 export function touchUp(host, touches, pointerId, blocked) {
   touches.delete(pointerId);
+  if (inPinch(host.pinch, pointerId)) {
+    host.pinch = null;
+    return null;
+  }
   const d = host.drag;
   if (!d || d.id !== pointerId) return null;
   host.drag = null;
   return d.shoot && !blocked ? d : null;
+}
+
+/** Dedo perdido (pointercancel, lostpointercapture): lo olvida. @returns true si llevaba el drag o el pellizco. */
+export function touchGone(host, touches, pointerId) {
+  touches.delete(pointerId);
+  return host.drag?.id === pointerId || inPinch(host.pinch, pointerId);
 }
