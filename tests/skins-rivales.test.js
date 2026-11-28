@@ -200,3 +200,33 @@ test('main.js: los bots de game.load llevan su skin determinista y se preparan l
   assert.doesNotMatch(main, /warmRequest\(match\.courses\[0\], live\.roster\.length - 1\)/);
   assert.doesNotMatch(main, /prepareNextHole\([^\n]*\.filter\(\(p\) => p\.isBot\)\.length\)/);
 });
+
+// ---------- migración (no se prueba en Postgres: se mira el SQL) ----------
+
+const MIG = '../supabase/migrations/20261128150000_skins_rivales.sql';
+
+test('migración: _tournament_json amplía la de avatares (avatar y marco siguen) y añade la skin', () => {
+  const sql = readFileSync(new URL(MIG, import.meta.url), 'utf8');
+  const prev = readFileSync(new URL('../supabase/migrations/20261125120000_avatares_publicos.sql', import.meta.url), 'utf8');
+  assert.match(sql, /create or replace function public\._tournament_json\(p_t uuid, p_uid uuid\)/);
+  const fn = sql.slice(sql.indexOf('function public._tournament_json'));
+  // todo lo que ya devolvía la versión de avatares sigue ahí
+  const old = prev.slice(prev.indexOf('function public._tournament_json'), prev.indexOf('-- 2)'));
+  for (const key of old.matchAll(/'([a-z_]+)', /g)) assert.ok(fn.includes(`'${key[1]}', `), `falta '${key[1]}'`);
+  assert.match(fn, /'skin', public\._public_skin\(pr\.progress\)/);
+});
+
+test('migración: la skin pública se valida con el inventario y solo publica { id, seed }', () => {
+  const sql = readFileSync(new URL(MIG, import.meta.url), 'utf8');
+  assert.equal((sql.match(/security definer set search_path = ''/g) ?? []).length, 2);
+  const fn = sql.slice(sql.indexOf('function public._public_skin'), sql.indexOf('end $$;'));
+  assert.match(fn, /'inventory'/);
+  assert.match(fn, /'classic'/);
+  assert.match(fn, /jsonb_build_object\('id', v_id, 'seed',\s/);
+  // nada más sale de la función: ni contadores, ni fecha de desbloqueo, ni datos privados
+  for (const bad of ['counter', 'unlockedAt', 'email', 'balance', 'kyc', 'wallet', 'phone']) {
+    assert.doesNotMatch(sql, new RegExp(`'${bad}'`, 'i'));
+  }
+  // función interna: nadie la llama desde fuera
+  assert.match(sql, /revoke all on function public\._public_skin\(jsonb\) from public, anon, authenticated;/);
+});
