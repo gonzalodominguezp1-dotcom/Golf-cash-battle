@@ -1,21 +1,63 @@
 -- Skins de los rivales en partida: cada jugador de `_tournament_json` lleva su skin equipada y su instancia,
--- solo lo que hace falta para pintarla: { id, seed }. Se lee de `profiles.progress` y se valida aquí: la skin
--- tiene que estar desbloqueada (con instancia en `progress.inventory`, ver 20261026120000_skin_inventory.sql);
--- si no, o si no hay nada, `classic`. Nunca email, saldo, KYC, contadores ni nada más.
+-- solo lo que hace falta para pintarla: { id, seed }. Se lee de `profiles.progress` y se valida aquí:
+--  * Colección `ranking` (rank_*): solo si el jugador tiene el premio en `public.ranking_awards` (lo concede el
+--    servidor al cerrar el periodo; el cliente no puede escribirlo).
+--  * Colección `prestigio` (prestigio_*): solo si el nivel de la XP guardada en el servidor
+--    (`public._level_of_xp`, la misma curva que el cliente) llega al que pide la skin.
+--  * El resto (huevo_mio incluido): que tenga instancia en `progress.inventory` (20261026120000_skin_inventory.sql).
+--  * Si no se cumple, o no hay nada: `classic`. Un id rank_*/prestigio_* que no está en la lista: `classic`.
+-- Lo que NO se valida: la XP y el inventario los manda el cliente en `save_progress` (con un tope por guardado),
+-- así que prestigio e inventario se pueden inflar poco a poco; solo ranking queda cerrado del todo.
+-- Nunca email, saldo, KYC, contadores ni nada más.
 -- Amplía la versión de 20261125120000_avatares_publicos.sql (avatar y marco siguen igual).
--- `create or replace`: la firma no cambia y los grants se conservan (función interna, sin grants a clientes).
+-- `create or replace`: la firma de _tournament_json no cambia y se conservan los grants (función interna).
 
--- 1) Skin pública a partir del progreso guardado.
-create or replace function public._public_skin(p_progress jsonb)
-returns jsonb language plpgsql immutable security definer set search_path = '' as $$
+-- 1) Skin pública a partir del progreso guardado y de los premios del jugador (p_uid; null: bot, solo classic).
+--    Sin security definer: solo la llama _tournament_json (security definer), así que ya lee como su dueño.
+--    Si alguien la llamara con otro rol, RLS de ranking_awards la deja sin premios: classic (falla cerrada).
+drop function if exists public._public_skin(jsonb);
+create or replace function public._public_skin(p_progress jsonb, p_uid uuid)
+returns jsonb language plpgsql stable set search_path = '' as $$
 declare
   v_inv jsonb := case when jsonb_typeof(p_progress -> 'inventory') = 'object' then p_progress -> 'inventory' else '{}'::jsonb end;
   v_id text := case when jsonb_typeof(p_progress -> 'equipped') = 'string' then p_progress ->> 'equipped' end;
+  -- XP con cast seguro: si no es un número, 0 (nunca lanza)
+  v_xp numeric := case when jsonb_typeof(p_progress -> 'xp') = 'number' then (p_progress ->> 'xp')::numeric else 0 end;
+  -- premio de ranking que pide cada skin de la colección ranking (src/progress/skins.js, retos rank*)
+  v_award text;
+  -- nivel que pide cada skin de la colección prestigio (retos prestige*)
+  v_level int;
   v_seed jsonb;
 begin
-  if v_id is null or length(v_id) < 1 or length(v_id) > 32 then v_id := 'classic'; end if;
-  -- desbloqueada = tiene instancia en el inventario (el cliente la crea al desbloquearla); classic es de serie
-  if v_id <> 'classic' and jsonb_typeof(v_inv -> v_id) is distinct from 'object' then v_id := 'classic'; end if;
+  if p_uid is null or v_id is null or length(v_id) < 1 or length(v_id) > 32 then v_id := 'classic'; end if;
+  v_award := case v_id
+    when 'rank_semanal' then 'weekly_top10'
+    when 'rank_semanal_oro' then 'weekly_first'
+    when 'rank_mensual' then 'monthly_top10'
+    when 'rank_mensual_oro' then 'monthly_first'
+    when 'rank_historico' then 'hist_top100'
+  end;
+  v_level := case v_id
+    when 'prestigio_bronce' then 25
+    when 'prestigio_plata' then 50
+    when 'prestigio_oro' then 75
+    when 'prestigio_platino' then 100
+  end;
+  if v_award is not null then
+    -- ranking: el premio lo da el servidor
+    if not exists (select 1 from public.ranking_awards a where a.user_id = p_uid and a.kind = v_award) then
+      v_id := 'classic';
+    end if;
+  elsif v_level is not null then
+    -- prestigio: el nivel de la XP guardada
+    if public._level_of_xp(v_xp) < v_level then v_id := 'classic'; end if;
+  elsif v_id like 'rank\_%' or v_id like 'prestigio\_%' then
+    -- de esas colecciones pero sin regla aquí: no se publica
+    v_id := 'classic';
+  elsif v_id <> 'classic' and jsonb_typeof(v_inv -> v_id) is distinct from 'object' then
+    -- el resto: desbloqueada = tiene instancia en el inventario (el cliente la crea al desbloquearla)
+    v_id := 'classic';
+  end if;
   v_seed := v_inv -> v_id -> 'seed';
   return jsonb_build_object('id', v_id, 'seed',
     case when jsonb_typeof(v_seed) = 'number'
@@ -23,7 +65,7 @@ begin
          else 0 end);
 end $$;
 
-revoke all on function public._public_skin(jsonb) from public, anon, authenticated;
+revoke all on function public._public_skin(jsonb, uuid) from public, anon, authenticated;
 
 -- 2) Jugadores de una partida o torneo: lo de antes (avatar y marco incluidos) más la skin.
 create or replace function public._tournament_json(p_t uuid, p_uid uuid)
@@ -49,8 +91,8 @@ returns jsonb language sql stable security definer set search_path = '' as $$
         'is_me', e.user_id = p_uid,
         'avatar', pr.avatar,
         'frame', public._frame_for(pr.frame, public._level_of_xp(coalesce((pr.progress ->> 'xp')::numeric, 0))),
-        -- skin equipada pública: { id, seed } validada con el inventario (bots y desconocidas: classic)
-        'skin', public._public_skin(pr.progress),
+        -- skin equipada pública: { id, seed } validada con premios, nivel o inventario (bots y desconocidas: classic)
+        'skin', public._public_skin(pr.progress, pr.id),
         'holes_played', coalesce(array_length(e.scores, 1), 0),
         'started', e.started_at is not null,
         'finished', e.finished_at is not null,
