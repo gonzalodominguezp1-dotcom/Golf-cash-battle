@@ -9,11 +9,8 @@ export const otherDevice = (d) => (d === 'mobile' ? 'desktop' : 'mobile');
 
 const norm = (d) => (d === 'mobile' ? 'mobile' : 'desktop');
 
-/** Estado del tour: paso actual, dispositivo propio y el que se está enseñando en el paso de controles. */
-export function startTour(device) {
-  const own = norm(device);
-  return Object.freeze({ index: 0, own, shown: own });
-}
+/** Estado del tour: paso actual y dispositivo que se enseña en el paso de controles (empieza en el propio). */
+export const startTour = (device) => Object.freeze({ index: 0, shown: norm(device) });
 
 const at = (s, index) => Object.freeze({ ...s, index: Math.max(0, Math.min(STEP_IDS.length - 1, index)) });
 export const nextStep = (s) => at(s, s.index + 1);
@@ -32,7 +29,6 @@ export function tourView(s) {
     first: s.index === 0,
     last: s.index === total - 1,
     device: s.shown,
-    native: s.shown === s.own,
   };
 }
 
@@ -55,5 +51,24 @@ export function claimOutcome({ ok = false, value = null } = {}) {
 export const canShowNow = ({ routeId, inMatch = false, splashVisible = false, blocked = false } = {}) =>
   routeId === 'hub' && !inMatch && !splashVisible && !blocked;
 
-/** Botón final: a Modo Libre para practicar; si no está accesible, a Mesas. Destinos de `go()` de main.js. */
-export const finishTarget = ({ freeplayLocked = false } = {}) => (freeplayLocked ? 'lobby' : 'freeplay');
+/**
+ * Qué hace el diálogo con una tecla. `focus` es el índice del elemento enfocado entre los `count` enfocables
+ * del diálogo, o -1 si el foco está fuera (p. ej. tras un clic en el fondo, que lo deja en body).
+ * Acciones: 'skip' (Esc), 'focus' con `index` (Tab atrapado), 'next'/'prev' (flechas en el tour),
+ * 'refocus' (otra tecla con el foco fuera: vuelve a la tarjeta) y 'none'.
+ * La vista para todas las teclas antes de que lleguen a los atajos globales; esto solo decide qué hacer con ellas.
+ */
+export function tutorialKey({ key, shiftKey = false, phase, focus = -1, count = 0, first = false, last = false } = {}) {
+  if (key === 'Escape') return { action: 'skip' };
+  if (key === 'Tab') {
+    if (!count) return { action: 'none' };
+    let index;
+    if (focus < 0) index = shiftKey ? count - 1 : 0;
+    else if (shiftKey) index = focus === 0 ? count - 1 : focus - 1;
+    else index = focus === count - 1 ? 0 : focus + 1;
+    return { action: 'focus', index };
+  }
+  if (phase === 'tour' && key === 'ArrowRight') return { action: last ? 'none' : 'next' };
+  if (phase === 'tour' && key === 'ArrowLeft') return { action: first ? 'none' : 'prev' };
+  return { action: focus < 0 ? 'refocus' : 'none' };
+}

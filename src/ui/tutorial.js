@@ -2,25 +2,31 @@ import './skinReveal.css'; // rayos giratorios (.sr-rays) del revelado de skins
 import './tutorial.css';
 import { sfx } from '../game/audio.js';
 import { icon } from './icons.js';
-import { HOLE_TIME_LIMIT } from '../config.js';
+import { HOLE_TIME_LIMIT, PLATFORM_COMMISSION } from '../config.js';
 import { t } from '../screens/texts/index.js';
 import '../screens/texts/tutorial.js';
-import { startTour, nextStep, prevStep, toggleDevice, tourView, finishTarget } from '../screens/tutorialRules.js';
+import { startTour, nextStep, prevStep, toggleDevice, tourView, tutorialKey } from '../screens/tutorialRules.js';
 
 // Popup de bienvenida tras verificar el email y tutorial por pasos.
-//   openTutorial({ welcome: true, name, device, go, freeplayLocked, vibrate }) -> Promise<'done'|'skip'|'go'>
+//   openTutorial({ welcome: true, name, device, go, vibrate }) -> Promise<'skip'|'go'>
+//   closeTutorial() lo cierra como «Saltar» (p. ej. al empezar una partida en vivo).
 // Sin `welcome` arranca directo en el primer paso («Ver tutorial»). Un solo tutorial abierto a la vez.
-// Teclado: Tab atrapado dentro, Esc = saltar, flechas = atrás/siguiente. Las teclas no llegan a los atajos globales.
+// Teclado: el oyente va en `document` en captura, así que las teclas se paran antes de llegar a los atajos
+// de main.js (en `window`) aunque el foco esté fuera de la tarjeta. #app queda `inert` mientras está abierto.
+// Tab atrapado dentro, Esc = saltar, flechas = atrás/siguiente (reglas en tutorialKey).
+// Sonido y vibración de celebración: el audio solo existe tras un gesto, así que si al abrir aún no suena,
+// se lanzan en el primer toque o tecla dentro del diálogo (también al pulsar «Empezar tutorial»).
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const reduced = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 const COINS = 16;
+const GESTURES = ['pointerdown', 'touchend']; // las teclas llegan por onKey
 
 const STEP_ICON = { intro: 'flag', controls: 'clubs', timer: 'hourglass', tables: 'coins', skins: 'skins', friends: 'users', finish: 'play' };
 
 let open = null;
-export const isTutorialOpen = () => !!open;
+export const closeTutorial = () => open?.close('skip');
 
 function coinsHtml() {
   let out = '';
@@ -35,7 +41,7 @@ function coinsHtml() {
   return out;
 }
 
-function stepBody(v, freeplayLocked) {
+function stepBody(v) {
   switch (v.id) {
     case 'controls': {
       const m = v.device === 'mobile';
@@ -47,15 +53,15 @@ function stepBody(v, freeplayLocked) {
     case 'timer':
       return `<h2 class="tut-h" id="tut-h">${esc(t('tutorial.timerTitle'))}</h2><p class="tut-p">${esc(t('tutorial.timerText', { s: HOLE_TIME_LIMIT }))}</p>`;
     case 'tables':
-      return `<h2 class="tut-h" id="tut-h">${esc(t('tutorial.tablesTitle'))}</h2><p class="tut-p">${esc(t('tutorial.tablesText'))}</p><p class="tut-note">${esc(t('tutorial.tablesNote'))}</p>`;
+      return `<h2 class="tut-h" id="tut-h">${esc(t('tutorial.tablesTitle'))}</h2><p class="tut-p">${esc(t('tutorial.tablesText', { pct: Math.round(PLATFORM_COMMISSION * 100) }))}</p><p class="tut-note">${esc(t('tutorial.tablesNote'))}</p>`;
     case 'finish':
-      return `<h2 class="tut-h tut-h-big" id="tut-h">${esc(t('tutorial.finishTitle'))}</h2><p class="tut-p">${esc(t(freeplayLocked ? 'tutorial.finishTextTables' : 'tutorial.finishText'))}</p>`;
+      return `<h2 class="tut-h tut-h-big" id="tut-h">${esc(t('tutorial.finishTitle'))}</h2><p class="tut-p">${esc(t('tutorial.finishText'))}</p>`;
     default:
       return `<h2 class="tut-h" id="tut-h">${esc(t(`tutorial.${v.id}Title`))}</h2><p class="tut-p">${esc(t(`tutorial.${v.id}Text`))}</p>`;
   }
 }
 
-export function openTutorial({ welcome = false, name = '', device = 'desktop', go = () => {}, freeplayLocked = false, vibrate = false } = {}) {
+export function openTutorial({ welcome = false, name = '', device = 'desktop', go = () => {}, vibrate = false } = {}) {
   if (open) return open.promise;
   let resolve;
   const promise = new Promise((r) => { resolve = r; });
@@ -68,7 +74,10 @@ export function openTutorial({ welcome = false, name = '', device = 'desktop', g
   root.setAttribute('aria-labelledby', 'tut-h');
   document.body.append(root);
   document.body.classList.add('sk-noscroll');
-  open = { promise };
+  // el hub de debajo no recibe foco ni clics mientras está abierto
+  const app = document.getElementById('app');
+  const appWasInert = !!app?.inert;
+  if (app) app.inert = true;
 
   let tour = startTour(device);
   let closed = false;
@@ -76,7 +85,10 @@ export function openTutorial({ welcome = false, name = '', device = 'desktop', g
   const close = (result, target) => {
     if (closed) return;
     closed = true;
-    root.removeEventListener('keydown', onKey);
+    document.removeEventListener('keydown', onKey, true);
+    document.removeEventListener('focusin', onFocusIn, true);
+    stopGestures();
+    if (app) app.inert = appWasInert;
     document.body.classList.remove('sk-noscroll');
     root.classList.add('tut-out');
     setTimeout(() => root.remove(), calm ? 0 : 220);
@@ -85,31 +97,58 @@ export function openTutorial({ welcome = false, name = '', device = 'desktop', g
     else if (opener?.isConnected) opener.focus?.({ preventScroll: true });
     resolve(result);
   };
+  open = { promise, close };
 
   const focusables = () => [...root.querySelectorAll(FOCUSABLE)].filter((el) => !el.closest('[hidden]'));
+  const primary = () => root.querySelector('[data-tut="start"], [data-tut="next"]');
   function onKey(e) {
     e.stopPropagation(); // los atajos globales (1-6, Esc = atrás, Enter) no deben actuar bajo el diálogo
-    if (e.key === 'Escape') { e.preventDefault(); close('skip'); return; }
-    if (e.key === 'Tab') {
-      const list = focusables();
-      if (!list.length) return;
-      const i = list.indexOf(document.activeElement);
-      const j = e.shiftKey ? (i <= 0 ? list.length - 1 : i - 1) : (i === list.length - 1 ? 0 : i + 1);
-      e.preventDefault();
-      list[j].focus();
-      return;
-    }
-    if (root.dataset.phase === 'tour' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-      if (e.target.closest?.('input, textarea')) return;
-      e.preventDefault();
-      const v = tourView(tour);
-      if (e.key === 'ArrowRight' && !v.last) move(nextStep(tour));
-      if (e.key === 'ArrowLeft' && !v.first) move(prevStep(tour));
-    }
+    if (cheering) celebrate(e);
+    const list = focusables();
+    const v = tourView(tour);
+    const { action, index } = tutorialKey({
+      key: e.key, shiftKey: e.shiftKey, phase: root.dataset.phase,
+      focus: list.indexOf(document.activeElement), count: list.length, first: v.first, last: v.last,
+    });
+    if (action === 'none') return;
+    if (action === 'refocus') { primary()?.focus({ preventScroll: true }); return; }
+    e.preventDefault();
+    if (action === 'skip') close('skip');
+    else if (action === 'focus') list[index].focus();
+    else if (action === 'next') move(nextStep(tour));
+    else if (action === 'prev') move(prevStep(tour));
   }
-  root.addEventListener('keydown', onKey);
+  // el foco que se escapa (a un aviso fuera de #app, por ejemplo) vuelve a la tarjeta
+  function onFocusIn(e) {
+    if (!root.contains(e.target)) primary()?.focus({ preventScroll: true });
+  }
+  document.addEventListener('keydown', onKey, true);
+  document.addEventListener('focusin', onFocusIn, true);
 
-  const tap = () => { try { sfx.tap(); } catch { } };
+  const tap = () => sfx.tap();
+
+  // celebración: al abrir si ya hay audio; si no, en el primer gesto dentro del diálogo (main.js
+  // desbloquea el audio en `document` en captura, antes que estos oyentes de `root`)
+  let cheering = welcome;
+  let soundDone = false;
+  let buzzDone = !vibrate;
+  function celebrate(e) {
+    // saltar no celebra
+    if (e?.key === 'Escape' || e?.target?.closest?.('[data-tut="skip"]')) return;
+    if (!soundDone && sfx.reward.reveal(2) > 0) {
+      soundDone = true;
+      setTimeout(() => sfx.coins(), 350);
+    }
+    // sin gesto previo el navegador ignora la vibración y devuelve false: se reintenta en el siguiente
+    if (!buzzDone) buzzDone = navigator.vibrate?.([40, 30, 90]) !== false;
+    if (soundDone && buzzDone) stopGestures();
+  }
+  function stopGestures() {
+    cheering = false;
+    for (const ev of GESTURES) root.removeEventListener(ev, celebrate, true);
+  }
+  // en silencio reveal() devuelve 0: se reintenta en cada gesto hasta salir del popup (no suena, como debe)
+  if (welcome) for (const ev of GESTURES) root.addEventListener(ev, celebrate, true);
 
   function paintWelcome() {
     root.dataset.phase = 'welcome';
@@ -129,13 +168,9 @@ export function openTutorial({ welcome = false, name = '', device = 'desktop', g
           <button type="button" class="tut-link" data-tut="skip">${esc(t('tutorial.skip'))}</button>
         </div>
       </div>`;
-    root.querySelector('[data-tut="start"]').addEventListener('click', () => { tap(); paintTour(); });
+    root.querySelector('[data-tut="start"]').addEventListener('click', () => { tap(); stopGestures(); paintTour(); });
     root.querySelector('[data-tut="skip"]').addEventListener('click', () => close('skip'));
-    try {
-      sfx.reward.reveal(2);
-      setTimeout(() => { try { sfx.coins(); } catch { } }, 350);
-    } catch { }
-    if (vibrate) { try { navigator.vibrate?.([40, 30, 90]); } catch { } }
+    celebrate();
     root.querySelector('[data-tut="start"]').focus({ preventScroll: true });
   }
 
@@ -167,7 +202,7 @@ export function openTutorial({ welcome = false, name = '', device = 'desktop', g
       const v = tourView(tour);
       if (!v.last) return move(nextStep(tour));
       tap();
-      close('go', finishTarget({ freeplayLocked }));
+      close('go', 'freeplay');
     });
     paintStep();
     root.querySelector('[data-tut="next"]').focus({ preventScroll: true });
@@ -184,12 +219,12 @@ export function openTutorial({ welcome = false, name = '', device = 'desktop', g
     const hadFocus = root.contains(document.activeElement) ? document.activeElement.dataset?.tut : null;
     body.innerHTML = `<span class="tut-ill tut-ill-${v.id}" aria-hidden="true">${icon(STEP_ICON[v.id], { size: 64 })}</span>
       <p class="tut-count">${esc(t('tutorial.progress', { current: v.current, total: v.total }))}</p>
-      ${stepBody(v, freeplayLocked)}`;
+      ${stepBody(v)}`;
     body.querySelector('[data-tut="swap"]')?.addEventListener('click', () => { tap(); tour = toggleDevice(tour); paintStep(); });
     const back = root.querySelector('[data-tut="back"]');
     back.hidden = v.first;
     const next = root.querySelector('[data-tut="next"]');
-    next.textContent = v.last ? t(freeplayLocked ? 'tutorial.finishTables' : 'tutorial.finishFreeplay') : t('tutorial.next');
+    next.textContent = v.last ? t('tutorial.finishFreeplay') : t('tutorial.next');
     next.classList.toggle('tut-go', v.last);
     // el foco no se pierde al repintar: vuelve al botón que lo tenía (o a Siguiente si ya no está)
     const want = hadFocus && root.querySelector(`[data-tut="${hadFocus}"]:not([hidden])`);

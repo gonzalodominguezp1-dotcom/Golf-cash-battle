@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   STEP_IDS, deviceFromPointer, otherDevice, startTour, nextStep, prevStep, toggleDevice, tourView,
-  shouldOffer, claimOutcome, canShowNow, finishTarget,
+  shouldOffer, claimOutcome, canShowNow, tutorialKey,
 } from '../src/screens/tutorialRules.js';
 
 test('pasos: orden fijo, un solo paso de controles', () => {
@@ -56,15 +56,12 @@ test('controles: ver el otro dispositivo y volver; se recuerda al avanzar', () =
   let s = nextStep(startTour('mobile'));
   assert.equal(tourView(s).id, 'controls');
   assert.equal(tourView(s).device, 'mobile');
-  assert.equal(tourView(s).native, true);
   s = toggleDevice(s);
   assert.equal(tourView(s).device, 'desktop');
-  assert.equal(tourView(s).native, false);
   s = prevStep(nextStep(s));
   assert.equal(tourView(s).device, 'desktop');
   s = toggleDevice(s);
   assert.equal(tourView(s).device, 'mobile');
-  assert.equal(tourView(s).native, true);
 });
 
 test('cuándo se ofrece: solo recién verificado y sin marca local', () => {
@@ -91,8 +88,29 @@ test('momento: solo en el hub, sin partida, sin splash y sin otra ventana encima
   assert.equal(canShowNow({}), false);
 });
 
-test('cierre: a Modo Libre si está abierto, si no a Mesas', () => {
-  assert.equal(finishTarget({ freeplayLocked: false }), 'freeplay');
-  assert.equal(finishTarget({ freeplayLocked: true }), 'lobby');
-  assert.equal(finishTarget(), 'freeplay');
+test('teclas: Esc salta y Tab gira dentro del diálogo, con el foco dentro o fuera', () => {
+  const base = { phase: 'tour', count: 3 };
+  assert.deepEqual(tutorialKey({ ...base, key: 'Escape', focus: 1 }), { action: 'skip' });
+  assert.deepEqual(tutorialKey({ ...base, key: 'Escape', focus: -1 }), { action: 'skip' });
+  assert.deepEqual(tutorialKey({ ...base, key: 'Tab', focus: 0 }), { action: 'focus', index: 1 });
+  assert.deepEqual(tutorialKey({ ...base, key: 'Tab', focus: 2 }), { action: 'focus', index: 0 });
+  assert.deepEqual(tutorialKey({ ...base, key: 'Tab', shiftKey: true, focus: 0 }), { action: 'focus', index: 2 });
+  // clic en el fondo o en el texto: el foco está en body; Tab vuelve al primero, Shift+Tab al último
+  assert.deepEqual(tutorialKey({ ...base, key: 'Tab', focus: -1 }), { action: 'focus', index: 0 });
+  assert.deepEqual(tutorialKey({ ...base, key: 'Tab', shiftKey: true, focus: -1 }), { action: 'focus', index: 2 });
+  assert.deepEqual(tutorialKey({ ...base, key: 'Tab', count: 0, focus: -1 }), { action: 'none' });
+});
+
+test('teclas: un atajo global con el foco fuera devuelve el foco a la tarjeta; dentro no hace nada', () => {
+  assert.deepEqual(tutorialKey({ phase: 'welcome', key: '1', focus: -1, count: 2 }), { action: 'refocus' });
+  assert.deepEqual(tutorialKey({ phase: 'tour', key: 'Enter', focus: -1, count: 3 }), { action: 'refocus' });
+  assert.deepEqual(tutorialKey({ phase: 'tour', key: '1', focus: 0, count: 3 }), { action: 'none' });
+});
+
+test('teclas: flechas solo en el tour y sin salirse de los límites', () => {
+  assert.deepEqual(tutorialKey({ phase: 'tour', key: 'ArrowRight', focus: 0, count: 3 }), { action: 'next' });
+  assert.deepEqual(tutorialKey({ phase: 'tour', key: 'ArrowLeft', focus: 0, count: 3 }), { action: 'prev' });
+  assert.deepEqual(tutorialKey({ phase: 'tour', key: 'ArrowRight', focus: 0, count: 3, last: true }), { action: 'none' });
+  assert.deepEqual(tutorialKey({ phase: 'tour', key: 'ArrowLeft', focus: 0, count: 3, first: true }), { action: 'none' });
+  assert.deepEqual(tutorialKey({ phase: 'welcome', key: 'ArrowRight', focus: 0, count: 2 }), { action: 'none' });
 });

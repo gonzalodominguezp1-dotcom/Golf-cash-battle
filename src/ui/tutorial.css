@@ -103,16 +103,9 @@
   .tut-list li { font-size: 13px; }
 }
 
-/* movimiento reducido: la misma información, sin rebotes, giros ni monedas */
+/* movimiento reducido: la misma información, sin rebotes, giros ni monedas.
+   tutorial.js pone .tut-calm con (prefers-reduced-motion: reduce) al abrir; las monedas ni se pintan */
+.tut-root.tut-calm, .tut-calm .tut-welcome, .tut-calm .tut-badge, .tut-calm .tut-start, .tut-calm .tut-ill { animation: none; }
 .tut-calm .tut-rays, .tut-calm .tut-coins { display: none; }
-.tut-calm .tut-welcome, .tut-calm .tut-badge { animation: tut-in 0.3s ease-out both; }
 .tut-calm .tut-shine { animation: none; background: none; color: #fff; }
-.tut-calm .tut-start, .tut-calm .tut-ill { animation: none; }
-@media (prefers-reduced-motion: reduce) {
-  .tut-root, .tut-welcome, .tut-badge { animation: none; }
-  .tut-rays, .tut-coins { display: none; }
-  .tut-shine { animation: none; background: none; color: #fff; }
-  .tut-start, .tut-ill { animation: none; }
-  .tut-bar i { transition: none; }
-  .tut-root.tut-out { transition: none; }
-}
+.tut-calm .tut-bar i, .tut-root.tut-calm.tut-out { transition: none; }
