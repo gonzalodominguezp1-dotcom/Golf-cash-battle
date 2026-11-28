@@ -92,14 +92,43 @@ test('zona muerta: hasta separarse 14 px de la bola no hay tiro armado', () => {
   assert.equal(touchAimPhase({ dist: 3, maxDist: 12 }), 'idle');
 });
 
-test('volver a la bola: cancela solo si el dedo ya se había alejado', () => {
+test('volver a la bola: cancela solo con el dedo casi encima del inicio y tras haberse alejado', () => {
   // saliendo, entre la zona muerta y el radio de cancelar: se apunta
   assert.equal(touchAimPhase({ dist: 20, maxDist: 20 }), 'aim');
-  // se alejó y vuelve cerca de la bola: suelta aquí para cancelar
-  assert.equal(touchAimPhase({ dist: 20, maxDist: 90 }), 'cancel');
+  // se alejó y vuelve a la zona muerta: suelta aquí para cancelar
+  assert.equal(touchAimPhase({ dist: 14, maxDist: 90 }), 'cancel');
   assert.equal(touchAimPhase({ dist: 2, maxDist: 90 }), 'cancel');
   // se vuelve a alejar: otra vez apuntando
   assert.equal(touchAimPhase({ dist: 60, maxDist: 90 }), 'aim');
+});
+
+test('afinar hacia atrás hasta 20 px de la bola no cancela un putt corto', () => {
+  assert.equal(touchAimPhase({ dist: 20, maxDist: 90 }), 'aim');
+  assert.equal(touchAimPhase({ dist: 15, maxDist: 40 }), 'aim');
+});
+
+/** Recorre un trazo (puntos relativos al toque inicial) y devuelve la fase al final. */
+function phaseAfter(points) {
+  let maxDist = 0, phase = 'idle';
+  for (const [x, y] of points) {
+    const dist = Math.hypot(x, y);
+    maxDist = Math.max(maxDist, dist);
+    phase = touchAimPhase({ dist, maxDist });
+  }
+  return phase;
+}
+
+test('corrección lateral en un putt corto no cancela (traza h=390: baja 20, 25 a un lado, vuelve a 5)', () => {
+  assert.equal(phaseAfter([[0, 10], [0, 20], [12, 20], [25, 20], [25, 10], [25, 5]]), 'aim');
+  // en cambio, devolver el dedo casi encima del inicio sí cancela
+  assert.equal(phaseAfter([[0, 20], [25, 20], [10, 5], [3, 3]]), 'cancel');
+});
+
+test('límites exactos: cancela a 14 px y no a 14.01; hace falta pasar de 28 px', () => {
+  assert.equal(touchAimPhase({ dist: TOUCH_DEADZONE_PX, maxDist: 90 }), 'cancel');
+  assert.equal(touchAimPhase({ dist: 14.01, maxDist: 90 }), 'aim');
+  assert.equal(touchAimPhase({ dist: 5, maxDist: TOUCH_CANCEL_PX }), 'aim', 'sin pasar de 28 px no hay cancelar');
+  assert.equal(touchAimPhase({ dist: 5, maxDist: 28.01 }), 'cancel');
 });
 
 test('soltar: solo tira apuntando y con la potencia mínima táctil', () => {

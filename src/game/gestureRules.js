@@ -7,7 +7,7 @@ export const OVERVIEW_ZOOM = Object.freeze({ min: 0.55, max: 1.9 });
 
 /** Tiro táctil: hasta separarse esto de donde se tocó la bola, soltar no tira (toque corto). */
 export const TOUCH_DEADZONE_PX = 14;
-/** Tiro táctil: tras alejarse, volver a menos de esto del punto de inicio cancela el tiro. */
+/** Tiro táctil: hay que alejarse más de esto antes de poder cancelar volviendo a la zona muerta. */
 export const TOUCH_CANCEL_PX = 28;
 /** Tiro táctil: potencia mínima para tirar (el ratón sigue con la suya). */
 export const TOUCH_MIN_POWER = 0.08;
@@ -64,12 +64,12 @@ export function approachZoom(current, target, dt) {
  * ha llegado a tener (`maxDist`).
  * - 'idle': no ha salido de la zona muerta; soltar no tira.
  * - 'aim': apuntando; soltar tira si llega a la potencia mínima.
- * - 'cancel': se alejó y ha vuelto junto a la bola; soltar cancela.
+ * - 'cancel': pasó de TOUCH_CANCEL_PX y ha vuelto a la zona muerta (casi encima del inicio); soltar cancela.
  * @returns {'idle'|'aim'|'cancel'}
  */
 export function touchAimPhase({ dist, maxDist }) {
   if (!(maxDist > TOUCH_DEADZONE_PX)) return 'idle';
-  if (dist <= TOUCH_CANCEL_PX && maxDist > TOUCH_CANCEL_PX) return 'cancel';
+  if (maxDist > TOUCH_CANCEL_PX && dist <= TOUCH_DEADZONE_PX) return 'cancel';
   return 'aim';
 }
 
