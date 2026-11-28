@@ -31,7 +31,7 @@ import { installThumbObserver, thumbCached, upgradeImg, warmThumbs } from './ui/
 import { mountAuth } from './ui/authScreen.js';
 import { LiveRoom } from './match/LiveRoom.js';
 import { seatLook } from './match/playerRules.js';
-import { buildRoster, humanLeaders, liveStandings, roundComplete, roundReady, seededRng, withBotSkins } from './match/liveRules.js';
+import { botSkinsOf, buildRoster, humanLeaders, liveStandings, roundComplete, roundReady, seededRng, withBotSkins } from './match/liveRules.js';
 import { notify } from './ui/notifyPopup.js';
 import { createNotifier } from './ui/notifier.js';
 import { createPartyWatch } from './match/partyWatch.js';
@@ -215,9 +215,6 @@ const persistOn = () => PERSISTENT_RENDERER && !urlOff('persist');
 const reusableGame = ({ reuse = false, live = false, prepared = null } = {}) =>
   canReuseGame({ reuse, enabled: persistOn(), live, persistentLive: PERSISTENT_LIVE, prepared: !!prepared, game })
   && game.antialias === (getQuality() !== 'low');
-
-/** Skins ({ id, seed }) de los bots de una partida contra bots: las mismas que les pondrá game.load (withBotSkins). */
-const botSkinsOf = (match, players) => withBotSkins(match.id, players.filter((p) => p.isBot)).map((p) => p.skin);
 
 /** Empieza a construir el hoyo siguiente (o el desempate) en el juego en curso mientras se ve el resultado. */
 function prepareNextHole(course, ghosts) {

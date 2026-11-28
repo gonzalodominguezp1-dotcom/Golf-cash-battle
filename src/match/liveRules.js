@@ -23,8 +23,9 @@ export function seededRng(text) {
   };
 }
 
-// skins que puede llevar un bot: todas menos las secretas por código
-const BOT_SKINS = SKINS.filter((s) => !s.unlock?.code);
+// skins que puede llevar un bot: ni las secretas por código ni los trofeos (ranking y prestigio), que en un
+// rival humano solo se ven si los ha ganado
+const BOT_SKINS = SKINS.filter((s) => !s.unlock?.code && s.collection !== 'ranking' && s.collection !== 'prestigio');
 
 /**
  * Skin de un bot ({ id, seed }): al azar, pero sale del id de la partida y del bot, así que
@@ -36,9 +37,17 @@ export function botLook(matchId, botId) {
   return { id, seed: Math.floor(rng() * 1000) };
 }
 
-/** Rivales con skin: los bots sin ella reciben la suya (botLook); los demás, la que traen (o classic). */
+/**
+ * Rivales con skin: los bots sin ella reciben la suya (botLook); los demás, la que traen (ya limpia en
+ * toPlayer/buildRoster) o classic.
+ */
 export function withBotSkins(matchId, players) {
-  return players.map((p) => ({ ...p, skin: p.skin ? skinLook(p.skin) : p.isBot ? botLook(matchId, p.id) : skinLook(null) }));
+  return players.map((p) => ({ ...p, skin: p.skin ?? (p.isBot ? botLook(matchId, p.id) : skinLook(null)) }));
+}
+
+/** Skins ({ id, seed }) de los bots a preparar (sala, hoyo siguiente): las mismas que les pondrá game.load (withBotSkins). */
+export function botSkinsOf(match, players) {
+  return withBotSkins(match.id, players.filter((p) => p.isBot)).map((p) => p.skin);
 }
 
 /**

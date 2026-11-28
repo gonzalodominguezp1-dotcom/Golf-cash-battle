@@ -1,5 +1,7 @@
 // Skins de los rivales en partida: lo que llega del servidor ({ id, seed }) -> skin del catálogo e instancia,
 // y la caché de materiales por skin + instancia. Pura (sin three ni DOM): se prueba en Node.
+// La skin se limpia en la frontera (toPlayer, buildRoster, botLook) con skinLook; después se confía en ella.
+// ghostHandleFor la vuelve a limpiar porque también recibe la del rival del desempate en vivo.
 import { SKINS } from '../progress/skins.js';
 
 const CLASSIC = 'classic';
@@ -25,15 +27,14 @@ export function ghostKey(raw) {
   return `${id}:${seed}`;
 }
 
-/** Rivales a preparar: la lista de skins, o (como antes) un número de rivales, que se preparan con classic. */
+/** Rivales a preparar: la lista de skins tal cual ([{ id, seed }]); sin lista, ninguno. */
 export function ghostLooks(ghosts) {
-  if (Array.isArray(ghosts)) return ghosts.map(skinLook);
-  return Array.from({ length: Math.max(0, ghosts | 0) }, () => skinLook(null));
+  return Array.isArray(ghosts) ? ghosts : [];
 }
 
 /**
  * Material del rival desde la caché (Map clave -> handle). Si falta, lo crea con make(skin, instance).
- * Devuelve { handle, created }.
+ * Devuelve { handle, created }. Acepta una skin cruda: la limpia aquí.
  */
 export function ghostHandleFor(cache, raw, make) {
   const key = ghostKey(raw);
@@ -43,4 +44,14 @@ export function ghostHandleFor(cache, raw, make) {
   const handle = make(skin, instance);
   cache.set(key, handle);
   return { handle, created: true };
+}
+
+/** Preparación (prepare / prepareNext): crea en la caché un material por skin + instancia; devuelve solo los nuevos. */
+export function prepareGhostHandles(cache, ghosts, make) {
+  const created = [];
+  for (const look of ghostLooks(ghosts)) {
+    const r = ghostHandleFor(cache, look, make);
+    if (r.created) created.push(r.handle);
+  }
+  return created;
 }

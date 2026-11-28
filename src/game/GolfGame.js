@@ -21,7 +21,7 @@ import { labelTexture, softDotTexture } from './render/textures.js';
 import { attachSkinDecor, createSkinMaterial } from './render/ballSkins.js';
 import { SkinFX } from './render/skins/skinFx.js';
 import { SKINS } from '../progress/skins.js';
-import { ghostHandleFor, ghostLooks } from './rivalSkins.js';
+import { ghostHandleFor, prepareGhostHandles } from './rivalSkins.js';
 import { HOLE_TIME_LIMIT, maxStrokesOf } from '../config.js';
 import { PERF, perf } from './perfProbe.js';
 import { INTRO_SKIP } from './loadingFlags.js';
@@ -343,7 +343,7 @@ export class GolfGame {
    * física, ni golpes, ni bots, ni bucle, ni audio. load() con la misma clave arranca en el camino rápido.
    * Resuelve true si quedó listo, false si se canceló. Un error se propaga.
    */
-  async prepare(course, { skin = SKINS[0], instance = null, ghosts = 0, signal = null, onProgress, onStep } = {}) {
+  async prepare(course, { skin = SKINS[0], instance = null, ghosts = [], signal = null, onProgress, onStep } = {}) {
     const token = ++this.#loadToken;
     // cancelado desde fuera, liberado o reemplazado por otra carga
     const stale = () => !!signal?.cancelled || this.disposed || token !== this.#loadToken;
@@ -413,35 +413,40 @@ export class GolfGame {
   }
 
   /**
-   * Réplicas de la preparación: materiales de las skins reales de los rivales (ghosts: [{ id, seed }], o un número
-   * como antes) creados ya en la caché, más mallas y una etiqueta de prueba para compilarlos.
+   * Réplicas de la preparación: materiales de las skins reales de los rivales (ghosts: [{ id, seed }]) creados ya
+   * en la caché, más mallas y una etiqueta de prueba para compilarlos.
    * Devuelve esas piezas de prueba (se quitan tras compilar).
    */
   #prepareGhosts(ghosts) {
     this.ghostGeo = new THREE.SphereGeometry(BALL_R, 20, 14);
     this.ghostHandles = new Map();
-    const looks = ghostLooks(ghosts);
-    const probes = [];
-    for (const look of looks) {
-      const { handle, created } = ghostHandleFor(this.ghostHandles, look, (s, i) => this.#ghostHandle(s, i));
-      if (!created) continue;
-      const mesh = new THREE.Mesh(this.ghostGeo, handle.material);
-      mesh.position.set(this.course.tee[0], -50, this.course.tee[1]);
-      probes.push(mesh);
-    }
-    if (looks.length) {
-      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture('', '#ffffff'), transparent: true, depthWrite: false }));
-      label.renderOrder = 10;
-      label.position.set(this.course.tee[0], -50, this.course.tee[1]);
-      probes.push(label);
-    }
+    const probes = this.#ghostProbes(this.ghostHandles, ghosts, this.theme, this.course.tee);
     for (const o of probes) this.scene.add(o);
     return probes;
   }
 
-  /** Material fantasma de un rival: su skin con su instancia (seed), en calidad low y semitransparente. */
+  /**
+   * Piezas de prueba de los rivales (prepare y prepareNext): un material nuevo por skin + instancia en la caché
+   * (con el tema de esa escena), una malla bajo el tee por cada uno y una etiqueta si hay rivales.
+   */
+  #ghostProbes(cache, ghosts, theme, [tx, tz]) {
+    const probes = prepareGhostHandles(cache, ghosts, (s, i) => this.#ghostHandle(s, i, theme)).map((handle) => {
+      const mesh = new THREE.Mesh(this.ghostGeo, handle.material);
+      mesh.position.set(tx, -50, tz);
+      return mesh;
+    });
+    if (cache.size) {
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture('', '#ffffff'), transparent: true, depthWrite: false }));
+      label.renderOrder = 10;
+      label.position.set(tx, -50, tz);
+      probes.push(label);
+    }
+    return probes;
+  }
+
+  /** Material fantasma de un rival: su skin con su instancia (seed, siempre de rivalLook), en calidad low y semitransparente. */
   #ghostHandle(skin, instance, theme = this.theme) {
-    const handle = createSkinMaterial(skin, { quality: 'low', instance: instance ?? {}, theme });
+    const handle = createSkinMaterial(skin, { quality: 'low', instance, theme });
     handle.material.transparent = true;
     handle.material.opacity = 0.75;
     return handle;
@@ -456,7 +461,7 @@ export class GolfGame {
    * ni tick, ni bola de física, ni golpes, ni bots, ni bucle, ni audio. Solo un hoyo por delante: otra llamada
    * cancela la anterior. load() con la misma clave hace el intercambio. Resuelve true si quedó lista.
    */
-  async prepareNext(course, { ghosts = 0, signal = null } = {}) {
+  async prepareNext(course, { ghosts = [], signal = null } = {}) {
     if (this.disposed || !course || !this.skin) return false;
     this.cancelNext();
     const n = {
@@ -625,24 +630,10 @@ export class GolfGame {
 
   /** Réplicas de prueba del hoyo siguiente (sus skins y materiales) y, si el tema cambia los reflejos, el material nuevo de la bola. */
   #nextProbes(n, ghosts) {
-    const probes = [];
     const [tx, tz] = n.course.tee;
     n.ghostHandles = new Map();
-    const looks = ghostLooks(ghosts);
     this.ghostGeo ??= new THREE.SphereGeometry(BALL_R, 20, 14);
-    for (const look of looks) {
-      const { handle, created } = ghostHandleFor(n.ghostHandles, look, (s, i) => this.#ghostHandle(s, i, n.theme));
-      if (!created) continue;
-      const mesh = new THREE.Mesh(this.ghostGeo, handle.material);
-      mesh.position.set(tx, -50, tz);
-      probes.push(mesh);
-    }
-    if (looks.length) {
-      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture('', '#ffffff'), transparent: true, depthWrite: false }));
-      label.renderOrder = 10;
-      label.position.set(tx, -50, tz);
-      probes.push(label);
-    }
+    const probes = this.#ghostProbes(n.ghostHandles, ghosts, n.theme, n.course.tee);
     if (this.ballMesh && ballLook(n.theme) !== ballLook(this.theme)) {
       n.skinHandle = createSkinMaterial(this.skin, { quality: getQuality(), instance: this.instance ?? {}, theme: n.theme });
       const mesh = new THREE.Mesh(this.ballMesh.geometry, n.skinHandle.material);

@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { toPlayer } from '../src/match/playerRules.js';
-import { botLook, buildRoster, withBotSkins } from '../src/match/liveRules.js';
-import { ghostHandleFor, ghostKey, ghostLooks, rivalLook, skinLook } from '../src/game/rivalSkins.js';
-import { SKINS, skinById } from '../src/progress/skins.js';
+import { botLook, botSkinsOf, buildRoster, withBotSkins } from '../src/match/liveRules.js';
+import { ghostHandleFor, ghostKey, ghostLooks, prepareGhostHandles, rivalLook, skinLook } from '../src/game/rivalSkins.js';
+import { CHALLENGES, SKINS, skinById } from '../src/progress/skins.js';
 
 // ---------- del servidor al cliente ----------
 
@@ -66,8 +66,11 @@ test('buildRoster: añadir la skin no cambia los nombres ni el nivel de los bots
   // el nivel sale de la serie roster:<id>: la skin usa otra serie
   assert.equal(a.length, 7);
   for (const r of a) assert.ok(r.skill >= 0.3 && r.skill <= 0.9);
-  const b = buildRoster(match).filter((r) => r.isBot);
-  assert.deepEqual(a.map((r) => [r.name, r.skill]), b.map((r) => [r.name, r.skill]));
+  // foto fija: los mismos nombres y niveles que antes de las skins (un rng() de más en buildRoster los mueve)
+  assert.deepEqual(a.map((r) => [r.name, Number(r.skill.toFixed(6))]), [
+    ['Lucía', 0.720765], ['Nora', 0.647514], ['Vera', 0.379897], ['Valen', 0.590917],
+    ['Sofía', 0.77003], ['Alba', 0.422841], ['Diego', 0.768421],
+  ]);
 });
 
 // ---------- bots deterministas ----------
@@ -91,6 +94,15 @@ test('bot: nunca lleva una skin secreta por código', () => {
   for (let i = 0; i < 200; i++) {
     const skin = skinById(botLook(`m${i}`, 'bot0').id);
     assert.ok(!skin.unlock?.code, `${skin.id} es por código`);
+  }
+});
+
+test('bot: nunca lleva una skin de trofeo (ranking ni prestigio)', () => {
+  for (let i = 0; i < 400; i++) {
+    for (const b of ['bot1', 'bot4']) {
+      const skin = skinById(botLook(`t${i}`, b).id);
+      assert.ok(!['ranking', 'prestigio'].includes(skin.collection), `${skin.id} es de ${skin.collection}`);
+    }
   }
 });
 
@@ -157,10 +169,42 @@ test('F3: lo preparado para el hoyo siguiente se reutiliza al montar los rivales
   assert.equal(calls.length, 2);
 });
 
-test('ghostLooks acepta la lista de skins o, como antes, un número (classic)', () => {
-  assert.deepEqual(ghostLooks([{ id: 'mint', seed: 4 }]), [{ id: 'mint', seed: 4 }]);
-  assert.deepEqual(ghostLooks(2), [{ id: 'classic', seed: 0 }, { id: 'classic', seed: 0 }]);
+test('ghostLooks conserva los { id, seed } de la lista; sin lista, nada', () => {
+  const list = [{ id: 'mint', seed: 4 }, { id: 'galaxy', seed: 77 }];
+  assert.deepEqual(ghostLooks(list), list);
+  assert.deepEqual(ghostLooks(2), []);
   assert.deepEqual(ghostLooks(undefined), []);
+});
+
+test('F3: botSkinsOf da las mismas skins (ghostKey) que game.load pone a los bots', () => {
+  const match = { id: 'm-f3' };
+  const players = [
+    { id: 'me', name: 'Yo' },
+    { id: 'bot1', isBot: true }, { id: 'bot2', isBot: true }, { id: 'bot5', isBot: true },
+  ];
+  const prepared = botSkinsOf(match, players);
+  const loaded = withBotSkins(match.id, players.filter((p) => p.isBot)).map((p) => p.skin);
+  assert.equal(prepared.length, 3);
+  assert.deepEqual(prepared.map(ghostKey), loaded.map(ghostKey));
+  // y la preparación, con esa lista, crea justo los materiales que pedirá #buildBots
+  const cache = new Map();
+  const { calls, make } = fakeMake();
+  const created = prepareGhostHandles(cache, prepared, make);
+  assert.deepEqual([...cache.keys()].sort(), [...new Set(loaded.map(ghostKey))].sort());
+  assert.equal(created.length, calls.length);
+  for (const s of loaded) assert.equal(ghostHandleFor(cache, s, make).created, false);
+});
+
+test('prepareGhostHandles: un material por skin + instancia y solo devuelve los nuevos', () => {
+  const cache = new Map();
+  const { calls, make } = fakeMake();
+  const looks = [{ id: 'gold', seed: 1 }, { id: 'gold', seed: 1 }, { id: 'galaxy', seed: 3 }];
+  const first = prepareGhostHandles(cache, looks, make);
+  assert.equal(first.length, 2);
+  assert.deepEqual(first.map((h) => h.instance), [{ seed: 1 }, { seed: 3 }]);
+  assert.equal(prepareGhostHandles(cache, looks, make).length, 0);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(prepareGhostHandles(new Map(), 3, make), []);
 });
 
 // ---------- fuentes (GolfGame necesita WebGL: se mira el código) ----------
@@ -183,19 +227,27 @@ test('GolfGame: los rivales ya no salen al azar', () => {
 test('GolfGame: el material del rival lleva su instancia, calidad low y la opacidad de siempre', () => {
   const h = block('  #ghostHandle(', '\n  }\n');
   assert.match(h, /quality: 'low'/);
-  assert.match(h, /instance: instance \?\? \{\}/);
-  assert.doesNotMatch(h, /instance: \{\}/);
+  assert.match(h, /\{ quality: 'low', instance, theme \}/);
+  assert.doesNotMatch(h, /instance \?\? \{\}/);
   assert.match(h, /opacity = 0\.75/);
 });
 
 test('GolfGame: prepare y prepareNext precompilan las skins reales con la misma caché', () => {
-  assert.match(block('  #prepareGhosts(', '\n  }\n'), /ghostHandleFor\(this\.ghostHandles,/);
-  assert.match(block('  #nextProbes(', '\n  }\n'), /ghostHandleFor\(n\.ghostHandles,/);
+  // las dos pasan la lista tal cual al mismo helper (nada de ghosts.length ni de un número)
+  assert.match(block('  #prepareGhosts(', '\n  }\n'), /this\.#ghostProbes\(this\.ghostHandles, ghosts, this\.theme, this\.course\.tee\)/);
+  assert.match(block('  #nextProbes(', '\n  }\n'), /this\.#ghostProbes\(n\.ghostHandles, ghosts, n\.theme, n\.course\.tee\)/);
+  assert.match(block('  #ghostProbes(', '\n  }\n'), /prepareGhostHandles\(cache, ghosts, /);
+  assert.match(game, /async prepareNext\(course, \{ ghosts = \[\], /);
+  assert.match(game, /async prepare\(course, \{[^}]*ghosts = \[\], /);
+  const pre = readFileSync(new URL('../src/game/gamePreloader.js', import.meta.url), 'utf8');
+  assert.match(pre, /ghosts: req\.ghosts \?\? \[\],/);
   // el intercambio pasa la caché preparada a la escena activa
   assert.match(block('  #swapStage(', '\n  }\n'), /this\.ghostHandles = n\.ghostHandles;/);
 });
 
 test('main.js: los bots de game.load llevan su skin determinista y se preparan las skins reales', () => {
+  assert.match(main, /import \{[^}]*\bbotSkinsOf\b[^}]*\} from '\.\/match\/liveRules\.js'/);
+  assert.doesNotMatch(main, /const botSkinsOf =/);
   assert.match(main, /bots: freePlay \? \[\] : withBotSkins\(match\.id, rivals \?\? players\.filter\(\(p\) => p\.isBot\)\)/);
   assert.doesNotMatch(main, /warmRequest\(match\.courses\[0\], live\.roster\.length - 1\)/);
   assert.doesNotMatch(main, /prepareNextHole\([^\n]*\.filter\(\(p\) => p\.isBot\)\.length\)/);
@@ -213,13 +265,15 @@ test('migración: _tournament_json amplía la de avatares (avatar y marco siguen
   // todo lo que ya devolvía la versión de avatares sigue ahí
   const old = prev.slice(prev.indexOf('function public._tournament_json'), prev.indexOf('-- 2)'));
   for (const key of old.matchAll(/'([a-z_]+)', /g)) assert.ok(fn.includes(`'${key[1]}', `), `falta '${key[1]}'`);
-  assert.match(fn, /'skin', public\._public_skin\(pr\.progress\)/);
+  assert.match(fn, /'skin', public\._public_skin\(pr\.progress, pr\.id\)/);
 });
 
 test('migración: la skin pública se valida con el inventario y solo publica { id, seed }', () => {
   const sql = readFileSync(new URL(MIG, import.meta.url), 'utf8');
-  assert.equal((sql.match(/security definer set search_path = ''/g) ?? []).length, 2);
-  const fn = sql.slice(sql.indexOf('function public._public_skin'), sql.indexOf('end $$;'));
+  // solo _tournament_json es security definer; _public_skin lee como ella (y sin ella, RLS: classic)
+  assert.equal((sql.match(/security definer set search_path = ''/g) ?? []).length, 1);
+  const fn = publicSkinFn(sql);
+  assert.match(fn, /returns jsonb language plpgsql stable set search_path = '' as/);
   assert.match(fn, /'inventory'/);
   assert.match(fn, /'classic'/);
   assert.match(fn, /jsonb_build_object\('id', v_id, 'seed',\s/);
@@ -228,5 +282,62 @@ test('migración: la skin pública se valida con el inventario y solo publica { 
     assert.doesNotMatch(sql, new RegExp(`'${bad}'`, 'i'));
   }
   // función interna: nadie la llama desde fuera
-  assert.match(sql, /revoke all on function public\._public_skin\(jsonb\) from public, anon, authenticated;/);
+  assert.match(sql, /revoke all on function public\._public_skin\(jsonb, uuid\) from public, anon, authenticated;/);
+  assert.match(sql, /drop function if exists public\._public_skin\(jsonb\);/);
+});
+
+const publicSkinFn = (sql) => sql.slice(sql.indexOf('function public._public_skin(p_progress'), sql.indexOf('end $$;'));
+const challengeOf = (skin) => CHALLENGES.find((c) => c.id === skin.unlock?.challenge);
+// weeklyTop10 -> weekly_top10, histTop100 -> hist_top100 (kind de ranking_awards)
+const kindOf = (stat) => stat.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase();
+
+test('migración: las skins de ranking solo se publican con su premio en ranking_awards', () => {
+  const fn = publicSkinFn(readFileSync(new URL(MIG, import.meta.url), 'utf8'));
+  const ranking = SKINS.filter((s) => s.collection === 'ranking');
+  assert.ok(ranking.length >= 5);
+  for (const s of ranking) {
+    const kind = kindOf(challengeOf(s).stat);
+    assert.match(kind, /^(weekly|monthly)_(top10|first)$|^hist_top100$/, `${s.id}: ${kind}`);
+    assert.match(fn, new RegExp(`when '${s.id}' then '${kind}'`), `${s.id} sin su premio ${kind}`);
+  }
+  assert.match(fn, /if not exists \(select 1 from public\.ranking_awards a where a\.user_id = p_uid and a\.kind = v_award\) then\s+v_id := 'classic';/);
+});
+
+test('migración: las skins de prestigio solo se publican si la XP del servidor llega a su nivel', () => {
+  const fn = publicSkinFn(readFileSync(new URL(MIG, import.meta.url), 'utf8'));
+  const prest = SKINS.filter((s) => s.collection === 'prestigio');
+  assert.ok(prest.length >= 4);
+  for (const s of prest) {
+    const c = challengeOf(s);
+    assert.equal(c.stat, 'level');
+    assert.match(fn, new RegExp(`when '${s.id}' then ${c.goal}\\b`), `${s.id} sin su nivel ${c.goal}`);
+  }
+  // XP con cast seguro (solo si es un número) y la misma curva que el resto del servidor
+  assert.match(fn, /v_xp numeric := case when jsonb_typeof\(p_progress -> 'xp'\) = 'number' then \(p_progress ->> 'xp'\)::numeric else 0 end;/);
+  assert.match(fn, /if public\._level_of_xp\(v_xp\) < v_level then v_id := 'classic'; end if;/);
+});
+
+test('migración: ramas de la validación (orden, falla cerrada, inventario para el resto)', () => {
+  const fn = publicSkinFn(readFileSync(new URL(MIG, import.meta.url), 'utf8'));
+  // sin jugador (bot) o sin id válido: classic
+  assert.match(fn, /if p_uid is null or v_id is null or length\(v_id\) < 1 or length\(v_id\) > 32 then v_id := 'classic'; end if;/);
+  // ranking, luego prestigio, luego ids de esas colecciones sin regla (classic), luego inventario
+  const order = [
+    'if v_award is not null then',
+    'elsif v_level is not null then',
+    String.raw`elsif v_id like 'rank\_%' or v_id like 'prestigio\_%' then`,
+    "elsif v_id <> 'classic' and jsonb_typeof(v_inv -> v_id) is distinct from 'object' then",
+  ];
+  let at = -1;
+  for (const o of order) {
+    const i = fn.indexOf(o);
+    assert.ok(i > at, `falta o fuera de orden: ${o}`);
+    at = i;
+  }
+  // cada skin de esas colecciones empieza por su prefijo (si no, se saltaría la falla cerrada)
+  for (const s of SKINS.filter((x) => ['ranking', 'prestigio'].includes(x.collection))) {
+    assert.match(s.id, s.collection === 'ranking' ? /^rank_/ : /^prestigio_/);
+  }
+  // huevo_mio no tiene regla propia: sigue con la del inventario
+  assert.doesNotMatch(fn, /huevo_mio/);
 });
