@@ -1,0 +1,112 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  OVERVIEW_ZOOM,
+  PLAY_ZOOM,
+  TOUCH_CANCEL_PX,
+  TOUCH_DEADZONE_PX,
+  TOUCH_MIN_POWER,
+  approachZoom,
+  clampZoom,
+  pinchZoom,
+  touchAimPhase,
+  touchReleaseShoots,
+  wheelZoom,
+} from '../src/game/gestureRules.js';
+
+// Tarea 7: pellizco en móvil, rueda = zoom en Desktop y menos tiros sin querer.
+
+test('límites de zoom: 0.65–1.55 en juego y 0.55–1.9 en la vista del mapa', () => {
+  assert.deepEqual(PLAY_ZOOM, { min: 0.65, max: 1.55 });
+  assert.deepEqual(OVERVIEW_ZOOM, { min: 0.55, max: 1.9 });
+  assert.equal(clampZoom(5, false), 1.55);
+  assert.equal(clampZoom(0.1, false), 0.65);
+  assert.equal(clampZoom(5, true), 1.9);
+  assert.equal(clampZoom(0.1, true), 0.55);
+  assert.equal(clampZoom(1.2, false), 1.2);
+  assert.equal(clampZoom(NaN, false), 1, 'basura vuelve a 1');
+});
+
+test('pellizco: separar los dedos acerca y juntarlos aleja, en proporción a la distancia', () => {
+  // zoomLevel multiplica la distancia de la cámara: menor = más cerca
+  assert.equal(pinchZoom({ startZoom: 1, startDist: 100, dist: 125, overview: false }), 0.8);
+  assert.equal(pinchZoom({ startZoom: 1, startDist: 100, dist: 80, overview: false }), 1.25);
+  assert.equal(pinchZoom({ startZoom: 1.2, startDist: 100, dist: 100, overview: false }), 1.2, 'sin mover, sin salto');
+});
+
+test('pellizco: respeta los límites del juego y de la vista del mapa', () => {
+  assert.equal(pinchZoom({ startZoom: 1, startDist: 100, dist: 400, overview: false }), 0.65);
+  assert.equal(pinchZoom({ startZoom: 1, startDist: 100, dist: 20, overview: false }), 1.55);
+  assert.equal(pinchZoom({ startZoom: 1, startDist: 100, dist: 400, overview: true }), 0.55);
+  assert.equal(pinchZoom({ startZoom: 1, startDist: 100, dist: 20, overview: true }), 1.9);
+});
+
+test('pellizco: dedos encima uno del otro no rompen el zoom', () => {
+  assert.equal(pinchZoom({ startZoom: 1.1, startDist: 0, dist: 50, overview: false }), 1.1);
+  assert.equal(pinchZoom({ startZoom: 1.1, startDist: 50, dist: 0, overview: false }), 1.1);
+});
+
+test('rueda: zoom proporcional a deltaY, abajo aleja y arriba acerca', () => {
+  const out = wheelZoom(1, { deltaY: 100, deltaMode: 0 }, false);
+  const outSmall = wheelZoom(1, { deltaY: 10, deltaMode: 0 }, false);
+  const inn = wheelZoom(1, { deltaY: -100, deltaMode: 0 }, false);
+  assert.ok(out > 1 && inn < 1);
+  assert.ok(Math.abs(out - 1.083) < 0.01, `una muesca ~ +8 %: ${out}`);
+  assert.ok(outSmall > 1 && outSmall - 1 < (out - 1) / 5, 'un trackpad mueve poco');
+  assert.equal(wheelZoom(1, { deltaY: 0, deltaMode: 0 }, false), 1);
+});
+
+test('rueda: líneas y páginas se pasan a píxeles y un pico grande se recorta', () => {
+  assert.equal(wheelZoom(1, { deltaY: 3, deltaMode: 1 }, false), wheelZoom(1, { deltaY: 48, deltaMode: 0 }, false));
+  assert.equal(wheelZoom(1, { deltaY: 1, deltaMode: 2 }, false), wheelZoom(1, { deltaY: 5000, deltaMode: 0 }, false));
+  assert.ok(wheelZoom(1, { deltaY: 5000, deltaMode: 0 }, false) < 1.15, 'un pico no salta al tope');
+});
+
+test('rueda: dentro de los límites de cada vista', () => {
+  assert.equal(wheelZoom(1.55, { deltaY: 100, deltaMode: 0 }, false), 1.55);
+  assert.equal(wheelZoom(0.55, { deltaY: -100, deltaMode: 0 }, true), 0.55);
+  assert.ok(wheelZoom(1.55, { deltaY: 100, deltaMode: 0 }, true) > 1.55, 'en la vista del mapa llega más lejos');
+});
+
+test('suavizado: el zoom se acerca al objetivo poco a poco y acaba en él', () => {
+  let z = 1;
+  const first = approachZoom(z, 1.5, 1 / 60);
+  assert.ok(first > 1 && first < 1.5, `un fotograma no llega de golpe: ${first}`);
+  for (let i = 0; i < 120; i++) z = approachZoom(z, 1.5, 1 / 60);
+  assert.equal(z, 1.5, 'llega exacto');
+  assert.equal(approachZoom(1.2, 1.2, 1 / 60), 1.2);
+  assert.equal(approachZoom(1, 1.5, 0), 1, 'sin tiempo no se mueve');
+});
+
+test('tiro táctil: constantes con nombre', () => {
+  assert.equal(TOUCH_DEADZONE_PX, 14);
+  assert.equal(TOUCH_MIN_POWER, 0.08);
+  assert.ok(TOUCH_CANCEL_PX > TOUCH_DEADZONE_PX);
+});
+
+test('zona muerta: hasta separarse 14 px de la bola no hay tiro armado', () => {
+  assert.equal(touchAimPhase({ dist: 0, maxDist: 0 }), 'idle');
+  assert.equal(touchAimPhase({ dist: 14, maxDist: 14 }), 'idle');
+  assert.equal(touchAimPhase({ dist: 15, maxDist: 15 }), 'aim');
+  // un toque que tiembla y vuelve sin pasar la zona muerta sigue sin armar
+  assert.equal(touchAimPhase({ dist: 3, maxDist: 12 }), 'idle');
+});
+
+test('volver a la bola: cancela solo si el dedo ya se había alejado', () => {
+  // saliendo, entre la zona muerta y el radio de cancelar: se apunta
+  assert.equal(touchAimPhase({ dist: 20, maxDist: 20 }), 'aim');
+  // se alejó y vuelve cerca de la bola: suelta aquí para cancelar
+  assert.equal(touchAimPhase({ dist: 20, maxDist: 90 }), 'cancel');
+  assert.equal(touchAimPhase({ dist: 2, maxDist: 90 }), 'cancel');
+  // se vuelve a alejar: otra vez apuntando
+  assert.equal(touchAimPhase({ dist: 60, maxDist: 90 }), 'aim');
+});
+
+test('soltar: solo tira apuntando y con la potencia mínima táctil', () => {
+  assert.equal(touchReleaseShoots({ phase: 'aim', power: 0.5 }), true);
+  assert.equal(touchReleaseShoots({ phase: 'aim', power: 0.08 }), true);
+  assert.equal(touchReleaseShoots({ phase: 'aim', power: 0.07 }), false, 'más flojo que el mínimo no tira');
+  assert.equal(touchReleaseShoots({ phase: 'idle', power: 0.5 }), false, 'toque corto en la bola');
+  assert.equal(touchReleaseShoots({ phase: 'cancel', power: 0.9 }), false, 'cancelado volviendo a la bola');
+  assert.equal(touchReleaseShoots({ phase: undefined, power: 0.9 }), false);
+});
