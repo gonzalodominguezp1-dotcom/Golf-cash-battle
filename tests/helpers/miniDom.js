@@ -51,6 +51,7 @@ export class Node_ extends Target {
   get firstElementChild() { return this.children[0] ?? null; }
   get id() { return this._attrs.get('id') ?? ''; }
   get className() { return this._attrs.get('class') ?? ''; }
+  set className(v) { this.setAttribute('class', v); }
   get hidden() { return this._attrs.has('hidden'); }
   set hidden(v) { v ? this.setAttribute('hidden', '') : this.removeAttribute('hidden'); }
   get isConnected() { let n = this; while (n.parentNode) n = n.parentNode; return n === this.ownerDocument?.documentElement || n === this.ownerDocument; }
