@@ -382,3 +382,10 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Física y juego:** sin cambios. `course.js` y `GolfGame.js` no se tocan hasta el visto bueno.
 - **Pruebas:** `tests/wall-corners.test.js` 7/7; `tests/walls-course.test.js` 13/13; `pnpm build` correcto.
 - **Abierto:** revisión visual en `assets-lab.html`. Ningún tema usa hoy la familia madera: su esquina solo sale con `family: 'wood'`.
+
+## 2026-11-28 · Esquinas sin redondeo y variante «hiper top» (solo laboratorio)
+- **Qué:** el usuario descarta las esquinas redondeadas. Se quitan el parámetro `radius`, `cornerFootprint` y el redondeo de `wallCorners.js`, y la entrada `wall-corner-round` del laboratorio. Las esquinas normales de cada familia quedan iguales (mismos vértices que antes con radio 0). El bloque genérico sigue siendo el RoundedBox de canto 3 cm de `course.js`.
+- **Nuevo:** `makeWallCorner(theme, { variant: 'top' })` y `CORNER_VARIANTS = ['normal', 'top']`, para los 17 temas. La pieza lleva zócalo de grafito con chaflán, cuerpo del material de la familia, collar de oro en bocel y corona de facetas en color de acento (neón del tema, si no su contraluz, si no ámbar) que brilla. La corona lleva puntas de diamante en los lados (2, 3 o 4 por lado según la calidad) y en la tapa una talla de gema (pirámide, o mesa con 8 o 16 facetas). Laboratorio: `wall-corner-top` (antes = esquina normal, después = hiper top).
+- **Por qué facetas planas:** el muro llena el mismo cuadrado hasta 0,37, así que cualquier relieve hacia dentro quedaría tapado. Las facetas son caras planas sobre los lados y la tapa, con la normal inclinada y un tono propio por faceta. La semilla varía un poco la inclinación y el tono.
+- **Pruebas:** `tests/wall-corners.test.js` 7/7; `tests/wall-corners-top.test.js` 7/7; `tests/walls-course.test.js` 13/13; `pnpm build` correcto. La física no cambia. `course.js` y `GolfGame.js` no se tocan.
+- **Abierto:** revisión visual en `assets-lab.html`. Si gusta, falta decidir si la top sustituye a la normal en el juego.
