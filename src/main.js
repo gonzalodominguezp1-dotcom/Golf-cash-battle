@@ -1879,7 +1879,7 @@ if (skinLab) {
     // si la espera caduca o la vista no carga, se reintenta al volver a montar el hub (reviveHubScene)
     if (b.account && b.db) welcome = createWelcome({
       uid: b.user.id, justVerified: () => peekJustVerified(b.user.id), consumeJustVerified: takeJustVerified,
-      storage: globalThis.localStorage, session: globalThis.sessionStorage, getState: tutorialState, load: loadTutorial,
+      storage: safeStore('localStorage'), session: safeStore('sessionStorage'), getState: tutorialState, load: loadTutorial,
       claim: () => b.db.rpc('claim_welcome_tutorial').then(({ data, error }) => { if (error) throw error; return data; }),
       open: (view) => showTutorial(view, true),
     });
@@ -1938,6 +1938,8 @@ function tutorialState() {
   };
 }
 let welcome = null; // espera del popup de bienvenida (src/ui/welcomeFlow.js)
+// con el almacenamiento bloqueado, leer `localStorage`/`sessionStorage` lanza: entonces sin almacén
+const safeStore = (name) => { try { return globalThis[name] ?? null; } catch { return null; } };
 let tutorialView = null; // módulo src/ui/tutorial.js, una vez cargado
 // la vista se descarga al abrirla: el arranque no la paga
 const loadTutorial = () => import('./ui/tutorial.js').then((m) => (tutorialView = m));
