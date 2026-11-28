@@ -372,3 +372,13 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Física:** sin cambios. `wallSegmentsOf` y el choque por segmento siguen igual.
 - **Pruebas:** `tests/walls-course.test.js` 13/13; `pnpm build` correcto.
 - **Abierto:** revisión visual en pantalla (color del bloque de esquina, neón sin bolas de colores). Los bloques no se funden al tapar la bola, a diferencia de los muros.
+
+## 2026-11-28 · Esquinas de muro por familia (solo laboratorio)
+- **Qué:** módulo nuevo `src/game/render/assets/wallCorners.js` con `makeWallCorner(theme, { radius, level, family, colorIndex, seed })`, `cornerFamilyOf`, `cornerFootprint`, `CORNER_SIZE`, `CORNER_H`, `CORNER_FAMILIES`. Una esquina propia por familia (madera, piedra, valla playa/otoño, volcán, neón, hielo) y el bloque genérico de hoy para temas sin familia. Laboratorio: `wall-corner` usa las esquinas nuevas en «después» y se añade `wall-corner-round` (radio WALL_HALF/2 y WALL_HALF).
+- **Regla de forma:** cada esquina llena el cuadrado `2·WALL_HALF` del extremo y no se sale; alto `WALL_H + 0.05` (0,37). El radio se acota a `[0, WALL_HALF]`; con `WALL_HALF` la planta es el círculo de la tapa de la cápsula de choque.
+- **Materiales:** los del módulo de cada muro, clonados una vez con `polygonOffset` para ganar a las caras del muro con las que coinciden. El neón lleva materiales propios (sin el sombreador ASCII).
+- **Tabla tema→familia copiada** de `WALL_FAMILY` de `course.js` para no importar `course.js` desde un asset; el test compara las dos.
+- **Laboratorio:** la esquina se coloca a `WALL_HALF` del final del muro, como en el juego (el muro mide el segmento + `2·WALL_HALF`). Antes estaba en el final y se veía medio fuera.
+- **Física y juego:** sin cambios. `course.js` y `GolfGame.js` no se tocan hasta el visto bueno.
+- **Pruebas:** `tests/wall-corners.test.js` 7/7; `tests/walls-course.test.js` 13/13; `pnpm build` correcto.
+- **Abierto:** revisión visual en `assets-lab.html`. Ningún tema usa hoy la familia madera: su esquina solo sale con `family: 'wood'`.
