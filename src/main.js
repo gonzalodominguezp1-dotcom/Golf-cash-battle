@@ -66,6 +66,9 @@ import { NEXT_WAIT_MS, canReuseGame, nextToPrepare } from './game/holeWindowRule
 import { mountNetStats } from './ui/netStats.js';
 import { startVersionCheck } from './ui/versionCheck.js';
 import { lobbyButton } from './screens/components.js';
+import './screens/texts/pause.js';
+import { openPauseMenu, openQuitConfirm } from './ui/pauseMenu.js';
+import { quitWarning } from './ui/pauseRules.js';
 import { peekJustVerified, takeJustVerified } from './account/verifiedChannel.js';
 import { createWelcome } from './ui/welcomeFlow.js';
 import { deviceFromPointer } from './screens/tutorialRules.js';
@@ -169,19 +172,30 @@ let testHole = null; // #hoyoN / #hoyoN-empate capturado al arrancar (el router 
 
 // guarda de «atrás»: en partida abre la pausa; en una mesa en vivo pide confirmación (T011)
 let gameGuard = null;
+let quitConfirm = null; // confirmación de «atrás» en vivo (sin diálogo nativo)
+let resultView = null; // controlador de la ResultScreen abierta (src/ui/resultScreen.js)
+let resultBack = null; // qué hace «atrás» sobre ese resultado
 let playScope = null; // listeners y timers de la partida en curso; se libera al salir o cambiar de hoyo
 let notifier = null;
 let partyWatch = null;
 
 function backGuard() {
+  if (resultView?.isOpen) { resultBack?.(); return true; } // «atrás» sobre un resultado = su salida
   if (gameGuard) return gameGuard();
   // en la sala de espera «atrás» es como «Volver al lobby»: la búsqueda sigue (aviso flotante)
   if (currentLive && !currentLive.finished && !currentLive.searching) {
-    if (!confirm('¿Seguro que quieres salir de la partida en vivo? Cuenta como abandono.')) return true; // cancelar conserva la pila
-    // aceptar = lo mismo que el botón de salir: abandona (stopLive -> leave) y vuelve a la raíz con la pila coherente
-    stopLive();
-    releasePlay();
-    router.reset(ROOT_SCREEN);
+    if (quitConfirm?.el.isConnected) return true; // ya está preguntando
+    const { match } = currentLive;
+    // cancelar conserva la pila; aceptar = lo mismo que el botón de salir: abandona (stopLive -> leave) y vuelve a la raíz
+    quitConfirm = openQuitConfirm(app, {
+      text: quitWarning({ mode: 'live', entryFee: match.tier.entryFee, holesLeft: match.holes - (match.me.holesPlayed ?? 0), tiebreak: currentLive.hole >= match.holes }),
+      tier: match.tier,
+      onQuit: () => {
+        stopLive();
+        releasePlay();
+        router.reset(ROOT_SCREEN);
+      },
+    });
     return true;
   }
   return false;
@@ -482,7 +496,7 @@ async function startMatch(tier, rematchOf = null) {
  * Pantalla de juego. mode 'hole' es un hoyo normal; 'tiebreak' es el hoyo
  * sin agujero del desempate (un tiro, gana el más cercano).
  */
-function playScreen(match, { course, title, subtitle, players, onDone, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, freePlay = false, onRestartHole = null, onSelectMap = null, rivals = null, live = false, onGame = null, onShots = null, prepared = null, reuse = false }) {
+function playScreen(match, { course, title, subtitle, players, onDone, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, freePlay = false, onRestartHole = null, onSelectMap = null, rivals = null, live = false, onGame = null, onShots = null, prepared = null, reuse = false, courseNumber = null }) {
   const tiebreak = !!course.noCup;
   // F3: hoyo siguiente de la misma partida (o Modo Libre siguiente/repetir): mismo juego, mismo renderer
   const keep = reusableGame({ reuse, live, prepared });
@@ -587,137 +601,80 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
     const finish = (strokes) => {
       if (finished) return;
       finished = true;
+      if (pauseView?.isOpen) { // el hoyo acabó con la pausa abierta (en vivo el reloj sigue): se cierra sola, sin recapturar el puntero
+        pauseView.close({ silent: true });
+        game.setPaused?.(false);
+      }
       game.locked = true;
       game?.exitPointerLock?.();
       perf.stopFrames(`hole${perf.hole()}`);
       perf.mark('hole:done', { gl: perf.gl(game?.renderer, 'hole:done') });
       onDone(game, strokes, banner);
     };
+    let pauseView = null; // menú de pausa abierto (src/ui/pauseMenu.js)
+    // Modo Libre: reiniciar el hoyo y cambiar de mapa los usan el HUD, la tecla R y el menú de pausa
+    const restartHole = () => {
+      if (onRestartHole) onRestartHole();
+      else if (game) {
+        game.restart();
+        paintStrokes(0);
+        showDistance();
+        toast('Hoyo reiniciado al tee', '#00f076');
+      }
+    };
+    const selectMap = () => {
+      game.locked = true;
+      game.exitPointerLock?.();
+      game.dispose();
+      if (onSelectMap) onSelectMap();
+      else go('freeplay');
+    };
     stageEl?.addEventListener('click', () => {
-      if (!game?.overview && !view.querySelector('.in-game-settings-overlay')) {
+      if (!game?.overview && !pauseView?.isOpen) {
         game?.requestPointerLock?.();
       }
     });
 
-    gameGuard = () => { openSettingsMenu(); return true; };
+    gameGuard = () => {
+      if (resultView?.isOpen) resultBack?.(); // con un resultado abierto, «atrás» es su salida
+      else openSettingsMenu();
+      return true;
+    };
+    // menú de pausa (src/ui/pauseMenu.js): Esc, el botón del HUD y «atrás» lo abren; la misma entrada lo cierra
     function openSettingsMenu() {
-      const existing = view.querySelector('.in-game-settings-overlay');
-      if (existing) {
-        existing.remove();
-        game.setPaused?.(false);
-        game.requestPointerLock?.();
-        return;
-      }
+      if (resultView?.isOpen) return; // sobre un resultado no hay nada que pausar
+      if (pauseView?.isOpen) return pauseView.close();
       game.setPaused?.(true);
       game.exitPointerLock?.();
-      const overlay = h(`
-        <div class="overlay in-game-settings-overlay">
-          <div class="in-game-settings-modal">
-            <div class="settings-modal-header">
-              <div class="settings-title">
-                <h3>Ajustes de Partida</h3>
-              </div>
-              <button class="close-settings-btn" aria-label="Cerrar ajustes">${icon('close')}Cerrar</button>
-            </div>
-
-            <div class="settings-modal-body">
-              <div class="settings-row">
-                <div class="settings-label">
-                  <strong>Pantalla</strong>
-                  <small>Modo inmersivo de pantalla completa</small>
-                </div>
-                <button class="settings-btn toggle-fs-btn">
-                  ${icon('fullscreen')}<span class="btn-text">${document.fullscreenElement ? 'Ventana' : 'Pantalla Completa'}</span>
-                </button>
-              </div>
-
-              <div class="settings-row">
-                <div class="settings-label">
-                  <strong>Vista de Campo</strong>
-                  <small>Ver todo el terreno en 3D</small>
-                </div>
-                <button class="settings-btn toggle-overview-btn">
-                  ${icon('eye')}<span class="btn-text">${game.overview ? 'Volver a la bola' : 'Ver todo el terreno'}</span>
-                </button>
-              </div>
-
-              <div class="ig-settings-panel"></div>
-            </div>
-
-            <div class="settings-modal-footer">
-              <button class="primary resume-btn">${icon('play')}Reanudar partida</button>
-              ${freePlay ? `<button class="secondary restart-settings-btn">${icon('restart')}Reiniciar Hoyo</button><button class="secondary map-settings-btn">${icon('map')}Cambiar de Mapa</button>` : ''}
-              <button class="danger quit-btn">${icon('logout')}Salir al Lobby</button>
-            </div>
-          </div>
-        </div>
-      `);
-
-      const close = () => {
-        overlay.remove();
-        game.setPaused?.(false);
-        game.requestPointerLock?.();
-      };
-
-      overlay.querySelector('.close-settings-btn').addEventListener('click', close);
-      overlay.querySelector('.resume-btn').addEventListener('click', close);
-      overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) close();
+      const mode = freePlay ? 'free' : live ? 'live' : 'practice';
+      const played = live ? match.me.holesPlayed ?? 0 : (match?.myHoles?.filter(Boolean).length ?? 0);
+      const secsLeft = () => (game.deadlineTick != null ? Math.max(0, Math.ceil((game.deadlineTick - game.tick) / 120)) : null);
+      pauseView = openPauseMenu(view, {
+        mode,
+        tier: match?.tier ?? null,
+        title: { holeIndex: played, holes: match?.holes ?? 1, tiebreak, courseNumber },
+        chips: { par: course.par, strokes: shownStrokes, courseName: course.name },
+        quit: { entryFee: match?.tier?.entryFee ?? 0, holesLeft: Math.max(0, (match?.holes ?? 0) - played), tiebreak },
+        clock: freePlay ? null : secsLeft,
+        canFullscreen: !!document.fullscreenEnabled,
+        isOverview: !!game.overview,
+        mountSettings: (host) => mountSettingsPanel(host, { layout: 'modal', section: lastSection(), onQuality: () => game.refreshQuality?.() }),
+        actions: {
+          onResume: () => {
+            game.setPaused?.(false);
+            game.requestPointerLock?.();
+          },
+          onOverview: () => game.setOverview(!game.overview),
+          onRestart: freePlay ? restartHole : null,
+          onMap: freePlay ? () => { game.setPaused?.(false); selectMap(); } : null,
+          onQuit: () => {
+            game.setPaused?.(false);
+            game.dispose();
+            goHome();
+          },
+        },
       });
-
-      // controles, calidad y sonido: el mismo panel que la pantalla Ajustes; se aplican al momento
-      mountSettingsPanel(overlay.querySelector('.ig-settings-panel'), { layout: 'modal', section: lastSection(), onQuality: () => game.refreshQuality?.() });
-
-      const fsModalBtn = overlay.querySelector('.toggle-fs-btn');
-      fsModalBtn.addEventListener('click', () => {
-        if (!document.fullscreenElement) {
-          document.documentElement.requestFullscreen().catch(() => { });
-        } else {
-          document.exitFullscreen().catch(() => { });
-        }
-        setTimeout(() => {
-          const isFs = !!document.fullscreenElement;
-          fsModalBtn.querySelector('.btn-text').textContent = isFs ? 'Ventana' : 'Pantalla Completa';
-        }, 100);
-      });
-
-      const ovBtn = overlay.querySelector('.toggle-overview-btn');
-      ovBtn.addEventListener('click', () => {
-        game.setOverview(!game.overview);
-        close();
-      });
-
-      overlay.querySelector('.quit-btn').addEventListener('click', () => {
-        if (confirm('¿Seguro que quieres salir al menú principal?')) {
-          overlay.remove();
-          game.setPaused?.(false);
-          game.dispose();
-          goHome();
-        }
-      });
-
-      if (freePlay) {
-        overlay.querySelector('.restart-settings-btn')?.addEventListener('click', () => {
-          close();
-          if (onRestartHole) {
-            onRestartHole();
-          } else if (game) {
-            game.restart();
-            paintStrokes(0);
-            showDistance();
-            toast('Hoyo reiniciado al tee', '#00f076');
-          }
-        });
-        overlay.querySelector('.map-settings-btn')?.addEventListener('click', () => {
-          overlay.remove();
-          game.setPaused?.(false);
-          game.dispose();
-          if (onSelectMap) onSelectMap();
-          else go('freeplay');
-        });
-      }
-
-      view.append(overlay);
+      playScope.sub(() => pauseView?.close({ silent: true })); // si la pantalla se libera con la pausa abierta, no quedan sus teclas
     }
 
     const handlers = {
@@ -805,32 +762,16 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
     if (freePlay) {
       view.querySelector('.restart-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (onRestartHole) onRestartHole();
-        else if (game) {
-          game.restart();
-          paintStrokes(0);
-          showDistance();
-          toast('Hoyo reiniciado al tee', '#00f076');
-        }
+        restartHole();
       });
       view.querySelector('.map-select-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
-        game.locked = true;
-        game.exitPointerLock?.();
-        game.dispose();
-        if (onSelectMap) onSelectMap();
-        else go('freeplay');
+        selectMap();
       });
       const onKeyR = (e) => {
-        if (e.code === 'KeyR' && !game?.paused && !view.querySelector('.in-game-settings-overlay')) {
+        if (e.code === 'KeyR' && !game?.paused && !pauseView?.isOpen) {
           e.preventDefault();
-          if (onRestartHole) onRestartHole();
-          else if (game) {
-            game.restart();
-            paintStrokes(0);
-            showDistance();
-            toast('Hoyo reiniciado al tee', '#00f076');
-          }
+          restartHole();
         }
       };
       playScope.on(window, 'keydown', onKeyR);
@@ -1747,6 +1688,7 @@ export function playFreePlay(courseIndex, { reuse = false } = {}) {
     timeLimit: null,
     onRestartHole: () => playFreePlay(courseIndex),
     onSelectMap: () => go('freeplay'),
+    courseNumber: isTiebreak ? null : holeNum,
     onDone: (_g, strokes, _banner) => {
       showFreePlayHoleResult(courseIndex, course, strokes);
     },
