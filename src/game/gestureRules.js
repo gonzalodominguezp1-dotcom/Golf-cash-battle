@@ -10,10 +10,12 @@ export const TOUCH_DEADZONE_PX = 14;
 /** Tiro táctil: hay que alejarse más de esto antes de poder cancelar volviendo a la zona muerta. */
 export const TOUCH_CANCEL_PX = 28;
 /** Tiro táctil: potencia mínima para tirar (el ratón sigue con la suya). */
-export const TOUCH_MIN_POWER = 0.08;
+export const TOUCH_MIN_POWER = 0.06;
 
 /** Rueda: cambio de zoom por píxel de deltaY (una muesca de 100 px ≈ 8 %). */
 export const WHEEL_ZOOM_PER_PX = 0.0008;
+/** Ctrl + rueda (pellizco de trackpad: el navegador lo manda así): deltas pequeños, factor propio. */
+export const WHEEL_PINCH_ZOOM_PER_PX = 0.01;
 /** Rueda: tope por evento, para que un pico (deltaMode página, ratones raros) no salte al límite. */
 export const WHEEL_MAX_PX = 160;
 const WHEEL_LINE_PX = 16;
@@ -37,7 +39,7 @@ export function clampZoom(z, overview) {
  */
 export function pinchZoom({ startZoom, startDist, dist, overview }) {
   if (!(startDist > 0) || !(dist > 0)) return clampZoom(startZoom, overview);
-  return clampZoom(Math.round(startZoom * (startDist / dist) * 1e6) / 1e6, overview);
+  return clampZoom(startZoom * (startDist / dist), overview);
 }
 
 /** deltaY de la rueda en píxeles (deltaMode 1 = líneas, 2 = páginas), recortado a WHEEL_MAX_PX. */
@@ -47,9 +49,13 @@ function wheelPx({ deltaY, deltaMode }) {
   return Math.min(WHEEL_MAX_PX, Math.max(-WHEEL_MAX_PX, px));
 }
 
-/** Zoom tras un evento de rueda: proporcional a deltaY (rueda abajo aleja). Multiplicativo: igual de suave cerca y lejos. */
+/**
+ * Zoom tras un evento de rueda: proporcional a deltaY (rueda abajo aleja). Multiplicativo: igual de suave cerca y lejos.
+ * Con ctrlKey es el pellizco del trackpad y usa WHEEL_PINCH_ZOOM_PER_PX.
+ */
 export function wheelZoom(zoom, e, overview) {
-  return clampZoom(clampZoom(zoom, overview) * Math.exp(wheelPx(e) * WHEEL_ZOOM_PER_PX), overview);
+  const perPx = e.ctrlKey ? WHEEL_PINCH_ZOOM_PER_PX : WHEEL_ZOOM_PER_PX;
+  return clampZoom(clampZoom(zoom, overview) * Math.exp(wheelPx(e) * perPx), overview);
 }
 
 /** Un fotograma de suavizado hacia el objetivo; acaba exacto en él. */
@@ -71,6 +77,20 @@ export function touchAimPhase({ dist, maxDist }) {
   if (!(maxDist > TOUCH_DEADZONE_PX)) return 'idle';
   if (maxDist > TOUCH_CANCEL_PX && dist <= TOUCH_DEADZONE_PX) return 'cancel';
   return 'aim';
+}
+
+/**
+ * Fuerza por arrastre vertical (ratón y dedo): `base` más `dy` por la sensibilidad (`factor`) sobre el
+ * 32 % del alto `h`, entre 0 y 1.
+ */
+export function dragPower({ base = 0, dy, factor = 1, h }) {
+  if (!(h > 0)) return 0;
+  return Math.min(1, Math.max(0, base + (dy * factor) / (h * 0.32)));
+}
+
+/** Fuerza táctil según la fase: solo cuenta apuntando; en la zona muerta y al cancelar es 0 (sin arco ni barra). */
+export function aimPower({ phase, raw }) {
+  return phase === 'aim' ? raw : 0;
 }
 
 /** ¿Tira al soltar el dedo? Solo apuntando y con la potencia mínima táctil. */

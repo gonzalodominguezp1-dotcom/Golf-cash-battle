@@ -334,6 +334,9 @@ test('GolfGame: el pellizco mueve el zoom y un dedo fuera de la bola ya no hace 
 test('GolfGame: el tiro táctil pasa por la zona muerta, la potencia mínima y el cancelar', () => {
   const move = handler('#onPointerMove');
   assert.match(move, /touchAimPhase\(/);
+  // fuera de la fase de apuntar la fuerza es 0 (aimPower), nunca la cruda
+  assert.match(move, /this\.power = aimPower\(\{ phase, raw \}\);/);
+  assert.doesNotMatch(move, /this\.power = raw\b/);
   const up = handler('#onPointerUp');
   assert.match(up, /touchReleaseShoots\(\{ phase: d\.phase, power \}\)/);
 });

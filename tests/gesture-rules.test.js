@@ -6,7 +6,11 @@ import {
   TOUCH_CANCEL_PX,
   TOUCH_DEADZONE_PX,
   TOUCH_MIN_POWER,
+  WHEEL_PINCH_ZOOM_PER_PX,
+  WHEEL_ZOOM_PER_PX,
   approachZoom,
+  aimPower,
+  dragPower,
   clampZoom,
   pinchZoom,
   touchAimPhase,
@@ -15,6 +19,8 @@ import {
 } from '../src/game/gestureRules.js';
 
 // Tarea 7: pellizco en móvil, rueda = zoom en Desktop y menos tiros sin querer.
+
+const near = (got, want, eps = 1e-9) => assert.ok(Math.abs(got - want) < eps, `${got} ≠ ${want}`);
 
 test('límites de zoom: 0.65–1.55 en juego y 0.55–1.9 en la vista del mapa', () => {
   assert.deepEqual(PLAY_ZOOM, { min: 0.65, max: 1.55 });
@@ -29,8 +35,8 @@ test('límites de zoom: 0.65–1.55 en juego y 0.55–1.9 en la vista del mapa',
 
 test('pellizco: separar los dedos acerca y juntarlos aleja, en proporción a la distancia', () => {
   // zoomLevel multiplica la distancia de la cámara: menor = más cerca
-  assert.equal(pinchZoom({ startZoom: 1, startDist: 100, dist: 125, overview: false }), 0.8);
-  assert.equal(pinchZoom({ startZoom: 1, startDist: 100, dist: 80, overview: false }), 1.25);
+  near(pinchZoom({ startZoom: 1, startDist: 100, dist: 125, overview: false }), 0.8);
+  near(pinchZoom({ startZoom: 1, startDist: 100, dist: 80, overview: false }), 1.25);
   assert.equal(pinchZoom({ startZoom: 1.2, startDist: 100, dist: 100, overview: false }), 1.2, 'sin mover, sin salto');
 });
 
@@ -76,12 +82,6 @@ test('suavizado: el zoom se acerca al objetivo poco a poco y acaba en él', () =
   assert.equal(z, 1.5, 'llega exacto');
   assert.equal(approachZoom(1.2, 1.2, 1 / 60), 1.2);
   assert.equal(approachZoom(1, 1.5, 0), 1, 'sin tiempo no se mueve');
-});
-
-test('tiro táctil: constantes con nombre', () => {
-  assert.equal(TOUCH_DEADZONE_PX, 14);
-  assert.equal(TOUCH_MIN_POWER, 0.08);
-  assert.ok(TOUCH_CANCEL_PX > TOUCH_DEADZONE_PX);
 });
 
 test('zona muerta: hasta separarse 14 px de la bola no hay tiro armado', () => {
@@ -133,9 +133,34 @@ test('límites exactos: cancela a 14 px y no a 14.01; hace falta pasar de 28 px'
 
 test('soltar: solo tira apuntando y con la potencia mínima táctil', () => {
   assert.equal(touchReleaseShoots({ phase: 'aim', power: 0.5 }), true);
-  assert.equal(touchReleaseShoots({ phase: 'aim', power: 0.08 }), true);
-  assert.equal(touchReleaseShoots({ phase: 'aim', power: 0.07 }), false, 'más flojo que el mínimo no tira');
+  assert.equal(touchReleaseShoots({ phase: 'aim', power: TOUCH_MIN_POWER }), true);
+  assert.equal(touchReleaseShoots({ phase: 'aim', power: 0.06 }), true, 'un putt muy corto sí tira');
+  assert.equal(touchReleaseShoots({ phase: 'aim', power: 0.059 }), false, 'más flojo que el mínimo no tira');
   assert.equal(touchReleaseShoots({ phase: 'idle', power: 0.5 }), false, 'toque corto en la bola');
   assert.equal(touchReleaseShoots({ phase: 'cancel', power: 0.9 }), false, 'cancelado volviendo a la bola');
   assert.equal(touchReleaseShoots({ phase: undefined, power: 0.9 }), false);
+});
+
+test('ctrl + rueda (pellizco de trackpad): factor propio, más rápido que la rueda', () => {
+  near(wheelZoom(1, { deltaY: 10, deltaMode: 0, ctrlKey: true }, false), Math.exp(10 * WHEEL_PINCH_ZOOM_PER_PX));
+  near(wheelZoom(1, { deltaY: -10, deltaMode: 0, ctrlKey: true }, false), Math.exp(-10 * WHEEL_PINCH_ZOOM_PER_PX));
+  near(wheelZoom(1, { deltaY: 10, deltaMode: 0 }, false), Math.exp(10 * WHEEL_ZOOM_PER_PX)); // sin ctrl, la rueda de siempre
+  assert.equal(wheelZoom(1, { deltaY: 500, deltaMode: 0, ctrlKey: true }, false), 1.55, 'dentro de los límites');
+});
+
+test('fuerza por arrastre: proporcional al desplazamiento vertical sobre el 32 % del alto', () => {
+  const h = 800; // 256 px = 100 %
+  near(dragPower({ base: 0, dy: 128, factor: 1, h }), 0.5);
+  near(dragPower({ base: 0.2, dy: 64, factor: 1, h }), 0.45); // parte de la fuerza que ya había
+  near(dragPower({ base: 0, dy: 64, factor: 2, h }), 0.5); // sensibilidad de Ajustes
+  assert.equal(dragPower({ base: 0, dy: -20, factor: 1, h }), 0, 'por encima del origen, 0');
+  assert.equal(dragPower({ base: 0, dy: 900, factor: 1, h }), 1, 'tope 100 %');
+  assert.equal(dragPower({ base: 0, dy: 10, factor: 1, h: 0 }), 0, 'sin alto no hay fuerza');
+});
+
+test('potencia según la fase: solo apuntando cuenta; en la zona muerta y al cancelar es 0', () => {
+  assert.equal(aimPower({ phase: 'aim', raw: 0.42 }), 0.42);
+  assert.equal(aimPower({ phase: 'idle', raw: 0.42 }), 0, 'zona muerta: sin arco ni barra');
+  assert.equal(aimPower({ phase: 'cancel', raw: 0.9 }), 0, 'suelta para cancelar: sin arco ni barra');
+  assert.equal(aimPower({ phase: undefined, raw: 0.5 }), 0);
 });

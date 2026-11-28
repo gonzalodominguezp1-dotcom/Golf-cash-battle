@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { assessRisk, holeSignals } from '../src/antibot/risk.js';
 import { quantizeShot, shotVelocity, MAX_SHOT_SPEED, BALL_R } from '../src/game/physics.js';
 import { COURSES } from '../src/game/courses.js';
-import { wheelZoom } from '../src/game/gestureRules.js';
+import { dragPower, wheelZoom } from '../src/game/gestureRules.js';
 import { readFileSync } from 'node:fs';
 
 let seed = 98765;
@@ -129,7 +129,11 @@ test('la rueda del ratón hace zoom suave y ya no ajusta la fuerza (tarea 7)', (
   assert.ok(wheel.length > 0);
   assert.doesNotMatch(wheel, /this\.power/, 'la rueda no toca la fuerza');
   // la fuerza en ordenador sigue con el arrastre vertical del ratón mientras se mantiene el clic
-  assert.ok(game.includes('this.power = THREE.MathUtils.clamp(baseP + (dy * f.power) / (h * 0.32), 0, 1);'));
+  const h = 800;
+  assert.ok(Math.abs(dragPower({ base: 0, dy: 128, factor: 1, h }) - 0.5) < 1e-9, 'medio recorrido, media fuerza');
+  assert.ok(dragPower({ base: 0.3, dy: -40, factor: 1, h }) < 0.3, 'subir el ratón afloja');
+  assert.equal(dragPower({ base: 0, dy: -20, factor: 1, h }), 0);
+  assert.match(game, /this\.power = dragPower\(\{ base: baseP, dy, factor: f\.power, h \}\);/, 'el ratón usa la regla');
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.ok(main.includes('<kbd>Rueda</kbd> Zoom</span>'));
   assert.ok(!main.includes('Zoom / Fuerza'));

@@ -26,7 +26,7 @@ import { PERF, perf } from './perfProbe.js';
 import { INTRO_SKIP } from './loadingFlags.js';
 import { introSkipAction } from './introSkip.js';
 import { beginTouch, hasFinePointer, pinchMove, releaseTouches, resetInput, shouldRequestPointerLock, touchGone, touchUp } from './pointerRules.js';
-import { approachZoom, clampZoom, touchAimPhase, touchReleaseShoots, wheelZoom } from './gestureRules.js';
+import { aimPower, approachZoom, clampZoom, dragPower, touchAimPhase, touchReleaseShoots, wheelZoom } from './gestureRules.js';
 import { chunk, collectTextures, keyOf, runSteps, withCap, yieldToMain } from './warmupRules.js';
 import { collectSceneResources, disposeSceneResources } from './render/sceneDisposal.js';
 import { setWindField } from './render/assets/wind.js';
@@ -1684,7 +1684,7 @@ export class GolfGame {
           if (Math.abs(isLocked ? ca.dragY : dy) > 3) {
             ca.userAdjusted = true;
             const baseP = ca.startPower || 0;
-            this.power = THREE.MathUtils.clamp(baseP + (dy * f.power) / (h * 0.32), 0, 1);
+            this.power = dragPower({ base: baseP, dy, factor: f.power, h });
           }
 
           // Ajuste simultáneo de dirección horizontal con el ratón
@@ -1772,8 +1772,8 @@ export class GolfGame {
           d.phase = phase;
           this.container?.classList.toggle('aim-cancel', phase === 'cancel');
         }
-        const raw = canShoot ? THREE.MathUtils.clamp(((e.clientY - d.y) * f.power) / (h * 0.32), 0, 1) : 0;
-        this.power = phase === 'aim' ? raw : 0;
+        const raw = canShoot ? dragPower({ dy: e.clientY - d.y, factor: f.power, h }) : 0;
+        this.power = aimPower({ phase, raw });
         const dx = e.clientX - (d.px ?? d.x);
         if (dx && Math.sign(dx) !== d.dir) {
           if (d.dir) d.turns++;
