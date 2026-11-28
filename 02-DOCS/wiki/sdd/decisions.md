@@ -286,3 +286,15 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Por qué así:** una sola llamada, sin carreras entre pestañas o dispositivos, sin redefinir `save_progress` ni `my_profile`. Se descartó `profiles.settings`: es de último cambio gana, y un dispositivo con ajustes más nuevos podría borrar la marca.
 - **Respaldo:** si la RPC falla (sin desplegar, o red), el cliente lo enseña igual y lo marca en `localStorage` (`gcb.tutorialSeen.<uid>`). Solo pasa con `takeJustVerified()` true, es decir, con una cuenta recién verificada.
 - **Abierto:** la migración está sin aplicar y no se ha probado contra Postgres.
+
+## 2026-11-28 — Diseño del popup de bienvenida y del tutorial (feature: tutorial-bienvenida)
+- **Cuándo sale:** `peekJustVerified()` true (lo pone `announceVerified()` en la pestaña que canjea el enlace) y sin `gcb.tutorialSeen.<uid>` en `localStorage`. Cuentas antiguas y recargas no lo ven solas.
+- **Marca de la pestaña:** se lee sin borrarla y se borra (`takeJustVerified`) solo tras cargar la vista y reclamar. Si la espera de 2 min caduca o la vista no carga, `createWelcome().start()` lo reintenta al volver a montar el hub (`reviveHubScene()`, que el hub llama al montarse) en la misma sesión. Se añadió `peekJustVerified` en vez de cambiar `takeJustVerified`.
+- **Momento:** sondeo cada 400 ms hasta tener ruta `hub`, sin partida ni sala en vivo, `#splash` oculto y sin `.sr-root`, `.overlay`, `[role=dialog]` ni transición del host.
+- **Orden:** primero se carga la vista (`import()`); si falla, no se marca nada ni en el servidor ni en local. Después `claim_welcome_tutorial()` con plazo de 8 s; si vence o falla, mismo respaldo: se enseña y se marca en local.
+- **Teclado:** oyente `keydown` en `document` en captura con `stopPropagation`, como `skinReveal.js`. Los atajos de `main.js` (en `window`) no reciben ninguna tecla mientras está abierto, aunque el foco haya caído en `body`. `#app` queda `inert`, y un `focusin` fuera del diálogo devuelve el foco a la tarjeta. La decisión por tecla es pura: `tutorialKey` en `tutorialRules.js`.
+- **Sonido y vibración:** el `AudioContext` no existe hasta el primer gesto (`unlockAudio` en `main.js`). La celebración se intenta al abrir y, si no sonó, en el primer `pointerdown`/`touchend`/tecla dentro del popup (no con «Saltar» ni Esc). Vibración solo en táctil con `settings.controls.vibration`; si el navegador la rechaza por falta de gesto, se reintenta igual.
+- **Partida en vivo:** `playLiveHole` llama a `closeTutorial()`. Cierra como «Saltar» y ya cuenta como visto.
+- **Final:** el último botón siempre lleva a Modo Libre (`go('freeplay')`). Mapas nunca se bloquea, así que no hay rama alternativa a Mesas.
+- **Movimiento reducido:** un solo bloque CSS en `.tut-calm`, que `tutorial.js` pone con `(prefers-reduced-motion: reduce)` al abrir.
+- **Piezas reutilizadas:** `.sr-rays` de `skinReveal.css`, `/splash/coin.png`, `icons.js`, `sfx.reward.reveal` y `sfx.coins`.
