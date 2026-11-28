@@ -25,7 +25,7 @@ import { HOLE_TIME_LIMIT, maxStrokesOf } from '../config.js';
 import { PERF, perf } from './perfProbe.js';
 import { INTRO_SKIP } from './loadingFlags.js';
 import { introSkipAction } from './introSkip.js';
-import { hasFinePointer, pointerTypeOf, shouldRequestPointerLock, touchDownAction } from './pointerRules.js';
+import { beginTouch, hasFinePointer, releaseTouches, resetInput, shouldRequestPointerLock, touchUp } from './pointerRules.js';
 import { chunk, collectTextures, keyOf, runSteps, withCap, yieldToMain } from './warmupRules.js';
 import { collectSceneResources, disposeSceneResources } from './render/sceneDisposal.js';
 import { setWindField } from './render/assets/wind.js';
@@ -91,8 +91,8 @@ export class GolfGame {
   #onLostCapture = null;
   #onAnyPointerDown = null;
   #lastPointerType = '';
-  /** Dedos tocando el canvas (pointerId → { x, y }). Hoy solo se usa uno; la tarea 7 (pellizco) usará dos. */
-  #touches = new Map();
+  /** Ids de los dedos que tocan el canvas. Hoy solo se usa uno; la tarea 7 (pellizco) contará dos. */
+  #touches = new Set();
   #loadToken = 0;
   ready = Promise.resolve();
   // vectores reutilizados por los efectos de skin (sin asignar en cada golpe o choque)
@@ -850,13 +850,7 @@ export class GolfGame {
   setOverview(on) {
     this.overview = !!on;
     if (this.overview) {
-      this.charging = false;
-      this.chargeAnchor = null;
-      this.power = 0;
-      this.fullPower = false;
-      setCharge(0);
-      this.onAim?.(0);
-      this.aimDots.hide();
+      this.#cancelAim({ keepDrag: true });
       this.overviewYaw = 0;
       this.overviewPitch = 0.85;
     }
@@ -876,7 +870,7 @@ export class GolfGame {
     const el = this.renderer?.domElement;
     if (!el || typeof document === 'undefined') return;
     const ok = shouldRequestPointerLock({
-      pointerType: pointerTypeOf(pointerType, this.#lastPointerType),
+      pointerType: pointerType || this.#lastPointerType || '',
       finePointer: hasFinePointer(typeof window === 'undefined' ? undefined : window),
       supported: typeof el.requestPointerLock === 'function',
     });
@@ -944,8 +938,9 @@ export class GolfGame {
     if (this.course && Number.isInteger(tick) && tick > 0) this.#noteSunk(tick);
   }
 
-  #cancelAim() {
-    this.drag = null;
+  /** Cancela la carga y el apuntado. `keepDrag`: deja el dedo en curso (vista completa, clic derecho, Esc). */
+  #cancelAim({ keepDrag = false } = {}) {
+    if (!keepDrag) this.drag = null;
     this.charging = false;
     this.chargeAnchor = null;
     this.power = 0;
@@ -961,18 +956,12 @@ export class GolfGame {
    * No toca paused/locked/overview: esos solo los cambia el juego, nunca el navegador.
    */
   #resetInput() {
-    const el = this.renderer?.domElement;
-    const ids = new Set(this.#touches.keys());
-    if (this.drag) ids.add(this.drag.id);
-    for (const id of ids) {
-      try { if (el?.hasPointerCapture?.(id)) el.releasePointerCapture(id); } catch {}
-    }
-    this.#touches.clear();
-    this.drag = null;
-    this.orbiting = false;
-    this.orbitYaw = 0;
-    this.mouseTurns = 0;
-    this.#cancelAim();
+    resetInput(this, this.#touches, this.renderer?.domElement, () => this.#cancelAim());
+  }
+
+  /** Solo lo táctil (drag, dedos y sus capturas): al salir del pointer lock la carga y la órbita del ratón siguen. */
+  #resetTouch() {
+    releaseTouches(this, this.#touches, this.renderer?.domElement);
   }
 
   #timeUp() {
@@ -1564,7 +1553,7 @@ export class GolfGame {
       const isLocked = typeof document !== 'undefined' && document.pointerLockElement === el;
       const wasLocked = this.isPointerLocked;
       this.isPointerLocked = isLocked;
-      if (wasLocked && !isLocked) this.#resetInput();
+      if (wasLocked && !isLocked) this.#resetTouch();
       if (this.container) {
         this.container.classList.toggle('pointer-locked', isLocked);
       }
@@ -1632,13 +1621,7 @@ export class GolfGame {
           if (!this.aimStartTick) this.aimStartTick = this.tick;
         } else if (e.button === 2) {
           if (this.charging || this.power > 0) {
-            this.charging = false;
-            this.chargeAnchor = null;
-            this.power = 0;
-            this.fullPower = false;
-            setCharge(0);
-            this.onAim?.(0);
-            this.aimDots.hide();
+            this.#cancelAim({ keepDrag: true });
           } else {
             this.orbiting = true;
             this.orbitAnchorX = e.clientX;
@@ -1789,9 +1772,8 @@ export class GolfGame {
 
     this.#onPointerUp = (e) => {
       const isMouse = e.pointerType === 'mouse';
-      if (!isMouse) this.#touches.delete(e.pointerId);
       if (this.paused || this.overview) {
-        if (!isMouse && this.drag?.id === e.pointerId) this.drag = null; // sin tiro, pero sin dejarlo colgado
+        if (!isMouse) touchUp(this, this.#touches, e.pointerId, true); // sin tiro, pero sin dejarlo colgado
         return;
       }
       if (isMouse) {
@@ -1818,10 +1800,8 @@ export class GolfGame {
           this.orbitYaw = 0;
         }
       } else {
-        const d = this.drag;
-        if (!d || e.pointerId !== d.id) return;
-        this.drag = null;
-        if (!d.shoot) return;
+        const d = touchUp(this, this.#touches, e.pointerId, false);
+        if (!d) return;
         const power = this.power;
         this.power = 0;
         this.fullPower = false;
@@ -1893,15 +1873,7 @@ export class GolfGame {
           this.setOverview(false);
           return;
         }
-        if (this.charging || this.power > 0) {
-          this.charging = false;
-          this.chargeAnchor = null;
-          this.power = 0;
-          this.fullPower = false;
-          setCharge(0);
-          this.onAim?.(0);
-          this.aimDots.hide();
-        }
+        if (this.charging || this.power > 0) this.#cancelAim({ keepDrag: true });
         this.exitPointerLock();
         this.onOpenSettings?.();
       }
@@ -1937,19 +1909,7 @@ export class GolfGame {
 
   /** Toque nuevo en el canvas: descarta un drag colgado y captura el dedo. false = segundo dedo, se ignora. */
   #beginTouch(e) {
-    const el = this.renderer.domElement;
-    const d = this.drag;
-    let dragHasCapture = false;
-    try { dragHasCapture = !!d && !!el.hasPointerCapture?.(d.id); } catch {}
-    const action = touchDownAction({ drag: d, pointerId: e.pointerId, dragHasCapture });
-    this.#touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (action === 'ignore') return false;
-    if (action === 'replace') {
-      this.#resetInput();
-      this.#touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    }
-    try { el.setPointerCapture?.(e.pointerId); } catch {}
-    return true;
+    return beginTouch(this, this.#touches, this.renderer.domElement, e.pointerId, () => this.#resetInput());
   }
 
   #unbindInput() {
