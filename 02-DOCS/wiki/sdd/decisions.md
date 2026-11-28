@@ -401,3 +401,8 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Profundidad ASCII:** se hace solo en el sombreador (`NEON_WALL_DEPTH`). Detrás de cada glifo van copias desplazadas abajo a la derecha (hasta 0,16 × 0,115 celdas): Bajo 1, Medio 2, Alto 3. Cada copia es más tenue, brilla al 30 % del mismo neón (cara lateral) y oscurece el panel un 60 % (sombra). El trazo de delante las tapa. Añade 0 triángulos y 0 llamadas: la caja sigue en 12 triángulos y la altura no cambia. Es determinista.
 - **Pruebas:** `wall-corners` 10/10, `walls-course` 14/14 (una prueba nueva: color fijo en el hoyo), `neon-walls` 11/11, `neon-city` 11/11, `neon-pylons` 11/11. `pnpm build` correcto. La física no cambia.
 - **Abierto:** revisión visual en `assets-lab.html`. Las nubes, pilares y naves ASCII del cielo (`asciiNeon.js`) siguen mezclando dos neones del tema: no son del muro y no se tocan.
+
+## 2026-11-28 · Integración en el juego (esquinas y neón)
+- **Qué:** `course.js` usa `makeWallCorner` (esquina por familia, 0,5 m, sin pivote) en cada extremo de muro; sale el bloque genérico. El neón usa el color fijo del tema (`fixedNeonColor`). Vallas de playa y otoño sin esquina.
+- **Pruebas:** 86/86 en los tests de muros, esquinas y neón; `pnpm build` ok.
+- **Abierto:** visto bueno visual del usuario; nubes y naves ASCII del cielo con dos neones; GLSL de la profundidad sin compilar en GPU.

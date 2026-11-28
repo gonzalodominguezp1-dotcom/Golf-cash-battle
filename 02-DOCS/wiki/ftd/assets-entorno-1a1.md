@@ -142,7 +142,26 @@ los entornos tras la aprobación.
   duplicada) cuando nada lo use.
 - `pnpm test` en verde. Recapturar previews (`pnpm previews:capture`).
 
-## ESTADO PARA RETOMAR (actualizado 2026-11-16)
+## ESTADO PARA RETOMAR (actualizado 2026-11-28)
+**Siguiente acción, en este orden:**
+1. Visto bueno visual del usuario, en `assets-lab.html` y en el juego (`pnpm dev`, la pista de muros): (a) esquina por familia de 0,5 m sin pivote en los temas con familia; (b) vallas de playa y otoño sin esquina; (c) neón (`neon`) todo azul y neonPink todo rosa, incluido el ASCII; (d) profundidad del ASCII en Bajo, Medio y Alto. Sin visto bueno no se avanza en muros.
+2. Decidir si las nubes, pilares y naves ASCII del cielo de los temas neón pasan también a un solo color (hoy mezclan dos neones; son decorado lejano). `cyber2078` no se ha tocado: sigue con neones por segmento.
+3. Después, lo que sigue del plan: Paso V2 (árboles y rocas volcánicas), V3 (lago de lava con agua nueva), V4 (caldera), Paso 4 (arbustos: visto bueno y sustitución), Paso 8, Paso 9, Paso T y Paso F (cierre: retirar `makeTree`, `makeTuft`, `makeGrassClump` y `waterShader` cuando nada los use). Luces (F2), shaders y optimización: no tocar.
+
+**Hecho el 2026-11-28 (sin commit, en este worktree):**
+- Muros, pivotes: `course.js` ya no dibuja el poste redondo ni la bola de cada esquina. La física (`WALL_HALF`, `wallSegmentsOf`, choque por segmento) no cambia.
+- Muros, esquinas por familia: `src/game/render/assets/wallCorners.js` (`makeWallCorner`, `CORNER_H = 0.5`, sin variantes redondeadas ni «hiper top»). `course.js` la usa en cada extremo de muro (`makeWallCorner(theme, { level: wallLevel, colorIndex, seed })`). Vallas de playa y otoño (`fence-beach`, `fence-autumn`) sin esquina.
+- Neón: `neonWalls.js` (`fixedNeonColor`) y `course.js` (`wallNeonColor`): `neon` azul `#00f0ff` (`neon[0]` de `themes.js`), `neonPink` rosa `#ff007f`, en cuerpo, tiras, remate, esquina y golpe. `cyber2078` sin cambio.
+- Neón, profundidad: en el sombreador del ASCII, copias del glifo desplazadas abajo a la derecha: 1 en Bajo, 2 en Medio, 3 en Alto. 0 triángulos y 0 llamadas extra; misma caja de 12 triángulos.
+- Laboratorio: `examples.js` con la entrada `wall-corner` (antes: pivotes; después: esquina por familia). La entrada hiper top y `tests/wall-corners-top.test.js` se han borrado.
+
+**Dónde se trabaja:** worktree `C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica`, rama `la-chaqueta-bionica`. Commits y push solo ahí, nunca a `main` ni a la rama del otro. pnpm siempre. No abrir navegador ni arrancar servidores para verificar: el usuario verifica. (Servidor de laboratorio: lanzado con la configuración `chaqueta-lab` de `.claude/launch.json` de la raíz, puerto 5173.)
+
+**Estado de pruebas (2026-11-28):** `wall-corners`, `walls-course` (14/14), `neon-walls` (11/11), `neon-city` (11/11), `neon-pylons` (11/11), `walls-families`, `walls`, `ice-walls`: 86/86. `pnpm build` ok. `pnpm test` completo no se ha vuelto a correr hoy (antes: 5 fallos VFX ajenos).
+
+**Sin verificar:** el GLSL de la profundidad ASCII no se ha compilado en GPU real (en node solo se comprobó el texto del sombreador); el aspecto en pantalla lo valida el usuario.
+
+## ESTADO PARA RETOMAR (anterior, 2026-11-16)
 **Siguiente acción, en este orden:**
 1. Sustituir el pino viejo (`makeTree('pine')`) por `makePine` en los entornos naturales de `environment.js` (el Paso 2 está aprobado pero solo vive en el laboratorio). Repetir los chequeos del árbol redondo: escala medida frente al viejo (constante nombrada), rng del hoyo con tiradas fijas, `place`/`clear`/`heightAt` intactos, sol = primera luz direccional, test de entorno (modelo: `tests/round-tree-env.test.js`). Paleta: oscurecer los verdes del tema también cuando lleguen por `opts.leaves`.
 2. Paso 3 — palmera (Sonnet), y seguir el orden del plan. Cada asset: laboratorio → visto bueno del usuario → sustituir en entornos.
@@ -400,6 +419,12 @@ tests en verde; el usuario aprueba cada tema en laboratorio.
 - Trabajo en la rama `la-chaqueta-bionica`; no se hace push a `main` ni a la rama del otro.
 
 ## Evidence
+(2026-11-28) **Muros: pivotes fuera, esquinas por familia dentro del juego; neón de color fijo; profundidad ASCII. Pendiente de visto bueno visual.**
+- Integración en juego: `course.js` usa `makeWallCorner` en cada extremo de muro. `tests/wall-corners.test.js` (10/10 con la hiper top ya quitada, 28/28 con los otros dos ficheros de esquinas antes de quitarla).
+- Neón fijo y profundidad: `tests/neon-walls.test.js` 11/11, `tests/neon-city.test.js` 11/11, `tests/neon-pylons.test.js` 11/11, `tests/walls-course.test.js` 14/14 (incluye «un solo color por tema» en neon y neonPink, y cyber2078 alterna). Medidas de laboratorio en node: neon solo emite `00f0ff`; neonPink solo `ff007f`; muro con sus 2 esquinas = 108 triángulos.
+- `pnpm build` ok (hoy, después de la integración).
+- Sin verificar: GLSL de la profundidad en GPU real; aspecto en pantalla (lo mira el usuario, lista en `Estado para retomar`).
+
 (2026-11-15) **Paso L + Paso 0 entregados, pendientes del visto bueno visual del usuario.**
 - Paso L (Sonnet): `assets-lab.html`, `src/lab/` (registro, escena, antes/después, viento, contadores), `tests/assets-lab.test.js`. `pnpm build` ok y `assets-lab.html` no entra en `dist`.
 - Paso 0 (Opus): `src/game/render/assets/wind.js` (tronco/copa/hoja + ráfagas viajeras), `bakeStatic` conserva `WIND_ATTRS`, viento aplicado en `environment.js`, `flora.js`, `lushEnvironment.js`. `tests/wind.test.js` 17/17; mutación (quitar la línea de `bakeStatic`) lo pone en rojo.
