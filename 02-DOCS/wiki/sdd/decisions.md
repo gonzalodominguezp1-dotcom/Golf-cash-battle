@@ -279,3 +279,25 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Dispose:** `env.dispose()` libera la geometría y el material del terreno neón (una vez); la rejilla es compartida y se queda.
 - **Tests:** `tests/neon-terrain.test.js` (7). El de la línea de vista falló antes del cambio (15,45 m tapados) y pasa ahora en los 4 hoyos x 3 calidades (peor caso −0,02 m: el llano justo delante del pie, rasante).
 - **Abierto:** sin ver en pantalla ni en GPU real. Los pilares ASCII (96-114 m) nacen ahora detrás de la sierra: su parte baja queda tapada. Con el ojo en otro punto de la pista (no en el centro) el margen cambia algo.
+
+## 2026-11-28 — «Ya vio el tutorial» en la cuenta (feature: tutorial-bienvenida)
+- **Problema:** `save_progress` rehace `profiles.progress` con una lista fija de claves, así que un `tutorialDone` dentro de progress se perdería en el servidor.
+- **Qué:** migración `20261128120000_welcome_tutorial.sql`, con la columna `profiles.tutorial_seen_at` y la RPC `claim_welcome_tutorial()`. La RPC marca y devuelve true solo la primera vez, de forma atómica.
+- **Por qué así:** una sola llamada, sin carreras entre pestañas o dispositivos, sin redefinir `save_progress` ni `my_profile`. Se descartó `profiles.settings`: es de último cambio gana, y un dispositivo con ajustes más nuevos podría borrar la marca.
+- **Respaldo:** si la RPC falla (sin desplegar, o red), el cliente lo enseña igual y lo marca en `localStorage` (`gcb.tutorialSeen.<uid>`). Solo pasa con `takeJustVerified()` true, es decir, con una cuenta recién verificada.
+- **Abierto:** la migración está sin aplicar y no se ha probado contra Postgres.
+
+## 2026-11-28 — Diseño del popup de bienvenida y del tutorial (feature: tutorial-bienvenida)
+- **Cuándo sale:** `peekJustVerified()` true (lo pone `announceVerified()` en la pestaña que canjea el enlace) y sin `gcb.tutorialSeen.<uid>` en `localStorage`. Cuentas antiguas y recargas no lo ven solas.
+- **Marca de la pestaña:** se lee sin borrarla y se borra (`takeJustVerified`) solo tras cargar la vista y reclamar. Si la espera de 2 min caduca o la vista no carga, `createWelcome().start()` lo reintenta al volver a montar el hub (`reviveHubScene()`, que el hub llama al montarse) en la misma sesión. Se añadió `peekJustVerified` en vez de cambiar `takeJustVerified`.
+- **Momento:** sondeo cada 400 ms hasta tener ruta `hub`, sin partida ni sala en vivo, `#splash` oculto y sin `.sr-root`, `.overlay`, `[role=dialog]` ni transición del host.
+- **Orden:** primero se carga la vista (`import()`); si falla, no se marca nada ni en el servidor ni en local. Después `claim_welcome_tutorial()` con plazo de 8 s; si vence o falla, mismo respaldo: se enseña y se marca en local.
+- **Teclado:** oyente `keydown` en `document` en captura con `stopPropagation`, como `skinReveal.js`. Los atajos de `main.js` (en `window`) no reciben ninguna tecla mientras está abierto, aunque el foco haya caído en `body`. `#app` queda `inert`, y un `focusin` fuera del diálogo devuelve el foco a la tarjeta. La decisión por tecla es pura: `tutorialKey` en `tutorialRules.js`.
+- **Sonido y vibración:** el `AudioContext` no existe hasta el primer gesto (`unlockAudio` en `main.js`). La celebración se intenta al abrir y, si no sonó, en el primer `pointerdown`/`touchend`/tecla dentro del popup (no con «Saltar» ni Esc). Vibración solo en táctil con `settings.controls.vibration`; si el navegador la rechaza por falta de gesto, se reintenta igual.
+- **Partida en vivo:** `playLiveHole` llama a `closeTutorial()`. Cierra como «Saltar» y ya cuenta como visto.
+- **Final:** el último botón siempre lleva a Modo Libre (`go('freeplay')`). Mapas nunca se bloquea, así que no hay rama alternativa a Mesas.
+- **Movimiento reducido:** un solo bloque CSS en `.tut-calm`, que `tutorial.js` pone con `(prefers-reduced-motion: reduce)` al abrir.
+- **Piezas reutilizadas:** `.sr-rays` de `skinReveal.css`, `/splash/coin.png`, `icons.js`, `sfx.reward.reveal` y `sfx.coins`.
+- **Ronda 2 (marca por cuenta):** `gcb.justVerified` guarda el uid que canjeó el enlace. El uid sale de `exchangeCodeForSession` (`AuthService.exchangeCode` devuelve `{ ok, uid }`) y `supabase.js` lo pasa a `announceVerified(uid)`; es el cambio mínimo, porque ahí aún no se ha leído la sesión. Sin uid no se escribe marca y una marca vieja `'1'` no vale.
+- **Ronda 2 (pendiente):** si el servidor dice «enséñalo» pero el jugador ya no está en el hub, o `open` lanza, se guarda `gcb.tutorialPending = uid` en sessionStorage. El siguiente montaje del hub lo abre sin reclamar; al abrirse se borra. La marca local de visto solo se escribe cuando se abre de verdad o el servidor dice que ya lo vio.
+- **Ronda 2 (cierres):** `closeTutorial()` también en `launchLive` (la sala vuelve delante con su «Reintentar»), `beginLive` y `liveAfterRound`. `canShowNow` no ofrece el popup con `searching`.

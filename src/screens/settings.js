@@ -6,6 +6,7 @@ import { esc } from './shared.js';
 import { t } from './texts/index.js';
 import './texts/common.js';
 import './texts/settings.js';
+import './texts/tutorial.js';
 
 const NET_TIMEOUT_MS = 8000; // el panel se descarga al abrir: si la red no responde, error con Reintentar
 
@@ -17,8 +18,14 @@ export function mount(root, ctx) {
   let gone = false, run = 0, sc = null, panel = null;
 
   ctx.leavePlay?.(); // al entrar: cerrar final y sala en vivo, liberar la partida
-  root.innerHTML = `<main class="screen settings-screen" aria-label="${esc(t('settings.title'))}"><div class="settings-host" data-settings-host></div>${lobbyButton()}</main>`;
+  // «Ver tutorial»: lo pone main.js (ctx.actions.openTutorial); sin la acción no se pinta
+  const openTutorial = ctx.actions?.openTutorial;
+  const tutorialRow = openTutorial
+    ? `<div class="settings-tutorial"><button type="button" class="ghost settings-tutorial-btn" data-tutorial>${esc(t('tutorial.replay'))}</button><small>${esc(t('tutorial.replayHint'))}</small></div>`
+    : '';
+  root.innerHTML = `<main class="screen settings-screen" aria-label="${esc(t('settings.title'))}">${tutorialRow}<div class="settings-host" data-settings-host></div>${lobbyButton()}</main>`;
   bindLobby(root, { ...ctx, scope });
+  if (openTutorial) scope.on(root.querySelector('[data-tutorial]'), 'click', () => { ctx.sfx?.tap?.(); openTutorial(); });
   const host = root.querySelector('[data-settings-host]');
 
   const synced = () => !!backend?.account && !backend.account.profile?.is_anonymous;

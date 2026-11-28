@@ -4,14 +4,17 @@
 
 export const CHANNEL_NAME = 'gcb-auth';
 export const VERIFIED_KEY = 'gcb.verifiedAt';
-/** Lo lee el tutorial (prompt 2) para saber que la cuenta acaba de confirmarse en este navegador. */
+/**
+ * Lo lee el tutorial para saber que la cuenta acaba de confirmarse en esta pestaña. Guarda el uid que canjeó el
+ * enlace: tras cerrar sesión y entrar con otra cuenta en la misma pestaña, la marca no vale para la nueva.
+ */
 export const JUST_VERIFIED_KEY = 'gcb.justVerified';
 
-/** Anuncia la verificación a las demás pestañas del mismo origen. */
-export function announceVerified() {
+/** Anuncia la verificación a las demás pestañas del mismo origen. `uid`: la cuenta verificada (sin él no hay marca). */
+export function announceVerified(uid) {
   const stamp = String(Date.now());
   try {
-    sessionStorage.setItem(JUST_VERIFIED_KEY, '1');
+    if (uid) sessionStorage.setItem(JUST_VERIFIED_KEY, String(uid));
   } catch { }
   try {
     localStorage.setItem(VERIFIED_KEY, stamp);
@@ -41,10 +44,23 @@ export function onVerified(onVerifiedCb) {
   return () => cleanups.forEach((fn) => fn());
 }
 
-/** true una vez si esta pestaña acaba de confirmar el email (y lo borra). */
+/**
+ * true si esta pestaña acaba de confirmar el email de la cuenta `uid`, sin borrarlo (el tutorial lo borra con
+ * takeJustVerified al enseñarlo). Una marca vieja sin uid ('1') o de otra cuenta no vale: solo coincide con el uid exacto.
+ */
+export function peekJustVerified(uid) {
+  try {
+    const v = sessionStorage.getItem(JUST_VERIFIED_KEY);
+    return !!uid && v === String(uid);
+  } catch {
+    return false;
+  }
+}
+
+/** true si había marca de verificación en esta pestaña (de la cuenta que sea), y la borra. */
 export function takeJustVerified() {
   try {
-    const v = sessionStorage.getItem(JUST_VERIFIED_KEY) === '1';
+    const v = sessionStorage.getItem(JUST_VERIFIED_KEY) !== null;
     if (v) sessionStorage.removeItem(JUST_VERIFIED_KEY);
     return v;
   } catch {
