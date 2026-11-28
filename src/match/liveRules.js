@@ -2,6 +2,8 @@
 // quién ocupa cada asiento, los bots de relleno y el marcador.
 
 import { PLAYER_COLORS } from './MatchService.js';
+import { SKINS } from '../progress/skins.js';
+import { skinLook } from '../game/rivalSkins.js';
 
 const BOT_NAMES = ['Lucía', 'Marco', 'Sofía', 'Diego', 'Valen', 'Hugo', 'Nora', 'Iker', 'Alba', 'Leo', 'Carla', 'Mateo', 'Vera', 'Pablo'];
 
@@ -19,6 +21,24 @@ export function seededRng(text) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+// skins que puede llevar un bot: todas menos las secretas por código
+const BOT_SKINS = SKINS.filter((s) => !s.unlock?.code);
+
+/**
+ * Skin de un bot ({ id, seed }): al azar, pero sale del id de la partida y del bot, así que
+ * es la misma en todos los móviles y en todos los hoyos. Serie propia: no mueve nombres ni nivel.
+ */
+export function botLook(matchId, botId) {
+  const rng = seededRng(`skin:${matchId}:${botId}`);
+  const id = BOT_SKINS[Math.floor(rng() * BOT_SKINS.length)].id;
+  return { id, seed: Math.floor(rng() * 1000) };
+}
+
+/** Rivales con skin: los bots sin ella reciben la suya (botLook); los demás, la que traen (o classic). */
+export function withBotSkins(matchId, players) {
+  return players.map((p) => ({ ...p, skin: p.skin ? skinLook(p.skin) : p.isBot ? botLook(matchId, p.id) : skinLook(null) }));
 }
 
 /**
@@ -40,12 +60,12 @@ export function buildRoster(match) {
   for (let seat = 0; seat < match.seats; seat++) {
     const p = match.players.find((q) => q.seat === seat);
     if (p) {
-      roster.push({ id: p.id, seat, name: p.id === 'me' ? 'Tú' : p.name, color: p.color, avatar: p.avatar ?? null, frame: p.frame ?? null, human: true });
+      roster.push({ id: p.id, seat, name: p.id === 'me' ? 'Tú' : p.name, color: p.color, avatar: p.avatar ?? null, frame: p.frame ?? null, skin: skinLook(p.skin), human: true });
       continue;
     }
     const skill = 0.3 + rng() * 0.6;
     // los bots no tienen avatar ni marco: pintan su inicial con su color
-    roster.push({ id: `bot${seat}`, seat, name: freeNames[seat % freeNames.length], color: PLAYER_COLORS[seat % PLAYER_COLORS.length], avatar: null, frame: null, skill, isBot: true });
+    roster.push({ id: `bot${seat}`, seat, name: freeNames[seat % freeNames.length], color: PLAYER_COLORS[seat % PLAYER_COLORS.length], avatar: null, frame: null, skin: botLook(match.id, `bot${seat}`), skill, isBot: true });
   }
   return roster;
 }
