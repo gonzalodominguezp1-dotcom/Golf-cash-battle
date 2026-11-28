@@ -9,7 +9,9 @@
 //    Si el servidor falla o no responde a tiempo, se enseña igual (respaldo local). Si dice que ya lo vio, se marca
 //    y se borra la marca de la pestaña.
 // 5. Si toca enseñarlo pero el jugador ya no está en el hub, o abrir la vista lanza, queda pendiente en esta pestaña
-//    (sessionStorage, con el uid): el próximo montaje del hub lo abre sin volver a reclamar.
+//    (sessionStorage, con el uid): el próximo montaje del hub lo abre sin volver a reclamar. Si la ruta sigue siendo
+//    el hub (lo tapa una ventana), vuelve a sondear en vez de esperar al próximo montaje. Si este navegador ya lo
+//    tiene marcado (pestaña duplicada), la pendiente se descarta sin abrir.
 // 6. Al abrirse: marca local, se borra la marca de la pestaña y la pendiente. Cerrar a medias cuenta como visto.
 import { canShowNow, claimOutcome, shouldOffer } from '../screens/tutorialRules.js';
 
@@ -47,6 +49,7 @@ export function createWelcome({
   const key = seenKey(uid);
   let waiting = false;
   let done = false;
+  let retryHub = false;
 
   const seenLocally = () => {
     try { return storage?.getItem(key) === '1'; } catch { return false; }
@@ -60,7 +63,7 @@ export function createWelcome({
   const setPending = (on) => {
     try {
       if (on) session?.setItem(PENDING_KEY, String(uid));
-      else session?.removeItem(PENDING_KEY);
+      else if (session?.getItem(PENDING_KEY) === String(uid)) session.removeItem(PENDING_KEY); // la de otra cuenta no se toca
     } catch { /* sin sessionStorage: no queda pendiente */ }
   };
   const readState = () => {
@@ -73,7 +76,12 @@ export function createWelcome({
 
   // enseña la vista si el jugador sigue en el hub; si no está o abrir lanza, queda pendiente para el próximo hub
   const show = (view) => {
-    if (!onHub()) return setPending(true);
+    if (!onHub()) {
+      setPending(true);
+      // bloqueado por un overlay pero aún en el hub: no esperar al próximo montaje, vuelve a sondear (tras el finally)
+      retryHub = readState()?.routeId === 'hub';
+      return;
+    }
     try {
       Promise.resolve(open(view)).catch(onError);
     } catch (err) {
@@ -100,6 +108,7 @@ export function createWelcome({
     if (waiting || done) return;
     if (!pending() && !shouldOffer({ justVerified: justVerified(), seenLocally: seenLocally() })) return;
     waiting = true;
+    retryHub = false;
     const since = now();
     let busy = false;
     let stop = () => {};
@@ -114,11 +123,25 @@ export function createWelcome({
       withTimeout(Promise.resolve().then(load), loadTimeoutMs, 'load_timeout')
         .then(
           // pendiente de esta pestaña: el servidor ya lo dio por visto, no se vuelve a reclamar
-          (view) => (pending() ? show(view) : claimAndShow(view)),
+          (view) => {
+            if (!pending()) return claimAndShow(view);
+            // duplicar la pestaña copia la marca pendiente: si este navegador ya lo vio, no se enseña otra vez
+            if (seenLocally()) {
+              done = true;
+              setPending(false);
+              consumeJustVerified();
+              return;
+            }
+            return show(view);
+          },
           () => { /* sin la vista no se reclama: se reintenta al volver al hub */ },
         )
         .catch(onError)
-        .finally(() => { busy = false; waiting = false; });
+        .finally(() => {
+          busy = false;
+          waiting = false;
+          if (retryHub && !done) { retryHub = false; start(); } // waiting ya es false: no se duplican intervalos
+        });
     };
     stop = every(tick);
   }

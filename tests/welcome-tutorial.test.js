@@ -9,7 +9,13 @@ const memStorage = (init = {}) => {
 // reloj manual: tick() ejecuta el intervalo
 const fakeTimer = () => {
   let fn = null;
-  return { every: (f) => { fn = f; return () => { fn = null; }; }, tick: () => fn?.(), get on() { return !!fn; } };
+  let active = 0;
+  return {
+    every: (f) => { fn = f; active++; let on = true; return () => { if (on) { on = false; active--; } fn = null; }; },
+    tick: () => fn?.(),
+    get on() { return !!fn; },
+    get active() { return active; },
+  };
 };
 const ready = { routeId: 'hub', inMatch: false, splashVisible: false, blocked: false };
 const flush = () => new Promise((r) => setImmediate(r));
@@ -248,5 +254,71 @@ test('abrir lanza: se captura, no consume la marca local y queda pendiente para 
   assert.equal(calls, 1);
   assert.deepEqual(opened, [VIEW]);
   assert.equal(s.mk.on, false);
+  assert.equal(s.session.getItem(PENDING_KEY), null);
+});
+
+test('pendiente de esta cuenta sin recién verificada: se abre (rama !pending() de start)', async () => {
+  const s = setup({ justVerified: false, session: memStorage({ [PENDING_KEY]: 'u1' }) });
+  assert.equal(s.timer.on, true);
+  s.timer.tick();
+  await flush();
+  assert.deepEqual(s.opened, [VIEW]);
+  assert.equal(s.session.getItem(PENDING_KEY), null);
+});
+
+test('bloqueado por una ventana pero aún en el hub: queda pendiente y vuelve a sondear solo, sin duplicar intervalos', async () => {
+  let st = ready;
+  let release;
+  let calls = 0;
+  const s = setup({ state: () => st, claim: () => { calls++; return new Promise((r) => { release = r; }); } });
+  s.timer.tick();
+  await flush();
+  st = { ...ready, blocked: true }; // un overlay tapa el hub, la ruta sigue siendo 'hub'
+  release(true);
+  await flush();
+  assert.equal(s.opened.length, 0);
+  assert.equal(s.session.getItem(PENDING_KEY), 'u1');
+  assert.equal(s.timer.on, true); // sondea otra vez sin esperar al próximo montaje
+  assert.equal(s.timer.active, 1);
+  s.w.start();
+  assert.equal(s.timer.active, 1); // start() extra no abre otro intervalo
+  st = ready;
+  s.timer.tick();
+  await flush();
+  assert.equal(calls, 1);
+  assert.deepEqual(s.opened, [VIEW]);
+  assert.equal(s.session.getItem(PENDING_KEY), null);
+  assert.equal(s.timer.active, 0);
+});
+
+test('fuera del hub (otra ruta): queda pendiente y no sondea hasta el próximo montaje', async () => {
+  let st = ready;
+  let release;
+  const s = setup({ state: () => st, claim: () => new Promise((r) => { release = r; }) });
+  s.timer.tick();
+  await flush();
+  st = { ...ready, routeId: 'tables' };
+  release(true);
+  await flush();
+  assert.equal(s.session.getItem(PENDING_KEY), 'u1');
+  assert.equal(s.timer.active, 0);
+});
+
+test('al abrir no se borra la pendiente de otra cuenta', async () => {
+  const session = memStorage({ [PENDING_KEY]: 'u2' });
+  const s = setup({ session }); // u1 recién verificada; la pendiente de la pestaña es de u2
+  s.timer.tick();
+  await flush();
+  assert.deepEqual(s.opened, [VIEW]);
+  assert.equal(session.getItem(PENDING_KEY), 'u2');
+});
+
+test('pendiente pero este navegador ya lo vio (pestaña duplicada): no se abre y se descarta la pendiente', async () => {
+  const storage = memStorage();
+  const s = setup({ justVerified: false, storage, session: memStorage({ [PENDING_KEY]: 'u1' }) });
+  storage.setItem(seenKey('u1'), '1'); // la otra pestaña lo enseñó entre medias
+  s.timer.tick();
+  await flush();
+  assert.equal(s.opened.length, 0);
   assert.equal(s.session.getItem(PENDING_KEY), null);
 });
