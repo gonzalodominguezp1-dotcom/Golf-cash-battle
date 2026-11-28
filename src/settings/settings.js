@@ -12,19 +12,17 @@ const LEGACY_MUTE_KEY = 'gcb.muted.v2';
 const LEGACY_QUALITY_KEY = 'gcb.quality';
 
 export const QUALITY_VALUES = ['low', 'medium', 'high'];
-export const WHEEL_MODES = ['power', 'zoom'];
 
 export const DEFAULT_SETTINGS = Object.freeze({
   sound: Object.freeze({ muted: false, master: 100, ambient: 60 }),
   quality: Object.freeze({ mobile: null, desktop: null }),
   controls: Object.freeze({
     invertCameraX: false, // arrastrar a la derecha gira la cámara al otro lado
-    invertCameraY: false, // arriba/abajo: acercar o alejar (táctil) e inclinar la vista del mapa
+    invertCameraY: false, // arriba/abajo: inclinar la vista del mapa
     invertAim: false, // mover a la derecha apunta a la izquierda
     invertPower: false, // cargar el tiro empujando hacia delante en vez de tirar hacia atrás
     cameraSensitivity: 1,
     aimSensitivity: 1,
-    wheel: 'power', // la rueda del ratón ajusta la fuerza ('power') o solo hace zoom ('zoom')
     vibration: true,
   }),
 });
@@ -60,7 +58,7 @@ export function sanitizeSettings(raw) {
       invertPower: bool(c.invertPower, D.controls.invertPower),
       cameraSensitivity: clampSens(c.cameraSensitivity, D.controls.cameraSensitivity),
       aimSensitivity: clampSens(c.aimSensitivity, D.controls.aimSensitivity),
-      wheel: oneOf(c.wheel, WHEEL_MODES, D.controls.wheel),
+      // sin «wheel»: la rueda siempre hace zoom (tarea 7); un valor viejo guardado se descarta aquí
       vibration: bool(c.vibration, D.controls.vibration),
     },
     updatedAt: Number.isFinite(r.updatedAt) && r.updatedAt > 0 ? r.updatedAt : 0,
@@ -78,7 +76,6 @@ export function inputFactors(controls) {
     camY: c.invertCameraY ? -1 : 1,
     aim: (c.invertAim ? -1 : 1) * c.aimSensitivity,
     power: c.invertPower ? -1 : 1,
-    wheelPower: c.wheel === 'power',
     vibration: c.vibration,
   };
 }
