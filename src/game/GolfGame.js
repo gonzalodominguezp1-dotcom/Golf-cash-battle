@@ -25,7 +25,7 @@ import { HOLE_TIME_LIMIT, maxStrokesOf } from '../config.js';
 import { PERF, perf } from './perfProbe.js';
 import { INTRO_SKIP } from './loadingFlags.js';
 import { introSkipAction } from './introSkip.js';
-import { beginTouch, hasFinePointer, pinchMove, releaseTouches, resetInput, shouldRequestPointerLock, touchGone, touchUp } from './pointerRules.js';
+import { beginTouch, blockPageGestures, hasFinePointer, pinchMove, releaseTouches, resetInput, shouldRequestPointerLock, touchGone, touchUp } from './pointerRules.js';
 import { aimPower, approachZoom, clampZoom, dragPower, touchAimPhase, touchReleaseShoots, wheelZoom } from './gestureRules.js';
 import { chunk, collectTextures, keyOf, runSteps, withCap, yieldToMain } from './warmupRules.js';
 import { collectSceneResources, disposeSceneResources } from './render/sceneDisposal.js';
@@ -97,7 +97,8 @@ export class GolfGame {
   #touches = new Map();
   /** Zoom al que va la cámara con suavizado (rueda y pellizco); null = quieto. */
   #zoomTarget = null;
-  #onGesture = null;
+  /** Quita los gestos de iOS del canvas (blockPageGestures); null = no puestos. */
+  #unblockGestures = null;
   #loadToken = 0;
   ready = Promise.resolve();
   // vectores reutilizados por los efectos de skin (sin asignar en cada golpe o choque)
@@ -324,6 +325,7 @@ export class GolfGame {
     this.resizeObserver.disconnect();
     this.resizeObserver.observe(container);
     this.container = container;
+    if (this.#inputBound && !this.#unblockGestures) this.#unblockGestures = blockPageGestures(this.renderer.domElement);
     if (this.holder && prev === this.holder) {
       this.holder.remove();
       this.holder = null;
@@ -340,6 +342,8 @@ export class GolfGame {
     this.exitPointerLock();
     this.renderer.domElement.remove();
     this.cupMarker?.remove();
+    this.#unblockGestures?.();
+    this.#unblockGestures = null;
   }
 
   /** Enlaza la entrada una sola vez por instancia, al arrancar el hoyo. */
@@ -1857,9 +1861,6 @@ export class GolfGame {
       this.#zoomTarget = wheelZoom(this.#zoomGoal(), e, this.overview);
     };
 
-    // iOS Safari: evita el zoom de página con dos dedos (ignora user-scalable=no del viewport)
-    this.#onGesture = (e) => e.preventDefault();
-
     this.#onKeyDown = (e) => {
       if (e.code === 'Space') {
         if (!this.sunk && this.intro >= 1) {
@@ -1904,9 +1905,9 @@ export class GolfGame {
     el.addEventListener('lostpointercapture', this.#onLostCapture);
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.#onVisibility);
-      document.addEventListener('gesturestart', this.#onGesture, { passive: false });
-      document.addEventListener('gesturechange', this.#onGesture, { passive: false });
     }
+    // iOS Safari: sin zoom de página con dos dedos (en el canvas; detach los quita y attach los vuelve a poner)
+    this.#unblockGestures = blockPageGestures(el);
   }
 
   /** Toque nuevo en el canvas: descarta un gesto colgado y captura el dedo. 'start' = drag de un dedo, 'pinch' = pellizco. */
@@ -1954,10 +1955,8 @@ export class GolfGame {
     if (this.#onPageHide) window.removeEventListener('pagehide', this.#onPageHide);
     if (this.#onAnyPointerDown) window.removeEventListener('pointerdown', this.#onAnyPointerDown, true);
     if (this.#onVisibility && typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.#onVisibility);
-    if (this.#onGesture && typeof document !== 'undefined') {
-      document.removeEventListener('gesturestart', this.#onGesture);
-      document.removeEventListener('gesturechange', this.#onGesture);
-    }
+    this.#unblockGestures?.();
+    this.#unblockGestures = null;
     this.#touches.clear();
   }
 

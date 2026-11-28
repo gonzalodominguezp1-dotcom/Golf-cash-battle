@@ -141,3 +141,18 @@ export function touchGone(host, touches, pointerId) {
   }
   return host.drag?.id === pointerId;
 }
+
+const PAGE_GESTURES = ['gesturestart', 'gesturechange'];
+
+/**
+ * iOS Safari: evita el zoom de página con dos dedos (ignora user-scalable=no del viewport). Escucha en
+ * `el` (el canvas del juego), no en document. @returns la función que quita los dos gestos.
+ */
+export function blockPageGestures(el) {
+  if (!el) return () => {};
+  const stop = (e) => e.preventDefault();
+  for (const type of PAGE_GESTURES) el.addEventListener(type, stop, { passive: false });
+  return () => {
+    for (const type of PAGE_GESTURES) el.removeEventListener(type, stop);
+  };
+}

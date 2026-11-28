@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   beginTouch,
+  blockPageGestures,
   hasFinePointer,
   releaseTouches,
   resetInput,
@@ -340,12 +341,10 @@ test('GolfGame: el tiro táctil pasa por la zona muerta, la potencia mínima y e
   assert.match(up, /touchReleaseShoots\(\{ phase: d\.phase, power \}\)/);
 });
 
-test('GolfGame: la rueda solo hace zoom (nada de fuerza) y se evita el zoom de página en iOS', () => {
+test('GolfGame: la rueda solo hace zoom (nada de fuerza)', () => {
   const wheel = handler('#onWheel');
   assert.match(wheel, /wheelZoom\(/);
   assert.doesNotMatch(wheel, /this\.power|wheelPower|setCharge/);
-  assert.match(src, /addEventListener\('gesturestart'/);
-  assert.match(src, /removeEventListener\('gesturestart'/);
 });
 
 test('GolfGame: salir del pointer lock solo limpia lo táctil; pausa y avisos, todo', () => {
@@ -408,4 +407,39 @@ test('sin hasPointerCapture: dos dedos son pellizco; un dedo cancelado no lo blo
   touchGone(t.g, t.touches, 2);
   assert.equal(t.down(4, false, 0, 0), 'start', 'el pellizco perdido no deja muerto el toque');
   assert.equal(t.down(5, false, 50, 0), 'pinch', 'y otro dedo con el 4 vivo vuelve a pellizcar');
+});
+
+// ---- Gestos de iOS (gesturestart/gesturechange) sobre el canvas, no sobre document ----
+function fakeTarget() {
+  const on = new Map();
+  return {
+    on,
+    addEventListener: (type, fn, opts) => { on.set(type, { fn, opts }); },
+    removeEventListener: (type, fn) => { if (on.get(type)?.fn === fn) on.delete(type); },
+  };
+}
+
+test('blockPageGestures: evita el zoom de página en iOS y unbind quita los dos gestos', () => {
+  const el = fakeTarget();
+  const unbind = blockPageGestures(el);
+  assert.deepEqual([...el.on.keys()].sort(), ['gesturechange', 'gesturestart']);
+  for (const { fn, opts } of el.on.values()) {
+    assert.equal(opts?.passive, false, 'no pasivo: si no, preventDefault no vale');
+    let prevented = false;
+    fn({ preventDefault: () => { prevented = true; } });
+    assert.ok(prevented);
+  }
+  unbind();
+  assert.equal(el.on.has('gesturestart'), false, 'quita gesturestart');
+  assert.equal(el.on.has('gesturechange'), false, 'quita gesturechange');
+  assert.doesNotThrow(() => blockPageGestures(null)(), 'sin canvas no lanza');
+});
+
+test('GolfGame: los gestos de iOS van al canvas y se quitan en detach() y al soltar la entrada', () => {
+  assert.doesNotMatch(src, /document\.(add|remove)EventListener\('gesture/, 'nada de gestos en document');
+  assert.match(method('#bindInput()'), /this\.#unblockGestures = blockPageGestures\(el\);/);
+  for (const m of ['detach()', '#unbindInput()']) {
+    assert.match(method(m), /this\.#unblockGestures\?\.\(\);\s*this\.#unblockGestures = null;/, `${m} los quita`);
+  }
+  assert.match(method('attach(container)'), /if \(this\.#inputBound && !this\.#unblockGestures\) this\.#unblockGestures = blockPageGestures\(this\.renderer\.domElement\);/, 'attach los vuelve a poner');
 });
