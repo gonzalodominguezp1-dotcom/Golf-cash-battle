@@ -301,3 +301,11 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Ronda 2 (marca por cuenta):** `gcb.justVerified` guarda el uid que canjeó el enlace. El uid sale de `exchangeCodeForSession` (`AuthService.exchangeCode` devuelve `{ ok, uid }`) y `supabase.js` lo pasa a `announceVerified(uid)`; es el cambio mínimo, porque ahí aún no se ha leído la sesión. Sin uid no se escribe marca y una marca vieja `'1'` no vale.
 - **Ronda 2 (pendiente):** si el servidor dice «enséñalo» pero el jugador ya no está en el hub, o `open` lanza, se guarda `gcb.tutorialPending = uid` en sessionStorage. El siguiente montaje del hub lo abre sin reclamar; al abrirse se borra. La marca local de visto solo se escribe cuando se abre de verdad o el servidor dice que ya lo vio.
 - **Ronda 2 (cierres):** `closeTutorial()` también en `launchLive` (la sala vuelve delante con su «Reintentar»), `beginLive` y `liveAfterRound`. `canShowNow` no ofrece el popup con `searching`.
+
+## 2026-11-28 — Skins de los rivales en partida (feature: skins-rivales)
+- **Desbloqueada en el servidor:** una skin cuenta como desbloqueada si tiene instancia en `profiles.progress.inventory`; `classic` es de serie. No se replican en SQL las reglas de nivel, victorias y retos. Si no hay instancia: `classic`.
+- **Lo público:** solo `{ id, seed }`, sin contadores, `variant` ni `unlockedAt`. `low` (calidad de los rivales) no necesita más.
+- **Bots:** `seededRng('skin:<partida>:<bot>')`, una serie aparte de `roster:<partida>` para no mover nombres ni nivel. El pool excluye las skins secretas por código (`unlock.code`).
+- **Caché:** `ghostHandles` con clave `id:seed`. `ghostSkins` desaparece: `#buildBots` busca en la caché por la skin de cada jugador, y la preparación (sala y hoyo siguiente) recibe la lista real de skins. Un número (llamada antigua) se prepara como `classic`.
+- **Módulo nuevo** `src/game/rivalSkins.js` (puro), en vez de meter la lógica en `GolfGame.js`, para probarla en Node sin GPU.
+- **Abierto:** la migración no se ha probado en Postgres. Con calidad `low` el seed aún no cambia el aspecto (mapa horneado).
