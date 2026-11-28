@@ -837,9 +837,11 @@ function playHole(match, index, { prepared = null, reuse = false } = {}) {
       const nxt = nextToPrepare({ mode: match.service === practice ? 'practice' : 'local', index, holes: match.holes });
       if (nxt?.kind === 'hole') prepareNextHole(COURSES[match.courses[nxt.index]], botSkinsOf(match, match.players));
       match.myHoles[index] = { strokes, par: course.par };
+      match.lastHole = { strokes, par: course.par, dq }; // el final lo enseña como franja «Último hoyo»
+      const last = index + 1 >= match.holes;
       Promise.resolve()
         .then(() => match.service.recordHole(match, index, course.par, strokes, bots, maxStrokesOf(course)))
-        .then((standings) => showHoleResult(match, index, course, strokes, standings, dq))
+        .then((standings) => (last ? afterLastHole(match) : showResultScreen(practiceHoleModel(match, index, course, strokes, standings, dq))))
         .catch(() => alertMsg('Se ha perdido la conexión con el servidor. Tu partida sigue guardada.'));
     },
   });
@@ -920,33 +922,26 @@ function standingsTable(players, highlightPayout) {
     .join('')}</ol>`;
 }
 
-function holeHeader(strokes, par, dq) {
-  if (dq) return `<h2 class="score-title">Descalificado</h2><p class="sub">No embocaste a tiempo · se apuntan ${strokes} golpes</p>`;
-  return `<h2 class="score-title">${scoreLabel(strokes, par)}</h2><p class="sub">${strokes} golpe${strokes === 1 ? '' : 's'} · par ${par}</p>`;
-}
-
-function showHoleResult(match, index, course, strokes, standings, dq = false) {
-  const last = index + 1 >= match.holes;
-  const good = !dq && strokes <= course.par;
-  const overlay = h(`
-    <div class="overlay">
-      <div class="card ${good ? 'good' : ''}">
-        ${holeHeader(strokes, course.par, dq)}
-        ${standingsTable(standings)}
-        <button class="primary next">${last ? 'Ver resultado' : 'Siguiente hoyo'}${icon('next')}</button>
-      </div>
-    </div>`);
-  let going = false;
-  overlay.querySelector('.next').addEventListener('click', async () => {
-    if (going) return;
-    going = true;
-    if (last) return afterLastHole(match);
-    perf.mark('hole:next:click');
-    await waitNextHole(); // hoyo siguiente preparado (F3): como mucho NEXT_WAIT_MS
-    if (!overlay.isConnected) return; // se salió mientras tanto
-    playHole(match, index + 1, { reuse: true });
-  });
-  app.append(overlay);
+/** Resultado de un hoyo de práctica o de mesa local (estado «hole»). «Siguiente hoyo» espera al hoyo preparado (F3). */
+function practiceHoleModel(match, index, course, strokes, standings, dq) {
+  return {
+    state: 'hole',
+    mode: match.service === practice ? 'practice' : 'local',
+    tier: match.tier,
+    card: holeCard(match),
+    hole: { index, holes: match.holes, courseName: course.name, par: course.par, strokes, dq, distance: null },
+    standings: standings.map((p) => toRow(p)),
+    actions: {
+      nextNumber: null,
+      onNext: async () => {
+        perf.mark('hole:next:click');
+        await waitNextHole(); // hoyo siguiente preparado (F3): como mucho NEXT_WAIT_MS
+        if (!resultView?.isOpen) return; // se salió mientras tanto
+        playHole(match, index + 1, { reuse: true });
+      },
+      onExit: () => goHome(), // solo para «atrás»: el hoyo no lleva botón de salir
+    },
+  };
 }
 
 // ---------- desempate ----------
@@ -962,27 +957,21 @@ function afterLastHole(match) {
   const tied = leaders(match.players);
   if (tied.length < 2) return showResults(match);
   const meTied = tied.some((p) => !p.isBot);
-  const overlay = h(`
-    <div class="overlay">
-      <div class="card tiebreak-card">
-        <div class="vs">${tied.map((p) => `<span class="avatar" style="--c:${p.color}">${p.name[0]}</span>`).join('<em>VS</em>')}</div>
-        <h2 class="score-title">¡Empate a ${tied[0].total}!</h2>
-        <p class="sub">${tied.map((p) => p.name).join(', ')} van al desempate. Hoyo sin agujero: un solo tiro y gana quien deje la bola más cerca de la diana.</p>
-        <button class="primary next">${meTied ? 'Jugar desempate' : 'Ver desempate'}${icon('next')}</button>
-      </div>
-    </div>`);
+  const overlay = tiebreakNotice({
+    tier: match.tier,
+    tied: tied.map((p) => toRow(p)),
+    total: tied[0].total,
+    meTied,
+    onPlay: async () => {
+      if (!meTied) return simulateTiebreak(match, tied);
+      await waitNextHole();
+      if (!overlay.isConnected) return;
+      playTiebreak(match, tied);
+    },
+  });
   // F3: el desempate se construye mientras se ve este aviso (solo si lo juegas tú)
   const nxt = nextToPrepare({ mode: match.service === practice ? 'practice' : 'local', index: match.holes - 1, holes: match.holes, tied: meTied });
   if (nxt?.kind === 'tiebreak') prepareNextHole(TIEBREAK_COURSE, botSkinsOf(match, tied));
-  let going = false;
-  overlay.querySelector('.next').addEventListener('click', async () => {
-    if (going) return;
-    going = true;
-    if (!meTied) return simulateTiebreak(match, tied);
-    await waitNextHole();
-    if (!overlay.isConnected) return;
-    playTiebreak(match, tied);
-  });
   app.append(overlay);
 }
 
@@ -998,7 +987,7 @@ function playTiebreak(match, tied) {
       const distances = { me: g.distanceToCup(), ...g.botDistances() };
       const winner = Object.entries(distances).sort((a, b) => a[1] - b[1])[0][0];
       banner(winner === 'me' ? '¡El más cercano!' : 'Casi…');
-      setTimeout(() => showTiebreakResult(match, tied, distances), 1400);
+      setTimeout(() => showResults(match, distances), 1400);
     },
   });
 }
@@ -1012,27 +1001,17 @@ function simulateTiebreak(match, tied) {
     bot.finishInstantly(0);
     distances[p.id] = Math.hypot(bot.ball.x - TIEBREAK_COURSE.cup[0], bot.ball.z - TIEBREAK_COURSE.cup[1]);
   }
-  showTiebreakResult(match, tied, distances);
-}
-
-function showTiebreakResult(match, tied, distances) {
-  app.querySelector('.overlay')?.remove();
-  const rows = [...tied].sort((a, b) => distances[a.id] - distances[b.id]);
-  const overlay = h(`
-    <div class="overlay">
-      <div class="card tiebreak-card">
-        <h2 class="score-title">Desempate</h2>
-        <ol class="standings">${rows
-      .map((p, i) => `<li class="${p.id === 'me' ? 'me' : ''} ${i === 0 ? 'first' : ''}" style="--c:${p.color}"><span class="pos">${i + 1}</span><span class="name"><i></i>${p.name}</span><span></span><b>${distances[p.id].toFixed(2)} m</b></li>`)
-      .join('')}</ol>
-        <button class="primary next">Ver resultado${icon('next')}</button>
-      </div>
-    </div>`);
-  overlay.querySelector('.next').addEventListener('click', () => showResults(match, distances));
-  app.append(overlay);
+  showResults(match, distances);
 }
 
 // ---------- resultados ----------
+
+/** Metros del desempate: los tuyos, el mejor y tu puesto (null si no jugaste el desempate). */
+function tiebreakInfo(distances) {
+  if (distances?.me == null) return null;
+  const sorted = Object.values(distances).sort((a, b) => a - b);
+  return { mine: distances.me, best: sorted[0], position: sorted.indexOf(distances.me) + 1 };
+}
 
 async function showResults(match, tiebreak = {}) {
   let result;
@@ -1044,16 +1023,27 @@ async function showResults(match, tiebreak = {}) {
   const won = result.me.position === 1 || result.me.payout > 0;
   const tiebreakWon = won && tiebreak.me !== undefined;
   const gained = progress.recordMatch({ position: result.me.position, won, entryFee: match.tier.entryFee, holes: match.myHoles.filter(Boolean), tiebreakWon });
-  showEndOverlay({
-    onRematch: () => startMatch(match.tier),
-    won,
-    position: result.me.position,
-    total: PLAYERS_PER_MATCH,
-    prize: match.tier.entryFee ? (won ? `Premio ${coin(result.me.payout)}` : `Bote ${coin(result.pot)} para el ganador`) : 'Partida de práctica',
-    ranking: result.ranking,
-    legal: match.tier.entryFee ? `Bote ${fmt(result.pot)} · comisión ${fmt(result.commission)} · premio ${fmt(result.prize)}` : '',
-    holes: match.myHoles.filter(Boolean),
-    gained,
+  const paid = match.tier.entryFee > 0;
+  showResultScreen({
+    state: 'final',
+    mode: match.service === practice ? 'practice' : 'local',
+    status: paid ? 'settled' : 'practice',
+    tier: match.tier,
+    card: holeCard(match),
+    me: { position: result.me.position, of: PLAYERS_PER_MATCH, payout: result.me.payout, total: result.me.total },
+    ranking: result.ranking.map((p) => toRow(p)),
+    winnerTotal: result.ranking[0].total,
+    tiebreak: tiebreakInfo(tiebreak),
+    lastHole: match.lastHole ?? null,
+    money: paid ? { pot: result.pot, commission: result.commission, prize: result.prize } : null,
+    ...finalExtras(gained),
+    hooks: finalHooks(won, result.me.position),
+    actions: {
+      onAgain: () => { closeResultScreen(); startMatch(match.tier); },
+      onTables: () => go('tables'),
+      onExit: () => goHome(),
+      onClaim: claimAndCount,
+    },
   });
 }
 
