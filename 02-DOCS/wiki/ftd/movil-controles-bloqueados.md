@@ -19,27 +19,25 @@ Hay dos causas en `src/game/GolfGame.js`:
    `drag`, ni `orbiting`, ni soltaba la captura.
 
 ## Scope
-- `src/game/pointerRules.js` (nuevo, puro): `pointerTypeOf`, `hasFinePointer`,
-  `shouldRequestPointerLock`, `touchDownAction`.
-- `src/game/GolfGame.js`, solo el bloque de entrada y la pausa:
-  - `requestPointerLock(pointerType?)` pide el bloqueo solo con `pointerType === 'mouse'`, puntero
-    fino y la API disponible. Sin tipo, usa el del último `pointerdown` de la página (un listener en
-    `window` en fase de captura). Así quedan cubiertas también las llamadas de `src/main.js`, que no
-    pasan evento.
-  - Un único `#resetInput()`: limpia drag, carga, power, puntos de apuntado y órbita, y suelta las
-    capturas. Se llama en `blur`, `visibilitychange` (oculto), `pagehide`, salida de pointer lock,
-    `lostpointercapture` del dedo del drag, `setPaused(true)` y al sustituir un drag colgado.
-  - `#beginTouch(e)`: un toque nuevo descarta un drag colgado (el mismo id que vuelve a bajar, o un
-    drag cuyo dedo ya no tiene captura). Si el primer dedo sigue capturado, el segundo se ignora.
-  - `#touches` (Map pointerId → {x, y}): los dedos que tocan el canvas. Hoy solo informa; queda listo
-    para el pellizco de la tarea 7.
-  - `pointerup` táctil en pausa o en la vista completa ya no deja el drag colgado (antes salía
-    antes de limpiarlo).
-  - Los listeners nuevos se quitan en `#unbindInput`.
+- `src/game/pointerRules.js` (nuevo, sin DOM ni WebGL): reglas del pointer lock y estado táctil
+  (dedos, drag, capturas). GolfGame le pasa su estado y el canvas; los tests usan un canvas falso.
+- `src/game/GolfGame.js`, solo el bloque de entrada y la pausa.
+- `tests/pointer-rules.test.js`.
+- Decisiones:
+  - Pointer lock solo con ratón de verdad, puntero fino y la API disponible, también en las llamadas
+    de `src/main.js` (usa el tipo del último `pointerdown` de la página).
+  - Reseteo completo (táctil, carga, órbita) en `blur`, `visibilitychange` (oculto), `pagehide`,
+    pausa, `lostpointercapture` del dedo del drag y al sustituir un drag colgado.
+  - Salir del pointer lock limpia solo lo táctil: en Desktop la carga y la órbita del ratón siguen.
+  - Los dedos se guardan como ids (`Set`); un dedo ignorado sin `pointerup` se olvida en el toque
+    siguiente sin drag vivo.
+  - El `pointerup` táctil en pausa o en la vista completa suelta el dedo (no tira).
 - Fuera de alcance: `src/main.js`, pantallas, estilos y el zoom con pellizco (tarea 7).
 
 ## Checklist
-- [x] Reglas puras con tests → `tests/pointer-rules.test.js` (6 tests).
+- [x] Reglas y estado táctil con tests → `tests/pointer-rules.test.js` (14 tests, con un canvas falso).
+- [x] Ronda 1 de revisión: test de `#resetInput` que caza el mutante sin `#cancelAim()` (ver Evidence);
+  salir del pointer lock no cancela la carga ni la órbita del ratón; test de la vista completa.
 - [x] Test que reproduce el bloqueo con la regla vieja y pasa con la nueva → test «reproduce el bloqueo…» (simulación de la secuencia dedo abajo → captura perdida sin `pointerup` → toques nuevos).
 - [x] GolfGame usa las reglas, escucha y quita `blur`/`visibilitychange`/`pagehide`/`lostpointercapture`, y `setPaused` resetea → test de código fuente en el mismo fichero.
 - [x] iOS Safari sin Pointer Lock no lanza → `supported: typeof el.requestPointerLock === 'function'` y `hasFinePointer` protegido sin `matchMedia` o si lanza (tests).
@@ -68,6 +66,16 @@ después:
 ℹ pass 1363
 ℹ fail 0
 ```
+Ronda 1 de revisión (2026-11-28): `pnpm test` 1371 tests, 1371 pass, 0 fail;
+`tests/desktop-controls.test.js` en verde. Mutantes en rojo y restaurados (`cmp` con la copia):
+- `#resetInput` de GolfGame sin `this.#cancelAim()` → falla «GolfGame: #resetInput y #resetTouch
+  usan las reglas» (el cuerpo se corta en el cierre exacto del método).
+- `resetInput()` de `pointerRules.js` sin `cancelAim()` → fallan «#resetInput: suelta capturas…»
+  («cancela la carga») y «dedo colgado tras un aviso…».
+- `pointerup` en pausa o vista sin `touchUp` → falla «GolfGame: toques y pointerup…».
+- `touchUp` que no quita el drag en la vista → fallan «vista completa: arrastrar, soltar, salir y
+  volver a tocar…» y «pausa…».
+
 `pnpm run build`: falla con el mismo error que la rama base, ajeno a esta tarea:
 ```
 Could not resolve "./game/render/hubScene.js" from "src/main.js"
@@ -82,8 +90,20 @@ src/game/GolfGame.js` también pasa.
   dos dan falso. El lápiz (`pen`) nunca bloquea.
 - El filtro va dentro de `requestPointerLock()` y no solo en el click del canvas: `src/main.js`
   también lo llama (clic en el escenario, cerrar ajustes) y ese fichero no se podía tocar.
-- La salida de pointer lock resetea la entrada solo en la transición bloqueado → libre; la entrada
-  no toca nada.
+- La salida de pointer lock limpia solo lo táctil (drag, dedos y capturas) y solo en la transición
+  bloqueado → libre; la entrada no toca nada. La carga con clic izquierdo y la órbita con clic
+  derecho siguen, como antes de la tarea.
+- Las tres copias que cancelaban la carga (vista completa, clic derecho, `Esc`) usan
+  `#cancelAim({ keepDrag: true })`: limpiaban lo mismo que `#cancelAim` salvo `drag`, así que no
+  cambia nada. El `if (charging || power > 0)` de clic derecho y `Esc` se mantiene.
+- El estado táctil (`releaseTouches`, `resetInput`, `beginTouch`, `touchUp`) está en
+  `pointerRules.js` porque GolfGame no se instancia en Node (WebGL). Los tests usan un canvas falso
+  pesimista: la captura solo se va con `releasePointerCapture`, así un drag colgado bloquea.
+- Al salir del pointer lock con un drag de tiro táctil (solo portátil táctil), la fuerza puede
+  quedar en pantalla; el siguiente gesto la reescribe.
+- Dedos como `Set` de ids. Un toque nuevo sin drag vivo lo vacía: lo que queda son dedos idos sin
+  `pointerup` (o un segundo dedo cuyo primero ya se levantó; la tarea 7 lo revisará).
+- `#lastPointerType` va en línea en `requestPointerLock` (`pointerType || this.#lastPointerType || ''`).
 - `lostpointercapture` solo resetea si es del dedo del drag. El `pointerup` normal llega antes (en
   `window`), así que en un tiro normal es un no-op.
 
@@ -96,15 +116,22 @@ Modo Libre, en un móvil Android con Chrome:
 3. A mitad de un arrastre, cambiar de app (botón de recientes) y volver: no queda carga ni puntos de
    apuntado colgados; el siguiente toque funciona.
 4. Girar la pantalla a mitad de un arrastre y volver a girar: los controles responden.
-5. Abrir ajustes con un dedo aún sobre el canvas, cerrarlos: los controles responden.
-6. Vista completa del mapa (botón): girar la maqueta con el dedo, soltar, salir de la vista: tirar
+5. Tras el aviso de Chrome, **sin cambiar de app**: cerrar el aviso y tocar una vez. ¿El siguiente
+   toque gira la cámara o carga la bola? Si no responde, apuntarlo (ver Next).
+6. Abrir ajustes con un dedo aún sobre el canvas, cerrarlos: los controles responden.
+7. Vista completa del mapa (botón): girar la maqueta con el dedo, soltar, salir de la vista: tirar
    funciona.
-7. Portátil táctil con ratón (Windows): con ratón, el clic oculta el cursor y la carga va igual; con
+8. Portátil táctil con ratón (Windows): con ratón, el clic oculta el cursor y la carga va igual; con
    el dedo, no se oculta el cursor y el arrastre funciona.
-8. iOS Safari: jugar un hoyo con el dedo; en la consola remota no aparecen errores de pointer lock.
-9. Desktop: clic oculta el ratón, `Esc` abre ajustes, clic izquierdo carga, la rueda ajusta la
+9. iOS Safari: jugar un hoyo con el dedo; en la consola remota no aparecen errores de pointer lock.
+10. Desktop: clic oculta el ratón, `Esc` abre ajustes, clic izquierdo carga, la rueda ajusta la
    fuerza, clic derecho orbita.
 
 ## Next
 La persona hace la checklist manual en Android, iOS y Desktop. Después, tarea 7 (pellizco) sobre
-`#touches` y `#beginTouch`.
+`#touches` y `beginTouch`.
+
+Si falla el caso 5 (el toque tras el aviso, sin cambiar de app, no responde): la causa probable es
+que `hasPointerCapture(idViejo)` sigue en `true`, así que el toque nuevo se toma por segundo dedo y
+se ignora. Plan B: descartar el drag si no ha tenido `pointermove` reciente (guardar la hora del
+último movimiento en el drag y tratarlo como colgado pasado un umbral corto).
