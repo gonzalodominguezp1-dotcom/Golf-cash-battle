@@ -6,6 +6,7 @@ import {
   TOUCH_CANCEL_PX,
   TOUCH_DEADZONE_PX,
   TOUCH_MIN_POWER,
+  WHEEL_PINCH_MAX_PX,
   WHEEL_PINCH_ZOOM_PER_PX,
   WHEEL_ZOOM_PER_PX,
   approachZoom,
@@ -145,7 +146,18 @@ test('ctrl + rueda (pellizco de trackpad): factor propio, más rápido que la ru
   near(wheelZoom(1, { deltaY: 10, deltaMode: 0, ctrlKey: true }, false), Math.exp(10 * WHEEL_PINCH_ZOOM_PER_PX));
   near(wheelZoom(1, { deltaY: -10, deltaMode: 0, ctrlKey: true }, false), Math.exp(-10 * WHEEL_PINCH_ZOOM_PER_PX));
   near(wheelZoom(1, { deltaY: 10, deltaMode: 0 }, false), Math.exp(10 * WHEEL_ZOOM_PER_PX)); // sin ctrl, la rueda de siempre
-  assert.equal(wheelZoom(1, { deltaY: 500, deltaMode: 0, ctrlKey: true }, false), 1.55, 'dentro de los límites');
+  assert.equal(wheelZoom(1.4, { deltaY: 500, deltaMode: 0, ctrlKey: true }, false), 1.55, 'dentro de los límites');
+});
+
+test('ctrl + rueda con un ratón normal: tope propio por evento, una muesca no multiplica el zoom por 2.7', () => {
+  const cap = Math.exp(WHEEL_PINCH_MAX_PX * WHEEL_PINCH_ZOOM_PER_PX);
+  near(wheelZoom(1, { deltaY: 100, deltaMode: 0, ctrlKey: true }, false), cap); // una muesca de ratón
+  near(wheelZoom(1, { deltaY: -100, deltaMode: 0, ctrlKey: true }, false), 1 / cap);
+  near(wheelZoom(1, { deltaY: 3, deltaMode: 1, ctrlKey: true }, false), cap); // en líneas también
+  assert.ok(cap < 1.4, 'como mucho un 35 % por evento');
+  // el trackpad (deltas pequeños) no cambia
+  near(wheelZoom(1, { deltaY: WHEEL_PINCH_MAX_PX - 1, deltaMode: 0, ctrlKey: true }, false), Math.exp((WHEEL_PINCH_MAX_PX - 1) * WHEEL_PINCH_ZOOM_PER_PX));
+  near(wheelZoom(1, { deltaY: 100, deltaMode: 0 }, false), Math.exp(100 * WHEEL_ZOOM_PER_PX)); // sin ctrl, la rueda de siempre
 });
 
 test('fuerza por arrastre: proporcional al desplazamiento vertical sobre el 32 % del alto', () => {

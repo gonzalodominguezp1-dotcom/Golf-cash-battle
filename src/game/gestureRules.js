@@ -18,6 +18,8 @@ export const WHEEL_ZOOM_PER_PX = 0.0008;
 export const WHEEL_PINCH_ZOOM_PER_PX = 0.01;
 /** Rueda: tope por evento, para que un pico (deltaMode página, ratones raros) no salte al límite. */
 export const WHEEL_MAX_PX = 160;
+/** Ctrl + rueda: tope propio por evento (con un ratón normal, una muesca de 100 px daría ×2.7; así, ×1.35). */
+export const WHEEL_PINCH_MAX_PX = 30;
 const WHEEL_LINE_PX = 16;
 const WHEEL_PAGE_PX = 800;
 /** Suavizado del zoom (por segundo): más alto = llega antes al objetivo. */
@@ -42,11 +44,12 @@ export function pinchZoom({ startZoom, startDist, dist, overview }) {
   return clampZoom(startZoom * (startDist / dist), overview);
 }
 
-/** deltaY de la rueda en píxeles (deltaMode 1 = líneas, 2 = páginas), recortado a WHEEL_MAX_PX. */
-function wheelPx({ deltaY, deltaMode }) {
+/** deltaY de la rueda en píxeles (deltaMode 1 = líneas, 2 = páginas), recortado a WHEEL_MAX_PX (con ctrlKey, a WHEEL_PINCH_MAX_PX). */
+function wheelPx({ deltaY, deltaMode, ctrlKey }) {
   const unit = deltaMode === 1 ? WHEEL_LINE_PX : deltaMode === 2 ? WHEEL_PAGE_PX : 1;
   const px = (Number(deltaY) || 0) * unit;
-  return Math.min(WHEEL_MAX_PX, Math.max(-WHEEL_MAX_PX, px));
+  const max = ctrlKey ? WHEEL_PINCH_MAX_PX : WHEEL_MAX_PX;
+  return Math.min(max, Math.max(-max, px));
 }
 
 /**
