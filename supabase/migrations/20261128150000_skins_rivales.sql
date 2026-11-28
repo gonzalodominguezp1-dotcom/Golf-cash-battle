@@ -6,11 +6,28 @@
 --    (`public._level_of_xp`, la misma curva que el cliente) llega al que pide la skin.
 --  * El resto (huevo_mio incluido): que tenga instancia en `progress.inventory` (20261026120000_skin_inventory.sql).
 --  * Si no se cumple, o no hay nada: `classic`. Un id rank_*/prestigio_* que no está en la lista: `classic`.
--- Lo que NO se valida: la XP y el inventario los manda el cliente en `save_progress` (con un tope por guardado),
--- así que prestigio e inventario se pueden inflar poco a poco; solo ranking queda cerrado del todo.
+-- Lo que NO se valida (el cliente manda la XP y el inventario en `save_progress`):
+--  * El primer guardado de `save_progress` no tiene tope de XP: una cuenta nueva puede publicar
+--    `prestigio_platino` de una vez.
+--  * El inventario admite hasta 64 claves nuevas por guardado sin validar el desbloqueo, así que `huevo_mio`
+--    u otras skins que no son de estatus se pueden lucir sin ganarlas.
+--  * Ranking sí queda cerrado.
+-- Lectura de `ranking_awards`: depende de que el dueño de `_tournament_json` (postgres) pueda hacer SELECT sobre
+-- ella (security definer; `_public_skin` no es security definer y lee con ese rol).
 -- Nunca email, saldo, KYC, contadores ni nada más.
 -- Amplía la versión de 20261125120000_avatares_publicos.sql (avatar y marco siguen igual).
 -- `create or replace`: la firma de _tournament_json no cambia y se conservan los grants (función interna).
+
+-- 0) Nivel de una XP, acotado: el cast a int de una XP enorme (p. ej. 1e20, que `save_progress` acepta en el
+--    primer guardado) lanzaba «integer out of range» y tumbaba `_tournament_json` de toda la mesa (y la línea
+--    `frame`, que ya existía). Misma firma, tipo, volatilidad, search_path y grants que 20261103120000_xp_curve.sql;
+--    misma curva, solo se acota la entrada. Para XP normales el resultado es idéntico.
+create or replace function public._level_of_xp(p_xp numeric)
+returns int language sql immutable set search_path = '' as $$
+  select 1 + floor((sqrt(36100 + 40 * floor(least(greatest(coalesce(p_xp, 0), 0), 1e12))) - 190) / 20)::int
+$$;
+
+revoke all on function public._level_of_xp(numeric) from public, anon, authenticated;
 
 -- 1) Skin pública a partir del progreso guardado y de los premios del jugador (p_uid; null: bot, solo classic).
 --    Sin security definer: solo la llama _tournament_json (security definer), así que ya lee como su dueño.

@@ -341,3 +341,36 @@ test('migración: ramas de la validación (orden, falla cerrada, inventario para
   // huevo_mio no tiene regla propia: sigue con la del inventario
   assert.doesNotMatch(fn, /huevo_mio/);
 });
+
+// ---------- _level_of_xp acotada (XP enorme no tumba _tournament_json) ----------
+
+const readSql = (p) => readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const levelFn = (sql) => {
+  const i = sql.indexOf('function public._level_of_xp(');
+  return i < 0 ? '' : sql.slice(i, sql.indexOf('$$;', sql.indexOf('as $$', i)) + 3);
+};
+
+test('migración: _level_of_xp acota la XP antes del cast a int', () => {
+  const fn = levelFn(readSql(MIG));
+  assert.ok(fn, 'la migración redefine _level_of_xp');
+  assert.match(fn, /least\(greatest\(coalesce\(p_xp, 0\), 0\), 1e12\)/);
+  assert.ok(fn.indexOf('1e12') < fn.indexOf('::int'), 'acota antes del cast');
+  // y se redefine antes de usarla (antes de _public_skin)
+  const sql = readSql(MIG);
+  assert.ok(sql.indexOf('function public._level_of_xp(') < sql.indexOf('function public._public_skin('));
+});
+
+test('migración: _level_of_xp conserva firma, tipo, volatilidad, search_path y grants de la original', () => {
+  const orig = levelFn(readSql('../supabase/migrations/20261103120000_xp_curve.sql'));
+  const nueva = levelFn(readSql(MIG));
+  const head = (f) => f.slice(0, f.indexOf('as $$')).replace(/\s+/g, ' ').trim();
+  assert.equal(head(nueva), head(orig));
+  assert.match(readSql(MIG), /revoke all on function public\._level_of_xp\(numeric\) from public, anon, authenticated;/);
+});
+
+test('migración: _level_of_xp no cambia la curva', () => {
+  const curva = /sqrt\(36100 \+ 40 \* floor\(.*\)\) - 190\) \/ 20\)::int/;
+  const orig = levelFn(readSql('../supabase/migrations/20261103120000_xp_curve.sql'));
+  assert.match(orig, curva);
+  assert.match(levelFn(readSql(MIG)), curva);
+});

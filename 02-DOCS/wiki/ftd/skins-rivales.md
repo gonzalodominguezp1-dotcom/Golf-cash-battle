@@ -130,8 +130,14 @@ Solo con permiso explícito de la persona. No se ha probado contra Postgres.
   clave `id:seed` se mantiene (no mezclar instancias), así que dos rivales con la misma skin y distinto seed
   crean dos materiales duplicados sin cambio visual. Si el seed tiene que verse, el horneado `low` lo tendría
   que usar; si no, se podría compartir el material en `low`.
-- **Validación «desbloqueada»:** las skins de `ranking` quedan cerradas (premio en `ranking_awards`, que escribe
-  solo el servidor). Las de `prestigio` miran la XP guardada, y el resto, la instancia del inventario; pero la
-  XP, los contadores y el inventario los manda el cliente en `save_progress`, con un tope por guardado. Así que
-  esto frena a un cliente trucado (tiene que subir la XP poco a poco), pero no lo cierra del todo. Es cosmético
-  y no toca el saldo. Cerrarlo pediría calcular XP y desbloqueos en el servidor.
+- **Validación «desbloqueada»:** el cliente manda la XP y el inventario en `save_progress`. El primer guardado
+  no tiene tope de XP: una cuenta nueva puede publicar `prestigio_platino` de una vez. El inventario admite hasta
+  64 claves nuevas por guardado sin validar el desbloqueo, así que `huevo_mio` u otras skins que no son de estatus
+  se pueden lucir sin ganarlas. Ranking sí queda cerrado (premio en `ranking_awards`, que escribe solo el
+  servidor). Es cosmético y no toca el saldo. Cerrarlo pediría calcular XP y desbloqueos en el servidor.
+- **Tope absoluto de XP en el primer `save_progress`** (trabajo futuro).
+- **`_level_of_xp` acotada:** la migración la redefine con la entrada entre 0 y 1e12 (antes, una XP enorme daba
+  «integer out of range» y tumbaba `_tournament_json` de la mesa). Misma firma, volatilidad, grants y curva.
+  También quedan protegidos todos sus usos: `get_ranking` y `set_frame`
+  (20261102120000), amigos (20261103130000), presencia (20261116120000), catálogo de marcos (20261118130000) y
+  avatares públicos (20261125120000).
