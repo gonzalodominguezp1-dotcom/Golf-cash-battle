@@ -81,7 +81,7 @@ test('main.js: paintApp con keepGame no libera el juego (detach, sin dispose)', 
 test('main.js: hoyo siguiente, desempate y Modo Libre (siguiente/repetir) reutilizan; Reiniciar no', () => {
   assert.match(main, /playHole\(match, index \+ 1, \{ reuse: true \}\)/);
   assert.match(fnBody(main, 'function playTiebreak('), /reuse: true/);
-  const fp = fnBody(main, 'export function showFreePlayHoleResult(');
+  const fp = fnBody(main, 'function freePlayResult(');
   assert.match(fp, /playFreePlay\(courseIndex, \{ reuse: true \}\)/);
   assert.match(fp, /playFreePlay\(nextIndex, \{ reuse: true \}\)/);
   assert.match(main, /onRestartHole: \(\) => playFreePlay\(courseIndex\),/);

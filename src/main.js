@@ -69,6 +69,10 @@ import { lobbyButton } from './screens/components.js';
 import './screens/texts/pause.js';
 import { openPauseMenu, openQuitConfirm } from './ui/pauseMenu.js';
 import { quitWarning } from './ui/pauseRules.js';
+import './screens/texts/results.js';
+import { mountResultScreen, tiebreakNotice } from './ui/resultScreen.js';
+import { nextGoal, prestigeUnlocked, scoreLabel } from './ui/resultRules.js';
+import { SKINS } from './progress/skins.js';
 import { peekJustVerified, takeJustVerified } from './account/verifiedChannel.js';
 import { createWelcome } from './ui/welcomeFlow.js';
 import { deviceFromPointer } from './screens/tutorialRules.js';
@@ -205,6 +209,7 @@ let game = null;
 
 // libera todo lo de la partida y de las pantallas heredadas (la usan paintApp() y goHome())
 function releasePlay() {
+  closeResultScreen(); // antes de soltar el juego: su cierre vuelve a poner en marcha el dibujo
   game?.dispose();
   game = null;
   playScope?.dispose();
@@ -215,6 +220,7 @@ function releasePlay() {
 
 // F3: entre hoyos de la misma partida la canvas se suelta de la pantalla pero el juego (y su contexto WebGL) sigue
 function keepPlay() {
+  closeResultScreen();
   game?.detach();
   playScope?.dispose();
   playScope = null;
@@ -839,11 +845,66 @@ function playHole(match, index, { prepared = null, reuse = false } = {}) {
   });
 }
 
-function scoreLabel(strokes, par) {
-  if (strokes === 1) return '¡Hoyo en uno!';
-  const d = strokes - par;
-  return { '-3': '¡Albatros!', '-2': '¡Eagle!', '-1': '¡Birdie!', 0: 'Par', 1: 'Bogey', 2: 'Doble bogey' }[d] ?? `+${d}`;
+// ---------- resultado único (src/ui/resultScreen.js) ----------
+// Un solo punto pinta cualquier resultado (hoyo, espera en vivo y final). Los modelos de abajo solo pasan datos:
+// los textos y las reglas viven en resultRules.js y texts/results.js.
+
+/** El ÚNICO sitio que pinta un resultado: si ya hay uno abierto lo actualiza en el sitio. */
+function showResultScreen(model) {
+  resultBack = model.actions?.onExit ?? null;
+  if (resultView?.isOpen) return resultView.update(model);
+  const hasGame = game && !game.disposed;
+  // sin juego detrás (volver a entrar en una partida ya acabada): se retira la pantalla del router y el fondo es el de la mesa
+  if (!hasGame) paintApp(h('<main class="rs-host"></main>'));
+  resultView = mountResultScreen(app, {
+    ...model,
+    backdrop: hasGame ? 'game' : 'table',
+    onClose: () => { if (game && !game.disposed) game.setIdle?.(false); },
+  });
+  if (hasGame) game.setIdle?.(true); // el 3D de detrás deja de dibujar mientras se ve el resultado
 }
+
+function closeResultScreen() {
+  const view = resultView;
+  resultView = null;
+  resultBack = null;
+  view?.close();
+}
+
+/** Fila de clasificación del modelo: datos de la partida + avatar y marco del asiento. */
+const toRow = (p, extra = {}) => ({
+  id: p.id, name: p.name, color: p.color, isBot: !!p.isBot, me: p.id === 'me', position: p.position, total: p.total,
+  payout: p.payout, tiebreak: p.tiebreak, scores: p.scores, ...seatAvatar(p), ...extra,
+});
+
+/** Tarjeta de golpes: una casilla por hoyo de la partida; null los que faltan por jugar. */
+const holeCard = (match) => Array.from({ length: match.holes }, (_, i) => match.myHoles?.[i] ?? null);
+
+/** Lo que el estado final enseña de tu progreso (XP, marco, racha, recompensas, siguiente objetivo). */
+function finalExtras(gained) {
+  const goal = nextGoal(progress, SKINS);
+  const frame = prestigeUnlocked(gained, framesUnlocked);
+  return {
+    gained,
+    prestige: frame ? { name: frame.name, style: frameStyle(frame.frame) } : null,
+    streak: progress.state.streak,
+    pendingRewards: progress.claimable.length,
+    goal: goal ? { ...goal, thumbHtml: ball(SKINS.find((s) => s.id === goal.skinId), 56) } : null,
+  };
+}
+
+/** «Abrir»: reclama las recompensas pendientes y devuelve cuántas quedan. */
+const claimAndCount = async () => {
+  await claimRewards();
+  return progress.claimable.length;
+};
+
+/** Sonidos del final: el ambiente del podio, el jingle con la medalla y las monedas con premio. */
+const finalHooks = (won, position) => ({
+  enter: () => enterFinale(),
+  medal: () => sfx.endJingle(won, position),
+  coins: () => sfx.coins(),
+});
 
 function standingsTable(players, highlightPayout) {
   return `<ol class="standings">${players
@@ -1689,71 +1750,31 @@ export function playFreePlay(courseIndex, { reuse = false } = {}) {
     onRestartHole: () => playFreePlay(courseIndex),
     onSelectMap: () => go('freeplay'),
     courseNumber: isTiebreak ? null : holeNum,
-    onDone: (_g, strokes, _banner) => {
-      showFreePlayHoleResult(courseIndex, course, strokes);
+    onDone: (g, strokes, _banner) => {
+      freePlayResult(courseIndex, course, strokes, g.distanceToCup());
     },
   });
 }
 
-export function showFreePlayHoleResult(courseIndex, course, strokes) {
+// Modo Libre: resultado del hoyo (estado «hole» de la ResultScreen). Siguiente y repetir reutilizan el juego (F3).
+function freePlayResult(courseIndex, course, strokes, distance) {
   const isTiebreak = courseIndex === 'tiebreak';
-  const parDiff = strokes - course.par;
-  const scoreName = scoreLabel(strokes, course.par);
   const nextIndex = typeof courseIndex === 'number' && courseIndex + 1 < COURSES.length ? courseIndex + 1 : null;
-  const isGood = strokes <= course.par;
-
-  const overlay = h(`
-    <div class="overlay freeplay-result-overlay">
-      <div class="card freeplay-result-card ${isGood ? 'good' : ''}">
-        <div class="freeplay-result-badge">HOYO COMPLETADO · MODO LIBRE</div>
-        <h2 class="score-title">${scoreName}</h2>
-        <p class="sub">${course.name} · ${strokes} golpe${strokes === 1 ? '' : 's'} · Par ${course.par}</p>
-        
-        <div class="freeplay-stats-box">
-          <div class="stat-item">
-            <span class="stat-label">Golpes</span>
-            <strong class="stat-val">${strokes}</strong>
-          </div>
-          <div class="stat-item">
-            <span class="stat-label">Par del Hoyo</span>
-            <strong class="stat-val">${course.par}</strong>
-          </div>
-          <div class="stat-item">
-            <span class="stat-label">Balance</span>
-            <strong class="stat-val ${parDiff <= 0 ? 'good' : ''}">${parDiff === 0 ? 'Par (E)' : parDiff < 0 ? `${parDiff}` : `+${parDiff}`}</strong>
-          </div>
-        </div>
-
-        <div class="freeplay-actions">
-          <button class="primary retry-btn">${icon('restart')}Repetir este hoyo</button>
-          ${nextIndex != null ? `<button class="primary next-btn">Siguiente hoyo (${nextIndex + 1})${icon('next')}</button>` : ''}
-          <button class="secondary select-map-btn">${icon('map')}Elegir otro mapa</button>
-          <button class="ghost to-lobby-btn">${icon('back')}Lobby principal</button>
-        </div>
-      </div>
-    </div>
-  `);
-
-  overlay.querySelector('.retry-btn').addEventListener('click', () => {
-    overlay.remove();
-    playFreePlay(courseIndex, { reuse: true });
+  showResultScreen({
+    state: 'hole',
+    mode: 'free',
+    tier: null,
+    card: [{ strokes, par: course.par }],
+    hole: { index: 0, holes: 1, courseName: course.name, par: course.par, strokes, dq: false, distance: isTiebreak ? distance : null },
+    standings: null,
+    actions: {
+      nextNumber: nextIndex != null ? nextIndex + 1 : null,
+      onNext: nextIndex != null ? () => playFreePlay(nextIndex, { reuse: true }) : null,
+      onRetry: () => playFreePlay(courseIndex, { reuse: true }),
+      onMap: () => go('freeplay'),
+      onExit: () => goHome(),
+    },
   });
-  if (nextIndex != null) {
-    overlay.querySelector('.next-btn').addEventListener('click', () => {
-      overlay.remove();
-      playFreePlay(nextIndex, { reuse: true });
-    });
-  }
-  overlay.querySelector('.select-map-btn').addEventListener('click', () => {
-    overlay.remove();
-    go('freeplay');
-  });
-  overlay.querySelector('.to-lobby-btn').addEventListener('click', () => {
-    overlay.remove();
-    goHome();
-  });
-
-  app.append(overlay);
   sfx.cup();
 }
 
