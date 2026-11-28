@@ -22,13 +22,21 @@ test('textos: créditos sin valor real, cuenta atrás con segundos y progreso co
   assert.match(t('tutorial.welcomeName', { name: 'Ana' }), /Ana/);
 });
 
-test('textos: el bote menos la comisión para quien gana, y los empates reparten', () => {
+test('textos: el bote menos la comisión para quien gana, y el empate se decide con un tiro de desempate', () => {
   const txt = t('tutorial.tablesText', { pct: 10 });
   assert.match(txt, /10 %/);
   assert.match(txt, /comisión/);
-  assert.match(txt, /empate/);
+  assert.match(txt, /entradas de los jugadores forman el bote/);
+  assert.match(txt, /empate, se juega un tiro de desempate/);
+  assert.doesNotMatch(txt, /se reparte/); // settle solo reparte si el desempate sigue empatado
+  assert.doesNotMatch(txt, /todas juntas/);
   assert.doesNotMatch(txt, /se lo lleva el ganador/);
   assert.doesNotMatch(t('tutorial.welcomeTitle'), /Bienvenido/);
+});
+
+test('textos: sin claves que no usa la vista', () => {
+  assert.throws(() => t('tutorial.close'), /Texto inexistente/);
+  assert.throws(() => t('tutorial.dialogLabel'), /Texto inexistente/);
 });
 
 test('textos: sin el final alternativo de Mesas (Mapas nunca se bloquea)', () => {

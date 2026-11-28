@@ -10,8 +10,6 @@ register('tutorial', {
   skip: 'Saltar',
   next: 'Siguiente',
   back: 'Atrás',
-  close: 'Cerrar tutorial',
-  dialogLabel: 'Tutorial',
   progress: 'Paso {current} de {total}',
 
   introTitle: 'Minigolf contra rivales',
@@ -33,7 +31,8 @@ register('tutorial', {
   timerText: 'Cuando el primero emboca empieza la cuenta atrás: el resto tiene {s} s para embocar.',
 
   tablesTitle: 'Mesas y bote',
-  tablesText: 'Cada mesa tiene una entrada y todas juntas forman el bote. Quien gana se lleva el bote menos un {pct} % de comisión. Si hay empate, se reparte.',
+  // settle (src/match/MatchService.js): empate en cabeza -> tiro de desempate; solo se reparte si sigue empatado
+  tablesText: 'Las entradas de los jugadores forman el bote. Quien gana se lleva el bote menos un {pct} % de comisión. Si hay empate, se juega un tiro de desempate.',
   tablesNote: 'Son créditos de demostración: no tienen valor real.',
 
   skinsTitle: 'Skins, marcos y avatar',
