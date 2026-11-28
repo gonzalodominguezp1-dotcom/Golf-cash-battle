@@ -1265,6 +1265,8 @@ async function launchLive(live) {
   const { match } = live;
   const { search } = live;
   if (live.stopped || search.ended) return;
+  // la sala vuelve delante para el arranque (y su retryMsg): el tutorial no se queda encima con #app inert
+  tutorialView?.closeTutorial();
   perf.mark('room:launching');
   search.setPhase('launching');
   const shown = search.present(); // desde otra pantalla: vuelve a la sala para ver el arranque
@@ -1323,6 +1325,7 @@ async function beginLive(live) {
   live.fast = false;
   live.onStatus = null;
   live.searching = false; // ya en partida: salir cuenta como abandono (stopLive vuelve a actuar)
+  tutorialView?.closeTutorial(); // también al volver a una partida ya empezada (sin pasar por launchLive)
   live.search?.finish();
   // volviendo a una partida que ya arrancó sin haber pulsado nada
   if (!match.me.started) await backend.tournaments.start(match).catch(() => { });
@@ -1460,6 +1463,7 @@ async function finishLiveHole(live, index, course, result) {
  * su ronda (o se hayan desconectado). Así el que acaba primero también ve si empata.
  */
 function liveAfterRound(live) {
+  tutorialView?.closeTutorial(); // la espera y los resultados no quedan debajo del tutorial con #app inert
   app.querySelector('.overlay')?.remove();
   live.roundWait = null;
   live.decided = false;
@@ -1928,6 +1932,7 @@ function tutorialState() {
   return {
     routeId: router?.top?.id,
     inMatch: !!game || !!(currentLive && !currentLive.finished && !currentLive.searching),
+    searching: !!currentLive?.searching, // buscando rivales: la sala vuelve sola al arrancar
     splashVisible: !!splash && !splash.hidden,
     blocked: !!document.querySelector('.sr-root, .overlay, .tut-root, [role="dialog"]') || !!screenHost?.isBusy(),
   };

@@ -33,7 +33,7 @@ export function tourView(s) {
 }
 
 /**
- * Se ofrece solo en la primera entrada tras verificar el email en esta pestaña (takeJustVerified)
+ * Se ofrece solo en la primera entrada tras verificar el email en esta pestaña (peekJustVerified)
  * y si este navegador no lo tiene ya marcado. Cuentas antiguas y recargas no lo ven solas.
  */
 export const shouldOffer = ({ justVerified = false, seenLocally = false } = {}) => justVerified === true && !seenLocally;
@@ -47,9 +47,25 @@ export function claimOutcome({ ok = false, value = null } = {}) {
   return value === true ? 'show' : 'skip';
 }
 
-/** Solo con el hub a la vista: sin partida, sin splash y sin otra ventana (recompensa, aviso modal) encima. */
-export const canShowNow = ({ routeId, inMatch = false, splashVisible = false, blocked = false } = {}) =>
-  routeId === 'hub' && !inMatch && !splashVisible && !blocked;
+/**
+ * Solo con el hub a la vista: sin partida, sin búsqueda de rivales en marcha (la sala vuelve sola al arrancar),
+ * sin splash y sin otra ventana (recompensa, aviso modal) encima.
+ */
+export const canShowNow = ({ routeId, inMatch = false, searching = false, splashVisible = false, blocked = false } = {}) =>
+  routeId === 'hub' && !inMatch && !searching && !splashVisible && !blocked;
+
+/**
+ * Primera pintura del diálogo. Si lanza, `close('skip')` deshace lo ya montado (#app inert, raíz, oyentes)
+ * para que el juego no quede bloqueado debajo, y el error sigue hacia quien abrió.
+ */
+export function firstPaint(paint, close) {
+  try {
+    paint();
+  } catch (err) {
+    close('skip');
+    throw err;
+  }
+}
 
 /**
  * Qué hace el diálogo con una tecla. `focus` es el índice del elemento enfocado entre los `count` enfocables

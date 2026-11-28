@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 import { HOLE_TIME_LIMIT, PLATFORM_COMMISSION } from '../config.js';
 import { t } from '../screens/texts/index.js';
 import '../screens/texts/tutorial.js';
-import { startTour, nextStep, prevStep, toggleDevice, tourView, tutorialKey } from '../screens/tutorialRules.js';
+import { startTour, nextStep, prevStep, toggleDevice, tourView, tutorialKey, firstPaint } from '../screens/tutorialRules.js';
 
 // Popup de bienvenida tras verificar el email y tutorial por pasos.
 //   openTutorial({ welcome: true, name, device, go, vibrate }) -> Promise<'skip'|'go'>
@@ -231,7 +231,7 @@ export function openTutorial({ welcome = false, name = '', device = 'desktop', g
     (want || next).focus({ preventScroll: true });
   }
 
-  if (welcome) paintWelcome();
-  else paintTour();
+  // si la primera pintura falla, se cierra (quita el inert de #app) y el error llega a quien abrió
+  firstPaint(() => (welcome ? paintWelcome() : paintTour()), close);
   return promise;
 }

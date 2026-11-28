@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   STEP_IDS, deviceFromPointer, otherDevice, startTour, nextStep, prevStep, toggleDevice, tourView,
-  shouldOffer, claimOutcome, canShowNow, tutorialKey,
+  shouldOffer, claimOutcome, canShowNow, tutorialKey, firstPaint,
 } from '../src/screens/tutorialRules.js';
 
 test('pasos: orden fijo, un solo paso de controles', () => {
@@ -85,6 +85,7 @@ test('momento: solo en el hub, sin partida, sin splash y sin otra ventana encima
   assert.equal(canShowNow({ ...ok, inMatch: true }), false);
   assert.equal(canShowNow({ ...ok, splashVisible: true }), false);
   assert.equal(canShowNow({ ...ok, blocked: true }), false);
+  assert.equal(canShowNow({ ...ok, searching: true }), false); // en la sala buscando rivales
   assert.equal(canShowNow({}), false);
 });
 
@@ -113,4 +114,15 @@ test('teclas: flechas solo en el tour y sin salirse de los límites', () => {
   assert.deepEqual(tutorialKey({ phase: 'tour', key: 'ArrowRight', focus: 0, count: 3, last: true }), { action: 'none' });
   assert.deepEqual(tutorialKey({ phase: 'tour', key: 'ArrowLeft', focus: 0, count: 3, first: true }), { action: 'none' });
   assert.deepEqual(tutorialKey({ phase: 'welcome', key: 'ArrowRight', focus: 0, count: 2 }), { action: 'none' });
+});
+
+test('primera pintura: si lanza, cierra el diálogo (libera #app) y vuelve a lanzar', () => {
+  const closed = [];
+  const boom = new Error('pintura');
+  assert.throws(() => firstPaint(() => { throw boom; }, (r) => closed.push(r)), (e) => e === boom);
+  assert.deepEqual(closed, ['skip']);
+  const ok = [];
+  firstPaint(() => ok.push('pintado'), (r) => closed.push(r));
+  assert.deepEqual(ok, ['pintado']);
+  assert.deepEqual(closed, ['skip']); // sin fallo no cierra
 });
