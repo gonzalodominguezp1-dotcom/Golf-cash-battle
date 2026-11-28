@@ -21,6 +21,7 @@ import { labelTexture, softDotTexture } from './render/textures.js';
 import { attachSkinDecor, createSkinMaterial } from './render/ballSkins.js';
 import { SkinFX } from './render/skins/skinFx.js';
 import { SKINS } from '../progress/skins.js';
+import { ghostHandleFor, prepareGhostHandles } from './rivalSkins.js';
 import { HOLE_TIME_LIMIT, maxStrokesOf } from '../config.js';
 import { PERF, perf } from './perfProbe.js';
 import { INTRO_SKIP } from './loadingFlags.js';
@@ -45,14 +46,6 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
 const forwardOf = (yaw) => new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
 const lerpAngle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
-// una skin al azar por rival; no se repite hasta agotar el catálogo
-const pickRandomSkins = (n) => {
-  const pool = [];
-  return Array.from({ length: n }, () => {
-    if (!pool.length) pool.push(...SKINS);
-    return pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-  });
-};
 // zona de ráfagas del viento compartido para un hoyo (la misma cuenta que buildEnvironment)
 const windFieldOf = (b) => ({ x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, radius: Math.hypot(b.maxX - b.minX, b.maxZ - b.minZ) / 2 + 40 });
 // lo que el tema cambia en el material de la bola (estudio claro u oscuro y su tinte; ver skinMaterial.js)
@@ -350,7 +343,7 @@ export class GolfGame {
    * física, ni golpes, ni bots, ni bucle, ni audio. load() con la misma clave arranca en el camino rápido.
    * Resuelve true si quedó listo, false si se canceló. Un error se propaga.
    */
-  async prepare(course, { skin = SKINS[0], instance = null, ghosts = 0, signal = null, onProgress, onStep } = {}) {
+  async prepare(course, { skin = SKINS[0], instance = null, ghosts = [], signal = null, onProgress, onStep } = {}) {
     const token = ++this.#loadToken;
     // cancelado desde fuera, liberado o reemplazado por otra carga
     const stale = () => !!signal?.cancelled || this.disposed || token !== this.#loadToken;
@@ -420,34 +413,40 @@ export class GolfGame {
   }
 
   /**
-   * Réplicas de la preparación: skins rivales elegidas ya y sus materiales creados, más mallas y una
-   * etiqueta de prueba para compilarlos. Devuelve esas piezas de prueba (se quitan tras compilar).
+   * Réplicas de la preparación: materiales de las skins reales de los rivales (ghosts: [{ id, seed }]) creados ya
+   * en la caché, más mallas y una etiqueta de prueba para compilarlos.
+   * Devuelve esas piezas de prueba (se quitan tras compilar).
    */
-  #prepareGhosts(n) {
+  #prepareGhosts(ghosts) {
     this.ghostGeo = new THREE.SphereGeometry(BALL_R, 20, 14);
     this.ghostHandles = new Map();
-    this.ghostSkins = pickRandomSkins(Math.max(0, n | 0));
-    const probes = [];
-    for (const skin of this.ghostSkins) {
-      if (this.ghostHandles.has(skin.id)) continue;
-      const handle = this.#ghostHandle(skin);
-      this.ghostHandles.set(skin.id, handle);
-      const mesh = new THREE.Mesh(this.ghostGeo, handle.material);
-      mesh.position.set(this.course.tee[0], -50, this.course.tee[1]);
-      probes.push(mesh);
-    }
-    if (this.ghostSkins.length) {
-      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture('', '#ffffff'), transparent: true, depthWrite: false }));
-      label.renderOrder = 10;
-      label.position.set(this.course.tee[0], -50, this.course.tee[1]);
-      probes.push(label);
-    }
+    const probes = this.#ghostProbes(this.ghostHandles, ghosts, this.theme, this.course.tee);
     for (const o of probes) this.scene.add(o);
     return probes;
   }
 
-  #ghostHandle(skin, theme = this.theme) {
-    const handle = createSkinMaterial(skin, { quality: 'low', instance: {}, theme });
+  /**
+   * Piezas de prueba de los rivales (prepare y prepareNext): un material nuevo por skin + instancia en la caché
+   * (con el tema de esa escena), una malla bajo el tee por cada uno y una etiqueta si hay rivales.
+   */
+  #ghostProbes(cache, ghosts, theme, [tx, tz]) {
+    const probes = prepareGhostHandles(cache, ghosts, (s, i) => this.#ghostHandle(s, i, theme)).map((handle) => {
+      const mesh = new THREE.Mesh(this.ghostGeo, handle.material);
+      mesh.position.set(tx, -50, tz);
+      return mesh;
+    });
+    if (cache.size) {
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture('', '#ffffff'), transparent: true, depthWrite: false }));
+      label.renderOrder = 10;
+      label.position.set(tx, -50, tz);
+      probes.push(label);
+    }
+    return probes;
+  }
+
+  /** Material fantasma de un rival: su skin con su instancia (seed, siempre de rivalLook), en calidad low y semitransparente. */
+  #ghostHandle(skin, instance, theme = this.theme) {
+    const handle = createSkinMaterial(skin, { quality: 'low', instance, theme });
     handle.material.transparent = true;
     handle.material.opacity = 0.75;
     return handle;
@@ -462,7 +461,7 @@ export class GolfGame {
    * ni tick, ni bola de física, ni golpes, ni bots, ni bucle, ni audio. Solo un hoyo por delante: otra llamada
    * cancela la anterior. load() con la misma clave hace el intercambio. Resuelve true si quedó lista.
    */
-  async prepareNext(course, { ghosts = 0, signal = null } = {}) {
+  async prepareNext(course, { ghosts = [], signal = null } = {}) {
     if (this.disposed || !course || !this.skin) return false;
     this.cancelNext();
     const n = {
@@ -584,9 +583,7 @@ export class GolfGame {
     this.bounds = n.bounds;
     this.#statics = n.statics;
     this.ghostHandles = n.ghostHandles;
-    this.ghostSkins = n.ghostSkins;
     n.ghostHandles = null;
-    n.ghostSkins = null;
     n.released = true; // ya es la escena activa: la libera el siguiente intercambio o dispose()
     setWindField(windFieldOf(this.bounds));
     this.#applyBloom(this.theme);
@@ -602,7 +599,6 @@ export class GolfGame {
     n.sig.cancelled = true;
     for (const h of n.ghostHandles?.values() ?? []) h.dispose();
     n.ghostHandles = null;
-    n.ghostSkins = null;
     n.skinHandle?.dispose();
     n.skinHandle = null;
     if (n.scene) this.#retireScene(n.scene, n.env);
@@ -634,25 +630,10 @@ export class GolfGame {
 
   /** Réplicas de prueba del hoyo siguiente (sus skins y materiales) y, si el tema cambia los reflejos, el material nuevo de la bola. */
   #nextProbes(n, ghosts) {
-    const probes = [];
     const [tx, tz] = n.course.tee;
     n.ghostHandles = new Map();
-    n.ghostSkins = pickRandomSkins(Math.max(0, ghosts | 0));
     this.ghostGeo ??= new THREE.SphereGeometry(BALL_R, 20, 14);
-    for (const skin of n.ghostSkins) {
-      if (n.ghostHandles.has(skin.id)) continue;
-      const handle = this.#ghostHandle(skin, n.theme);
-      n.ghostHandles.set(skin.id, handle);
-      const mesh = new THREE.Mesh(this.ghostGeo, handle.material);
-      mesh.position.set(tx, -50, tz);
-      probes.push(mesh);
-    }
-    if (n.ghostSkins.length) {
-      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture('', '#ffffff'), transparent: true, depthWrite: false }));
-      label.renderOrder = 10;
-      label.position.set(tx, -50, tz);
-      probes.push(label);
-    }
+    const probes = this.#ghostProbes(n.ghostHandles, ghosts, n.theme, n.course.tee);
     if (this.ballMesh && ballLook(n.theme) !== ballLook(this.theme)) {
       n.skinHandle = createSkinMaterial(this.skin, { quality: getQuality(), instance: this.instance ?? {}, theme: n.theme });
       const mesh = new THREE.Mesh(this.ballMesh.geometry, n.skinHandle.material);
@@ -1190,24 +1171,20 @@ export class GolfGame {
   }
 
   /**
-   * Rivales: réplicas fantasma con una skin al azar cada uno (sin repetir mientras haya skins) y su nombre encima.
-   * Solo el acabado: material 'low' por skin (mapa horneado, sin shader ni update) y sin SkinFX.
-   * Si prepare() ya eligió skins y creó sus materiales, se reutilizan en orden (sus shaders ya están compilados).
+   * Rivales: réplicas fantasma con la skin de cada uno (p.skin = { id, seed }: la equipada de los humanos, la
+   * determinista de los bots; desconocida -> classic) y su nombre encima. Solo el acabado: material 'low' por
+   * skin + instancia (mapa horneado, sin shader ni update) y sin SkinFX. Si prepare()/prepareNext() ya crearon
+   * esos materiales, se reutilizan desde la caché (sus shaders ya están compilados).
    */
   #buildBots() {
     const scene = this.scene;
     this.ghostGeo ??= new THREE.SphereGeometry(BALL_R, 20, 14);
     this.ghostHandles ??= new Map();
     if (PERF) perf.mark('bots:start');
-    const n = this.botPlayers.length;
-    const pre = this.ghostSkins ?? [];
-    this.ghostSkins = null;
-    const botSkins = pre.length >= n ? pre.slice(0, n) : [...pre, ...pickRandomSkins(n - pre.length)];
-    this.bots = this.botPlayers.map((p, i) => {
+    this.bots = this.botPlayers.map((p) => {
       const bot = p.remote ? new RemoteBall(p, this.course, this.segs, p.remote) : new Bot(p, this.course, this.segs, p.rng ?? Math.random);
-      const skin = botSkins[i];
-      if (!this.ghostHandles.has(skin.id)) this.ghostHandles.set(skin.id, this.#ghostHandle(skin));
-      const mesh = new THREE.Mesh(this.ghostGeo, this.ghostHandles.get(skin.id).material);
+      const { handle } = ghostHandleFor(this.ghostHandles, p.skin, (s, i) => this.#ghostHandle(s, i));
+      const mesh = new THREE.Mesh(this.ghostGeo, handle.material);
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(p.name, p.color), transparent: true, depthWrite: false }));
       label.scale.set(0.9, 0.225, 1);
       label.renderOrder = 10;
@@ -1236,7 +1213,6 @@ export class GolfGame {
     // this.bots se queda: finishBots() puede leer los golpes tras liberar el juego (vivo); #buildBots lo reemplaza
     for (const h of this.ghostHandles?.values() ?? []) h.dispose();
     this.ghostHandles = null;
-    this.ghostSkins = null;
   }
 
   /** Libera material, efectos y réplicas de la partida anterior (o de esta, al cerrar). */

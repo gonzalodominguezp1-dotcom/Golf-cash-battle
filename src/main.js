@@ -31,7 +31,7 @@ import { installThumbObserver, thumbCached, upgradeImg, warmThumbs } from './ui/
 import { mountAuth } from './ui/authScreen.js';
 import { LiveRoom } from './match/LiveRoom.js';
 import { seatLook } from './match/playerRules.js';
-import { buildRoster, humanLeaders, liveStandings, roundComplete, roundReady, seededRng } from './match/liveRules.js';
+import { botSkinsOf, buildRoster, humanLeaders, liveStandings, roundComplete, roundReady, seededRng, withBotSkins } from './match/liveRules.js';
 import { notify } from './ui/notifyPopup.js';
 import { createNotifier } from './ui/notifier.js';
 import { createPartyWatch } from './match/partyWatch.js';
@@ -444,7 +444,7 @@ async function startMatch(tier, rematchOf = null) {
   go('matchmaking');
   perf.mark('room:shown');
   // F2: el hoyo 1 se prepara oculto mientras se llenan los asientos (con la sala ya tapando el hub)
-  warm = gamePreloader.warm(warmRequest(match.courses[0], match.players.filter((p) => p.isBot).length));
+  warm = gamePreloader.warm(warmRequest(match.courses[0], botSkinsOf(match, match.players)));
   const quit = () => { warm.cancel(); };
   // F5: la sala dura al menos ROOM_MIN_MS desde el clic (`?room=old` o ROOM_MIN_MS = 0: tiempos de antes)
   const roomMin = new URLSearchParams(location.search).get('room') === 'old' ? 0 : ROOM_MIN_MS;
@@ -798,7 +798,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
       game.setHandlers(handlers);
       game.attach(stageEl);
     }
-    game.load(course, { bots: freePlay ? [] : rivals ?? players.filter((p) => p.isBot), skin: progress.skin, instance: progress.instance(progress.skin.id), firstSunkTick, timeLimit: freePlay ? null : timeLimit, live });
+    game.load(course, { bots: freePlay ? [] : withBotSkins(match.id, rivals ?? players.filter((p) => p.isBot)), skin: progress.skin, instance: progress.instance(progress.skin.id), firstSunkTick, timeLimit: freePlay ? null : timeLimit, live });
     paintStrokes(0); // hoyo nuevo (también el preparado en la sala): el marcador empieza en 0
     onGame?.(game, { toast, view });
     showDistance();
@@ -888,7 +888,7 @@ function playHole(match, index, { prepared = null, reuse = false } = {}) {
       const dq = g.timedOut;
       // F3: el hoyo siguiente se construye mientras se ve el resultado de este (nunca durante el hoyo)
       const nxt = nextToPrepare({ mode: match.service === practice ? 'practice' : 'local', index, holes: match.holes });
-      if (nxt?.kind === 'hole') prepareNextHole(COURSES[match.courses[nxt.index]], match.players.filter((p) => p.isBot).length);
+      if (nxt?.kind === 'hole') prepareNextHole(COURSES[match.courses[nxt.index]], botSkinsOf(match, match.players));
       match.myHoles[index] = { strokes, par: course.par };
       Promise.resolve()
         .then(() => match.service.recordHole(match, index, course.par, strokes, bots, maxStrokesOf(course)))
@@ -971,7 +971,7 @@ function afterLastHole(match) {
     </div>`);
   // F3: el desempate se construye mientras se ve este aviso (solo si lo juegas tú)
   const nxt = nextToPrepare({ mode: match.service === practice ? 'practice' : 'local', index: match.holes - 1, holes: match.holes, tied: meTied });
-  if (nxt?.kind === 'tiebreak') prepareNextHole(TIEBREAK_COURSE, tied.filter((p) => p.isBot).length);
+  if (nxt?.kind === 'tiebreak') prepareNextHole(TIEBREAK_COURSE, botSkinsOf(match, tied));
   let going = false;
   overlay.querySelector('.next').addEventListener('click', async () => {
     if (going) return;
@@ -1278,7 +1278,7 @@ async function launchLive(live) {
   if (live.stopped) return;
   live.roster = buildRoster(match);
   // F2 en vivo: apagado (WARM_LIVE = false) hasta tener un entorno de pruebas; con false no se prepara nada
-  if (WARM_LIVE) live.warm = gamePreloader.warm(warmRequest(match.courses[0], live.roster.length - 1));
+  if (WARM_LIVE) live.warm = gamePreloader.warm(warmRequest(match.courses[0], live.roster.filter((r) => r.id !== 'me').map((r) => r.skin)));
   for (const r of live.roster) {
     if (r.isBot) continue;
     search.setSeat(r.seat, { name: r.name, color: r.color, me: r.id === 'me', ...seatAvatar(r) });
@@ -1537,7 +1537,7 @@ function liveTiebreak(live, tied) {
     const rivals = tied
       .filter((p) => p.id !== 'me')
       .map((p) => ({
-        ...(live.roster.find((r) => r.id === p.id) ?? { id: p.id, seat: p.seat, name: p.name, color: p.color, human: true }),
+        ...(live.roster.find((r) => r.id === p.id) ?? { id: p.id, seat: p.seat, name: p.name, color: p.color, skin: p.skin, human: true }),
         remote: live.room.feed(p.seat, hole),
       }));
     playScreen(match, {
