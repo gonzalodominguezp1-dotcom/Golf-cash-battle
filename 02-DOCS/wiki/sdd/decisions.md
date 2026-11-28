@@ -298,3 +298,6 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Final:** el último botón siempre lleva a Modo Libre (`go('freeplay')`). Mapas nunca se bloquea, así que no hay rama alternativa a Mesas.
 - **Movimiento reducido:** un solo bloque CSS en `.tut-calm`, que `tutorial.js` pone con `(prefers-reduced-motion: reduce)` al abrir.
 - **Piezas reutilizadas:** `.sr-rays` de `skinReveal.css`, `/splash/coin.png`, `icons.js`, `sfx.reward.reveal` y `sfx.coins`.
+- **Ronda 2 (marca por cuenta):** `gcb.justVerified` guarda el uid que canjeó el enlace. El uid sale de `exchangeCodeForSession` (`AuthService.exchangeCode` devuelve `{ ok, uid }`) y `supabase.js` lo pasa a `announceVerified(uid)`; es el cambio mínimo, porque ahí aún no se ha leído la sesión. Sin uid no se escribe marca y una marca vieja `'1'` no vale.
+- **Ronda 2 (pendiente):** si el servidor dice «enséñalo» pero el jugador ya no está en el hub, o `open` lanza, se guarda `gcb.tutorialPending = uid` en sessionStorage. El siguiente montaje del hub lo abre sin reclamar; al abrirse se borra. La marca local de visto solo se escribe cuando se abre de verdad o el servidor dice que ya lo vio.
+- **Ronda 2 (cierres):** `closeTutorial()` también en `launchLive` (la sala vuelve delante con su «Reintentar»), `beginLive` y `liveAfterRound`. `canShowNow` no ofrece el popup con `searching`.
