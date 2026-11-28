@@ -26,7 +26,10 @@ import { HOLE_TIME_LIMIT, maxStrokesOf } from '../config.js';
 import { PERF, perf } from './perfProbe.js';
 import { INTRO_SKIP } from './loadingFlags.js';
 import { introSkipAction } from './introSkip.js';
-import { beginTouch, hasFinePointer, releaseTouches, resetInput, shouldRequestPointerLock, touchUp } from './pointerRules.js';
+import { t } from '../screens/texts/index.js';
+import '../screens/texts/common.js';
+import { beginTouch, blockPageGestures, hasFinePointer, pinchMove, releaseTouches, resetInput, shouldRequestPointerLock, touchGone, touchUp } from './pointerRules.js';
+import { aimPower, approachZoom, clampZoom, dragPower, touchAimPhase, touchReleaseShoots, wheelZoom } from './gestureRules.js';
 import { chunk, collectTextures, keyOf, runSteps, withCap, yieldToMain } from './warmupRules.js';
 import { collectSceneResources, disposeSceneResources } from './render/sceneDisposal.js';
 import { setWindField } from './render/assets/wind.js';
@@ -59,8 +62,9 @@ const whenIdle = (fn) => (typeof requestIdleCallback === 'function' ? requestIdl
 /**
  * Hoyo en 3D con cámara en tercera persona detrás de la bola.
  * Controles táctiles: deslizar en cualquier parte mueve la cámara (y con ella
- * hacia dónde apuntas); solo arrastrando desde la bola se carga el tiro: a
- * los lados afina la dirección, hacia abajo la potencia; suelta para golpear.
+ * hacia dónde apuntas) y pellizcar con dos dedos hace zoom; solo arrastrando
+ * desde la bola se carga el tiro: a los lados afina la dirección, hacia abajo
+ * la potencia; suelta para golpear (toque corto o volver a la bola no tira).
  *
  * Contador: cuando el primero emboca (tú, un rival o, en torneos, el mejor
  * tiempo del hoyo que manda el servidor) quedan HOLE_TIME_LIMIT segundos.
@@ -84,8 +88,12 @@ export class GolfGame {
   #onLostCapture = null;
   #onAnyPointerDown = null;
   #lastPointerType = '';
-  /** Ids de los dedos que tocan el canvas. Hoy solo se usa uno; la tarea 7 (pellizco) contará dos. */
-  #touches = new Set();
+  /** Dedos que tocan el canvas: id → { x, y }. Dos dedos vivos = pellizco (tarea 7). */
+  #touches = new Map();
+  /** Zoom al que va la cámara con suavizado (rueda y pellizco); null = quieto. */
+  #zoomTarget = null;
+  /** Quita los gestos de iOS del canvas (blockPageGestures); null = no puestos. */
+  #unblockGestures = null;
   #loadToken = 0;
   ready = Promise.resolve();
   // vectores reutilizados por los efectos de skin (sin asignar en cada golpe o choque)
@@ -312,6 +320,7 @@ export class GolfGame {
     this.resizeObserver.disconnect();
     this.resizeObserver.observe(container);
     this.container = container;
+    if (this.#inputBound && !this.#unblockGestures) this.#unblockGestures = blockPageGestures(this.renderer.domElement);
     if (this.holder && prev === this.holder) {
       this.holder.remove();
       this.holder = null;
@@ -328,6 +337,8 @@ export class GolfGame {
     this.exitPointerLock();
     this.renderer.domElement.remove();
     this.cupMarker?.remove();
+    this.#unblockGestures?.();
+    this.#unblockGestures = null;
   }
 
   /** Enlaza la entrada una sola vez por instancia, al arrancar el hoyo. */
@@ -922,6 +933,7 @@ export class GolfGame {
   /** Cancela la carga y el apuntado. `keepDrag`: deja el dedo en curso (vista completa, clic derecho, Esc). */
   #cancelAim({ keepDrag = false } = {}) {
     if (!keepDrag) this.drag = null;
+    this.container?.classList.remove('aim-cancel');
     this.charging = false;
     this.chargeAnchor = null;
     this.power = 0;
@@ -1369,6 +1381,7 @@ export class GolfGame {
   }
 
   #placeCamera(dt, snap = false) {
+    this.#stepZoom(dt, snap);
     let target;
     if (this.intro < 1) {
       const a = this.#overviewTarget(), f = this.#followTarget();
@@ -1500,7 +1513,7 @@ export class GolfGame {
     this.onStroke?.(this.strokes);
   }
 
-  /** Controles elegidos en Ajustes (invertir, sensibilidad, rueda, vibración). Se leen en cada gesto. */
+  /** Controles elegidos en Ajustes (invertir, sensibilidad, vibración). Se leen en cada gesto. */
   #controls() {
     // se llama en cada movimiento del ratón: solo se recalcula cuando cambian los ajustes
     const c = settings.peek().controls;
@@ -1567,8 +1580,9 @@ export class GolfGame {
       if (this.course.noCup && this.strokes >= 1) return;
       if (this.overview) {
         // En la vista completa del mapa no se tira: con el dedo se gira la maqueta
-        if (e.pointerType !== 'mouse' && this.#beginTouch(e)) {
-          this.drag = { id: e.pointerId, shoot: false, x: e.clientX, y: e.clientY, yaw: this.yaw, zoom: this.zoomLevel ?? 1, lastTick: this.yaw, start: this.tick, turns: 0, dir: 0 };
+        // dos dedos: pellizco (zoom de la maqueta)
+        if (e.pointerType !== 'mouse' && this.#beginTouch(e) === 'start') {
+          this.drag = { id: e.pointerId, shoot: false, x: e.clientX, y: e.clientY, yaw: this.yaw, lastTick: this.yaw, start: this.tick, turns: 0, dir: 0 };
         }
         return;
       }
@@ -1604,10 +1618,12 @@ export class GolfGame {
           }
         }
       } else {
-        if (!this.#beginTouch(e)) return;
+        // segundo dedo: pellizco (si se estaba cargando, la carga se cancela sin tirar)
+        if (this.#beginTouch(e) !== 'start') return;
         // solo se carga el tiro si el dedo empieza en la bola; si no, es la cámara
         const shoot = !isMoving(this.ball) && this.#touchesBall(e.clientX, e.clientY);
-        this.drag = { id: e.pointerId, shoot, x: e.clientX, y: e.clientY, yaw: this.yaw, zoom: this.zoomLevel ?? 1, lastTick: this.yaw, start: this.tick, turns: 0, dir: 0 };
+        // phase/maxDist: zona muerta y cancelar volviendo a la bola (gestureRules)
+        this.drag = { id: e.pointerId, shoot, x: e.clientX, y: e.clientY, yaw: this.yaw, lastTick: this.yaw, start: this.tick, turns: 0, dir: 0, maxDist: 0, phase: 'idle' };
         if (shoot) this.#vibrate(6);
       }
     };
@@ -1650,7 +1666,7 @@ export class GolfGame {
           if (Math.abs(isLocked ? ca.dragY : dy) > 3) {
             ca.userAdjusted = true;
             const baseP = ca.startPower || 0;
-            this.power = THREE.MathUtils.clamp(baseP + (dy * f.power) / (h * 0.32), 0, 1);
+            this.power = dragPower({ base: baseP, dy, factor: f.power, h });
           }
 
           // Ajuste simultáneo de dirección horizontal con el ratón
@@ -1694,6 +1710,12 @@ export class GolfGame {
           }
         }
       } else {
+        // pellizco: la distancia entre los dos dedos lleva el zoom (con los límites de cada vista)
+        const z = pinchMove(this, this.#touches, e.pointerId, { x: e.clientX, y: e.clientY }, this.overview);
+        if (z != null) {
+          this.#zoomTarget = z;
+          return;
+        }
         const d = this.drag;
         if (!d || e.pointerId !== d.id) return;
         const h = el.clientHeight || 1, w = el.clientWidth || 1;
@@ -1706,7 +1728,7 @@ export class GolfGame {
           return;
         }
         if (!d.shoot) {
-          // cámara: a los lados gira alrededor de la bola, arriba y abajo acerca o aleja
+          // cámara: a los lados gira alrededor de la bola (el zoom es con el pellizco)
           const dx = e.clientX - (d.px ?? d.x);
           if (dx && Math.sign(dx) !== d.dir) {
             if (d.dir) this.camTurns++;
@@ -1715,7 +1737,6 @@ export class GolfGame {
           d.yaw -= (dx * 3.2 * f.camX) / w;
           d.px = e.clientX;
           this.yaw = d.yaw;
-          this.zoomLevel = THREE.MathUtils.clamp(d.zoom - ((e.clientY - d.y) * f.camY) / (h * 0.8), 0.65, 1.55);
           if (Math.abs(this.yaw - d.lastTick) > 0.12) {
             d.lastTick = this.yaw;
             sfx.tick();
@@ -1723,7 +1744,22 @@ export class GolfGame {
           return;
         }
         const canShoot = !isMoving(this.ball);
-        this.power = canShoot ? THREE.MathUtils.clamp(((e.clientY - d.y) * f.power) / (h * 0.32), 0, 1) : 0;
+        // zona muerta y «suelta aquí para cancelar»: fuera de la fase de apuntar la fuerza es 0
+        // (el arco y la barra desaparecen) y al entrar en la de cancelar hay una vibración corta
+        const dist = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+        d.maxDist = Math.max(d.maxDist || 0, dist);
+        const phase = touchAimPhase({ dist, maxDist: d.maxDist });
+        if (phase !== d.phase) {
+          if (phase === 'cancel') {
+            this.#vibrate(8);
+            // el CSS de .aim-cancel lo pinta junto a la barra de fuerza
+            this.container?.style.setProperty('--aim-cancel-label', JSON.stringify(t('common.aimCancel')));
+          }
+          d.phase = phase;
+          this.container?.classList.toggle('aim-cancel', phase === 'cancel');
+        }
+        const raw = canShoot ? dragPower({ dy: e.clientY - d.y, factor: f.power, h }) : 0;
+        this.power = aimPower({ phase, raw });
         const dx = e.clientX - (d.px ?? d.x);
         if (dx && Math.sign(dx) !== d.dir) {
           if (d.dir) d.turns++;
@@ -1779,12 +1815,9 @@ export class GolfGame {
         const d = touchUp(this, this.#touches, e.pointerId, false);
         if (!d) return;
         const power = this.power;
-        this.power = 0;
-        this.fullPower = false;
-        setCharge(0);
-        this.onAim?.(0);
-        this.aimDots.hide();
-        this.#executeShot(power, this.tick - d.start, d.turns);
+        this.#cancelAim();
+        // toque corto (zona muerta), vuelta a la bola o fuerza por debajo del mínimo táctil: no tira
+        if (touchReleaseShoots({ phase: d.phase, power })) this.#executeShot(power, this.tick - d.start, d.turns);
       }
     };
 
@@ -1794,47 +1827,15 @@ export class GolfGame {
         // No cancelamos el tiro en ratón por este evento de transición.
         return;
       }
-      this.#touches.delete(e.pointerId);
-      if (this.drag?.id === e.pointerId) this.#cancelAim();
+      if (touchGone(this, this.#touches, e.pointerId)) this.#cancelAim();
     };
 
+    // Rueda y trackpad: siempre zoom (en juego y en la vista del mapa), proporcional a deltaY y
+    // suavizado en #placeCamera. La fuerza en ordenador es con el arrastre del ratón (tarea 7).
     this.#onWheel = (e) => {
       e.preventDefault();
       if (this.paused) return;
-      if (this.overview) {
-        const delta = Math.sign(e.deltaY) * 0.08;
-        this.zoomLevel = THREE.MathUtils.clamp((this.zoomLevel ?? 1) + delta, 0.55, 1.9);
-        return;
-      }
-      const f = this.#controls();
-      // Ctrl o Alt pulsado, la bola en movimiento o la rueda puesta en «solo zoom» (Ajustes): zoom de cámara
-      if (!f.wheelPower || e.ctrlKey || e.altKey || isMoving(this.ball) || this.sunk || this.intro < 1) {
-        const delta = Math.sign(e.deltaY) * 0.08;
-        this.zoomLevel = THREE.MathUtils.clamp((this.zoomLevel ?? 1) + delta, 0.65, 1.55);
-        return;
-      }
-      // Con la bola parada, la rueda del ratón ajusta directamente la fuerza de tiro:
-      // Hacia arriba: más fuerte (+5%). Hacia abajo: más flojo (-5%).
-      const delta = -Math.sign(e.deltaY) * 0.05;
-      this.power = THREE.MathUtils.clamp(Math.round((this.power + delta) * 100) / 100, 0, 1);
-      if (this.charging && this.chargeAnchor) {
-        this.chargeAnchor.userAdjusted = true;
-        const h = el.clientHeight || 1;
-        const isLocked = typeof document !== 'undefined' && document.pointerLockElement === el;
-        const dy = isLocked ? (this.chargeAnchor.dragY || 0) : ((this.lastMouseY ?? this.chargeAnchor.y) - this.chargeAnchor.y);
-        this.chargeAnchor.startPower = THREE.MathUtils.clamp(this.power - (dy * f.power) / (h * 0.32), 0, 1);
-      }
-      setCharge(this.power);
-      this.onAim?.(this.power);
-      if (this.power >= 1 && !this.fullPower) {
-        sfx.full();
-        this.fullPower = true;
-      } else if (this.power < 1) {
-        this.fullPower = false;
-      }
-      if (this.power <= 0.02) {
-        this.aimDots.hide();
-      }
+      this.#zoomTarget = wheelZoom(this.#zoomGoal(), e, this.overview);
     };
 
     this.#onKeyDown = (e) => {
@@ -1863,8 +1864,7 @@ export class GolfGame {
     this.#onPageHide = () => this.#resetInput();
     // Captura perdida del dedo que lleva el drag sin haber llegado pointerup (el pointerup normal llega antes)
     this.#onLostCapture = (e) => {
-      this.#touches.delete(e.pointerId);
-      if (this.drag?.id === e.pointerId) this.#resetInput();
+      if (touchGone(this, this.#touches, e.pointerId)) this.#resetInput();
     };
     // Tipo del último puntero en toda la página: main.js pide pointer lock en clics sin pasar el evento
     this.#onAnyPointerDown = (e) => { this.#lastPointerType = e.pointerType || ''; };
@@ -1880,12 +1880,33 @@ export class GolfGame {
     window.addEventListener('blur', this.#onBlur);
     window.addEventListener('pagehide', this.#onPageHide);
     el.addEventListener('lostpointercapture', this.#onLostCapture);
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.#onVisibility);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.#onVisibility);
+    }
+    // iOS Safari: sin zoom de página con dos dedos (en el canvas; detach los quita y attach los vuelve a poner)
+    this.#unblockGestures = blockPageGestures(el);
   }
 
-  /** Toque nuevo en el canvas: descarta un drag colgado y captura el dedo. false = segundo dedo, se ignora. */
+  /** Toque nuevo en el canvas: descarta un gesto colgado y captura el dedo. 'start' = drag de un dedo, 'pinch' = pellizco. */
   #beginTouch(e) {
-    return beginTouch(this, this.#touches, this.renderer.domElement, e.pointerId, () => this.#resetInput());
+    return beginTouch(this, this.#touches, this.renderer.domElement, e.pointerId, { x: e.clientX, y: e.clientY }, {
+      reset: () => this.#resetInput(),
+      cancelAim: () => this.#cancelAim(),
+      zoom: this.#zoomGoal(),
+    });
+  }
+
+  /** Zoom del que parten la rueda y el pellizco: el objetivo si se está moviendo, si no el actual. */
+  #zoomGoal() {
+    return this.#zoomTarget ?? this.zoomLevel ?? 1;
+  }
+
+  /** Un fotograma del suavizado del zoom (rueda y pellizco). */
+  #stepZoom(dt, snap) {
+    if (this.#zoomTarget == null) return;
+    const goal = clampZoom(this.#zoomTarget, this.overview);
+    this.zoomLevel = snap ? goal : approachZoom(this.zoomLevel ?? 1, goal, dt);
+    if (this.zoomLevel === goal) this.#zoomTarget = null;
   }
 
   #unbindInput() {
@@ -1911,6 +1932,8 @@ export class GolfGame {
     if (this.#onPageHide) window.removeEventListener('pagehide', this.#onPageHide);
     if (this.#onAnyPointerDown) window.removeEventListener('pointerdown', this.#onAnyPointerDown, true);
     if (this.#onVisibility && typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.#onVisibility);
+    this.#unblockGestures?.();
+    this.#unblockGestures = null;
     this.#touches.clear();
   }
 

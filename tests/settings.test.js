@@ -29,7 +29,7 @@ test('lo raro se sanea: fuera de rango se recorta y lo desconocido vuelve al def
   assert.equal(s.controls.invertAim, true);
   assert.equal(s.controls.cameraSensitivity, 2.5);
   assert.equal(s.controls.aimSensitivity, 1);
-  assert.equal(s.controls.wheel, 'power');
+  assert.ok(!('wheel' in s.controls), 'la rueda ya no es un ajuste (tarea 7)');
   assert.equal(s.controls.vibration, true);
   assert.equal(s.updatedAt, 0);
   assert.deepEqual(sanitizeSettings('basura'), sanitizeSettings(null));
@@ -128,9 +128,22 @@ test('reset deja una sección como venía', () => {
 });
 
 test('inputFactors: invertir cambia el signo y la sensibilidad multiplica', () => {
-  assert.deepEqual(inputFactors(DEFAULT_SETTINGS.controls), { camX: 1, camY: 1, aim: 1, power: 1, wheelPower: true, vibration: true });
+  assert.deepEqual(inputFactors(DEFAULT_SETTINGS.controls), { camX: 1, camY: 1, aim: 1, power: 1, vibration: true });
   const f = inputFactors({ invertCameraX: true, invertCameraY: true, invertAim: true, invertPower: true, cameraSensitivity: 1.5, aimSensitivity: 0.5, wheel: 'zoom', vibration: false });
-  assert.deepEqual(f, { camX: -1.5, camY: -1, aim: -0.5, power: -1, wheelPower: false, vibration: false });
+  assert.deepEqual(f, { camX: -1.5, camY: -1, aim: -0.5, power: -1, vibration: false });
+});
+
+test('migración suave: un wheel viejo guardado en la cuenta se ignora sin errores', () => {
+  for (const wheel of ['power', 'zoom', 'turbo', 7, null]) {
+    const s = sanitizeSettings({ controls: { wheel, invertAim: true }, updatedAt: 5 });
+    assert.ok(!('wheel' in s.controls), String(wheel));
+    assert.equal(s.controls.invertAim, true, 'el resto de ajustes se conserva');
+    assert.equal(s.updatedAt, 5);
+  }
+  const store = new SettingsStore(mem(), { now: clock() });
+  store.patch({ controls: { wheel: 'power', aimSensitivity: 2 } });
+  assert.ok(!('wheel' in store.get().controls));
+  assert.equal(store.get().controls.aimSensitivity, 2);
 });
 
 test('la calidad se guarda aparte por tipo de dispositivo y null vuelve a la automática', async () => {
