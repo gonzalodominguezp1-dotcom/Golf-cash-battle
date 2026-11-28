@@ -58,7 +58,6 @@ export function sanitizeSettings(raw) {
       invertPower: bool(c.invertPower, D.controls.invertPower),
       cameraSensitivity: clampSens(c.cameraSensitivity, D.controls.cameraSensitivity),
       aimSensitivity: clampSens(c.aimSensitivity, D.controls.aimSensitivity),
-      // sin «wheel»: la rueda siempre hace zoom (tarea 7); un valor viejo guardado se descarta aquí
       vibration: bool(c.vibration, D.controls.vibration),
     },
     updatedAt: Number.isFinite(r.updatedAt) && r.updatedAt > 0 ? r.updatedAt : 0,

@@ -339,6 +339,8 @@ test('GolfGame: el tiro táctil pasa por la zona muerta, la potencia mínima y e
   assert.doesNotMatch(move, /this\.power = raw\b/);
   const up = handler('#onPointerUp');
   assert.match(up, /touchReleaseShoots\(\{ phase: d\.phase, power \}\)/);
+  // soltar el dedo limpia con #cancelAim (también .aim-cancel), sin repetir su cuerpo
+  assert.match(up, /const power = this\.power;\s*this\.#cancelAim\(\);/);
 });
 
 test('GolfGame: la rueda solo hace zoom (nada de fuerza)', () => {

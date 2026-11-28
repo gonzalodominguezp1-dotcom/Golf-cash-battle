@@ -1537,7 +1537,7 @@ export class GolfGame {
     this.onStroke?.(this.strokes);
   }
 
-  /** Controles elegidos en Ajustes (invertir, sensibilidad, rueda, vibración). Se leen en cada gesto. */
+  /** Controles elegidos en Ajustes (invertir, sensibilidad, vibración). Se leen en cada gesto. */
   #controls() {
     // se llama en cada movimiento del ratón: solo se recalcula cuando cambian los ajustes
     const c = settings.peek().controls;
@@ -1839,12 +1839,7 @@ export class GolfGame {
         const d = touchUp(this, this.#touches, e.pointerId, false);
         if (!d) return;
         const power = this.power;
-        this.power = 0;
-        this.fullPower = false;
-        setCharge(0);
-        this.onAim?.(0);
-        this.aimDots.hide();
-        this.container?.classList.remove('aim-cancel');
+        this.#cancelAim();
         // toque corto (zona muerta), vuelta a la bola o fuerza por debajo del mínimo táctil: no tira
         if (touchReleaseShoots({ phase: d.phase, power })) this.#executeShot(power, this.tick - d.start, d.turns);
       }

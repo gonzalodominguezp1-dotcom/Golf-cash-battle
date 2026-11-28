@@ -37,14 +37,6 @@ const slider = (key, label, hint, value, { min, max, step, fmt }) => `
     </div>
   </div>`;
 
-const segmented = (key, label, hint, options, value) => `
-  <div class="sp-row sp-row-seg">
-    <div class="sp-label"><strong id="sp-l-${key}">${label}</strong><small>${hint}</small></div>
-    <div class="sp-seg" role="radiogroup" aria-labelledby="sp-l-${key}">
-      ${options.map((o) => `<button role="radio" aria-checked="${o.id === value}" class="${o.id === value ? 'on' : ''}" data-seg="${key}" data-v="${o.id}">${o.name}</button>`).join('')}
-    </div>
-  </div>`;
-
 const times = (v) => `${Number(v).toFixed(2)}×`;
 const pct = (v) => `${Math.round(v)} %`;
 
@@ -52,7 +44,7 @@ function controlsHtml(c, desktop) {
   return `
     <h4 class="sp-group">Cámara</h4>
     ${toggle('invertCameraX', 'Invertir cámara (horizontal)', 'Al arrastrar a un lado, la cámara gira hacia el otro.', c.invertCameraX)}
-    ${toggle('invertCameraY', 'Invertir cámara (vertical)', desktop ? 'Arriba y abajo inclinan la vista del mapa al revés.' : 'Arriba y abajo inclinan la vista del mapa al revés. El zoom es pellizcando con dos dedos.', c.invertCameraY)}
+    ${toggle('invertCameraY', 'Invertir cámara (vertical)', 'Arriba y abajo inclinan la vista del mapa al revés.', c.invertCameraY)}
     ${slider('cameraSensitivity', 'Sensibilidad de la cámara', 'Cuánto gira la cámara por cada movimiento.', c.cameraSensitivity, { min: 0.4, max: 2.5, step: 0.05, fmt: times })}
     <h4 class="sp-group">Tiro</h4>
     ${toggle('invertAim', 'Invertir ángulo de tiro', 'Mover a la derecha apunta a la izquierda.', c.invertAim)}
@@ -203,12 +195,6 @@ export function mountSettingsPanel(root, { layout = 'screen', section = 'control
       input.addEventListener('input', () => put(key, paint()));
       if (!isSens) input.addEventListener('change', () => { unlockAudio(); sfx.hit?.(0.5); });
     });
-    body.querySelectorAll('[data-seg]').forEach((b) =>
-      b.addEventListener('click', () => {
-        put(b.dataset.seg, b.dataset.v);
-        render(`[data-seg="${b.dataset.seg}"][data-v="${b.dataset.v}"]`);
-      }),
-    );
     body.querySelectorAll('[data-quality]').forEach((b) =>
       b.addEventListener('click', () => {
         mine(() => setQuality(b.dataset.quality === 'auto' ? null : b.dataset.quality));
