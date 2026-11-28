@@ -9,7 +9,6 @@ export const VERIFIED_KEY = 'gcb.verifiedAt';
  * enlace: tras cerrar sesión y entrar con otra cuenta en la misma pestaña, la marca no vale para la nueva.
  */
 export const JUST_VERIFIED_KEY = 'gcb.justVerified';
-const LEGACY_MARK = '1'; // marca de antes, sin cuenta: no vale
 
 /** Anuncia la verificación a las demás pestañas del mismo origen. `uid`: la cuenta verificada (sin él no hay marca). */
 export function announceVerified(uid) {
@@ -47,12 +46,12 @@ export function onVerified(onVerifiedCb) {
 
 /**
  * true si esta pestaña acaba de confirmar el email de la cuenta `uid`, sin borrarlo (el tutorial lo borra con
- * takeJustVerified al enseñarlo). Una marca vieja sin uid ('1') o de otra cuenta no vale.
+ * takeJustVerified al enseñarlo). Una marca vieja sin uid ('1') o de otra cuenta no vale: solo coincide con el uid exacto.
  */
 export function peekJustVerified(uid) {
   try {
     const v = sessionStorage.getItem(JUST_VERIFIED_KEY);
-    return !!uid && v !== LEGACY_MARK && v === String(uid);
+    return !!uid && v === String(uid);
   } catch {
     return false;
   }

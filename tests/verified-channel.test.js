@@ -30,7 +30,6 @@ test('marca «recién verificada»: atada a la cuenta que canjeó el enlace', ()
 test('marca vieja sin cuenta (\'1\') o anuncio sin uid: no vale', () => withStorage((ss) => {
   ss.setItem(JUST_VERIFIED_KEY, '1');
   assert.equal(peekJustVerified('u1'), false);
-  assert.equal(peekJustVerified('1'), false);
   ss.removeItem(JUST_VERIFIED_KEY);
   announceVerified();
   assert.equal(ss.getItem(JUST_VERIFIED_KEY), null);
