@@ -38,12 +38,19 @@ export function touchDownAction({ drag, pinch, pointerId, dragHasCapture, pinchH
 
 /**
  * ¿Sigue vivo el dedo? Con captura, lo dice el canvas. Si la captura no funciona (sin hasPointerCapture o
- * setPointerCapture lanzó), vive mientras no llegue su pointerup ni su pointercancel: sigue en `touches`.
+ * setPointerCapture lanzó), vive mientras siga en `touches` (sin pointerup ni pointercancel) y no lleve
+ * más de STALE_TOUCH_MS sin pointerdown ni pointermove (`lastSeen`): si no, es un fantasma.
  */
-function alive(el, touches, id) {
-  if (touches.get(id)?.uncaptured || typeof el?.hasPointerCapture !== 'function') return touches.has(id);
+function alive(el, touches, id, now) {
+  const t = touches.get(id);
+  if (t?.uncaptured || typeof el?.hasPointerCapture !== 'function') {
+    return !!t && !(now - t.lastSeen > STALE_TOUCH_MS);
+  }
   return !!el.hasPointerCapture(id);
 }
+
+/** Dedo sin captura que lleva más de esto sin pointerdown ni pointermove: es un fantasma (se fue sin pointerup ni pointercancel). */
+export const STALE_TOUCH_MS = 500;
 
 const inPinch = (pinch, id) => !!pinch && (pinch.a === id || pinch.b === id);
 const gap = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
@@ -74,12 +81,13 @@ export function resetInput(host, touches, el, cancelAim) {
  * Toque nuevo en el canvas. Un gesto colgado se descarta con `reset` (reseteo completo) antes de
  * meter el dedo nuevo. Después se olvidan los dedos que no tienen captura (contactos que se fueron
  * sin pointerup); los vivos se quedan. Con otro dedo vivo empieza el pellizco: la carga del tiro se
- * cancela sin tirar (`cancelAim`) y el zoom parte de `zoom`.
+ * cancela sin tirar (`cancelAim`) y el zoom parte de `zoom`. Los dedos sin captura que llevan más de
+ * STALE_TOUCH_MS quietos (`now`, reloj inyectable) cuentan como idos.
  * @returns {'start'|'pinch'|'ignore'} 'start' = el que llama crea el drag de un dedo.
  */
-export function beginTouch(host, touches, el, pointerId, pos, { reset, cancelAim, zoom = 1 }) {
+export function beginTouch(host, touches, el, pointerId, pos, { reset, cancelAim, zoom = 1, now = performance.now() }) {
   const d = host.drag, p = host.pinch;
-  const has = (id) => alive(el, touches, id);
+  const has = (id) => alive(el, touches, id, now);
   const action = touchDownAction({
     drag: d, pinch: p, pointerId,
     dragHasCapture: !!d && has(d.id),
@@ -92,7 +100,7 @@ export function beginTouch(host, touches, el, pointerId, pos, { reset, cancelAim
   }
   let uncaptured = typeof el?.hasPointerCapture !== 'function';
   try { el.setPointerCapture?.(pointerId); } catch { uncaptured = true; }
-  touches.set(pointerId, { x: pos.x, y: pos.y, uncaptured });
+  touches.set(pointerId, { x: pos.x, y: pos.y, uncaptured, lastSeen: now });
   const other = [...touches.keys()].find((id) => id !== pointerId);
   if (other === undefined) return 'start';
   cancelAim();
@@ -102,12 +110,12 @@ export function beginTouch(host, touches, el, pointerId, pos, { reset, cancelAim
 }
 
 /**
- * pointermove de un dedo: guarda su posición y, si es del pellizco, devuelve el zoom nuevo.
+ * pointermove de un dedo: guarda su posición y su `lastSeen` (`now`) y, si es del pellizco, devuelve el zoom nuevo.
  * @returns {number|null} null = no es del pellizco.
  */
-export function pinchMove(host, touches, pointerId, pos, overview) {
+export function pinchMove(host, touches, pointerId, pos, overview, now = performance.now()) {
   if (!touches.has(pointerId)) return null;
-  Object.assign(touches.get(pointerId), { x: pos.x, y: pos.y });
+  Object.assign(touches.get(pointerId), { x: pos.x, y: pos.y, lastSeen: now });
   const p = host.pinch;
   if (!inPinch(p, pointerId)) return null;
   const a = touches.get(p.a), b = touches.get(p.b);

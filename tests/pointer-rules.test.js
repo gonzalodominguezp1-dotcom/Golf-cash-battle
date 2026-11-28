@@ -9,6 +9,7 @@ import {
   resetInput,
   shouldRequestPointerLock,
   pinchMove,
+  STALE_TOUCH_MS,
   touchDownAction,
   touchGone,
   touchUp,
@@ -105,13 +106,15 @@ function touchGame(el = fakeCanvas()) {
   const reset = () => resetInput(g, touches, el, cancelAim);
   return {
     g, el, touches, reset,
-    down(id, shoot = true, x = 0, y = 0) {
-      const r = beginTouch(g, touches, el, id, { x, y }, { reset, cancelAim, zoom: g.zoom });
+    down(id, shoot = true, x = 0, y = 0, now) {
+      const opts = { reset, cancelAim, zoom: g.zoom };
+      if (now !== undefined) opts.now = now;
+      const r = beginTouch(g, touches, el, id, { x, y }, opts);
       if (r === 'start') g.drag = { id, shoot: g.overview ? false : shoot };
       return r;
     },
-    move(id, power, x = 0, y = 0) {
-      const z = pinchMove(g, touches, id, { x, y }, g.overview);
+    move(id, power, x = 0, y = 0, now) {
+      const z = pinchMove(g, touches, id, { x, y }, g.overview, now);
       if (z != null) g.zoom = z;
       if (g.drag?.id === id && g.drag.shoot) g.power = power;
     },
@@ -409,6 +412,56 @@ test('sin hasPointerCapture: dos dedos son pellizco; un dedo cancelado no lo blo
   touchGone(t.g, t.touches, 2);
   assert.equal(t.down(4, false, 0, 0), 'start', 'el pellizco perdido no deja muerto el toque');
   assert.equal(t.down(5, false, 50, 0), 'pinch', 'y otro dedo con el 4 vivo vuelve a pellizcar');
+});
+
+// ---- Dedo fantasma sin captura (tarea 7, ronda 2): se fue sin pointerup ni pointercancel ----
+test('dedo fantasma sin captura: pasado STALE_TOUCH_MS, el dedo nuevo empieza un drag y tira', () => {
+  const t = touchGame(throwingCanvas());
+  assert.equal(t.down(1, true, 0, 0, 0), 'start');
+  t.move(1, 0.5, 0, 40, 100); // el aviso de Chrome se come su pointerup y su pointercancel
+  t.g.power = 0;
+  assert.equal(t.down(3, true, 0, 0, 100 + STALE_TOUCH_MS + 1), 'start', 'el fantasma no pellizca con el dedo nuevo');
+  assert.deepEqual([...t.touches.keys()], [3], 'el fantasma se olvida');
+  assert.equal(t.g.drag?.id, 3);
+  t.move(3, 0.6, 0, 60, 100 + STALE_TOUCH_MS + 50);
+  t.up(3);
+  assert.equal(t.g.shots, 1, 'el dedo nuevo tira');
+});
+
+test('dedo fantasma: con el pellizco acabado, el dedo C empieza un drag normal', () => {
+  const t = touchGame(throwingCanvas());
+  t.down(1, true, 0, 0, 0); // A: se queda fantasma
+  assert.equal(t.down(2, false, 100, 0, 10), 'pinch', 'B con A aún reciente');
+  t.up(2); // acaba el pellizco
+  assert.equal(t.down(4, true, 0, 0, 2000), 'start', 'C no pellizca con el fantasma');
+  assert.deepEqual([...t.touches.keys()], [4]);
+  t.move(4, 0.4, 0, 50, 2010);
+  t.up(4);
+  assert.equal(t.g.shots, 1);
+});
+
+test('pellizco real sin captura: dos dedos que se mueven siguen vivos y hacen zoom', () => {
+  const t = touchGame(throwingCanvas());
+  t.down(1, false, 0, 0, 0);
+  assert.equal(t.down(2, false, 100, 0, 300), 'pinch');
+  t.move(2, 0, 125, 0, 700);
+  assert.equal(t.g.zoom, 0.8);
+  t.move(1, 0, 25, 0, 1100);
+  assert.equal(t.g.zoom, 1);
+  assert.equal(t.down(3, false, 0, 0, 1200), 'ignore', 'los dos se han movido hace poco: tercer dedo ignorado');
+  assert.ok(t.g.pinch, 'el pellizco sigue');
+});
+
+test('dedo sin captura reciente sigue vivo: segundo dedo antes de STALE_TOUCH_MS es pellizco', () => {
+  const t = touchGame(throwingCanvas());
+  t.down(1, false, 0, 0, 0);
+  assert.equal(t.down(2, false, 100, 0, STALE_TOUCH_MS), 'pinch', 'justo en el límite sigue vivo');
+});
+
+test('dedo con captura real: no caduca por tiempo', () => {
+  const t = touchGame();
+  t.down(1, false, 0, 0, 0);
+  assert.equal(t.down(2, false, 100, 0, 10_000), 'pinch');
 });
 
 // ---- Gestos de iOS (gesturestart/gesturechange) sobre el canvas, no sobre document ----
