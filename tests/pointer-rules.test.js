@@ -97,8 +97,7 @@ function fakeCanvas() {
 }
 
 // Lo mismo que hace GolfGame con uno o dos dedos, con las mismas funciones.
-function touchGame() {
-  const el = fakeCanvas();
+function touchGame(el = fakeCanvas()) {
   const touches = new Map();
   const g = { drag: null, pinch: null, zoom: 1, orbiting: false, orbitYaw: 0, mouseTurns: 0, charging: false, power: 0, paused: false, overview: false, shots: 0, aimCancels: 0 };
   const cancelAim = () => { g.drag = null; g.charging = false; g.power = 0; g.aimCancels++; };
@@ -379,4 +378,34 @@ test('GolfGame: pointer lock pide el tipo del evento o el del último pointerdow
   const lock = method('requestPointerLock(pointerType)');
   assert.match(lock, /pointerType: pointerType \|\| this\.#lastPointerType \|\| ''/);
   assert.match(lock, /shouldRequestPointerLock\(/);
+});
+
+// ---- Captura que falla (tarea 7): sin captura, todo dedo sin pointerup ni pointercancel cuenta como vivo ----
+const throwingCanvas = () => ({
+  hasPointerCapture: () => false,
+  setPointerCapture: () => { throw new Error('InvalidStateError'); },
+  releasePointerCapture: () => {},
+});
+
+test('captura que lanza: dos dedos siguen siendo pellizco y soltar libera el dedo', () => {
+  const t = touchGame(throwingCanvas());
+  assert.equal(t.down(1, false, 0, 0), 'start');
+  assert.equal(t.down(2, false, 100, 0), 'pinch');
+  t.move(2, 0, 125, 0);
+  assert.equal(t.g.zoom, 0.8, 'el pellizco hace zoom');
+  t.up(1);
+  t.up(2);
+  assert.equal(t.touches.size, 0);
+  assert.equal(t.down(3, false, 0, 0), 'start', 'tras soltar, un dedo nuevo no es pellizco');
+});
+
+test('sin hasPointerCapture: dos dedos son pellizco; un dedo cancelado no lo bloquea', () => {
+  const t = touchGame({ setPointerCapture: () => {}, releasePointerCapture: () => {} });
+  assert.equal(t.down(1, false, 0, 0), 'start');
+  assert.equal(t.down(2, false, 100, 0), 'pinch');
+  assert.equal(t.down(3), 'ignore', 'tercer dedo con el pellizco vivo');
+  touchGone(t.g, t.touches, 1); // pointercancel de los dos (gesto del sistema)
+  touchGone(t.g, t.touches, 2);
+  assert.equal(t.down(4, false, 0, 0), 'start', 'el pellizco perdido no deja muerto el toque');
+  assert.equal(t.down(5, false, 50, 0), 'pinch', 'y otro dedo con el 4 vivo vuelve a pellizcar');
 });

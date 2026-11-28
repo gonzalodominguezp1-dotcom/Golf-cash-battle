@@ -36,6 +36,15 @@ export function touchDownAction({ drag, pinch, pointerId, dragHasCapture, pinchH
   return 'pinch';
 }
 
+/**
+ * ¿Sigue vivo el dedo? Con captura, lo dice el canvas. Si la captura no funciona (sin hasPointerCapture o
+ * setPointerCapture lanzó), vive mientras no llegue su pointerup ni su pointercancel: sigue en `touches`.
+ */
+function alive(el, touches, id) {
+  if (touches.get(id)?.uncaptured || typeof el?.hasPointerCapture !== 'function') return touches.has(id);
+  return !!el.hasPointerCapture(id);
+}
+
 const inPinch = (pinch, id) => !!pinch && (pinch.a === id || pinch.b === id);
 const gap = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
 
@@ -70,7 +79,7 @@ export function resetInput(host, touches, el, cancelAim) {
  */
 export function beginTouch(host, touches, el, pointerId, pos, { reset, cancelAim, zoom = 1 }) {
   const d = host.drag, p = host.pinch;
-  const has = (id) => !!el.hasPointerCapture?.(id);
+  const has = (id) => alive(el, touches, id);
   const action = touchDownAction({
     drag: d, pinch: p, pointerId,
     dragHasCapture: !!d && has(d.id),
@@ -81,8 +90,9 @@ export function beginTouch(host, touches, el, pointerId, pos, { reset, cancelAim
   for (const id of [...touches.keys()]) {
     if (id === pointerId || !has(id)) touches.delete(id);
   }
-  touches.set(pointerId, { x: pos.x, y: pos.y });
-  try { el.setPointerCapture?.(pointerId); } catch {}
+  let uncaptured = typeof el?.hasPointerCapture !== 'function';
+  try { el.setPointerCapture?.(pointerId); } catch { uncaptured = true; }
+  touches.set(pointerId, { x: pos.x, y: pos.y, uncaptured });
   const other = [...touches.keys()].find((id) => id !== pointerId);
   if (other === undefined) return 'start';
   cancelAim();
@@ -97,7 +107,7 @@ export function beginTouch(host, touches, el, pointerId, pos, { reset, cancelAim
  */
 export function pinchMove(host, touches, pointerId, pos, overview) {
   if (!touches.has(pointerId)) return null;
-  touches.set(pointerId, { x: pos.x, y: pos.y });
+  Object.assign(touches.get(pointerId), { x: pos.x, y: pos.y });
   const p = host.pinch;
   if (!inPinch(p, pointerId)) return null;
   const a = touches.get(p.a), b = touches.get(p.b);
