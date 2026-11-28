@@ -15,6 +15,12 @@ test('textos: cada paso tiene título y los de controles existen para los dos di
   }
 });
 
+test('textos: pellizco para el zoom en móvil y la rueda solo hace zoom en ordenador (tarea 7)', () => {
+  assert.match(t('tutorial.mobilePinch'), /Pellizca con dos dedos/);
+  assert.match(t('tutorial.desktopCamera'), /Rueda: acercar o alejar/);
+  assert.doesNotMatch(t('tutorial.desktopCamera'), /fuerza|Ajustes/);
+});
+
 test('textos: créditos sin valor real, cuenta atrás con segundos y progreso con variables', () => {
   assert.match(t('tutorial.tablesNote'), /sin valor real|no tienen valor real/);
   assert.match(t('tutorial.timerText', { s: 30 }), /30 s/);

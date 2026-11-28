@@ -20,3 +20,8 @@ register('common', {
 register('common', {
   rootError: 'No se pudo abrir el juego. Inténtalo de nuevo.',
 });
+
+// HUD de la partida (GolfGame): tiro táctil con el dedo vuelto a la bola.
+register('common', {
+  aimCancel: 'Suelta para cancelar',
+});

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { assessRisk, holeSignals } from '../src/antibot/risk.js';
 import { quantizeShot, shotVelocity, MAX_SHOT_SPEED, BALL_R } from '../src/game/physics.js';
 import { COURSES } from '../src/game/courses.js';
+import { dragPower, wheelZoom } from '../src/game/gestureRules.js';
+import { readFileSync } from 'node:fs';
 
 let seed = 98765;
 const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -108,33 +110,33 @@ test('ajuste manual de fuerza por arrastre de ratón permite tirar más flojo o 
   assert.ok(Math.hypot(velHard.vx, velHard.vz) > Math.hypot(velSoft.vx, velSoft.vz) * 4);
 });
 
-test('ajuste fino de potencia mediante rueda de ratón', () => {
-  let power = 0;
-  const step = 0.05;
+test('la rueda del ratón hace zoom suave y ya no ajusta la fuerza (tarea 7)', () => {
+  // antes: ±5 % de fuerza por muesca. Ahora: zoom proporcional a deltaY, con los límites de cada vista
+  let zoom = 1;
+  for (let i = 0; i < 4; i++) zoom = wheelZoom(zoom, { deltaY: -100, deltaMode: 0 }, false); // rueda arriba: acerca
+  assert.ok(zoom < 0.75 && zoom >= 0.65, `4 muescas arriba acercan: ${zoom}`);
+  for (let i = 0; i < 40; i++) zoom = wheelZoom(zoom, { deltaY: 100, deltaMode: 0 }, false);
+  assert.equal(zoom, 1.55, 'techo en juego');
+  for (let i = 0; i < 40; i++) zoom = wheelZoom(zoom, { deltaY: 100, deltaMode: 0 }, true);
+  assert.equal(zoom, 1.9, 'techo en la vista general');
+  // trackpad: muchos deltas pequeños suman lo mismo que una muesca, sin saltos
+  let pad = 1;
+  for (let i = 0; i < 10; i++) pad = wheelZoom(pad, { deltaY: 10, deltaMode: 0 }, false);
+  assert.ok(Math.abs(pad - wheelZoom(1, { deltaY: 100, deltaMode: 0 }, false)) < 1e-9);
 
-  const adjustPower = (delta) => {
-    power = Math.max(0, Math.min(1, Math.round((power + delta) * 100) / 100));
-    return power;
-  };
-
-  // Subir potencia con rueda arriba (+5% cada paso)
-  adjustPower(+step); // 0.05
-  adjustPower(+step); // 0.10
-  adjustPower(+step); // 0.15
-  adjustPower(+step); // 0.20
-  assert.equal(power, 0.20, 'Potencia tras 4 pasos arriba debe ser 0.20');
-
-  // Bajar potencia con rueda abajo (tirar más flojo)
-  adjustPower(-step); // 0.15
-  assert.equal(power, 0.15, 'Potencia tras 1 paso abajo debe reducir a 0.15');
-
-  // Ajuste a potencia máxima (techo 1.0)
-  for (let i = 0; i < 25; i++) adjustPower(+step);
-  assert.equal(power, 1.0, 'Potencia no debe exceder 1.0');
-
-  // Ajuste a potencia mínima (suelo 0.0)
-  for (let i = 0; i < 30; i++) adjustPower(-step);
-  assert.equal(power, 0.0, 'Potencia no debe bajar de 0.0');
+  const game = readFileSync(new URL('../src/game/GolfGame.js', import.meta.url), 'utf8');
+  const wheel = game.slice(game.indexOf('this.#onWheel = (e) => {'), game.indexOf('this.#onKeyDown = (e) => {'));
+  assert.ok(wheel.length > 0);
+  assert.doesNotMatch(wheel, /this\.power/, 'la rueda no toca la fuerza');
+  // la fuerza en ordenador sigue con el arrastre vertical del ratón mientras se mantiene el clic
+  const h = 800;
+  assert.ok(Math.abs(dragPower({ base: 0, dy: 128, factor: 1, h }) - 0.5) < 1e-9, 'medio recorrido, media fuerza');
+  assert.ok(dragPower({ base: 0.3, dy: -40, factor: 1, h }) < 0.3, 'subir el ratón afloja');
+  assert.equal(dragPower({ base: 0, dy: -20, factor: 1, h }), 0);
+  assert.match(game, /this\.power = dragPower\(\{ base: baseP, dy, factor: f\.power, h \}\);/, 'el ratón usa la regla');
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.ok(main.includes('<kbd>Rueda</kbd> Zoom</span>'));
+  assert.ok(!main.includes('Zoom / Fuerza'));
 });
 
 test('tecla Espacio conmuta visión completa del mapa 3D y prohíbe el tiro mientras está activa', () => {

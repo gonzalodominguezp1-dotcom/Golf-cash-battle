@@ -19,10 +19,9 @@ register('tutorial', {
   controlsTitleDesktop: 'Cómo tirar en ordenador',
   mobileShot: 'Arrastra desde la bola hacia atrás y suelta para tirar.',
   mobileCamera: 'Desliza fuera de la bola para mover la cámara.',
-  // lo cambia la tarea del zoom con dos dedos: solo este texto
-  mobilePinch: 'Pellizca con dos dedos para acercar o alejar.',
+  mobilePinch: 'Pellizca con dos dedos para acercar o alejar, también en la vista del mapa.',
   desktopShot: 'Apunta con el ratón. Mantén el clic izquierdo para cargar y suelta para tirar.',
-  desktopCamera: 'Clic derecho: girar la cámara. Rueda: fuerza o zoom (se elige en Ajustes).',
+  desktopCamera: 'Clic derecho: girar la cámara. Rueda: acercar o alejar.',
   desktopKeys: 'Espacio: vista del mapa. Esc: ajustes.',
   showMobile: 'Ver controles de móvil',
   showDesktop: 'Ver controles de ordenador',

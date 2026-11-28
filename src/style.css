@@ -1635,6 +1635,35 @@ html.has-mmb .notifs { top: calc(env(safe-area-inset-top, 0px) + 74px); }
 @keyframes powerFull {
   to { box-shadow: 0 0 28px rgba(16, 185, 129, 0.95); transform: translateY(-50%) scale(1.08); }
 }
+/* Tiro táctil con el dedo vuelto a la bola (GolfGame pone .aim-cancel): barra atenuada y «Suelta para cancelar» */
+.aim-cancel .power {
+  opacity: 1;
+  background: rgba(11, 15, 21, 0.35);
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: none;
+}
+.aim-cancel .power::after {
+  content: var(--aim-cancel-label, '');
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(11, 15, 21, 0.82);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  animation: aimCancelIn 0.18s ease-out;
+}
+@keyframes aimCancelIn {
+  from { opacity: 0; transform: translate(6px, -50%); }
+  to { opacity: 1; transform: translateY(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aim-cancel .power::after { animation: none; }
+}
 .power .fill {
   width: 100%;
   height: 0;
