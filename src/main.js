@@ -65,7 +65,6 @@ import { keyOf, withCap } from './game/warmupRules.js';
 import { NEXT_WAIT_MS, canReuseGame, nextToPrepare } from './game/holeWindowRules.js';
 import { mountNetStats } from './ui/netStats.js';
 import { startVersionCheck } from './ui/versionCheck.js';
-import { lobbyButton } from './screens/components.js';
 import './screens/texts/pause.js';
 import { openPauseMenu, openQuitConfirm } from './ui/pauseMenu.js';
 import { quitWarning } from './ui/pauseRules.js';
@@ -263,18 +262,6 @@ function paintApp(content, { keepGame = false } = {}) {
   bindHolo(app);
 }
 
-// Lobby flotante de las pantallas de partida: sale igual que «atrás» (pide confirmación si la partida en vivo no ha acabado)
-function leaveToLobby() {
-  if (backGuard()) return;
-  goHome();
-}
-
-/** Resultados en vivo: su volver es el botón Lobby flotante (lobbyButton) enlazado a leaveToLobby. (La sala de espera es la pantalla 'matchmaking'.) */
-function paintLive(view) {
-  paintApp(view);
-  view.querySelector('[data-lobby]')?.addEventListener('click', leaveToLobby);
-}
-
 // Atajos globales de navegación por teclado en menús y modales
 window.addEventListener('keydown', (e) => {
   const overlay = document.querySelector('.overlay');
@@ -388,16 +375,6 @@ function showBlocked(code) {
   overlay.querySelector('.back').addEventListener('click', () => overlay.remove());
   app.append(overlay);
 }
-
-// ---------- ranking de victorias ----------
-
-/** Aviso de marco nuevo si la partida hizo cruzar un nivel de prestigio. */
-const prestigeNote = (gained) => {
-  const now = framesUnlocked(gained.level.level);
-  if (now.length <= framesUnlocked(gained.levelBefore).length) return '';
-  const f = now.at(-1);
-  return `<p class="reward-note prestige-note" style="${frameStyle(f)}"><i></i>¡Marco de prestigio ${esc(f.name)} desbloqueado!</p>`;
-};
 
 // ---------- matchmaking ----------
 
@@ -908,20 +885,6 @@ const finalHooks = (won, position) => ({
   coins: () => sfx.coins(),
 });
 
-function standingsTable(players, highlightPayout) {
-  return `<ol class="standings">${players
-    .map(
-      (p, i) => `<li class="${p.id === 'me' ? 'me' : ''} ${(p.position ?? i + 1) === 1 ? 'first' : ''}" style="--c:${p.color}">
-        <span class="pos">${(p.position ?? i + 1) === 1 ? icon('trophy') : p.position ?? i + 1}</span>
-        <span class="name"><i></i>${p.name}</span>
-        <span class="scores">${p.scores ? p.scores.join(' · ') : p.finished ? 'Terminado' : `Jugando · ${p.holesPlayed} hoyo${p.holesPlayed === 1 ? '' : 's'}`}${p.tiebreak !== undefined ? ` · ${p.tiebreak.toFixed(2)}m` : ''}</span>
-        <b>${p.total ?? '—'}</b>
-        ${highlightPayout && p.payout ? `<span class="payout">+${fmt(p.payout)}</span>` : ''}
-      </li>`,
-    )
-    .join('')}</ol>`;
-}
-
 /** Resultado de un hoyo de práctica o de mesa local (estado «hole»). «Siguiente hoyo» espera al hoyo preparado (F3). */
 function practiceHoleModel(match, index, course, strokes, standings, dq) {
   return {
@@ -1063,57 +1026,6 @@ async function claimRewards() {
   }
 }
 
-function showEndOverlay({ won, position, total, prize, ranking, legal, holes, gained, onRematch }) {
-  app.querySelector('.overlay')?.remove();
-  const levelUp = gained.level.level > gained.levelBefore;
-  const pending = progress.claimable.length;
-  const overlay = h(`
-    <div class="overlay end-overlay">
-      <div class="card end-card ${won ? 'good' : ''}">
-        <div class="trophy">${won ? 'Victoria' : `Puesto #${position}`}</div>
-        <h2 class="score-title">${won ? '¡Has ganado!' : `Posición ${position} de ${total}`}</h2>
-        <p class="sub">${prize}</p>
-        <div class="xp-card">
-          <div class="xp-head"><b>+${gained.xp} XP</b><span>${levelUp ? `¡Nivel ${gained.level.level}!` : `Nivel ${gained.level.level}`}</span></div>
-          <span class="bar"><i style="--to:${(gained.level.into / gained.level.need) * 100}%"></i></span>
-        </div>
-        ${prestigeNote(gained)}
-        ${pending ? `<p class="reward-note"><i></i>${pending === 1 ? 'Tienes 1 recompensa por reclamar' : `Tienes ${pending} recompensas por reclamar`}</p>` : ''}
-        ${statsGrid(holes)}
-        ${standingsTable(ranking, true)}
-        ${legal ? `<p class="legal">${legal}</p>` : ''}
-        <div class="row">
-          <button class="primary again">${icon('restart')}Revancha</button>
-          <button class="ghost next">${pending ? `${icon('coins')}Reclamar y salir` : `${icon('back')}Salir`}</button>
-        </div>
-      </div>
-    </div>`);
-  overlay.querySelector('.again').addEventListener('click', (e) => {
-    e.target.disabled = true;
-    overlay.remove();
-    onRematch();
-  });
-  overlay.querySelector('.next').addEventListener('click', () => goHome());
-  app.append(overlay);
-  enterFinale();
-  sfx.endJingle(won, position);
-}
-
-function statsGrid(holes) {
-  if (!holes.length) return '';
-  const strokes = holes.reduce((a, x) => a + x.strokes, 0);
-  const diff = strokes - holes.reduce((a, x) => a + x.par, 0);
-  const birdies = holes.filter((x) => x.strokes < x.par).length;
-  const best = holes.reduce((a, x) => (x.strokes - x.par < a.strokes - a.par ? x : a));
-  const cell = (k, v) => `<div><b>${v}</b><span>${k}</span></div>`;
-  return `<div class="stats-grid">
-    ${cell('Golpes', strokes)}
-    ${cell('Vs par', diff > 0 ? `+${diff}` : diff === 0 ? 'E' : diff)}
-    ${cell('Birdies', birdies)}
-    ${cell('Mejor hoyo', scoreLabel(best.strokes, best.par).replace('¡', '').replace('!', ''))}
-  </div>`;
-}
-
 // ---------- partidas en vivo contra jugadores reales ----------
 //
 // Al entrar en una mesa de pago se espera unos segundos en la sala a que entre
@@ -1147,6 +1059,8 @@ function stopLive({ force = false } = {}) {
   live.warm = null;
   clearTimeout(live.beat);
   clearInterval(live.timer);
+  clearInterval(live.waitTick);
+  live.waitTick = null;
   live.room?.close();
   live.search?.abort(); // sin efecto si ya se canceló o empezó
   // salir a mitad de partida cuenta como abandono (lo que falte, con el máximo)
@@ -1457,7 +1371,7 @@ async function finishLiveHole(live, index, course, result) {
 function liveAfterRound(live) {
   tutorialView?.closeTutorial(); // la espera y los resultados no quedan debajo del tutorial con #app inert
   app.querySelector('.overlay')?.remove();
-  live.roundWait = null;
+  live.waitClock = null;
   live.decided = false;
   live.fast = true;
   live.onStatus = () => decideAfterRound(live);
@@ -1471,10 +1385,8 @@ async function decideAfterRound(live) {
     live.decided = true;
     return showLiveResults(live);
   }
-  if (!roundReady(match.players, match.holes)) return showRoundWait(live);
+  if (!roundReady(match.players, match.holes)) return showWaiting(live, roundPending);
   live.decided = true;
-  live.roundWait?.remove();
-  live.roundWait = null;
   const tied = humanLeaders(match.players, match.holes);
   // si empatas y aún no has jugado el desempate, lo juegas (el servidor solo lo admite con la partida abierta)
   if (tied.length >= 2 && tied.some((p) => p.id === 'me') && match.me.tiebreak === undefined) {
@@ -1488,37 +1400,101 @@ async function decideAfterRound(live) {
   showLiveResults(live);
 }
 
-/** Mientras esperamos al resto: quién falta por cerrar su ronda. */
-function showRoundWait(live) {
+// ---------- espera y resultado en vivo (ResultScreen) ----------
+
+/** Quién falta por cerrar su ronda (los desconectados no cuentan: el servidor les da el máximo). */
+const roundPending = (match) => match.players.filter((p) => p.id !== 'me' && p.online && !roundComplete(p, match.holes));
+/** Quién sigue jugando mientras la partida está abierta. */
+const stillPlaying = (match) => match.players.filter((p) => p.id !== 'me' && !p.finished && p.online);
+
+/** Tu tarjeta en vivo: lo jugado hasta ahora y null en lo que falta. */
+const liveCard = (match) => Array.from({ length: match.holes }, (_, i) => (match.me.scores?.[i] != null ? { strokes: match.me.scores[i], par: COURSES[match.courses[i]].par } : null));
+
+/** Estado «waiting»: ya has terminado y faltan jugadores reales. */
+function waitingModel(live, pendingOf) {
   const { match } = live;
+  const g = live.game && !live.game.disposed ? live.game : null;
+  // foto del reloj al entrar: el juego de detrás se para y su tick ya no avanza, así que se descuenta con la hora real
+  live.waitClock ??= { secs: g?.deadlineTick != null ? Math.max(0, Math.ceil((g.deadlineTick - g.tick) / 120)) : null, at: Date.now() };
+  // posición provisional solo entre quienes ya cerraron su ronda: los demás tienen el total a medias
+  const done = match.players.filter((p) => roundComplete(p, match.holes));
+  const provisional = done.length > 1 && roundComplete(match.me, match.holes)
+    ? { position: 1 + done.filter((p) => p.id !== 'me' && p.total < match.me.total).length, of: done.length }
+    : null;
+  return {
+    state: 'waiting',
+    mode: 'live',
+    tier: match.tier,
+    card: liveCard(match),
+    pending: pendingOf(match).map((p) => toRow(p)),
+    clock: live.waitClock.secs != null ? live.waitClock : null,
+    provisional,
+    note: true,
+    actions: { onExit: () => goHome() },
+  };
+}
+
+/** Pinta la espera y la mantiene viva: cambios del servidor (onStatus) y reloj cada segundo, siempre en el sitio. */
+function showWaiting(live, pendingOf) {
   live.fast = true;
-  const left = match.players.filter((p) => p.id !== 'me' && p.online && !roundComplete(p, match.holes)).map((p) => p.name);
-  if (!live.roundWait) {
-    live.roundWait = h(`
-      <div class="overlay">
-        <div class="card">
-          <h2>Esperando a los demás</h2>
-          <p class="sub"></p>
-          <p class="legal">Si hay empate, jugáis el desempate.</p>
-        </div>
-      </div>`);
-    app.append(live.roundWait);
-  }
-  live.roundWait.querySelector('.sub').textContent = left.length ? `Están terminando: ${left.join(', ')}` : 'Cerrando la partida…';
+  live.waitPending = pendingOf;
+  showResultScreen(waitingModel(live, pendingOf));
+  live.waitTick ??= setInterval(() => {
+    if (live.stopped || !resultView?.isOpen || !live.waitPending) return;
+    showResultScreen(waitingModel(live, live.waitPending));
+  }, 1000);
+}
+
+/** Estado «final» de una partida en vivo (también al volver a entrar en una ya acabada, con o sin XP nueva). */
+function liveFinalModel(live, gained) {
+  const { match } = live;
+  const { me, tier } = match;
+  const cancelled = match.status === 'cancelled';
+  const { all, rows } = liveRanking(live);
+  const mine = all.find((r) => r.id === 'me');
+  const won = cancelled ? mine?.position === 1 : me.position === 1 || me.payout > 0;
+  const position = cancelled ? mine?.position ?? 1 : me.position;
+  const byTiebreak = match.players.filter((p) => p.tiebreak != null).sort((a, b) => a.tiebreak - b.tiebreak);
+  return {
+    state: 'final',
+    mode: 'live',
+    status: cancelled ? 'cancelled' : 'settled',
+    tier,
+    card: liveCard(match),
+    me: { position, of: cancelled ? all.length : match.players.length, payout: cancelled ? 0 : me.payout ?? 0, total: cancelled ? mine?.total ?? me.total : me.total },
+    ranking: rows.map((r) => toRow(r)),
+    winnerTotal: Math.min(...rows.filter((r) => !r.isBot).map((r) => r.total)),
+    tiebreak: !cancelled && me.tiebreak != null && byTiebreak.length > 1
+      ? { mine: me.tiebreak, best: byTiebreak[0].tiebreak, position: byTiebreak.findIndex((p) => p.id === 'me') + 1 }
+      : null,
+    lastHole: null,
+    money: cancelled ? null : { pot: match.pot, commission: match.commission, prize: match.prize },
+    ...finalExtras(gained),
+    hooks: finalHooks(won, position),
+    actions: {
+      onAgain: () => { closeResultScreen(); startMatch(tier, match.id); },
+      onTables: () => go('tables'),
+      onExit: () => goHome(),
+      onClaim: claimAndCount,
+    },
+  };
 }
 
 function liveTiebreak(live, tied) {
   const { match } = live;
-  const label = (p) => (p.id === 'me' ? 'Tú' : p.name);
-  const overlay = h(`
-    <div class="overlay">
-      <div class="card tiebreak-card">
-        <div class="vs">${tied.map((p) => `<span class="avatar" style="--c:${p.color}">${esc(label(p)[0])}</span>`).join('<em>VS</em>')}</div>
-        <h2 class="score-title">¡Empate a ${tied[0].total}!</h2>
-        <p class="sub">${tied.map((p) => esc(label(p))).join(', ')} vais al desempate. Hoyo sin agujero: un solo tiro y gana quien deje la bola más cerca de la diana.</p>
-        <button class="primary next">Jugar desempate${icon('next')}</button>
-      </div>
-    </div>`);
+  closeResultScreen(); // la espera deja paso al aviso (y devuelve el dibujo al juego)
+  clearInterval(live.waitTick);
+  live.waitTick = null;
+  live.waitPending = null;
+  live.waitClock = null;
+  const overlay = tiebreakNotice({
+    tier: match.tier,
+    tied: tied.map((p) => toRow(p)),
+    total: tied[0].total,
+    meTied: true,
+    autoSecs: 5,
+    onPlay: () => play(),
+  });
   const play = () => {
     clearTimeout(auto);
     if (live.stopped || !overlay.isConnected) return;
@@ -1555,7 +1531,6 @@ function liveTiebreak(live, tied) {
     });
   };
   const auto = setTimeout(play, 5000);
-  overlay.querySelector('.next').addEventListener('click', play);
   app.append(overlay);
 }
 
@@ -1612,66 +1587,20 @@ async function showLiveResults(live) {
     else await backend.tournaments.status(match);
   } catch { }
   if (live.stopped) return;
-  const { me, tier } = match;
-  const open = match.status === 'open';
-  const cancelled = match.status === 'cancelled';
-  const { all, rows } = liveRanking(live);
-  if (!open) {
-    const gained = recordOnce(match, all);
-    if (gained) {
-      const mine = all.find((r) => r.id === 'me');
-      const won = cancelled ? mine?.position === 1 : me.position === 1 || me.payout > 0;
-      // antes del overlay: stopLive quita cualquier .overlay abierto y se llevaría el resultado recién pintado
-      stopLive();
-      showEndOverlay({
-        onRematch: () => startMatch(tier, match.id),
-        won,
-        position: cancelled ? mine?.position ?? 1 : me.position,
-        total: cancelled ? all.length : match.players.length,
-        prize: cancelled ? 'Solo jugaron bots: te hemos devuelto la entrada' : won ? `Premio ${coin(me.payout)}` : `Bote ${coin(match.pot)} para el ganador`,
-        ranking: rows,
-        legal: cancelled ? 'Los bots no cuentan para el premio.' : `Bote ${fmt(match.pot)} · comisión ${fmt(match.commission)} · premio ${fmt(match.prize)} · los bots no cuentan`,
-        holes: me.scores.map((strokes, i) => ({ strokes, par: COURSES[match.courses[i]].par })),
-        gained,
-      });
-      if (won && !cancelled) sfx.coins();
-      return;
-    }
+  if (match.status !== 'open') {
+    // registra la partida una sola vez (null si ya estaba: se pinta igual, sin XP ni suma doble)
+    const gained = recordOnce(match, liveRanking(live).all);
+    // antes de pintar: stopLive quita cualquier .overlay abierto y suelta el latido. La capa .rs no es un .overlay
+    stopLive();
+    return showResultScreen(liveFinalModel(live, gained));
   }
-  const won = !open && !cancelled && (me.position === 1 || me.payout > 0);
-  const waiting = match.players.filter((p) => !p.finished && p.online);
-  let title, sub;
-  if (open) {
-    title = 'Esperando a los demás';
-    sub = waiting.length ? `Están terminando: ${waiting.map((p) => esc(p.name)).join(', ')}` : 'Cerrando la partida…';
-  } else if (cancelled) {
-    title = 'Solo jugaron bots';
-    sub = 'Te hemos devuelto la entrada';
-  } else {
-    title = won ? '¡Has ganado!' : `Posición ${me.position} de ${match.players.length}`;
-    sub = won ? `Premio ${coin(me.payout)}` : `Bote ${coin(match.pot)} para el ganador`;
-  }
-  const view = h(`
-    <main class="screen results ${won ? 'won' : ''}">
-      ${won ? '<div class="rays"></div>' : ''}
-      <div class="trophy">${open ? icon('hourglass') : won ? icon('trophy') : ''}${open ? 'En espera' : won ? 'Victoria' : cancelled ? 'Devuelto' : `Puesto #${me.position}`}</div>
-      <h1 class="score-title">${title}</h1>
-      <p class="sub">${sub}</p>
-      ${standingsTable(rows, !open)}
-      ${match.status === 'settled' ? `<p class="legal">Bote ${fmt(match.pot)} · comisión ${fmt(match.commission)} · premio ${fmt(match.prize)} · los bots no cuentan</p>` : ''}
-      ${open ? '<p class="legal">Si alguien se ha desconectado, en menos de un minuto se le da por terminado. Si sales, el premio te llega igual al saldo.</p>' : ''}
-      ${open ? '' : `<div class="row"><button class="primary again">${icon('restart')}Revancha</button></div>`}
-      ${lobbyButton()}
-    </main>`);
-  view.querySelector('.again')?.addEventListener('click', () => startMatch(tier, match.id));
-  const key = `${match.status}:${waiting.length}`;
-  paintLive(view);
-  if (!open) return stopLive();
-  live.fast = true;
+  // partida abierta: se espera a los demás. Cuando cambia el estado o quién falta, se actualiza en el sitio
+  const key = () => `${match.status}:${stillPlaying(match).length}`;
+  const first = key();
+  showWaiting(live, stillPlaying);
   live.onStatus = () => {
-    if (!view.isConnected) return;
-    const now = `${match.status}:${match.players.filter((p) => !p.finished && p.online).length}`;
-    if (now !== key) showLiveResults(live);
+    if (!resultView?.isOpen) return;
+    if (key() !== first) showLiveResults(live);
   };
 }
 

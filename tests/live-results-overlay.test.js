@@ -14,17 +14,30 @@ function body(name) {
   return rest.slice(0, end);
 }
 
-test('stopLive quita el .overlay abierto: es el que borraría el resultado si se llamara después', () => {
+test('stopLive quita el .overlay abierto: es el que borraría el aviso de empate si se llamara después', () => {
   assert.match(body('stopLive'), /querySelector\('\.overlay'\)\?\.remove\(\)/);
 });
 
-test('resultado en vivo: stopLive va ANTES de pintar el overlay final (si no, desaparece y el hoyo queda girando)', () => {
+test('resultado en vivo: stopLive va ANTES de pintar el resultado final (si no, desaparece y el hoyo queda girando)', () => {
   const live = body('showLiveResults');
   const stop = live.indexOf('stopLive()');
-  const overlay = live.indexOf('showEndOverlay(');
-  assert.ok(overlay >= 0 && stop >= 0, 'showLiveResults debe llamar a ambos');
-  assert.ok(stop < overlay, 'stopLive() debe llamarse antes que showEndOverlay()');
-  // y no hay otra llamada a stopLive() tras pintar el overlay en la rama del resultado
-  const afterOverlay = live.slice(overlay, live.indexOf('return;', overlay));
-  assert.ok(!afterOverlay.includes('stopLive()'), 'stopLive() tras showEndOverlay() borraría el resultado');
+  const paint = live.indexOf('showResultScreen(');
+  assert.ok(paint >= 0 && stop >= 0, 'showLiveResults debe llamar a ambos');
+  assert.ok(stop < paint, 'stopLive() debe llamarse antes que showResultScreen()');
+  // dentro de la rama cerrada (status distinto de open): stopLive() y luego el resultado, sin otro stopLive() después
+  const closed = live.slice(live.indexOf("match.status !== 'open'"), live.indexOf('// partida abierta'));
+  assert.ok(closed.indexOf('stopLive()') >= 0 && closed.indexOf('stopLive()') < closed.indexOf('showResultScreen('), 'en la rama cerrada, stopLive() primero');
+  assert.ok(!closed.slice(closed.indexOf('showResultScreen(')).includes('stopLive()'), 'stopLive() tras el resultado lo borraría');
+});
+
+test('la espera en vivo no llama a stopLive: la partida sigue abierta y el resultado se actualiza en el sitio', () => {
+  const live = body('showLiveResults');
+  const open = live.slice(live.indexOf('// partida abierta'));
+  assert.doesNotMatch(open, /stopLive\(\)/);
+  assert.match(open, /showWaiting\(/);
+});
+
+test('la ResultScreen no es un .overlay: stopLive y los .overlay remove no la borran', () => {
+  const js = readFileSync(new URL('../src/ui/resultScreen.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(js.slice(0, js.indexOf('export function tiebreakNotice')), /class="[^"]*\boverlay\b/);
 });
