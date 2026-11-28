@@ -11,6 +11,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [Validación de golpes y antibots](backend/validacion-y-antibots.md): cómo el servidor comprueba cada tiro y cómo marca cuentas sospechosas.
 - [Flujo de trabajo y despliegue](operacion/flujo-y-despliegue.md): ramas, PR, CI, Vercel, scripts y secretos.
 - [Pendiente antes de dinero real](operacion/dinero-real-pendiente.md): lo que falta para cobrar a jugadores de verdad.
+- [Bienvenida y tutorial](ftd/tutorial-bienvenida.md): popup tras verificar el email, tutorial por pasos y «Ver tutorial» en Ajustes (en curso).
 
 ## Gobierno y normas
 

@@ -279,3 +279,10 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Dispose:** `env.dispose()` libera la geometría y el material del terreno neón (una vez); la rejilla es compartida y se queda.
 - **Tests:** `tests/neon-terrain.test.js` (7). El de la línea de vista falló antes del cambio (15,45 m tapados) y pasa ahora en los 4 hoyos x 3 calidades (peor caso −0,02 m: el llano justo delante del pie, rasante).
 - **Abierto:** sin ver en pantalla ni en GPU real. Los pilares ASCII (96-114 m) nacen ahora detrás de la sierra: su parte baja queda tapada. Con el ojo en otro punto de la pista (no en el centro) el margen cambia algo.
+
+## 2026-11-28 — «Ya vio el tutorial» en la cuenta (feature: tutorial-bienvenida)
+- **Problema:** `save_progress` rehace `profiles.progress` con una lista fija de claves, así que un `tutorialDone` dentro de progress se perdería en el servidor.
+- **Qué:** migración `20261128120000_welcome_tutorial.sql`, con la columna `profiles.tutorial_seen_at` y la RPC `claim_welcome_tutorial()`. La RPC marca y devuelve true solo la primera vez, de forma atómica.
+- **Por qué así:** una sola llamada, sin carreras entre pestañas o dispositivos, sin redefinir `save_progress` ni `my_profile`. Se descartó `profiles.settings`: es de último cambio gana, y un dispositivo con ajustes más nuevos podría borrar la marca.
+- **Respaldo:** si la RPC falla (sin desplegar, o red), el cliente lo enseña igual y lo marca en `localStorage` (`gcb.tutorialSeen.<uid>`). Solo pasa con `takeJustVerified()` true, es decir, con una cuenta recién verificada.
+- **Abierto:** la migración está sin aplicar y no se ha probado contra Postgres.
