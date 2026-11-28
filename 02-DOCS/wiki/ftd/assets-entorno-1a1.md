@@ -419,6 +419,8 @@ tests en verde; el usuario aprueba cada tema en laboratorio.
 - Trabajo en la rama `la-chaqueta-bionica`; no se hace push a `main` ni a la rama del otro.
 
 ## Evidence
+(2026-11-28) **cyber2078 con un solo color (azul #00f0ff, neon[0]), como neon.** `neonWalls.js` `FIXED_NEON_THEMES` suma cyber2078; tests ajustados (60/60 en neón, muros, esquinas y Templo).
+(2026-11-28) **Templo de la Selva con vallas de playa** (`wallTheme: beach` en `courses.js`; tema `jungle` intacto). `tests/templo-vallas.test.js` 3/3; `walls-course` 60/60 con el test ajustado a `wallTheme`. Pendiente: visto bueno visual del usuario.
 (2026-11-28) **Muros: pivotes fuera, esquinas por familia dentro del juego; neón de color fijo; profundidad ASCII. Pendiente de visto bueno visual.**
 - Integración en juego: `course.js` usa `makeWallCorner` en cada extremo de muro. `tests/wall-corners.test.js` (10/10 con la hiper top ya quitada, 28/28 con los otros dos ficheros de esquinas antes de quitarla).
 - Neón fijo y profundidad: `tests/neon-walls.test.js` 11/11, `tests/neon-city.test.js` 11/11, `tests/neon-pylons.test.js` 11/11, `tests/walls-course.test.js` 14/14 (incluye «un solo color por tema» en neon y neonPink, y cyber2078 alterna). Medidas de laboratorio en node: neon solo emite `00f0ff`; neonPink solo `ff007f`; muro con sus 2 esquinas = 108 triángulos.

@@ -406,3 +406,11 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Qué:** `course.js` usa `makeWallCorner` (esquina por familia, 0,5 m, sin pivote) en cada extremo de muro; sale el bloque genérico. El neón usa el color fijo del tema (`fixedNeonColor`). Vallas de playa y otoño sin esquina.
 - **Pruebas:** 86/86 en los tests de muros, esquinas y neón; `pnpm build` ok.
 - **Abierto:** visto bueno visual del usuario; nubes y naves ASCII del cielo con dos neones; GLSL de la profundidad sin compilar en GPU.
+
+## 2026-11-28 · Templo de la Selva con vallas de playa
+- **Qué:** `courses.js`: el Templo lleva `wallTheme: 'beach'`; sigue en tema `jungle`. `course.js` usa el tema de `wallTheme` para los muros y sus esquinas (las vallas no llevan esquina).
+- **Pruebas:** `tests/templo-vallas.test.js` 3/3; `tests/walls-course.test.js` ajustado a `wallTheme` (60/60 con los de esquinas y neón); `pnpm build` ok.
+
+## 2026-11-28 · cyber2078 con un solo color (azul)
+- **Qué:** `neonWalls.js` (`FIXED_NEON_THEMES`) suma `cyber2078`: caracteres, glitch, tira, remate del muro y esquina en su `neon[0]` (#00f0ff). Antes repartía el neón por segmento. Las nubes y pilares del cielo no cambian.
+- **Pruebas:** `neon-walls`, `walls-course`, `wall-corners`, `templo-vallas`, `neon-city`, `neon-pylons`: 60/60; `pnpm build` ok.
