@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
@@ -189,21 +189,137 @@ test('Modo Libre: reiniciar y cambiar de mapa; en práctica no salen', () => {
   practice.menu.close({ silent: true });
 });
 
-test('openQuitConfirm: confirmar, cancelar y Esc', () => {
+test('el reloj deja de consultarse al cerrar', () => {
+  mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  try {
+    for (const silent of [true, false]) {
+      let calls = 0;
+      const { menu, root } = make({ clock: () => { calls++; return 9; } });
+      mock.timers.tick(1000);
+      assert.equal(calls, 3, 'al abrir y cada 500 ms');
+      menu.close({ silent });
+      mock.timers.tick(5000);
+      assert.equal(calls, 3);
+      root.remove();
+    }
+  } finally { mock.timers.reset(); }
+});
+
+test('pantalla completa: el texto no cambia, aria-pressed sí, y close suelta fullscreenchange', () => {
+  const before = dom.doc.listenerCount('fullscreenchange');
+  const { menu, root } = make();
+  const btn = menu.el.querySelector('[data-q="fullscreen"]');
+  assert.equal(btn.getAttribute('aria-pressed'), 'false');
+  dom.doc.fullscreenElement = dom.body;
+  dom.body.dispatchEvent({ type: 'fullscreenchange' });
+  dom.doc.fullscreenElement = null;
+  assert.equal(btn.getAttribute('aria-pressed'), 'true');
+  assert.equal(btn.textContent.trim(), 'Pantalla completa');
+  assert.equal(dom.doc.listenerCount('fullscreenchange'), before + 1);
+  menu.close({ silent: true });
+  assert.equal(dom.doc.listenerCount('fullscreenchange'), before);
+  root.remove();
+});
+
+test('el reloj de la pausa no está en una región anunciada', () => {
+  const { menu, root } = make();
+  for (let n = menu.el.querySelector('.pause-clock'); n; n = n.parentNode) assert.equal(n.getAttribute?.('aria-live') ?? null, null);
+  menu.close({ silent: true });
+  root.remove();
+});
+
+test('durante el cierre (160 ms) los clics no hacen nada', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  try {
+    const { menu, log, store, root } = make({ mode: 'free', tier: null });
+    menu.close();
+    assert.equal(menu.el.isConnected, true, 'sigue a la vista mientras se anima');
+    const muted = store.peek().sound.muted;
+    for (const b of menu.el.querySelectorAll('button')) b.click();
+    menu.el.querySelector('.pause-scrim').click();
+    assert.equal(menu.el.querySelector('.pause-out'), null, 'no abre la confirmación');
+    assert.equal(store.peek().sound.muted, muted);
+    assert.deepEqual([log.resume, log.quit, log.overview, log.restart, log.map], [1, 0, 0, 0, 0]);
+    mock.timers.tick(160);
+    assert.equal(menu.el.isConnected, false);
+    root.remove();
+  } finally { mock.timers.reset(); }
+});
+
+/** Abre la capa, cuenta las teclas que llegan a un listener como el de GolfGame (window, burbuja) y la cierra. */
+function keysReachingGame(fn) {
+  const got = [];
+  const onGameKey = (e) => got.push(e.code);
+  dom.win.addEventListener('keydown', onGameKey);
+  try { fn(); } finally { dom.win.removeEventListener('keydown', onGameKey); }
+  return got;
+}
+
+test('Espacio nunca llega al juego con la pausa o la confirmación abiertas; en un botón lo sigue pulsando', () => {
   const root = dom.doc.createElement('main');
   dom.body.append(root);
-  const log = { quit: 0, cancel: 0 };
+  const got = keysReachingGame(() => {
+    const { menu, log, root: menuRoot } = make();
+    const input = dom.doc.createElement('input');
+    const sp = dom.doc.createElement('div');
+    sp.setAttribute('class', 'sp');
+    sp.append(input);
+    menu.el.querySelector('.pause-sp-host').append(sp);
+    assert.equal(dom.doc.pressKey('Space', { target: input }).defaultPrevented, false, 'el interruptor de ajustes sigue funcionando');
+    assert.equal(dom.doc.pressKey('Space', { target: dom.body }).defaultPrevented, true);
+    assert.equal(dom.doc.dispatchKey('keydown', { code: 'Space', target: dom.win }).stoppedNow, true);
+    menu.el.querySelector('.pause-resume').focus();
+    assert.equal(dom.doc.pressKey('Space').defaultPrevented, false);
+    assert.equal(log.resume, 1);
+    menuRoot.remove();
+
+    const c = openQuitConfirm(root, { text: 'Sal' });
+    assert.equal(dom.doc.pressKey('Space', { target: dom.body }).defaultPrevented, true);
+    assert.equal(c.isOpen, true);
+    dom.doc.pressKey('Space'); // el foco está en «Seguir jugando»
+    assert.equal(c.isOpen, false);
+  });
+  assert.deepEqual(got, []);
+  root.remove();
+});
+
+test('un Enter mantenido no confirma ni cierra la pausa ni la confirmación de salida', () => {
+  const root = dom.doc.createElement('main');
+  dom.body.append(root);
+  const { menu, log, root: menuRoot } = make();
+  dom.doc.pressKey('Enter', { repeat: true });
+  dom.doc.pressKey('Enter', { repeat: true, target: dom.body });
+  assert.equal(menu.isOpen, true);
+  menu.el.querySelector('.pause-quit').click();
+  dom.doc.pressKey('Enter', { repeat: true });
+  assert.equal(menu.isOpen, true);
+  assert.equal(log.resume + log.quit, 0);
+  menu.close({ silent: true });
+  menuRoot.remove();
+  const c = openQuitConfirm(root, { text: 'Sal' });
+  dom.doc.pressKey('Enter', { repeat: true });
+  assert.equal(c.isOpen, true);
+  c.close({ silent: true });
+  assert.equal(c.el.isConnected, false, 'en silencio se quita sin animación');
+  root.remove();
+});
+
+test('openQuitConfirm: confirmar, cancelar y Esc; el foco inicial no va a «Salir»', () => {
+  const root = dom.doc.createElement('main');
+  dom.body.append(root);
+  const log = { quit: 0 };
   const before = dom.win.listenerCount('keydown');
-  const c = openQuitConfirm(root, { text: 'Sal', onQuit: () => log.quit++, onCancel: () => log.cancel++ });
+  const c = openQuitConfirm(root, { text: 'Sal', onQuit: () => log.quit++ });
+  assert.equal(dom.doc.activeElement, c.el.querySelector('.pause-keep'));
   assert.equal(dom.win.listenerCount('keydown'), before + 1);
   key('Escape');
-  assert.equal(log.cancel, 1);
+  assert.equal(c.isOpen, false);
   assert.equal(dom.win.listenerCount('keydown'), before);
-  const d = openQuitConfirm(root, { text: 'Sal', onQuit: () => log.quit++, onCancel: () => log.cancel++ });
+  c.el.querySelector('.pause-out').click(); // durante el cierre ya no cuenta
+  assert.equal(log.quit, 0);
+  const d = openQuitConfirm(root, { text: 'Sal', onQuit: () => log.quit++ });
   d.el.querySelector('.pause-out').click();
   assert.equal(log.quit, 1);
-  assert.equal(log.cancel, 1);
-  void c;
   root.remove();
 });
 

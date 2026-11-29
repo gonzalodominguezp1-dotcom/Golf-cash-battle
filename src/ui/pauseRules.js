@@ -3,12 +3,32 @@ import { t } from '../screens/texts/index.js';
 import { fmt } from '../screens/shared.js';
 import '../screens/texts/pause.js';
 
+/**
+ * En qué punto de la partida está el jugador: lo usan el título de la pausa y el aviso de salida.
+ * `index` es el hoyo que se ve (no cuántos lleva) y `sent`, si ese hoyo ya está registrado.
+ */
+export function holePlace({ index = 0, holes = 1, sent = false, tiebreak = false, finished = false }) {
+  const holesLeft = tiebreak ? 0 : Math.max(0, holes - index - (sent ? 1 : 0));
+  return { holeIndex: index, holes, holesLeft, sent, tiebreak, finished };
+}
+
+/** Lo mismo en vivo, con lo que dice el servidor. `tying`: ya se sabe que juega el desempate (aviso a la vista). */
+export function livePlace({ hole = -1, tying = false, match }) {
+  const { holes, me } = match;
+  const played = me.holesPlayed ?? 0;
+  const index = hole >= 0 ? hole : Math.min(played, holes - 1); // -1: volvió a entrar y no hay hoyo en pantalla
+  return holePlace({ index, holes, sent: played > index, tiebreak: tying || index >= holes, finished: !!me.finished });
+}
+
 /** Aviso de la confirmación de salida. Dice lo que pasa de verdad (ver `leave_tournament`). */
-export function quitWarning({ mode, entryFee = 0, holesLeft = 0, tiebreak = false } = {}) {
+export function quitWarning({ mode, entryFee = 0, holesLeft = 0, sent = false, tiebreak = false, finished = false } = {}) {
   if (mode === 'free') return t('pause.quitFree');
   if (mode === 'live') {
     const fee = fmt(entryFee);
-    return tiebreak || holesLeft <= 0 ? t('pause.quitLiveTiebreak', { fee }) : t('pause.quitLive', { fee });
+    if (finished) return t('pause.quitLiveDone');
+    if (tiebreak) return t('pause.quitLiveTiebreak', { fee });
+    if (holesLeft <= 0) return t('pause.quitLiveRound', { fee });
+    return t(sent ? 'pause.quitLiveSent' : 'pause.quitLive', { fee });
   }
   return entryFee > 0 ? t('pause.quitPracticePaid', { fee: fmt(entryFee) }) : t('pause.quitPractice');
 }
@@ -30,8 +50,8 @@ export function pauseChips({ par, strokes = 0, courseName, tier = null } = {}) {
   return chips;
 }
 
-/** Aviso del reloj: solo si el hoyo tiene límite (`secs` no nulo). */
+/** Aviso del reloj: solo si el hoyo tiene límite (`secs` no nulo) y aún queda tiempo. */
 export function clockLine({ mode, secs }) {
-  if (secs == null) return null;
+  if (!(secs > 0)) return null;
   return t(mode === 'live' ? 'pause.clockLive' : 'pause.clockPractice', { s: secs });
 }

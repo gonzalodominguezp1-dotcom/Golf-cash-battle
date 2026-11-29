@@ -1,0 +1,236 @@
+// Capas de la partida (src/ui/playLayers.js): pausa, confirmación de salida y resultado, con los componentes de verdad.
+import test, { mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+import { installMiniDom } from './helpers/miniDom.js';
+
+register('./helpers/cssStubLoader.mjs', import.meta.url);
+const dom = installMiniDom({ matchMedia: () => ({ matches: false }) });
+const { createHoleEnd, createPlayLayers } = await import('../src/ui/playLayers.js');
+const { SettingsStore } = await import('../src/settings/settings.js');
+
+const TIER = { id: 'silver', name: 'Plata', entryFee: 5 };
+const row = (id, position, total, over = {}) => ({ id, name: id, color: '#fff', me: id === 'me', position, total, avatar: null, frame: null, ...over });
+
+function finalModel(log) {
+  return {
+    state: 'final', mode: 'live', tier: TIER, card: [{ strokes: 3, par: 3 }], status: 'settled',
+    me: { position: 2, of: 2, payout: 0, total: 3 }, winnerTotal: 2, ranking: [row('b', 1, 2), row('me', 2, 3)],
+    tiebreak: null, lastHole: null, money: null, gained: null, prestige: null, streak: 0, pendingRewards: 0, goal: null,
+    actions: { onAgain: () => { log.push('again'); }, onExit: () => { log.push('exit'); } },
+  };
+}
+const waiting = (log, round = 'open') => ({
+  state: 'waiting', mode: 'live', tier: TIER, card: [{ strokes: 3, par: 3 }], pending: [row('b', '–', 0)], clock: null, provisional: null,
+  round, exitWarning: round === 'open' ? 'Renuncias al desempate' : null,
+  actions: { onExit: () => { log.push('exit'); } },
+});
+const hole = (log, exitWarning) => ({
+  state: 'hole', mode: 'practice', tier: TIER, card: [{ strokes: 3, par: 3 }, null], standings: null, exitWarning,
+  hole: { index: 0, holes: 2, par: 3, strokes: 3, dq: false, distance: null },
+  actions: { nextNumber: null, onNext() {}, onExit: () => { log.push('exit'); } },
+});
+
+/** Monta las capas sobre un juego falso; al acabar no queda nada abierto. */
+async function scene(fn, { withGame = true } = {}) {
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
+  const log = [];
+  const before = dom.win.listenerCount('keydown');
+  const root = dom.doc.createElement('div');
+  dom.body.append(root);
+  const s = { game: null };
+  if (withGame) {
+    s.game = {
+      disposed: false, paused: false, idle: false, locked: false,
+      setPaused(on) { this.paused = on; },
+      setIdle(on) { this.idle = on; },
+      exitPointerLock() { log.push('exitLock'); },
+      requestPointerLock() { log.push('lock'); },
+    };
+  }
+  const layers = createPlayLayers({
+    root,
+    getGame: () => s.game,
+    paintHost: () => { log.push('host'); root.innerHTML = '<main class="rs-host"></main>'; },
+  });
+  const openPause = () => layers.openPause(root, {
+    mode: 'practice', tier: TIER, title: {}, chips: {}, quit: {}, clock: null, canFullscreen: false, isOverview: false,
+    settingsStore: new SettingsStore({ getItem: () => null, setItem() {}, removeItem() {} }),
+    actions: { onResume: () => { log.push('resume'); s.game.setPaused(false); s.game.requestPointerLock(); }, onQuit: () => { log.push('quit'); } },
+  });
+  const ask = (over = {}) => layers.askQuit({ text: 'Sal', tier: TIER, onQuit: () => { log.push('quit'); }, ...over });
+  try {
+    await fn({ s, layers, log, root, openPause, ask, tick: (ms) => mock.timers.tick(ms) });
+    layers.closeAll();
+    mock.timers.tick(1000);
+    assert.equal(dom.win.listenerCount('keydown'), before, 'no quedan escuchas de teclado');
+  } finally {
+    layers.closeAll();
+    root.remove();
+    dom.doc.activeElement = dom.body;
+    mock.timers.reset();
+  }
+}
+
+// ---------- una sola capa a la vez ----------
+
+for (const [name, open, isOpen] of [
+  ['la pausa', (x) => x.openPause(), (x) => x.layers.pauseOpen],
+  ['la confirmación de salida', (x) => x.ask(), (x) => x.layers.confirmOpen],
+]) {
+  test(`al mostrar un resultado se cierra en silencio ${name}`, () => scene(async (x) => {
+    open(x);
+    x.log.length = 0;
+    assert.equal(isOpen(x), true);
+    x.layers.showResult(finalModel(x.log));
+    assert.equal(isOpen(x), false);
+    assert.equal(x.s.game.paused, false);
+    assert.deepEqual(x.log, [], 'ni onResume ni captura del puntero');
+    x.tick(2000);
+    dom.doc.pressKey('Enter', { target: dom.body });
+    assert.deepEqual(x.log, ['again'], 'Enter solo lo procesa el resultado');
+    dom.doc.pressKey('Escape', { target: dom.body });
+    assert.deepEqual(x.log, ['again']);
+  }));
+
+  test(`al actualizar el resultado (espera → final) se cierra en silencio ${name}`, () => scene(async (x) => {
+    x.layers.showResult(waiting(x.log));
+    open(x);
+    x.log.length = 0;
+    x.layers.showResult(finalModel(x.log));
+    assert.equal(isOpen(x), false);
+    assert.equal(x.s.game.paused, false);
+    assert.deepEqual(x.log, []);
+  }));
+}
+
+test('la confirmación cierra la pausa: Esc solo lo procesa la confirmación', () => scene(async (x) => {
+  x.openPause();
+  x.s.game.setPaused(true);
+  x.ask();
+  assert.equal(x.layers.pauseOpen, false);
+  assert.equal(x.s.game.paused, false);
+  x.log.length = 0;
+  dom.doc.pressKey('Escape');
+  assert.equal(x.layers.confirmOpen, false);
+  assert.deepEqual(x.log, []);
+}));
+
+test('con un resultado o una confirmación a la vista no se abre la pausa', () => scene(async (x) => {
+  x.layers.showResult(finalModel(x.log));
+  x.openPause();
+  assert.equal(x.layers.pauseOpen, false);
+  x.layers.closeResult();
+  x.ask();
+  x.openPause();
+  assert.equal(x.layers.pauseOpen, false);
+}));
+
+// ---------- salir ----------
+
+test('espera con la ronda abierta: «Salir» y «atrás» preguntan; el refresco de cada segundo no borra la pregunta', () => scene(async (x) => {
+  x.layers.showResult(waiting(x.log));
+  x.tick(2000);
+  x.layers.resultEl.querySelector('.rs-exit').click();
+  await new Promise((r) => setImmediate(r));
+  const asked = dom.doc.querySelector('[role="alertdialog"]');
+  assert.match(asked.textContent, /Renuncias al desempate/);
+  assert.equal(dom.doc.activeElement, asked.querySelector('.pause-keep'), 'el foco no va a «Salir»');
+  x.layers.showResult(waiting(x.log));
+  x.layers.back(); // ya está preguntando
+  assert.equal(dom.doc.querySelectorAll('[role="alertdialog"]').length, 1);
+  assert.equal(x.layers.confirmOpen, true);
+  dom.doc.pressKey('Enter'); // «Seguir jugando»
+  assert.equal(x.layers.resultOpen, true, 'se queda en la espera');
+  assert.deepEqual(x.log.filter((l) => l === 'exit'), []);
+  x.tick(200);
+  x.layers.back();
+  dom.doc.querySelector('.pause-out').click();
+  assert.deepEqual(x.log.filter((l) => l === 'exit'), ['exit']);
+}));
+
+test('si la ronda deja de estar abierta, la pregunta se cierra y salir ya no pregunta', () => scene(async (x) => {
+  x.layers.showResult(waiting(x.log));
+  x.layers.back();
+  assert.equal(x.layers.confirmOpen, true);
+  x.layers.showResult(waiting(x.log, 'done'));
+  assert.equal(x.layers.confirmOpen, false);
+  x.layers.back();
+  assert.equal(x.layers.confirmOpen, false);
+  assert.ok(x.log.includes('exit'));
+}));
+
+test('«atrás» en un hoyo pregunta con su aviso; sin aviso (Modo Libre) y en el final sale directamente', () => scene(async (x) => {
+  x.layers.showResult(hole(x.log, 'La partida de práctica se pierde.'));
+  x.layers.back();
+  assert.match(dom.doc.querySelector('[role="alertdialog"]').textContent, /se pierde/);
+  assert.ok(!x.log.includes('exit'));
+  dom.doc.querySelector('.pause-out').click();
+  assert.ok(x.log.includes('exit'));
+  for (const model of [hole(x.log, null), finalModel(x.log)]) {
+    x.log.length = 0;
+    x.layers.closeResult();
+    x.layers.showResult(model);
+    x.layers.back();
+    assert.equal(x.layers.confirmOpen, false);
+    assert.ok(x.log.includes('exit'));
+  }
+}));
+
+test('«atrás» no hace nada mientras hay una acción en marcha (revancha, recompensas)', () => scene(async (x) => {
+  const model = finalModel(x.log);
+  let end;
+  model.actions.onAgain = () => new Promise((r) => { end = r; });
+  x.layers.showResult(model);
+  x.tick(2000);
+  x.layers.resultEl.querySelector('.rs-again').click();
+  x.layers.back();
+  assert.ok(!x.log.includes('exit'));
+  end();
+}));
+
+// ---------- juego de detrás y nodos desconectados ----------
+
+test('el juego de detrás se para al mostrar el resultado y vuelve a dibujar al cerrarlo', () => scene(async (x) => {
+  x.layers.showResult(finalModel(x.log));
+  assert.equal(x.s.game.idle, true);
+  x.layers.closeResult();
+  assert.equal(x.s.game.idle, false);
+  assert.ok(!x.log.includes('host'));
+}));
+
+test('si #app se repinta con el resultado abierto, el siguiente se monta de nuevo y se ve', () => scene(async (x) => {
+  x.layers.showResult(waiting(x.log));
+  const old = x.layers.resultEl;
+  x.root.innerHTML = '';
+  assert.equal(x.layers.resultOpen, false);
+  assert.equal(x.s.game.idle, false);
+  x.layers.showResult(finalModel(x.log));
+  assert.notEqual(x.layers.resultEl, old);
+  assert.equal(x.layers.resultEl.isConnected, true);
+}));
+
+test('sin juego detrás: se pinta el anfitrión una vez y el fondo de la mesa se mantiene al pasar a final', () => scene(async (x) => {
+  x.layers.showResult(waiting(x.log));
+  x.layers.showResult(finalModel(x.log));
+  assert.deepEqual(x.log.filter((l) => l === 'host'), ['host']);
+  assert.ok(x.layers.resultEl.querySelector('.rs-foil'));
+  assert.equal(x.layers.resultEl.querySelector('.rs-veil'), null);
+}, { withGame: false }));
+
+// ---------- fin del hoyo ----------
+
+test('el hoyo acaba una sola vez y cierra la pausa sin reanudar ni capturar el puntero', () => scene(async (x) => {
+  const done = [];
+  const finish = createHoleEnd({ layers: x.layers, getGame: () => x.s.game, onDone: (g, strokes) => done.push([g, strokes]) });
+  x.openPause();
+  x.s.game.setPaused(true);
+  x.log.length = 0;
+  finish(4);
+  finish(5);
+  assert.equal(x.layers.pauseOpen, false);
+  assert.equal(x.s.game.paused, false);
+  assert.equal(x.s.game.locked, true);
+  assert.deepEqual(done, [[x.s.game, 4]]);
+  assert.deepEqual(x.log, ['exitLock']);
+}));

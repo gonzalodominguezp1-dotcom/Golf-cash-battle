@@ -4,17 +4,16 @@ import './pauseMenu.css';
 import { t } from '../screens/texts/index.js';
 import '../screens/texts/pause.js';
 import { icon } from './icons.js';
+import { onControl, swallow } from './keys.js';
 import { coin, esc, h } from '../screens/shared.js';
 import { settings as globalSettings } from '../settings/settings.js';
 import { pauseTitle, pauseChips, quitWarning, clockLine } from './pauseRules.js';
-import { tierFoilClass } from './matchmakingRules.js';
+import { tierRootClass } from './matchmakingRules.js';
 import { installDocHidden } from './matchmakingView.js';
 
 const CLOSE_MS = 160;
 const FOCUSABLE = 'button:not([disabled]), summary, input, select, textarea, [tabindex]:not([tabindex="-1"])';
 const mq = (q) => (typeof matchMedia === 'function' ? matchMedia(q).matches : false);
-
-const rootClass = (tier) => (tier ? `tier--${tier.id} ${tierFoilClass(tier.id)}` : 'tier--practice rarity-uncommon');
 
 /** Pie de confirmación: aviso + «Seguir jugando» (primario) + «Salir» (peligro). */
 function confirmFoot(text) {
@@ -38,43 +37,75 @@ function trapTab(e, box) {
   return false;
 }
 
+/**
+ * Espacio y teclas mantenidas, igual en la pausa y en la confirmación. Espacio nunca llega al juego (alternaría la
+ * vista del mapa) y en un control lo sigue pulsando el navegador. Devuelve true si la tecla ya está resuelta.
+ */
+function commonKeys(e) {
+  if (e.code !== 'Space' && e.code !== 'Enter') return false;
+  const inSettings = !!e.target?.closest?.('.sp');
+  if (e.code === 'Space') swallow(e);
+  if (e.repeat && !inSettings) { // con el foco en un botón, el navegador generaría el clic
+    e.preventDefault();
+    swallow(e);
+    return true;
+  }
+  if (e.code !== 'Space') return false;
+  if (!inSettings && !onControl(e)) e.preventDefault();
+  return true;
+}
+
 function remove(el) {
   el.classList.add('is-closing');
+  // sigue tapando el juego mientras se anima, pero sus botones ya no hacen nada
+  el.addEventListener('click', (e) => { e.preventDefault(); swallow(e); }, true);
   const timer = setTimeout(() => el.remove(), CLOSE_MS);
   timer?.unref?.();
 }
 
 /**
  * Pie de confirmación de salida en una tarjeta suelta (para el «atrás» del navegador, sin juego abierto).
- * `{ text, tier?, onQuit, onCancel }` → `{ close() }`.
+ * `{ text, tier?, onQuit }` → `{ el, isOpen, close({ silent }) }`. Cancelar solo la cierra.
  */
-export function openQuitConfirm(root, { text, tier = null, onQuit, onCancel }) {
+export function openQuitConfirm(root, { text, tier = null, onQuit }) {
   installDocHidden();
   const el = h(`
-    <div class="pause is-standalone ${rootClass(tier)}" role="alertdialog" aria-modal="true" aria-label="${esc(t('pause.quit'))}">
+    <div class="pause is-standalone ${tierRootClass(tier)}" role="alertdialog" aria-modal="true" aria-label="${esc(t('pause.quit'))}">
       <div class="pause-scrim"></div>
       <section class="pause-panel"><footer class="pause-foot is-confirm">${confirmFoot(text)}</footer></section>
     </div>`);
-  let done = false;
-  const finish = () => {
-    if (done) return false;
-    done = true;
+  const opener = document.activeElement;
+  let open = true;
+  const close = ({ silent = false } = {}) => {
+    if (!open) return false;
+    open = false;
     window.removeEventListener('keydown', onKey, true);
-    remove(el);
+    if (silent) el.remove();
+    else remove(el);
     return true;
   };
-  const cancel = () => { if (finish()) onCancel?.(); };
+  const cancel = () => { if (close()) opener?.focus?.(); };
   const onKey = (e) => {
-    if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); }
+    if (!el.isConnected) { close(); return; }
+    if (commonKeys(e)) return;
+    if (e.code === 'Escape') { e.preventDefault(); swallow(e); cancel(); }
+    else if (e.code === 'Enter') swallow(e); // el botón con foco lo pulsa el navegador; nadie más lo procesa
     else if (e.code === 'Tab' && trapTab(e, el.querySelector('.pause-panel'))) e.preventDefault();
   };
   window.addEventListener('keydown', onKey, true);
   el.querySelector('.pause-keep').addEventListener('click', cancel);
   el.querySelector('.pause-scrim').addEventListener('click', cancel);
-  el.querySelector('.pause-out').addEventListener('click', () => { if (finish()) onQuit?.(); });
+  el.querySelector('.pause-out').addEventListener('click', () => { if (close()) onQuit?.(); });
   root.append(el);
   el.querySelector('.pause-keep').focus?.();
-  return { el, close: finish };
+  return {
+    el,
+    get isOpen() {
+      if (open && !el.isConnected) close({ silent: true }); // la pantalla se repintó sin cerrarla
+      return open;
+    },
+    close,
+  };
 }
 
 /**
@@ -90,7 +121,7 @@ export function openPauseMenu(root, o) {
     .map((c) => `<li data-chip="${c.key}">${esc(c.text)}${c.fee ? ` ${coin(c.fee)}` : ''}</li>`)
     .join('');
   const el = h(`
-    <div class="pause ${rootClass(o.tier)}" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <div class="pause ${tierRootClass(o.tier)}" role="dialog" aria-modal="true" aria-labelledby="pause-title">
       <div class="pause-scrim"></div>
       <section class="pause-panel">
         <span class="pause-grip" aria-hidden="true"></span>
@@ -101,10 +132,10 @@ export function openPauseMenu(root, o) {
             <ul class="pause-context">${chipHtml}</ul>
             <button type="button" class="pause-close" aria-label="${esc(t('pause.closeLabel'))}">${icon('close')}</button>
           </header>
-          <p class="pause-clock" aria-live="polite" hidden></p>
+          <p class="pause-clock" hidden></p>
           <button type="button" class="pause-resume">${icon('play')}<span>${esc(t('pause.resume'))}</span></button>
           <div class="pause-quick" role="group" aria-label="${esc(t('pause.quickLabel'))}">
-            ${o.canFullscreen ? `<button type="button" class="pause-q" data-q="fullscreen" aria-pressed="false"><span class="pause-q-ico">${icon('fullscreen')}</span><span class="pause-q-txt"></span></button>` : ''}
+            ${o.canFullscreen ? `<button type="button" class="pause-q" data-q="fullscreen" aria-pressed="false"><span class="pause-q-ico">${icon('fullscreen')}</span><span class="pause-q-txt">${esc(t('pause.fullscreen'))}</span></button>` : ''}
             <button type="button" class="pause-q" data-q="overview" aria-pressed="${!!o.isOverview}"><span class="pause-q-ico">${icon('eye')}</span><span class="pause-q-txt">${esc(t('pause.overview'))}</span></button>
             <button type="button" class="pause-q" data-q="sound" aria-pressed="false"><span class="pause-q-ico">${icon('sound')}</span><span class="pause-q-txt"></span></button>
             ${free && o.actions.onRestart ? `<button type="button" class="pause-q" data-q="restart"><span class="pause-q-ico">${icon('restart')}</span><span class="pause-q-txt">${esc(t('pause.restart'))}</span></button>` : ''}
@@ -142,8 +173,7 @@ export function openPauseMenu(root, o) {
     if (!fsBtn) return;
     const on = !!document.fullscreenElement;
     fsBtn.setAttribute('aria-pressed', String(on));
-    fsBtn.classList.toggle('on', on);
-    fsBtn.querySelector('.pause-q-txt').textContent = on ? t('pause.fullscreenOn') : t('pause.fullscreen');
+    fsBtn.classList.toggle('on', on); // el texto no cambia: el estado lo dice aria-pressed
   };
   const syncSound = () => {
     const muted = !!store.peek().sound.muted;
@@ -176,6 +206,7 @@ export function openPauseMenu(root, o) {
   };
   tickClock();
   const clockTimer = o.clock ? setInterval(tickClock, 500) : null;
+  clockTimer?.unref?.();
   offs.push(() => clearInterval(clockTimer));
 
   // ---------- ajustes ----------
@@ -222,10 +253,15 @@ export function openPauseMenu(root, o) {
   }
 
   // ---------- teclas: en captura, para que Esc no llegue al juego y lo reabra en el mismo pulso ----------
+  function alive() {
+    if (open && !el.isConnected) close({ silent: true }); // la pantalla se repintó sin cerrarla
+    return open;
+  }
   function onKey(e) {
+    if (!alive() || commonKeys(e)) return;
     if (e.code === 'Escape') {
       e.preventDefault();
-      e.stopPropagation();
+      swallow(e);
       if (confirming) cancelQuit();
       else close();
       return;
@@ -236,12 +272,10 @@ export function openPauseMenu(root, o) {
     }
     if (e.target?.closest?.('.sp')) return; // dentro de los ajustes, teclas y flechas son del control con foco
     if (e.code === 'Enter') {
-      if (e.target?.closest?.('button, summary, a, input, select')) return; // el botón con foco lo pulsa el navegador
+      swallow(e);
+      if (onControl(e)) return; // el botón con foco lo pulsa el navegador
       e.preventDefault();
-      e.stopPropagation();
       if (!confirming) close();
-    } else if (e.code === 'Space' && !e.target?.closest?.('button, summary, input, select')) {
-      e.stopPropagation(); // sin esto el Espacio alternaría la vista del mapa en el juego de detrás
     }
   }
   window.addEventListener('keydown', onKey, true);
@@ -267,7 +301,7 @@ export function openPauseMenu(root, o) {
   el.querySelector('.pause-resume').focus?.();
   return {
     el,
-    get isOpen() { return open; },
+    get isOpen() { return alive(); },
     close,
   };
 }

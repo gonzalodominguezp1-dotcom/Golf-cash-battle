@@ -5,6 +5,7 @@ import './resultScreen.css';
 import { t } from '../screens/texts/index.js';
 import '../screens/texts/results.js';
 import { icon } from './icons.js';
+import { onControl, swallow } from './keys.js';
 import { avatarHtml, coin, esc, fmt, h } from '../screens/shared.js';
 import { tierRootClass } from './matchmakingRules.js';
 import { installDocHidden } from './matchmakingView.js';
@@ -33,12 +34,6 @@ const nameOf = (r) => (r.me ? t('results.you') : r.name);
 
 /** Número con los decimales de su valor final (10.8 → «10.80», 12 → «12»). */
 const formatCount = (v, target) => (Number.isInteger(target) ? String(Math.round(v)) : v.toFixed(2));
-
-/** La tecla no llega a nadie más, tampoco a otro listener del mismo nodo (GolfGame también escucha en window). */
-function swallow(e) {
-  e.stopPropagation();
-  e.stopImmediatePropagation?.();
-}
 
 // ---------- trozos de HTML ----------
 
@@ -511,7 +506,6 @@ export function mountResultScreen(root, model) {
     if (!alive() || isCovered()) return; // la tecla es de la capa de encima
     const { code } = e;
     if (code !== 'Escape' && code !== 'Space' && code !== 'Enter') return;
-    const onControl = !!e.target?.closest?.('button, summary, a, input, select');
     // Espacio no llega nunca al juego (alternaría la vista del mapa), tampoco con una acción en marcha
     if (code === 'Space') swallow(e);
     if (busy) return;
@@ -520,11 +514,11 @@ export function mountResultScreen(root, model) {
       e.preventDefault();
       swallow(e);
     } else if (code === 'Space') {
-      if (!onControl) e.preventDefault(); // en un control, el navegador lo pulsa
+      if (!onControl(e)) e.preventDefault(); // en un control, el navegador lo pulsa
     } else if (code === 'Escape') {
       e.preventDefault();
       swallow(e); // no abre la pausa del juego de detrás
-    } else if (!onControl) {
+    } else if (!onControl(e)) {
       e.preventDefault();
       swallow(e);
       if (armed) $('.rs-actions .primary')?.click();
