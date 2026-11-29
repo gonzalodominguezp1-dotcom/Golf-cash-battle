@@ -1,6 +1,8 @@
 // Router de pila puro: no toca el DOM. Recibe `win` (history, location, popstate).
 // Historial = pila: entrada 0 es un centinela (state.gcb = -1), entrada k+1 es stack[k].
 
+const FIX_MS = 500 // lo que se espera al popstate de una corrección antes de seguir sin él
+
 const segs = (hash) => String(hash ?? '').replace(/^#/, '').split('/').filter(Boolean)
 const dec = (s) => { try { return decodeURIComponent(s) } catch { return s } }
 
@@ -52,7 +54,7 @@ export function parseTestHash(hash) {
 const sortKeys = (o) => JSON.stringify(Object.keys(o || {}).sort().map((k) => [k, o[k]]))
 const sameParams = (a, b) => sortKeys(a) === sortKeys(b)
 
-export function createRouter({ routes = [], root = 'hub', win = window, isBusy = () => false } = {}) {
+export function createRouter({ routes = [], root = 'hub', win = window, isBusy = () => false, timers = globalThis } = {}) {
   const byId = new Map(routes.map((r) => [r.id, r]))
   const rootEntry = () => ({ id: root, params: {} })
   let stack = [rootEntry()]
@@ -62,6 +64,9 @@ export function createRouter({ routes = [], root = 'hub', win = window, isBusy =
   let expectBack = false
   let pendingReset = null
   let started = null
+  let pops = 0 // atendiendo un popstate
+  let fix = null // corrección del historial pedida (su plazo): los saltos son asíncronos y aún no ha terminado
+  let queued = [] // navegaciones pedidas mientras tanto
   const subs = new Set()
   let listening = false
 
@@ -107,7 +112,39 @@ export function createRouter({ routes = [], root = 'hub', win = window, isBusy =
   }
   const rearm = () => setState('pushState', 0, hashOf(stack[0]))
 
+  // Los saltos se suman desde donde esté el historial cuando se aplican. Una navegación pedida a mitad de un popstate
+  // o de una corrección saltaría desde el sitio equivocado (hasta fuera de la app): espera a que cuadre con la pila.
+  function defer(fn) {
+    if (!pops && !fix) return false
+    queued.push(fn)
+    return true
+  }
+  function flush() {
+    while (queued.length && !pops && !fix) queued.shift()()
+  }
+  function endFix() {
+    timers.clearTimeout(fix)
+    fix = null
+  }
+  function correct(jump) {
+    fix = timers.setTimeout(() => {
+      fix = null
+      if (win.history.state?.gcb !== stack.length - 1) writeHistory() // no llegó: se rehace desde donde esté
+      flush()
+    }, FIX_MS)
+    fix?.unref?.()
+    jump()
+  }
+
   function onPop(e) {
+    pops++
+    try { handlePop(e) } finally {
+      pops--
+      flush()
+    }
+  }
+
+  function handlePop(e) {
     const st = (e && e.state) || win.history.state
     const g = st && typeof st.gcb === 'number' ? st.gcb : null
     if (pendingReset) {
@@ -123,6 +160,12 @@ export function createRouter({ routes = [], root = 'hub', win = window, isBusy =
     expectBack = false
     const prev = topEntry()
     const depth = stack.length - 1
+    if (fix) { // llega la corrección, u otro salto que se le ha cruzado
+      if (g === depth) endFix()
+      else if (g !== null) win.history.go(depth - g)
+      else { endFix(); writeHistory() }
+      return
+    }
     if (g === null) { // hash editado a mano o entrada ajena: reconstruye desde el hash
       const hash = win.location.hash
       const apply = () => {
@@ -131,13 +174,14 @@ export function createRouter({ routes = [], root = 'hub', win = window, isBusy =
         writeHistory()
         emit('reset', from)
       }
-      if (navGuard?.(apply)) win.history.back() // retenida: se deshace la entrada ajena
+      const proceed = () => { if (!defer(apply)) apply() }
+      if (navGuard?.(proceed)) correct(() => win.history.back()) // retenida: se deshace la entrada ajena
       else apply()
       return
     }
     if (g === depth) return // ya sincronizado (p. ej. tras corregir un Adelante)
-    if (g > depth) { win.history.go(depth - g); return } // Adelante: vuelve a la entrada de la pila
-    if (!viaButton && guard && guard()) { win.history.go(depth - g); return } // conserva los niveles
+    if (g > depth) { correct(() => win.history.go(depth - g)); return } // Adelante: vuelve a la entrada de la pila
+    if (!viaButton && guard && guard()) { correct(() => win.history.go(depth - g)); return } // conserva los niveles
     const target = Math.max(g, 0)
     if (target < depth) {
       stack = stack.slice(0, target + 1)
@@ -161,8 +205,10 @@ export function createRouter({ routes = [], root = 'hub', win = window, isBusy =
       emit('start', null)
       return { top: topEntry(), testHole }
     },
+    /** false si no se mueve (también si queda para cuando acabe la corrección del historial). */
     push(id, params = {}) {
       if (!byId.has(id) || !complete(id, params)) return false
+      if (defer(() => router.push(id, params))) return false
       const t = topEntry()
       if (t.id === id && sameParams(t.params, params)) return false
       if (isBusy()) return false
@@ -176,6 +222,7 @@ export function createRouter({ routes = [], root = 'hub', win = window, isBusy =
     },
     replace(id, params = {}) {
       if (!byId.has(id) || !complete(id, params)) return
+      if (defer(() => router.replace(id, params))) return
       if (navGuard?.(() => router.replace(id, params))) return
       expectBack = false
       arm()
@@ -185,6 +232,7 @@ export function createRouter({ routes = [], root = 'hub', win = window, isBusy =
       emit('replace', prev)
     },
     back() {
+      if (defer(() => router.back())) return 'guarded'
       if (guard && guard()) return 'guarded'
       if (stack.length <= 1) return 'root'
       expectBack = true
@@ -192,6 +240,7 @@ export function createRouter({ routes = [], root = 'hub', win = window, isBusy =
       return 'popped'
     },
     reset(id = root) {
+      if (defer(() => router.reset(id))) return
       if (navGuard?.(() => router.reset(id))) return
       expectBack = false
       arm()
@@ -209,6 +258,8 @@ export function createRouter({ routes = [], root = 'hub', win = window, isBusy =
     subscribe(fn) { subs.add(fn); return () => subs.delete(fn) },
     dispose() {
       if (listening) { win.removeEventListener('popstate', onPop); listening = false }
+      endFix()
+      queued = []
       subs.clear()
       started = null
     },
