@@ -70,6 +70,7 @@ import { startVersionCheck } from './ui/versionCheck.js';
 import './screens/texts/pause.js';
 import { holePlace, livePlace, quitWarning } from './ui/pauseRules.js';
 import { createHoleEnd, createPlayLayers } from './ui/playLayers.js';
+import { overlayKey } from './ui/keys.js';
 import './screens/texts/results.js';
 import { tiebreakNotice } from './ui/resultScreen.js';
 import { nextGoal, prestigeUnlocked, scoreLabel } from './ui/resultRules.js';
@@ -283,19 +284,7 @@ function paintApp(content, { keepGame = false } = {}) {
 
 // Atajos globales de navegación por teclado en menús y modales
 window.addEventListener('keydown', (e) => {
-  const overlay = document.querySelector('.overlay');
-  if (overlay) {
-    // dentro del panel de ajustes, Enter y las flechas son del control que tiene el foco
-    if (e.target.closest?.('.sp')) return;
-    if (e.code === 'Enter') {
-      const btn = overlay.querySelector('.primary, .next, .confirm, button:not(.close):not(.cancel)');
-      if (btn) { e.preventDefault(); btn.click(); return; }
-    } else if (e.code === 'Escape') {
-      const closeBtn = overlay.querySelector('.close, .cancel, .home, button');
-      if (closeBtn) { e.preventDefault(); closeBtn.click(); return; }
-    }
-    return;
-  }
+  if (overlayKey(e)) return;
   if (game || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
 
   const isNum = (n) => e.key === String(n) || e.code === `Digit${n}` || e.code === `Numpad${n}`;
@@ -392,7 +381,7 @@ function showBlocked(code) {
     </div>`);
   overlay.querySelector('.go')?.addEventListener('click', () => go('account'));
   overlay.querySelector('.back').addEventListener('click', () => overlay.remove());
-  app.append(overlay);
+  layers.showNotice(overlay);
 }
 
 // ---------- matchmaking ----------
@@ -635,13 +624,13 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
     });
 
     gameGuard = () => {
-      openSettingsMenu(); // con un resultado o una pregunta a la vista no llega aquí (backGuard)
+      openSettingsMenu(); // con un aviso a la vista no hace nada
       return true;
     };
     // menú de pausa (src/ui/pauseMenu.js): Esc, el botón del HUD y «atrás» lo abren; la misma entrada lo cierra
     function openSettingsMenu() {
-      if (layers.resultOpen || layers.confirmOpen) return; // ahí no hay nada que pausar
       if (layers.pauseOpen) return layers.resumePause();
+      if (!layers.canPause) return;
       game.setPaused?.(true);
       game.exitPointerLock?.();
       const mode = freePlay ? 'free' : live ? 'live' : 'practice';
@@ -849,7 +838,7 @@ function playHole(match, index, { prepared = null, reuse = false } = {}) {
 // Un solo punto pinta cualquier resultado (hoyo, espera en vivo y final). Los modelos de abajo solo pasan datos:
 // los textos y las reglas viven en resultRules.js y texts/results.js.
 
-/** El ÚNICO sitio que pinta un resultado. Quien llama tras una espera comprueba antes que sigue en su partida. */
+/** Quien llama tras una espera comprueba antes que sigue en su partida. */
 function showResultScreen(model) {
   layers.showResult(model);
 }
@@ -943,7 +932,7 @@ function afterLastHole(match) {
   // F3: el desempate se construye mientras se ve este aviso (solo si lo juegas tú)
   const nxt = nextToPrepare({ mode: match.service === practice ? 'practice' : 'local', index: match.holes - 1, holes: match.holes, tied: meTied });
   if (nxt?.kind === 'tiebreak') prepareNextHole(TIEBREAK_COURSE, botSkinsOf(match, tied));
-  app.append(overlay);
+  layers.showNotice(overlay);
 }
 
 function playTiebreak(match, tied) {
@@ -1537,7 +1526,7 @@ function liveTiebreak(live, tied) {
     });
   };
   const auto = setTimeout(play, 5000);
-  app.append(overlay);
+  layers.showNotice(overlay);
 }
 
 /** Clasificación final: jugadores reales por su puesto y, aparte, los bots (sin puesto ni premio). */
@@ -1576,7 +1565,7 @@ function retryMsg(text, retry, { onCancel, cancelLabel = 'Cancelar y salir' } = 
       onCancel();
     });
   }
-  app.append(overlay);
+  layers.showNotice(overlay);
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1592,7 +1581,7 @@ function alertMsg(text) {
       </div>
     </div>`);
   overlay.querySelector('button').addEventListener('click', () => goHome());
-  app.append(overlay);
+  layers.showNotice(overlay);
 }
 
 // ---------- juego libre en solitario ----------

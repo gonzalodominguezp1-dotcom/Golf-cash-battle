@@ -68,14 +68,21 @@ export function createPlayLayers({ root, getGame, paintHost }) {
     resumePause: () => pause?.close(),
     closeResult,
     askQuit,
+    /** Con un resultado, una pregunta o un aviso (`.overlay`) a la vista no hay nada que pausar. */
+    get canPause() { return !this.resultOpen && !this.confirmOpen && !document.querySelector('.overlay'); },
 
-    /** Abre la pausa en `view`. Nada que pausar con un resultado o una pregunta a la vista. */
     openPause(view, options) {
-      if (this.resultOpen || this.confirmOpen) return;
+      if (!this.canPause) return;
       pause = openPauseMenu(view, options);
     },
 
-    /** El ÚNICO sitio que pinta un resultado: si hay uno a la vista lo actualiza en el sitio. */
+    /** Enseña un aviso (`.overlay`). La pausa se cierra: lo taparía y se quedaría con sus teclas. */
+    showNotice(el) {
+      closePause();
+      root.append(el);
+    },
+
+    /** Si ya hay un resultado a la vista, lo actualiza en el sitio. */
     showResult(next) {
       const open = this.resultOpen; // uno desconectado se destruye aquí
       closePause();

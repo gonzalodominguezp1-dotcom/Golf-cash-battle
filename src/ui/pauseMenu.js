@@ -55,6 +55,12 @@ function commonKeys(e) {
   return true;
 }
 
+/** Sigue abierta. Si la pantalla se repintó sin cerrarla, la cierra aquí. */
+function stillOpen(el, open, close) {
+  if (open && !el.isConnected) close({ silent: true });
+  return open && el.isConnected;
+}
+
 function remove(el) {
   el.classList.add('is-closing');
   // sigue tapando el juego mientras se anima, pero sus botones ya no hacen nada
@@ -86,8 +92,7 @@ export function openQuitConfirm(root, { text, tier = null, onQuit }) {
   };
   const cancel = () => { if (close()) opener?.focus?.(); };
   const onKey = (e) => {
-    if (!el.isConnected) { close(); return; }
-    if (commonKeys(e)) return;
+    if (!stillOpen(el, open, close) || commonKeys(e)) return;
     if (e.code === 'Escape') { e.preventDefault(); swallow(e); cancel(); }
     else if (e.code === 'Enter') swallow(e); // el botón con foco lo pulsa el navegador; nadie más lo procesa
     else if (e.code === 'Tab' && trapTab(e, el.querySelector('.pause-panel'))) e.preventDefault();
@@ -100,10 +105,7 @@ export function openQuitConfirm(root, { text, tier = null, onQuit }) {
   el.querySelector('.pause-keep').focus?.();
   return {
     el,
-    get isOpen() {
-      if (open && !el.isConnected) close({ silent: true }); // la pantalla se repintó sin cerrarla
-      return open;
-    },
+    get isOpen() { return stillOpen(el, open, close); },
     close,
   };
 }
@@ -253,12 +255,8 @@ export function openPauseMenu(root, o) {
   }
 
   // ---------- teclas: en captura, para que Esc no llegue al juego y lo reabra en el mismo pulso ----------
-  function alive() {
-    if (open && !el.isConnected) close({ silent: true }); // la pantalla se repintó sin cerrarla
-    return open;
-  }
   function onKey(e) {
-    if (!alive() || commonKeys(e)) return;
+    if (!stillOpen(el, open, close) || commonKeys(e)) return;
     if (e.code === 'Escape') {
       e.preventDefault();
       swallow(e);
@@ -301,7 +299,7 @@ export function openPauseMenu(root, o) {
   el.querySelector('.pause-resume').focus?.();
   return {
     el,
-    get isOpen() { return alive(); },
+    get isOpen() { return stillOpen(el, open, close); },
     close,
   };
 }

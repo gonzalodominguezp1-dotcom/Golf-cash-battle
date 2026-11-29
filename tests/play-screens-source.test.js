@@ -60,11 +60,18 @@ test('dinero y XP pasan por los cierres de una sola vez (matchClose.js)', () => 
   assert.match(body('playHole'), /recordLocalHole\(\{[\s\S]*isCurrent: stillHere\(\)[\s\S]*recordMatch,/);
 });
 
-test('salir cancela lo pendiente: el final del desempate y los cierres de hoyo cuelgan de la pantalla', () => {
+test('el final del desempate local y el del hoyo por tiempo usan playScope; el desempate se cierra antes de su espera', () => {
   const tie = body('playTiebreak');
   assert.ok(tie.indexOf('settleLocalMatch(match, distances, recordMatch)') >= 0 && tie.indexOf('settleLocalMatch(') < tie.indexOf('playScope.timeout('), 'se cierra antes de la espera de 1400 ms');
   assert.doesNotMatch(tie, /setTimeout\(/);
   assert.doesNotMatch(body('playScreen'), /setTimeout\(\(\) => finish/);
+});
+
+test('los avisos no conviven con la pausa: se enseñan con showNotice, y Enter y Esc son suyos', () => {
+  assert.doesNotMatch(main, /app\.append\(overlay\)/);
+  assert.match(main, /window\.addEventListener\('keydown', \(e\) => \{\s*if \(overlayKey\(e\)\) return;/);
+  const open = body('playScreen').split('function openSettingsMenu() {')[1];
+  assert.match(open, /^\s*if \(layers\.pauseOpen\) return layers\.resumePause\(\);\s*if \(!layers\.canPause\) return;\s*game\.setPaused/);
 });
 
 test('la navegación pasa por la guarda de la partida, también al repintar la misma pantalla', () => {

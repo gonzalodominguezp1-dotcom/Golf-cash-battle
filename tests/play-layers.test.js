@@ -7,6 +7,7 @@ import { installMiniDom } from './helpers/miniDom.js';
 register('./helpers/cssStubLoader.mjs', import.meta.url);
 const dom = installMiniDom({ matchMedia: () => ({ matches: false }) });
 const { createHoleEnd, createPlayLayers } = await import('../src/ui/playLayers.js');
+const { overlayKey } = await import('../src/ui/keys.js');
 const { SettingsStore } = await import('../src/settings/settings.js');
 
 const TIER = { id: 'silver', name: 'Plata', entryFee: 5 };
@@ -125,6 +126,74 @@ test('con un resultado o una confirmación a la vista no se abre la pausa', () =
   x.openPause();
   assert.equal(x.layers.pauseOpen, false);
 }));
+
+// ---------- avisos (.overlay) ----------
+
+const NOTICE = '<div class="overlay"><div class="card"><button class="primary">Reintentar</button><button class="ghost cancel">Salir</button></div></div>';
+function notice(x, log = x.log) {
+  const box = dom.doc.createElement('div');
+  box.innerHTML = NOTICE;
+  const el = box.firstElementChild;
+  el.querySelector('.primary').addEventListener('click', () => { el.remove(); log.push('retry'); });
+  el.querySelector('.cancel').addEventListener('click', () => { el.remove(); log.push('cancel'); });
+  return el;
+}
+
+/** Como main.js y GolfGame: los dos escuchan en window, primero el atajo global y después el juego, que abre la pausa con Esc. */
+function withKeys(x, fn) {
+  const global = (e) => { overlayKey(e); };
+  const game = (e) => { if (e.code === 'Escape' && x.layers.canPause) { x.s.game.setPaused(true); x.openPause(); } };
+  dom.win.addEventListener('keydown', global);
+  dom.win.addEventListener('keydown', game);
+  try { fn(); } finally {
+    dom.win.removeEventListener('keydown', global);
+    dom.win.removeEventListener('keydown', game);
+  }
+}
+
+test('con un aviso a la vista no se abre la pausa; al quitarlo, sí', () => scene(async (x) => {
+  const el = notice(x);
+  x.layers.showNotice(el);
+  assert.equal(x.layers.canPause, false);
+  x.openPause();
+  assert.equal(x.layers.pauseOpen, false);
+  el.remove();
+  assert.equal(x.layers.canPause, true);
+  x.openPause();
+  assert.equal(x.layers.pauseOpen, true);
+}));
+
+// como siempre: Esc pulsa el primer botón del aviso, que en retryMsg es «Reintentar»
+for (const code of ['Enter', 'Escape']) {
+  test(`${code} con un aviso es suyo y no abre la pausa, tampoco si esa misma tecla lo cierra`, () => scene(async (x) => {
+    withKeys(x, () => {
+      x.layers.showNotice(notice(x));
+      dom.doc.pressKey(code, { target: dom.body });
+      assert.deepEqual(x.log, ['retry']);
+      assert.equal(x.layers.pauseOpen, false);
+      assert.equal(x.s.game.paused, false);
+    });
+  }));
+}
+
+test('un aviso que llega con la pausa abierta la cierra en silencio y se queda con Enter', () => scene(async (x) => {
+  withKeys(x, () => {
+    x.openPause();
+    x.s.game.setPaused(true);
+    x.log.length = 0;
+    x.layers.showNotice(notice(x));
+    assert.equal(x.layers.pauseOpen, false);
+    assert.equal(x.s.game.paused, false);
+    dom.doc.pressKey('Enter', { target: dom.body });
+    assert.deepEqual(x.log, ['retry']);
+  });
+}));
+
+test('sin aviso, el atajo de los avisos no toca la tecla', () => {
+  const ev = dom.doc.dispatchKey('keydown', { code: 'Escape', target: dom.body });
+  assert.equal(overlayKey(ev), false);
+  assert.equal(ev.defaultPrevented, false);
+});
 
 // ---------- salir ----------
 
