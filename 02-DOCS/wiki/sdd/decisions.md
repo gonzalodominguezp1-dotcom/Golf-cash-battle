@@ -431,9 +431,18 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Corrección (2026-11-30, misma fecha):** los tres sombreadores ASCII no compilaban desde la profundidad 3D: `depthMain` cerraba `main()` y `FRAG_TAIL` añadía otra llave. El elemento no se dibujaba. Corregido, y comprobado compilando los 9 sombreadores (3 tipos x 3 calidades) en el navegador. Las pruebas anteriores no lo detectaban: se añade un test de llaves equilibradas (`tests/ascii-neon.test.js`, 10/10). En el laboratorio, la cámara de los elementos ASCII se aleja (dist 75) para verlos enteros.
 
 ## 2026-11-30 · Volumen 3D de los caracteres ASCII (feature: assets-entorno-1a1)
+- **Superada** por «Grosor, bisel y halo del volumen ASCII» (misma fecha, más abajo). Se deja como historia.
 - **Qué pidió el usuario:** que el ASCII del cielo neón parezca un diseño 3D de three.js (bloques con grosor), no copias planas.
 - **Decisión:** cada carácter es un bloque. El sombreador lanza un rayo desde la cámara por el bloque (`ASCII_EXTRUDE` en `assets/asciiNeon.js`): primer punto con tinta = cara de delante (brillante) o lateral (más oscuro cuanto más hondo). Pasos por calidad: 4 / 6 / 9. Mezcla normal con alfa (antes aditiva, que no podía dar volumen). Alfas del layout subidos (nubes 0,85; pilares 0,9; naves 0,95).
 - **Coste:** 0 triángulos y 0 llamadas más. Coste de fragmento: hasta 9 muestras por píxel en Alto; no medido en GPU real ni en móvil.
 - **Corrección:** el intento anterior (copias traseras) no era lo que pedía el usuario y se quita.
 - **Pruebas:** `tests/ascii-neon.test.js` 10/10. Los 9 sombreadores compilan en el navegador. Revisión visual: solo a escala pequeña en el laboratorio; el ajuste fino de luz y grosor sale de ver el laboratorio a tamaño real.
 - **Pendiente:** visto bueno del usuario del volumen; decidir si el grosor y la luz se ajustan.
+
+## 2026-11-30 · Grosor, bisel y halo del volumen ASCII (feature: assets-entorno-1a1)
+- **Qué pidió el usuario:** el primer volumen se veía plano y el grosor no se notaba. Quiere texto extruido 3D de three.js en el color del neón del tema.
+- **Por qué no se veía:** el rayo solo se desplazaba por paralaje. Con la cámara cerca del centro de la órbita, el desplazamiento era de 0,1 a 0,2 celdas. Así el lateral casi no asomaba.
+- **Decisión:** `ASCII_EXTRUDE` sube `depth` de 0,7 a 1,5 y añade una extrusión oblicua fija (`bias` -0,16 / 0,26 celdas). Así el lateral asoma abajo a la derecha también de frente. El recorrido tiene un tope (`maxShift` 1,1 celdas). La luz es fija (`light` 0,55 / 0,45 / 0,7). La cara frontal lleva bisel (`bevel` 1,6), centro del trazo vivo, borde claro, brillo especular y un gradiente vertical dentro de cada carácter. El lateral tiene dos tonos: el iluminado es el neón al 72 % y el de sombra se tiñe del otro neón del tema. El lateral se oscurece con la profundidad y tiene una arista viva junto a la cara. Fuera del trazo va un halo neón (`glow` 0,65) con el canal G del atlas.
+- **Sin muestras extra:** la profundidad del impacto se afina interpolando la tinta entre la muestra anterior y la que corta el umbral. Las normales del bisel y del lateral salen de `dFdx`/`dFdy` de la tinta y de la profundidad del impacto. Se calculan tras el bucle y antes de `discard`. Sigue habiendo una lectura del atlas por paso: 4 / 6 / 9.
+- **Coste:** 0 triángulos y 0 llamadas más; `ASCII_BUDGET` y los alfas del layout sin cambios.
+- **Abierto:** sin ver a tamaño real ni medir en GPU o móvil. En Bajo (4 pasos), con 1,1 celdas de recorrido, el lateral puede verse escalonado.

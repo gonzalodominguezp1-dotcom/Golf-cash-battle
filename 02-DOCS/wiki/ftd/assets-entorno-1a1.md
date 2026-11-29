@@ -260,7 +260,7 @@ Propuesta (2026-11-19) para rediseñar SOLO el entorno de `neon`, `neonPink` y `
   Presupuesto: nubes 4/7/10, pilares 2/4/6, naves 1/2/2; 3 llamadas; 14/26/36 triángulos (tope 64); 0 tiradas del
   rng del hoyo. `tests/ascii-neon.test.js` (8). `pnpm test`: solo fallan los VFX ajenos; `pnpm build` ok. Sin
   verificar: aspecto en pantalla, GLSL en GPU real, relleno en móvil. Decisión en `sdd/decisions.md`.
-  - 2026-11-30 (pedido del usuario: efecto 3D tipo three.js): cada carácter es un bloque con grosor (`ASCII_EXTRUDE`, rayo en el sombreador; Bajo 4 pasos, Medio 6, Alto 9). Mezcla normal, no aditiva. 0 triángulos y 0 llamadas más. Laboratorio: `ascii-clouds`, `ascii-pillars`, `ascii-flyers` (tema neón; cámara a 14 m). Pendiente de visto bueno del volumen.
+  - 2026-11-30 (pedido del usuario: efecto 3D tipo three.js): cada carácter es un bloque con grosor (`ASCII_EXTRUDE`, rayo en el sombreador; Bajo 4 pasos, Medio 6, Alto 9). Mezcla normal, no aditiva. Versión final 2026-11-30: grosor 1,5 celdas, extrusión oblicua fija, bisel y halo neón (ver decisiones). 0 triángulos y 0 llamadas más. Laboratorio: `ascii-clouds`, `ascii-pillars`, `ascii-flyers` (tema neón; cámara a 14 m). Pendiente de visto bueno del volumen.
 - [ ] NF — cierre y previews.
 - N5 (pista/atracciones) descartado por el usuario. (No hay N1: su contenido, quitar el agua, ya está en N0.)
 
