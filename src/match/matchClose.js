@@ -1,10 +1,10 @@
 // Cierre de una partida: pagar el premio y sumar la XP, cada cosa una sola vez. Sin DOM.
-// Regla: una partida terminada se cierra (y paga) aunque el jugador se haya ido; la XP y el resultado, solo si sigue
-// en ella (`isCurrent`).
+// Regla en local: una partida terminada se cierra, paga y suma la XP aunque el jugador se haya ido; enseñar el
+// resultado, solo si sigue en ella (`isCurrent`). Un abandono no llega a cerrarse, así que no registra nada.
 import { leaders } from './MatchService.js';
 
-/** Cierra la partida local y paga el premio. Las llamadas repetidas comparten el mismo cierre; si falla, se puede repetir. */
-export function settleOnce(match, tiebreak = {}) {
+/** Paga el premio. Las llamadas repetidas comparten el mismo cierre; si falla, se puede repetir. */
+function settleOnce(match, tiebreak = {}) {
   match.closing ??= Promise.resolve()
     .then(() => match.service.finish(match, tiebreak))
     .catch((e) => {
@@ -14,8 +14,28 @@ export function settleOnce(match, tiebreak = {}) {
   return match.closing;
 }
 
-/** Guarda un hoyo y sigue: resultado del hoyo, o final si era el último. */
-export async function recordLocalHole({ match, last, record, isCurrent, onHole, onLast, onError }) {
+/**
+ * Cierra la partida local y, con el cierre confirmado, suma la XP una vez: `record(resumen)` devuelve lo ganado, que
+ * se guarda para enseñarlo después. Devuelve `{ result, won, gained }`; si el cierre falla, se puede repetir.
+ */
+export async function settleLocalMatch(match, tiebreak, record) {
+  const result = await settleOnce(match, tiebreak);
+  if (!match.outcome) {
+    const won = result.me.position === 1 || result.me.payout > 0;
+    const gained = record({
+      position: result.me.position,
+      won,
+      entryFee: match.tier.entryFee,
+      holes: match.myHoles.filter(Boolean),
+      tiebreakWon: won && tiebreak.me !== undefined,
+    });
+    match.outcome = { result, won, gained };
+  }
+  return match.outcome;
+}
+
+/** Guarda un hoyo y sigue: resultado del hoyo, o final si era el último. `recordMatch` suma la XP de la partida. */
+export async function recordLocalHole({ match, last, record, isCurrent, onHole, onLast, onError, recordMatch }) {
   let standings;
   try {
     standings = await record();
@@ -28,30 +48,23 @@ export async function recordLocalHole({ match, last, record, isCurrent, onHole, 
     else onHole(standings);
     return;
   }
-  // se fue con la partida ya acabada y sin empate: el premio le llega igual. Con empate, salir es abandonar el desempate
-  if (last && leaders(match.players).length < 2) await settleOnce(match).catch(() => {});
+  // se fue con la partida ya acabada y sin empate: se cierra igual. Con empate, salir es abandonar el desempate
+  if (last && leaders(match.players).length < 2) await settleLocalMatch(match, {}, recordMatch).catch(() => {});
 }
 
-/** Final de una partida local: cierra, suma la XP y enseña el resultado. */
-export async function finishLocalMatch({ match, tiebreak = {}, isCurrent, record, show, fail }) {
-  let result;
+/** Final de una partida local: la cierra (si no lo estaba ya) y enseña el resultado. `fail(retry)`: el cierre falló. */
+export async function finishLocalMatch(options) {
+  const { match, tiebreak = {}, isCurrent, record, show, fail } = options;
+  let end;
   try {
-    result = await settleOnce(match, tiebreak);
+    end = await settleLocalMatch(match, tiebreak, record);
   } catch {
-    if (isCurrent()) fail();
+    if (isCurrent()) fail(() => finishLocalMatch(options));
     return;
   }
-  if (!isCurrent() || match.recorded) return;
-  match.recorded = true;
-  const won = result.me.position === 1 || result.me.payout > 0;
-  const gained = record({
-    position: result.me.position,
-    won,
-    entryFee: match.tier.entryFee,
-    holes: match.myHoles.filter(Boolean),
-    tiebreakWon: won && tiebreak.me !== undefined,
-  });
-  show({ result, won, gained });
+  if (!isCurrent() || match.shown) return;
+  match.shown = true;
+  show(end);
 }
 
 export const RECORDED_KEY = 'gcb.tournaments.recorded';

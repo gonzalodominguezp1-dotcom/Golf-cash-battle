@@ -51,16 +51,17 @@ test('la pausa y el resultado se sueltan con el juego: releasePlay y keepPlay ci
 });
 
 test('dinero y XP pasan por los cierres de una sola vez (matchClose.js)', () => {
-  assert.doesNotMatch(main, /\.service\.finish\(/, 'solo settleOnce cierra y paga');
-  assert.equal(main.split('progress.recordMatch(').length - 1, 2, 'una vez en local y otra en vivo, como función de registro');
-  assert.match(body('showResults'), /finishLocalMatch\(\{[\s\S]*isCurrent: stillHere\(\)[\s\S]*record: \(summary\) => progress\.recordMatch\(summary\)/);
-  assert.match(body('showLiveResults'), /recordOnce\(\{[\s\S]*record: \(summary\) => progress\.recordMatch\(summary\)/);
-  assert.match(body('playHole'), /recordLocalHole\(\{[\s\S]*isCurrent: stillHere\(\)/);
+  assert.doesNotMatch(main, /\.service\.finish\(/, 'solo settleLocalMatch cierra y paga');
+  assert.equal(main.split('progress.recordMatch(').length - 1, 1, 'un solo sitio suma, como función de registro');
+  assert.doesNotMatch(main, /[^.\w]recordMatch\(/, 'main.js no la llama: se la pasa a matchClose.js');
+  assert.match(body('showResults'), /finishLocalMatch\(\{[\s\S]*isCurrent: stillHere\(\),\s*record: recordMatch,[\s\S]*fail: \(retry\) => retryMsg\([^\n]*, retry, \{[^\n]*onCancel: \(\) => goHome\(\)/);
+  assert.match(main, /recordOnce\(\{[^}]*record: recordMatch,/);
+  assert.match(body('playHole'), /recordLocalHole\(\{[\s\S]*isCurrent: stillHere\(\)[\s\S]*recordMatch,/);
 });
 
 test('salir cancela lo pendiente: el final del desempate y los cierres de hoyo cuelgan de la pantalla', () => {
   const tie = body('playTiebreak');
-  assert.ok(tie.indexOf('settleOnce(match, distances)') >= 0 && tie.indexOf('settleOnce(') < tie.indexOf('playScope.timeout('), 'se paga antes de la espera de 1400 ms');
+  assert.ok(tie.indexOf('settleLocalMatch(match, distances, recordMatch)') >= 0 && tie.indexOf('settleLocalMatch(') < tie.indexOf('playScope.timeout('), 'se cierra antes de la espera de 1400 ms');
   assert.doesNotMatch(tie, /setTimeout\(/);
   assert.doesNotMatch(body('playScreen'), /setTimeout\(\(\) => finish/);
   // en vivo, un final tardío ni pinta ni saca al jugador de la pantalla en la que esté

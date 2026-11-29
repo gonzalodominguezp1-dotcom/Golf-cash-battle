@@ -31,7 +31,7 @@ import { installThumbObserver, thumbCached, upgradeImg, warmThumbs } from './ui/
 import { mountAuth } from './ui/authScreen.js';
 import { LiveRoom } from './match/LiveRoom.js';
 import { seatLook } from './match/playerRules.js';
-import { finishLocalMatch, recordLocalHole, recordOnce, settleOnce } from './match/matchClose.js';
+import { finishLocalMatch, recordLocalHole, recordOnce, settleLocalMatch } from './match/matchClose.js';
 import { botSkinsOf, buildRoster, humanLeaders, liveStandings, roundComplete, roundReady, roundState, seededRng, withBotSkins } from './match/liveRules.js';
 import { notify } from './ui/notifyPopup.js';
 import { createNotifier } from './ui/notifier.js';
@@ -839,6 +839,7 @@ function playHole(match, index, { prepared = null, reuse = false } = {}) {
         onHole: (standings) => showResultScreen(practiceHoleModel(match, index, course, strokes, standings, dq)),
         onLast: () => afterLastHole(match),
         onError: () => alertMsg('Se ha perdido la conexión con el servidor. Tu partida sigue guardada.'),
+        recordMatch,
       });
     },
   });
@@ -956,8 +957,8 @@ function playTiebreak(match, tied) {
     place: () => holePlace({ index: match.holes, holes: match.holes, tiebreak: true }),
     onDone: (g, _strokes, banner) => {
       const distances = { me: g.distanceToCup(), ...g.botDistances() };
-      // la partida ya está decidida: se cierra (y paga) ahora; lo que se cancela al salir es solo enseñar el final
-      settleOnce(match, distances).catch(() => {}); // si falla, showResults lo repite
+      // la partida ya está decidida: se cierra, paga y suma la XP ahora. Lo que se cancela al salir es enseñar el final
+      settleLocalMatch(match, distances, recordMatch).catch(() => {}); // si falla, showResults lo intenta y deja reintentar
       const winner = Object.entries(distances).sort((a, b) => a[1] - b[1])[0][0];
       banner(winner === 'me' ? '¡El más cercano!' : 'Casi…');
       playScope.timeout(() => showResults(match, distances), 1400);
@@ -986,14 +987,17 @@ function tiebreakInfo(distances) {
   return { mine: distances.me, best: sorted[0], position: sorted.indexOf(distances.me) + 1 };
 }
 
+/** Suma la XP, la victoria y la racha. Solo se pasa a los cierres de matchClose.js, que la llaman una vez por partida. */
+const recordMatch = (summary) => progress.recordMatch(summary);
+
 function showResults(match, tiebreak = {}) {
   return finishLocalMatch({
     match,
     tiebreak,
     isCurrent: stillHere(),
-    record: (summary) => progress.recordMatch(summary),
+    record: recordMatch,
     show: (end) => showResultScreen(localFinalModel(match, tiebreak, end)),
-    fail: () => alertMsg('No se ha podido cerrar la partida. Prueba otra vez.'),
+    fail: (retry) => retryMsg('No se ha podido cerrar la partida.', retry, { cancelLabel: 'Volver al lobby', onCancel: () => goHome() }),
   });
 }
 
@@ -1585,7 +1589,7 @@ async function showLiveResults(live) {
       match,
       rows: liveRanking(live).all,
       parOf: (i) => COURSES[match.courses[i]].par,
-      record: (summary) => progress.recordMatch(summary),
+      record: recordMatch,
     });
     // antes de pintar: stopLive quita cualquier .overlay abierto y suelta el latido. La capa .rs no es un .overlay
     stopLive();

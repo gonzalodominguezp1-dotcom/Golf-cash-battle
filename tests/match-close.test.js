@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MatchService } from '../src/match/MatchService.js';
-import { RECORDED_KEY, finishLocalMatch, recordLocalHole, recordOnce, settleOnce } from '../src/match/matchClose.js';
+import { RECORDED_KEY, finishLocalMatch, recordLocalHole, recordOnce, settleLocalMatch } from '../src/match/matchClose.js';
 import { roundState } from '../src/match/liveRules.js';
 
 /** Mesa local de pago de 2 jugadores con los totales dados; `paid` apunta cada premio abonado. */
@@ -69,7 +69,7 @@ test('ganar por el desempate cuenta como desempate ganado', async () => {
   assert.equal(s.log[0][1].tiebreakWon, true);
 });
 
-test('si sale mientras se cierra: el premio llega, pero ni suma XP ni pinta nada', async () => {
+test('si sale mientras se cierra: el premio llega y la XP suma una vez, pero no se pinta nada', async () => {
   const { match, paid } = localMatch();
   const release = holdFinish(match);
   let here = true;
@@ -79,17 +79,65 @@ test('si sale mientras se cierra: el premio llega, pero ni suma XP ni pinta nada
   release();
   await done;
   assert.equal(paid.length, 1);
-  assert.deepEqual(s.log, []);
+  assert.deepEqual(names(s.log), ['record']);
 });
 
-test('el premio no espera al cartel del desempate: se cierra al acabar el tiro y el final reutiliza ese cierre', async () => {
+const TIE = { me: 0.4, bot0: 1.2 };
+/** Al acabar el tiro del desempate: cierra y registra sin esperar a los 1400 ms del cartel. */
+const closeTie = (match, log) => settleLocalMatch(match, TIE, (summary) => { log.push(['record', summary]); return 'xp'; });
+
+test('desempate: si sale durante los 1400 ms, el premio, la victoria y la racha ya están, una sola vez', async () => {
   const { match, paid } = localMatch({ me: 9, bot: 9 });
-  await settleOnce(match, { me: 0.4, bot0: 1.2 });
-  assert.equal(paid.length, 1, 'pagado aunque nadie llegue a pintar el final');
-  const s = screen(match);
-  await s.run({ me: 0.4, bot0: 1.2 });
+  const log = [];
+  await closeTie(match, log); // y nadie llega a pintar el final
   assert.equal(paid.length, 1);
-  assert.deepEqual(names(s.log), ['record', 'show']);
+  assert.deepEqual(log, [['record', { position: 1, won: true, entryFee: 5, holes: [{ strokes: 9, par: 9 }], tiebreakWon: true }]]);
+});
+
+test('desempate: si se queda, el final enseña lo que ya ganó sin volver a sumar ni a pagar', async () => {
+  const { match, paid } = localMatch({ me: 9, bot: 9 });
+  const log = [];
+  await closeTie(match, log);
+  const s = screen(match);
+  await s.run(TIE);
+  assert.deepEqual([paid.length, log.length], [1, 1]);
+  assert.deepEqual(names(s.log), ['show']);
+  assert.equal(s.log[0][1].gained, 'xp');
+  assert.equal(s.log[0][1].won, true);
+  assert.equal(s.log[0][1].result.me.payout, paid[0]);
+});
+
+test('desempate: con el cierre aún en vuelo al pasar los 1400 ms, tampoco se suma dos veces', async () => {
+  const { match, paid } = localMatch({ me: 9, bot: 9 });
+  const release = holdFinish(match);
+  const log = [];
+  const early = closeTie(match, log);
+  const s = screen(match);
+  const end = s.run(TIE);
+  assert.deepEqual([log.length, s.log.length], [0, 0], 'nada se registra hasta que se confirma el cierre');
+  release();
+  await Promise.all([early, end]);
+  assert.equal(paid.length, 1);
+  assert.deepEqual([...names(log), ...names(s.log)], ['record', 'show']);
+});
+
+test('si el cierre falla no se registra nada; «Reintentar» lo repite y acaba en el final', async () => {
+  const { match, paid } = localMatch({ me: 9, bot: 9 });
+  const real = match.service.finish;
+  match.service.finish = async () => { throw new Error('red'); };
+  const log = [];
+  await assert.rejects(closeTie(match, log));
+  assert.deepEqual(log, []);
+  let retry = null;
+  const s = screen(match, { fail: (again) => { s.log.push(['fail']); retry = again; } });
+  await s.run(TIE);
+  await retry();
+  assert.deepEqual(names(s.log), ['fail', 'fail'], 'si vuelve a fallar, vuelve a preguntar');
+  match.service.finish = real;
+  await retry();
+  assert.deepEqual(names(s.log), ['fail', 'fail', 'record', 'show']);
+  assert.equal(s.log[2][1].tiebreakWon, true, 'con las distancias del desempate');
+  assert.equal(paid.length, 1);
 });
 
 test('si el cierre falla se avisa solo si sigue ahí, y se puede repetir', async () => {
@@ -115,6 +163,7 @@ function holeRun(match, over = {}) {
   const run = recordLocalHole({
     match, last: false, isCurrent: () => true, record: async () => ['fila'],
     onHole: (standings) => log.push(['hole', standings]), onLast: () => log.push(['last']), onError: () => log.push(['error']),
+    recordMatch: () => { log.push(['xp']); },
     ...over,
   });
   return { log, run };
@@ -129,7 +178,7 @@ test('al guardar un hoyo: resultado del hoyo, o final si era el último', async 
   assert.deepEqual(b.log, [['last']]);
 });
 
-test('si salió mientras se guardaba el hoyo no se pinta nada; si era el último y sin empate, el premio llega', async () => {
+test('si salió mientras se guardaba el hoyo no se pinta nada; si era el último y sin empate, premio y XP llegan', async () => {
   const mid = localMatch();
   const a = holeRun(mid.match, { isCurrent: () => false });
   await a.run;
@@ -137,12 +186,13 @@ test('si salió mientras se guardaba el hoyo no se pinta nada; si era el último
   const end = localMatch();
   const b = holeRun(end.match, { last: true, isCurrent: () => false });
   await b.run;
-  assert.deepEqual(b.log, []);
+  assert.deepEqual(b.log, [['xp']]);
   assert.equal(end.paid.length, 1);
   // con empate falta jugar el desempate: salir es abandonarlo, no hay nada que cerrar
   const tie = localMatch({ me: 9, bot: 9 });
-  await holeRun(tie.match, { last: true, isCurrent: () => false }).run;
-  assert.deepEqual(tie.paid, []);
+  const c = holeRun(tie.match, { last: true, isCurrent: () => false });
+  await c.run;
+  assert.deepEqual([tie.paid, c.log], [[], []], 'un abandono no paga ni registra nada');
 });
 
 test('si falla al guardar el hoyo se avisa solo si sigue ahí', async () => {
