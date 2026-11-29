@@ -144,13 +144,12 @@ los entornos tras la aprobación.
 - `pnpm test` en verde. Recapturar previews (`pnpm previews:capture`).
 
 ## ESTADO ACTUAL (2026-11-30)
-**Hecho y aprobado por el usuario (visto bueno 2026-11-30):** L (laboratorio), 0 (viento), 1 (árbol redondo), 2 (pino), 3 (palmera), 4 (arbustos), 5 (césped), 6 (flores), 7 (rocas), 8 (agua), 9 (especiales), los muros, el neón (N2 ciudad, N3 pilones y cristales, N4 suelo y montañas, N6 agua) y el volumen de los elementos ASCII del cielo neón (N7, 2026-11-30).
+**Hecho y aprobado por el usuario (visto bueno 2026-11-30):** L (laboratorio), 0 (viento), 1 (árbol redondo), 2 (pino), 3 (palmera), 4 (arbustos), 5 (césped), 6 (flores), 7 (rocas), 8 (agua), 9 (especiales), los muros, el neón (N2 ciudad, N3 pilones y cristales, N4 suelo y montañas, N6 agua), el volumen de los elementos ASCII del cielo neón (N7) y la ceniza y erupción (V1).
 
 **Pendiente, en este orden:**
-1. Visto bueno del usuario de la ceniza y la erupción (V1). Están en código, pero el usuario aún no los ha visto (ver «Dónde verlo»).
-2. Decidir si las nubes, pilares y naves ASCII del cielo neón pasan a un solo color (hoy mezclan dos neones).
-3. Paso V2 (árboles y rocas volcánicas), V3 (lago de lava con agua nueva), V4 (caldera).
-4. Paso T (un tema distinto por mapa) y Paso F (cierre).
+1. Decidir si las nubes, pilares y naves ASCII del cielo neón pasan a un solo color (hoy mezclan dos neones).
+2. Paso V2 (árboles y rocas volcánicas), V3 (lago de lava con agua nueva), V4 (caldera).
+3. Paso T (un tema distinto por mapa) y Paso F (cierre).
 
 Luces (F2), shaders y optimización: no tocar (aplazado).
 
@@ -158,7 +157,7 @@ Luces (F2), shaders y optimización: no tocar (aplazado).
 
 **Dónde verlo (ceniza y erupción):****
 - Los cambios de V1 están **sin commit** en el worktree `C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica` (rama `la-chaqueta-bionica`). La carpeta principal (`main`) no los tiene: si el juego o el laboratorio se abren desde ahí, no aparecen.
-- Laboratorio: configuración `chaqueta-lab` de `.claude/launch.json` (puerto 5173), que apunta al worktree. La entrada `ash-tuft` solo muestra la ceniza con el tema `caldera` (`volcano` no lo usa ningún hoyo). La erupción no tiene entrada en el laboratorio: solo se ve en el juego, en el hoyo «Dentro del Volcán».
+- Laboratorio: configuración `chaqueta-lab` de `.claude/launch.json` (puerto 5173), que apunta al worktree. La entrada `ash-tuft` solo muestra la ceniza con el tema `caldera` (`volcano` no lo usa ningún hoyo). La erupción tiene entrada propia en el laboratorio (`eruption`, temas `volcano` y `caldera`, animada). En el juego solo sale en «Dentro del Volcán», en el centro del mapa.
 - En el juego: lava y caldera usan ceniza (`addAsh` en `environment.js`); la erupción sale en `volcano` y `caldera` (`themes.js`, `eruption: true`).
 
 **Dónde se trabaja:** el worktree de arriba. Commits y push solo ahí, nunca a `main` ni a la rama del otro. pnpm siempre. No abrir navegador ni arrancar servidores para verificar: el usuario verifica.
@@ -179,7 +178,7 @@ Luces (F2), shaders y optimización: no tocar (aplazado).
 - [x] Paso 8 — agua (`water.js` integrado en `environment.js` 2026-11-19; visto bueno 2026-11-30).
 - [x] Paso 9 — especiales (pino nevado, cactus, árbol seco): visto bueno 2026-11-30; integrados en `environment.js`.
 - [x] Muros (antes llamado «Paso M»): visto bueno 2026-11-30. Los 17 temas construyen sus muros con su familia en `course.js`; esquina de 0,5 m por familia, sin pivote; vallas de playa y otoño sin esquina; neón fijo (azul en `neon` y `cyber2078`, rosa en `neonPink`); el Templo de la Selva usa muros de playa (`wallTheme: 'beach'`). Pendiente solo: decidir si las nubes y naves ASCII del cielo van en un solo color (la profundidad 3D está en N7).
-- [ ] Paso V — lava y caldera. V1 (ceniza y erupción): hecho en código, sin commit, pendiente de visto bueno. V2, V3 y V4: sin empezar.
+- [ ] Paso V — lava y caldera. V1 (ceniza y erupción): visto bueno 2026-11-30, integrado en el juego (`environment.js`). V2, V3 y V4: sin empezar.
 - [ ] Paso T — un tema distinto por mapa: sin empezar.
 - [ ] Luces (F2), shaders y optimización: aplazado por decisión del usuario (2026-11-24).
 - [ ] Paso F — cierre: pendiente. Ya retirados `makeRock` y `makeFlower` de `environment.js` (2026-11-24). Falta retirar `makeTree`, `makeTuft`, `makeGrassClump` y `waterShader` cuando lava y caldera ya no los usen. La familia `makeLush*`, `makeReeds` y `makeLilyPad` sale con el hub 3D y el «Antes» del agua (decidido 2026-11-24).

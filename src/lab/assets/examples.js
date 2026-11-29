@@ -11,6 +11,7 @@ import { makeIceWall } from '../../game/render/assets/iceWalls.js';
 import { makeWallCorner } from '../../game/render/assets/wallCorners.js';
 import { oldAshPatch, newAshPatch } from './grassPatch.js';
 import { makeAsciiClouds, makeAsciiPillars, makeAsciiFlyers } from '../../game/render/assets/asciiNeon.js';
+import { makeEruption } from '../../game/render/assets/eruption.js';
 import { woodMaps, rockFloorMaps } from '../../game/render/textures.js';
 import { THEMES } from '../../game/themes.js';
 import { WALL_HALF } from '../../game/physics.js';
@@ -164,6 +165,25 @@ registerAsset({
   label: 'Mata · ceniza (lava y caldera, V1)',
   makeOld: (rng, preset) => oldAshPatch(rng, preset),
   makeNew: (rng, preset) => (ASH_THEMES.has(themeIdOf(preset.sceneTheme)) ? newAshPatch(rng, preset) : null),
+});
+
+// Erupción (Paso V1, eruption.js): columna de ceniza y brasas sobre el cráter. Solo volcán y caldera (como en el juego).
+// Se anima con el reloj del laboratorio (userData.wall.update). El nivel de calidad llega como texto: se pasa a número.
+const ERUPTION_THEMES = new Set(['volcano', 'caldera']);
+const LEVEL_NUM = { low: 0, medium: 1, high: 2 };
+registerAsset({
+  id: 'eruption',
+  label: 'Volcán · erupción (columna de ceniza y brasas, V1)',
+  makeOld: () => null,
+  makeNew: (rng, preset) => {
+    if (!ERUPTION_THEMES.has(themeIdOf(preset.sceneTheme))) return null;
+    const level = typeof preset.level === 'string' ? LEVEL_NUM[preset.level] ?? 1 : preset.level;
+    const e = makeEruption({ rng, center: [0, 0], radius: 14, base: 2, level, wind: [1, 0.3] });
+    const g = new THREE.Group();
+    g.add(e.group);
+    g.userData.wall = { update: (t) => e.update(t) };
+    return withLab(g, { dist: 30, target: [0, 8, 0], keepShadows: true });
+  },
 });
 
 // Elementos ASCII del cielo neón (assets/asciiNeon.js, 2026-11-30): solo temas neón. En el juego están a 100-146 m;
