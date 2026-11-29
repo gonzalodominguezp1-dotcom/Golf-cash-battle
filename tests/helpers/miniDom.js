@@ -42,6 +42,20 @@ function makeEvent(type, init = {}) {
   return ev;
 }
 
+// MutationObserver mínimo: avisa en una microtarea cuando cambian nodos o clases (no da los registros)
+const observers = new Set();
+const mutated = () => { for (const o of observers) o._queue(); };
+class MiniObserver {
+  constructor(fn) { this.fn = fn; this.queued = false; }
+  observe() { observers.add(this); }
+  disconnect() { observers.delete(this); }
+  _queue() {
+    if (this.queued) return;
+    this.queued = true;
+    queueMicrotask(() => { this.queued = false; if (observers.has(this)) this.fn([], this); });
+  }
+}
+
 export class Node_ extends Target {
   constructor(tag = 'div', doc = null) {
     super();
@@ -66,7 +80,7 @@ export class Node_ extends Target {
       set: (_, k, v) => { self.setAttribute(`data-${String(k).replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`, v); return true; },
     });
   }
-  _syncClass() { this._attrs.set('class', [...this._classes].join(' ')); }
+  _syncClass() { this._attrs.set('class', [...this._classes].join(' ')); mutated(); }
   get children() { return this.childNodes.filter((n) => n instanceof Node_); }
   get firstElementChild() { return this.children[0] ?? null; }
   get id() { return this._attrs.get('id') ?? ''; }
@@ -79,7 +93,9 @@ export class Node_ extends Target {
   set disabled(v) { v ? this.setAttribute('disabled', '') : this.removeAttribute('disabled'); }
   setAttribute(k, v) {
     this._attrs.set(k, String(v));
-    if (k === 'class') this._classes = new Set(String(v).split(/\s+/).filter(Boolean));
+    if (k !== 'class') return;
+    this._classes = new Set(String(v).split(/\s+/).filter(Boolean));
+    mutated();
   }
   getAttribute(k) { return this._attrs.get(k) ?? null; }
   hasAttribute(k) { return this._attrs.has(k); }
@@ -92,6 +108,7 @@ export class Node_ extends Target {
     this.childNodes = [];
     this._text = '';
     parseInto(this, String(html), this.ownerDocument);
+    mutated();
   }
   get outerHTML() {
     const attrs = [...this._attrs].map(([k, v]) => ` ${k}="${v}"`).join('');
@@ -103,10 +120,12 @@ export class Node_ extends Target {
     n.remove();
     n.parentNode = this;
     this.childNodes.push(n);
+    mutated();
     return n;
   }
   remove() {
     if (!this.parentNode) return;
+    mutated();
     this.parentNode.childNodes = this.parentNode.childNodes.filter((c) => c !== this);
     this.parentNode = null;
     if (this.ownerDocument?.activeElement && (this.ownerDocument.activeElement === this || this.contains(this.ownerDocument.activeElement))) this.ownerDocument.activeElement = this.ownerDocument.body;
@@ -237,6 +256,7 @@ export function installMiniDom({ matchMedia = () => false } = {}) {
   // las fábricas necesitan el documento; el elemento raíz cuenta como conectado
   Object.defineProperty(docEl, 'isConnected', { get: () => true });
   Object.assign(globalThis, {
+    MutationObserver: MiniObserver,
     document: doc,
     window: Object.assign(win, { addEventListener: win.addEventListener.bind(win), matchMedia }),
     matchMedia,
@@ -254,5 +274,5 @@ export function installMiniDom({ matchMedia = () => false } = {}) {
     if (!ev.defaultPrevented && button && (code === 'Enter' || (code === 'Space' && !init.repeat))) ev.target.click();
     return ev;
   };
-  return { win, doc, body, event: makeEvent };
+  return { win, doc, body, event: makeEvent, observerCount: () => observers.size };
 }

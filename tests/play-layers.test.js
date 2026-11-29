@@ -160,6 +160,24 @@ test('si la ronda deja de estar abierta, la pregunta se cierra y salir ya no pre
   assert.ok(x.log.includes('exit'));
 }));
 
+for (const to of ['closing', 'done']) {
+  test(`open → ${to} con el foco en «Seguir jugando»: ningún Enter suelto sale después`, () => scene(async (x) => {
+    x.layers.showResult(waiting(x.log));
+    x.tick(2000);
+    x.layers.back();
+    assert.equal(dom.doc.activeElement.classList.contains('pause-keep'), true);
+    x.layers.showResult(waiting(x.log, to));
+    assert.equal(x.layers.confirmOpen, false);
+    assert.equal(dom.doc.activeElement === x.layers.resultEl, true, 'el foco está en la pantalla');
+    for (const ms of [0, 899, 2, 2000]) {
+      x.tick(ms);
+      dom.doc.pressKey('Enter');
+      dom.doc.pressKey('Enter', { target: dom.body });
+    }
+    assert.deepEqual(x.log.filter((l) => l === 'exit'), []);
+  }));
+}
+
 test('«atrás» en un hoyo pregunta con su aviso; sin aviso (Modo Libre) y en el final sale directamente', () => scene(async (x) => {
   x.layers.showResult(hole(x.log, 'La partida de práctica se pierde.'));
   x.layers.back();

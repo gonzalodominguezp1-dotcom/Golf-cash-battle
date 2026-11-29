@@ -134,11 +134,124 @@ for (const html of ['<div class="sr-root"></div>', '<div class="overlay"></div>'
     dom.doc.pressKey('Enter');
     view.el.querySelector('.rs-again').click();
     assert.equal(log.again, 0);
-    top.remove();
-    dom.doc.pressKey('Enter');
-    assert.equal(log.again, 1, 'al quitar la capa vuelve a responder');
   }));
+
+  for (const [name, press] of Object.entries(PRESSES)) {
+    test(`al desaparecer ${html} (${name}): nada a 899 ms, responde a 901 ms`, () => clocked(async ({ mount, layer, tick }) => {
+      const { model, log } = finalModel();
+      const view = mount(model);
+      tick(2000);
+      const top = layer(html);
+      await flush();
+      tick(5000);
+      top.remove();
+      await flush();
+      tick(899);
+      press(view);
+      assert.equal(log.again, 0);
+      tick(2);
+      press(view);
+      assert.equal(log.again, 1);
+    }));
+  }
 }
+
+test('cerrar una capa por su clase (is-closing) cuenta como que desaparece; quitar después el nodo ya no rearma', () => clocked(async ({ mount, layer, tick }) => {
+  const { model, log } = finalModel();
+  mount(model);
+  tick(2000);
+  const top = layer('<div class="pause" role="alertdialog"></div>');
+  await flush();
+  top.classList.add('is-closing');
+  await flush();
+  tick(160);
+  top.remove();
+  await flush();
+  tick(739);
+  dom.doc.pressKey('Enter', { target: dom.body });
+  assert.equal(log.again, 0);
+  tick(2);
+  dom.doc.pressKey('Enter', { target: dom.body });
+  assert.equal(log.again, 1);
+}));
+
+/** Como showSkinReveal: al cerrarlo devuelve el foco y resuelve (o falla), y `.sr-root` sigue a la vista 220 ms. */
+async function claimWithReveal({ mount, layer, tick }, settle) {
+  const { model, log } = finalModel();
+  let claim;
+  model.actions.onClaim = () => new Promise((resolve, reject) => { claim = { resolve, reject }; });
+  const view = mount(model);
+  tick(2000);
+  const opener = view.el.querySelector('.rs-claim');
+  opener.focus();
+  opener.click();
+  const reveal = layer('<div class="sr-root"><button type="button">Continuar</button></div>');
+  reveal.querySelector('button').focus();
+  await flush();
+  tick(4000);
+  opener.focus();
+  settle(claim);
+  await flush();
+  tick(220);
+  reveal.remove();
+  await flush();
+  return { view, log };
+}
+
+const CLAIMS = {
+  'sin más recompensas': (c) => c.resolve(0),
+  'con recompensas por abrir': (c) => c.resolve(1),
+  fallida: (c) => c.reject(new Error('sin red')),
+};
+for (const [how, settle] of Object.entries(CLAIMS)) {
+  for (const [name, press] of Object.entries(PRESSES)) {
+    test(`reclamación ${how} (${name}): 900 ms desde que se retira el reveal y el foco no va a la revancha`, async (tc) => {
+      const errors = tc.mock.method(console, 'error', () => {});
+      await clocked(async (x) => {
+        const { view, log } = await claimWithReveal(x, settle);
+        assert.ok(dom.doc.activeElement !== dom.body && view.el.contains(dom.doc.activeElement), 'el foco vuelve al resultado');
+        assert.notEqual(dom.doc.activeElement, view.el.querySelector('.rs-again'));
+        x.tick(1); // 221 ms después de cerrar el reveal
+        press(view);
+        x.tick(898);
+        press(view);
+        assert.equal(log.again, 0, '899 ms desde la retirada');
+        x.tick(2);
+        press(view);
+        assert.equal(log.again, 1, '901 ms desde la retirada');
+      });
+      assert.equal(errors.mock.callCount(), how === 'fallida' ? 1 : 0);
+    });
+  }
+}
+
+test('una reclamación que falla sin llegar a taparse también rearma y «Abrir» sigue ahí', async (tc) => {
+  tc.mock.method(console, 'error', () => {});
+  await clocked(async ({ mount, tick }) => {
+    const { model, log } = finalModel();
+    model.actions.onClaim = async () => { throw new Error('sin red'); };
+    const view = mount(model);
+    tick(2000);
+    view.el.querySelector('.rs-claim').click();
+    await flush();
+    assert.equal(dom.doc.activeElement, view.el);
+    assert.equal(view.el.querySelector('.rs-claim').disabled, false);
+    tick(899);
+    dom.doc.pressKey('Enter', { target: dom.body });
+    assert.equal(log.again, 0);
+    tick(2);
+    dom.doc.pressKey('Enter', { target: dom.body });
+    assert.equal(log.again, 1);
+  });
+});
+
+test('al cerrar el resultado deja de vigilar las capas', () => clocked(async ({ mount }) => {
+  const before = dom.observerCount();
+  const view = mount(finalModel().model);
+  assert.equal(dom.observerCount(), before + 1);
+  view.close();
+  assert.equal(dom.observerCount(), before);
+}));
 
 test('mientras se reclaman recompensas no se ejecuta nada más y «Abrir» no se repite', () => clocked(async ({ mount, tick }) => {
   const { model, log } = finalModel();
@@ -163,6 +276,7 @@ test('mientras se reclaman recompensas no se ejecuta nada más y «Abrir» no se
   await flush();
   assert.equal(view.busy, false);
   assert.match(view.el.querySelector('.rs-progress').textContent, /Tienes 1 recompensa/);
+  tick(901); // reclamar vuelve a bloquear los botones
   view.el.querySelector('.rs-again').click();
   assert.equal(log.again, 1);
 }));
@@ -273,9 +387,44 @@ test('espera con la ronda abierta: avisa del desempate, no promete el premio y n
   assert.doesNotMatch(view.el.textContent, /el premio te llega|renuncias/);
   view.update(waitingModel(['x'], { round: 'done' }));
   assert.equal(view.el.querySelector('#rs-title'), title, 'sin recrear nodos');
-  assert.match(view.el.textContent, /el premio te llega igual al saldo/);
+  assert.match(view.el.textContent, /Si sales antes del final, el premio te llega igual, pero no sumas la XP, la victoria ni la racha/);
   assert.ok(view.el.querySelector('.rs-exit').classList.contains('primary'));
 }));
+
+for (const round of ['open', 'closing', 'done']) {
+  test(`espera (${round}): ni el foco ni Enter sobre body van a «Salir»; con el foco puesto en él, Enter sale`, () => clocked(async ({ mount, tick }) => {
+    let exits = 0;
+    const view = mount(waitingModel(['x'], { round, actions: { onExit: () => { exits++; } } }));
+    assert.equal(dom.doc.activeElement === view.el, true, 'el foco está en la pantalla');
+    tick(2000);
+    dom.doc.pressKey('Enter');
+    dom.doc.pressKey('Enter', { target: dom.body });
+    assert.equal(exits, 0);
+    view.el.querySelector('.rs-exit').focus();
+    dom.doc.pressKey('Enter');
+    assert.equal(exits, 1);
+  }));
+}
+
+for (const [from, to] of [['open', 'closing'], ['closing', 'done'], ['open', 'done']]) {
+  test(`espera ${from} → ${to}: vuelve a bloquear 900 ms y el foco va a la pantalla`, () => clocked(async ({ mount, tick }) => {
+    let exits = 0;
+    const model = (round) => waitingModel(['x'], { round, actions: { onExit: () => { exits++; } } });
+    const view = mount(model(from));
+    tick(2000);
+    dom.doc.activeElement = dom.body; // el foco estaba en la pregunta, que se acaba de cerrar
+    view.update(model(to));
+    assert.equal(dom.doc.activeElement === view.el, true, 'el foco está en la pantalla');
+    const press = () => { view.el.querySelector('.rs-exit').focus(); dom.doc.pressKey('Enter'); };
+    tick(899);
+    press();
+    view.update(model(to)); // el refresco de cada segundo no vuelve a bloquear
+    assert.equal(exits, 0);
+    tick(2);
+    press();
+    assert.equal(exits, 1);
+  }));
+}
 
 test('reloj de la espera: cuenta, desaparece al llegar a 0 y no está en una región anunciada', () => clocked(async ({ mount, tick }) => {
   const model = waitingModel(['x'], { clock: { secs: 2, at: Date.now() } });

@@ -56,7 +56,7 @@ register('results', {
   provisional: 'De momento vas {n}.º (provisional)',
   waitNote: 'Si alguien se desconecta, en menos de un minuto se le da por terminado.',
   waitNoteOpen: 'Si hay empate en cabeza, se juega un desempate. Si sales ahora, renuncias a él.',
-  waitNoteDone: 'Si sales, el premio te llega igual al saldo.',
+  waitNoteDone: 'Si sales antes del final, el premio te llega igual, pero no sumas la XP, la victoria ni la racha.',
   // tarjeta
   cardTitle: 'Tu tarjeta',
   cardHole: 'Hoyo {n}',

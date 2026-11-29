@@ -436,16 +436,33 @@ export function mountResultScreen(root, model) {
     paintWaiting();
     announce(s);
     if (prev.round !== m.round) {
-      const hadFocus = $('.rs-actions').contains(document.activeElement);
       paintActions();
-      if (hadFocus) focusMain();
+      arm(); // «Salir» ha cambiado: un Enter que iba a otra cosa no puede pulsarlo
+      if (!isCovered()) el.focus?.();
     }
   }
 
-  /** Foco al botón principal; si no lo hay (salir con la ronda abierta tiene coste), a la propia pantalla. */
+  /** Botón que pulsa Enter fuera de los controles. En la espera ninguno: salir siempre se elige a propósito. */
+  const mainButton = () => (m.state === 'waiting' ? null : $('.rs-actions .primary'));
+
   function focusMain() {
-    ($('.rs-actions .primary') ?? el).focus?.();
+    (mainButton() ?? el).focus?.();
   }
+
+  /** Vuelve a bloquear los botones. El foco perdido vuelve a la pantalla, nunca al botón principal (la revancha). */
+  function rearm() {
+    arm();
+    const active = document.activeElement;
+    if (!el.contains(active) || active === mainButton()) el.focus?.();
+  }
+
+  // el bloqueo cuenta desde que desaparece la capa que tapaba el resultado, no desde que se pide cerrarla
+  let covered = isCovered();
+  const coverWatch = new MutationObserver(() => {
+    if (!alive() || covered === isCovered()) return;
+    covered = !covered;
+    if (!covered) rearm();
+  });
 
   function enterFinal() {
     m.hooks?.enter?.(m);
@@ -496,9 +513,14 @@ export function mountResultScreen(root, model) {
         m = { ...m, pendingRewards: left };
         $('.rs-progress').innerHTML = progressHtml(m);
       }
+    } catch (err) {
+      console.error('[gcb] resultado:', err); // la pantalla sigue ahí y se puede repetir
     } finally {
       busy = null;
-      if (open) lock();
+      if (open) {
+        lock();
+        if (act === 'claim' && !isCovered()) rearm(); // aún tapado: lo hace coverWatch al destaparse
+      }
     }
   }
 
@@ -521,13 +543,14 @@ export function mountResultScreen(root, model) {
     } else if (!onControl(e)) {
       e.preventDefault();
       swallow(e);
-      if (armed) $('.rs-actions .primary')?.click();
+      if (armed) mainButton()?.click();
     }
   }
 
   function close() {
     if (!open) return;
     open = false;
+    coverWatch.disconnect();
     window.removeEventListener('keydown', onKey, true);
     el.removeEventListener('click', onClick);
     for (const id of timers) clearTimeout(id);
@@ -545,6 +568,7 @@ export function mountResultScreen(root, model) {
   el.addEventListener('click', onClick);
   window.addEventListener('keydown', onKey, true);
   root.append(el);
+  coverWatch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   render();
 
   return {
