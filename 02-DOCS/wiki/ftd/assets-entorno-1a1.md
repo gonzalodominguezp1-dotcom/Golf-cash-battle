@@ -260,7 +260,7 @@ Propuesta (2026-11-19) para rediseñar SOLO el entorno de `neon`, `neonPink` y `
   Presupuesto: nubes 4/7/10, pilares 2/4/6, naves 1/2/2; 3 llamadas; 14/26/36 triángulos (tope 64); 0 tiradas del
   rng del hoyo. `tests/ascii-neon.test.js` (8). `pnpm test`: solo fallan los VFX ajenos; `pnpm build` ok. Sin
   verificar: aspecto en pantalla, GLSL en GPU real, relleno en móvil. Decisión en `sdd/decisions.md`.
-  - 2026-11-30 (pedido del usuario: efecto 3D y profundidad): copias traseras del texto (`ASCII_DEPTH`: 1, 2 o 3 copias por calidad) en los tres sombreadores, con tono más oscuro del neón. 0 triángulos y 0 llamadas más. `tests/ascii-neon.test.js` (9). Laboratorio: `ascii-clouds`, `ascii-pillars` y `ascii-flyers` (2026-11-30, a escala 1:4, solo tema neón; el «antes» no existe). Pendiente de verlo.
+  - 2026-11-30 (pedido del usuario: efecto 3D y profundidad): copias traseras del texto (`ASCII_DEPTH`: 1, 2 o 3 copias por calidad) en los tres sombreadores, con tono más oscuro del neón. 0 triángulos y 0 llamadas más. `tests/ascii-neon.test.js` (9). Laboratorio: `ascii-clouds`, `ascii-pillars` y `ascii-flyers` (2026-11-30, a escala 1:4, solo tema neón; el «antes» no existe). Corregido 2026-11-30: los sombreadores no compilaban (llave de más); ya compilan (9/9) y se ven en el laboratorio con la cámara a 75 m. Pendiente de visto bueno.
 - [ ] NF — cierre y previews.
 - N5 (pista/atracciones) descartado por el usuario. (No hay N1: su contenido, quitar el agua, ya está en N0.)
 
