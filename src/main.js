@@ -32,7 +32,8 @@ import { mountAuth } from './ui/authScreen.js';
 import { LiveRoom } from './match/LiveRoom.js';
 import { seatLook } from './match/playerRules.js';
 import { finishLocalMatch, recordLocalHole, recordOnce, settleLocalMatch } from './match/matchClose.js';
-import { botSkinsOf, buildRoster, humanLeaders, liveStandings, roundComplete, roundReady, roundState, seededRng, withBotSkins } from './match/liveRules.js';
+import { botSkinsOf, buildRoster, liveStandings, roundComplete, seededRng, waitingExit, withBotSkins } from './match/liveRules.js';
+import { createLiveClose } from './match/liveClose.js';
 import { notify } from './ui/notifyPopup.js';
 import { createNotifier } from './ui/notifier.js';
 import { createPartyWatch } from './match/partyWatch.js';
@@ -52,7 +53,7 @@ import './screens/texts/matchmaking.js';
 import { createHost } from './screens/host.js';
 import { createContext } from './screens/context.js';
 import { createNavigator } from './screens/navigate.js';
-import { createGoHome, guardPlayNavigation } from './screens/playLifecycle.js';
+import { createGoHome, createPlaySession, guardPlayNavigation } from './screens/playLifecycle.js';
 import { createThumbs } from './screens/skinThumbsHook.js';
 import { getQuality } from './game/render/quality.js';
 import { PERF, fitCourses, forcedCourses, perf } from './game/perfProbe.js';
@@ -196,27 +197,26 @@ function stillHere() {
   return () => stage !== null && playStage === stage;
 }
 
-/** La ronda en vivo sigue abierta para ti: salir tiene coste (en la sala de espera, no). */
-const liveRoundOpen = () => !!currentLive && !currentLive.searching && roundState(currentLive.match, { closing: currentLive.finished }) === 'open';
+const playSession = createPlaySession({
+  getStage: () => playStage,
+  getGame: () => game,
+  getLive: () => currentLive,
+  leaveFinale: () => leaveFinale(),
+  stopLive: () => stopLive(),
+  releasePlay: () => releasePlay(),
+});
 const liveQuitText = ({ match, hole, tying }) => quitWarning({ mode: 'live', entryFee: match.tier.entryFee, ...livePlace({ match, hole, tying }) });
 const askLiveQuit = (onQuit) => layers.askQuit({ text: liveQuitText(currentLive), tier: currentLive.match.tier, onQuit });
-
-/** Cierra todo lo de la partida: música del final, sala en vivo (abandona si la ronda seguía abierta) y juego. */
-function leavePlay() {
-  leaveFinale();
-  stopLive();
-  releasePlay();
-}
 
 function backGuard() {
   if (layers.confirmOpen) return true; // ya está preguntando
   if (layers.resultOpen) { layers.back(); return true; } // «atrás» sobre un resultado = su salida
   if (gameGuard) return gameGuard();
   // en la sala de espera «atrás» es como «Volver al lobby»: la búsqueda sigue (aviso flotante)
-  if (!liveRoundOpen()) return false;
+  if (!playSession.roundOpen()) return false;
   // cancelar conserva la pila; aceptar = lo mismo que el botón de salir: abandona (stopLive -> leave) y vuelve a la raíz
   askLiveQuit(() => {
-    leavePlay();
+    playSession.leave();
     router.reset(ROOT_SCREEN);
   });
   return true;
@@ -1131,11 +1131,11 @@ function enterLive(match) {
       await backend.tournaments.status(match);
     } catch { }
     if (live.stopped) return;
-    live.onStatus?.();
+    liveClose.beat(live);
     live.beat = setTimeout(beat, live.fast ? 1500 : LIVE_BEAT_MS);
   };
   live.beat = setTimeout(beat, 1500);
-  if (match.me.finished) return showLiveResults(live);
+  if (match.me.finished) return liveClose.showResults(live);
   if (match.me.started || !match.startsAt || liveNow(match) >= match.startsAt) return beginLive(live);
   showLiveRoom(live);
 }
@@ -1311,7 +1311,7 @@ async function submitOnline(match, hole, g, then) {
   } catch (e) {
     if (currentLive?.match !== match) return;
     if (e.code === 'invalid_shots') return alertMsg('El servidor no ha podido validar los golpes de este hoyo.');
-    if (['time_up', 'match_closed', 'wrong_hole', 'match_not_found'].includes(e.code)) return showLiveResults(currentLive);
+    if (['time_up', 'match_closed', 'wrong_hole', 'match_not_found'].includes(e.code)) return liveClose.showResults(currentLive);
     retryMsg(`Se ha perdido la conexión con el servidor. Tus golpes siguen guardados en este ${DEVICE}.`, () => submitOnline(match, hole, { shots, aim, endTick }, then));
   }
 }
@@ -1366,7 +1366,7 @@ async function finishLiveHole(live, index, course, result) {
     await backend.tournaments.status(match);
   } catch { }
   if (live.stopped || live.hole !== index) return;
-  if (match.status !== 'open') return showLiveResults(live);
+  if (match.status !== 'open') return liveClose.showResults(live);
   // sin marcador entre hoyos: la clasificación sale solo al final de la partida.
   // Una pausa corta para ver el «¡Birdie!» del hoyo y se pasa al siguiente.
   const last = index + 1 >= match.holes;
@@ -1391,38 +1391,29 @@ function liveAfterRound(live) {
   live.waitClock = null;
   live.decided = false;
   live.fast = true;
-  live.onStatus = () => decideAfterRound(live);
-  decideAfterRound(live);
+  live.onStatus = () => liveClose.decide(live);
+  liveClose.decide(live);
 }
 
-async function decideAfterRound(live) {
-  if (live.stopped || live.decided) return;
-  const { match } = live;
-  if (match.status !== 'open') {
-    live.decided = true;
-    return showLiveResults(live);
-  }
-  if (!roundReady(match.players, match.holes)) return showWaiting(live, roundPending);
-  live.decided = true;
-  const tied = humanLeaders(match.players, match.holes);
-  // si empatas y aún no has jugado el desempate, lo juegas (el servidor solo lo admite con la partida abierta)
-  if (tied.length >= 2 && tied.some((p) => p.id === 'me') && match.me.tiebreak === undefined) {
-    live.onStatus = null;
-    return liveTiebreak(live, tied);
-  }
-  live.finished = true;
-  try {
-    await backend.tournaments.finish(match);
-  } catch { }
-  showLiveResults(live);
-}
+const liveClose = createLiveClose({
+  finish: (match) => backend.tournaments.finish(match),
+  status: (match) => backend.tournaments.status(match),
+  // una sola vez por partida (null si ya estaba: se pinta igual, sin XP ni suma doble)
+  record: (live) => recordOnce({
+    match: live.match,
+    rows: liveRanking(live).all,
+    parOf: (i) => COURSES[live.match.courses[i]].par,
+    record: recordMatch,
+  }),
+  stopLive: () => stopLive(),
+  clearNotices: () => app.querySelector('.overlay')?.remove(),
+  showWaiting,
+  playTiebreak: liveTiebreak,
+  showFinal: (live, gained) => showResultScreen(liveFinalModel(live, gained)),
+  showGone: () => alertMsg('No se ha podido cerrar la partida.'),
+});
 
 // ---------- espera y resultado en vivo (ResultScreen) ----------
-
-/** Quién falta por cerrar su ronda (los desconectados no cuentan: el servidor les da el máximo). */
-const roundPending = (match) => match.players.filter((p) => p.id !== 'me' && p.online && !roundComplete(p, match.holes));
-/** Quién sigue jugando mientras la partida está abierta. */
-const stillPlaying = (match) => match.players.filter((p) => p.id !== 'me' && !p.finished && p.online);
 
 /** Tu tarjeta en vivo: lo jugado hasta ahora y null en lo que falta. */
 const liveCard = (match) => Array.from({ length: match.holes }, (_, i) => (match.me.scores?.[i] != null ? { strokes: match.me.scores[i], par: COURSES[match.courses[i]].par } : null));
@@ -1438,7 +1429,6 @@ function waitingModel(live, pendingOf) {
   const provisional = done.length > 1 && roundComplete(match.me, match.holes)
     ? { position: 1 + done.filter((p) => p.id !== 'me' && p.total < match.me.total).length }
     : null;
-  const round = roundState(match, { closing: live.finished });
   return {
     state: 'waiting',
     mode: 'live',
@@ -1447,8 +1437,7 @@ function waitingModel(live, pendingOf) {
     pending: pendingOf(match).map((p) => toRow(p)),
     clock: live.waitClock.secs != null ? live.waitClock : null,
     provisional,
-    round,
-    exitWarning: round === 'open' ? liveQuitText(live) : null, // «Salir» y «atrás» preguntan mientras salir cueste algo
+    ...waitingExit(live, liveQuitText),
     actions: { onExit: () => goHome() },
   };
 }
@@ -1543,12 +1532,7 @@ function liveTiebreak(live, tied) {
       onShots: (shots) => live.room.sendShots(hole, shots),
       onDone: (g, _strokes, banner) => {
         live.room.sendDone(hole, { shots: g.shots, strokes: 1, sunk: false, dq: false });
-        submitOnline(match, hole, g, (r) => {
-          if (live.stopped) return;
-          live.finished = true;
-          banner(`${r.distance.toFixed(2)} m`);
-          setTimeout(() => showLiveResults(live), 1800); // si sale antes, live.stopped lo frena
-        });
+        submitOnline(match, hole, g, (r) => liveClose.tiebreakSent(live, () => banner(`${r.distance.toFixed(2)} m`)));
       },
     });
   };
@@ -1566,42 +1550,6 @@ function liveRanking(live) {
     .map((r) => ({ ...r, position: match.status === 'settled' ? match.players.find((p) => p.id === r.id)?.position : r.position }));
   const bots = all.filter((r) => r.isBot).map((r) => ({ ...r, position: '–' }));
   return { all, humans, rows: [...humans, ...bots] };
-}
-
-async function showLiveResults(live) {
-  if (!live || live.stopped) return; // ya se salió: nada que pintar ni pantalla de la que sacarle
-  const { match } = live;
-  live.finished = true;
-  live.check = null;
-  live.onStatus = null;
-  clearInterval(live.timer);
-  app.querySelector('.overlay')?.remove();
-  try {
-    // si llegas aquí sin haber cerrado tu ronda en el servidor (p. ej. te rechazó un
-    // hoyo), ciérrala: si no, tu latido la tendría abierta y nadie cobraría hasta que salieras
-    if (match.status === 'open' && !match.me.finished) await backend.tournaments.finish(match);
-    else await backend.tournaments.status(match);
-  } catch { }
-  if (live.stopped) return;
-  if (match.status !== 'open') {
-    // registra la partida una sola vez (null si ya estaba: se pinta igual, sin XP ni suma doble)
-    const gained = recordOnce({
-      match,
-      rows: liveRanking(live).all,
-      parOf: (i) => COURSES[match.courses[i]].par,
-      record: recordMatch,
-    });
-    // antes de pintar: stopLive quita cualquier .overlay abierto y suelta el latido. La capa .rs no es un .overlay
-    stopLive();
-    return showResultScreen(liveFinalModel(live, gained));
-  }
-  // partida abierta: se espera a los demás. Cuando cambia el estado o quién falta, se actualiza en el sitio
-  const key = () => `${match.status}:${stillPlaying(match).length}`;
-  const first = key();
-  showWaiting(live, stillPlaying);
-  live.onStatus = () => {
-    if (key() !== first) showLiveResults(live);
-  };
 }
 
 function retryMsg(text, retry, { onCancel, cancelLabel = 'Cancelar y salir' } = {}) {
@@ -1862,17 +1810,11 @@ function startRouting(b) {
       openTutorial: () => openTutorialNow(), // «Ver tutorial» de Ajustes
     },
     // al entrar en Mesas, Ajustes o Mapas: cerrar el final y la sala en vivo, y liberar la partida
-    leavePlay: () => leavePlay(),
+    leavePlay: () => playSession.leave(),
   });
   screenHost = createHost({ router, routes, root: app, ctx, notify, win: window, doc: document });
   // navegar con una partida a la vista: pregunta si la ronda en vivo sigue abierta; si no, cierra el resultado y el juego
-  const playNav = guardPlayNavigation({
-    router,
-    roundOpen: liveRoundOpen,
-    active: () => !!(playStage || game || (currentLive && !currentLive.searching)),
-    ask: askLiveQuit,
-    leave: leavePlay,
-  });
+  const playNav = guardPlayNavigation({ router, ...playSession, ask: askLiveQuit });
   const navigate = createNavigator({
     router,
     host: {

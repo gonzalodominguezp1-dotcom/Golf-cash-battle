@@ -28,7 +28,8 @@ test('hay un único punto que pinta el resultado y lo usan práctica, en vivo y 
   assert.equal(main.split('function showResultScreen(').length - 1, 1);
   assert.equal(main.split('layers.showResult(').length - 1, 1, 'solo showResultScreen pinta');
   for (const gone of ['mountResultScreen', 'openPauseMenu', 'openQuitConfirm']) assert.ok(!main.includes(gone), `${gone} solo se usa en playLayers.js`);
-  for (const fn of ['showResults', 'showLiveResults', 'playHole', 'freePlayResult', 'showWaiting']) {
+  assert.match(main, /showFinal: \(live, gained\) => showResultScreen\(liveFinalModel\(live, gained\)\)/);
+  for (const fn of ['showResults', 'playHole', 'freePlayResult', 'showWaiting']) {
     assert.ok(body(fn).includes('showResultScreen('), `${fn} debe pintar con showResultScreen`);
   }
   // el aviso de empate sale del mismo componente en práctica y en vivo
@@ -64,13 +65,11 @@ test('salir cancela lo pendiente: el final del desempate y los cierres de hoyo c
   assert.ok(tie.indexOf('settleLocalMatch(match, distances, recordMatch)') >= 0 && tie.indexOf('settleLocalMatch(') < tie.indexOf('playScope.timeout('), 'se cierra antes de la espera de 1400 ms');
   assert.doesNotMatch(tie, /setTimeout\(/);
   assert.doesNotMatch(body('playScreen'), /setTimeout\(\(\) => finish/);
-  // en vivo, un final tardío ni pinta ni saca al jugador de la pantalla en la que esté
-  assert.match(body('showLiveResults'), /^[^\n]*\n\s*if \(!live \|\| live\.stopped\) return;/);
 });
 
 test('la navegación pasa por la guarda de la partida, también al repintar la misma pantalla', () => {
   const routing = body('startRouting');
-  assert.match(routing, /guardPlayNavigation\(\{[\s\S]*roundOpen: liveRoundOpen[\s\S]*ask: askLiveQuit[\s\S]*leave: leavePlay/);
+  assert.match(routing, /guardPlayNavigation\(\{ router, \.\.\.playSession, ask: askLiveQuit \}\)/);
   assert.match(routing, /refresh: \(\) => playNav\.refresh\(\(\) => screenHost\.refresh\(\)\)/);
 });
 
@@ -78,7 +77,7 @@ test('la pausa, «atrás» y la espera en vivo salen de los mismos datos', () =>
   assert.equal(main.split('place: () => livePlace(live)').length - 1, 2, 'hoyo y desempate en vivo');
   assert.match(body('playHole'), /place: \(\) => holePlace\(\{ index, holes: match\.holes, sent: !!match\.myHoles\[index\] \}\)/);
   assert.match(main, /const liveQuitText = [^\n]*livePlace\(/);
-  assert.match(body('waitingModel'), /exitWarning: round === 'open' \? liveQuitText\(live\) : null/);
+  assert.match(body('waitingModel'), /\.\.\.waitingExit\(live, liveQuitText\)/);
   assert.match(body('practiceHoleModel'), /exitWarning: quitWarning\(/);
   assert.doesNotMatch(body('freePlayResult'), /exitWarning/);
 });
@@ -98,6 +97,18 @@ test('«atrás» con un resultado abierto es su salida; en vivo pregunta con la 
   assert.ok(back.indexOf('layers.confirmOpen') < back.indexOf('layers.resultOpen'));
   assert.ok(back.indexOf('layers.resultOpen') < back.indexOf('gameGuard'));
   assert.match(back, /askLiveQuit\(/);
+});
+
+test('la sesión de partida y el cierre en vivo salen de sus módulos, y main.js no repite sus decisiones', () => {
+  assert.match(main, /const playSession = createPlaySession\(\{\s*getStage: \(\) => playStage,\s*getGame: \(\) => game,\s*getLive: \(\) => currentLive,\s*leaveFinale: \(\) => leaveFinale\(\),\s*stopLive: \(\) => stopLive\(\),\s*releasePlay: \(\) => releasePlay\(\),\s*\}\)/);
+  assert.match(body('backGuard'), /playSession\.roundOpen\(\)[\s\S]*playSession\.leave\(\)/);
+  assert.match(body('enterLive'), /if \(live\.stopped\) return;\s*liveClose\.beat\(live\);/);
+  assert.match(body('liveAfterRound'), /live\.onStatus = \(\) => liveClose\.decide\(live\);\s*liveClose\.decide\(live\);/);
+  assert.match(body('liveTiebreak'), /liveClose\.tiebreakSent\(live, /);
+  for (const fn of ['enterLive', 'submitOnline', 'finishLiveHole']) assert.match(body(fn), /liveClose\.showResults\(/);
+  assert.equal(main.split('tournaments.finish(').length - 1, 1, 'solo liveClose cierra la ronda');
+  assert.equal(main.split(/live\.finished = true/).length - 1, 1, 'fuera de liveClose solo lo marca stopLive, al abandonar');
+  assert.match(body('stopLive'), /if \(!live\.finished\) \{\s*live\.finished = true;/);
 });
 
 test('invariantes de la tarea 2 y de F3 siguen en main.js', () => {

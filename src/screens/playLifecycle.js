@@ -1,12 +1,36 @@
 // Salida de una partida hacia el hub: primero se libera todo lo de la partida (sonido del final, sala en vivo,
 // renderer, guard de «atrás», sondeos) y solo después se navega. El orden importa: stopLive antes del repintado.
 // La escena 3D del hub la recrea el propio hub al llegar (ctx.actions.reviveHubScene), tras este releasePlay.
+import { liveRoundOpen } from '../match/liveRules.js';
+
 export function createGoHome({ leaveFinale, stopLive, releasePlay, go }) {
   return function goHome() {
     leaveFinale();
     stopLive();
     releasePlay();
     go('home');
+  };
+}
+
+/**
+ * La partida a la vista, sea cual sea el modo. `getStage`: la pantalla de partida; `getGame`: el juego 3D;
+ * `getLive`: la partida en vivo (también mientras se busca rival, que sigue en segundo plano y no cuenta).
+ */
+export function createPlaySession({ getStage, getGame, getLive, leaveFinale, stopLive, releasePlay }) {
+  return {
+    /** La ronda en vivo sigue abierta para ti: salir tiene coste. */
+    roundOpen: () => liveRoundOpen(getLive()),
+    /** Hay algo de una partida que cerrar antes de enseñar otra pantalla. */
+    active() {
+      const live = getLive();
+      return !!(getStage() || getGame() || (live && !live.searching));
+    },
+    /** Cierra todo lo de la partida: música del final, sala en vivo (abandona si la ronda seguía abierta) y juego. */
+    leave() {
+      leaveFinale();
+      stopLive();
+      releasePlay();
+    },
   };
 }
 

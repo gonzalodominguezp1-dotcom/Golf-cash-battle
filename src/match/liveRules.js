@@ -96,6 +96,23 @@ export function roundState({ status, me }, { closing = false } = {}) {
   return closing ? 'closing' : 'open';
 }
 
+/** Tu ronda en la partida en vivo `live` de main.js (`finished`: ya se ha pedido cerrarla). */
+export const liveRound = (live) => roundState(live.match, { closing: live.finished });
+
+/** Salir de esta partida tiene coste: hay que preguntar. En la sala de espera no (la búsqueda sigue). */
+export const liveRoundOpen = (live) => !!live && !live.searching && liveRound(live) === 'open';
+
+/** Salir desde la espera: con la ronda abierta, «Salir» y «atrás» preguntan con el texto de `warning(live)`. */
+export function waitingExit(live, warning) {
+  const round = liveRound(live);
+  return { round, exitWarning: round === 'open' ? warning(live) : null };
+}
+
+/** Quién falta por cerrar su ronda (los desconectados no cuentan: el servidor les da el máximo). */
+export const roundPending = (match) => match.players.filter((p) => p.id !== 'me' && p.online && !roundComplete(p, match.holes));
+/** Quién sigue jugando mientras la partida está abierta. */
+export const stillPlaying = (match) => match.players.filter((p) => p.id !== 'me' && !p.finished && p.online);
+
 /**
  * Se puede decidir si hay desempate: cada jugador real ha cerrado su ronda o se
  * ha desconectado (el servidor le da el máximo en lo que le falte). Hasta
@@ -111,6 +128,13 @@ export function humanLeaders(players, holes) {
   if (!done.length) return [];
   const best = Math.min(...done.map((p) => p.total));
   return done.filter((p) => p.total === best);
+}
+
+/** Los empatados en cabeza si te toca jugar el desempate; si no, null. Con la ronda cerrada el servidor no lo admite. */
+export function myTiebreak({ players, holes, me }) {
+  if (me.finished || me.tiebreak !== undefined) return null;
+  const tied = humanLeaders(players, holes);
+  return tied.length >= 2 && tied.some((p) => p.id === 'me') ? tied : null;
 }
 
 /**
