@@ -63,7 +63,7 @@ de resultado. Tocarlo rompería «en vivo no hay marcador entre hoyos».
 | `statsGrid()` | ~1093 → `main.js:1110` | se borra (lo sustituye `cardSummary`) |
 | `prestigeNote()` | ~358 → `main.js:375` | se borra; la lógica pasa a `resultRules.prestigeUnlocked` |
 | `claimRewards()` | ~1045 → `main.js:1062` | se queda (también lo usa `ctx.actions.claimRewards`, `main.js:1974`) |
-| `recordOnce()` | ~1548 → `main.js:1570` | se queda igual |
+| `recordOnce()` | ~1548 → `main.js:1570` | se extrae a `matchClose.js` con la misma clave y formato (ronda 1) |
 | `liveRanking()` | ~1575 → `main.js:1597` | se queda igual |
 | `seatAvatar()` | ~156 → `main.js:156` | se queda |
 | `coin()`, `fmt()` | — | no están en `main.js`: `src/screens/shared.js:11-12`, importados en `main.js:45` |
@@ -100,7 +100,12 @@ de resultado. Tocarlo rompería «en vivo no hay marcador entre hoyos».
   `supabase/migrations/20261105120000_temple_online.sql:133-160`:
   - con la partida ya empezada (`started_at` no nulo): rellena **todos los hoyos que faltan, incluido el que juegas**,
     con el máximo de golpes (`_max_tail`), marca `finished_at` y **no devuelve la entrada**;
-  - si ya habías terminado tu ronda (`finished_at` no nulo) o la partida no está `open`: no hace nada (sales sin coste);
+  - si el servidor ya te da por terminado (`finished_at` no nulo) o la partida no está `open`: no hace nada (sales sin
+    coste). **Jugar todos los hoyos no pone `finished_at`**: `_record_timed_hole`
+    (`20261020170000_hole_timer.sql`) solo lo hace al guardar el desempate;
+  - con todos los hoyos jugados y `finished_at` vacío (esperando a los demás): tu total no cambia, pero pone
+    `finished_at`, y desde entonces `_record_timed_hole` rechaza tu desempate (`match_closed`). **Salir en esa espera es
+    renunciar al desempate**;
   - en el desempate (ronda completa, sin distancia): `_max_tail` no añade nada, pero tu desempate queda nulo y el
     reparto lo ordena como `coalesce(tiebreak, 1e6)` (`:121`): **pierdes el desempate**;
   - antes de empezar (`started_at` nulo, solo en la sala): devuelve la entrada. No aplica a la pausa.
@@ -109,6 +114,7 @@ de resultado. Tocarlo rompería «en vivo no hay marcador entre hoyos».
   - faltan hoyos: «Si sales ahora abandonas: este hoyo y los que te faltan cuentan con el máximo de golpes. La entrada
     de {fee} no se devuelve.»
   - en el desempate: «Si sales ahora pierdes el desempate. La entrada de {fee} no se devuelve.»
+  - este hoyo ya enviado, ronda completa y partida terminada: ver `quitWarning` en el §6.3.
 - **El reloj no se para con la pausa.** `GolfGame.#frame` (`GolfGame.js:2014-2037`) sigue sumando `tick` con
   `paused = true` y los bots siguen jugando (`#tickBots`). Pasa en vivo **y en práctica** (el límite arranca cuando
   emboca el primero, `deadlineTick`, `GolfGame.js:900`). Ver §3.4.
@@ -192,7 +198,7 @@ div.pause.tier--<id>.<foilClass>[role=dialog][aria-modal=true][aria-labelledby=p
    │  ├─ h2#pause-title                    pauseTitle(): «Hoyo 2 de 3» · «Desempate» · «Modo Libre · Hoyo 7»
    │  ├─ ul.pause-context                  pauseChips(): Par 3 · 2 golpes · <campo> · <mesa> (con coin + fmt)
    │  └─ button.pause-close                icon('close'), aria-label t('pause.closeLabel')
-   ├─ p.pause-clock[aria-live=polite]      solo con reloj en marcha (§3.4)
+   ├─ p.pause-clock (sin aria-live)        solo con reloj en marcha (§3.4)
    ├─ button.pause-resume                  t('pause.resume') «Seguir jugando», ≥56px, foco inicial
    ├─ div.pause-quick                      rejilla de botones con aria-pressed
    │    Pantalla completa · Ver el campo · Sonido  (+ Modo Libre: Reiniciar hoyo · Cambiar de mapa)
@@ -225,7 +231,9 @@ div.pause.tier--<id>.<foilClass>[role=dialog][aria-modal=true][aria-labelledby=p
 - Si ya está abierto, la misma entrada lo cierra (el toggle de hoy). Cerrar (X, Seguir jugando, Esc, Enter fuera de
   `.sp`, clic en el velo): `setPaused(false)`, `requestPointerLock()` solo si `!matchMedia('(pointer: coarse)')`,
   devuelve el foco, llama a `panel.destroy()` y suelta el intervalo y las suscripciones.
-- Pantalla completa: escucha `fullscreenchange` (fuera el `setTimeout(100)`).
+- Pantalla completa: escucha `fullscreenchange` (fuera el `setTimeout(100)`). El texto es siempre «Pantalla
+  completa»; el estado lo dice `aria-pressed`.
+- Durante los 160 ms del cierre, la capa sigue tapando el juego pero ignora los clics.
 - Modo Libre: «Reiniciar hoyo» y «Cambiar de mapa» con la lógica de hoy (`main.js:699-718`), sacada a dos funciones
   locales de `playScreen` para no duplicarla con los botones del HUD (`:809-820`) y la tecla R (`:823-834`).
 - **Decisión:** la pausa se cierra sola (sin `requestPointerLock`) cuando el hoyo termina con ella abierta. En vivo
@@ -253,10 +261,9 @@ Esc cancela la confirmación y no cierra la pausa. «Salir» hace lo de hoy: `ga
 | `mode: 'live'`, `holesLeft > 0` | ver §0.5 |
 | `mode: 'live'`, desempate | ver §0.5 |
 
-`holesLeft` se calcula sin cambiar la firma de `playScreen` (la tarea 5 la toca):
-- en vivo: `match.holes - match.me.holesPlayed`;
-- en práctica: `match.holes - match.myHoles.filter(Boolean).length`;
-- `tiebreak = !!course.noCup`.
+Los datos salen de `holePlace` (local) y `livePlace` (en vivo): índice real del hoyo a la vista y si ya está
+enviado. La pausa los recibe por el parámetro `place` de `playScreen`. «Atrás», navegar y la espera usan los mismos.
+El texto del desempate solo sale con `tiebreak`.
 
 ### 3.4 Aviso del reloj
 
@@ -282,14 +289,17 @@ Se calcula cada 500 ms con `Math.max(0, Math.ceil((g.deadlineTick - g.tick) / 12
 - Entrada: el panel sube 16 px y aparece (220 ms, `--ease-out`). Salida: 160 ms al revés. Solo `transform`/`opacity`.
   Con `prefers-reduced-motion`, solo fundido.
 
-### 3.6 «Atrás» del navegador sin `confirm()` (`backGuard`, `main.js:177-188`)
+### 3.6 «Atrás» del navegador sin `confirm()`
 
-**Decisión:** `pauseMenu.js` exporta también `openQuitConfirm(root, { text, onQuit, onCancel })`, el mismo pie de
-confirmación en una tarjeta suelta (`.pause.is-standalone`). `backGuard` lo usa con `quitWarning({ mode: 'live',
-... })`.
+**Decisión:** `pauseMenu.js` exporta también `openQuitConfirm(root, { text, tier, onQuit })`, el mismo pie de
+confirmación en una tarjeta suelta (`.pause.is-standalone`), con el foco en «Seguir jugando».
 
-Si hay `ResultScreen` abierta (estado `waiting`), «atrás» = su «Salir al lobby», sin confirmar. Con la ronda
-terminada, `leave` no penaliza (§0.5).
+Con un resultado a la vista, «atrás» hace lo mismo que su salida:
+- `waiting` con la ronda abierta: pregunta. Salir renuncia al posible desempate (§0.5);
+- `waiting` con la ronda cerrada o cerrándose: sale sin preguntar;
+- `hole` de práctica o mesa local: pregunta con `quitWarning`. En Modo Libre sale sin preguntar;
+- `final`: sale sin preguntar;
+- con una acción en marcha (revancha, recompensas): no hace nada.
 
 ---
 
@@ -302,7 +312,8 @@ div.rs.rs--<state>.tier--<id>.<foilClass>[role=dialog][aria-modal=true][aria-lab
 ├─ div.rs-bg[aria-hidden]       .rs-veil (degradado sobre el 3D) | .rs-foil + .rs-glow + .rs-parts (sin juego detrás)
 │                               victoria: .rs-rays + .rs-confetti (48 piezas, una vez)
 ├─ div.rs-scroll                contenido que hace scroll en móvil (padding-bottom = alto de .rs-actions)
-│  ├─ header.rs-hero[aria-live=polite]
+│  ├─ p.rs-live[aria-live=polite]   oculta: veredicto + importe final, o quién falta (ni el reloj ni el contador)
+│  ├─ header.rs-hero
 │  │  ├─ div.rs-medal.rs-medal--gold|silver|bronze|none   número del puesto dentro
 │  │  ├─ p.rs-kicker
 │  │  ├─ h1#rs-title
@@ -321,13 +332,20 @@ div.rs.rs--<state>.tier--<id>.<foilClass>[role=dialog][aria-modal=true][aria-lab
   `showSkinReveal` (1100) y el tutorial (1050) también quedan delante.
 - **Decisión:** teclas con `keydown` en `window` en captura, mientras está montada:
   - Enter pulsa el botón principal si el foco no está en otro botón;
-  - Esc y Espacio se paran y no hacen nada. Así no abren la pausa ni la vista del mapa en el juego de detrás, y nunca
-    disparan una acción destructiva.
-- **Decisión:** el foco inicial va al botón principal (Revancha en `final`, Siguiente hoyo en `hole`, Salir al lobby
-  en `waiting`). Los botones de acción **no responden durante los primeros 900 ms** (400 ms con movimiento reducido),
+  - Esc se para y no hace nada, para no abrir la pausa del juego de detrás;
+  - Espacio no llega nunca al juego y sigue pulsando el botón con foco;
+  - una tecla mantenida (`e.repeat`) se ignora siempre, también sobre un botón, donde el navegador generaría el clic;
+  - con una capa encima (`.sr-root`, `.overlay`, tutorial, pausa o `alertdialog`) no actúa ni frena ninguna tecla, y
+    sus botones tampoco responden;
+  - con una acción en marcha no ejecuta otra ni frena Enter o Esc. Espacio sí se para.
+- **Decisión:** el foco inicial va al botón principal (Revancha en `final`, Siguiente hoyo en `hole`). En `waiting`
+  con la ronda abierta no hay botón principal: el foco va a la propia pantalla y Enter no sale. Si ya ha terminado, va
+  a Salir al lobby. Los botones de acción **no responden durante los primeros 900 ms** (400 ms con movimiento reducido),
   que es cuando aparecen. El toque que metió la bola puede caer sobre «Revancha · 5»; es la regla de juego
   responsable del §3.7 del prompt.
-- Doble clic: `disabled` al primer clic en todos los botones de acción.
+- Cada cambio de estado bloquea otros 900 ms completos y cancela el temporizador del bloqueo anterior.
+- Una sola acción a la vez, recompensas incluidas: mientras dura, todos los botones están desactivados. Si acaba sin
+  cambiar de pantalla (una revancha que falla), se reactivan.
 
 ### 4.2 Estado `final`
 
@@ -345,7 +363,8 @@ Contenido según el modelo (§6). Reglas:
   **Decisión:** `close` solo si `nearMiss` no es `null`; si no, `loss`. Que el tono «casi» coincida con la frase.
 - Premio:
   - ganas con dinero: `+{coin}{fmt(payout)}` con count-up de 900 ms y `sfx.coins()` al empezar;
-  - pierdes: «Bote {coin}{fmt(pot)}» apagado + `nearMiss`;
+  - pierdes: «Bote {coin}{fmt(pot)}» apagado + `nearMiss`. Por 4 golpes o más, en su lugar, «Tu mejor hoyo: ¡Birdie en
+    el 2!» (`bestHoleLine`, también en práctica);
   - práctica: «Sin dinero en juego»;
   - cancelada: «Te hemos devuelto la entrada».
 
@@ -412,13 +431,17 @@ Contenido según el modelo (§6). Reglas:
 - Reloj: «Quedan {s} s para que acabe el hoyo».
   **Decisión:** se toma la foto `secs` al entrar en el estado y se descuenta con el reloj de pared (`Date.now()`), no
   con `game.tick`. El juego de detrás se para (§3.8) y su `tick` deja de avanzar.
-- Posición provisional: «De momento vas {n}.º (provisional)», de `liveStandings` entre humanos.
+  Al llegar a 0 desaparece.
+- Posición provisional: «De momento vas {n}.º (provisional)», solo entre quienes ya cerraron su ronda y si son 2 o más.
 - `.rs-card` con tus golpes.
-- Texto de hoy: «Si alguien se desconecta, en menos de un minuto se le da por terminado. Si sales, el premio te llega
-  igual al saldo.» (`main.js:1670`). Es cierto: `leave` no hace nada con la ronda terminada.
-- Acción única: «Salir al lobby».
-- `update()` repinta solo los nodos que cambian y no recrea la raíz (sin parpadeo). `aria-live` anuncia el cambio de
-  quién falta.
+- Texto: siempre «Si alguien se desconecta, en menos de un minuto se le da por terminado.» El resto depende de
+  `roundState()` (`liveRules.js`), que hace caso al servidor (§0.5):
+  - `open` (sin `finished_at`): «Si hay empate en cabeza, se juega un desempate. Si sales ahora, renuncias a él.»
+  - `closing` (cierre pedido, sin confirmar): nada más;
+  - `done` (el servidor te da por terminado): «Si sales, el premio te llega igual al saldo.»
+- Acción única: «Salir al lobby». En `open` es secundaria y pide confirmación.
+- `update()` repinta solo los nodos que cambian y no recrea la raíz (sin parpadeo). `.rs-live` anuncia el cambio de
+  quién falta. El refresco de cada segundo no cierra la pregunta de salida mientras la ronda siga abierta.
 - Paso a `final`: `update(finalModel)` sobre la misma raíz. Cambia `rs--waiting` por `rs--final`, la medalla cae
   (`translateY(-40px) scale(.6)` → 1), el premio cuenta y aparecen podio, progreso, objetivo y acciones con el
   escalonado del §5.5 del prompt.
@@ -430,7 +453,7 @@ construye `tiebreakNotice({ tied, total, meTied, autoSecs, onPlay })` en `result
 - `div.overlay.rs-tie.tier--<id>`, con `backdrop-filter: none` en `resultScreen.css`;
 - cabecera VS con `avatarHtml` de cada empatado;
 - título «¡Empate a {total}!»;
-- explicación de una línea;
+- explicación de una línea: «vais al desempate» si lo juegas tú, «van» si no;
 - botón «Jugar desempate» / «Ver desempate»;
 - en vivo, `autoSecs: 5` pinta un anillo de cuenta atrás CSS (una animación lineal). La cuenta atrás no la lleva el
   componente: sigue siendo el `setTimeout(play, 5000)` de `liveTiebreak`.
@@ -474,160 +497,88 @@ construye `tiebreakNotice({ tied, total, meTied, autoSecs, onPlay })` en `result
 
 ## 5. Cómo lo usa `main.js`
 
-Un solo punto de pintado:
+`main.js` construye los modelos y decide qué enseñar. El detalle está en el código; aquí quedan las decisiones y lo
+que no se puede romper.
 
-```js
-let resultView = null;                       // controlador vivo de la ResultScreen
-function showResultScreen(model) {           // el ÚNICO sitio que pinta un resultado
-  if (resultView?.isOpen) return resultView.update(model);
-  resultView = mountResultScreen(app, model);
-  if (game && !game.disposed) game.setIdle?.(true);   // §3.8
-}
-function closeResultScreen() { resultView?.close(); resultView = null; }
-```
+### 5.1 Capas y navegación
 
-- `closeResultScreen()` se llama desde `releasePlay()` y `keepPlay()`. Así cualquier `paintApp` (siguiente hoyo,
-  Modo Libre, desempate) o `goHome` la retira y suelta su listener de teclado. `keepPlay` sigue sin `dispose` ni
-  `releasePlay`, que es lo que exige `tests/hole-window-rules.test.js:71-75`.
-- Sin juego detrás (reentrada: `enterLive` → `showLiveResults` con `match.me.finished`, `main.js:1219`):
-  `paintApp(h('<main class="rs-host"></main>'))` antes de montar. Retira la pantalla del router igual que hacía
-  `paintLive`, y el modelo lleva `backdrop: 'table'`.
-- `gameGuard` con resultado abierto: «atrás» = acción de salida del estado. Con la pausa abierta, `openSettingsMenu`
-  no hace nada si `resultView?.isOpen`.
+- **Una sola capa a la vez.** `src/ui/playLayers.js` es el único dueño de la pausa, la confirmación de salida y el
+  resultado. Al mostrar o actualizar un resultado cierra las otras dos en silencio: sin `onResume` ni captura del
+  puntero, y con `setPaused(false)`. Excepción: el refresco de la espera conserva la pregunta mientras la ronda siga
+  abierta. Abrir la pregunta cierra la pausa.
+- **Un solo punto pinta resultados:** `showResultScreen`. Si el nodo ya no está en el documento, la pantalla se
+  destruye y la siguiente se monta de nuevo. Sin juego detrás se pinta `.rs-host`, y el fondo de la mesa se mantiene
+  también al pasar de `waiting` a `final`.
+- **`releasePlay` y `keepPlay` cierran todas las capas.** `keepPlay` sigue sin `dispose` ni `releasePlay` (F3).
+- **Navegar.** `guardPlayNavigation` (`playLifecycle.js`) usa la guarda del router (`setNavGuard`), que actúa en
+  `push`, `replace`, `reset` y en un hash escrito a mano. También cubre el repintado de la pantalla actual, del que
+  el router no avisa:
+  - con la ronda en vivo abierta (`liveRoundOpen`: jugando, en la espera o en el desempate), pregunta. Si cancela, no
+    se mueve. Si confirma, `leavePlay()` abandona la partida y después navega;
+  - en el resto de casos, `leavePlay()` cierra el resultado y el juego sin preguntar;
+  - en la sala de emparejamiento no pregunta: la búsqueda sigue en segundo plano.
+- **Nada tardío se pinta encima de otra pantalla.** En local, `stillHere()` comprueba después de cada espera que la
+  pantalla de partida es la misma. En vivo manda `live.stopped`: si ya saliste, `showLiveResults` termina sin pintar
+  ni navegar. Los temporizadores que acaban un hoyo y el final del desempate local cuelgan de `playScope`.
 
-### 5.1 Cambios en los flujos
+### 5.2 Dinero y XP (`src/match/matchClose.js`)
 
-- `playHole` `onDone` (`main.js:886-897`): `.then((standings) => last ? afterLastHole(match) :
-  showResultScreen(practiceHoleModel(...)))`. Antes guarda `match.lastHole = { strokes, par, dq }`. `nextToPrepare` y
-  `prepareNextHole` no se mueven.
-- «Siguiente hoyo» en `hole`: `await waitNextHole(); if (!resultView?.isOpen) return; playHole(match, index + 1, {
-  reuse: true })`. Es el mismo literal que busca `hole-window-rules.test.js:82`.
-- `playTiebreak` `onDone`: `setTimeout(() => showResults(match, distances), 1400)`. `simulateTiebreak` llama a
-  `showResults(match, distances)`.
-- `showResults` construye el modelo `final` de práctica.
-- `showLiveResults`, en este orden:
-  1. preámbulo de hoy (`finish`/`status`);
-  2. `if (!open) { const gained = recordOnce(...); stopLive(); return showFinal(...) }`, con `stopLive()` **siempre**
-     antes de `showResultScreen(` en la rama cerrada, venga o no `gained`;
-  3. si no, `showResultScreen(waitingModel)` sin `stopLive` y con `live.onStatus` que llama de nuevo a
-     `showLiveResults` cuando cambia `status:pendientes`. Como `.rs` no es `.overlay`, el `.overlay` remove del
-     preámbulo no la toca y el repintado es `update()` en el sitio.
-- `showRoundWait`: desaparece. `decideAfterRound` (`main.js:1482`) llama a `showResultScreen(waitingModel(live))`.
-- `liveTiebreak`: `closeResultScreen()` al empezar y el `h(...)` del aviso (`:1521-1529`) se sustituye por
-  `tiebreakNotice(...)`. **No se toca el `map` de `rivals` (`:1536-1544`)**, que es zona de la tarea 5.
-- `playFreePlay` `onDone` → `freePlayResult(courseIndex, course, strokes, g.distanceToCup())`. Es una función no
-  exportada (G era `export`, pero nadie la importa) y contiene los dos `playFreePlay(..., { reuse: true })`.
+- **El premio no depende de estar mirando.** `settleOnce` cierra y paga una sola vez, y se puede repetir si falla. En
+  el desempate local se llama al acabar el tiro; los 1400 ms siguientes solo retrasan el resultado y se cancelan al
+  salir. Si sales mientras se guarda el último hoyo y no hay empate, también se cierra. Con empate, salir es abandonar
+  el desempate, como avisa `quitWarning`.
+- **La XP y el resultado, solo si sigues en la partida,** y una vez por partida (`finishLocalMatch`). Consecuencia
+  aceptada: si sales en ese momento, el premio llega pero la XP de esa partida no se suma.
+- **En vivo, `recordOnce`** suma la XP una vez aunque recargues. No cambian la clave `gcb.tournaments.recorded`, el
+  formato (ids, la más nueva primero) ni el máximo de 50. Solo se llama con la partida cerrada.
+- **`stopLive()` va siempre antes de pintar el final en vivo.** Nunca se llama en la rama de espera.
+- **La revancha no cierra el resultado hasta que cambia la pantalla.** Si falla al empezar, el resultado sigue ahí con
+  los botones activos. `.rs-host` no se queda vacío.
 
-### 5.2 Pausa del render (§5.5 del prompt)
+### 5.3 Flujos
 
-**Decisión:** un método mínimo `GolfGame.setIdle(on)`:
-- `on`: `if (this.running) { this.running = false; this.renderer.setAnimationLoop(null) }`;
-- `!on`: `if (!this.running && !this.disposed) this.#startLoop()`.
-
-Hoy el juego sigue a 60 fps detrás del resultado. Todos los `load()` ya rearrancan el bucle si `!this.running`
-(`GolfGame.js:233, 256, 272, 290`), así que siguiente hoyo, repetir y desempate vuelven solos. `prepareNext` no usa el
-bucle (lo prueba `hole-window-rules.test.js:91-97`). Se llama a `setIdle(true)` al montar la ResultScreen; `close()`
-llama a `onClose` → `game?.setIdle?.(false)` si el juego sigue vivo.
+- El último hoyo local va directo al final (o al aviso de empate), con la franja «Último hoyo».
+- «Ver desempate» quita el aviso antes de enseñar el final; si no, el aviso (z 10) taparía el resultado (z 9).
+- F3: no se mueven `nextToPrepare`, `prepareNextHole` ni `waitNextHole`.
+- **Render en reposo:** `GolfGame.setIdle(true)` al montar el resultado y `setIdle(false)` al cerrarlo, si el juego
+  sigue vivo. Todos los `load()` rearrancan el bucle y `prepareNext` no lo usa.
 
 ---
 
-## 6. Modelo de datos (lo que `main.js` pasa)
+## 6. Modelo de datos
 
-Los textos los saca el componente con `resultRules` y `t()`. `main.js` solo pasa datos. Tipos: `Row = { id, name,
-color, isBot, me, position, total, payout?, tiebreak?, scores?, avatar, frame }`, con `avatar` y `frame` de
-`seatAvatar(p)`. `Hole = { strokes, par } | null`.
+El contrato exacto está en los componentes. Los textos salen de las reglas y de `t()`; `main.js` solo pasa datos.
 
-### 6.1 `mountResultScreen(root, model)` → `{ el, isOpen, update(model), close() }`
+### 6.1 Resultado
 
-Común a los tres estados:
+- Tres estados (`hole`, `waiting`, `final`) y cuatro modos (`free`, `practice`, `local`, `live`). `tier: null` es
+  Modo Libre y usa los colores de Práctica (`tierRootClass`).
+- `exitWarning`: si lleva texto, «Salir» y «atrás» preguntan antes de `onExit`. Lo llevan `hole`, salvo en Modo
+  Libre, y `waiting` con la ronda abierta.
+- `waiting.round` (`open`, `closing` o `done`) decide el texto y el peso de «Salir». No se deduce de los hoyos
+  jugados.
+- `gained: null` significa que la XP ya estaba sumada: se enseña «La XP de esta partida ya se sumó», nunca una cifra.
+- `onClaim` devuelve cuántas recompensas quedan. Los sonidos llegan por `hooks`: el componente no importa audio.
+- Todo texto de jugadores pasa por `esc`.
 
-```
-state: 'hole'|'waiting'|'final'
-mode: 'free'|'practice'|'local'|'live'
-tier: { id, name, entryFee } | null      // null en Modo Libre → tier--practice rarity-uncommon
-backdrop: 'game'|'table'
-card: Hole[]                              // longitud = hoyos de la partida (1 en Modo Libre)
-onClose?: () => void
-```
+### 6.2 Aviso de empate
 
-`hole`:
-```
-hole: { index, holes, courseName, par, strokes, dq, distance: number|null }   // distance solo en desempate de Modo Libre
-standings: Row[] | null                                                    // práctica: de recordHole; Modo Libre: null
-actions: { onNext?, onRetry?, onMap?, onExit?, nextNumber: number|null }
-```
+Es un `.overlay` corto. La cuenta atrás la lleva quien lo abre; la barra es solo visual.
 
-`waiting`:
-```
-pending: Row[]                    // humanos online sin ronda cerrada (match.players, como showRoundWait/E)
-clock: { secs, at } | null        // foto de deadlineTick al entrar; at = Date.now()
-provisional: { position, of } | null   // de liveRanking(live).humans
-note: true                        // muestra el texto de desconexión/premio
-actions: { onExit }
-```
+### 6.3 Pausa y confirmación
 
-`final`:
-```
-status: 'settled'|'cancelled'|'practice'
-me: { position, of, payout, total }
-ranking: Row[]                    // humanos por puesto + bots al final (liveRanking.rows / result.ranking)
-winnerTotal: number
-tiebreak: { mine, best, position } | null     // metros; práctica: distances; vivo: match.me.tiebreak
-lastHole: { strokes, par, dq } | null         // solo práctica
-money: { pot, commission, prize } | null      // null en práctica gratis
-gained: { xp, levelBefore, level: { level, into, need } } | null
-prestige: { name, style } | null              // prestigeUnlocked(gained, framesUnlocked) + frameStyle
-streak: number                                // progress.state.streak
-pendingRewards: number                        // progress.claimable.length
-goal: { skinId, name, text, ratio, thumbHtml } | null   // nextGoal + ball(skin, 56)
-actions: { onAgain, onTables, onExit, onClaim }
-```
-
-Correspondencia con el código de hoy:
-- práctica: `result.me.position`, `PLAYERS_PER_MATCH`, `result.pot/commission/prize`, `match.myHoles`;
-- en vivo: `me.position` (cancelada: `mine.position`), `match.players.length` (cancelada: `all.length`),
-  `match.pot/commission/prize` y `me.scores` + `COURSES[match.courses[i]].par`.
-
-Esto sale tal cual de `main.js:1036-1056` y `:1630-1643`.
-
-### 6.2 `tiebreakNotice(o)` → elemento `.overlay`
-
-`{ tier, tied: Row[], total, meTied, autoSecs: 5|null, onPlay }`.
-
-### 6.3 `openPauseMenu(root, o)` → `{ el, isOpen, close({ silent }) }`
-
-```
-mode: 'free'|'practice'|'live'
-tier: { id, name, entryFee } | null
-title: { holeIndex, holes, tiebreak, courseNumber }     // → pauseTitle()
-chips: { par, strokes, courseName }
-quit: { entryFee, holesLeft, tiebreak }                  // → quitWarning()
-clock: () => number | null                               // segundos; null = sin aviso
-canFullscreen: boolean
-isOverview: boolean
-mountSettings: (host) => { destroy }                     // envuelve mountSettingsPanel(host, { layout: 'modal', section: lastSection(), onQuality })
-actions: { onResume, onOverview, onRestart?, onMap?, onQuit }
-```
-
-Pantalla completa y sonido los lleva el propio menú: `document.fullscreenElement` / `fullscreenchange` y
-`settings.peek()` / `settings.patch` / `settings.subscribe`, importado de `../settings/settings.js`.
-
-`openQuitConfirm(root, { text, onQuit, onCancel })` → `{ close() }`.
+- La pausa no conoce la partida: recibe título, fichas, datos de salida y reloj ya calculados. Pantalla completa y
+  sonido los gestiona ella. Al cerrar suelta las escuchas, el intervalo, la suscripción y el panel de ajustes.
+- El reloj de la pausa se oculta sin límite o al llegar a 0.
+- `quitWarning` en vivo dice lo que hace `leave_tournament`, en este orden: ya terminado, desempate, ronda completa
+  (renuncias al posible desempate), hoyo enviado (solo penalizan los que faltan) y hoyo sin enviar (también cuenta el
+  actual).
+- Las reglas de Espacio y de tecla mantenida son las del §4.1. Dentro de `.sp`, Enter y las flechas son del control.
 
 ### 6.4 Reglas puras
 
-`resultRules.js`:
-- `verdict`, `nearMiss`, `scoreLabel`, `scoreTone`, `cardSummary`, `nextGoal`, `streakLine`, `againLabel`: firmas del
-  §5.4 del prompt, salvo `againLabel` (§4.2);
-- `podiumOrder(rows)` → `[2.º, 1.º, 3.º]` + `meOutside`;
-- `legalLine(...)`, `prizeLine(...)`, `holeHero({ strokes, par, dq, distance })`, `waitingTitle(n)`;
-- `prestigeUnlocked(gained, framesUnlocked)` (recibe la función para seguir puro).
-
-`pauseRules.js`:
-- `quitWarning`, `pauseTitle`, `pauseChips`, `clockLine({ mode, secs })`.
-
-Las dos importan solo `t()` (`screens/texts/index.js`) y `fmt` (`screens/shared.js`, ya importable en Node: lo usan
-10 tests).
+`resultRules.js` y `pauseRules.js` no tocan el DOM e importan solo `t()`, `fmt` y, para `nextGoal`, los datos de las
+skins. `roundState` vive en `liveRules.js`.
 
 **Decisión sobre `nextGoal`:**
 - empate de `ratio` → menor `TIERS[skin.tier].order` (`progress/skins.js:5-12`; `tier` es texto, no número);
@@ -769,7 +720,7 @@ del archivo.
 | Riesgo | Mitigación |
 |---|---|
 | Que `.rs` se borre con un `.overlay` remove o que el resultado se pinte antes que `stopLive` | `.rs` no es `.overlay`; test de fuente con `stopLive()` antes de `showResultScreen(` en la rama cerrada |
-| XP sumada dos veces al recargar | `recordOnce` intacto; test de que el modelo sin `gained` pinta «XP ya sumada» y no `+N XP` |
+| XP sumada dos veces al recargar | `recordOnce` conserva clave y formato (`tests/match-close.test.js`); test de que el modelo sin `gained` pinta «XP ya sumada» y no `+N XP` |
 | Toque accidental en Revancha de pago | botones inertes los primeros 900 ms, precio en el botón, sin cuenta atrás |
 | La tecla Esc o Espacio llegan al juego de detrás | listener en captura con `stopPropagation` en pausa y resultado; test de que se quita en `close()` |
 | Fuga del panel de ajustes | `destroy()` en `close()`; test con un `mountSettings` falso que cuenta las llamadas |
@@ -861,8 +812,8 @@ Commits: dbb6f56 (reglas de resultado), a95af09 (reglas de pausa), 4723d86 (setI
 - El aviso de desempate usa una barra que se vacía (`scaleX`) en vez de un anillo: el anillo SVG animaría `stroke-dashoffset`.
 - `onClaim` devuelve las recompensas que quedan y el componente repinta el bloque.
 - Sonidos por `model.hooks` (`enter`, `medal`, `coins`): el componente no importa audio.
-- «Otra mesa» y «Mapa» no cierran el resultado: lo cierra `leavePlay` al entrar la pantalla destino (evita ver el juego un instante). «Revancha» sí lo cierra antes.
-- `playScreen` recibe un parámetro opcional nuevo `courseNumber` (título de la pausa en Modo Libre).
+- «Otra mesa», «Mapa» y «Revancha» no cierran el resultado por su cuenta: lo cierra la navegación (§5.1).
+- `playScreen` recibe dos parámetros opcionales nuevos: `courseNumber` (título de la pausa en Modo Libre) y `place` (§3.3).
 - El test de CSS admite `backdrop-filter: none` (solo anula el desenfoque del `.overlay` en `.rs-tie`).
 
 ### Sin verificar
@@ -874,3 +825,67 @@ Escritorio 1280x720 y 1920x1080, vertical 390x844 y 360x740, horizontal 844x390:
 - [ ] Resultado: Modo Libre (embocar, repetir, siguiente, mapa, lobby; desempate libre «A N m de la diana») · práctica (entre hoyos, último hoyo directo al final con franja, empate + desempate con distancias dentro del final) · en vivo (esperando con quién falta y reloj, transición en el sitio a final; ganar con count-up y monedas; perder con «a N golpes»; solo bots con entrada devuelta; recargar con la partida acabada: misma pantalla, sin XP duplicada) · recompensas: botón Abrir y salir sin abrir · revancha con y sin saldo · movimiento reducido activado.
 - [ ] Los botones no responden en los primeros 900 ms; Esc y Espacio no abren pausa ni mapa por debajo.
 - [ ] En ningún tamaño hace falta scroll para ver Revancha ni Seguir jugando.
+
+#### Casos nuevos de la ronda 1
+- [ ] Recompensas: con «Abrir», Enter, Espacio y Esc funcionan en el reveal y no arranca ninguna revancha. Al cerrarlo, los botones vuelven a responder.
+- [ ] Mantén Enter pulsado al embocar y al pasar de la espera al final: no arranca la revancha.
+- [ ] En vivo, con la ronda completa y esperando a otro jugador: el texto avisa del desempate. «Salir», «atrás» y tocar un aviso de amistad preguntan, con el foco en «Seguir jugando». Al cancelar sigues en la espera, y la pregunta no desaparece sola con el refresco de cada segundo.
+- [ ] En vivo, confirma la salida desde un aviso: sales de la partida, se abre el destino y el resultado no aparece después encima.
+- [ ] En vivo, cuando el servidor ya te da por terminado (por ejemplo, tras enviar el desempate): sale el texto del premio y salir no pregunta.
+- [ ] En vivo, toca un aviso en mitad de un hoyo: también pregunta.
+- [ ] Toca un aviso con el final a la vista: se abre el destino sin preguntar. Enter y «atrás» no tocan la partida anterior.
+- [ ] En vivo, abre la pausa tras enviar el último hoyo: «Hoyo 3 de 3», y la salida habla del posible desempate, no de perderlo. Si llega el resultado con la pausa abierta, la pausa se cierra sola.
+- [ ] Práctica, con el resultado de un hoyo: «atrás» pregunta. En Modo Libre sale sin preguntar.
+- [ ] Práctica con empate: sal justo después del tiro del desempate. El final no aparece sobre otra pantalla. En una mesa local de pago, si ganas, el premio llega.
+- [ ] Práctica con un empate en el que no estás: «Ver desempate» enseña el final y el aviso no se queda encima.
+- [ ] Revancha de pago sin conexión: al cerrar el aviso de error no queda una pantalla vacía. Si el error es de cuenta, «Volver» deja el resultado con los botones activos.
+- [ ] Espacio en la pausa, la pregunta y el resultado: no cambia la vista del mapa y pulsa el botón con foco. En Ajustes sigue cambiando los interruptores.
+- [ ] Doble clic en «Seguir jugando»: el segundo clic no hace nada.
+- [ ] Lector de pantalla: anuncia el veredicto y el premio final una vez, sin leer el reloj ni el contador. «Pantalla completa» se anuncia como activada o desactivada.
+- [ ] El reloj de la espera y el de la pausa desaparecen al llegar a 0.
+- [ ] Pierde por 4 golpes o más: sale «Tu mejor hoyo…». El resumen de la tarjeta enseña los birdies y cabe en 360 px.
+- [ ] Vuelve a entrar en una partida sin juego detrás, primero en espera y después en el final: el fondo de la mesa se mantiene.
+
+### Ronda 1 de arreglos (2026-11-30)
+
+Commits: 243fa15 (teclado, bloqueo y espera del resultado), e01e6f7 (pausa y capas), b09d0f8 (cierre de premio y XP,
+guarda de navegación), 9c67c90 (conexión en `main.js`) y el de este documento.
+
+- `pnpm test`, sobre el código de 9c67c90: **tests 1688 · pass 1688 · fail 0** (antes 1599), 149 s.
+- `pnpm run build`: `built in 2.01s`.
+- Rojo antes de verde: 25 de los 32 casos de `result-screen-input` fallaban con el código anterior. Los otros 7 ya
+  pasaban y quedan como regresión. `play-layers`, `match-close`, `play-navigation` y los casos nuevos de
+  `pause-rules` fallaron primero porque faltaban el módulo o la función, no por una aserción. Los casos nuevos de
+  `pause-menu` no dieron un rojo útil: el fichero se colgaba por el intervalo del reloj. Ahora el intervalo lleva
+  `unref`. Los casos nuevos de `play-screens-source` se escribieron después de conectar `main.js`: no tuvieron rojo.
+- Mutantes: se aplicaron de uno en uno sobre 9c67c90, con los 8 ficheros de test de estas pantallas. Mueren los 21 y
+  ninguno se cuelga:
+
+| Mutante | Fallos |
+|---|---|
+| `recordOnce` sin `seen.includes` | 1 |
+| `recordMatch` duplicado en `finishLocalMatch` | 5 |
+| `recordMatch` duplicado en `showResults` (`main.js`; lo detecta solo el test de fuente) | 1 |
+| `ARM_MS = 1` | 12 |
+| sin rearmar en `waiting → final` | 9 |
+| `arm()` sin cancelar el temporizador anterior | 6 |
+| `claim` repetido | 2 |
+| otra acción durante la reclamación | 1 |
+| no quitar `fullscreenchange` | 1 |
+| nombre del podio sin `esc` | 1 |
+| `finish()` (`createHoleEnd`) sin cerrar la pausa | 1 |
+| `onClose` sin `setIdle(false)` | 2 |
+| reloj de la pausa sin `clearInterval` | 1 |
+| resultado sin mirar las capas de encima | 4 |
+| resultado sin comprobar `isConnected` | 4 |
+| sin ignorar `e.repeat` | 1 |
+| mostrar el resultado sin cerrar la pausa | 1 |
+| salir de la espera sin preguntar | 3 |
+| XP y resultado aunque el jugador se haya ido | 1 |
+| pago repetido | 2 |
+| navegar sin preguntar | 6 |
+
+- `main.js` no se puede importar en Node. Sus decisiones están en módulos con tests de comportamiento, y la conexión
+  solo tiene tests de fuente.
+- **Sin verificar:** nada se ha visto en un navegador ni contra el servidor real. El comportamiento de
+  `leave_tournament` y `_record_timed_hole` sale de leer las migraciones.
