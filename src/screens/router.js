@@ -57,6 +57,7 @@ export function createRouter({ routes = [], root = 'hub', win = window, isBusy =
   const rootEntry = () => ({ id: root, params: {} })
   let stack = [rootEntry()]
   let guard = null
+  let navGuard = null // (proceed) => true si retiene la navegación; `proceed` la aplica más tarde
   let armed = false
   let expectBack = false
   let pendingReset = null
@@ -123,9 +124,15 @@ export function createRouter({ routes = [], root = 'hub', win = window, isBusy =
     const prev = topEntry()
     const depth = stack.length - 1
     if (g === null) { // hash editado a mano o entrada ajena: reconstruye desde el hash
-      stack = stackFromHash(win.location.hash)
-      writeHistory()
-      emit('reset', prev)
+      const hash = win.location.hash
+      const apply = () => {
+        const from = topEntry()
+        stack = stackFromHash(hash)
+        writeHistory()
+        emit('reset', from)
+      }
+      if (navGuard?.(apply)) win.history.back() // retenida: se deshace la entrada ajena
+      else apply()
       return
     }
     if (g === depth) return // ya sincronizado (p. ej. tras corregir un Adelante)
@@ -159,6 +166,7 @@ export function createRouter({ routes = [], root = 'hub', win = window, isBusy =
       const t = topEntry()
       if (t.id === id && sameParams(t.params, params)) return false
       if (isBusy()) return false
+      if (navGuard?.(() => router.push(id, params))) return false
       expectBack = false
       arm()
       stack = [...stack, { id, params }]
@@ -168,6 +176,7 @@ export function createRouter({ routes = [], root = 'hub', win = window, isBusy =
     },
     replace(id, params = {}) {
       if (!byId.has(id) || !complete(id, params)) return
+      if (navGuard?.(() => router.replace(id, params))) return
       expectBack = false
       arm()
       const prev = topEntry()
@@ -183,6 +192,7 @@ export function createRouter({ routes = [], root = 'hub', win = window, isBusy =
       return 'popped'
     },
     reset(id = root) {
+      if (navGuard?.(() => router.reset(id))) return
       expectBack = false
       arm()
       const prev = topEntry()
@@ -195,6 +205,7 @@ export function createRouter({ routes = [], root = 'hub', win = window, isBusy =
       emit('reset', prev)
     },
     setBackGuard(fn) { guard = typeof fn === 'function' ? fn : null },
+    setNavGuard(fn) { navGuard = typeof fn === 'function' ? fn : null },
     subscribe(fn) { subs.add(fn); return () => subs.delete(fn) },
     dispose() {
       if (listening) { win.removeEventListener('popstate', onPop); listening = false }

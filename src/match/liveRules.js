@@ -85,6 +85,18 @@ export function roundComplete(p, holes) {
 }
 
 /**
+ * Tu ronda en vivo según el servidor:
+ * - 'open': no te da por terminado (`finished_at` vacío). También con todos los hoyos jugados: si hay empate en cabeza
+ *   juegas un desempate, y salir (`leave_tournament`) te cierra la ronda y el desempate ya no se admite.
+ * - 'closing': ya se ha pedido cerrarla y falta que lo confirme.
+ * - 'done': te da por terminado o la partida está cerrada; salir no cambia nada.
+ */
+export function roundState({ status, me }, { closing = false } = {}) {
+  if (status !== 'open' || me.finished) return 'done';
+  return closing ? 'closing' : 'open';
+}
+
+/**
  * Se puede decidir si hay desempate: cada jugador real ha cerrado su ronda o se
  * ha desconectado (el servidor le da el máximo en lo que le falte). Hasta
  * entonces, quien acabó primero no sabe quién empata con él.
