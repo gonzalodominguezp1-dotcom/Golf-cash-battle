@@ -33,6 +33,8 @@ register('results', {
   nearOne: 'A 1 golpe de la victoria',
   nearMany: 'A {n} golpes de la victoria',
   nearTiebreak: 'Perdiste el desempate por {d} m',
+  bestHoleGood: 'Tu mejor hoyo: ¡{label} en el {n}!',
+  bestHole: 'Tu mejor hoyo: {label} en el {n}',
   // premio
   pot: 'Bote',
   noMoney: 'Sin dinero en juego',
@@ -52,7 +54,9 @@ register('results', {
   playing: 'jugando',
   waitClock: 'Quedan {s} s para que acabe el hoyo',
   provisional: 'De momento vas {n}.º (provisional)',
-  waitNote: 'Si alguien se desconecta, en menos de un minuto se le da por terminado. Si sales, el premio te llega igual al saldo.',
+  waitNote: 'Si alguien se desconecta, en menos de un minuto se le da por terminado.',
+  waitNoteOpen: 'Si hay empate en cabeza, se juega un desempate. Si sales ahora, renuncias a él.',
+  waitNoteDone: 'Si sales, el premio te llega igual al saldo.',
   // tarjeta
   cardTitle: 'Tu tarjeta',
   cardHole: 'Hoyo {n}',
@@ -62,7 +66,6 @@ register('results', {
   cardTiebreak: 'Desempate · {d} m',
   tiebreakPos: '{n}.º en el desempate',
   cardBirdies: 'Birdies',
-  cardBest: 'Mejor hoyo',
   cardPar: 'par {n}',
   // podio
   podiumTitle: 'Clasificación',
@@ -94,7 +97,9 @@ register('results', {
   otherMap: 'Elegir otro mapa',
   // aviso de desempate
   tieTitle: '¡Empate a {total}!',
-  tieTextPlay: '{names} van al desempate. Hoyo sin agujero: un solo tiro y gana quien deje la bola más cerca de la diana.',
+  tieNames: '{names} van al desempate.',
+  tieNamesMe: '{names} vais al desempate.',
+  tieRules: 'Hoyo sin agujero: un solo tiro y gana quien deje la bola más cerca de la diana.',
   tiePlay: 'Jugar desempate',
   tieWatch: 'Ver desempate',
   tieVs: 'VS',
@@ -102,6 +107,6 @@ register('results', {
   legalLive: 'Bote {pot} · comisión {commission} · premio {prize} · los bots no cuentan',
   legalLocal: 'Bote {pot} · comisión {commission} · premio {prize}',
   legalCancelled: 'Los bots no cuentan para el premio.',
-  // región accesible
-  titleLabel: 'Resultado',
+  // región accesible: importe final (el contador que sube no se anuncia)
+  livePrize: 'Premio: {n} monedas',
 });

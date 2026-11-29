@@ -4,6 +4,7 @@ import { fmt } from '../screens/shared.js';
 import { TIERS as SKIN_TIERS } from '../progress/skins.js';
 import '../screens/texts/results.js';
 
+const NEAR_LIMIT = 4; // golpes de diferencia desde los que ya no es un «casi»
 const MEDALS = { 1: 'gold', 2: 'silver', 3: 'bronze' };
 const medalOf = (position) => MEDALS[position] ?? 'none';
 
@@ -50,8 +51,15 @@ export function nearMiss({ myTotal, winnerTotal, tiebreak = null }) {
     return t('results.nearTiebreak', { d: Math.max(0, tiebreak.mine - tiebreak.best).toFixed(2) });
   }
   const diff = myTotal - winnerTotal;
-  if (!(diff > 0) || diff >= 4) return null;
+  if (!(diff > 0) || diff >= NEAR_LIMIT) return null;
   return diff === 1 ? t('results.nearOne') : t('results.nearMany', { n: diff });
+}
+
+/** Perdiendo por 4 golpes o más no hay «casi»: se enseña tu mejor hoyo. `null` en cualquier otro caso. */
+export function bestHoleLine({ myTotal, winnerTotal, card }) {
+  const { best, bestIndex, bestLabel } = cardSummary(card);
+  if (!best || !(myTotal - winnerTotal >= NEAR_LIMIT)) return null;
+  return t(best.strokes < best.par || best.strokes === 1 ? 'results.bestHoleGood' : 'results.bestHole', { label: bestLabel, n: bestIndex + 1 });
 }
 
 /**
@@ -93,6 +101,7 @@ export function cardSummary(holes) {
     vsPar: diff > 0 ? `+${diff}` : diff === 0 ? 'E' : String(diff),
     birdies: played.filter((x) => x.strokes < x.par).length,
     best,
+    bestIndex: best ? holes.indexOf(best) : -1, // número de hoyo real aunque falte alguno por jugar
     bestLabel: best ? plainLabel(best.strokes, best.par) : null,
   };
 }

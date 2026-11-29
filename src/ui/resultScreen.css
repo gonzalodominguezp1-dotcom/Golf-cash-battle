@@ -22,6 +22,8 @@
   animation: rs-fade 0.2s ease-out both;
 }
 .rs [hidden] { display: none !important; }
+.rs:focus { outline: none; } /* recibe el foco cuando no hay botón principal (espera con la ronda abierta) */
+.rs-live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- fondo ---------- */
 .rs-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }

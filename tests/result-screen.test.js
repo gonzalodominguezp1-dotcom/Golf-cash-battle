@@ -33,13 +33,13 @@ function finalModel(over = {}) {
 
 const waitingModel = (pending) => ({
   state: 'waiting', mode: 'live', tier: TIER, backdrop: 'game', card: CARD,
-  pending: pending.map((id) => row(id, '–', 0)), clock: { secs: 30, at: Date.now() }, provisional: { position: 1, of: 4 }, note: true,
+  pending: pending.map((id) => row(id, '–', 0)), clock: { secs: 30, at: Date.now() }, provisional: { position: 1 }, round: 'done',
   actions: { onExit() {} },
 });
 
 const holeModel = (over = {}) => ({
   state: 'hole', mode: 'practice', tier: { id: 'practice', name: 'Práctica', entryFee: 0 }, backdrop: 'game',
-  card: [{ strokes: 2, par: 3 }, null, null], hole: { index: 0, holes: 3, courseName: 'Dunas', par: 3, strokes: 2, dq: false, distance: null },
+  card: [{ strokes: 2, par: 3 }, null, null], hole: { index: 0, holes: 3, par: 3, strokes: 2, dq: false, distance: null },
   standings: [row('me', 1, 2, { me: true }), row('b', 2, 3)], actions: { onNext() {}, nextNumber: null }, ...over,
 });
 
@@ -67,7 +67,7 @@ test('final con victoria: medalla de oro, premio con moneda, podio, progreso, ob
   assert.ok(el.classList.contains('tier--silver'));
   assert.ok(!el.classList.contains('overlay'));
   assert.equal(el.getAttribute('role'), 'dialog');
-  assert.equal(el.querySelector('.rs-hero').getAttribute('aria-live'), 'polite');
+  assert.match(el.querySelector('[aria-live="polite"]').textContent, /¡Has ganado!.*21\.60/);
   view.close();
 });
 
@@ -184,7 +184,7 @@ test('hole de Modo Libre: acciones y desempate con la distancia a la diana', () 
   const log = {};
   const m = holeModel({
     mode: 'free', tier: null, standings: null, card: [{ strokes: 1, par: 1 }],
-    hole: { index: 0, holes: 1, courseName: 'Extra', par: 1, strokes: 1, dq: false, distance: 0.456 },
+    hole: { index: 0, holes: 1, par: 1, strokes: 1, dq: false, distance: 0.456 },
     actions: { onNext: () => { log.next = 1; }, onRetry: () => { log.retry = 1; }, onMap: () => { log.map = 1; }, onExit: () => { log.exit = 1; }, nextNumber: 4 },
   });
   const { view } = mountIn(m);
@@ -196,7 +196,7 @@ test('hole de Modo Libre: acciones y desempate con la distancia a la diana', () 
 });
 
 test('hoyo en uno: celebración extra y etiqueta', () => {
-  const m = holeModel({ hole: { index: 0, holes: 3, courseName: 'X', par: 3, strokes: 1, dq: false, distance: null }, card: [{ strokes: 1, par: 3 }, null, null] });
+  const m = holeModel({ hole: { index: 0, holes: 3, par: 3, strokes: 1, dq: false, distance: null }, card: [{ strokes: 1, par: 3 }, null, null] });
   const { view } = mountIn(m);
   assert.equal(view.el.querySelector('#rs-title').textContent, '¡Hoyo en uno!');
   assert.ok(view.el.querySelector('.rs-sparks'));
@@ -204,7 +204,7 @@ test('hoyo en uno: celebración extra y etiqueta', () => {
 });
 
 test('hoyo descalificado: fuera de tiempo', () => {
-  const m = holeModel({ hole: { index: 1, holes: 3, courseName: 'X', par: 3, strokes: 8, dq: true, distance: null } });
+  const m = holeModel({ hole: { index: 1, holes: 3, par: 3, strokes: 8, dq: true, distance: null } });
   const { view } = mountIn(m);
   assert.equal(view.el.querySelector('#rs-title').textContent, 'Fuera de tiempo');
   assert.match(view.el.querySelector('.rs-sub').textContent, /Se apuntan 8 golpes/);

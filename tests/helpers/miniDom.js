@@ -6,19 +6,39 @@ const decode = (s) => s.replace(/&(#\d+|\w+);/g, (m, k) => (k[0] === '#' ? Strin
 
 class Target {
   constructor() { this._ls = new Map(); }
-  addEventListener(type, fn) {
-    if (!this._ls.has(type)) this._ls.set(type, new Set());
-    this._ls.get(type).add(fn);
+  addEventListener(type, fn, opts) {
+    const capture = opts === true || !!opts?.capture;
+    if (!this._ls.has(type)) this._ls.set(type, []);
+    const list = this._ls.get(type);
+    if (!list.some((l) => l.fn === fn && l.capture === capture)) list.push({ fn, capture });
   }
-  removeEventListener(type, fn) { this._ls.get(type)?.delete(fn); }
-  listenerCount(type) { return type ? this._ls.get(type)?.size ?? 0 : [...this._ls.values()].reduce((n, s) => n + s.size, 0); }
-  _fire(ev) { for (const fn of [...(this._ls.get(ev.type) ?? [])]) fn(ev); }
+  removeEventListener(type, fn, opts) { // como en el navegador: la fase tiene que coincidir
+    const capture = opts === true || !!opts?.capture;
+    const list = this._ls.get(type);
+    const i = list ? list.findIndex((l) => l.fn === fn && l.capture === capture) : -1;
+    if (i >= 0) list.splice(i, 1);
+  }
+  listenerCount(type) { return type ? this._ls.get(type)?.length ?? 0 : [...this._ls.values()].reduce((n, s) => n + s.length, 0); }
+  _fire(ev, capture) {
+    const list = this._ls.get(ev.type) ?? [];
+    for (const l of list.filter((x) => x.capture === capture)) {
+      if (ev.stoppedNow) return;
+      if (list.includes(l)) l.fn(ev);
+    }
+  }
+}
+
+/** Reparte el evento como el navegador: captura de fuera adentro y burbuja de dentro afuera (incluye document y window). */
+function route(ev, path) {
+  for (const n of [...path].reverse()) { if (ev.cancelBubble) return; n._fire(ev, true); }
+  for (const n of path) { if (ev.cancelBubble) return; n._fire(ev, false); }
 }
 
 function makeEvent(type, init = {}) {
   const ev = { type, target: null, defaultPrevented: false, cancelBubble: false, ...init };
   ev.preventDefault = () => { ev.defaultPrevented = true; };
   ev.stopPropagation = () => { ev.cancelBubble = true; ev.stopped = true; };
+  ev.stopImmediatePropagation = () => { ev.stopPropagation(); ev.stoppedNow = true; };
   return ev;
 }
 
@@ -109,8 +129,14 @@ export class Node_ extends Target {
   click() { this.dispatchEvent(makeEvent('click')); }
   dispatchEvent(ev) {
     ev.target ??= this;
-    for (let n = this; n && !ev.cancelBubble; n = n.parentNode) if (n instanceof Node_) n._fire(ev);
+    route(ev, this._path());
     return !ev.defaultPrevented;
+  }
+  _path() {
+    const path = [];
+    for (let n = this; n; n = n.parentNode) path.push(n);
+    if (this.isConnected && this.ownerDocument?.defaultView) path.push(this.ownerDocument, this.ownerDocument.defaultView);
+    return path;
   }
   getBoundingClientRect() { return { width: 0, height: 0, top: 0, left: 0 }; }
   get offsetWidth() { return 0; }
@@ -200,7 +226,7 @@ export function installMiniDom({ matchMedia = () => false } = {}) {
   const body = new Node_('body', doc);
   docEl.appendChild(body);
   Object.assign(doc, {
-    documentElement: docEl, body, activeElement: body, hidden: false, fullscreenElement: null,
+    documentElement: docEl, defaultView: win, body, activeElement: body, hidden: false, fullscreenElement: null,
     createElement: (tag) => new Node_(tag, doc),
     querySelector: (s) => docEl.querySelector(s),
     querySelectorAll: (s) => docEl.querySelectorAll(s),
@@ -215,6 +241,18 @@ export function installMiniDom({ matchMedia = () => false } = {}) {
     window: Object.assign(win, { addEventListener: win.addEventListener.bind(win), matchMedia }),
     matchMedia,
   });
-  doc.dispatchKey = (type, init) => { const ev = makeEvent(type, { target: doc.activeElement, ...init }); win._fire(ev); return ev; };
+  doc.dispatchKey = (type, init) => {
+    const target = init?.target ?? (doc.activeElement.isConnected ? doc.activeElement : body);
+    const ev = makeEvent(type, { ...init, target });
+    route(ev, target === win ? [win] : target._path());
+    return ev;
+  };
+  /** Pulsación como la del usuario: si nadie hace preventDefault, Enter y Espacio pulsan el botón con foco (también al repetirse Enter). */
+  doc.pressKey = (code, init = {}) => {
+    const ev = doc.dispatchKey('keydown', { code, ...init });
+    const button = ev.target.localName === 'button' && !ev.target.disabled;
+    if (!ev.defaultPrevented && button && (code === 'Enter' || (code === 'Space' && !init.repeat))) ev.target.click();
+    return ev;
+  };
   return { win, doc, body, event: makeEvent };
 }

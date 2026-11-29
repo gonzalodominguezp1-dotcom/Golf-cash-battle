@@ -6,10 +6,10 @@ import { t } from '../screens/texts/index.js';
 import '../screens/texts/results.js';
 import { icon } from './icons.js';
 import { avatarHtml, coin, esc, fmt, h } from '../screens/shared.js';
-import { tierFoilClass } from './matchmakingRules.js';
+import { tierRootClass } from './matchmakingRules.js';
 import { installDocHidden } from './matchmakingView.js';
 import {
-  againLabel, cardSummary, holeHero, legalLine, nearMiss, podiumOrder, prizeLine, scoreLabel, scoreTone, streakLine,
+  againLabel, bestHoleLine, cardSummary, holeHero, legalLine, nearMiss, podiumOrder, prizeLine, scoreLabel, scoreTone, streakLine,
   verdict, waitingTitle,
 } from './resultRules.js';
 
@@ -22,7 +22,10 @@ const SPARKS = 24;
 const PARTS = 8;
 
 const reducedMotion = () => (typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)').matches : false);
-const rootClass = (tier) => (tier ? `tier--${tier.id} ${tierFoilClass(tier.id)}` : 'tier--practice rarity-uncommon');
+const listNames = new Intl.ListFormat('es');
+// capas que pueden quedar encima del resultado: mientras haya una, teclas y clics son suyos (las que se están cerrando no cuentan)
+const COVERS = '.sr-root, .overlay, .tut-root, .pause:not(.is-closing), [role="alertdialog"]:not(.is-closing)';
+const isCovered = () => !!document.querySelector(COVERS);
 const ordinal = (n) => (typeof n === 'number' ? `${n}.º` : '–');
 
 const face = (r, size = 'sm') => avatarHtml({ size, frame: r.frame ?? null, av: r.avatar ?? null, initial: r.name ?? '?' });
@@ -30,6 +33,12 @@ const nameOf = (r) => (r.me ? t('results.you') : r.name);
 
 /** Número con los decimales de su valor final (10.8 → «10.80», 12 → «12»). */
 const formatCount = (v, target) => (Number.isInteger(target) ? String(Math.round(v)) : v.toFixed(2));
+
+/** La tecla no llega a nadie más, tampoco a otro listener del mismo nodo (GolfGame también escucha en window). */
+function swallow(e) {
+  e.stopPropagation();
+  e.stopImmediatePropagation?.();
+}
 
 // ---------- trozos de HTML ----------
 
@@ -55,7 +64,7 @@ function cardHtml(card, { current = null, tiebreak = null, lastHole = null } = {
   }
   const sum = cardSummary(card);
   const total = sum.best
-    ? `<div class="rs-total"><span>${esc(t('results.cardTotal'))} <b>${sum.total}</b></span><span>${esc(t('results.cardVsPar'))} <b>${esc(sum.vsPar)}</b></span></div>`
+    ? `<div class="rs-total"><span>${esc(t('results.cardTotal'))} <b>${sum.total}</b></span><span>${esc(t('results.cardVsPar'))} <b>${esc(sum.vsPar)}</b></span><span>${esc(t('results.cardBirdies'))} <b>${sum.birdies}</b></span></div>`
     : '';
   const strip = lastHole
     ? `<p class="rs-strip">${esc(lastHole.dq ? t('results.holeStripDq', { n: lastHole.strokes }) : t('results.holeStrip', { label: scoreLabel(lastHole.strokes, lastHole.par) }))}</p>`
@@ -137,6 +146,16 @@ function waitSecs(clock) {
   return Math.max(0, clock.secs - Math.floor((Date.now() - clock.at) / 1000));
 }
 
+/** Textos de la espera que cambian en el sitio. '' = no se enseña. */
+function waitTexts(m) {
+  const secs = waitSecs(m.clock);
+  return {
+    clock: secs > 0 ? t('results.waitClock', { s: secs }) : '',
+    prov: m.provisional ? t('results.provisional', { n: m.provisional.position }) : '',
+    note: [t('results.waitNote'), m.round === 'open' && t('results.waitNoteOpen'), m.round === 'done' && t('results.waitNoteDone')].filter(Boolean).join(' '),
+  };
+}
+
 function btn(act, cls, html) {
   return `<button type="button" class="${cls}" data-act="${act}">${html}</button>`;
 }
@@ -147,13 +166,17 @@ function finalInfo(m) {
   const near = m.status === 'settled'
     ? nearMiss({ myTotal: m.me.total, winnerTotal: m.winnerTotal, tiebreak: m.tiebreak })
     : null;
+  const best = !near && m.status !== 'cancelled' && m.me.position > 1
+    ? bestHoleLine({ myTotal: m.me.total, winnerTotal: m.winnerTotal, card: m.card })
+    : null;
   const v = verdict({ status: m.status, position: m.me.position, total: m.me.of, payout: m.me.payout, nearMiss: near });
   const prize = prizeLine({ status: m.status, payout: m.me.payout, pot: m.money?.pot ?? 0 });
-  return { near, v, prize };
+  return { near, best, v, prize };
 }
 
 function actionsHtml(m) {
-  if (m.state === 'waiting') return btn('exit', 'rs-exit primary', `${icon('back')}${esc(t('results.exit'))}`);
+  // con la ronda abierta salir tiene coste: no es el botón principal (ni lo pulsa Enter)
+  if (m.state === 'waiting') return btn('exit', `rs-exit ${m.round === 'open' ? 'ghost' : 'primary'}`, `${icon('back')}${esc(t('results.exit'))}`);
   if (m.state === 'hole') {
     const a = m.actions ?? {};
     const out = [];
@@ -178,19 +201,22 @@ function actionsHtml(m) {
 /** Ids de la caja de cada sección → su HTML para el modelo dado. */
 function slots(m) {
   if (m.state === 'final') {
-    const { near, v, prize } = finalInfo(m);
+    const { near, best, v, prize } = finalInfo(m);
+    const line = best ?? (near !== v.title ? near : null);
     const prizeBody = prize.kind === 'win'
       ? `<span class="rs-money"><span class="rs-plus">+</span>${icon('coin', { cls: 'coin' })}<b class="rs-count" data-count="${m.me.payout}">${fmt(m.me.payout)}</b></span>`
       : prize.kind === 'pot'
-        ? `<span class="rs-pot">${esc(prize.label)} ${coin(prize.amount)}</span>${near && near !== v.title ? `<span class="rs-near">${esc(near)}</span>` : ''}`
+        ? `<span class="rs-pot">${esc(prize.label)} ${coin(prize.amount)}</span>`
         : `<span class="rs-note-line">${esc(prize.label)}</span>`;
+    const lineBody = line && prize.kind !== 'win' ? `<span class="rs-near">${esc(line)}</span>` : '';
     const medalContent = v.tone === 'refund' ? icon('coins') : String(m.me.position);
     const head = {
       medal: medalHtml(v.medal, medalContent),
       kicker: v.kicker,
       title: v.title,
       sub: '',
-      prize: prizeBody,
+      prize: prizeBody + lineBody,
+      live: prize.kind === 'win' ? t('results.livePrize', { n: fmt(m.me.payout) }) : [prize.label, line].filter(Boolean).join('. '),
       extra: '',
     };
     return {
@@ -205,7 +231,6 @@ function slots(m) {
     };
   }
   if (m.state === 'waiting') {
-    const secs = waitSecs(m.clock);
     return {
       head: {
         medal: medalHtml('wait', icon('hourglass')),
@@ -213,13 +238,12 @@ function slots(m) {
         title: waitingTitle(m.pending.length),
         sub: '',
         prize: '',
-        extra: `<ul class="rs-pending">${pendingHtml(m.pending)}</ul>
-          <p class="rs-clock"${secs == null ? ' hidden' : ''}>${secs == null ? '' : esc(t('results.waitClock', { s: secs }))}</p>
-          <p class="rs-prov"${m.provisional ? '' : ' hidden'}>${m.provisional ? esc(t('results.provisional', { n: m.provisional.position })) : ''}</p>`,
+        extra: '<ul class="rs-pending"></ul><p class="rs-clock"></p><p class="rs-prov"></p>', // lo rellena paintWaiting()
+        live: listNames.format(m.pending.map((p) => p.name)),
       },
       podium: '',
       card: cardHtml(m.card),
-      progress: m.note ? `<p class="rs-note">${esc(t('results.waitNote'))}</p>` : '',
+      progress: '<p class="rs-note"></p>',
       goal: '',
       legal: '',
       tone: 'wait',
@@ -229,7 +253,7 @@ function slots(m) {
   const hole = holeHero({ strokes: m.hole.strokes, par: m.hole.par, dq: m.hole.dq, distance: m.hole.distance });
   const kicker = m.mode === 'free' ? t('results.kickerFree') : t('results.kickerHole', { n: m.hole.index + 1, total: m.hole.holes });
   return {
-    head: { medal: '', kicker, title: hole.title, sub: hole.sub, prize: '', extra: '' },
+    head: { medal: '', kicker, title: hole.title, sub: hole.sub, prize: '', extra: '', live: '' },
     podium: m.standings?.length ? provisionalHtml(m.standings) : '',
     card: cardHtml(m.card, { current: m.hole.distance != null ? null : m.hole.index }),
     progress: '',
@@ -250,7 +274,8 @@ const DELAYS = {
 const SKELETON = `
   <div class="rs-bg" aria-hidden="true"></div>
   <div class="rs-scroll">
-    <header class="rs-hero" aria-live="polite">
+    <p class="rs-live" aria-live="polite"></p>
+    <header class="rs-hero">
       <div class="rs-medal-slot rs-a"></div>
       <p class="rs-kicker rs-a"></p>
       <h1 id="rs-title" class="rs-title rs-a"></h1>
@@ -285,7 +310,8 @@ function bgHtml(m, won, tone) {
 
 /**
  * Monta la pantalla. `model.hooks` (opcional) recibe los efectos de sonido: `{ enter, medal, coins }`.
- * @returns {{ el: HTMLElement, isOpen: boolean, update(model): void, close(): void }}
+ * Si el nodo sale del documento (el router repinta), la pantalla se destruye sola: ni teclas ni `update` la reviven.
+ * @returns {{ el: HTMLElement, isOpen: boolean, busy: boolean, update(model): void, close(): void }}
  */
 export function mountResultScreen(root, model) {
   installDocHidden();
@@ -301,8 +327,11 @@ export function mountResultScreen(root, model) {
     timers.add(id);
     return id;
   };
+  const cancel = (id) => { clearTimeout(id); timers.delete(id); };
+  let armTimer = null;
+  let enterTimer = null;
 
-  const el = h(`<div class="rs" role="dialog" aria-modal="true" aria-labelledby="rs-title">${SKELETON}</div>`);
+  const el = h(`<div class="rs" role="dialog" aria-modal="true" aria-labelledby="rs-title" tabindex="-1">${SKELETON}</div>`);
   const $ = (sel) => el.querySelector(sel);
 
   // ---------- cuenta de números ----------
@@ -330,14 +359,15 @@ export function mountResultScreen(root, model) {
   // ---------- pintado ----------
   function arm() {
     armed = false;
-    later(() => { armed = true; el.classList.remove('is-arming'); }, reducedMotion() ? ARM_REDUCED_MS : ARM_MS);
+    cancel(armTimer); // el de un estado anterior desbloquearía este antes de tiempo
+    armTimer = later(() => { armed = true; el.classList.remove('is-arming'); }, reducedMotion() ? ARM_REDUCED_MS : ARM_MS);
     el.classList.add('is-arming');
   }
 
   function paintAll() {
     const s = slots(m);
     const tone = s.tone;
-    el.className = `rs rs--${m.state} rs--tone-${tone} ${s.won ? 'rs--won ' : ''}${rootClass(m.tier)} rs--enter${el.classList.contains('rs--skip') ? ' rs--skip' : ''}`;
+    el.className = `rs rs--${m.state} rs--tone-${tone} ${s.won ? 'rs--won ' : ''}${tierRootClass(m.tier)} rs--enter${el.classList.contains('rs--skip') ? ' rs--skip' : ''}`;
     $('.rs-bg').innerHTML = bgHtml(m, s.won, tone);
     $('.rs-medal-slot').innerHTML = s.head.medal;
     const d = DELAYS[m.state];
@@ -355,13 +385,19 @@ export function mountResultScreen(root, model) {
     fill('.rs-card', s.card, base + 0.2);
     fill('.rs-progress', s.progress, base + 0.26);
     fill('.rs-next', s.goal, base + 0.32);
+    paintActions();
     const actions = $('.rs-actions');
-    actions.innerHTML = actionsHtml(m);
     actions.style.setProperty?.('--d', m.state === 'final' ? '0.9s' : '0.2s');
     const legal = $('.rs-legal');
     legal.textContent = s.legal;
     legal.hidden = !s.legal;
+    if (m.state === 'waiting') paintWaiting();
     startCounts();
+  }
+
+  function paintActions() {
+    $('.rs-actions').innerHTML = actionsHtml(m);
+    lock();
   }
 
   function paintHead(s) {
@@ -372,24 +408,48 @@ export function mountResultScreen(root, model) {
     sub.hidden = !s.head.sub;
     $('.rs-prize').innerHTML = s.head.prize;
     $('.rs-extra').innerHTML = s.head.extra;
+    announce(s);
   }
 
-  function paintWaitingInPlace() {
-    // sin recrear la raíz ni los nodos: cambian el título, quién falta, el reloj y la posición provisional
-    const s = slots(m);
-    $('.rs-title').textContent = s.head.title;
+  /** Única región anunciada: solo se toca si cambia el texto (ni el reloj ni el contador del premio pasan por aquí). */
+  function announce(s) {
+    const text = [s.head.kicker, s.head.title, s.head.sub, s.head.live].filter(Boolean).join('. ');
+    const live = $('.rs-live');
+    if (live.textContent !== text) live.textContent = text;
+  }
+
+  /** Lo que cambia durante la espera (también la primera vez): quién falta, reloj, posición provisional y aviso. */
+  function paintWaiting() {
     const list = $('.rs-pending');
     const ids = m.pending.map((p) => p.id).join(',');
-    if (list && list.dataset.ids !== ids) {
+    if (list.dataset.ids !== ids) {
       list.innerHTML = pendingHtml(m.pending);
       list.dataset.ids = ids;
     }
-    const secs = waitSecs(m.clock);
-    const clock = $('.rs-clock');
-    if (clock) { clock.hidden = secs == null; clock.textContent = secs == null ? '' : t('results.waitClock', { s: secs }); }
-    const prov = $('.rs-prov');
-    if (prov) { prov.hidden = !m.provisional; prov.textContent = m.provisional ? t('results.provisional', { n: m.provisional.position }) : ''; }
+    for (const [key, text] of Object.entries(waitTexts(m))) {
+      const node = $(`.rs-${key}`);
+      node.hidden = !text;
+      if (node.textContent !== text) node.textContent = text;
+    }
+  }
+
+  function updateWaiting(prev) {
+    // sin recrear la raíz ni los nodos; los botones solo cambian si cambia lo que cuesta salir
+    const s = slots(m);
+    $('.rs-title').textContent = s.head.title;
     $('.rs-card').innerHTML = s.card;
+    paintWaiting();
+    announce(s);
+    if (prev.round !== m.round) {
+      const hadFocus = $('.rs-actions').contains(document.activeElement);
+      paintActions();
+      if (hadFocus) focusMain();
+    }
+  }
+
+  /** Foco al botón principal; si no lo hay (salir con la ronda abierta tiene coste), a la propia pantalla. */
+  function focusMain() {
+    ($('.rs-actions .primary') ?? el).focus?.();
   }
 
   function enterFinal() {
@@ -398,27 +458,30 @@ export function mountResultScreen(root, model) {
     if ((m.me?.payout ?? 0) > 0) later(() => m.hooks?.coins?.(m), 700);
   }
 
-  function render() {
+  function render(prev = null) {
     const stateChanged = lastState !== m.state;
     if (!stateChanged && m.state === 'waiting') {
-      paintWaitingInPlace();
+      updateWaiting(prev);
       return;
     }
     const hadFocus = el.contains(document.activeElement);
     el.classList.remove('rs--skip');
     paintAll();
-    const list = $('.rs-pending');
-    if (list) list.dataset.ids = m.pending.map((p) => p.id).join(',');
     arm();
-    later(() => el.classList.remove('rs--enter'), ENTER_MS);
+    cancel(enterTimer);
+    enterTimer = later(() => el.classList.remove('rs--enter'), ENTER_MS);
     if (m.state === 'final' && stateChanged) enterFinal();
     lastState = m.state;
-    if (stateChanged || hadFocus) $('.rs-actions .primary')?.focus?.();
+    if (stateChanged || hadFocus) focusMain();
   }
 
   // ---------- eventos ----------
-  const busy = new Set();
+  let busy = null; // acción en marcha ('claim', 'again'…): mientras dura, ninguna otra se ejecuta
+  function lock() {
+    el.querySelectorAll('[data-act]').forEach((b) => { b.disabled = !!busy; });
+  }
   async function onClick(e) {
+    if (!alive() || isCovered()) { e.preventDefault?.(); return; } // p. ej. el clic de una tecla con el foco aún en un botón tapado
     const target = e.target?.closest?.('[data-act]');
     // durante la entrada, un toque solo adelanta las animaciones y nunca dispara un botón
     if (!armed) {
@@ -426,48 +489,63 @@ export function mountResultScreen(root, model) {
       if (target) { e.preventDefault?.(); e.stopPropagation?.(); }
       return;
     }
-    if (!target) return;
+    if (!target || busy) return;
     const act = target.dataset.act;
     const a = m.actions ?? {};
-    if (act === 'claim') {
-      if (busy.has('claim')) return;
-      busy.add('claim');
-      target.disabled = true;
-      try {
-        const left = await a.onClaim?.();
-        if (open && typeof left === 'number') {
-          m = { ...m, pendingRewards: left };
-          $('.rs-progress').innerHTML = progressHtml(m);
-        }
-      } finally { busy.delete('claim'); }
-      return;
-    }
-    if (busy.has('act')) return;
-    busy.add('act');
-    el.querySelectorAll('.rs-actions button').forEach((b) => { b.disabled = true; });
-    const fn = { again: a.onAgain, tables: a.onTables, exit: a.onExit, next: a.onNext, retry: a.onRetry, map: a.onMap }[act];
+    const fn = { again: a.onAgain, tables: a.onTables, exit: a.onExit, next: a.onNext, retry: a.onRetry, map: a.onMap, claim: a.onClaim }[act];
+    busy = act;
+    lock();
     try {
-      await fn?.();
+      const left = await fn?.();
+      if (open && act === 'claim' && typeof left === 'number') {
+        m = { ...m, pendingRewards: left };
+        $('.rs-progress').innerHTML = progressHtml(m);
+      }
     } finally {
-      busy.delete('act');
-      if (open) el.querySelectorAll('.rs-actions button').forEach((b) => { b.disabled = false; });
+      busy = null;
+      if (open) lock();
     }
   }
 
   function onKey(e) {
-    if (!armed) el.classList.add('rs--skip');
+    if (!alive() || isCovered()) return; // la tecla es de la capa de encima
+    const { code } = e;
+    if (code !== 'Escape' && code !== 'Space' && code !== 'Enter') return;
     const onControl = !!e.target?.closest?.('button, summary, a, input, select');
-    if (e.code === 'Escape') {
+    // Espacio no llega nunca al juego (alternaría la vista del mapa), tampoco con una acción en marcha
+    if (code === 'Space') swallow(e);
+    if (busy) return;
+    if (!armed) el.classList.add('rs--skip');
+    if (e.repeat) { // tecla mantenida desde otra pantalla: con el foco en un botón, el navegador generaría el clic
       e.preventDefault();
-      e.stopPropagation(); // no abre la pausa del juego de detrás
-    } else if (e.code === 'Space') {
-      if (!onControl) { e.preventDefault(); e.stopPropagation(); } // ni alterna la vista del mapa
-    } else if (e.code === 'Enter') {
-      if (onControl) return;
+      swallow(e);
+    } else if (code === 'Space') {
+      if (!onControl) e.preventDefault(); // en un control, el navegador lo pulsa
+    } else if (code === 'Escape') {
       e.preventDefault();
-      e.stopPropagation();
+      swallow(e); // no abre la pausa del juego de detrás
+    } else if (!onControl) {
+      e.preventDefault();
+      swallow(e);
       if (armed) $('.rs-actions .primary')?.click();
     }
+  }
+
+  function close() {
+    if (!open) return;
+    open = false;
+    window.removeEventListener('keydown', onKey, true);
+    el.removeEventListener('click', onClick);
+    for (const id of timers) clearTimeout(id);
+    timers.clear();
+    el.remove();
+    closeCb?.();
+  }
+
+  /** Sigue abierta y en el documento. Si el nodo se quedó fuera, se destruye aquí mismo. */
+  function alive() {
+    if (open && !el.isConnected) close();
+    return open;
   }
 
   el.addEventListener('click', onClick);
@@ -477,22 +555,15 @@ export function mountResultScreen(root, model) {
 
   return {
     el,
-    get isOpen() { return open; },
+    get isOpen() { return alive(); },
+    get busy() { return !!busy; },
     update(next) {
-      if (!open) return;
+      if (!alive()) return;
+      const prev = m;
       m = next;
-      render();
+      render(prev);
     },
-    close() {
-      if (!open) return;
-      open = false;
-      window.removeEventListener('keydown', onKey, true);
-      el.removeEventListener('click', onClick);
-      for (const id of timers) clearTimeout(id);
-      timers.clear();
-      el.remove();
-      closeCb?.();
-    },
+    close,
   };
 }
 
@@ -503,13 +574,14 @@ export function mountResultScreen(root, model) {
 export function tiebreakNotice({ tier, tied, total, meTied, autoSecs = null, onPlay }) {
   installDocHidden();
   const vs = tied.map((p) => `<span class="rs-tie-seat${p.me ? ' me' : ''}">${face(p, 'sm')}<small>${esc(nameOf(p))}</small></span>`).join(`<em>${esc(t('results.tieVs'))}</em>`);
-  const names = tied.map((p) => esc(nameOf(p))).join(', ');
+  const names = listNames.format(tied.map(nameOf));
+  const text = `${t(meTied ? 'results.tieNamesMe' : 'results.tieNames', { names })} ${t('results.tieRules')}`;
   const el = h(`
-    <div class="overlay rs-tie ${rootClass(tier)}" role="alertdialog" aria-modal="true" aria-labelledby="rs-tie-title">
+    <div class="overlay rs-tie ${tierRootClass(tier)}" role="alertdialog" aria-modal="true" aria-labelledby="rs-tie-title">
       <div class="card rs-tie-card">
         <div class="rs-tie-vs">${vs}</div>
         <h2 id="rs-tie-title" class="score-title">${esc(t('results.tieTitle', { total }))}</h2>
-        <p class="sub">${t('results.tieTextPlay', { names })}</p>
+        <p class="sub">${esc(text)}</p>
         <button type="button" class="primary next rs-tie-play">${esc(t(meTied ? 'results.tiePlay' : 'results.tieWatch'))}${icon('next')}</button>
         ${autoSecs ? `<span class="rs-tie-bar" aria-hidden="true"><i style="animation-duration:${autoSecs}s"></i></span>` : ''}
       </div>
