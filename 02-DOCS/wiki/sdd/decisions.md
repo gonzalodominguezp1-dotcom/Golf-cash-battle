@@ -279,3 +279,177 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Dispose:** `env.dispose()` libera la geometría y el material del terreno neón (una vez); la rejilla es compartida y se queda.
 - **Tests:** `tests/neon-terrain.test.js` (7). El de la línea de vista falló antes del cambio (15,45 m tapados) y pasa ahora en los 4 hoyos x 3 calidades (peor caso −0,02 m: el llano justo delante del pie, rasante).
 - **Abierto:** sin ver en pantalla ni en GPU real. Los pilares ASCII (96-114 m) nacen ahora detrás de la sierra: su parte baja queda tapada. Con el ojo en otro punto de la pista (no en el centro) el margen cambia algo.
+
+## 2026-11-24 — Muros por tipo de mapa y farolas/luces (feature: assets-entorno-1a1, pasos M y F2)
+
+- **Qué pidió el usuario:** rehacer los muros de todos los mapas con variaciones según el tipo de mapa (hoy casi todos son madera) y rediseñar las farolas y luces que se usan. Se añade a la spec como Paso M (muros, subpasos M0–M8) y Paso F2 (farolas y luces, subpasos F2.0–F2.6), con el inventario en «Muros y farolas (pasos M y F2)».
+- **Hallazgo que condiciona el plan:** 10 de los 17 temas usan la madera normal; `snow` no tiene `iceWalls` (solo `glacier`); `meadow`, `autumn` y `volcano` no los usa ningún hoyo de `courses.js`.
+- **Alcance (abierto):** los muros y postes son pista (`course.js`). La spec dice que pista y atracciones no se tocan; la propuesta es tocarlos solo en lo visual, con la física intacta. Las luces de atracciones y de lava quedan fuera hasta que el usuario lo decida.
+- **Orden:** neón (N) → muros (M) → farolas y luces (F2) → cierre (F), para que el cierre retire también lo que dejen M y F2.
+- **Luces:** el tope de `PointLight` reales por hoyo y calidad lo fija F2.0 (propuesta 6/4/2 en Alto/Medio/Bajo); el resto usa halo o emisivo.
+- **Abierto:** sin medir aún; M0 mide la línea base antes de cambiar nada. Sin código tocado en esta sesión.
+
+## 2026-11-24 — Respuestas del usuario: luces aplazadas, lava y temas únicos (feature: assets-entorno-1a1)
+
+- **Luces:** quedan igual por ahora. F2 pasa a fase posterior, con shaders y optimización. Tope de `PointLight` por hoyo 6/4/2 (Alto/Medio/Bajo) aprobado para esa fase.
+- **Lava:** entra en el rediseño 1 a 1 (Paso V). Sus luces (`course.js` ~694, ~773, ~859) quedan para la fase de luces.
+- **Temas:** cada mapa debe tener un tema distinto (Paso T). Hay 18 hoyos y 17 temas en `themes.js`: falta al menos un tema nuevo. Repetidos hoy: sunset, canyon, night, neonPink. Sin usar: meadow, autumn, volcano.
+- **Muros y postes de pista:** se rediseñan solo en lo visual; la física no cambia.
+
+## 2026-11-25 — Laboratorio limpio y primer muro nuevo (feature: assets-entorno-1a1, paso M1)
+
+- **Limpieza:** `src/lab/assets/examples.js` deja de listar los assets ya subidos a origin/main (árbol redondo, pino, palmera, arbustos, césped, flores, rocas, agua, pez, especiales y neón). Su código sigue en main; no se borra nada del juego. Los tests de neón que leían la lista dejan de comprobar el laboratorio y comprueban sus módulos.
+- **Por qué:** el laboratorio tiene que mostrar solo lo que aún no está en producción.
+- **Muro M1:** `src/game/render/assets/walls.js`, familia madera. Mismo presupuesto que hoy (600 triángulos por segmento, dos llamadas) y mismo ancho (`WALL_HALF`). Textura de tablones pintada en JS (sin canvas, igual en node y en el navegador).
+- **Abierto:** visto bueno del usuario en `assets-lab.html`; después se sustituye en `course.js`.
+
+## 2026-11-25 — Muros nuevos sin losa superior ni esquinas redondeadas (feature: assets-entorno-1a1, paso M)
+
+- **Qué pidió el usuario:** quitar la losa superior de casi todos los muros y eliminar las esquinas redondeadas. Las esquinas cambian la heatbox y en algunos casos dan errores visuales y bugs. La piedra necesita más realismo.
+- **Qué hace el código:** todos los muros nuevos son cajas de caras planas (`BoxGeometry`), sin remate como malla aparte. La piedra (`stoneWall.js`) usa la misma caja con las caras trabajadas: juntas hundidas, sillares con bulto, coronación irregular y todo dentro de `WALL_HALF`.
+- **Por qué no toca física:** `WALL_HALF` sigue siendo la mitad del ancho de colisión. Las caras visuales no salen de esa franja.
+- **Abierto:** el agente de neón ASCII e hielo recibe la misma regla. Visto bueno del usuario en `assets-lab.html`.
+
+## 2026-11-25 — Muros de neón ASCII y de hielo (feature: assets-entorno-1a1, paso M)
+
+- **Qué hace el código:** `src/game/render/assets/neonWalls.js` (`makeAsciiNeonWall`) y `src/game/render/assets/iceWalls.js` (`makeIceWall`). Los dos siguen la regla de arriba: una `BoxGeometry` de esquinas vivas y sin remate aparte. Altura `WALL_BODY_H_NEW`, ancho `2·WALL_HALF`. La física no cambia.
+- **Neón, la tira de luz va dentro del cuerpo:** la cara de arriba y los 3 cm más altos de las caras usan el `emissive` del material. Así `course.js` la puede atenuar con `emissiveIntensity` igual que el remate de hoy.
+- **Neón, un material por muro:** el golpe (`uNwHits`) y la transparencia van por tramo. El programa de GPU es uno por nivel (`customProgramCacheKey`) y el atlas es el de `asciiNeon.js`.
+- **Hielo:** es opaco, como pidió el usuario. El cuerpo y las esquirlas usan materiales compartidos por paleta, como la madera. La malla de grietas tiene un material por muro, porque su `alphaTest` guarda el estado del golpe. Las grietas se abren bajando `alphaTest`, así que no hay transparencia ni hay que recompilar. Las esquirlas son un `InstancedMesh` con un número fijo de piezas (6, 10 y 12 según el nivel) que se reutilizan.
+- **Abierto:** los parches GLSL no se han compilado en una GPU real (solo se comprobaron los anclajes contra `ShaderLib`). Falta el visto bueno del usuario en el laboratorio.
+
+## 2026-11-25 — Piedra corregida y en seis temas más (feature: assets-entorno-1a1, paso M)
+
+- **Fallo corregido:** la textura de sillares se estiraba a lo largo de los 6 m del muro (las uv de la caja iban de 0 a 1). Ahora hay una tesela por metro en x; en y la tesela cubre el cuerpo entero (dos hiladas).
+- **Temas con piedra (reemplaza el diseño anterior donde lo había):** meadowDay, meadow, jungle, sunset, canyon, night y gardenNight. La madera de tablones (`walls.js`) ya no la usa ningún tema; el módulo se queda por si se necesita después.
+- **Abierto:** visto bueno del usuario en `assets-lab.html`. Sin commit ni cambios en `course.js`.
+
+## 2026-11-25 — Piedra: causa del estiramiento y corrección (feature: assets-entorno-1a1, paso M)
+
+- **Causa:** la uv iba de 0 a 6 en x y de 0 a 1 en y sobre una textura cuadrada de 128 px: el texel salía 2,7 veces más ancho que alto. El muro de hielo pone la uv en metros en los dos ejes y por eso se ve bien.
+- **Además:** las juntas se multiplicaban por 0,45 y se emborronaban (bandas oscuras), los cortes de la geometría no coincidían con la textura y el color efectivo era gris oscuro teñido del horizonte (tono verdoso).
+- **Cambio:** uv en metros por cara, textura de arenisca de 512 × 64, un mismo despiece para color, mapa de normales y bulto de la malla, juntas no alineadas entre hiladas y coronación coherente entre cara y tapa. Sigue en 256 triángulos, una malla y un material transparente por paleta.
+- **Abierto:** visto bueno del usuario en `assets-lab.html`.
+
+## 2026-11-25 — Muro de hielo también en glacier (feature: assets-entorno-1a1, paso M)
+
+- **Qué pidió el usuario:** que el muro del tema snow vaya también en glacier.
+- **Qué hace el código:** `glacier` usa `makeIceWall`, igual que `snow` (laboratorio, `wall-new`).
+- **Abierto:** visto bueno del usuario en `assets-lab.html`.
+
+## 2026-11-25 — Matas de ceniza para lava y caldera (feature: assets-entorno-1a1, paso V1)
+
+- **Qué hace el código:** `src/game/render/assets/ash.js` (`makeAshField`, `addAsh`) reutiliza `makeGrassField` de `grass.js` con una paleta de ceniza (`ASH_TINT`: carbón `0x1c1917` a punta ceniza `0xb9b1a8`) y un reparto propio (`ASH_MIX`: hierba fina, seca y espigas, sin ocre). Mismo presupuesto por mata que el césped, mismo material, mismo viento (capa grass) y una sola tirada del rng del hoyo.
+- **Cambio en grass.js:** campo opcional `ochre` en el reparto (por defecto 1, así los repartos actuales no cambian) y quinto argumento opcional en `grassColorAt`. Sumas de control de pradera, playa y nieve iguales a antes.
+- **Por qué ceniza con reparto aparte y no el césped de hoy:** el verde y el ocre no existen en lava y caldera; con `ochre` 0 la ceniza no tira al amarillo.
+- **Mallas con nombre propio (`ash`, `ash-<especie>`):** no cuentan como césped cuando entren en el entorno.
+- **Contraste:** la primera paleta (gris medio) casi no se veía sobre el suelo oscuro; el usuario pidió más contraste y colores realistas. Se pasó a carbón y punta ceniza clara (luminosidad media ~0,20). Pendiente de visto bueno en `assets-lab.html`.
+- **Abierto:** no se sustituye `makeTuft` en `environment.js` hasta el visto bueno. Las puntas de las especies secas en Medio/Alto pueden verse algo beis por el atlas.
+
+## 2026-11-25 — Erupción de volcán y caldera (feature: assets-entorno-1a1, paso V1)
+
+- **Qué pidió el usuario:** más contraste en la ceniza y partículas de ceniza y fuego en el aire en volcán y caldera, para que se lea un volcán en erupción.
+- **Qué hace el código:** `src/game/render/assets/eruption.js` (`makeEruption`): columna de ceniza gris que sube y la empuja el viento, y brasas aditivas que saltan del cráter. Dos `THREE.Points`, dos llamadas. Presupuesto por calidad `ERUPTION_BUDGET` (ceniza 60/140/240, brasas 24/50/90), medido y comprobado en `tests/eruption.test.js`.
+- **Dónde se enchufa:** `theme.eruption: true` en `volcano` y `caldera` (`themes.js`); `buildEnvironment` la añade al final, después de todo el decorado, para que su única tirada del rng no mueva nada de antes. Se quita en `dispose`.
+- **Por qué no toca física ni luces:** las partículas son solo dibujo; las luces de la lava siguen para la fase de luces.
+- **Contraste de la ceniza:** carbón `0x0c0a09` a punta `0xe6e0d6` (segunda subida tras la de ayer).
+- **Abierto:** sin verificar en pantalla (tamaño y opacidad de los puntos). Las brasas flotantes de siempre (`floaters`) siguen.
+
+## 2026-11-25 — Muros por familia y ceniza en el juego (feature: assets-entorno-1a1, pasos M y V1)
+
+- **Qué pidió el usuario:** visto bueno de los muros del laboratorio, de la ceniza y de la erupción, y aplicarlo en el juego.
+- **Muros:** `course.js` construye los muros de los 17 temas con el módulo de su familia (`wallFamilyOf`, `WALL_MAKERS`). `WALL_HALF` y `wallSegmentsOf` no cambian (huella de segmentos comprobada). Los postes no cambian. `GolfGame.js` llama `hitWall` en el golpe contra pared y libera la vista vieja con `dispose`.
+- **Clones por tramo:** los materiales en caché se clonan por tramo y se marcan transparentes; si no, aclarar un muro aclararía todos. El cuerpo del hielo deja de ser opaco a nivel de material para que el aclarado funcione. Pendiente de verlo en pantalla.
+- **Grietas fuera de `mats`:** van por alphaTest; el bucle de transparencia les pondría el emissive a 0.
+- **Altura del aclarado:** `wallBlocksBall` usa `WALL_BODY_H_NEW` (0,37) + 0,04. La familia volcánica tiene picos de hasta ~0,48 m y la piedra ±2,5 cm; aceptado por el encargo.
+- **Coste en relieve:** cortar cada 0,2 m sube los triángulos. La Herradura (valla) ~38,7k y El Molino del Prado ~21,7k; el resto, entre 60 y 9k por hoyo. Las llamadas de dibujo no cambian.
+- **Ceniza en el juego:** lava y caldera usan `addAsh` (`environment.js`) en lugar de `makeTuft`. Excluye el cráter del volcán (`volcano.q < 2.9`).
+- **Abierto:** aspecto en pantalla (costuras del recorte, orden de dibujo de muros transparentes, sombras), GLSL del neón en GPU real, golpe en partida real.
+
+## 2026-11-28 · Esquinas de muro sin pivote
+- **Qué:** `course.js` (`src/game/render/course.js`): los postes redondos y las bolas de esquina salen; en cada extremo de muro va un bloque `RoundedBoxGeometry` de la anchura del muro (`2·WALL_HALF`) y alto `WALL_H + 0.05`. Sale también el fundido de postes al tapar la bola y `postBlocksBall`.
+- **Por qué:** el poste tenía forma y radio distintos al muro; la bola rebotaba de forma distinta al pasar cerca de la esquina.
+- **Física:** sin cambios. `wallSegmentsOf` y el choque por segmento siguen igual.
+- **Pruebas:** `tests/walls-course.test.js` 13/13; `pnpm build` correcto.
+- **Abierto:** revisión visual en pantalla (color del bloque de esquina, neón sin bolas de colores). Los bloques no se funden al tapar la bola, a diferencia de los muros.
+
+## 2026-11-28 · Esquinas de muro por familia (solo laboratorio)
+- **Qué:** módulo nuevo `src/game/render/assets/wallCorners.js` con `makeWallCorner(theme, { radius, level, family, colorIndex, seed })`, `cornerFamilyOf`, `cornerFootprint`, `CORNER_SIZE`, `CORNER_H`, `CORNER_FAMILIES`. Una esquina propia por familia (madera, piedra, valla playa/otoño, volcán, neón, hielo) y el bloque genérico de hoy para temas sin familia. Laboratorio: `wall-corner` usa las esquinas nuevas en «después» y se añade `wall-corner-round` (radio WALL_HALF/2 y WALL_HALF).
+- **Regla de forma:** cada esquina llena el cuadrado `2·WALL_HALF` del extremo y no se sale; alto `WALL_H + 0.05` (0,37). El radio se acota a `[0, WALL_HALF]`; con `WALL_HALF` la planta es el círculo de la tapa de la cápsula de choque.
+- **Materiales:** los del módulo de cada muro, clonados una vez con `polygonOffset` para ganar a las caras del muro con las que coinciden. El neón lleva materiales propios (sin el sombreador ASCII).
+- **Tabla tema→familia copiada** de `WALL_FAMILY` de `course.js` para no importar `course.js` desde un asset; el test compara las dos.
+- **Laboratorio:** la esquina se coloca a `WALL_HALF` del final del muro, como en el juego (el muro mide el segmento + `2·WALL_HALF`). Antes estaba en el final y se veía medio fuera.
+- **Física y juego:** sin cambios. `course.js` y `GolfGame.js` no se tocan hasta el visto bueno.
+- **Pruebas:** `tests/wall-corners.test.js` 7/7; `tests/walls-course.test.js` 13/13; `pnpm build` correcto.
+- **Abierto:** revisión visual en `assets-lab.html`. Ningún tema usa hoy la familia madera: su esquina solo sale con `family: 'wood'`.
+
+## 2026-11-28 · Esquinas sin redondeo y variante «hiper top» (solo laboratorio)
+- **Qué:** el usuario descarta las esquinas redondeadas. Se quitan el parámetro `radius`, `cornerFootprint` y el redondeo de `wallCorners.js`, y la entrada `wall-corner-round` del laboratorio. Las esquinas normales de cada familia quedan iguales (mismos vértices que antes con radio 0). El bloque genérico sigue siendo el RoundedBox de canto 3 cm de `course.js`.
+- **Nuevo:** `makeWallCorner(theme, { variant: 'top' })` y `CORNER_VARIANTS = ['normal', 'top']`, para los 17 temas. La pieza lleva zócalo de grafito con chaflán, cuerpo del material de la familia, collar de oro en bocel y corona de facetas en color de acento (neón del tema, si no su contraluz, si no ámbar) que brilla. La corona lleva puntas de diamante en los lados (2, 3 o 4 por lado según la calidad) y en la tapa una talla de gema (pirámide, o mesa con 8 o 16 facetas). Laboratorio: `wall-corner-top` (antes = esquina normal, después = hiper top).
+- **Por qué facetas planas:** el muro llena el mismo cuadrado hasta 0,37, así que cualquier relieve hacia dentro quedaría tapado. Las facetas son caras planas sobre los lados y la tapa, con la normal inclinada y un tono propio por faceta. La semilla varía un poco la inclinación y el tono.
+- **Pruebas:** `tests/wall-corners.test.js` 7/7; `tests/wall-corners-top.test.js` 7/7; `tests/walls-course.test.js` 13/13; `pnpm build` correcto. La física no cambia. `course.js` y `GolfGame.js` no se tocan.
+- **Abierto:** revisión visual en `assets-lab.html`. Si gusta, falta decidir si la top sustituye a la normal en el juego.
+
+## 2026-11-28 · Esquinas: sin valla, más altas
+- **Qué:** `wallCorners.js`: las vallas de playa y otoño (`fence-beach`, `fence-autumn`) no llevan esquina (`makeWallCorner` devuelve un grupo vacío con `userData.corner.none = true`). `CORNER_H` pasa de 0,37 a 0,5 m. Sale el código de la valla que ya no se usa.
+- **Pruebas:** `wall-corners`, `wall-corners-top` y `walls-course` pasan 28/28. `pnpm build` correcto.
+- **Abierto:** revisar en assets-lab si 0,5 m queda bien en cada familia; sobre todo el cuerpo de la corona y la piedra, que escalan con la altura.
+
+## 2026-11-28 · Sin hiper top; neón de color fijo; profundidad en el ASCII
+- **Hiper top fuera:** el usuario no la quiere. Salen de `wallCorners.js` la variante `top`, `CORNER_VARIANTS` y el parámetro `variant` (si llega, se ignora). Sale la entrada `wall-corner-top` del laboratorio y se borra `tests/wall-corners-top.test.js`. La esquina normal por familia, `CORNER_H = 0,5` y `NO_CORNER_FAMILIES` siguen igual.
+- **Neón de color fijo:** `fixedNeonColor(theme)` (en `neonWalls.js`) da un solo color por tema, sacado de su paleta `neon[0]` en `themes.js`: `neon` azul `#00f0ff`, `neonPink` rosa `#ff007f`. Lo usan el muro (caracteres, tira y tinte del golpe), la esquina neón (tira y línea) y el remate antiguo de `course.js`. El tema se reconoce por identidad en `THEMES`. `cyber2078` copia la paleta de `neon`, pero no entra: sigue con un neón por segmento.
+- **Profundidad ASCII:** se hace solo en el sombreador (`NEON_WALL_DEPTH`). Detrás de cada glifo van copias desplazadas abajo a la derecha (hasta 0,16 × 0,115 celdas): Bajo 1, Medio 2, Alto 3. Cada copia es más tenue, brilla al 30 % del mismo neón (cara lateral) y oscurece el panel un 60 % (sombra). El trazo de delante las tapa. Añade 0 triángulos y 0 llamadas: la caja sigue en 12 triángulos y la altura no cambia. Es determinista.
+- **Pruebas:** `wall-corners` 10/10, `walls-course` 14/14 (una prueba nueva: color fijo en el hoyo), `neon-walls` 11/11, `neon-city` 11/11, `neon-pylons` 11/11. `pnpm build` correcto. La física no cambia.
+- **Abierto:** revisión visual en `assets-lab.html`. Las nubes, pilares y naves ASCII del cielo (`asciiNeon.js`) siguen mezclando dos neones del tema: no son del muro y no se tocan.
+
+## 2026-11-28 · Integración en el juego (esquinas y neón)
+- **Qué:** `course.js` usa `makeWallCorner` (esquina por familia, 0,5 m, sin pivote) en cada extremo de muro; sale el bloque genérico. El neón usa el color fijo del tema (`fixedNeonColor`). Vallas de playa y otoño sin esquina.
+- **Pruebas:** 86/86 en los tests de muros, esquinas y neón; `pnpm build` ok.
+- **Abierto:** visto bueno visual del usuario; nubes y naves ASCII del cielo con dos neones; GLSL de la profundidad sin compilar en GPU.
+
+## 2026-11-28 · Templo de la Selva con vallas de playa
+- **Qué:** `courses.js`: el Templo lleva `wallTheme: 'beach'`; sigue en tema `jungle`. `course.js` usa el tema de `wallTheme` para los muros y sus esquinas (las vallas no llevan esquina).
+- **Pruebas:** `tests/templo-vallas.test.js` 3/3; `tests/walls-course.test.js` ajustado a `wallTheme` (60/60 con los de esquinas y neón); `pnpm build` ok.
+
+## 2026-11-28 · cyber2078 con un solo color (azul)
+- **Qué:** `neonWalls.js` (`FIXED_NEON_THEMES`) suma `cyber2078`: caracteres, glitch, tira, remate del muro y esquina en su `neon[0]` (#00f0ff). Antes repartía el neón por segmento. Las nubes y pilares del cielo no cambian.
+- **Pruebas:** `neon-walls`, `walls-course`, `wall-corners`, `templo-vallas`, `neon-city`, `neon-pylons`: 60/60; `pnpm build` ok.
+
+## 2026-11-30 · Cierre de estado: arbustos, agua, muros y Templo (feature: assets-entorno-1a1)
+- **Qué pidió el usuario:** dar por hechos arbustos (Paso 4) y agua (Paso 8); visto bueno a los muros; el Templo de la Selva mantiene `wallTheme: 'beach'`; borrar registros que confundan.
+- **Cerrado:** Paso 4 (arbustos, `makeShrub` en `environment.js`) y Paso 8 (agua, `addWater` en `environment.js`) hechos. Muros aprobados e integrados en `course.js`. Los «Abierto» de las entradas de muros de 2026-11-25 y 2026-11-28 quedan cerrados por esta entrada.
+- **No cerrado:** ceniza y erupción (V1) están en código sin commit y el usuario aún no los ha visto. V2, V3 y V4 sin empezar. Paso 9 (especiales) aprobado en la entrada siguiente del mismo día.
+- **Nombres:** «Paso M» pasa a llamarse «Muros» en el FTD.
+- **Pruebas:** se quita del FTD la cifra antigua de `pnpm test`; no hay ejecución completa registrada hoy.
+
+## 2026-11-30 · Visto bueno de especiales y neón; profundidad 3D de los ASCII (feature: assets-entorno-1a1)
+- **Qué pidió el usuario:** visto bueno de Paso 9 (especiales) y del neón (N2 ciudad, N3 pilones y cristales, N4 suelo y montañas, N6 agua). Los elementos con apariencia ASCII del cielo neón (nubes, pilares y naves) deben verse con efecto 3D y profundidad.
+- **Cerrado:** Paso 9 y N2, N3, N4, N6 aprobados. Borradas del FTD las evidencias de los pasos aprobados, el estado de laboratorio de 2026-11-25 y el «Next step» antiguo.
+- **Decisión (profundidad ASCII):** `ASCII_DEPTH` en `assets/asciiNeon.js`. Detrás de cada texto van 1, 2 o 3 copias (Bajo, Medio, Alto) desplazadas abajo a la derecha, más tenues cuanto más atrás y en un tono más oscuro del neón. La mezcla es aditiva y no puede oscurecer: el relieve sale del halo lateral. Sin triángulos ni llamadas extra.
+- **Pruebas:** `tests/ascii-neon.test.js` 9/9 (incluye el test de profundidad). `neon-city`, `neon-pylons` y `neon-walls` pasan. `pnpm build` ok. `tests/determinism.test.js` fallaba: `scripts/sync-functions.mjs` no había copiado `courses.js` (Templo con muros de playa) a `supabase/functions/submit-hole`; se ha copiado y el test pasa. La suite completa antes de esa copia tenía 7 fallos: 6 VFX ajenos y el de determinism. No se ha vuelto a correr la suite completa.
+- **Pendiente:** ver en pantalla la profundidad de N7 y la ceniza y erupción (V1). Decidir si las nubes y naves van en un solo color. Desplegar `submit-hole` en Supabase para que el servidor use la copia nueva: no está hecho, y no se despliega sin tu permiso.
+- **Corrección (2026-11-30, misma fecha):** los tres sombreadores ASCII no compilaban desde la profundidad 3D: `depthMain` cerraba `main()` y `FRAG_TAIL` añadía otra llave. El elemento no se dibujaba. Corregido, y comprobado compilando los 9 sombreadores (3 tipos x 3 calidades) en el navegador. Las pruebas anteriores no lo detectaban: se añade un test de llaves equilibradas (`tests/ascii-neon.test.js`, 10/10). En el laboratorio, la cámara de los elementos ASCII se aleja (dist 75) para verlos enteros.
+
+## 2026-11-30 · Volumen 3D de los caracteres ASCII (feature: assets-entorno-1a1)
+- **Superada** por «Grosor, bisel y halo del volumen ASCII» (misma fecha, más abajo). Se deja como historia.
+- **Qué pidió el usuario:** que el ASCII del cielo neón parezca un diseño 3D de three.js (bloques con grosor), no copias planas.
+- **Decisión:** cada carácter es un bloque. El sombreador lanza un rayo desde la cámara por el bloque (`ASCII_EXTRUDE` en `assets/asciiNeon.js`): primer punto con tinta = cara de delante (brillante) o lateral (más oscuro cuanto más hondo). Pasos por calidad: 4 / 6 / 9. Mezcla normal con alfa (antes aditiva, que no podía dar volumen). Alfas del layout subidos (nubes 0,85; pilares 0,9; naves 0,95).
+- **Coste:** 0 triángulos y 0 llamadas más. Coste de fragmento: hasta 9 muestras por píxel en Alto; no medido en GPU real ni en móvil.
+- **Corrección:** el intento anterior (copias traseras) no era lo que pedía el usuario y se quita.
+- **Pruebas:** `tests/ascii-neon.test.js` 10/10. Los 9 sombreadores compilan en el navegador. Revisión visual: solo a escala pequeña en el laboratorio; el ajuste fino de luz y grosor sale de ver el laboratorio a tamaño real.
+- **Pendiente:** visto bueno del usuario del volumen; decidir si el grosor y la luz se ajustan.
+
+## 2026-11-30 · Grosor, bisel y halo del volumen ASCII (feature: assets-entorno-1a1)
+- **Qué pidió el usuario:** el primer volumen se veía plano y el grosor no se notaba. Quiere texto extruido 3D de three.js en el color del neón del tema.
+- **Por qué no se veía:** el rayo solo se desplazaba por paralaje. Con la cámara cerca del centro de la órbita, el desplazamiento era de 0,1 a 0,2 celdas. Así el lateral casi no asomaba.
+- **Decisión:** `ASCII_EXTRUDE` sube `depth` de 0,7 a 1,5 y añade una extrusión oblicua fija (`bias` -0,16 / 0,26 celdas). Así el lateral asoma abajo a la derecha también de frente. El recorrido tiene un tope (`maxShift` 1,1 celdas). La luz es fija (`light` 0,55 / 0,45 / 0,7). La cara frontal lleva bisel (`bevel` 1,6), centro del trazo vivo, borde claro, brillo especular y un gradiente vertical dentro de cada carácter. El lateral tiene dos tonos: el iluminado es el neón al 72 % y el de sombra se tiñe del otro neón del tema. El lateral se oscurece con la profundidad y tiene una arista viva junto a la cara. Fuera del trazo va un halo neón (`glow` 0,65) con el canal G del atlas.
+- **Sin muestras extra:** la profundidad del impacto se afina interpolando la tinta entre la muestra anterior y la que corta el umbral. Las normales del bisel y del lateral salen de `dFdx`/`dFdy` de la tinta y de la profundidad del impacto. Se calculan tras el bucle y antes de `discard`. Sigue habiendo una lectura del atlas por paso: 4 / 6 / 9.
+- **Coste:** 0 triángulos y 0 llamadas más; `ASCII_BUDGET` y los alfas del layout sin cambios.
+- **Abierto:** sin ver a tamaño real ni medir en GPU o móvil. En Bajo (4 pasos), con 1,1 celdas de recorrido, el lateral puede verse escalonado.
+
+## 2026-11-30 · Visto bueno del volumen ASCII e integración en el juego (feature: assets-entorno-1a1)
+- **Qué pidió el usuario:** que el volumen ASCII (versión final de «Grosor, bisel y halo») quede aprobado e integrado en el juego, y que la feature se actualice.
+- **Aprobado:** N7 (nubes, pilares y naves ASCII del cielo neón, versión con bisel y halo).
+- **Integrado:** `environment.js` crea los elementos con `addAsciiNeon` solo en temas neón, y los libera en `dispose`. Presupuesto sin cambios (ASCII_BUDGET, ≤ 3 llamadas).
+- **Comprobado:** carga del juego y del laboratorio sin errores de sombreador; los 9 sombreadores enlazan. No se ha entrado en un hoyo neón desde aquí: el volumen dentro del juego lo revisa el usuario.
+- **Pendiente:** decidir si las nubes y naves van en un solo color; ceniza y erupción (V1); desplegar `submit-hole` si se quiere el servidor al día.

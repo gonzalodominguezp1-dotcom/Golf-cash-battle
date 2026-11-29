@@ -48,9 +48,9 @@ const SKY_FIT = 160;
  * de carácter; laps = vueltas por hora (enteras); alpha = opacidad máxima (aditiva).
  */
 export const ASCII_LAYOUT = {
-  clouds: { r: [122, 146], y: [32, 56], cell: 1.6, grid: [[24, 7], [34, 9]], laps: [1, 3], alpha: 0.36 },
-  pillars: { r: [96, 114], y: [-6, -3], cell: 1.5, cols: [3, 4], rows: [26, 34], scroll: [90, 160], pulse: [300, 500], alpha: 0.7 },
-  flyers: { r: [100, 116], y: [36, 48], cell: 1.8, trail: [10, 14], laps: [40, 55], alpha: 0.9 },
+  clouds: { r: [122, 146], y: [32, 56], cell: 1.6, grid: [[24, 7], [34, 9]], laps: [1, 3], alpha: 0.85 },
+  pillars: { r: [96, 114], y: [-6, -3], cell: 1.5, cols: [3, 4], rows: [26, 34], scroll: [90, 160], pulse: [300, 500], alpha: 0.9 },
+  flyers: { r: [100, 116], y: [36, 48], cell: 1.8, trail: [10, 14], laps: [40, 55], alpha: 0.95 },
 };
 
 /** Glifos del atlas, en orden (índice = tesela). Solo ASCII imprimible + bloques y la doble barra. */
@@ -213,6 +213,7 @@ const VERTEX = [
   'varying vec2 vUv;',
   'varying vec4 vShape;',
   'varying vec4 vSeed;',
+  'varying vec3 vLocal;',
   'void main() {',
   `  float a = aOrbit.x + PI2 * fract(uWind.w * aOrbit.w * ${f(1 / TIME_WRAP)});`,
   '  vec3 d = vec3(cos(a), 0.0, sin(a));',
@@ -221,6 +222,9 @@ const VERTEX = [
   '  vUv = aCorner;',
   '  vShape = aShape;',
   '  vSeed = aSeed;',
+  '  vec3 nrm = -d;',
+  '  vec3 vt = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz - p;',
+  '  vLocal = vec3(dot(vt, T), dot(vt, vec3(0.0, 1.0, 0.0)), dot(vt, nrm));',
   '  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);',
   '}',
 ].join('\n');
@@ -235,16 +239,117 @@ const FRAG_HEAD = [
   'varying vec2 vUv;',
   'varying vec4 vShape;',
   'varying vec4 vSeed;',
+  'varying vec3 vLocal;',
   `const vec2 AG = vec2(${f(ATLAS.cols)}, ${f(ATLAS.rows)});`,
   'float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }',
-  // trazo + halo del glifo idx en la posición f (0..1) de su celda; gx/gy: gradiente de la rejilla (continuo)
-  'float ink(float idx, vec2 f, vec2 gx, vec2 gy) {',
+  // glifo idx en la posicion f (0..1) de su celda, con brillo b; gx/gy: gradiente de la rejilla (continuo).
+  // Una sola lectura del atlas. Devuelve x = tinta solida (trazo + halo, por b), y = trazo puro, z = halo por b, w = b.
+  'vec4 ink(float idx, vec2 f, vec2 gx, vec2 gy, float b) {',
   `  vec2 tile = vec2(mod(idx, AG.x), floor((idx + 0.5) / AG.x));`,
   '  vec4 s = textureGrad(uAtlas, (tile + f) / AG, gx / AG, gy / AG);',
-  `  return s.r + ${f(GLOW)} * s.g;`,
+  `  return vec4((s.r + ${f(GLOW)} * s.g) * b, s.r, s.g * b, b);`,
   '}',
 ];
 const FRAG_TAIL = ['  #include <tonemapping_fragment>', '  #include <colorspace_fragment>', '}'];
+
+/**
+ * Volumen de los caracteres (2026-11-30): cada carácter es un bloque con grosor, como un texto extruido de three.js.
+ * El sombreador lanza un rayo desde la cámara a través del bloque y busca el primer punto con tinta. `steps` = muestras
+ * por píxel (Bajo, Medio, Alto; una lectura del atlas por paso); `depth` = grosor en celdas (medio de ancho y alto de
+ * celda); `solid` = umbral de tinta; `bias` = extrusión oblicua fija en celdas (x, y), para que el grosor se lea también
+ * de frente (como el texto extruido visto un poco desde arriba a la izquierda: el lateral asoma abajo a la derecha);
+ * `maxShift` = tope del recorrido del rayo en celdas (que un bloque no invada demasiadas celdas vecinas); `light` =
+ * luz fija (x derecha, y arriba, z hacia el ojo) para el bisel y los laterales; `bevel` = fuerza de la normal del bisel;
+ * `glow` = opacidad del halo neón fuera del trazo.
+ * La geometría es la misma: una cuadrícula por elemento (0 triángulos y 0 llamadas más).
+ */
+export const ASCII_EXTRUDE = Object.freeze({
+  steps: Object.freeze({ low: 4, medium: 6, high: 9 }),
+  depth: 1.5,
+  solid: 0.4,
+  bias: Object.freeze([-0.16, 0.26]),
+  maxShift: 1.1,
+  light: Object.freeze([0.55, 0.45, 0.7]),
+  bevel: 1.6,
+  glow: 0.65,
+});
+
+const vec = (v) => `vec${v.length}(${v.map(f).join(', ')})`;
+
+/**
+ * main() del volumen: g = coordenada de rejilla del texto (cada tipo la suya); cover() da tinta y color.
+ * Sin muestras extra: el impacto se afina interpolando la tinta entre la muestra anterior y la que corta el umbral, y
+ * las normales del bisel (cara) y del lateral salen de las derivadas en pantalla de la tinta y de la profundidad del
+ * impacto (dFdx/dFdy, gratis). Se calculan tras el bucle y antes de discard (flujo uniforme).
+ */
+function extrudeMain(level, gExpr) {
+  const n = ASCII_EXTRUDE.steps[level];
+  const E = ASCII_EXTRUDE, SOLID = f(E.solid);
+  return [
+    'void main() {',
+    `  vec2 g = ${gExpr};`,
+    '  vec2 gx = dFdx(g), gy = dFdy(g);',
+    '  vec2 csz = vShape.xy / vShape.zw;', // celda en metros (ancho, alto)
+    `  float depthM = ${f(E.depth)} * 0.5 * (csz.x + csz.y);`,
+    // rayo: entra por la cara de delante (vLocal = direccion del ojo) y se hunde en el bloque; + extrusion oblicua
+    `  vec2 dirG = -vLocal.xy / max(abs(vLocal.z), 0.2) * depthM / csz + ${vec(E.bias)};`,
+    `  dirG *= min(1.0, ${f(E.maxShift)} / max(length(dirG), 1e-4));`,
+    '  vec2 dirN = dirG / max(length(dirG), 1e-4);',
+    '  vec4 a0 = vec4(0.0); vec3 c0 = vec3(0.0);', // muestra de la cara de delante (para el halo)
+    '  float hitT = -1.0; vec4 hitA = vec4(0.0); vec3 hitC = vec3(0.0);',
+    '  float prevT = 0.0, prevA = 0.0;',
+    `  for (int i = 0; i < ${n}; i++) {`,
+    `    float t = float(i) / ${f(n - 1)};`,
+    '    vec4 a; vec3 c;',
+    '    cover(g + dirG * t, gx, gy, a, c);',
+    '    if (i == 0) { a0 = a; c0 = c; }',
+    `    if (a.x > ${SOLID}) {`,
+    // corte del umbral entre la muestra anterior y esta (lineal): profundidad continua sin muestras extra
+    `      hitT = mix(prevT, t, clamp((${SOLID} - prevA) / max(a.x - prevA, 1e-3), 0.0, 1.0));`,
+    '      hitA = a; hitC = c; break;',
+    '    }',
+    '    prevT = t; prevA = a.x;',
+    '  }',
+    // derivadas (flujo uniforme: tras el bucle y antes de discard)
+    '  float tR = hitT < 0.0 ? 1.0 : hitT;',
+    '  vec2 gT = vec2(dFdx(tR), dFdy(tR));',
+    '  float e = hitA.y;', // trazo puro: 1 en el centro, baja hacia el borde
+    '  vec2 gE = vec2(dFdx(e), dFdy(e));',
+    `  vec3 L = normalize(${vec(E.light)});`,
+    '  vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));',
+    '  float bri = 0.35 + 0.65 * hitA.w;', // brillo del tipo (pulso de los pilares, estela, parpadeo)
+    // cara de delante: bisel (normal inclinada hacia fuera donde baja la tinta), centro vivo, borde claro, brillo
+    `  vec2 sl = -gE * ${f(E.bevel)};`,
+    '  sl /= max(1.0, length(sl));',
+    '  vec3 bevelN = normalize(vec3(sl, 1.0));',
+    '  float dif = max(dot(bevelN, L), 0.0);',
+    '  float spec = pow(max(dot(bevelN, H), 0.0), 24.0);',
+    '  float body = smoothstep(0.3, 0.9, e);',
+    '  float rim = 1.0 - body;',
+    '  vec3 hot = mix(hitC, vec3(1.0), 0.45);',
+    '  float vert = 0.86 + 0.28 * fract(g.y);', // gradiente vertical sutil dentro de cada caracter
+    '  vec3 frontC = (hitC * (0.55 + 0.45 * body + 0.35 * dif) * vert + hot * (rim * (0.25 + 0.5 * dif) + 0.55 * spec)) * bri;',
+    // laterales: normal en el plano del texto = hacia donde crece la profundidad del impacto (cae a -dirN si es plana)
+    '  float gLen = length(gT);',
+    '  vec2 wn = gLen > 1e-4 ? gT / gLen : -dirN;',
+    '  vec2 wm = mix(-dirN, wn, 0.7);',
+    '  wn = wm / max(length(wm), 1e-4);',
+    '  float lit = clamp(dot(wn, normalize(L.xy)) * 0.5 + 0.5, 0.0, 1.0);',
+    '  vec3 other = max(uColA + uColB - hitC, vec3(0.0));', // el otro neon del tema: la sombra va en el segundo tono
+    '  vec3 sideLit = hitC * 0.72;',
+    '  vec3 sideDark = mix(hitC, other, 0.4) * 0.14;',
+    '  float crease = 1.0 - smoothstep(0.0, 0.18, hitT);', // arista viva donde el lateral se une a la cara
+    '  vec3 sideC = (mix(sideDark, sideLit, lit * lit) * (1.0 - 0.7 * hitT) + hitC * 0.3 * crease) * bri;',
+    // halo neon: fuera del trazo, el canal G del atlas (ya por el brillo) da un resplandor del color del tema
+    '  float halo = a0.z;',
+    '  vec3 col; float op;',
+    `  if (hitT < 0.0) { col = c0 * 1.25; op = clamp(halo * ${f(E.glow)}, 0.0, 1.0); }`,
+    '  else if (hitT > 0.0) { col = sideC + c0 * halo * 0.25; op = 1.0; }',
+    '  else { col = frontC; op = 1.0; }',
+    '  if (op < 0.01) discard;',
+    '  gl_FragColor = vec4(col, uAlpha * op);',
+  ].join('\n');
+}
 
 /** Sombreador de las nubes (texto GLSL). Bajo: sin la segunda capa de ruido. */
 export function cloudShaderSource(level) {
@@ -258,28 +363,27 @@ export function cloudShaderSource(level) {
     '  u = u * u * (3.0 - 2.0 * u);',
     '  return mix(mix(h12(i), h12(i + vec2(1.0, 0.0)), u.x), mix(h12(i + vec2(0.0, 1.0)), h12(i + vec2(1.0, 1.0)), u.x), u.y);',
     '}',
-    'void main() {',
+    'void cover(vec2 g, vec2 gx, vec2 gy, out vec4 a, out vec3 c) {',
     '  vec2 grid = vShape.zw;',
-    '  vec2 g = vUv * grid;',
-    '  vec2 gx = dFdx(g), gy = dFdy(g);',
     '  vec2 cell = floor(g), fr = fract(g);',
-    '  vec2 c = (cell + 0.5) / grid * 2.0 - 1.0;',
+    '  vec2 cc = (cell + 0.5) / grid * 2.0 - 1.0;',
     '  float s = vSeed.x * 37.0;',
     level === 'low'
       ? '  float n = vnoise(cell * vec2(0.22, 0.45) + s);'
       : '  float n = vnoise(cell * vec2(0.22, 0.45) + s) * 0.65 + vnoise(cell * vec2(0.55, 0.9) + s * 1.7) * 0.35;',
     // banco ancho de base plana y techo con bultos
-    '  float ey = c.y < 0.0 ? c.y * 1.9 : c.y * 1.15;',
-    '  float d = 1.0 - (c.x * c.x * 0.9 + ey * ey) + (n - 0.5) * 1.1;',
+    '  float ey = cc.y < 0.0 ? cc.y * 1.9 : cc.y * 1.15;',
+    '  float d = 1.0 - (cc.x * cc.x * 0.9 + ey * ey) + (n - 0.5) * 1.1;',
     // cada carácter cambia de vez en cuando (paso entero: estilo ASCII)
     '  float tw = h12(cell + s + floor(uWind.w * 1.4 + h12(cell * 1.31 + s) * 9.0));',
     '  d += (tw - 0.5) * 0.22;',
-    '  if (d < 0.12) discard;',
+    '  if (d < 0.12) { a = vec4(0.0); c = vec3(0.0); return; }',
     '  float k = clamp((d - 0.12) / 0.75, 0.0, 0.999);',
     `  float idx = RAMP[int(k * ${f(ramp.length)})];`,
-    '  float a = ink(idx, fr, gx, gy) * uAlpha * (0.45 + 0.55 * k);',
-    '  vec3 col = mix(uColA, uColB, clamp(vUv.y * 1.2 + (vSeed.y - 0.5) * 0.5, 0.0, 1.0));',
-    '  gl_FragColor = vec4(col, a);',
+    '  a = ink(idx, fr, gx, gy, 0.45 + 0.55 * k);',
+    '  c = mix(uColA, uColB, clamp(vUv.y * 1.2 + (vSeed.y - 0.5) * 0.5, 0.0, 1.0));',
+    '}',
+    extrudeMain(level, 'vUv * vShape.zw'),
     ...FRAG_TAIL,
   ].join('\n');
   return { vertexShader: VERTEX, fragmentShader };
@@ -290,11 +394,8 @@ export function pillarShaderSource(level) {
   level = treeLevel(level);
   const fragmentShader = [
     ...FRAG_HEAD,
-    'void main() {',
+    'void cover(vec2 g, vec2 gx, vec2 gy, out vec4 a, out vec3 c) {',
     '  vec2 grid = vShape.zw;',
-    // el texto sube: la celda de una altura muestra la fila que estaba debajo (secuencia periódica: sin salto)
-    '  vec2 g = vec2(vUv.x * grid.x, vUv.y * grid.y - uWind.w * vSeed.y);',
-    '  vec2 gx = dFdx(g), gy = dFdy(g);',
     '  vec2 cell = floor(g), fr = fract(g);',
     `  float row = mod(cell.y, ${f(ASCII_PERIOD)});`,
     '  float s = vSeed.x * 53.0;',
@@ -304,16 +405,18 @@ export function pillarShaderSource(level) {
     '  float idx;',
     `  if (core) idx = h < 0.5 ? ${G('║')} : (h < 0.75 ? ${G('|')} : (h < 0.9 ? ${G('▓')} : ${G('▒')}));`,
     `  else idx = h < 0.28 ? ${G('1')} : (h < 0.56 ? ${G('0')} : (h < 0.7 ? ${G('░')} : (h < 0.8 ? ${G('▒')} : (h < 0.86 ? ${G('|')} : ${G(' ')}))));`,
-    '  float y = vUv.y;',
+    // altura del punto en el pilar (0..1, sin el desplazamiento del texto)
+    '  float y = (g.y + uWind.w * vSeed.y) / grid.y;',
     '  float body = smoothstep(0.0, 0.05, y) * (1.0 - smoothstep(0.4, 1.0, y));',
     `  float band = fract(uWind.w * vSeed.z * ${f(1 / TIME_WRAP)}) * 1.3 - 0.15;`,
     // (pow con base negativa no está definido en GLSL: se eleva al cuadrado a mano)
     ...(level === 'low' ? ['  float pulse = 0.0;'] : ['  float pz = (y - band) * 9.0;', '  float pulse = exp(-pz * pz);']),
     '  float b = body * (0.55 + 0.9 * pulse) * (core ? 1.0 : 0.55);',
-    '  float a = ink(idx, fr, gx, gy) * b * uAlpha;',
-    '  vec3 col = mix(uColA, uColB, y);',
-    '  if (core) col = mix(col, vec3(1.0), 0.35 * pulse);',
-    '  gl_FragColor = vec4(col, a);',
+    '  a = ink(idx, fr, gx, gy, b);',
+    '  c = mix(uColA, uColB, y);',
+    '  if (core) c = mix(c, vec3(1.0), 0.35 * pulse);',
+    '}',
+    extrudeMain(level, 'vec2(vUv.x * vShape.z, vUv.y * vShape.w - uWind.w * vSeed.y)'),
     ...FRAG_TAIL,
   ].join('\n');
   return { vertexShader: VERTEX, fragmentShader };
@@ -328,29 +431,26 @@ export function flyerShaderSource(level) {
     ...FRAG_HEAD,
     `uniform float uShip[${ASCII_SHIPS.length * len}];`,
     `const float TRAIL[${trail.length}] = float[${trail.length}](${trail.map(G).join(', ')});`,
-    'void main() {',
-    '  vec2 grid = vShape.zw;',
-    '  vec2 g = vUv * grid;',
-    '  vec2 gx = dFdx(g), gy = dFdy(g);',
+    'void cover(vec2 g, vec2 gx, vec2 gy, out vec4 a, out vec3 c) {',
     '  vec2 cell = floor(g), fr = fract(g);',
     '  float tl = vSeed.z;', // celdas de estela
     '  float i = cell.x;',
     '  float idx, b;',
-    '  vec3 col;',
     '  if (i >= tl - 0.5) {',
     `    idx = uShip[int(vSeed.y + 0.5) * ${len} + int(i - tl + 0.5)];`,
     '    b = 1.0;',
     `    if (abs(idx - ${G('■')}) < 0.5) b = 0.6 + 0.4 * step(0.5, fract(uWind.w * 1.7 + vSeed.x * 7.0));`,
-    '    col = uColA;',
+    '    c = uColA;',
     '  } else {',
     '    float k = (i + 1.0) / tl;', // 0 lejos de la nave .. 1 junto a ella
     `    float tw = h12(vec2(i + vSeed.x * 41.0, floor(uWind.w * ${level === 'low' ? '5.0' : '9.0'})));`,
     `    idx = TRAIL[int(clamp(k + (tw - 0.5) * 0.35, 0.0, 0.999) * ${f(trail.length)})];`,
     '    b = k * k * step(0.12, tw);',
-    '    col = mix(uColB * 0.6, uColB, k);',
+    '    c = mix(uColB * 0.6, uColB, k);',
     '  }',
-    '  float a = ink(idx, fr, gx, gy) * b * uAlpha;',
-    '  gl_FragColor = vec4(col, a);',
+    '  a = ink(idx, fr, gx, gy, b);',
+    '}',
+    extrudeMain(level, 'vUv * vShape.zw'),
     ...FRAG_TAIL,
   ].join('\n');
   return { vertexShader: VERTEX, fragmentShader };
@@ -398,7 +498,7 @@ function quadsMesh(name, items, shader, uniforms) {
     fragmentShader: shader.fragmentShader,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
     side: THREE.DoubleSide,
     fog: false,
   });

@@ -247,3 +247,56 @@ test('sin tema neón: addAsciiNeon no añade nada y su dispose no falla', () => 
   assert.equal(h.stats.calls, 0);
   assert.doesNotThrow(() => (h.update(1, 1 / 60), h.dispose(), h.dispose()));
 });
+
+test('volumen 3D (2026-11-30): cada carácter es un bloque con rayo; pasos por calidad; sin triángulos ni llamadas extra', () => {
+  const { ASCII_EXTRUDE, cloudShaderSource, pillarShaderSource, flyerShaderSource } = ascii;
+  assert.deepEqual(ASCII_EXTRUDE.steps, { low: 4, medium: 6, high: 9 });
+  const shaders = { cloud: cloudShaderSource, pillar: pillarShaderSource, flyer: flyerShaderSource };
+  for (const [name, make] of Object.entries(shaders)) {
+    for (const level of ['low', 'medium', 'high']) {
+      const { vertexShader, fragmentShader } = make(level);
+      assert.ok(fragmentShader.includes(`for (int i = 0; i < ${ASCII_EXTRUDE.steps[level]};`), `${name} ${level}: nº de pasos del rayo`);
+      assert.ok(fragmentShader.includes('break;'), `${name} ${level}: el rayo se corta en el primer punto con tinta`);
+      assert.ok(fragmentShader.includes('vLocal') && vertexShader.includes('vLocal'), `${name} ${level}: dirección del ojo en el marco del bloque`);
+      assert.ok(fragmentShader.includes('gl_FragColor = vec4(col, uAlpha * op)'), `${name} ${level}: mezcla normal con alfa (halo con op < 1)`);
+    }
+  }
+  const scene = new THREE.Scene();
+  const h = addAsciiNeon(scene, { bounds: BOUNDS, theme: THEMES.neonPink, level: 'high' });
+  assert.ok(h.stats.triangles <= ASCII_MAX_TRIS);
+  assert.ok(h.stats.calls <= ASCII_MAX_CALLS);
+  h.dispose();
+});
+
+test('volumen 3D legible (2026-11-30): grosor visible de frente, coste acotado (1 lectura del atlas por paso), cara, bisel, laterales y halo', () => {
+  const { ASCII_EXTRUDE, cloudShaderSource, pillarShaderSource, flyerShaderSource } = ascii;
+  // grosor: el bloque es más hondo que media celda y la extrusión oblicua se ve aunque se mire de frente
+  assert.ok(ASCII_EXTRUDE.depth >= 1.2, `depth ${ASCII_EXTRUDE.depth}`);
+  assert.ok(Math.hypot(...ASCII_EXTRUDE.bias) >= 0.2, `bias ${ASCII_EXTRUDE.bias}`);
+  assert.ok(ASCII_EXTRUDE.maxShift >= 0.6 && ASCII_EXTRUDE.maxShift <= 1.5, `maxShift ${ASCII_EXTRUDE.maxShift}`);
+  for (const make of [cloudShaderSource, pillarShaderSource, flyerShaderSource]) {
+    for (const level of ['low', 'medium', 'high']) {
+      const frag = make(level).fragmentShader;
+      // coste: una sola lectura del atlas (dentro de ink) y un solo cover() en main (el del rayo): muestras = pasos
+      assert.equal((frag.match(/textureGrad\(/g) || []).length, 1, `${make.name} ${level}: una lectura del atlas`);
+      const main = frag.slice(frag.indexOf('void main()'));
+      assert.equal((main.match(/cover\(/g) || []).length, 1, `${make.name} ${level}: cover() solo en el bucle`);
+      // luz: normal del bisel y del lateral con derivadas (sin muestras extra), dos tonos en el lateral, halo en el borde
+      for (const k of ['bevelN', 'sideLit', 'sideDark', 'halo', 'spec']) assert.ok(main.includes(k), `${make.name} ${level}: ${k}`);
+      assert.ok(main.includes('dFdx(tR)') && main.includes('dFdx(e)'), `${make.name} ${level}: derivadas del impacto`);
+    }
+  }
+});
+
+test('sombreadores ASCII con llaves equilibradas y una sola función main (un error de sintaxis deja el elemento invisible)', () => {
+  const { cloudShaderSource, pillarShaderSource, flyerShaderSource } = ascii;
+  for (const make of [cloudShaderSource, pillarShaderSource, flyerShaderSource]) {
+    for (const level of ['low', 'medium', 'high']) {
+      const frag = make(level).fragmentShader;
+      const open = (frag.match(/\{/g) || []).length, close = (frag.match(/\}/g) || []).length;
+      assert.equal(open, close, `${make.name} ${level}: llaves { ${open} / } ${close}`);
+      assert.equal((frag.match(/void main\(\)/g) || []).length, 1, `${make.name} ${level}: una sola main`);
+      assert.ok(frag.trimEnd().endsWith('}'), `${make.name} ${level}: main cerrada al final`);
+    }
+  }
+});

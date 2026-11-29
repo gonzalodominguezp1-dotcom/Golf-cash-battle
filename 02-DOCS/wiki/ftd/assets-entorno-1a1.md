@@ -1,7 +1,8 @@
 ---
 author: compañero (rama la-chaqueta-bionica)
 branch: la-chaqueta-bionica
-status: planned
+status: en curso
+updated: 2026-11-30
 ---
 # Rediseño 1 a 1 de los assets de entorno
 
@@ -26,7 +27,11 @@ aprobando cada uno antes de pasar al siguiente, para que el campo se vea vivo y 
   de suciedad y vapor verde ascendente (ver «Neón / Cyberpunk», N6).
   Ver el apartado «Neón / Cyberpunk (N0–NF)».
 - **Orden:** viento → árbol redondo → pino → palmera → arbustos → césped → flores → rocas → agua →
-  especiales (pino nevado, cactus, árbol seco, montón de rocas).
+  especiales (pino nevado, cactus, árbol seco, montón de rocas) → neón (N) → muros (M) → lava y caldera (V) →
+  temas únicos por mapa (T) → cierre (F). Luces (F2), shaders y optimización van después, en fase aparte.
+- 2026-11-24: el usuario pide rehacer los muros de todos los mapas con variaciones según el tipo de mapa (hoy son
+  casi todos de madera), incluir la lava en el rediseño y que cada mapa tenga un tema distinto. Las luces se quedan
+  como están por ahora. Ver «Muros, lava, temas y luces (2026-11-24)».
 
 ## Ejecución: con subagentes, como siempre
 - El agente principal coordina, revisa cada entrega y habla con el usuario. No escribe él solo el
@@ -36,12 +41,17 @@ aprobando cada uno antes de pasar al siguiente, para que el campo se vea vivo y 
   el árbol redondo (pasos 1–2, que fijan la técnica de copas), el césped (paso 5) y el agua (paso 8).
 - Lo mecánico va con Sonnet (`model: sonnet`): la página laboratorio, arbustos, flores, rocas,
   especiales, sustituir en `environment.js`, tests de presupuesto y recaptura de previews.
+- Muros, lava y temas (2026-11-24): con Opus (`model: opus`) el hielo translúcido (M5), la roca volcánica con grietas
+  de lava (M6), el neón metal (M7) y la lava y caldera (V, Opus). Con Sonnet (`model: sonnet`) la medición (M0),
+  madera, piedra, bambú, pradera de día, cierre de M, y las sustituciones en `course.js`/`environment.js`. Mismas
+  reglas: un subagente por tarea, revisor de contexto limpio, sin commits de subagentes, visto bueno del usuario por
+  familia antes de seguir.
 - Tras cada tarea, un revisor de contexto limpio lee el diff (`rsc risk` decide cuántos).
 - Un asset no pasa al siguiente sin el visto bueno del usuario en el laboratorio.
 - Tareas sin ficheros en común pueden ir en paralelo (p. ej. rocas y flores), pero nunca dos
   subagentes tocan el mismo fichero a la vez.
 
-## Estado actual (lo que hay hoy)
+## Estado de partida (histórico, 2026-11-15: antes del rediseño; ver «ESTADO ACTUAL (2026-11-30)»)
 - Dos familias de decorado: `makeTree`/`makeRock`/`makeFlower`/`makeTuft` en
   `src/game/render/environment.js` (facetas planas, `MeshLambertMaterial`), usadas por casi todos
   los temas; y `src/game/render/lushEnvironment.js` (formas lisas), solo para la pradera
@@ -133,45 +143,88 @@ los entornos tras la aprobación.
   duplicada) cuando nada lo use.
 - `pnpm test` en verde. Recapturar previews (`pnpm previews:capture`).
 
-## ESTADO PARA RETOMAR (actualizado 2026-11-16)
-**Siguiente acción, en este orden:**
-1. Sustituir el pino viejo (`makeTree('pine')`) por `makePine` en los entornos naturales de `environment.js` (el Paso 2 está aprobado pero solo vive en el laboratorio). Repetir los chequeos del árbol redondo: escala medida frente al viejo (constante nombrada), rng del hoyo con tiradas fijas, `place`/`clear`/`heightAt` intactos, sol = primera luz direccional, test de entorno (modelo: `tests/round-tree-env.test.js`). Paleta: oscurecer los verdes del tema también cuando lleguen por `opts.leaves`.
-2. Paso 3 — palmera (Sonnet), y seguir el orden del plan. Cada asset: laboratorio → visto bueno del usuario → sustituir en entornos.
+## ESTADO ACTUAL (2026-11-30)
+**Hecho y aprobado por el usuario (visto bueno 2026-11-30):** L (laboratorio), 0 (viento), 1 (árbol redondo), 2 (pino), 3 (palmera), 4 (arbustos), 5 (césped), 6 (flores), 7 (rocas), 8 (agua), 9 (especiales), los muros, el neón (N2 ciudad, N3 pilones y cristales, N4 suelo y montañas, N6 agua) y el volumen de los elementos ASCII del cielo neón (N7, 2026-11-30).
 
-**Hecho y aprobado por el usuario:** L (laboratorio), 0 (viento), 1 (árbol redondo, ya sustituido en entornos), 2 (pino, solo laboratorio).
+**Pendiente, en este orden:**
+1. Visto bueno del usuario de la ceniza y la erupción (V1). Están en código, pero el usuario aún no los ha visto (ver «Dónde verlo»).
+2. Decidir si las nubes, pilares y naves ASCII del cielo neón pasan a un solo color (hoy mezclan dos neones).
+3. Paso V2 (árboles y rocas volcánicas), V3 (lago de lava con agua nueva), V4 (caldera).
+4. Paso T (un tema distinto por mapa) y Paso F (cierre).
 
-**Dónde se trabaja:** worktree `C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica`, rama `la-chaqueta-bionica` (la rama NO se puede sacar en la carpeta de main: ya está en ese worktree). Commits y push solo ahí, nunca a `main` ni a la rama del otro. pnpm siempre.
+Luces (F2), shaders y optimización: no tocar (aplazado).
 
-**Cómo se ejecuta (decidido con el usuario):** el principal coordina y habla; cada asset es una tarea para un subagente `developer`. Opus (`model: opus`) para lo complejo: césped (Paso 5) y agua (Paso 8). Sonnet para lo mecánico: palmera, arbustos, flores, rocas, especiales, sustituciones en `environment.js`, tests y previews. Tras cada tarea, revisión de contexto limpio (`refuter-correctness`, solo lectura; `rsc risk` ha dado siempre 1 revisor). El usuario hace las comprobaciones visuales: NO abrir navegador ni dev server. Ningún asset avanza sin su visto bueno. Los subagentes no hacen commit: lo hace el coordinador tras revisar, con rutas explícitas (hay trabajo VFX ajeno sin commitear en `src/game/render/skins/*`, `vfx/*`, tests `vfx-*`, y un `assets 3d.txt` suelto: no tocarlos ni commitearlos). Dos agentes en paralelo solo si no comparten ficheros.
+**Integración en el juego (2026-11-30): los elementos ASCII del cielo neón se crean en `environment.js` (`addAsciiNeon`, solo temas neón) y se liberan en `dispose`. Las entradas `ascii-*` del laboratorio son solo para revisar.
 
-**Técnica fijada (reutilizar en los siguientes):** `src/game/render/assets/` con `wind.js` (viento compartido: `applyWind`, `prepareWind`, `setWindField`, `updateWind` UNA vez por fotograma; capas trunk/canopy/leaf/grass/flower), `roundTree.js` y `pine.js` como modelo (materiales Lambert compartidos con color en vértice, normales suavizadas, oclusión en color de vértice, luz de borde en el Lambert, rng que NO depende de la calidad, ajuste al presupuesto sin tiradas extra, compatible con `bakeStatic`; `userData.keepUv` si hay textura). `treeKit.js` tiene helpers copiados de roundTree. Laboratorio: `assets-lab.html` + `src/lab/` (registro en `src/lab/assets/examples.js`; el tema llega por `preset.theme`).
+**Dónde verlo (ceniza y erupción):****
+- Los cambios de V1 están **sin commit** en el worktree `C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica` (rama `la-chaqueta-bionica`). La carpeta principal (`main`) no los tiene: si el juego o el laboratorio se abren desde ahí, no aparecen.
+- Laboratorio: configuración `chaqueta-lab` de `.claude/launch.json` (puerto 5173), que apunta al worktree. La entrada `ash-tuft` solo muestra la ceniza con el tema `caldera` (`volcano` no lo usa ningún hoyo). La erupción no tiene entrada en el laboratorio: solo se ve en el juego, en el hoyo «Dentro del Volcán».
+- En el juego: lava y caldera usan ceniza (`addAsh` en `environment.js`); la erupción sale en `volcano` y `caldera` (`themes.js`, `eruption: true`).
 
-**Estado de tests:** `pnpm test` 342/347; los 5 fallos son VFX ajenos (`vfx-runtime` x4, `vfx-packs` golden). `pnpm build` ok; `assets-lab.html` no entra en `dist`.
+**Dónde se trabaja:** el worktree de arriba. Commits y push solo ahí, nunca a `main` ni a la rama del otro. pnpm siempre. No abrir navegador ni arrancar servidores para verificar: el usuario verifica.
 
-**Pendientes anotados para el cierre (Paso F):** unificar `treeKit.js` y `roundTree.js` (código duplicado `withRim`/`treeLevel`); GLSL (viento, luz de borde) y texturas de tarjetas nunca compilados en GPU real: el usuario lo valida a ojo; posible halo oscuro en tarjetas lejanas; `previews:capture` sin recapturar; el «Antes» del laboratorio usa `makeTree`/`makeRock`/`makeFlower` exportados de `environment.js` (no borrar hasta el cierre); las sombras no se mecen con el viento; pino nevado, cactus y árbol seco son del Paso 9; la luz de borde usa `directionalLights[0]`.
+**Sin verificar:** el GLSL de la profundidad ASCII, del viento y de la erupción no se ha compilado en GPU real. El aspecto en pantalla lo valida el usuario.
 
-**Aviso de sincronización:** el hook `rsc/knowledge` no pudo subir este documento (choca con un cambio ya existente allí). La versión buena es la de esta rama; hay que juntarlas a mano cuando el usuario lo pida.
 
 ## Checklist
-- [x] Paso L — laboratorio (visto bueno del usuario 2026-11-15; parpadeo en «Después» en arreglo)
-- [x] Paso 0 — viento compartido (visto bueno del usuario 2026-11-15)
-- [x] Paso 1 — árbol redondo (visto bueno del usuario 2026-11-16; sustituido en entornos naturales)
-- [x] Paso 2 — pino (visto bueno del usuario 2026-11-16; sustituido en `environment.js` 2026-11-18, pendiente de verlo en pantalla)
-- [x] Paso 3 — palmera (visto bueno del usuario 2026-11-18; sustituida en `environment.js`)
-- [ ] Paso 4 — arbustos (en laboratorio 2026-11-18, pendiente de visto bueno; aún NO sustituidos en `environment.js`)
-- [x] Paso 5 — césped (visto bueno del usuario 2026-11-18; sustituido en `environment.js`, sin commit)
-- [x] Paso 6 — flores (visto bueno en laboratorio; sustituidas en `environment.js` 2026-11-19 con `FLOWER_GAME_DENSITY` 0,13 ajustable; sin ver en pantalla)
-- [x] Paso 7 — rocas (visto bueno en laboratorio; canto, losa, grupo y `rockpile`->`pile` sustituidos en `environment.js` 2026-11-19; sin ver en pantalla)
-  - 2026-11-19: añadido el tipo `pile` (rediseño del `rockpile`, 5-8 piedras, ~2 x 2,5 m) con piedra gris, sin musgo y de arenisca (`material`); en laboratorio como `rockpile`, `rockpile-bare`, `rockpile-sandstone`. Sustituir `rockpile` en entornos: propuesta sí, pendiente de visto bueno.
-  - 2026-11-19: roca suelta de arenisca (`material: 'sandstone'` en canto rodado y losa); en laboratorio como `rock-sandstone` y `rock-slab-sandstone`; pendiente de verla en pantalla.
-- [ ] Paso 8 — agua
-- [ ] Paso 9 — especiales
-- [ ] Paso F — cierre, tests y previews
+- [x] Paso L — laboratorio (visto bueno 2026-11-15).
+- [x] Paso 0 — viento compartido (visto bueno 2026-11-15).
+- [x] Paso 1 — árbol redondo (visto bueno 2026-11-16; sustituido en entornos).
+- [x] Paso 2 — pino (visto bueno 2026-11-16; sustituido en entornos 2026-11-18).
+- [x] Paso 3 — palmera (visto bueno 2026-11-18; sustituida en entornos).
+- [x] Paso 4 — arbustos (visto bueno; sustituidos en `environment.js` con `SHRUB_SCALE`).
+- [x] Paso 5 — césped (visto bueno 2026-11-18; sustituido en entornos).
+- [x] Paso 6 — flores (sustituidas en entornos 2026-11-19; visto bueno en laboratorio).
+- [x] Paso 7 — rocas (canto, losa, grupo, montón `pile` y arenisca sustituidos en entornos 2026-11-19).
+- [x] Paso 8 — agua (`water.js` integrado en `environment.js` 2026-11-19; visto bueno 2026-11-30).
+- [x] Paso 9 — especiales (pino nevado, cactus, árbol seco): visto bueno 2026-11-30; integrados en `environment.js`.
+- [x] Muros (antes llamado «Paso M»): visto bueno 2026-11-30. Los 17 temas construyen sus muros con su familia en `course.js`; esquina de 0,5 m por familia, sin pivote; vallas de playa y otoño sin esquina; neón fijo (azul en `neon` y `cyber2078`, rosa en `neonPink`); el Templo de la Selva usa muros de playa (`wallTheme: 'beach'`). Pendiente solo: decidir si las nubes y naves ASCII del cielo van en un solo color (la profundidad 3D está en N7).
+- [ ] Paso V — lava y caldera. V1 (ceniza y erupción): hecho en código, sin commit, pendiente de visto bueno. V2, V3 y V4: sin empezar.
+- [ ] Paso T — un tema distinto por mapa: sin empezar.
+- [ ] Luces (F2), shaders y optimización: aplazado por decisión del usuario (2026-11-24).
+- [ ] Paso F — cierre: pendiente. Ya retirados `makeRock` y `makeFlower` de `environment.js` (2026-11-24). Falta retirar `makeTree`, `makeTuft`, `makeGrassClump` y `waterShader` cuando lava y caldera ya no los usen. La familia `makeLush*`, `makeReeds` y `makeLilyPad` sale con el hub 3D y el «Antes» del agua (decidido 2026-11-24).
+
+
+### Paso V — Lava y caldera (Opus 5.5, dentro del rediseño 1 a 1; 2026-11-24)
+Las luces de la lava (`course.js` ~694, ~773, ~859) no se tocan: van en la fase de luces.
+- Estado (2026-11-30):
+  - V1 (ceniza y erupción): hecho en código, sin commit. Lava y caldera ya no usan `makeTuft`: usan `addAsh`.
+  - Sigue en uso el decorado viejo en V2–V4: `makeTree` (árbol de respaldo cuando `natureTree` no lo resuelve),
+    `waterShader` (plano de lava de la ciudad/lava) y el lago de lava del volcán (`lavaMaterial`, src/game/render/lava.js).
+  - Se retiran `makeTree`, `makeTuft`, `makeGrassClump` y `waterShader` cuando nada los use (Paso F).
+- Propuesta: exportar lava y caldera al laboratorio como el resto (un asset por vez), con Opus 5.5 y el mismo
+  método: módulo nuevo en `src/game/render/assets/`, entrada en `src/lab/assets/examples.js`, tests de presupuesto,
+  rng del hoyo y física intactos, y visto bueno del usuario antes de sustituir en `environment.js`.
+- Orden: 1) matas de ceniza con `grass.js` (paleta de ceniza), 2) árboles y rocas volcánicas, 3) lago de lava con el
+  agua nueva, 4) caldera (volcán y lava del cráter). Retirar el viejo solo cuando nada lo use.
+
+#### V1 — Matas de ceniza y erupción (hecho en código 2026-11-25, sin commit; pendiente de visto bueno)
+- Hecho: `src/game/render/assets/ash.js` (`makeAshField`, `addAsh`): el césped nuevo (`makeGrassField`) con paleta de
+  ceniza (`ASH_TINT` = carbón `0x1c1917` a punta ceniza `0xb9b1a8`, sin verde ni ocre), reparto `ASH_MIX` (fina, seca y
+  espigas; `ochre: 0`), densidad `ASH_DENSITY` 0,25 del tope del césped. Mallas y grupo `ash-*`/`ash`.
+- `grass.js`: campo opcional `ochre` en el reparto (por defecto 1; los repartos existentes no cambian) y quinto argumento
+  de `grassColorAt`. Sumas de control de la pradera, playa y nieve iguales a antes.
+- Presupuesto medido (`tests/ash.test.js`, 5 semillas): Bajo 375 matas / 3 375 tri / 3 llamadas; Medio 750 / 9 000 / 3;
+  Alto 950 / 17 100 / 3. Una tirada del rng del hoyo.
+- Laboratorio: entrada `ash-tuft` («antes» = `oldAshPatch`, copia de `makeTuft`; «después» = `newAshPatch`), solo para
+  `volcano` y `caldera`. Ojo: ningún hoyo usa `volcano`; la ceniza se verá en la caldera.
+- Revisión de contraste (2026-11-25, pedido del usuario: «no se nota»): la primera paleta era gris medio (luminosidad
+  ~0,10) y casi no se distinguía del suelo. Ahora la base es carbón y la punta ceniza clara; luminosidad media ~0,20.
+  Tests de color ajustados a la nueva paleta (tope de luminosidad = la punta, no un gris fijo).
+- Segunda subida de contraste (2026-11-25, pedido del usuario): carbón `0x0c0a09` y punta ceniza `0xe6e0d6`.
+- Erupción (2026-11-25, pedido del usuario): `src/game/render/assets/eruption.js` (`makeEruption`): columna de ceniza gris
+  que sube y la lleva el viento, y brasas aditivas que saltan del cráter. Dos `Points` (2 llamadas). Partículas por
+  calidad `ERUPTION_BUDGET` (ceniza 60/140/240, brasas 24/50/90; índice = `quality().lod`). Una tirada del rng del hoyo.
+  Activa con `eruption: true` en `themes.js` (`volcano` y `caldera`); enganchada al final de `buildEnvironment`, se
+  libera en `dispose`. Sin luces ni física. Las brasas flotantes de siempre (`floaters`) siguen igual.
+- Pendiente: visto bueno del usuario de la ceniza y la erupción (aspecto real y contraste sobre el suelo de caldera).
+  El calor del atlas en las puntas secas (Medio/Alto) puede dar un tono beis. La ceniza ya sustituye a `makeTuft` en
+  lava y caldera (`environment.js`); la erupción sale en `volcano` y `caldera`.
 
 ## Neón / Cyberpunk (N0–NF)
 Propuesta (2026-11-19) para rediseñar SOLO el entorno de `neon`, `neonPink` y `cyber2078` (hoyo 15 incluido): ciudad lejana, cielo, suelo/montañas, pilones y cristales. Sin agua. Pista y atracciones no se tocan; la física tampoco.
 - [x] N0 — preparación y agua fuera: textura de fachada determinista (`drawSkyscraperFacade`, rng con semilla) y sin plano de agua en neón (`environment.js`); tests `*-env` de neón actualizados.
-- [ ] N2 — ciudad lejana rediseñada (Opus). Implementado 2026-11-23 sin commit, pendiente de visto bueno visual:
+- [x] N2 — ciudad lejana rediseñada (Opus). Implementado 2026-11-23 sin commit; visto bueno 2026-11-30:
   `assets/neonCity.js` (torres escalonadas con aguja, antena o helipuerto, franjas de neón, ventanas de la fachada
   de N0 en una DataTexture de 128 px por paleta), llamado desde `buildCyberSkyline`; ASCII creado antes y pasado a
   la ciudad (deja libres los pilares); tráfico aéreo sube a 33 m; focos desde dos torres; carteles flotantes viejos
@@ -179,27 +232,27 @@ Propuesta (2026-11-19) para rediseñar SOLO el entorno de `neon`, `neonPink` y `
   500/1000/1600). 0 tiradas propias del rng del hoyo (las 36 de la ciudad vieja se conservan: el decorado no se
   mueve). `tests/neon-city.test.js` (11). Sin verificar: aspecto en pantalla y GPU real. Decisión en
   `sdd/decisions.md`.
-- [ ] N3 — pilones y cristales (Sonnet). Implementado 2026-11-23 sin commit, pendiente de visto bueno visual:
+- [x] N3 — pilones y cristales (Sonnet). Implementado 2026-11-23 sin commit; visto bueno 2026-11-30:
   `assets/neonProps.js` (poste de metal, 3 niveles de neón, base ancha, cabeza con halo; variantes lamp/post/beacon;
   cristal con facetas de neón, anillo de datos y halo; geometrías y materiales compartidos). Presupuesto medido por
   pilón 96-112/180-200/224-248 y cristal 60/84/112 (tope 120/200/260 y 70/100/130); llamadas por hoyo: 3 fijas + 2 por
   cristal + 1 por pilón encendido (antes 3 por objeto). rng del hoyo intacto (cristal 1 tirada, pilón 0). Laboratorio:
   `neon-pylon`, `neon-crystal`. `tests/neon-pylons.test.js` (10). Sin verificar: aspecto en pantalla y GPU real.
-- [ ] N4 — suelo y montañas (Opus). Implementado 2026-11-23 sin commit, pendiente de visto bueno visual:
+- [x] N4 — suelo y montañas (Opus). Implementado 2026-11-23 sin commit; visto bueno 2026-11-30:
   `assets/neonTerrain.js`: misma forma de crestas, pero lo que sobresale se baja bajo la línea de vista del ojo
   (1,4 m) al pie de la ciudad; llano en el anillo de la ciudad y sierra detrás (pie a 94-100 m según el rumbo). Suelo:
   la rejilla brilla suave en el neón del tema (`aGlow`: apagada bajo la pista). heightAt igual en la pista y su banda
   de 5 m; rng del hoyo igual (Looping Neón 1419/1434/1447); mismas llamadas; triángulos 10368/19208/33800 (tope
   10500/19500/34000). `tests/neon-terrain.test.js` (7). Sin verificar: aspecto en pantalla y GPU real. Decisión en
   `sdd/decisions.md`.
-- [ ] N6 — agua de neón (2026-11-23, pedido del usuario tras la prueba en producción): fondo verdoso pútrido,
+- [x] N6 — agua de neón (2026-11-23, pedido del usuario tras la prueba en producción): fondo verdoso pútrido,
   superficie radiactiva, partículas de suciedad dentro del agua y vapor verde que sube desde la superficie.
   Solo visual; la física no cambia. Implementado (`assets/neonWater.js`, `water.js`, `environment.js`,
   `tests/neon-water.test.js`), sin commit. `pnpm test`: solo fallan los VFX ajenos. `pnpm build` ok.
   Revisión de contexto limpio: sin hallazgos reales. Nit abierto: `scatter` puede dar menos motas que el
   presupuesto en agua muy somera (documentado). Sin verificar: aspecto en pantalla, GLSL en GPU, coste de
   fill-rate del vapor en móvil. Visto bueno del usuario 2026-11-23 («es la polla»); sin commit.
-- [ ] N7 — elementos con textura ASCII en neón (2026-11-23, pedido del usuario): nubes de caracteres,
+- [x] N7 — elementos con textura ASCII en neón (visto bueno del volumen 2026-11-30) (2026-11-23, pedido del usuario): nubes de caracteres,
   pilares de energía que suben y naves/coches voladores en ASCII. Solo entorno lejano; sin física.
   Módulo `assets/asciiNeon.js` (Opus), registrado en el laboratorio. Pendiente de visto bueno.
   Implementado 2026-11-23 sin commit: `assets/asciiNeon.js` (atlas de glifos pintado en JS, un cuadrilátero por
@@ -208,8 +261,127 @@ Propuesta (2026-11-19) para rediseñar SOLO el entorno de `neon`, `neonPink` y `
   Presupuesto: nubes 4/7/10, pilares 2/4/6, naves 1/2/2; 3 llamadas; 14/26/36 triángulos (tope 64); 0 tiradas del
   rng del hoyo. `tests/ascii-neon.test.js` (8). `pnpm test`: solo fallan los VFX ajenos; `pnpm build` ok. Sin
   verificar: aspecto en pantalla, GLSL en GPU real, relleno en móvil. Decisión en `sdd/decisions.md`.
+  - 2026-11-30 (pedido del usuario: efecto 3D tipo three.js): cada carácter es un bloque con grosor (`ASCII_EXTRUDE`, rayo en el sombreador; Bajo 4 pasos, Medio 6, Alto 9). Mezcla normal, no aditiva. Versión final 2026-11-30: grosor 1,5 celdas, extrusión oblicua fija, bisel y halo neón (ver decisiones). 0 triángulos y 0 llamadas más. Laboratorio: `ascii-clouds`, `ascii-pillars`, `ascii-flyers` (tema neón; cámara a 14 m). Pendiente de visto bueno del volumen.
 - [ ] NF — cierre y previews.
 - N5 (pista/atracciones) descartado por el usuario. (No hay N1: su contenido, quitar el agua, ya está en N0.)
+
+## Muros, lava, temas y luces (2026-11-24)
+Decisiones del usuario (2026-11-24): rediseño visual, la física no cambia. El orden es rediseño 1 a 1 de muros, lava y
+temas, y solo después luces, shaders y optimización. Las luces se quedan como están por ahora. La lava entra en el
+rediseño. Cada mapa tendrá un tema distinto: se resuelve al rediseñar cada asset (Paso T).
+Encargo del usuario (2026-11-24): rehacer los muros de todos los mapas con variaciones según el tipo de mapa («creo
+que ahora es casi el mismo muro siempre») y rediseñar las farolas y luces que se usan. Solo visual: la física no cambia.
+
+### Inventario de muros (pista)
+Se construyen en `src/game/render/course.js` (~185-330): cuerpo (`RoundedBoxGeometry`, o `BoxGeometry` troceada si hay
+relieve) + remate (`capMat`) por cada segmento de `wallSegmentsOf(course)` (`src/game/physics.js`); postes cilíndricos
+con bola en las esquinas; franja de sombra de contacto (`aoStripTexture`). Materiales por flags de `src/game/themes.js`.
+
+Dato que cambia el punto de partida: **10 de los 17 temas usan la madera normal** (meadow, beach, sunset, snow, canyon,
+autumn, night, volcano, gardenNight, beachNight). `snow` NO tiene `iceWalls`: solo lo tiene `glacier`. Y `volcano` no lo
+usa ningún hoyo (ver decisiones abiertas).
+
+| Tema | Hoyos (`courses.js`) | Muro hoy (flags) | Variación propuesta | Familia |
+|---|---|---|---|---|
+| meadow | ninguno | madera + remate blanco; postes blancos, bola roja | madera con tablones, clavos y juntas | A madera |
+| meadowDay | El Molino del Prado | verde (`glowWalls`) + remate que brilla con `theme.rim` | mantener el brillo; tablones verdes con musgo en la base | M2 pradera |
+| jungle | El Templo de la Selva | arenisca teñida (`stoneWalls`) | piedra tallada en sillares con musgo en las juntas | M3 piedra |
+| beach | Las Tuberías | madera | bambú o caña atada con cuerdas | M4 bambú |
+| sunset | Zigzag, Desempate | madera (+ farolillos) | tablones desgastados con remate ámbar | A madera |
+| snow | Turbo | madera (sin `iceWalls`) | madera con escarcha en el remate | A madera |
+| glacier | El Glaciar | hielo azul + remate de nieve (`iceWalls`) | bloques de hielo translúcido con escarcha y grietas | M5 hielo |
+| canyon | Bloques, El Abismo | madera | estratos de arenisca tallados | M3 piedra |
+| autumn | ninguno | madera | empalizada de estacas con cuerdas | A madera |
+| night | El Portal, Molinos de Noche | madera (+ farolillos muchos) | madera envejecida con tira de luz al anochecer (`baseEmissive`) | A madera |
+| volcano | ninguno | madera | roca volcánica con grietas de lava | M6 volcánica |
+| caldera | Dentro del Volcán | roca (`rockFloor`) + remate gris | roca volcánica con grietas incandescentes en el remate | M6 volcánica |
+| neon | Looping Neón | cuerpo oscuro metálico + remate emisivo `neonColor(i)` | metal con paneles y tiras de neón | M7 neón |
+| neonPink | Doble Looping, Tubos Neón | igual | paneles rosas con tiras de neón | M7 neón |
+| cyber2078 | Cyberpunk2078 | igual (clon de `neon`) | paneles con líneas de datos y tiras (`cyberCity`) | M7 neón |
+| gardenNight | Molinos | madera (+ farolillos muchos y guirnalda) | celosía de madera del jardín | A madera |
+| beachNight | La Herradura | madera (+ farolillos y antorchas) | bambú con remate de antorcha | M4 bambú |
+
+`courses.js` tiene 18 hoyos (incluido «Desempate»), con 14 temas distintos. `meadow`, `autumn` y `volcano` no los usa ningún hoyo:
+se diseñan con su familia y se prueban en laboratorio, pero van al final de la cola.
+
+### Inventario de farolas y luces (fase posterior: no se toca ahora)
+Farolillos y antorchas: `makeLantern`, `makeTorch`, `festoon`, `haloSprite`, `perimeterSpots` en
+`src/game/render/environment.js` (~406-425, ~1055-1130). Salen con `theme.lanterns` (`true` o `'many'`), `theme.torches`
+y `theme.festoon`. Con luz real solo los 6 primeros (`i < 6`); el resto es halo. Parpadean con el reloj `animated`.
+
+| Elemento | Dónde | En qué temas | ¿Luz real? | Propuesta de rediseño | En la fase de luces |
+|---|---|---|---|---|---|
+| Farolillo (`makeLantern`) | environment.js ~1077 | sunset (`true`, 4), night, gardenNight, beachNight (`many`) | sí, `PointLight` 3,2 / 6,5 m, hasta 6 | forma de linterna de papel con costillas; luz real solo en el tope de F2.0 | Sí (F2.1) |
+| Antorcha (`makeTorch`) | environment.js ~1105 | beachNight (la mitad de los farolillos) | sí, 3 / 6 m, mismo tope | llama con variación de color barata; comparte el tope con el farolillo | Sí (F2.2) |
+| Guirnalda (`festoon`) | environment.js ~1130 | gardenNight | no | cable con bombillas emisivas y halo; sin `PointLight` | Sí (F2.3) |
+| Poste de esquina y bola roja de los muros | course.js ~281-325 | todos los temas con muro (bola emisiva de noche con `baseEmissive`) | no | poste con remate propio por familia (M); bola con halo barato | Sí (F2.4) |
+| Luz de volcán (`volcanoShell`, `volcanoBackdrop`) | environment.js ~1268, ~1359 | solo si hay volcán (caldera) | sí, 8 y 30 de intensidad | decorado de lava: fuera salvo que lo pidas | No, pregunta |
+| Luz de lava de pista (charcos y grietas) | course.js ~694, ~773, ~859 | caldera | sí, una por charco/grieta | pista: fuera salvo que lo pidas | No, pregunta |
+| Luces de atracciones | attractions.js ~377, ~596, ~693, ~734 | loop, molino, tubos (neón y otros) | sí, 1,5-3 / 2,5-5 m | N5 las deja fuera | No (pregunta del encargo) |
+| Pilones y cristales de neón | `assets/neonProps.js` (N3) | neon, neonPink, cyber2078 | no (emisivo y halo) | ya cubierto por N3 | Ya hecho |
+| Remate emisivo de muros de neón | course.js ~208 (`capMat`) | neon, neonPink, cyber2078 | no (emisivo) | lo cubre M7 | En M7 |
+| Topes de neón (`topMat`) | course.js ~337-339 | neón | no (emisivo) | botón de neón de los topes; se decide en F2.5 | Decide F2.5 |
+
+### Muros — muros por tipo de mapa (antes llamado «Paso M»; Sonnet salvo M5-M7, Opus). Hecho y aprobado 2026-11-30.
+Técnica igual que el resto: procedural en three.js, texturas pintadas en canvas, color de vértice y oclusión, materiales
+compartidos, `rng` con semilla (el mismo hoyo sale igual), compatible con la transparencia que deja ver la bola
+(`wallBlocksBall`, `mats`, `opacity`), `baseEmissive` para la noche, móvil primero.
+
+- **M0 — Línea base (Sonnet).** Medir los muros de hoy por hoyo en Bajo/Medio/Alto: triángulos, llamadas de dibujo,
+  texturas en memoria. Script de medición fuera de la pista (no se toca `course.js`). Hecho cuando: tabla con los 18
+  hoyos en la spec. Presupuesto: ningún hoyo sube de lo medido hoy sin visto bueno.
+- **M1 — Familia A, madera (Sonnet).** meadow, sunset, snow, autumn, night, gardenNight: tablones con clavos y junta,
+  estacas, celosía; variantes por tema con la paleta de cada uno. Remate propio por tema.
+- **M2 — Pradera de día (Sonnet).** meadowDay: mantener el brillo `glowWalls` con `theme.rim`; tablones verdes con
+  musgo en la base.
+- **M3 — Familia piedra (Sonnet).** jungle (sillares con musgo en las juntas) y canyon (estratos de arenisca).
+- **M4 — Familia bambú (Sonnet).** beach y beachNight: bambú o caña atada; remate con cuerda.
+- **M5 — Hielo (Opus).** glacier: bloques de hielo translúcido con escarcha y grietas, sin transmisión física (cara en
+  móvil); remate de nieve. Hecho cuando: en laboratorio, el hielo deja ver la luz del fondo sin `MeshPhysicalMaterial`.
+- **M6 — Roca volcánica (Opus).** caldera (y volcano si se pide): grietas incandescentes animadas con el reloj
+  compartido; sin luces nuevas.
+- **M7 — Neón metal (Opus).** neon, neonPink, cyber2078: cuerpo metálico oscuro con paneles y tiras de neón; mismo
+  remate emisivo `neonColor(i)`; `cyberCity` conserva sus líneas de datos.
+- **M8 — Cierre (Sonnet).** Tests: presupuesto por hoyo y calidad (`tests/walls-env.test.js`, modelo
+  `tests/*-env.test.js`); colisiones intactas (`WALL_H`, `WALL_HALF` y `wallSegmentsOf` iguales a los de antes);
+  `wallBlocksBall` y `baseEmissive` siguen funcionando. Laboratorio `assets-lab.html` (`src/lab/assets/examples.js`)
+  con antes/después por tema. Recaptura de previews (`pnpm previews:capture`).
+
+### Paso T — Un tema distinto por mapa (2026-11-24, sin empezar)
+- Estado medido en `courses.js`: 18 hoyos y 14 temas en uso. Repetidos: sunset (Zigzag, Desempate), canyon (Bloques,
+  El Abismo), night (El Portal, Molinos de Noche), neonPink (Doble Looping, Tubos Neón). Sin usar: meadow, autumn, volcano.
+- Hace falta: 18 temas distintos y `themes.js` tiene 17. Falta al menos un tema nuevo, o que «Desempate» comparta tema
+  con otro (decidirlo al llegar a este paso).
+- Cómo: el tema de cada hoyo se decide al rediseñar su familia (muro, lava, cielo, suelo). Cada cambio de `courses.js`
+  pasa por el laboratorio y el visto bueno del usuario.
+- Hecho cuando: 18 hoyos con tema distinto, un test que lo compruebe, y el usuario aprueba la asignación.
+
+### Fase posterior — Luces (F2), no ahora
+Aplazada por decisión del usuario (2026-11-24): las luces quedan igual hasta terminar el rediseño 1 a 1. Después se
+miran luces, shaders y optimización. Lo de abajo es el borrador para esa fase, no se ejecuta ahora.
+Subpasos: farolillo, antorcha, guirnalda, poste de esquina y la parte de neón que no cubra N3.
+Subpasos: farolillo, antorcha, guirnalda, poste de esquina y la parte de neón que no cubra N3. Máximo de `PointLight`
+reales por hoyo y por calidad; halo o emisivo barato para el resto; parpadeo con el mismo reloj; variaciones por tema.
+
+- **F2.0 — Política de luces (Opus).** Fijar el tope de `PointLight` reales por hoyo y calidad. Propuesta: 6 en Alto,
+  4 en Medio, 2 en Bajo, sumando farolillos, antorchas y volcán; el resto, halo. Hoy: 6 farolillos/antorchas + 2 de
+  volcán en Alto. Medir con M0. Aprobado por el usuario 2026-11-24 (6/4/2), se aplica en la fase de luces.
+- **F2.1 — Farolillo (Sonnet).** Forma nueva; luz real hasta el tope; halo para el resto.
+- **F2.2 — Antorcha (Sonnet).** Llama animada barata; comparte tope con el farolillo.
+- **F2.3 — Guirnalda (Sonnet).** Cable y bombillas emisivas con halo; sin luz real; parpadeo con el reloj compartido.
+- **F2.4 — Poste de esquina (Sonnet).** Remate por familia (M) y bola roja emisiva de noche con `baseEmissive`.
+- **F2.5 — Neón que sobre tras N3 (Sonnet).** Revisar topes de neón (`topMat`) y lo que quede; decidir si entra.
+- **F2.6 — Cierre (Sonnet).** Tests de tope de `PointLight` por hoyo y calidad; parpadeo; previews.
+
+Hecho cuando (F2): ningún hoyo supera el tope de luces reales; el resto del decorado se ve igual sin `PointLight`;
+tests en verde; el usuario aprueba cada tema en laboratorio.
+
+### Decisiones del usuario (2026-11-24)
+1. **Muros y postes son pista:** sí se rediseñan, solo visual. La física y los segmentos no cambian.
+2. **Luces (atracciones, lava, volcán, farolillos):** quedan igual por ahora. Se miran en la fase posterior, con shaders
+   y optimización. La lava (la forma, no la luz) sí entra en el rediseño (Paso V).
+3. **Tope de `PointLight` por hoyo** (F2.0): 6 en Alto, 4 en Medio, 2 en Bajo. Aprobado, aplicable en la fase de luces.
+4. **Temas sin hoyo** (`meadow`, `autumn`, `volcano`): sí se rediseñan. Cada mapa tendrá un tema distinto (Paso T).
 
 ## Reglas que se respetan
 - Solo la física decide el juego: el decorado nunca cambia colisiones ni la simulación.
@@ -218,61 +390,7 @@ Propuesta (2026-11-19) para rediseñar SOLO el entorno de `neon`, `neonPink` y `
 - Trabajo en la rama `la-chaqueta-bionica`; no se hace push a `main` ni a la rama del otro.
 
 ## Evidence
-(2026-11-15) **Paso L + Paso 0 entregados, pendientes del visto bueno visual del usuario.**
-- Paso L (Sonnet): `assets-lab.html`, `src/lab/` (registro, escena, antes/después, viento, contadores), `tests/assets-lab.test.js`. `pnpm build` ok y `assets-lab.html` no entra en `dist`.
-- Paso 0 (Opus): `src/game/render/assets/wind.js` (tronco/copa/hoja + ráfagas viajeras), `bakeStatic` conserva `WIND_ATTRS`, viento aplicado en `environment.js`, `flora.js`, `lushEnvironment.js`. `tests/wind.test.js` 17/17; mutación (quitar la línea de `bakeStatic`) lo pone en rojo.
-- Revisión de contexto limpio (`rsc risk`: 1 revisor): sin bloqueantes. Un should-fix (tercera ráfaga borraba la más avanzada de golpe) corregido con fundido y 2 tests que fallan con el código viejo.
-- `pnpm test`: 314 tests, 309 pasan. Los 5 fallos están en `vfx-runtime`/`vfx-packs`, trabajo VFX ajeno sin commitear. `pnpm build` ok.
-- Sin verificar: el GLSL no se ha compilado en GPU real ni se ha visto el laboratorio en pantalla (lo comprueba el usuario).
-
-(2026-11-16) **Paso 1 — árbol redondo entregado, pendiente de visto bueno visual.**
-- `src/game/render/assets/roundTree.js` (`makeRoundTree`, 4 variantes, 3 materiales compartidos, luz de borde en el Lambert, tarjetas de hojas en Alto) y `tests/round-tree.test.js` (12/12). `bakeStatic` conserva `uv` solo con `userData.keepUv`; quitar esa línea pone el test en rojo.
-- Triángulos máximos medidos (30 semillas x 4 variantes): Bajo 249, Medio 599, Alto 1199; presupuesto 250/600/1200. Bosque entero = 3 llamadas de dibujo tras `bakeStatic`.
-- Revisión de contexto limpio: sin bloqueantes. Nits anotados: el laboratorio no pasa el tema a `makeNew` (paleta fija); la luz de borde usa `directionalLights[0]` (revisar al sustituir en entornos con varias luces); halo oscuro posible en las tarjetas lejanas; el test del shader solo comprueba texto.
-- `pnpm test`: 326 tests, 321 pasan (5 VFX ajenos). `pnpm build` ok. Sin verificar: GLSL de luz de borde y textura de tarjetas en GPU real.
-- Aún NO sustituido en `environment.js` (va tras el visto bueno). Al sustituir: decidir escala (nuevo 1,9–3,3 m; viejo x0,8–1,7) y el resto del decorado cambiará por otro consumo del rng.
-
-(2026-11-16) **Paso 1: sustitución en entornos.** `makeRoundTree` sustituye al árbol redondo viejo en pradera (`lushEnv`) y rama natural normal de `environment.js`; neón y temas sin árbol redondo no cambian. `ROUND_TREE_SCALE = 0.95` (medido: viejo 2,2 m, nuevo 2,4 m sin escalar). Consume 3 tiradas fijas del rng del hoyo: el resto del decorado de esos temas cambia de sitio, sigue determinista; colisiones/`place`/`clear`/`heightAt` intactos. Sol = primera luz direccional en todos los hoyos (test). Laboratorio pasa el tema al árbol. `tests/round-tree-env.test.js` (7). Sin ver en pantalla.
-
-(2026-11-16) **Paso 2 — pino entregado en el laboratorio, pendiente de visto bueno.** `src/game/render/assets/pine.js` + `treeKit.js`, `tests/pine.test.js` (14/14, 5 mutaciones manuales detectadas). 4 variantes; triángulos máx. 218/500/998 (presupuesto 220/500/1000); 2 llamadas de dibujo por bosque; opción `snow` solo en color de vértice (pino nevado completo en Paso 9). Revisión limpia: sin bloqueantes; nit: `treeKit.js` duplica `withRim/treeLevel` de `roundTree.js` (unificar en el cierre); `pinePalette` solo oscurece verdes del tema si llegan por `theme`. `pnpm test` 342/347 (5 VFX ajenos), `pnpm build` ok. Aún NO sustituido en `environment.js`.
-
-(2026-11-18) **Pino sustituido en entornos + Paso 3 palmera en laboratorio; sin commit, pendientes de visto bueno visual.**
-- Pino: `makePine` sustituye al viejo en pradera (`lushEnv`) y rama natural normal. `PINE_SCALE = 0,76` iguala la altura media (2,37 m); queda más esbelto (ancho ~1,84 m vs 2,32 m, a juzgar a ojo). 3 tiradas fijas de rng. `opts.leaves` ahora se oscurece como el tema. `tests/pine-env.test.js` 7/7 (mutación detectada).
-- Palmera: `src/game/render/assets/palm.js`, `tests/palm.test.js` 12/12 (5 mutaciones detectadas), registrada en el laboratorio. Triángulos máx. 200/594/1044 (presupuesto 250/600/1200); 2 llamadas de dibujo por grupo. Aún NO sustituida en `environment.js`: falta decidir escala frente a la palmera vieja.
-- Revisión de contexto limpio (`refuter-correctness`): sin bloqueantes ni should-fix. Nits: ancho del pino no cubierto por test; `opts.leaves` ya no admite color literal (documentar); `palm.js` crea muchos `Vector3` al construir (medir `buildEnvironment` al conectar ~100 palmeras).
-- `pnpm test` 361/366 (5 VFX ajenos). `pnpm build` ok. Sin verificar: GLSL en GPU real, vista en pantalla, previews sin recapturar.
-
-(2026-11-18) **Palmera sustituida en entornos + Paso 4 arbustos en laboratorio; sin commit.**
-- Palmera: `makePalm` sustituye a `makeTree('palm')` en `beach`/`beachNight`. `PALM_SCALE = 0,64` (altura media 2,64 m; ancho ~2,13 vs 2,84 m, más esbelta). 3 tiradas fijas de rng. `tests/palm-env.test.js` 6/6; mutación (quitar la rama `palm` de `natureTree`) verificada en rojo por el revisor.
-- Arbustos: `src/game/render/assets/shrub.js` (3 formas, viento suave), `tests/shrub.test.js` 11/11 (5 mutaciones). Triángulos máx. 114/300/598 (presupuesto 120/300/600); 1 llamada de dibujo por grupo. Pendiente: escala frente a `makeBush`/`makeLushBush` y sustitución. Aviso: forma `mata` en Bajo con racimos de ~20 triángulos (silueta angulosa).
-- Revisión de contexto limpio: sin bloqueantes ni should-fix. Nits: `palm-env` solo exige que alguna malla use la palmera nueva; GLSL de arbustos validado por texto.
-- `pnpm test` 378/383 (5 VFX ajenos). Sin verificar: vista en pantalla, GLSL en GPU real, tiempos en móvil real.
-
-(2026-11-18) **Arbustos rediseñados (commit 76e7be6) + Paso 5 césped nuevo en laboratorio; césped sin commit.**
-- Arbustos: `shrub.js` nuevo (tronquito, ramas, tarjetas de hojas), `SHRUB_SCALE = 1` en `environment.js`; revisados por contexto limpio sin bloqueantes. Faltan ≥5 mutaciones manuales de `shrub.js` y su evidencia.
-- Césped (Opus): `grass.js` reescrito (6 especies × 3 variantes, atlas pintado en JS, ≤5 llamadas de dibujo), `grassPatch.js`, entradas `grass-<especie>`, `decisions.md` 5 bis. Medido: 13 500/36 000/68 400 triángulos por campo, atlas 1,0 MB, 12/12 mutaciones detectadas. Se añadió una aserción de mip 4 a `tests/grass.test.js`.
-- Revisión de contexto limpio: sin bloqueantes. Should-fix corregidos (Sonnet): `dispose` de `InstancedMesh` en el laboratorio y en `addGrass`, test del `.clone()` por campo. Nits abiertos: fundido por distancia y tono ocre sin test; el «antes» del laboratorio usa `preset.grass` y el «después» no.
-- `pnpm test` 404 tests, 399 pasan (5 VFX ajenos). Sin verificar: GLSL en GPU real, subida de la textura no cuadrada con mipmaps propios, vista en pantalla/móvil. Césped aún NO sustituido en `environment.js`/`flora.js`.
-
-(2026-11-18) **Césped sustituido en entornos + Paso 6 flores en laboratorio; sin commit.**
-- Césped: `addGrass` sustituye al viejo (`environment.js`, `env.lod`, `env.dispose`; una línea en `GolfGame.js#buildScene`). `makeTuft`/`makeGrassClump` siguen (lava/caldera y «Antes» del laboratorio; se borran en el Paso F). `tests/grass-env.test.js` 8/8; mutaciones detectadas. Revisión limpia: sin bloqueantes; should-fix (test de `dispose` y tinte) corregido.
-- Flores: `flower.js` (3 especies instanciadas, 3 llamadas de dibujo), `tests/flower.test.js` 16/16, 11 mutaciones detectadas. Triángulos por flor máx. 20/65/100; por campo máx. 3 764/16 040/29 358. Revisión limpia: sin bloqueantes. Should-fix abierto: el campo nuevo saca 3–4,6× más flores que el viejo (Alto 88 vs 29 en el laboratorio) → decidir densidad. Nits: `update(cam)` casi nunca oculta (esfera de todo el campo); `only` no es subconjunto exacto del campo mixto; test de viento no suma la inclinación del tallo.
-- `pnpm test` 423/428 (5 VFX ajenos). Sin verificar: GLSL en GPU real, vista en pantalla/móvil.
-
-(2026-11-19) **Flores y rocas sustituidas en entornos; sin commit, sin ver en pantalla.**
-- Flores: `addFlowers` en `environment.js` (`env.lod`/`env.dispose`), `FLOWER_GAME_DENSITY` 0,13 (ajustable): 26/42/55 flores frente a 25,6/41,8/56,4 de las viejas. `tests/flower-env.test.js` 8/8; 4 mutaciones detectadas (densidad, dispose, lod, claro de pista).
-- Rocas: `makeNatureRock` (1 tirada del hoyo por roca) sustituye a `makeRock`/`makeLushRock`/grupo de 3/río/`rockpile`; `ROCK_SCALE` canto 1,4, losa 1, grupo 0,85, montón 1,3; arenisca en cañón/playa, `bare` en nieve/ceniza, musgo solo en verdes. `tests/rock-env.test.js` 10/10; 4 mutaciones detectadas más una equivalente (quitar `sceneTheme`).
-- `pnpm test` 465/470 (5 VFX ajenos); `pnpm build` ok, `assets-lab.html` no entra en `dist`. Sin verificar: vista en pantalla/GPU, rendimiento en móvil (hasta 25 000 triángulos de roca en Alto en el cañón), revisión de contexto limpio pendiente.
-
-(2026-11-19) **Flores, rocas, agua y pez sustituidos en entornos; commit de cierre de los Pasos 6–8.**
-- Flores (`addFlowers`) y rocas (`makeNatureRock`, `pile` para `rockpile`, arenisca/sin musgo por tema) sustituyen a las viejas en `environment.js`; el montón se aleja ≥ 3,4 m de la pista (`ROCK_PILE_MIN_D`). `tests/flower-env.test.js`, `tests/rock-env.test.js`.
-- Agua nueva (`water.js`: lisa, normal-map procedural, fresnel, espuma por profundidad de vértice, oleaje 0/2/3 cm, ondas de salpicadura) y pez que salta (`fish.js`, 2–3 por hoyo) integrados en `environment.js`. Triángulos de agua máx. 1 131/2 038/3 491 (Bajo/Medio/Alto) frente a 16 200 fijos; 1 llamada de dibujo. `tests/water.test.js`, `tests/water-env.test.js`, `tests/fish.test.js`, `tests/fish-env.test.js`. `GolfGame.dispose` limpia el entorno.
-- Revisiones de contexto limpio: sin bloqueantes; should-fix corregidos. Abierto: extremo oblicuo de la cinta del río en el borde del mapa (≤1 m, a 110 m).
-- `pnpm test` 568/573 (5 VFX ajenos). `pnpm build` ok. Sin verificar: GLSL en GPU real, vista en pantalla, rendimiento en móvil (+~70 ms de `buildEnvironment` en Alto).
+Evidencias de los pasos aprobados (2026-11-30) borradas: el estado vive en la checklist y en «ESTADO ACTUAL». Pendiente de evidencia: ceniza y erupción (V1).
 
 ## Next step
-Revisión de contexto limpio de esta sustitución y visto bueno visual del usuario (flores y rocas en el juego); luego Pasos 4 (arbustos: visto bueno/sustitución), 8, 9 y F.
-
-> Nota: agua y pez sustituidos en entornos, sin ver en pantalla.
-
-> Nota (2026-11-19): paso 9 sustituido en entornos: pino nevado (x0,85), cactus (x0,97) y árbol seco (x1,115) por `natureTree`; sin ver en pantalla. Detalle en `decisions.md`.
+Ver «ESTADO ACTUAL (2026-11-30)»: visto bueno de ceniza y erupción (V1).

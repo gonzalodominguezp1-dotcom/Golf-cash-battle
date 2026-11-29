@@ -10,6 +10,7 @@ import { makePalm } from './assets/palm.js';
 import { makeShrub } from './assets/shrub.js';
 import { makeSnowPine, makeCactus, makeDeadTree } from './assets/specials.js';
 import { addGrass, grassGroundColor, grassMixOf } from './assets/grass.js';
+import { addAsh } from './assets/ash.js';
 import { addFlowers } from './assets/flower.js';
 import { makeRock as makeStoneRock } from './assets/rock.js';
 import { lavaMaterial } from './lava.js';
@@ -25,6 +26,7 @@ import { floraOf, groundDetailTexture, makeRiver, TERRAIN_FOCUS, warpCoord } fro
 import { addWater, makeLilyPad, makeReeds, waterSupported, WATER_RIPPLES, WATER_TIME_WRAP } from './assets/water.js';
 import { addFish, FISH_REACH } from './assets/fish.js';
 import { addAsciiNeon } from './assets/asciiNeon.js';
+import { makeEruption } from './assets/eruption.js';
 import { neonGlowAttribute, neonRelief, neonTerrainMaterial } from './assets/neonTerrain.js';
 import { lushMountains, makeGrassClump, makeLushCloud, makeLushTree, meadowGroundTexture } from './lushEnvironment.js';
 
@@ -402,7 +404,8 @@ export function buildEnvironment(scene, course, theme, rng) {
     if (flora.ground === 'grass') place(grounded ? 2.2 : 1.4, 14, 55, (x, y, z, d) => clear(x, z) && decor.add(makeNatureShrub(rng, x, y, z, theme, detail(d))));
     place(grounded ? 2.2 : 1.9, 10, 16, (x, y, z, d) => clear(x, z) && decor.add(makeNatureRock(rng, x, y, z, theme, detail(d), 'group')));
     // matas sueltas de hoy: solo en los temas sin césped nuevo (lava y caldera siguen como estaban)
-    if (!newGrass) place(grounded ? 1.6 : 1, 14, 90, (x, y, z) => decor.add(makeTuft(rng, x, y, z, theme)));
+    // lava y caldera: sus matas son de ceniza (addAsh, más abajo); las de hoy ya no se usan allí
+    if (!newGrass && !theme.lava && !theme.caldera) place(grounded ? 1.6 : 1, 14, 90, (x, y, z) => decor.add(makeTuft(rng, x, y, z, theme)));
     if (theme.lanterns) {
       // farolillos alrededor de la pista; solo unos pocos llevan luz real (cada luz cuesta en el móvil)
       const spots = theme.lanterns === 'many' ? perimeterSpots(course, grounded ? 1.7 : 1.3, 3.2) : [];
@@ -464,6 +467,20 @@ export function buildEnvironment(scene, course, theme, rng) {
         tint: grassTint,
         // fuera del agua y del cauce, y sin tapar el tee (la cámara está ahí detrás)
         ok: (x, z, y) => y > waterY + 0.18 && (!river || river.dist(x, z) > river.w + 0.3) && Math.hypot(x - tx0, z - tz0) > 1.2,
+      })
+    : null;
+
+  // --- ceniza (lava y caldera, assets/ash.js): matas grises sobre el suelo de ceniza; sustituye a makeTuft ---
+  const ashField = theme.lava || theme.caldera
+    ? addAsh(scene, {
+        bounds,
+        heightAt,
+        rng,
+        level: q.lod,
+        theme,
+        reach: 8,
+        // fuera del cráter (el lago de lava del volcán) y sin tapar el tee
+        ok: (x, z, y) => (volcano ? volcano.q(x, z) >= 2.9 : y > waterY + 0.18) && Math.hypot(x - tx0, z - tz0) > 1.2,
       })
     : null;
 
@@ -579,6 +596,16 @@ export function buildEnvironment(scene, course, theme, rng) {
     });
   }
 
+  // erupción (assets/eruption.js): columna de ceniza y brasas sobre el cráter; solo volcán y caldera.
+  // Va al final: su única tirada del rng no mueve el decorado de antes. Sin luces ni física.
+  let eruption = null;
+  if (theme.eruption) {
+    const at = volcano ? [volcano.cx, volcano.cz] : [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2];
+    eruption = makeEruption({ rng, center: at, radius: volcano ? 9 : 14, base: volcano ? RIM : 2, level: q.lod, wind: [1, 0.3] });
+    scene.add(eruption.group);
+    animated.push((t) => eruption.update(t));
+  }
+
   bakeStatic(decor, scene, { center: new THREE.Vector3((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2) });
   return {
     sun,
@@ -591,6 +618,7 @@ export function buildEnvironment(scene, course, theme, rng) {
     // trozos de hierba y de flores lejanos: fuera
     lod: (cam) => {
       grassField?.update(cam);
+      ashField?.update(cam);
       flowerField?.update(cam);
       if (fish) {
         // oculta el pez a > FISH_FAR y, con la cámara, el gancho automático la reutiliza
@@ -617,7 +645,13 @@ export function buildEnvironment(scene, course, theme, rng) {
         terrain = null;
       }
       grassField?.dispose();
+      ashField?.dispose();
       flowerField?.dispose();
+      if (eruption) {
+        eruption.group.parent?.remove(eruption.group);
+        eruption.dispose();
+        eruption = null;
+      }
     },
   };
 }
@@ -992,44 +1026,6 @@ export function makeTree(kind, rng, x, y, z, leaves = leafMats) {
   g.scale.setScalar(s);
   g.rotation.y = rng() * Math.PI * 2;
   return shadowAll(g);
-}
-
-const rockMat = new THREE.MeshLambertMaterial({ color: 0x9aa3a0, flatShading: true });
-export function makeRock(rng, x, y, z, size = 1) {
-  const m = new THREE.Mesh(lumpy(new THREE.IcosahedronGeometry((0.3 + rng() * 0.6) * size, 1), rng, 0.22), rockMat);
-  m.position.set(x, y + 0.1, z);
-  m.scale.set(1, 0.6 + rng() * 0.4, 1 + rng() * 0.4);
-  m.rotation.set(rng(), rng() * 3, rng());
-  m.castShadow = m.receiveShadow = true;
-  return m;
-}
-
-// la flor entera (tallo, pétalos y botón) se mece junta: capa 'flower'
-const petalMats = [0xff5e7e, 0xffd23f, 0xffffff, 0xb27cff, 0xff8a3d].map((color) => applyWind(new THREE.MeshLambertMaterial({ color, flatShading: true }), { layer: 'flower' }));
-const stemMat = applyWind(new THREE.MeshLambertMaterial({ color: 0x2f8f3a }), { layer: 'flower' });
-const heartMat = applyWind(new THREE.MeshLambertMaterial({ color: 0xffc93d }), { layer: 'flower' });
-export function makeFlower(rng, x, y, z) {
-  const g = new THREE.Group();
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.3, 4), stemMat);
-  stem.position.y = 0.15;
-  g.add(stem);
-  // cinco pétalos alrededor de un botón
-  const petal = petalMats[Math.floor(rng() * petalMats.length)];
-  for (let k = 0; k < 5; k++) {
-    const p = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), petal);
-    const a = (k / 5) * Math.PI * 2;
-    p.position.set(Math.cos(a) * 0.055, 0.31, Math.sin(a) * 0.055);
-    p.scale.set(1, 0.35, 0.7);
-    p.rotation.y = -a;
-    g.add(p);
-  }
-  const heart = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), heartMat);
-  heart.position.y = 0.32;
-  g.add(heart);
-  g.position.set(x, y, z);
-  g.rotation.y = rng() * 6;
-  g.userData.swayRoot = true;
-  return g;
 }
 
 // Matas de hierba alta alrededor de la pista: varias hojas finas
