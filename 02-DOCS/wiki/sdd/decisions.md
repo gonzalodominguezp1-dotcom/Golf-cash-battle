@@ -414,3 +414,17 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 ## 2026-11-28 · cyber2078 con un solo color (azul)
 - **Qué:** `neonWalls.js` (`FIXED_NEON_THEMES`) suma `cyber2078`: caracteres, glitch, tira, remate del muro y esquina en su `neon[0]` (#00f0ff). Antes repartía el neón por segmento. Las nubes y pilares del cielo no cambian.
 - **Pruebas:** `neon-walls`, `walls-course`, `wall-corners`, `templo-vallas`, `neon-city`, `neon-pylons`: 60/60; `pnpm build` ok.
+
+## 2026-11-30 · Cierre de estado: arbustos, agua, muros y Templo (feature: assets-entorno-1a1)
+- **Qué pidió el usuario:** dar por hechos arbustos (Paso 4) y agua (Paso 8); visto bueno a los muros; el Templo de la Selva mantiene `wallTheme: 'beach'`; borrar registros que confundan.
+- **Cerrado:** Paso 4 (arbustos, `makeShrub` en `environment.js`) y Paso 8 (agua, `addWater` en `environment.js`) hechos. Muros aprobados e integrados en `course.js`. Los «Abierto» de las entradas de muros de 2026-11-25 y 2026-11-28 quedan cerrados por esta entrada.
+- **No cerrado:** ceniza y erupción (V1) están en código sin commit y el usuario aún no los ha visto. V2, V3 y V4 sin empezar. Paso 9 (especiales) aprobado en la entrada siguiente del mismo día.
+- **Nombres:** «Paso M» pasa a llamarse «Muros» en el FTD.
+- **Pruebas:** se quita del FTD la cifra antigua de `pnpm test`; no hay ejecución completa registrada hoy.
+
+## 2026-11-30 · Visto bueno de especiales y neón; profundidad 3D de los ASCII (feature: assets-entorno-1a1)
+- **Qué pidió el usuario:** visto bueno de Paso 9 (especiales) y del neón (N2 ciudad, N3 pilones y cristales, N4 suelo y montañas, N6 agua). Los elementos con apariencia ASCII del cielo neón (nubes, pilares y naves) deben verse con efecto 3D y profundidad.
+- **Cerrado:** Paso 9 y N2, N3, N4, N6 aprobados. Borradas del FTD las evidencias de los pasos aprobados, el estado de laboratorio de 2026-11-25 y el «Next step» antiguo.
+- **Decisión (profundidad ASCII):** `ASCII_DEPTH` en `assets/asciiNeon.js`. Detrás de cada texto van 1, 2 o 3 copias (Bajo, Medio, Alto) desplazadas abajo a la derecha, más tenues cuanto más atrás y en un tono más oscuro del neón. La mezcla es aditiva y no puede oscurecer: el relieve sale del halo lateral. Sin triángulos ni llamadas extra.
+- **Pruebas:** `tests/ascii-neon.test.js` 9/9 (incluye el test de profundidad). `neon-city`, `neon-pylons` y `neon-walls` pasan. `pnpm build` ok. `tests/determinism.test.js` fallaba: `scripts/sync-functions.mjs` no había copiado `courses.js` (Templo con muros de playa) a `supabase/functions/submit-hole`; se ha copiado y el test pasa. La suite completa antes de esa copia tenía 7 fallos: 6 VFX ajenos y el de determinism. No se ha vuelto a correr la suite completa.
+- **Pendiente:** ver en pantalla la profundidad de N7 y la ceniza y erupción (V1). Decidir si las nubes y naves van en un solo color. Desplegar `submit-hole` en Supabase para que el servidor use la copia nueva: no está hecho, y no se despliega sin tu permiso.
