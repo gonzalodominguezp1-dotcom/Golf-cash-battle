@@ -29,6 +29,7 @@ import { introSkipAction } from './introSkip.js';
 import { t } from '../screens/texts/index.js';
 import '../screens/texts/common.js';
 import { beginTouch, blockPageGestures, hasFinePointer, pinchMove, releaseTouches, resetInput, shouldRequestPointerLock, touchGone, touchUp } from './pointerRules.js';
+import { createHoleTimer } from './holeTimer.js';
 import { aimPower, approachZoom, clampZoom, dragPower, touchAimPhase, touchReleaseShoots, wheelZoom } from './gestureRules.js';
 import { chunk, collectTextures, keyOf, runSteps, withCap, yieldToMain } from './warmupRules.js';
 import { collectSceneResources, disposeSceneResources } from './render/sceneDisposal.js';
@@ -107,6 +108,8 @@ export class GolfGame {
   #cupV = new THREE.Vector3();
 
   #inputBound = false;
+  /** Final del hoyo, un rato después de embocar. Lo cancelan load(), restart() y dispose(). */
+  #sunkTimer = createHoleTimer();
   /** F3: escena del hoyo siguiente preparada con prepareNext() ({ scene, env, courseView, cyberFx, course, theme, bounds, statics, key, ... }). */
   #next = null;
   /** Hijos de la escena activa que son del hoyo (entorno y pista); el resto (bola y efectos) pasa a la escena siguiente. */
@@ -199,6 +202,7 @@ export class GolfGame {
    */
   load(course, { bots = [], skin = SKINS[0], instance = null, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, live = false } = {}) {
     if (PERF) { perf.mark('load:start'); this.perfFirst = true; this.perfPlayable = true; }
+    this.#sunkTimer.cancel(); // el final del hoyo anterior no acaba este
     // renderer reutilizado (F3): el sonido del hoyo anterior se corta como al liberar el juego
     if (this.#played) {
       setCharge(0);
@@ -909,6 +913,7 @@ export class GolfGame {
   /** Reinicia el hoyo actual devolviendo la bola al tee con marcador a cero. */
   restart() {
     if (!this.course) return;
+    this.#sunkTimer.cancel();
     this.ball = { x: this.course.tee[0], z: this.course.tee[1], vx: 0, vz: 0 };
     this.strokes = 0;
     this.sunk = false;
@@ -1051,6 +1056,7 @@ export class GolfGame {
   dispose() {
     if (this.disposed) return; // idempotente: pausa→salir llama dos veces (game.dispose y goHome→releasePlay)
     this.disposed = true;
+    this.#sunkTimer.cancel();
     // hoyo siguiente en preparación: se corta (su GPU se va con el contexto, abajo)
     if (this.#next) this.#next.sig.cancelled = true;
     this.#next = null;
@@ -2191,7 +2197,7 @@ export class GolfGame {
         this.waves.emit(this.course.cup[0], this.course.cup[1], 0xffffff, 1.4, 2);
         this.#addShake(0.3);
         this.#vibrate([30, 40, 60]);
-        setTimeout(() => this.onSunk?.(this.strokes), 2200);
+        this.#sunkTimer.start(() => this.onSunk?.(this.strokes), 2200);
       } else if (wasMoving && !isMoving(this.ball)) this.onRest?.(this.strokes);
     }
 

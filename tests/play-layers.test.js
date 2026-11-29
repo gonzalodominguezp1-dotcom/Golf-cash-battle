@@ -240,7 +240,7 @@ test('sin juego detrás: se pinta el anfitrión una vez y el fondo de la mesa se
 
 test('el hoyo acaba una sola vez y cierra la pausa sin reanudar ni capturar el puntero', () => scene(async (x) => {
   const done = [];
-  const finish = createHoleEnd({ layers: x.layers, getGame: () => x.s.game, onDone: (g, strokes) => done.push([g, strokes]) });
+  const finish = createHoleEnd({ layers: x.layers, getGame: () => x.s.game, isCurrent: () => true, onDone: (g, strokes) => done.push([g, strokes]) });
   x.openPause();
   x.s.game.setPaused(true);
   x.log.length = 0;
@@ -251,4 +251,72 @@ test('el hoyo acaba una sola vez y cierra la pausa sin reanudar ni capturar el p
   assert.equal(x.s.game.locked, true);
   assert.deepEqual(done, [[x.s.game, 4]]);
   assert.deepEqual(x.log, ['exitLock']);
+}));
+
+/** Pantallas de hoyo como las de main.js: cada una con su juego y su `finish`; `s.game` y `stage` son los de ahora. */
+function holeScreens(x) {
+  const done = [];
+  let stage = null;
+  return {
+    done,
+    open(name, game) {
+      const mine = {};
+      stage = mine;
+      x.s.game = game;
+      return createHoleEnd({
+        layers: x.layers,
+        getGame: () => game,
+        isCurrent: (g) => stage === mine && x.s.game === g,
+        onDone: (g, strokes) => done.push([name, g, strokes]),
+      });
+    },
+  };
+}
+
+test('el final tardío de un hoyo no toca el siguiente: ni con otro juego ni con el mismo objeto reutilizado (F3)', () => scene(async (x) => {
+  const first = x.s.game;
+  const other = { ...first };
+  for (const next of [other, first]) {
+    const screens = holeScreens(x);
+    const oldEnd = screens.open('viejo', first);
+    const newEnd = screens.open('nuevo', next);
+    next.locked = false;
+    x.openPause();
+    oldEnd(3);
+    assert.equal(next.locked, false, 'el hoyo nuevo sigue jugable');
+    assert.equal(x.layers.pauseOpen, true, 'y su pausa, abierta');
+    assert.deepEqual(screens.done, []);
+    newEnd(5);
+    assert.equal(screens.done.length, 1);
+    assert.deepEqual([screens.done[0][0], screens.done[0][1] === next, screens.done[0][2]], ['nuevo', true, 5]);
+    assert.equal(next.locked, true);
+  }
+}));
+
+test('un final que llega tarde no gasta el del hoyo, y un juego liberado o sin crear no acaba nada', () => scene(async (x) => {
+  const done = [];
+  let game = null;
+  let here = true;
+  const finish = createHoleEnd({ layers: x.layers, getGame: () => game, isCurrent: () => here, onDone: (g, n) => done.push(n) });
+  finish(1);
+  game = { ...x.s.game, disposed: true };
+  finish(2);
+  game.disposed = false;
+  here = false;
+  finish(3);
+  assert.deepEqual(done, []);
+  here = true;
+  finish(4);
+  assert.deepEqual(done, [4]);
+}));
+
+test('en vivo, el hoyo terminado se envía aunque haya una pausa o una pregunta de salida a la vista', () => scene(async (x) => {
+  for (const open of [x.openPause, x.ask]) {
+    const screens = holeScreens(x);
+    const end = screens.open('vivo', x.s.game);
+    open();
+    end(4);
+    assert.equal(screens.done.length, 1);
+    x.layers.closeAll();
+  }
 }));

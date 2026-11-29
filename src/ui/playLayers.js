@@ -114,14 +114,18 @@ export function createPlayLayers({ root, getGame, paintHost }) {
   };
 }
 
-/** Fin de un hoyo: una sola vez, cierra la pausa (en vivo el reloj sigue con ella abierta) y bloquea el juego. */
-export function createHoleEnd({ layers, getGame, onEnd = () => {}, onDone }) {
+/**
+ * Fin de un hoyo: una sola vez, cierra la pausa (en vivo el reloj sigue con ella abierta) y bloquea el juego.
+ * Es de un hoyo concreto: `getGame` da el juego de ese hoyo, no el de ahora, e `isCurrent(game)` dice si su pantalla
+ * sigue a la vista con él. Con F3 el objeto del juego se repite entre hoyos; la pantalla, nunca.
+ */
+export function createHoleEnd({ layers, getGame, isCurrent, onEnd = () => {}, onDone }) {
   let ended = false;
   return (strokes) => {
-    if (ended) return;
+    const game = getGame();
+    if (ended || !game || game.disposed || !isCurrent(game)) return;
     ended = true;
     layers.closePause();
-    const game = getGame();
     game.locked = true;
     game.exitPointerLock?.();
     onEnd(game);

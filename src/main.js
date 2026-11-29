@@ -600,9 +600,11 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
       cupBanner.textContent = text;
       cupBanner.classList.add('show');
     };
+    let holeGame = null; // el juego de este hoyo: `game` puede ser ya el de otra pantalla
     const finish = createHoleEnd({
       layers,
-      getGame: () => game,
+      getGame: () => holeGame,
+      isCurrent: (g) => here() && game === g,
       onEnd: (g) => {
         perf.stopFrames(`hole${perf.hole()}`);
         perf.mark('hole:done', { gl: perf.gl(g.renderer, 'hole:done') });
@@ -745,7 +747,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
     // hoyo preparado en la sala: se le dan los avisos y su canvas pasa a la pantalla (load toma el camino rápido).
     // F3: con el juego de la partida en curso, igual: sus avisos y su canvas a esta pantalla; load intercambia la escena
     const kept = keep && game && !game.disposed ? game : null;
-    game = prepared ?? kept ?? new GolfGame(stageEl, handlers);
+    holeGame = game = prepared ?? kept ?? new GolfGame(stageEl, handlers);
     if (prepared || kept) {
       game.setHandlers(handlers);
       game.attach(stageEl);
