@@ -1,7 +1,7 @@
 ---
 author: claude
 branch: la-chaqueta-bionica-tarea-09-pantallas
-status: design
+status: in-progress
 date: 2026-11-28
 ---
 
@@ -832,14 +832,45 @@ Cierre: `pnpm test` (línea base 1453) y `pnpm run build`, con el número real p
 
 ## 13. Checklist
 
-- [ ] Diseño aprobado por el dueño (§7.1 del prompt: enseñar resumen y esperar OK).
-- [ ] P1 `resultRules` + textos + tests verdes.
-- [ ] P2 `pauseRules` + textos + tests verdes.
-- [ ] P5 `GolfGame.setIdle` + test.
-- [ ] P3 `pauseMenu` + CSS + test.
-- [ ] P4 `resultScreen` + CSS + test.
-- [ ] P6 pausa enchufada; `confirm()` fuera (2 sitios).
-- [ ] P6 G → A → D práctica → vivo (E, F, D) → B enchufados.
-- [ ] P6 funciones y CSS de §7 borrados; grep repetido y pegado.
-- [ ] `pnpm test` verde con número real; `pnpm run build` ok.
+- [x] Diseño aprobado por el dueño (la FTD de diseño llegó ya aprobada).
+- [x] P1 `resultRules` + textos + tests verdes.
+- [x] P2 `pauseRules` + textos + tests verdes.
+- [x] P5 `GolfGame.setIdle` + test.
+- [x] P3 `pauseMenu` + CSS + test.
+- [x] P4 `resultScreen` + CSS + test.
+- [x] P6 pausa enchufada; `confirm()` fuera (2 sitios).
+- [x] P6 G → A → D práctica → vivo (E, F, D) → B enchufados.
+- [x] P6 funciones y CSS de §7 borrados; grep repetido y pegado.
+- [x] `pnpm test` verde con número real; `pnpm run build` ok.
 - [ ] Lista de comprobaciones del §9 del prompt entregada al dueño (no se abre navegador).
+
+## 14. Evidence (2026-11-29, rama `la-chaqueta-bionica-tarea-09-pantallas`)
+
+Commits: dbb6f56 (reglas de resultado), a95af09 (reglas de pausa), 4723d86 (setIdle), 24fc607 (menú de pausa), 62732fb (pausa enchufada, sin confirm()), 08335f8 (ResultScreen), 073a209 (Modo Libre), 7d10e0f (práctica y empate), 72873bc (en vivo), c0b5065 (CSS muerto y test de fuente).
+
+- `pnpm test` (primer plano, tras el borrado de CSS): **tests 1599 · pass 1599 · fail 0** (base 1453). Duración 143 s.
+- `pnpm run build`: `built in 5.89s` (solo el aviso habitual de chunks de más de 500 kB).
+- Tests nuevos: `result-rules` (22), `pause-rules` (7), `pause-menu` (13), `result-screen` (20), `play-screens-source` (7), caso de `setIdle` en `hole-window-rules`, `live-results-overlay` reescrito (4). Los componentes se prueban con un DOM mínimo propio (`tests/helpers/miniDom.js`): no hay jsdom y no se abrió navegador.
+- Grep del §7 repetido con un script de Node sobre `src/` y `tests/`: 0 apariciones de showEndOverlay, showTiebreakResult, showRoundWait, holeHeader, statsGrid, standingsTable, prestigeNote, showHoleResult, showFreePlayHoleResult, paintLive, leaveToLobby, "screen results", "in-game-settings", lobbyButton en main.js, y de los selectores .end-card, .tiebreak-card, .freeplay-*, .stats-grid, .xp-card, .reward-note, .prestige-note, .settings-modal-*, .standings, .results, .trophy, .rays. `confirm(` solo queda en `src/admin/admin.js` (fuera de alcance). Se conservan `.sr-rays`, `.bar`, `.settings-btn-hud`, `@keyframes pulse-dot` (:348), `.overlay`, `.live-wait`, `.legal`.
+- `style.css`: 3116 a 2814 líneas. `main.js`: 2068 a 1950.
+
+### Decisiones donde el diseño dejaba margen
+- Moneda en los textos planos de salida: «{fee} monedas» (no hay «€» en la app).
+- `prestigeUnlocked` devuelve `{ name, frame }`; `main.js` añade el `style` con `frameStyle`.
+- Posición provisional en espera: solo entre quienes ya cerraron su ronda y solo si son 2 o más (los demás tienen el total a medias); si no, no se muestra.
+- El aviso de desempate usa una barra que se vacía (`scaleX`) en vez de un anillo: el anillo SVG animaría `stroke-dashoffset`.
+- `onClaim` devuelve las recompensas que quedan y el componente repinta el bloque.
+- Sonidos por `model.hooks` (`enter`, `medal`, `coins`): el componente no importa audio.
+- «Otra mesa» y «Mapa» no cierran el resultado: lo cierra `leavePlay` al entrar la pantalla destino (evita ver el juego un instante). «Revancha» sí lo cierra antes.
+- `playScreen` recibe un parámetro opcional nuevo `courseNumber` (título de la pausa en Modo Libre).
+- El test de CSS admite `backdrop-filter: none` (solo anula el desenfoque del `.overlay` en `.rs-tie`).
+
+### Sin verificar
+Nada se ha visto en navegador (regla del dueño). Todo lo visual y de temporización está sin comprobar a ojo.
+
+### Checklist manual (§9 del prompt)
+Escritorio 1280x720 y 1920x1080, vertical 390x844 y 360x740, horizontal 844x390:
+- [ ] Pausa: abrir con Esc y con el botón de Ajustes; reanudar con Enter, Esc, X y clic en el velo; pantalla completa refleja el estado real; sonido on/off cambia icono y texto; «Ver el campo» cierra y activa la vista; en vivo (y en práctica con límite) el aviso del reloj cuenta; Salir pide confirmación con el texto de cada modo (Libre, práctica, vivo con hoyos, vivo en desempate); Esc cancela la confirmación sin cerrar; la pantalla de Ajustes del menú sigue igual; «atrás» del navegador en vivo abre la tarjeta de salida.
+- [ ] Resultado: Modo Libre (embocar, repetir, siguiente, mapa, lobby; desempate libre «A N m de la diana») · práctica (entre hoyos, último hoyo directo al final con franja, empate + desempate con distancias dentro del final) · en vivo (esperando con quién falta y reloj, transición en el sitio a final; ganar con count-up y monedas; perder con «a N golpes»; solo bots con entrada devuelta; recargar con la partida acabada: misma pantalla, sin XP duplicada) · recompensas: botón Abrir y salir sin abrir · revancha con y sin saldo · movimiento reducido activado.
+- [ ] Los botones no responden en los primeros 900 ms; Esc y Espacio no abren pausa ni mapa por debajo.
+- [ ] En ningún tamaño hace falta scroll para ver Revancha ni Seguir jugando.
