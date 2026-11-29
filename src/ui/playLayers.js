@@ -64,6 +64,8 @@ export function createPlayLayers({ root, getGame, paintHost }) {
     get resultOpen() { return !!result?.isOpen; },
     get resultEl() { return result?.el ?? null; },
     closePause,
+    /** Cierra la pausa como «Seguir jugando». */
+    resumePause: () => pause?.close(),
     closeResult,
     askQuit,
 

@@ -26,7 +26,8 @@ test('main.js ya no tiene las pantallas de resultado antiguas ni el confirm() na
 
 test('hay un único punto que pinta el resultado y lo usan práctica, en vivo y Modo Libre', () => {
   assert.equal(main.split('function showResultScreen(').length - 1, 1);
-  assert.equal(main.split('mountResultScreen(').length - 1, 1, 'solo showResultScreen monta la pantalla');
+  assert.equal(main.split('layers.showResult(').length - 1, 1, 'solo showResultScreen pinta');
+  for (const gone of ['mountResultScreen', 'openPauseMenu', 'openQuitConfirm']) assert.ok(!main.includes(gone), `${gone} solo se usa en playLayers.js`);
   for (const fn of ['showResults', 'showLiveResults', 'playHole', 'freePlayResult', 'showWaiting']) {
     assert.ok(body(fn).includes('showResultScreen('), `${fn} debe pintar con showResultScreen`);
   }
@@ -38,21 +39,64 @@ test('hay un único punto que pinta el resultado y lo usan práctica, en vivo y 
 });
 
 test('el último hoyo va directo al final (sin «Ver resultado») y el desempate llega al final con distancias', () => {
-  assert.match(body('playHole'), /last \? afterLastHole\(match\)/);
+  assert.match(body('playHole'), /onLast: \(\) => afterLastHole\(match\)/);
   assert.ok(!main.includes('Ver resultado'));
   assert.match(body('playTiebreak'), /showResults\(match, distances\)/);
   assert.match(body('simulateTiebreak'), /showResults\(match, distances\)/);
 });
 
 test('la pausa y el resultado se sueltan con el juego: releasePlay y keepPlay cierran el resultado', () => {
-  assert.match(body('releasePlay'), /closeResultScreen\(\)/);
-  assert.match(body('keepPlay'), /closeResultScreen\(\)/);
+  assert.match(body('releasePlay'), /layers\.closeAll\(\)/);
+  assert.match(body('keepPlay'), /layers\.closeAll\(\)/);
+});
+
+test('dinero y XP pasan por los cierres de una sola vez (matchClose.js)', () => {
+  assert.doesNotMatch(main, /\.service\.finish\(/, 'solo settleOnce cierra y paga');
+  assert.equal(main.split('progress.recordMatch(').length - 1, 2, 'una vez en local y otra en vivo, como función de registro');
+  assert.match(body('showResults'), /finishLocalMatch\(\{[\s\S]*isCurrent: stillHere\(\)[\s\S]*record: \(summary\) => progress\.recordMatch\(summary\)/);
+  assert.match(body('showLiveResults'), /recordOnce\(\{[\s\S]*record: \(summary\) => progress\.recordMatch\(summary\)/);
+  assert.match(body('playHole'), /recordLocalHole\(\{[\s\S]*isCurrent: stillHere\(\)/);
+});
+
+test('salir cancela lo pendiente: el final del desempate y los cierres de hoyo cuelgan de la pantalla', () => {
+  const tie = body('playTiebreak');
+  assert.ok(tie.indexOf('settleOnce(match, distances)') >= 0 && tie.indexOf('settleOnce(') < tie.indexOf('playScope.timeout('), 'se paga antes de la espera de 1400 ms');
+  assert.doesNotMatch(tie, /setTimeout\(/);
+  assert.doesNotMatch(body('playScreen'), /setTimeout\(\(\) => finish/);
+  // en vivo, un final tardío ni pinta ni saca al jugador de la pantalla en la que esté
+  assert.match(body('showLiveResults'), /^[^\n]*\n\s*if \(!live \|\| live\.stopped\) return;/);
+});
+
+test('la navegación pasa por la guarda de la partida, también al repintar la misma pantalla', () => {
+  const routing = body('startRouting');
+  assert.match(routing, /guardPlayNavigation\(\{[\s\S]*roundOpen: liveRoundOpen[\s\S]*ask: askLiveQuit[\s\S]*leave: leavePlay/);
+  assert.match(routing, /refresh: \(\) => playNav\.refresh\(\(\) => screenHost\.refresh\(\)\)/);
+});
+
+test('la pausa, «atrás» y la espera en vivo salen de los mismos datos', () => {
+  assert.equal(main.split('place: () => livePlace(live)').length - 1, 2, 'hoyo y desempate en vivo');
+  assert.match(body('playHole'), /place: \(\) => holePlace\(\{ index, holes: match\.holes, sent: !!match\.myHoles\[index\] \}\)/);
+  assert.match(main, /const liveQuitText = [^\n]*livePlace\(/);
+  assert.match(body('waitingModel'), /exitWarning: round === 'open' \? liveQuitText\(live\) : null/);
+  assert.match(body('practiceHoleModel'), /exitWarning: quitWarning\(/);
+  assert.doesNotMatch(body('freePlayResult'), /exitWarning/);
+});
+
+test('la revancha no cierra el resultado antes de empezar: si falla, los botones siguen ahí', () => {
+  assert.match(body('localFinalModel'), /onAgain: \(\) => startMatch\(match\.tier\)/);
+  assert.match(body('liveFinalModel'), /onAgain: \(\) => startMatch\(tier, match\.id\)/);
+});
+
+test('«Ver desempate» quita el aviso antes de enseñar el final (si no, lo taparía)', () => {
+  const after = body('afterLastHole');
+  assert.ok(after.indexOf('overlay.remove()') >= 0 && after.indexOf('overlay.remove()') < after.indexOf('simulateTiebreak('));
 });
 
 test('«atrás» con un resultado abierto es su salida; en vivo pregunta con la tarjeta de pausa, no con confirm()', () => {
   const back = body('backGuard');
-  assert.ok(back.indexOf('resultView?.isOpen') < back.indexOf('gameGuard'));
-  assert.match(back, /openQuitConfirm\(/);
+  assert.ok(back.indexOf('layers.confirmOpen') < back.indexOf('layers.resultOpen'));
+  assert.ok(back.indexOf('layers.resultOpen') < back.indexOf('gameGuard'));
+  assert.match(back, /askLiveQuit\(/);
 });
 
 test('invariantes de la tarea 2 y de F3 siguen en main.js', () => {

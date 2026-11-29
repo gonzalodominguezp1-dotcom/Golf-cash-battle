@@ -31,7 +31,8 @@ import { installThumbObserver, thumbCached, upgradeImg, warmThumbs } from './ui/
 import { mountAuth } from './ui/authScreen.js';
 import { LiveRoom } from './match/LiveRoom.js';
 import { seatLook } from './match/playerRules.js';
-import { botSkinsOf, buildRoster, humanLeaders, liveStandings, roundComplete, roundReady, seededRng, withBotSkins } from './match/liveRules.js';
+import { finishLocalMatch, recordLocalHole, recordOnce, settleOnce } from './match/matchClose.js';
+import { botSkinsOf, buildRoster, humanLeaders, liveStandings, roundComplete, roundReady, roundState, seededRng, withBotSkins } from './match/liveRules.js';
 import { notify } from './ui/notifyPopup.js';
 import { createNotifier } from './ui/notifier.js';
 import { createPartyWatch } from './match/partyWatch.js';
@@ -51,7 +52,7 @@ import './screens/texts/matchmaking.js';
 import { createHost } from './screens/host.js';
 import { createContext } from './screens/context.js';
 import { createNavigator } from './screens/navigate.js';
-import { createGoHome } from './screens/playLifecycle.js';
+import { createGoHome, guardPlayNavigation } from './screens/playLifecycle.js';
 import { createThumbs } from './screens/skinThumbsHook.js';
 import { getQuality } from './game/render/quality.js';
 import { PERF, fitCourses, forcedCourses, perf } from './game/perfProbe.js';
@@ -66,10 +67,10 @@ import { NEXT_WAIT_MS, canReuseGame, nextToPrepare } from './game/holeWindowRule
 import { mountNetStats } from './ui/netStats.js';
 import { startVersionCheck } from './ui/versionCheck.js';
 import './screens/texts/pause.js';
-import { openPauseMenu, openQuitConfirm } from './ui/pauseMenu.js';
-import { quitWarning } from './ui/pauseRules.js';
+import { holePlace, livePlace, quitWarning } from './ui/pauseRules.js';
+import { createHoleEnd, createPlayLayers } from './ui/playLayers.js';
 import './screens/texts/results.js';
-import { mountResultScreen, tiebreakNotice } from './ui/resultScreen.js';
+import { tiebreakNotice } from './ui/resultScreen.js';
 import { nextGoal, prestigeUnlocked, scoreLabel } from './ui/resultRules.js';
 import { SKINS } from './progress/skins.js';
 import { peekJustVerified, takeJustVerified } from './account/verifiedChannel.js';
@@ -175,40 +176,56 @@ let testHole = null; // #hoyoN / #hoyoN-empate capturado al arrancar (el router 
 
 // guarda de «atrás»: en partida abre la pausa; en una mesa en vivo pide confirmación (T011)
 let gameGuard = null;
-let quitConfirm = null; // confirmación de «atrás» en vivo (sin diálogo nativo)
-let resultView = null; // controlador de la ResultScreen abierta (src/ui/resultScreen.js)
-let resultBack = null; // qué hace «atrás» sobre ese resultado
+let playStage = null; // pantalla de partida a la vista (objeto nuevo en cada paintApp; null al liberarla)
 let playScope = null; // listeners y timers de la partida en curso; se libera al salir o cambiar de hoyo
 let notifier = null;
 let partyWatch = null;
 
-function backGuard() {
-  if (resultView?.isOpen) { resultBack?.(); return true; } // «atrás» sobre un resultado = su salida
-  if (gameGuard) return gameGuard();
-  // en la sala de espera «atrás» es como «Volver al lobby»: la búsqueda sigue (aviso flotante)
-  if (currentLive && !currentLive.finished && !currentLive.searching) {
-    if (quitConfirm?.el.isConnected) return true; // ya está preguntando
-    const { match } = currentLive;
-    // cancelar conserva la pila; aceptar = lo mismo que el botón de salir: abandona (stopLive -> leave) y vuelve a la raíz
-    quitConfirm = openQuitConfirm(app, {
-      text: quitWarning({ mode: 'live', entryFee: match.tier.entryFee, holesLeft: match.holes - (match.me.holesPlayed ?? 0), tiebreak: currentLive.hole >= match.holes }),
-      tier: match.tier,
-      onQuit: () => {
-        stopLive();
-        releasePlay();
-        router.reset(ROOT_SCREEN);
-      },
-    });
-    return true;
-  }
-  return false;
+let game = null;
+
+// pausa, confirmación de salida y resultado: una sola capa a la vez (src/ui/playLayers.js)
+const layers = createPlayLayers({
+  root: app,
+  getGame: () => game,
+  paintHost: () => paintApp(h('<main class="rs-host"></main>')),
+});
+
+/** Devuelve una función que dice si la pantalla de partida de ahora sigue a la vista: sin ella, nada tardío se pinta. */
+function stillHere() {
+  const stage = playStage;
+  return () => stage !== null && playStage === stage;
 }
 
-let game = null;
+/** La ronda en vivo sigue abierta para ti: salir tiene coste (en la sala de espera, no). */
+const liveRoundOpen = () => !!currentLive && !currentLive.searching && roundState(currentLive.match, { closing: currentLive.finished }) === 'open';
+const liveQuitText = ({ match, hole, tying }) => quitWarning({ mode: 'live', entryFee: match.tier.entryFee, ...livePlace({ match, hole, tying }) });
+const askLiveQuit = (onQuit) => layers.askQuit({ text: liveQuitText(currentLive), tier: currentLive.match.tier, onQuit });
+
+/** Cierra todo lo de la partida: música del final, sala en vivo (abandona si la ronda seguía abierta) y juego. */
+function leavePlay() {
+  leaveFinale();
+  stopLive();
+  releasePlay();
+}
+
+function backGuard() {
+  if (layers.confirmOpen) return true; // ya está preguntando
+  if (layers.resultOpen) { layers.back(); return true; } // «atrás» sobre un resultado = su salida
+  if (gameGuard) return gameGuard();
+  // en la sala de espera «atrás» es como «Volver al lobby»: la búsqueda sigue (aviso flotante)
+  if (!liveRoundOpen()) return false;
+  // cancelar conserva la pila; aceptar = lo mismo que el botón de salir: abandona (stopLive -> leave) y vuelve a la raíz
+  askLiveQuit(() => {
+    leavePlay();
+    router.reset(ROOT_SCREEN);
+  });
+  return true;
+}
 
 // libera todo lo de la partida y de las pantallas heredadas (la usan paintApp() y goHome())
 function releasePlay() {
-  closeResultScreen(); // antes de soltar el juego: su cierre vuelve a poner en marcha el dibujo
+  layers.closeAll(); // antes de soltar el juego: su cierre vuelve a poner en marcha el dibujo
+  playStage = null;
   game?.dispose();
   game = null;
   playScope?.dispose();
@@ -219,7 +236,8 @@ function releasePlay() {
 
 // F3: entre hoyos de la misma partida la canvas se suelta de la pantalla pero el juego (y su contexto WebGL) sigue
 function keepPlay() {
-  closeResultScreen();
+  layers.closeAll();
+  playStage = null;
   game?.detach();
   playScope?.dispose();
   playScope = null;
@@ -256,6 +274,7 @@ async function waitNextHole() {
 function paintApp(content, { keepGame = false } = {}) {
   if (keepGame && persistOn() && game && !game.disposed) keepPlay();
   else releasePlay();
+  playStage = {};
   app.innerHTML = '';
   window.scrollTo(0, 0);
   app.append(content);
@@ -479,7 +498,7 @@ async function startMatch(tier, rematchOf = null) {
  * Pantalla de juego. mode 'hole' es un hoyo normal; 'tiebreak' es el hoyo
  * sin agujero del desempate (un tiro, gana el más cercano).
  */
-function playScreen(match, { course, title, subtitle, players, onDone, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, freePlay = false, onRestartHole = null, onSelectMap = null, rivals = null, live = false, onGame = null, onShots = null, prepared = null, reuse = false, courseNumber = null }) {
+function playScreen(match, { course, title, subtitle, players, onDone, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, freePlay = false, onRestartHole = null, onSelectMap = null, rivals = null, live = false, onGame = null, onShots = null, prepared = null, reuse = false, courseNumber = null, place = () => ({}) }) {
   const tiebreak = !!course.noCup;
   // F3: hoyo siguiente de la misma partida (o Modo Libre siguiente/repetir): mismo juego, mismo renderer
   const keep = reusableGame({ reuse, live, prepared });
@@ -538,8 +557,9 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
     </main>`);
   const gameClass = loadGolfGame();
   paintApp(view, { keepGame: keep });
+  const here = stillHere();
   gameClass.then((GolfGame) => {
-    if (!view.isConnected) { prepared?.dispose(); return; } // se salió de la pantalla mientras cargaba el motor
+    if (!here() || !view.isConnected) { prepared?.dispose(); return; } // se salió de la pantalla mientras cargaba el motor
     playScope?.dispose();
     playScope = createScope();
     // marcador de tus golpes (abajo a la derecha): solo lo mueve el onStroke local, nunca los rivales
@@ -571,7 +591,6 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
     const mapBtn = view.querySelector('.map-btn');
     const stageEl = view.querySelector('.stage');
     const timerEl = view.querySelector('.hole-timer');
-    let finished = false;
     const showDistance = () => distEl && (distEl.textContent = `${game.distanceToCup().toFixed(tiebreak ? 2 : 1)} m`);
     const netEl = view.querySelector('.net-stats');
     if (netEl) mountNetStats(netEl, { ping: backend?.ping });
@@ -581,20 +600,15 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
       cupBanner.textContent = text;
       cupBanner.classList.add('show');
     };
-    const finish = (strokes) => {
-      if (finished) return;
-      finished = true;
-      if (pauseView?.isOpen) { // el hoyo acabó con la pausa abierta (en vivo el reloj sigue): se cierra sola, sin recapturar el puntero
-        pauseView.close({ silent: true });
-        game.setPaused?.(false);
-      }
-      game.locked = true;
-      game?.exitPointerLock?.();
-      perf.stopFrames(`hole${perf.hole()}`);
-      perf.mark('hole:done', { gl: perf.gl(game?.renderer, 'hole:done') });
-      onDone(game, strokes, banner);
-    };
-    let pauseView = null; // menú de pausa abierto (src/ui/pauseMenu.js)
+    const finish = createHoleEnd({
+      layers,
+      getGame: () => game,
+      onEnd: (g) => {
+        perf.stopFrames(`hole${perf.hole()}`);
+        perf.mark('hole:done', { gl: perf.gl(g.renderer, 'hole:done') });
+      },
+      onDone: (g, strokes) => onDone(g, strokes, banner),
+    });
     // Modo Libre: reiniciar el hoyo y cambiar de mapa los usan el HUD, la tecla R y el menú de pausa
     const restartHole = () => {
       if (onRestartHole) onRestartHole();
@@ -613,31 +627,30 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
       else go('freeplay');
     };
     stageEl?.addEventListener('click', () => {
-      if (!game?.overview && !pauseView?.isOpen) {
+      if (!game?.overview && !layers.pauseOpen) {
         game?.requestPointerLock?.();
       }
     });
 
     gameGuard = () => {
-      if (resultView?.isOpen) resultBack?.(); // con un resultado abierto, «atrás» es su salida
-      else openSettingsMenu();
+      openSettingsMenu(); // con un resultado o una pregunta a la vista no llega aquí (backGuard)
       return true;
     };
     // menú de pausa (src/ui/pauseMenu.js): Esc, el botón del HUD y «atrás» lo abren; la misma entrada lo cierra
     function openSettingsMenu() {
-      if (resultView?.isOpen) return; // sobre un resultado no hay nada que pausar
-      if (pauseView?.isOpen) return pauseView.close();
+      if (layers.resultOpen || layers.confirmOpen) return; // ahí no hay nada que pausar
+      if (layers.pauseOpen) return layers.resumePause();
       game.setPaused?.(true);
       game.exitPointerLock?.();
       const mode = freePlay ? 'free' : live ? 'live' : 'practice';
-      const played = live ? match.me.holesPlayed ?? 0 : (match?.myHoles?.filter(Boolean).length ?? 0);
+      const at = place(); // hoyo a la vista y si ya está enviado: lo mismo que usa «atrás»
       const secsLeft = () => (game.deadlineTick != null ? Math.max(0, Math.ceil((game.deadlineTick - game.tick) / 120)) : null);
-      pauseView = openPauseMenu(view, {
+      layers.openPause(view, {
         mode,
         tier: match?.tier ?? null,
-        title: { holeIndex: played, holes: match?.holes ?? 1, tiebreak, courseNumber },
+        title: { ...at, tiebreak, courseNumber },
         chips: { par: course.par, strokes: shownStrokes, courseName: course.name },
-        quit: { entryFee: match?.tier?.entryFee ?? 0, holesLeft: Math.max(0, (match?.holes ?? 0) - played), tiebreak },
+        quit: { ...at, entryFee: match?.tier?.entryFee ?? 0 },
         clock: freePlay ? null : secsLeft,
         canFullscreen: !!document.fullscreenEnabled,
         isOverview: !!game.overview,
@@ -657,7 +670,6 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
           },
         },
       });
-      playScope.sub(() => pauseView?.close({ silent: true })); // si la pantalla se libera con la pausa abierta, no quedan sus teclas
     }
 
     const handlers = {
@@ -715,7 +727,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
         setChip('me', 'DQ', true);
         banner('¡Tiempo! Descalificado');
         cupBanner.classList.add('dq');
-        setTimeout(() => finish(maxStrokesOf(course)), 1600);
+        playScope.timeout(() => finish(maxStrokesOf(course)), 1600); // si sale antes, no acaba el hoyo de otra partida
       },
       onLip: () => notify('¡Uy! Demasiado fuerte para entrar', '#ffffff'),
       onLava: () => notify(`${icon('fire')} ¡A la lava! Vuelves al sitio del golpe`, '#ff8a3a'),
@@ -726,7 +738,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
         showDistance();
         if (tiebreak) {
           setChip('me', `${game.distanceToCup().toFixed(2)}m`, true);
-          setTimeout(() => finish(n), 900);
+          playScope.timeout(() => finish(n), 900);
         } else if (!freePlay && n >= maxStrokesOf(course)) finish(n);
       },
     };
@@ -752,7 +764,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
         selectMap();
       });
       const onKeyR = (e) => {
-        if (e.code === 'KeyR' && !game?.paused && !pauseView?.isOpen) {
+        if (e.code === 'KeyR' && !game?.paused && !layers.pauseOpen) {
           e.preventDefault();
           restartHole();
         }
@@ -807,6 +819,7 @@ function playHole(match, index, { prepared = null, reuse = false } = {}) {
     title: `Hoyo ${index + 1}/${match.holes}`,
     subtitle: `Hoyo ${index + 1}`,
     players: match.players,
+    place: () => holePlace({ index, holes: match.holes, sent: !!match.myHoles[index] }),
     onDone: (g, strokes) => {
       const bots = g.finishBots();
       const dq = g.timedOut;
@@ -816,10 +829,15 @@ function playHole(match, index, { prepared = null, reuse = false } = {}) {
       match.myHoles[index] = { strokes, par: course.par };
       match.lastHole = { strokes, par: course.par, dq }; // el final lo enseña como franja «Último hoyo»
       const last = index + 1 >= match.holes;
-      Promise.resolve()
-        .then(() => match.service.recordHole(match, index, course.par, strokes, bots, maxStrokesOf(course)))
-        .then((standings) => (last ? afterLastHole(match) : showResultScreen(practiceHoleModel(match, index, course, strokes, standings, dq))))
-        .catch(() => alertMsg('Se ha perdido la conexión con el servidor. Tu partida sigue guardada.'));
+      recordLocalHole({
+        match,
+        last,
+        record: () => match.service.recordHole(match, index, course.par, strokes, bots, maxStrokesOf(course)),
+        isCurrent: stillHere(),
+        onHole: (standings) => showResultScreen(practiceHoleModel(match, index, course, strokes, standings, dq)),
+        onLast: () => afterLastHole(match),
+        onError: () => alertMsg('Se ha perdido la conexión con el servidor. Tu partida sigue guardada.'),
+      });
     },
   });
 }
@@ -828,32 +846,15 @@ function playHole(match, index, { prepared = null, reuse = false } = {}) {
 // Un solo punto pinta cualquier resultado (hoyo, espera en vivo y final). Los modelos de abajo solo pasan datos:
 // los textos y las reglas viven en resultRules.js y texts/results.js.
 
-/** El ÚNICO sitio que pinta un resultado: si ya hay uno abierto lo actualiza en el sitio. */
+/** El ÚNICO sitio que pinta un resultado. Quien llama tras una espera comprueba antes que sigue en su partida. */
 function showResultScreen(model) {
-  resultBack = model.actions?.onExit ?? null;
-  if (resultView?.isOpen) return resultView.update(model);
-  const hasGame = game && !game.disposed;
-  // sin juego detrás (volver a entrar en una partida ya acabada): se retira la pantalla del router y el fondo es el de la mesa
-  if (!hasGame) paintApp(h('<main class="rs-host"></main>'));
-  resultView = mountResultScreen(app, {
-    ...model,
-    backdrop: hasGame ? 'game' : 'table',
-    onClose: () => { if (game && !game.disposed) game.setIdle?.(false); },
-  });
-  if (hasGame) game.setIdle?.(true); // el 3D de detrás deja de dibujar mientras se ve el resultado
-}
-
-function closeResultScreen() {
-  const view = resultView;
-  resultView = null;
-  resultBack = null;
-  view?.close();
+  layers.showResult(model);
 }
 
 /** Fila de clasificación del modelo: datos de la partida + avatar y marco del asiento. */
-const toRow = (p, extra = {}) => ({
+const toRow = (p) => ({
   id: p.id, name: p.name, color: p.color, isBot: !!p.isBot, me: p.id === 'me', position: p.position, total: p.total,
-  payout: p.payout, tiebreak: p.tiebreak, scores: p.scores, ...seatAvatar(p), ...extra,
+  payout: p.payout, tiebreak: p.tiebreak, scores: p.scores, ...seatAvatar(p),
 });
 
 /** Tarjeta de golpes: una casilla por hoyo de la partida; null los que faltan por jugar. */
@@ -892,14 +893,15 @@ function practiceHoleModel(match, index, course, strokes, standings, dq) {
     mode: match.service === practice ? 'practice' : 'local',
     tier: match.tier,
     card: holeCard(match),
-    hole: { index, holes: match.holes, courseName: course.name, par: course.par, strokes, dq, distance: null },
+    hole: { index, holes: match.holes, par: course.par, strokes, dq, distance: null },
     standings: standings.map((p) => toRow(p)),
+    exitWarning: quitWarning({ mode: 'practice', entryFee: match.tier.entryFee }), // «atrás» pregunta antes
     actions: {
       nextNumber: null,
       onNext: async () => {
         perf.mark('hole:next:click');
         await waitNextHole(); // hoyo siguiente preparado (F3): como mucho NEXT_WAIT_MS
-        if (!resultView?.isOpen) return; // se salió mientras tanto
+        if (!layers.resultOpen) return; // se salió mientras tanto
         playHole(match, index + 1, { reuse: true });
       },
       onExit: () => goHome(), // solo para «atrás»: el hoyo no lleva botón de salir
@@ -926,7 +928,10 @@ function afterLastHole(match) {
     total: tied[0].total,
     meTied,
     onPlay: async () => {
-      if (!meTied) return simulateTiebreak(match, tied);
+      if (!meTied) {
+        overlay.remove(); // si no, el aviso taparía el resultado
+        return simulateTiebreak(match, tied);
+      }
       await waitNextHole();
       if (!overlay.isConnected) return;
       playTiebreak(match, tied);
@@ -946,11 +951,14 @@ function playTiebreak(match, tied) {
     title: 'Desempate',
     subtitle: 'Muerte súbita',
     players: tied,
+    place: () => holePlace({ index: match.holes, holes: match.holes, tiebreak: true }),
     onDone: (g, _strokes, banner) => {
       const distances = { me: g.distanceToCup(), ...g.botDistances() };
+      // la partida ya está decidida: se cierra (y paga) ahora; lo que se cancela al salir es solo enseñar el final
+      settleOnce(match, distances).catch(() => {}); // si falla, showResults lo repite
       const winner = Object.entries(distances).sort((a, b) => a[1] - b[1])[0][0];
       banner(winner === 'me' ? '¡El más cercano!' : 'Casi…');
-      setTimeout(() => showResults(match, distances), 1400);
+      playScope.timeout(() => showResults(match, distances), 1400);
     },
   });
 }
@@ -976,18 +984,21 @@ function tiebreakInfo(distances) {
   return { mine: distances.me, best: sorted[0], position: sorted.indexOf(distances.me) + 1 };
 }
 
-async function showResults(match, tiebreak = {}) {
-  let result;
-  try {
-    result = await match.service.finish(match, tiebreak);
-  } catch {
-    return alertMsg('No se ha podido cerrar la partida. Prueba otra vez.');
-  }
-  const won = result.me.position === 1 || result.me.payout > 0;
-  const tiebreakWon = won && tiebreak.me !== undefined;
-  const gained = progress.recordMatch({ position: result.me.position, won, entryFee: match.tier.entryFee, holes: match.myHoles.filter(Boolean), tiebreakWon });
+function showResults(match, tiebreak = {}) {
+  return finishLocalMatch({
+    match,
+    tiebreak,
+    isCurrent: stillHere(),
+    record: (summary) => progress.recordMatch(summary),
+    show: (end) => showResultScreen(localFinalModel(match, tiebreak, end)),
+    fail: () => alertMsg('No se ha podido cerrar la partida. Prueba otra vez.'),
+  });
+}
+
+/** Estado «final» de práctica y mesa local. */
+function localFinalModel(match, tiebreak, { result, won, gained }) {
   const paid = match.tier.entryFee > 0;
-  showResultScreen({
+  return {
     state: 'final',
     mode: match.service === practice ? 'practice' : 'local',
     status: paid ? 'settled' : 'practice',
@@ -1002,16 +1013,15 @@ async function showResults(match, tiebreak = {}) {
     ...finalExtras(gained),
     hooks: finalHooks(won, result.me.position),
     actions: {
-      onAgain: () => { closeResultScreen(); startMatch(match.tier); },
+      onAgain: () => startMatch(match.tier), // el resultado sigue a la vista hasta que empieza: si falla, se puede repetir
       onTables: () => go('tables'),
       onExit: () => goHome(),
       onClaim: claimAndCount,
     },
-  });
+  };
 }
 
-// Final de partida: 1) resultado con XP y aviso de recompensas, sobre el propio juego;
-// 2) recompensas, ya fuera del juego, al salir hacia el menú; 3) menú principal.
+// Recompensas pendientes: se abren con «Abrir» en el resultado; las que queden, al llegar al hub o a Mesas.
 let rewardsOpen = false;
 
 async function claimRewards() {
@@ -1107,7 +1117,7 @@ function enterLive(match) {
   const prev = activeSearch();
   if (prev && currentLive?.search !== prev) prev.cancel();
   stopLive({ force: true });
-  const live = { match, botScores: [], finished: false, hole: -1 };
+  const live = { match, botScores: [], finished: false, hole: -1, tying: false };
   currentLive = live;
   const beat = async () => {
     if (live.stopped) return;
@@ -1272,6 +1282,7 @@ function playLiveHole(live, index) {
     players: [me, ...rivals],
     rivals,
     live: true,
+    place: () => livePlace(live),
     timeLimit: match.timeLimit,
     onGame: (g, ui) => {
       live.game = g;
@@ -1419,8 +1430,9 @@ function waitingModel(live, pendingOf) {
   // posición provisional solo entre quienes ya cerraron su ronda: los demás tienen el total a medias
   const done = match.players.filter((p) => roundComplete(p, match.holes));
   const provisional = done.length > 1 && roundComplete(match.me, match.holes)
-    ? { position: 1 + done.filter((p) => p.id !== 'me' && p.total < match.me.total).length, of: done.length }
+    ? { position: 1 + done.filter((p) => p.id !== 'me' && p.total < match.me.total).length }
     : null;
+  const round = roundState(match, { closing: live.finished });
   return {
     state: 'waiting',
     mode: 'live',
@@ -1429,7 +1441,8 @@ function waitingModel(live, pendingOf) {
     pending: pendingOf(match).map((p) => toRow(p)),
     clock: live.waitClock.secs != null ? live.waitClock : null,
     provisional,
-    note: true,
+    round,
+    exitWarning: round === 'open' ? liveQuitText(live) : null, // «Salir» y «atrás» preguntan mientras salir cueste algo
     actions: { onExit: () => goHome() },
   };
 }
@@ -1440,7 +1453,7 @@ function showWaiting(live, pendingOf) {
   live.waitPending = pendingOf;
   showResultScreen(waitingModel(live, pendingOf));
   live.waitTick ??= setInterval(() => {
-    if (live.stopped || !resultView?.isOpen || !live.waitPending) return;
+    if (live.stopped || !layers.resultOpen || !live.waitPending) return;
     showResultScreen(waitingModel(live, live.waitPending));
   }, 1000);
 }
@@ -1472,7 +1485,7 @@ function liveFinalModel(live, gained) {
     ...finalExtras(gained),
     hooks: finalHooks(won, position),
     actions: {
-      onAgain: () => { closeResultScreen(); startMatch(tier, match.id); },
+      onAgain: () => startMatch(tier, match.id),
       onTables: () => go('tables'),
       onExit: () => goHome(),
       onClaim: claimAndCount,
@@ -1482,7 +1495,8 @@ function liveFinalModel(live, gained) {
 
 function liveTiebreak(live, tied) {
   const { match } = live;
-  closeResultScreen(); // la espera deja paso al aviso (y devuelve el dibujo al juego)
+  layers.closeAll(); // la espera (y su pregunta de salida) deja paso al aviso y devuelve el dibujo al juego
+  live.tying = true;
   clearInterval(live.waitTick);
   live.waitTick = null;
   live.waitPending = null;
@@ -1515,6 +1529,7 @@ function liveTiebreak(live, tied) {
       players: [me, ...rivals],
       rivals,
       live: true,
+      place: () => livePlace(live),
       onGame: (g, ui) => {
         live.game = g;
         live.ui = ui;
@@ -1523,41 +1538,16 @@ function liveTiebreak(live, tied) {
       onDone: (g, _strokes, banner) => {
         live.room.sendDone(hole, { shots: g.shots, strokes: 1, sunk: false, dq: false });
         submitOnline(match, hole, g, (r) => {
+          if (live.stopped) return;
           live.finished = true;
           banner(`${r.distance.toFixed(2)} m`);
-          setTimeout(() => showLiveResults(live), 1800);
+          setTimeout(() => showLiveResults(live), 1800); // si sale antes, live.stopped lo frena
         });
       },
     });
   };
   const auto = setTimeout(play, 5000);
   app.append(overlay);
-}
-
-function recordOnce(match, rows) {
-  const KEY = 'gcb.tournaments.recorded';
-  let seen = [];
-  try {
-    seen = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-  } catch { }
-  if (seen.includes(match.id)) return null;
-  try {
-    localStorage.setItem(KEY, JSON.stringify([match.id, ...seen].slice(0, 50)));
-  } catch { }
-  const me = match.me;
-  // solo bots (se devolvió la entrada): cuenta como una partida de práctica
-  const cancelled = match.status === 'cancelled';
-  const mine = rows.find((r) => r.id === 'me');
-  const position = cancelled ? mine?.position ?? 1 : me.position ?? match.players.length;
-  const won = cancelled ? position === 1 : me.position === 1 || me.payout > 0;
-  const leaders = match.players.filter((p) => p.total === me.total).length;
-  return progress.recordMatch({
-    position,
-    won,
-    entryFee: cancelled ? 0 : match.tier.entryFee,
-    holes: me.scores.map((strokes, i) => ({ strokes, par: COURSES[match.courses[i]].par })),
-    tiebreakWon: !cancelled && won && leaders > 1,
-  });
 }
 
 /** Clasificación final: jugadores reales por su puesto y, aparte, los bots (sin puesto ni premio). */
@@ -1573,7 +1563,7 @@ function liveRanking(live) {
 }
 
 async function showLiveResults(live) {
-  if (!live || live.stopped) return goHome();
+  if (!live || live.stopped) return; // ya se salió: nada que pintar ni pantalla de la que sacarle
   const { match } = live;
   live.finished = true;
   live.check = null;
@@ -1589,7 +1579,12 @@ async function showLiveResults(live) {
   if (live.stopped) return;
   if (match.status !== 'open') {
     // registra la partida una sola vez (null si ya estaba: se pinta igual, sin XP ni suma doble)
-    const gained = recordOnce(match, liveRanking(live).all);
+    const gained = recordOnce({
+      match,
+      rows: liveRanking(live).all,
+      parOf: (i) => COURSES[match.courses[i]].par,
+      record: (summary) => progress.recordMatch(summary),
+    });
     // antes de pintar: stopLive quita cualquier .overlay abierto y suelta el latido. La capa .rs no es un .overlay
     stopLive();
     return showResultScreen(liveFinalModel(live, gained));
@@ -1599,7 +1594,6 @@ async function showLiveResults(live) {
   const first = key();
   showWaiting(live, stillPlaying);
   live.onStatus = () => {
-    if (!resultView?.isOpen) return;
     if (key() !== first) showLiveResults(live);
   };
 }
@@ -1684,7 +1678,7 @@ function freePlayResult(courseIndex, course, strokes, distance) {
     mode: 'free',
     tier: null,
     card: [{ strokes, par: course.par }],
-    hole: { index: 0, holes: 1, courseName: course.name, par: course.par, strokes, dq: false, distance: isTiebreak ? distance : null },
+    hole: { index: 0, holes: 1, par: course.par, strokes, dq: false, distance: isTiebreak ? distance : null },
     standings: null,
     actions: {
       nextNumber: nextIndex != null ? nextIndex + 1 : null,
@@ -1862,10 +1856,26 @@ function startRouting(b) {
       openTutorial: () => openTutorialNow(), // «Ver tutorial» de Ajustes
     },
     // al entrar en Mesas, Ajustes o Mapas: cerrar el final y la sala en vivo, y liberar la partida
-    leavePlay: () => { leaveFinale(); stopLive(); releasePlay(); },
+    leavePlay: () => leavePlay(),
   });
   screenHost = createHost({ router, routes, root: app, ctx, notify, win: window, doc: document });
-  const navigate = createNavigator({ router, host: screenHost, rootId: ROOT_SCREEN });
+  // navegar con una partida a la vista: pregunta si la ronda en vivo sigue abierta; si no, cierra el resultado y el juego
+  const playNav = guardPlayNavigation({
+    router,
+    roundOpen: liveRoundOpen,
+    active: () => !!(playStage || game || (currentLive && !currentLive.searching)),
+    ask: askLiveQuit,
+    leave: leavePlay,
+  });
+  const navigate = createNavigator({
+    router,
+    host: {
+      isBusy: () => screenHost.isBusy(),
+      whenIdle: (fn) => screenHost.whenIdle(fn),
+      refresh: () => playNav.refresh(() => screenHost.refresh()),
+    },
+    rootId: ROOT_SCREEN,
+  });
   go = (to) => navigate(to === 'lobby' ? 'tables' : to); // «lobby» (Jugar, tecla 1) = Mesas
   startCtx = ctx;
   screenHost.attach();
