@@ -446,3 +446,10 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Sin muestras extra:** la profundidad del impacto se afina interpolando la tinta entre la muestra anterior y la que corta el umbral. Las normales del bisel y del lateral salen de `dFdx`/`dFdy` de la tinta y de la profundidad del impacto. Se calculan tras el bucle y antes de `discard`. Sigue habiendo una lectura del atlas por paso: 4 / 6 / 9.
 - **Coste:** 0 triángulos y 0 llamadas más; `ASCII_BUDGET` y los alfas del layout sin cambios.
 - **Abierto:** sin ver a tamaño real ni medir en GPU o móvil. En Bajo (4 pasos), con 1,1 celdas de recorrido, el lateral puede verse escalonado.
+
+## 2026-11-30 · Visto bueno del volumen ASCII e integración en el juego (feature: assets-entorno-1a1)
+- **Qué pidió el usuario:** que el volumen ASCII (versión final de «Grosor, bisel y halo») quede aprobado e integrado en el juego, y que la feature se actualice.
+- **Aprobado:** N7 (nubes, pilares y naves ASCII del cielo neón, versión con bisel y halo).
+- **Integrado:** `environment.js` crea los elementos con `addAsciiNeon` solo en temas neón, y los libera en `dispose`. Presupuesto sin cambios (ASCII_BUDGET, ≤ 3 llamadas).
+- **Comprobado:** carga del juego y del laboratorio sin errores de sombreador; los 9 sombreadores enlazan. No se ha entrado en un hoyo neón desde aquí: el volumen dentro del juego lo revisa el usuario.
+- **Pendiente:** decidir si las nubes y naves van en un solo color; ceniza y erupción (V1); desplegar `submit-hole` si se quiere el servidor al día.

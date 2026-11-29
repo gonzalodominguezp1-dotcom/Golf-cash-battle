@@ -144,18 +144,19 @@ los entornos tras la aprobación.
 - `pnpm test` en verde. Recapturar previews (`pnpm previews:capture`).
 
 ## ESTADO ACTUAL (2026-11-30)
-**Hecho y aprobado por el usuario (visto bueno 2026-11-30):** L (laboratorio), 0 (viento), 1 (árbol redondo), 2 (pino), 3 (palmera), 4 (arbustos), 5 (césped), 6 (flores), 7 (rocas), 8 (agua), 9 (especiales), los muros y el neón (N2 ciudad, N3 pilones y cristales, N4 suelo y montañas, N6 agua).
+**Hecho y aprobado por el usuario (visto bueno 2026-11-30):** L (laboratorio), 0 (viento), 1 (árbol redondo), 2 (pino), 3 (palmera), 4 (arbustos), 5 (césped), 6 (flores), 7 (rocas), 8 (agua), 9 (especiales), los muros, el neón (N2 ciudad, N3 pilones y cristales, N4 suelo y montañas, N6 agua) y el volumen de los elementos ASCII del cielo neón (N7, 2026-11-30).
 
 **Pendiente, en este orden:**
 1. Visto bueno del usuario de la ceniza y la erupción (V1). Están en código, pero el usuario aún no los ha visto (ver «Dónde verlo»).
-2. Profundidad 3D de los elementos ASCII del cielo neón (N7: nubes, pilares y naves). Pedido 2026-11-30; implementado sin commit, pendiente de verlo.
-3. Decidir si las nubes, pilares y naves ASCII del cielo neón pasan a un solo color (hoy mezclan dos neones).
-4. Paso V2 (árboles y rocas volcánicas), V3 (lago de lava con agua nueva), V4 (caldera).
-5. Paso T (un tema distinto por mapa) y Paso F (cierre).
+2. Decidir si las nubes, pilares y naves ASCII del cielo neón pasan a un solo color (hoy mezclan dos neones).
+3. Paso V2 (árboles y rocas volcánicas), V3 (lago de lava con agua nueva), V4 (caldera).
+4. Paso T (un tema distinto por mapa) y Paso F (cierre).
 
 Luces (F2), shaders y optimización: no tocar (aplazado).
 
-**Dónde verlo (ceniza y erupción):**
+**Integración en el juego (2026-11-30): los elementos ASCII del cielo neón se crean en `environment.js` (`addAsciiNeon`, solo temas neón) y se liberan en `dispose`. Las entradas `ascii-*` del laboratorio son solo para revisar.
+
+**Dónde verlo (ceniza y erupción):****
 - Los cambios de V1 están **sin commit** en el worktree `C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica` (rama `la-chaqueta-bionica`). La carpeta principal (`main`) no los tiene: si el juego o el laboratorio se abren desde ahí, no aparecen.
 - Laboratorio: configuración `chaqueta-lab` de `.claude/launch.json` (puerto 5173), que apunta al worktree. La entrada `ash-tuft` solo muestra la ceniza con el tema `caldera` (`volcano` no lo usa ningún hoyo). La erupción no tiene entrada en el laboratorio: solo se ve en el juego, en el hoyo «Dentro del Volcán».
 - En el juego: lava y caldera usan ceniza (`addAsh` en `environment.js`); la erupción sale en `volcano` y `caldera` (`themes.js`, `eruption: true`).
@@ -251,7 +252,7 @@ Propuesta (2026-11-19) para rediseñar SOLO el entorno de `neon`, `neonPink` y `
   Revisión de contexto limpio: sin hallazgos reales. Nit abierto: `scatter` puede dar menos motas que el
   presupuesto en agua muy somera (documentado). Sin verificar: aspecto en pantalla, GLSL en GPU, coste de
   fill-rate del vapor en móvil. Visto bueno del usuario 2026-11-23 («es la polla»); sin commit.
-- [ ] N7 — elementos con textura ASCII en neón (2026-11-23, pedido del usuario): nubes de caracteres,
+- [x] N7 — elementos con textura ASCII en neón (visto bueno del volumen 2026-11-30) (2026-11-23, pedido del usuario): nubes de caracteres,
   pilares de energía que suben y naves/coches voladores en ASCII. Solo entorno lejano; sin física.
   Módulo `assets/asciiNeon.js` (Opus), registrado en el laboratorio. Pendiente de visto bueno.
   Implementado 2026-11-23 sin commit: `assets/asciiNeon.js` (atlas de glifos pintado en JS, un cuadrilátero por
@@ -389,7 +390,7 @@ tests en verde; el usuario aprueba cada tema en laboratorio.
 - Trabajo en la rama `la-chaqueta-bionica`; no se hace push a `main` ni a la rama del otro.
 
 ## Evidence
-Evidencias de los pasos aprobados (2026-11-30) borradas: el estado vive en la checklist y en «ESTADO ACTUAL». Pendiente de evidencia: ceniza y erupción (V1), y la profundidad 3D de N7 hasta el visto bueno.
+Evidencias de los pasos aprobados (2026-11-30) borradas: el estado vive en la checklist y en «ESTADO ACTUAL». Pendiente de evidencia: ceniza y erupción (V1).
 
 ## Next step
-Ver «ESTADO ACTUAL (2026-11-30)»: visto bueno de ceniza y erupción (V1) y de la profundidad 3D de N7.
+Ver «ESTADO ACTUAL (2026-11-30)»: visto bueno de ceniza y erupción (V1).
