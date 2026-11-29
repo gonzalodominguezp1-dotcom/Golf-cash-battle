@@ -67,6 +67,13 @@ test('el final del desempate local y el del hoyo por tiempo usan playScope; el d
   assert.doesNotMatch(body('playScreen'), /setTimeout\(\(\) => finish/);
 });
 
+test('el final de cada hoyo está ligado a su juego y a su pantalla', () => {
+  const play = body('playScreen');
+  assert.match(play, /const here = stillHere\(\);/);
+  assert.match(play, /createHoleEnd\(\{\s*layers,\s*getGame: \(\) => holeGame,\s*isCurrent: \(g\) => here\(\) && game === g,/);
+  assert.match(play, /holeGame = game = prepared \?\? kept \?\? new GolfGame\(/);
+});
+
 test('los avisos no conviven con la pausa: se enseñan con showNotice, y Enter y Esc son suyos', () => {
   assert.doesNotMatch(main, /app\.append\(overlay\)/);
   assert.match(main, /window\.addEventListener\('keydown', \(e\) => \{\s*if \(overlayKey\(e\)\) return;/);

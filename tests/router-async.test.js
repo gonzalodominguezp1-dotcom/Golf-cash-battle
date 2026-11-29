@@ -205,6 +205,7 @@ test('hash escrito a mano y confirmado antes de deshacerlo: se aplica cuando el 
   win.typeHash('#/amigos');
   assert.deepEqual(ids(), ['hub', 'matchmaking']);
   held();
+  assert.deepEqual(ids(), ['hub', 'matchmaking'], 'aún no: el salto que la deshace sigue en la cola');
   await win.settle();
   assert.deepEqual([ids(), win.location.hash, win.history.state.gcb], [['hub', 'friends'], '#/amigos', 1]);
 }));
