@@ -1,90 +1,71 @@
 ---
-title: Orquestación de tareas pendientes, Ola 1
+title: Orquestación de tareas pendientes (prompts 2026-11-24)
 status: in-progress
 date: 2026-11-28
 ---
 
-# Orquestación 2026-11-28: Ola 1 (tareas 2 y 6)
+# Orquestación 2026-11-28
 
-Fuente de las tareas: `02-DOCS/raw/prompts-2026-11-24/`. Cada tarea va en su worktree, con rama propia que sale de `la-chaqueta-bionica`. No hay nada fusionado ni subido.
+Las tareas vienen de `02-DOCS/raw/prompts-2026-11-24/`. Cada tarea se trabaja en su propio worktree, en una rama que sale de `la-chaqueta-bionica`. Todo se fusiona en **`la-chaqueta-bionica-integracion`** (`.worktrees/integracion`). **No se ha hecho push y no se ha aplicado ninguna migración.**
 
-## Tabla de tareas
+## Estado
 
-| # | Tarea | Estado | Worktree | Rama | Tests | Build |
-|---|---|---|---|---|---|---|
-| 1 | Verificación de email | Hecha (FTD `done`; faltan las pruebas manuales) | — | — | verde (en la base) | rojo (causa previa) |
-| 2 | Tutorial de bienvenida | Cerrada en su worktree, a falta de fusionar | `.worktrees/tarea-02-tutorial` | `la-chaqueta-bionica-tarea-02-tutorial` | verde, 1401/1401 | rojo (causa previa) |
-| 3 | Marcador de golpes | FTD aún `in-progress`: falta la prueba en partida real. No se reimplementa | — | — | verde (en la base) | rojo (causa previa) |
-| 4 | Avatares y marcos | Hecha (FTD `done`; faltan las pruebas manuales) | — | — | verde (en la base) | rojo (causa previa) |
-| 5 | Skins de rivales | Pendiente (Ola 2) | — | — | — | — |
-| 6 | Móvil: controles bloqueados | Cerrada en su worktree, a falta de fusionar. Estaba pendiente, no parcial | `.worktrees/tarea-06-movil` | `la-chaqueta-bionica-tarea-06-movil` | verde, 1371/1371 | rojo (causa previa) |
-| 7 | Zoom con pellizco / rueda | Pendiente (Ola 2, después de la 6) | — | — | — | — |
-| 8 | Spec de muros y farolas | Bloqueada por los cambios sin commitear | — | — | — | — |
-| 9 | Ajustes y Resultado | Sin prompt: falta `09-pantallas-partida-ajustes-resultado.md` | — | — | — | — |
+| # | Tarea | Estado | Rama | Tests / build |
+|---|---|---|---|---|
+| 1 | Verificación de email | Hecha antes (FTD `done`) | — | verde |
+| 2 | Tutorial de bienvenida | **Fusionada en la integración** (3 rondas de revisión + seguridad) | `la-chaqueta-bionica-tarea-02-tutorial` | verde |
+| 3 | Marcador de golpes | FTD `in-progress`: falta probarla en partida real. No se reimplementa | — | verde |
+| 4 | Avatares y marcos | Hecha antes (FTD `done`) | — | verde |
+| 5 | Skins de rivales | **Fusionada en la integración** (2 rondas + 2 de seguridad) | `la-chaqueta-bionica-tarea-05-skins` | verde |
+| 6 | Móvil: controles bloqueados | **Fusionada en la integración** (2 rondas) | `la-chaqueta-bionica-tarea-06-movil` | verde |
+| 7 | Pellizco, rueda y menos tiros sin querer | **Fusionada en la integración** (2 rondas) | `la-chaqueta-bionica-tarea-07-zoom` | verde |
+| 8 | Spec de muros y farolas | Ya escrita, sin commitear (Paso M, F2), en `.worktrees/la-chaqueta-bionica`. Es trabajo de otra sesión y no se ha tocado | — | — |
+| 9 | Pausa y resultado único | El diseño está aprobado y commiteado (`ad207be`). La implementación está en curso | `la-chaqueta-bionica-tarea-09-pantallas` | pendiente |
 
-Los tests y el build de las tareas 2 y 6 los ha ejecutado el orquestador en cada worktree. No se ha copiado la salida de los subagentes.
+**Integración** con las tareas 2, 5, 6 y 7, comprobada por el orquestador: `pnpm test` da **1527/1527** y `pnpm run build` sale **en verde**.
 
-**Build en rojo por una causa previa.** El commit `c125499` (fix de matchmaking) borró `src/game/render/hubScene.js`, `hubFlag.js`, `hubAmbient.js` y sus tests. Sin embargo, el `src/main.js` commiteado sigue importando `hubScene.js`. El `main.js` sin commitear de `.worktrees/la-chaqueta-bionica` ya no tiene ese import. Por eso el error es `Could not resolve "./game/render/hubScene.js" from "src/main.js"`. Ninguna de las dos tareas añade errores de build: los trabajadores lo comprobaron con un build que sustituye ese módulo por uno vacío.
+La integración incluye además `c0776bd`, que restaura `hubScene.js`, `hubFlag.js` y `hubAmbient.js` con sus tests. El commit `c125499` los borró por error y `main.js` seguía importándolos, así que el build fallaba.
 
-Las dos ramas se fusionan sin conflictos entre sí (`git merge-tree`).
+## Por qué no se ha tocado `la-chaqueta-bionica`
 
-## Tarea 6: resumen
+Esa rama está sacada en `.worktrees/la-chaqueta-bionica`, que tiene unos 72 cambios sin commitear: muros, Paso M/V y cambios en `GolfGame.js` y `main.js`. Fusionar ahí chocaría con esos ficheros, y mover la rama a la fuerza dejaría esos cambios descolocados.
 
-- **Pointer Lock:** solo se activa con `pointerType === 'mouse'` y un puntero fino.
-- **Reseteo completo de la entrada:** limpia drag, carga, órbita y capturas. Se hace en `blur`, `visibilitychange` (pestaña oculta), `pagehide`, `lostpointercapture` y pausa.
-- **Reseteo táctil:** al salir del pointer lock solo se limpia el estado táctil, así que Desktop se comporta igual que antes.
-- **Drag colgado:** ya no bloquea los toques siguientes. Además, el `pointerup` en pausa y en la vista completa del mapa ahora suelta el drag; era otra forma de que se quedara colgado.
-- **Ficheros:** `src/game/GolfGame.js`, `src/game/pointerRules.js` (nuevo) y `tests/pointer-rules.test.js` (nuevo, 14 tests). FTD: `movil-controles-bloqueados.md`.
-- **Revisión:** 2 rondas. La última terminó con 0 bloqueantes y 0 importantes.
+**Pasos para llevar la integración a `la-chaqueta-bionica`**, cuando esos cambios estén commiteados:
 
-## Tarea 2: resumen
+```
+git -C .worktrees/la-chaqueta-bionica merge la-chaqueta-bionica-integracion
+```
 
-- **Cuándo sale el popup:** una sola vez, tras verificar el email y con el hub ya montado. No sale encima de una partida, de una búsqueda, del splash ni de otro diálogo.
-- **Tutorial:** 7 pasos, y el de controles depende del dispositivo. Hay una entrada «Ver tutorial» en Ajustes.
-- **Persistencia:** migración nueva, **sin aplicar**: `supabase/migrations/20261128120000_welcome_tutorial.sql`. Añade la columna `profiles.tutorial_seen_at` y la RPC `claim_welcome_tutorial()`, que es `security definer` con `search_path = ''`, solo la puede ejecutar `authenticated` y devuelve un booleano.
-- **Marca de recién verificada:** va atada al uid. Para eso, `AuthService.exchangeCode` devuelve también `uid`; es el único cambio en el login.
-- **Revisión:** 3 rondas de corrección y 1 de seguridad. La última terminó con 0 bloqueantes; su único importante (faltaba un test del uid) está arreglado y probado con un mutante.
+Si al fusionar sale conflicto en `GolfGame.js` o `main.js`, hay que resolverlo. La restauración de `hubScene.js` choca con el `main.js` sin commitear, que ya no importa ese fichero: si el hub viejo ya no se usa, se pueden borrar los tres ficheros en ese merge.
 
-## Hallazgos de revisión abiertos
+## Migraciones escritas y sin aplicar
 
-- **T6:** si Chrome mantiene `hasPointerCapture(idViejo)` en true tras el aviso sin quitar el foco, el siguiente toque seguiría ignorándose. Solo se puede comprobar en un móvil real (caso 5 de la checklist). El plan B está en la FTD.
-- **T6:** cuando el primer dedo se levanta, un segundo dedo que siga apoyado se descarta. Es una nota para la tarea 7, que trae el pellizco.
-- **T6:** en Desktop, al cambiar de ventana se corta también la órbita con clic derecho. Es intencional.
-- **T2:** en el repo no hay ningún trigger que cree la fila de `profiles` al registrarse, porque el esquema base no está versionado. Si la fila no existiera, la RPC devolvería false y el popup no saldría.
-- **T2 (seguridad, menor):** si `profiles` tiene una política de lectura abierta en producción, `tutorial_seen_at` sería visible para otros usuarios. Se comprueba con las consultas 2 y 3 de `supabase/audit/auth_security_audit.sql`.
-- **T2:** si se cierra la pestaña con la bienvenida pendiente, ya no se vuelve a mostrar, aunque se puede abrir desde «Ver tutorial».
+| Fichero | Qué hace | Antes de aplicar |
+|---|---|---|
+| `20261128120000_welcome_tutorial.sql` | Añade la columna `profiles.tutorial_seen_at` y la función `claim_welcome_tutorial()`, que dice si el tutorial ya se vio | Ejecutar las consultas 2 y 3 de `supabase/audit/auth_security_audit.sql`. Confirmar que existe la fila de `profiles` al registrarse |
+| `20261128150000_skins_rivales.sql` | `_tournament_json` publica `{id, seed}` de la skin. Las skins de ranking se validan con `ranking_awards` y las de prestigio con la XP del servidor. `_level_of_xp` se acota para que una XP enorme no tumbe la mesa | Ninguno. No se ha probado en Postgres |
+
+Se aplican en orden, solo con permiso de la persona: `pnpm dlx supabase db push --linked --yes`.
+
+## Riesgos y decisiones abiertas
+
+- **T6:** falta comprobar en un Android real si, tras el aviso de Chrome sin cambiar de app, el siguiente toque responde. Es el caso 5 de la checklist.
+- **T5:** la XP del primer `save_progress` no tiene tope y el inventario lo declara el cliente. Por eso todavía se pueden lucir skins de prestigio y cosméticas sin haberlas ganado. Ranking sí queda cerrado. Trabajo futuro: un tope de XP en el primer guardado.
+- **T7:** sin captura de puntero, si un dedo lleva más de 500 ms quieto y baja otro, se toma como un toque nuevo, no como pellizco.
+- **Sincronización de la wiki (`rsc/knowledge`):** hay choques en `decisions.md`, `tutorial-bienvenida.md`, `index.md` y `reglas-y-economia.md`. Se resuelven a mano al fusionar en `la-chaqueta-bionica`.
 
 ## Checklist manual
 
-**Tarea 6.** Checklist completa en `02-DOCS/wiki/ftd/movil-controles-bloqueados.md`:
-- Android Chrome:
-  - notificación o permiso del sistema a mitad de partida;
-  - aviso de Chrome sin cambiar de app: comprobar que el siguiente toque responde;
-  - cambiar de app y volver;
-  - girar la pantalla.
-- Portátil táctil con ratón.
-- iOS Safari: sin errores.
-- Desktop: un clic oculta el ratón, `Esc` abre Ajustes, la carga funciona con clic izquierdo y rueda, y alt-tab durante el clic derecho.
+Cada FTD tiene su checklist:
+- `movil-controles-bloqueados.md`
+- `tutorial-bienvenida.md`
+- `zoom-pellizco-rueda.md`
+- `skins-rivales.md`
+- `pantallas-partida-rediseno.md` (cuando termine la 9)
 
-**Tarea 2.** Checklist completa en `02-DOCS/wiki/ftd/tutorial-bienvenida.md`:
-- Tamaños: Desktop 1280×800, móvil 390×844 y 360 px en vertical y en horizontal.
-- Accesibilidad: reduced-motion; teclado, Esc y foco. Con el tutorial abierto, las teclas no deben llegar al hub.
-- Sonido y vibración en el primer toque, y con el sonido silenciado.
-- Cuentas: una cuenta nueva tras verificar y una cuenta antigua (a esta no le sale).
-- Segundo dispositivo: no le sale tras aplicar la migración.
-- Cierres: cerrar a medias, «Ver tutorial» y búsqueda activa.
-- Cambio de cuenta: cerrar sesión y entrar con otra cuenta en la misma pestaña.
-- Salir del hub justo cuando se abre.
+## Si se corta la sesión
 
-## Decisiones pendientes
-
-1. **Build roto por `hubScene.js`.** Recomendación: commitear en `la-chaqueta-bionica` el cambio de `main.js` que quita el import. Alternativa: restaurar los ficheros borrados en un commit aparte.
-2. **Fusionar las tareas 6 y 2 en `la-chaqueta-bionica`.** Recomendación: fusionar primero la 6 y después la 2. Después de cada fusión se vuelven a ejecutar test y build. Se haría en un worktree temporal, para no tocar `.worktrees/la-chaqueta-bionica` y sus cambios sin commitear.
-3. **Aplicar la migración del tutorial.** Recomendación: primero ejecutar `auth_security_audit.sql` (consultas 2 y 3) y confirmar que existe la fila de `profiles`. Después, `pnpm dlx supabase db push --linked --yes`.
-4. **Tarea 9.** Falta el prompt. Recomendación: pasarlo antes de la Ola 3.
-5. **Tarea 8 y los cambios sin commitear.** Recomendación: commitearlos en su rama antes de la Ola 2. Tocan `GolfGame.js` y `main.js`, igual que las tareas 5 y 7.
-6. **Sincronización de la wiki.** `rsc/knowledge` no ha podido subir `tutorial-bienvenida.md`, `decisions.md`, `index.md` y `reglas-y-economia.md` porque chocan con cambios que ya están en esa rama. Recomendación: juntarlos a mano al fusionar.
-
-## Siguiente: Ola 2
-
-Empieza la tarea 7, con la 6 ya fusionada, y a la vez la tarea 5. Las dos tocan `GolfGame.js`, pero en bloques distintos.
+1. Mira `git -C .worktrees/tarea-09-pantallas log --oneline la-chaqueta-bionica-integracion..` para ver hasta qué pieza llegó la 9.
+2. Termina la 9 siguiendo `pantallas-partida-rediseno.md`.
+3. Pásale una revisión.
+4. Fusiónala en `la-chaqueta-bionica-integracion` y ejecuta `pnpm test` y `pnpm run build`.
