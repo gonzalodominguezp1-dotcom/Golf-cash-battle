@@ -459,3 +459,8 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Hecho:** entrada `eruption` en `src/lab/assets/examples.js` (temas `volcano` y `caldera`, animada con el reloj del laboratorio). La ceniza ya estaba en `ash-tuft`.
 - **Nota:** un error de sombreador que aparecía en la consola venía de la caché del servidor de desarrollo; al reiniciarlo desapareció. El código fuente no lo tenía.
 - **Pendiente:** visto bueno de ceniza y erupción. Sin commit de este cambio.
+
+## 2026-11-30 · Visto bueno de ceniza y erupción (feature: assets-entorno-1a1, V1)
+- **Qué pidió el usuario:** visto bueno de la ceniza (`ash-tuft`) y de la erupción (`eruption`), y que se integre y se haga commit.
+- **Aprobado:** V1 completo. Ya estaba integrado en el juego: ceniza en lava y caldera (`environment.js`, en lugar de `makeTuft`) y erupción en volcán y caldera. Pendiente de Paso V: V2 (árboles y rocas volcánicas), V3 (lago de lava), V4 (caldera).
+- **Pendiente:** decidir si las nubes y naves ASCII van en un solo color; Paso T; Paso F; `submit-hole` sin desplegar.
