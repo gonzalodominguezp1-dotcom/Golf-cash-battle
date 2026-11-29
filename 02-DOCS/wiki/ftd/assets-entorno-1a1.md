@@ -158,7 +158,7 @@ Luces (F2), shaders y optimización: no tocar (aplazado).
 
 **Dónde verlo (ceniza y erupción):****
 - Los cambios de V1 están **sin commit** en el worktree `C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica` (rama `la-chaqueta-bionica`). La carpeta principal (`main`) no los tiene: si el juego o el laboratorio se abren desde ahí, no aparecen.
-- Laboratorio: configuración `chaqueta-lab` de `.claude/launch.json` (puerto 5173), que apunta al worktree. La entrada `ash-tuft` solo muestra la ceniza con el tema `caldera` (`volcano` no lo usa ningún hoyo). La erupción no tiene entrada en el laboratorio: solo se ve en el juego, en el hoyo «Dentro del Volcán».
+- Laboratorio: configuración `chaqueta-lab` de `.claude/launch.json` (puerto 5173), que apunta al worktree. La entrada `ash-tuft` solo muestra la ceniza con el tema `caldera` (`volcano` no lo usa ningún hoyo). La erupción tiene entrada propia en el laboratorio (`eruption`, temas `volcano` y `caldera`, animada). En el juego solo sale en «Dentro del Volcán», en el centro del mapa.
 - En el juego: lava y caldera usan ceniza (`addAsh` en `environment.js`); la erupción sale en `volcano` y `caldera` (`themes.js`, `eruption: true`).
 
 **Dónde se trabaja:** el worktree de arriba. Commits y push solo ahí, nunca a `main` ni a la rama del otro. pnpm siempre. No abrir navegador ni arrancar servidores para verificar: el usuario verifica.
