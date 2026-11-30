@@ -184,7 +184,7 @@ Luces (F2), shaders y optimización: no tocar (aplazado).
 - [x] Paso 8 — agua (`water.js` integrado en `environment.js` 2026-11-19; visto bueno 2026-11-30).
 - [x] Paso 9 — especiales (pino nevado, cactus, árbol seco): visto bueno 2026-11-30; integrados en `environment.js`.
 - [x] Muros (antes llamado «Paso M»): visto bueno 2026-11-30. Los 17 temas construyen sus muros con su familia en `course.js`; esquina de 0,5 m por familia, sin pivote; vallas de playa y otoño sin esquina; neón fijo (azul en `neon` y `cyber2078`, rosa en `neonPink`); el Templo de la Selva usa muros de playa (`wallTheme: 'beach'`). Pendiente solo: decidir si las nubes y naves ASCII del cielo van en un solo color (la profundidad 3D está en N7).
-- [ ] Paso V — lava y caldera. V1 (ceniza y erupción): visto bueno 2026-11-30, integrado en el juego (`environment.js`). V2, V3 y V4: sin empezar.
+- [ ] Paso V — lava y caldera. V1 (ceniza y erupción): visto bueno 2026-11-30, integrado en el juego (`environment.js`). V2 (árboles y rocas volcánicas): hecho en código, sin commit, pendiente de visto bueno. V3 y V4: sin empezar.
 - [ ] Paso T — un tema distinto por mapa: sin empezar.
 - [ ] Luces (F2), shaders y optimización: aplazado por decisión del usuario (2026-11-24).
 - [ ] Paso F — cierre: pendiente. Ya retirados `makeRock` y `makeFlower` de `environment.js` (2026-11-24). Falta retirar `makeTree`, `makeTuft`, `makeGrassClump` y `waterShader` cuando lava y caldera ya no los usen. La familia `makeLush*`, `makeReeds` y `makeLilyPad` sale con el hub 3D y el «Antes» del agua (decidido 2026-11-24).
@@ -202,6 +202,21 @@ Las luces de la lava (`course.js` ~694, ~773, ~859) no se tocan: van en la fase 
   rng del hoyo y física intactos, y visto bueno del usuario antes de sustituir en `environment.js`.
 - Orden: 1) matas de ceniza con `grass.js` (paleta de ceniza), 2) árboles y rocas volcánicas, 3) lago de lava con el
   agua nueva, 4) caldera (volcán y lava del cráter). Retirar el viejo solo cuando nada lo use.
+
+#### V2 — Árboles y rocas volcánicas (hecho en código 2026-11-30, sin commit; pendiente de visto bueno)
+- Hecho: `src/game/render/assets/volcanic.js` (`makeVolcanicTree`: árbol calcinado, tres formas, grietas tenues y polvo
+  de ceniza en la base; `makeVolcanicRock`: basalto o escoria, base plana, sin viento). Un material compartido por tipo.
+  Una tirada del rng recibido (semilla propia): la forma no depende de la calidad.
+- Presupuesto (`VOLCANIC_TREE_BUDGET` 110/360/720; `VOLCANIC_ROCK_BUDGET` 60/120/240), por debajo del árbol redondo
+  (250/600/1200). Medido (30 semillas, 3 variantes): árbol Bajo 61-93 / Medio 184-280 / Alto 380-540 tri; roca 36 / 64 / 144 tri.
+  Una malla por asset. Tests: `tests/volcanic.test.js` (9 tests, todos en verde).
+- «Antes» del laboratorio: `makeDeadTree` (árbol seco de lava y caldera hoy) y `makeRock` tipo `pile` (montón de hoy).
+- Laboratorio: entradas `volcanic-tree` y `volcanic-rock` en `src/lab/assets/examples.js`, solo para `volcano` y `caldera`.
+- **No sustituido en `environment.js`**: espera el visto bueno del usuario.
+- Estado de la rama `claude/paso-v2-volcan-1c55c5` (worktree `paso-v2-volcan-1c55c5`): su HEAD (3891e6a) importa
+  `ash.js`, `eruption.js` y los módulos de muros, que aquí no existen (están sin commit en la worktree
+  `la-chaqueta-bionica`). Por eso `src/lab/assets/examples.js` no carga en esta rama, ni antes ni después de V2.
+  Las entradas de V2 se verán en el laboratorio cuando `examples.js` cargue (con V1 y los muros integrados en la rama).
 
 #### V1 — Matas de ceniza y erupción (hecho en código 2026-11-25, sin commit; pendiente de visto bueno)
 - Hecho: `src/game/render/assets/ash.js` (`makeAshField`, `addAsh`): el césped nuevo (`makeGrassField`) con paleta de
