@@ -146,10 +146,16 @@ los entornos tras la aprobación.
 ## ESTADO ACTUAL (2026-11-30)
 **Hecho y aprobado por el usuario (visto bueno 2026-11-30):** L (laboratorio), 0 (viento), 1 (árbol redondo), 2 (pino), 3 (palmera), 4 (arbustos), 5 (césped), 6 (flores), 7 (rocas), 8 (agua), 9 (especiales), los muros, el neón (N2 ciudad, N3 pilones y cristales, N4 suelo y montañas, N6 agua), el volumen de los elementos ASCII del cielo neón (N7) y la ceniza y erupción (V1).
 
+**Decisiones del usuario (2026-11-30):**
+- Los colores actuales de las nubes y naves ASCII del cielo neón se quedan. No se hace el cambio a un solo color.
+- Paso V2 (árboles y rocas volcánicas) se hace en una sesión nueva: `paso-v2-volcan`, en su propio worktree desde `la-chaqueta-bionica`.
+- Paso T (un tema distinto por mapa) y Paso F (cierre) se hacen cuando todo lo demás esté hecho.
+- Supabase (`submit-hole`): no tocar hasta terminar todos los assets.
+
 **Pendiente, en este orden:**
-1. Decidir si las nubes, pilares y naves ASCII del cielo neón pasan a un solo color (hoy mezclan dos neones).
-2. Paso V2 (árboles y rocas volcánicas), V3 (lago de lava con agua nueva), V4 (caldera).
-3. Paso T (un tema distinto por mapa) y Paso F (cierre).
+1. Paso V2 (árboles y rocas volcánicas): en curso en la sesión `paso-v2-volcan`.
+2. Paso V3 (lago de lava con agua nueva) y Paso V4 (caldera).
+3. Paso T (un tema distinto por mapa) y Paso F (cierre), al final.
 
 Luces (F2), shaders y optimización: no tocar (aplazado).
 
