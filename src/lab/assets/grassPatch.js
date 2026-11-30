@@ -9,7 +9,7 @@ import { makeGrassClump } from '../../game/render/lushEnvironment.js';
 import { applyWind } from '../../game/render/assets/wind.js';
 import { makeGrassField, grassGroundColor } from '../../game/render/assets/grass.js';
 import { makeFlowerField } from '../../game/render/assets/flower.js';
-import { makeFlower } from '../../game/render/environment.js';
+import { makeAshField, ASH_DENSITY } from '../../game/render/assets/ash.js';
 import { seededRng } from '../assetRegistry.js';
 import { BALL_R } from '../../game/physics.js';
 
@@ -143,23 +143,6 @@ function flowerBackdrop(theme, preset, tint) {
   return makeGrassField({ bounds: BOUNDS, heightAt, ok, rng: seededRng(77), density: flora.grass * AREA, tint, reach: REACH, level: preset.level, theme }).group;
 }
 
-/** «Antes»: makeFlower de hoy (una flor = un grupo de mallas sueltas) en los temas con flores. */
-export function oldFlowerPatch(rng, preset) {
-  const theme = preset.sceneTheme;
-  const tint = themeTint(theme, floraOf(theme));
-  const content = new THREE.Group();
-  if (theme.flowers) {
-    // environment.js prueba 140 x decor sitios por hoyo (110 fuera de la pradera), a 1-14 m de la pista
-    const tries = Math.round(140 * preset.decor * AREA);
-    for (let i = 0; i < tries; i++) {
-      const x = (rng() - 0.5) * W, z = (rng() - 0.5) * D, d = distBox(x, z);
-      if (d < 1 || d > REACH) continue;
-      content.add(makeFlower(rng, x, 0, z));
-    }
-  }
-  return patch(theme, content, ground(theme, (x, z, out) => grassGroundColor(x, z, tint, out)), flowerBackdrop(theme, preset, tint));
-}
-
 /**
  * «Después»: flores nuevas (una InstancedMesh por especie, como mucho 3 llamadas) sobre el
  * mismo suelo y césped de fondo. La paleta sale del tema; `only` deja una sola especie.
@@ -169,4 +152,34 @@ export function newFlowerPatch(rng, preset, { only } = {}) {
   const tint = themeTint(theme, floraOf(theme));
   const { group } = makeFlowerField({ bounds: BOUNDS, heightAt, ok, rng, density: AREA, reach: REACH, level: preset.level, theme, only });
   return patch(theme, group, ground(theme, (x, z, out) => grassGroundColor(x, z, tint, out)), flowerBackdrop(theme, preset, tint));
+}
+
+// ---------- ceniza: lava y caldera (paso V1) ----------
+
+/**
+ * «Antes»: las matas sueltas de hoy en lava y caldera (makeTuft: conos con el color del
+ * suelo). environment.js las prueba con place(grounded ? 1,6 : 1, 14, 90): 90 x decor
+ * sitios a 1-14 m de la pista (la caldera no es «grounded»); aquí, como en oldGrassPatch,
+ * recortados al área del parche y hasta su alcance.
+ */
+export function oldAshPatch(rng, preset) {
+  const theme = preset.sceneTheme;
+  const content = new THREE.Group();
+  const tries = Math.round(90 * preset.decor * AREA);
+  for (let i = 0; i < tries; i++) {
+    const x = (rng() - 0.5) * W, z = (rng() - 0.5) * D, d = distBox(x, z);
+    if (d < 1 || d > REACH) continue;
+    content.add(oldTuft(rng, x, 0, z, theme));
+  }
+  return patch(theme, content, ground(theme, null));
+}
+
+/**
+ * «Después»: matas de ceniza (assets/ash.js: el césped nuevo con paleta de ceniza, como
+ * mucho 3 llamadas) sobre el mismo suelo de ceniza que «antes».
+ */
+export function newAshPatch(rng, preset) {
+  const theme = preset.sceneTheme;
+  const { group } = makeAshField({ bounds: BOUNDS, heightAt, ok, rng, density: ASH_DENSITY * AREA, reach: REACH, level: preset.level, theme });
+  return patch(theme, group, ground(theme, null));
 }

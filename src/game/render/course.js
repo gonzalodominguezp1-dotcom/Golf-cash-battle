@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BALL_R, CUP_R, LOOP_LANE, LOOP_LANE_HALF, WALL_HALF, moverPos, tubeTable, wallSegmentsOf } from '../physics.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { abyssTexture, chevronTexture, crateTexture, dirtMaps, grassMaps, iceTexture, rockFloorMaps, roughTone, sandMaps, slopeShadeTexture, softDotTexture, stripeTexture, woodMaps } from './textures.js';
 import { buildPortal } from './portal.js';
 import { groundHeight, hasRelief, tierHeight } from './terrain.js';
@@ -9,6 +9,46 @@ import { lavaMaterial, waterMaterial } from './lava.js';
 import { attractionStyle, buildLoop, buildTube, buildTunnel, buildWindmill, neonGridTexture } from './attractions.js';
 import { quality } from './quality.js';
 import { createPuddles } from './cyberpunkPuddles.js';
+import { THEMES } from '../themes.js';
+import { WALL_BODY_H_NEW } from './assets/wallsCommon.js';
+import { makeStoneWall } from './assets/stoneWall.js';
+import { makeFenceWall } from './assets/fenceWall.js';
+import { makeVolcanicWall } from './assets/volcanicWall.js';
+import { fixedNeonColor, makeAsciiNeonWall } from './assets/neonWalls.js';
+import { makeIceWall } from './assets/iceWalls.js';
+import { makeWallCorner } from './assets/wallCorners.js';
+import { treeLevel } from './assets/treeKit.js';
+
+/**
+ * Familia del muro de pista de cada tema (Paso M). Copia de WALL_FAMILY del laboratorio
+ * (src/lab/assets/examples.js, «wall-new»), con el visto bueno del usuario. Un tema que no esté aquí
+ * sigue con el muro de hoy (madera redondeada y remate).
+ */
+export const WALL_FAMILY = Object.freeze({
+  meadowDay: 'stone', meadow: 'stone', jungle: 'stone', sunset: 'stone', canyon: 'stone', night: 'stone', gardenNight: 'stone',
+  beach: 'fence-beach', beachNight: 'fence-beach', autumn: 'fence-autumn',
+  caldera: 'volcanic', volcano: 'volcanic',
+  neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
+  snow: 'ice', glacier: 'ice',
+});
+
+// constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
+// Neón e hielo: semilla = índice del segmento (determinista, sin el rng del hoyo). Color del neón: fijo en neon (azul)
+// y neonPink (rosa) y cyber2078 (azul) (fixedNeonColor, el módulo ignora colorIndex).
+const WALL_MAKERS = {
+  stone: (len, theme) => makeStoneWall(len, theme),
+  'fence-beach': (len, theme) => makeFenceWall(len, theme, { variant: 'beach' }),
+  'fence-autumn': (len, theme) => makeFenceWall(len, theme, { variant: 'autumn' }),
+  volcanic: (len, theme) => makeVolcanicWall(len, theme),
+  neon: (len, theme, i, level) => makeAsciiNeonWall(len, theme, { level, colorIndex: i, seed: i }),
+  ice: (len, theme, i, level) => makeIceWall(len, theme, { level, seed: i }),
+};
+
+/** Familia del muro nuevo del tema (por identidad en THEMES, como el laboratorio) o null. */
+export function wallFamilyOf(theme) {
+  const key = Object.keys(THEMES).find((k) => THEMES[k] === theme);
+  return (key && WALL_FAMILY[key]) || null;
+}
 
 // pulso que recorre un acelerador hacia +v (la dirección del impulso, ver chevronTexture)
 function pulseAlong(material) {
@@ -57,6 +97,8 @@ export function buildCourse(scene, course, theme) {
   const style = attractionStyle(theme);
   const neon = theme.neon;
   const neonColor = (i) => neon[i % neon.length];
+  // remates de muro: neon y neonPink de un solo color (el de su paleta); los demás, por segmento
+  const wallNeonColor = (i) => fixedNeonColor(theme) ?? neonColor(i);
 
   // plataforma con el agujero del hoyo recortado
   const shape = new THREE.Shape(course.outline.map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -189,47 +231,14 @@ export function buildCourse(scene, course, theme) {
   const aoStrips = [];
   // a ras de suelo, normal hacia fuera de cada lado del contorno (para la sombra exterior)
   const outward = grounded ? outwardNormals(course.outline) : [];
+  // Paso M: muro nuevo por familia del tema (la calidad, como el resto del decorado, sale de quality().lod)
+  // muros (y sus esquinas) del tema del hoyo, o los de otro tema si el mapa lo pide: el Templo de la Selva usa las vallas de playa
+  const wallTheme = course.wallTheme ? THEMES[course.wallTheme] : theme;
+  const wallFamily = wallFamilyOf(wallTheme);
+  const wallLevel = treeLevel(quality().lod);
   wallSegmentsOf(course).forEach(([[ax, az], [bx, bz]], i) => {
-    // materiales propios para poder transparentar la pared que tapa la bola
-    // glowWalls (pradera de día): cuerpo verde y remate que brilla esmeralda a la
-    // izquierda y cian a la derecha, con los colores de theme.rim
-    const glowColor = theme.glowWalls && !neon && theme.rim ? theme.rim[(ax + bx) / 2 <= 0 ? 0 : 1] : null;
-    const wallMat = neon
-      ? new THREE.MeshStandardMaterial({ color: 0x0d0c1c, roughness: 0.4, metalness: 0.5, transparent: true })
-      : glowColor !== null
-      ? new THREE.MeshStandardMaterial({ normalMap: wood.normalMap, color: 0x23724f, roughness: 0.6, transparent: true })
-      : theme.iceWalls
-      ? new THREE.MeshStandardMaterial({ normalMap: wood.normalMap, color: 0x8fcbe8, roughness: 0.15, metalness: 0.1, transparent: true })
-      : theme.rockFloor
-        ? new THREE.MeshStandardMaterial({ ...rockWall, color: 0x8a7470, roughness: 0.95, transparent: true })
-        : theme.stoneWalls
-          ? new THREE.MeshStandardMaterial({ normalMap: wood.normalMap, color: 0xd99a4e, roughness: 0.9, transparent: true })
-          : new THREE.MeshStandardMaterial({ ...wood, roughness: 0.75, transparent: true });
-    const capMat = neon
-      ? new THREE.MeshStandardMaterial({ color: neonColor(i), emissive: neonColor(i), emissiveIntensity: 0.35, roughness: 0.3, transparent: true })
-      : glowColor !== null
-      ? new THREE.MeshStandardMaterial({ color: new THREE.Color(glowColor).multiplyScalar(0.12), emissive: glowColor, emissiveIntensity: 0.85, roughness: 0.3, transparent: true })
-      : theme.stoneWalls
-        ? new THREE.MeshStandardMaterial({ color: 0xf0bb6e, roughness: 0.85, transparent: true })
-        : theme.iceWalls
-          ? new THREE.MeshStandardMaterial({ color: 0xfafdff, roughness: 0.9, transparent: true }) // remate de nieve
-          : new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.75, envMapIntensity: 0.4, transparent: true });
-    // de noche el remate de las paredes es una tira de luz del color del contraluz
-    const baseEmissive = capMat.emissiveIntensity || 0;
-    walls.push({ a: [ax, az], b: [bx, bz], mats: [wallMat, capMat], opacity: 1, baseEmissive });
     const len = Math.hypot(bx - ax, bz - az) + WALL_HALF * 2;
     const segs = relief ? Math.max(1, Math.ceil(len / 0.2)) : 1;
-    // sin relieve las paredes llevan los cantos redondeados (con relieve hace
-    // falta una caja troceada a lo largo para seguir el césped)
-    // a ras de suelo la base queda enterrada: el bordillo asienta sin dejar rendija
-    const bodyGeo = relief ? new THREE.BoxGeometry(len, WALL_H + sink, WALL_HALF * 2, segs) : new RoundedBoxGeometry(len, WALL_H + sink, WALL_HALF * 2, 2, 0.03);
-    scaleUV(bodyGeo, len / 1.5, 1);
-    bodyGeo.translate(0, (WALL_H - sink) / 2, 0);
-    // hoyo 15: cada remate de color sube 1,5 mm más que el anterior (el orden de la lista), así en las
-    // esquinas y empalmes no compiten dos caras a la misma altura (parpadeo y solape). Su base no se mueve.
-    const capTop = theme.cyberCity && !relief ? 0.0015 * i : 0;
-    const capGeo = relief ? new THREE.BoxGeometry(len + 0.02, 0.05, WALL_HALF * 2 + 0.04, segs) : new RoundedBoxGeometry(len + 0.02, 0.06 + capTop, WALL_HALF * 2 + 0.04, 2, 0.025);
-    capGeo.translate(0, relief ? WALL_H + 0.02 : WALL_H - 0.01 + (0.06 + capTop) / 2, 0);
     // sombra de contacto: una franja oscura y difuminada al pie de la pared
     const out = outward[i];
     const ao = new THREE.PlaneGeometry(len, WALL_HALF * 2 + 0.5, relief ? segs : 1, out ? 2 : 1);
@@ -246,6 +255,48 @@ export function buildCourse(scene, course, theme) {
       p.setY(k, y);
     }
     aoStrips.push(ao);
+    if (wallFamily) {
+      walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base, sink, relief, lift }));
+      return;
+    }
+    // materiales propios para poder transparentar la pared que tapa la bola
+    // glowWalls (pradera de día): cuerpo verde y remate que brilla esmeralda a la
+    // izquierda y cian a la derecha, con los colores de theme.rim
+    const glowColor = theme.glowWalls && !neon && theme.rim ? theme.rim[(ax + bx) / 2 <= 0 ? 0 : 1] : null;
+    const wallMat = neon
+      ? new THREE.MeshStandardMaterial({ color: 0x0d0c1c, roughness: 0.4, metalness: 0.5, transparent: true })
+      : glowColor !== null
+      ? new THREE.MeshStandardMaterial({ normalMap: wood.normalMap, color: 0x23724f, roughness: 0.6, transparent: true })
+      : theme.iceWalls
+      ? new THREE.MeshStandardMaterial({ normalMap: wood.normalMap, color: 0x8fcbe8, roughness: 0.15, metalness: 0.1, transparent: true })
+      : theme.rockFloor
+        ? new THREE.MeshStandardMaterial({ ...rockWall, color: 0x8a7470, roughness: 0.95, transparent: true })
+        : theme.stoneWalls
+          ? new THREE.MeshStandardMaterial({ normalMap: wood.normalMap, color: 0xd99a4e, roughness: 0.9, transparent: true })
+          : new THREE.MeshStandardMaterial({ ...wood, roughness: 0.75, transparent: true });
+    const capMat = neon
+      ? new THREE.MeshStandardMaterial({ color: wallNeonColor(i), emissive: wallNeonColor(i), emissiveIntensity: 0.35, roughness: 0.3, transparent: true })
+      : glowColor !== null
+      ? new THREE.MeshStandardMaterial({ color: new THREE.Color(glowColor).multiplyScalar(0.12), emissive: glowColor, emissiveIntensity: 0.85, roughness: 0.3, transparent: true })
+      : theme.stoneWalls
+        ? new THREE.MeshStandardMaterial({ color: 0xf0bb6e, roughness: 0.85, transparent: true })
+        : theme.iceWalls
+          ? new THREE.MeshStandardMaterial({ color: 0xfafdff, roughness: 0.9, transparent: true }) // remate de nieve
+          : new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.75, envMapIntensity: 0.4, transparent: true });
+    // de noche el remate de las paredes es una tira de luz del color del contraluz
+    const baseEmissive = capMat.emissiveIntensity || 0;
+    walls.push({ a: [ax, az], b: [bx, bz], mats: [wallMat, capMat], opacity: 1, baseEmissive, h: WALL_H });
+    // sin relieve las paredes llevan los cantos redondeados (con relieve hace
+    // falta una caja troceada a lo largo para seguir el césped)
+    // a ras de suelo la base queda enterrada: el bordillo asienta sin dejar rendija
+    const bodyGeo = relief ? new THREE.BoxGeometry(len, WALL_H + sink, WALL_HALF * 2, segs) : new RoundedBoxGeometry(len, WALL_H + sink, WALL_HALF * 2, 2, 0.03);
+    scaleUV(bodyGeo, len / 1.5, 1);
+    bodyGeo.translate(0, (WALL_H - sink) / 2, 0);
+    // hoyo 15: cada remate de color sube 1,5 mm más que el anterior (el orden de la lista), así en las
+    // esquinas y empalmes no compiten dos caras a la misma altura (parpadeo y solape). Su base no se mueve.
+    const capTop = theme.cyberCity && !relief ? 0.0015 * i : 0;
+    const capGeo = relief ? new THREE.BoxGeometry(len + 0.02, 0.05, WALL_HALF * 2 + 0.04, segs) : new RoundedBoxGeometry(len + 0.02, 0.06 + capTop, WALL_HALF * 2 + 0.04, 2, 0.025);
+    capGeo.translate(0, relief ? WALL_H + 0.02 : WALL_H - 0.01 + (0.06 + capTop) / 2, 0);
     // se colocan en el mundo y siguen el relieve a lo largo de la pared: la base
     // se queda abajo (muro de contención) y la parte de arriba sube con el césped
     const rot = -Math.atan2(bz - az, bx - ax);
@@ -278,51 +329,20 @@ export function buildCourse(scene, course, theme) {
     scene.add(aoMesh);
   }
 
-  // postes en las esquinas
+  // esquinas por familia (sin pivote, sin corona): cada extremo de muro lleva la esquina de su familia, de la anchura
+  // del muro y 0,5 m de alto. Las vallas de playa y otoño no llevan esquina. Solo visual: la física sigue con los
+  // segmentos y su radio de choque de siempre.
   const corners = new Set();
-  const posts = [];
   for (const seg of wallSegmentsOf(course)) for (const p of seg) corners.add(p.join(','));
-  let corner = 0;
+  let cornerIndex = 0;
   for (const k of corners) {
     const [x, z] = k.split(',').map(Number);
     const h = lift(x, z);
-    const postMat = neon
-      ? new THREE.MeshStandardMaterial({ color: 0x1a1830, roughness: 0.3, metalness: 0.6, transparent: true })
-      : theme.stoneWalls
-        ? new THREE.MeshStandardMaterial({ color: 0xc88a48, roughness: 0.9, transparent: true })
-        : theme.iceWalls
-          ? new THREE.MeshStandardMaterial({ color: 0xb4dcf0, roughness: 0.15, metalness: 0.1, transparent: true })
-          : new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.4, transparent: true });
-    const ballMat = neon
-      ? new THREE.MeshStandardMaterial({ color: neonColor(corner++), emissive: neonColor(corner - 1), emissiveIntensity: 0.35, transparent: true })
-      : theme.stoneWalls
-        ? new THREE.MeshStandardMaterial({ color: 0xe6b46a, roughness: 0.85, transparent: true })
-        : theme.iceWalls
-          ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, transparent: true }) // bola de nieve
-          : new THREE.MeshStandardMaterial({ color: 0xff5a4e, emissive: 0xff3a2e, emissiveIntensity: night ? 0.35 : 0.15, transparent: true });
-    const baseEmissive = ballMat.emissiveIntensity || 0;
-
-    // con relieve el poste baja hasta el suelo de la maqueta; en una zona elevada empieza en ella
-    const from = (relief ? 0 : h) - sink, ph = WALL_H + 0.12 + h - from;
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(WALL_HALF * 1.25, WALL_HALF * 1.3, ph, 20), postMat);
-    post.position.set(x, from + ph / 2, z);
-    post.castShadow = true;
-    const ball = new THREE.Mesh(
-      new THREE.SphereGeometry(WALL_HALF * 1.1, 20, 14),
-      ballMat,
-    );
-    ball.position.set(x, h + WALL_H + 0.17, z);
-    scene.add(post, ball);
-    posts.push({
-      x,
-      z,
-      baseH: h,
-      h: h + WALL_H + 0.17,
-      meshes: [post, ball],
-      mats: [postMat, ballMat],
-      opacity: 1,
-      baseEmissive,
-    });
+    const corner = makeWallCorner(wallTheme, { level: wallLevel, colorIndex: cornerIndex, seed: cornerIndex });
+    cornerIndex++;
+    // la base queda al mismo nivel que la pared (con su mismo hundimiento) y la esquina sube 0,5 m
+    corner.position.set(x, h - sink, z);
+    scene.add(corner);
   }
 
   // setas rebotadoras
@@ -524,10 +544,47 @@ export function buildCourse(scene, course, theme) {
   tee.receiveShadow = true;
   scene.add(tee);
 
+  // muros nuevos con golpe y animación (neón, hielo); el resto no tiene nada por fotograma
+  const animatedWalls = walls.filter((w) => w.wall?.update);
+  let wallT = null;
+
   return {
     spinners,
     bumpers,
     flag: { pole, cloth },
+    /**
+     * Golpe de la bola contra un muro en (x, z), fuerza 0..1,5: lo recibe el muro nuevo más cercano que tenga
+     * golpe (neón: onda de glitch; hielo: grietas y esquirlas). Solo visual. Devuelve su userData.wall o null.
+     */
+    hitWall(x, z, strength = 1) {
+      let best = null, bestD = WALL_HALF + BALL_R + 0.1;
+      for (const w of walls) {
+        if (!w.wall?.hit) continue;
+        const { cx, cz, ux, uz, len } = w;
+        const along = Math.max(-len / 2, Math.min(len / 2, (x - cx) * ux + (z - cz) * uz));
+        const d = Math.hypot(x - (cx + ux * along), z - (cz + uz * along));
+        if (d < bestD) (bestD = d), (best = { w, along });
+      }
+      if (!best) return null;
+      best.w.wall.hit(best.along, strength);
+      return best.w.wall;
+    },
+    /** Quita los muros nuevos de la escena y libera sus geometrías y materiales propios (las texturas compartidas se quedan). */
+    dispose() {
+      for (let k = walls.length - 1; k >= 0; k--) {
+        const w = walls[k];
+        if (!w.group) continue;
+        w.group.removeFromParent();
+        w.group.traverse((o) => {
+          if (!o.isMesh) return;
+          o.geometry.dispose();
+          if (o.isInstancedMesh) o.dispose();
+        });
+        for (const m of w.own) m.dispose();
+        walls.splice(k, 1);
+      }
+      animatedWalls.length = 0;
+    },
     update(t, cameraPos, ballPos, lookPos, isOverview) {
       const cam = { x: cameraPos.x, y: cameraPos.y, z: cameraPos.z };
       const ball = ballPos ? {
@@ -564,24 +621,14 @@ export function buildCourse(scene, course, theme) {
       pole.position.y += (hc + 0.85 + targetY - pole.position.y) * 0.1;
       cloth.position.y = pole.position.y + 0.83;
 
-      // un poste se vuelve 90% invisible (10% opacidad) si tapa la pelota o si está pegado a la cámara
-      for (const p of posts) {
-        // o si está pegado a la cámara: de cerca su bola roja tapaba media pantalla en el móvil
-        const blocks = ball ? postBlocksBall(cam, ball, p) || Math.hypot(p.x - cam.x, p.z - cam.z) < 1.4 : false;
-        p.opacity += ((blocks ? 0.1 : 1) - p.opacity) * 0.2;
-        p.meshes.forEach((m) => (m.visible = true));
-        for (const m of p.mats) {
-          m.opacity = p.opacity;
-          m.depthWrite = p.opacity > 0.95;
-          if (m.emissiveIntensity !== undefined && p.baseEmissive != null) {
-            m.emissiveIntensity = p.baseEmissive * (0.15 + 0.85 * (p.opacity - 0.1) / 0.9);
-          }
-        }
-      }
+      // muros de neón e hielo: tiempo del sombreador, grietas y esquirlas (sin crear objetos)
+      const wallDt = wallT === null ? 0 : t - wallT;
+      wallT = t;
+      for (const w of animatedWalls) w.wall.update(t, wallDt);
 
       // las paredes se vuelven 90% invisibles (10% opacidad) ÚNICA Y EXCLUSIVAMENTE si tapan la pelota
       for (const w of walls) {
-        const blocks = ball ? wallBlocksBall(cam, ball, w.a, w.b, lift) : false;
+        const blocks = ball ? wallBlocksBall(cam, ball, w.a, w.b, lift, w.h) : false;
         w.opacity += ((blocks ? 0.1 : 1) - w.opacity) * 0.2;
         for (const m of w.mats) {
           m.opacity = w.opacity;
@@ -635,6 +682,132 @@ export function buildCourse(scene, course, theme) {
       });
     },
   };
+}
+
+/**
+ * Muro nuevo de un segmento (Paso M) con el módulo de su familia, colocado como el muro de hoy: centrado en el
+ * segmento, eje local +x de a hacia b, base a la altura de su zona. Física intacta: es solo visual.
+ * - Materiales: los que el módulo comparte entre tramos (caché por paleta) se clonan por tramo (las texturas siguen
+ *   compartidas) para que la transparencia de un muro no aclare los demás; se marcan transparentes como los de hoy.
+ *   Los que ya son de un solo tramo (neón; grietas del hielo) se usan tal cual.
+ * - mats (transparencia): los materiales reales de sus mallas salvo las grietas del hielo (van por alphaTest).
+ * - A ras de suelo (sink) el cuerpo baja hasta -sink sin perder altura (escala en y), como el bordillo de hoy.
+ * - Con relieve el cuerpo se trocea cada 0,2 m a lo largo y la parte de arriba sube con el césped; la base (por
+ *   debajo de 5 cm) se queda abajo: muro de contención, como hoy.
+ */
+function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, relief, lift }) {
+  const [ax, az] = a, [bx, bz] = b;
+  const group = WALL_MAKERS[family](len, theme, i, level);
+  const wall = group.userData.wall;
+  const rot = -Math.atan2(bz - az, bx - ax);
+  const cx = (ax + bx) / 2, cz = (az + bz) / 2;
+  const ux = Math.cos(-rot), uz = Math.sin(-rot);
+  const H = WALL_BODY_H_NEW;
+  const k = (H + sink) / H;
+  const crackMat = wall.crack?.material;
+  const perWall = new Set([...(family === 'neon' ? wall.mats : []), crackMat].filter(Boolean));
+  const clones = new Map();
+  const own = new Set(perWall);
+  const mine = (m) => {
+    if (perWall.has(m)) return m;
+    if (!clones.has(m)) {
+      const c = m.clone();
+      c.transparent = true;
+      clones.set(m, c);
+      own.add(c);
+    }
+    return clones.get(m);
+  };
+  group.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = mine(o.material);
+    if (o === wall.crack || o === wall.shards) return;
+    // cuerpo del muro
+    if (sink) {
+      o.geometry.scale(1, k, 1);
+      o.geometry.translate(0, -sink, 0);
+    }
+    if (relief) {
+      const src = o.geometry;
+      let g = sliceAlongX(src, 0.2);
+      if (src.index) {
+        const m = mergeVertices(g);
+        g.dispose();
+        g = m;
+      }
+      src.dispose();
+      const p = g.attributes.position;
+      const floor = -sink + 0.05 * k;
+      for (let v = 0; v < p.count; v++) {
+        if (p.getY(v) < floor) continue;
+        const x = p.getX(v);
+        p.setY(v, p.getY(v) + lift(cx + ux * x, cz + uz * x));
+      }
+      g.computeVertexNormals();
+      g.computeBoundingBox();
+      g.computeBoundingSphere();
+      o.geometry = g;
+    }
+    o.castShadow = o.receiveShadow = true;
+  });
+  group.rotation.y = rot;
+  group.position.set(cx, base, cz);
+  const mats = [];
+  group.traverse((o) => o.isMesh && o.material !== crackMat && !mats.includes(o.material) && mats.push(o.material));
+  const entry = { a, b, mats, opacity: 1, baseEmissive: wall.baseEmissive ?? 0, h: H, wall, group, own, len, cx, cz, ux, uz };
+  group.name = `course-wall-${family}`;
+  group.userData.courseWall = { family, wall, entry, h: H };
+  scene.add(group);
+  return entry;
+}
+
+/**
+ * Trocea una geometría con planos x = n·step (sin índice a la salida, todos los atributos interpolados). Los cortes
+ * caen en los mismos x en los dos triángulos de una arista: sin grietas. Para que el muro siga el relieve.
+ */
+function sliceAlongX(geo, step) {
+  const src = geo.index ? geo.toNonIndexed() : geo;
+  const names = Object.keys(src.attributes);
+  const attrs = names.map((n) => src.attributes[n]);
+  const out = names.map(() => []);
+  const vert = (i) => attrs.map((at) => Array.from(at.array.subarray(i * at.itemSize, (i + 1) * at.itemSize)));
+  const lerpV = (p, q, t) => p.map((a, ai) => a.map((v, c) => v + (q[ai][c] - v) * t));
+  const xOf = (v) => v[names.indexOf('position')][0];
+  const emit = (v) => v.forEach((a, ai) => out[ai].push(...a));
+  // recorta un polígono al semiespacio s·(x - x0) >= 0
+  const clip = (poly, x0, s) => {
+    const res = [];
+    for (let j = 0; j < poly.length; j++) {
+      const p = poly[j], q = poly[(j + 1) % poly.length];
+      const dp = s * (xOf(p) - x0), dq = s * (xOf(q) - x0);
+      if (dp >= 0) res.push(p);
+      if ((dp >= 0) !== (dq >= 0)) res.push(lerpV(p, q, dp / (dp - dq)));
+    }
+    return res;
+  };
+  const n = src.attributes.position.count;
+  for (let i = 0; i + 2 < n; i += 3) {
+    const tri = [vert(i), vert(i + 1), vert(i + 2)];
+    const xs = tri.map(xOf);
+    const lo = Math.min(...xs), hi = Math.max(...xs);
+    const cuts = [];
+    for (let c = Math.floor(lo / step) + 1; c * step < hi - 1e-6; c++) if (c * step > lo + 1e-6) cuts.push(c * step);
+    if (!cuts.length) {
+      tri.forEach(emit);
+      continue;
+    }
+    const bounds = [lo, ...cuts, hi];
+    for (let s = 0; s + 1 < bounds.length; s++) {
+      let poly = tri;
+      if (s > 0) poly = clip(poly, bounds[s], 1);
+      if (s + 2 < bounds.length) poly = clip(poly, bounds[s + 1], -1);
+      for (let j = 1; j + 1 < poly.length; j++) [poly[0], poly[j], poly[j + 1]].forEach(emit);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  names.forEach((nm, ai) => g.setAttribute(nm, new THREE.Float32BufferAttribute(out[ai], attrs[ai].itemSize)));
+  if (src !== geo) src.dispose();
+  return g;
 }
 
 /**
@@ -893,8 +1066,9 @@ function bullseye(x, z) {
   return g;
 }
 
-// Comprueba si un muro corta la línea de visión 3D entre la cámara y la pelota
-function wallBlocksBall(cam, ball, [ax, az], [bx, bz], lift) {
+// Comprueba si un muro corta la línea de visión 3D entre la cámara y la pelota. `wallH`: altura del cuerpo del
+// muro (la del muro nuevo, WALL_BODY_H_NEW; los muros de hoy pasan WALL_H)
+export function wallBlocksBall(cam, ball, [ax, az], [bx, bz], lift, wallH = WALL_BODY_H_NEW) {
   const cross = (ux, uz, vx, vz) => ux * vz - uz * vx;
   const rx = ball.x - cam.x, rz = ball.z - cam.z;
   const sx = bx - ax, sz = bz - az;
@@ -914,28 +1088,10 @@ function wallBlocksBall(cam, ball, [ax, az], [bx, bz], lift) {
   const clampedU = Math.max(0, Math.min(1, u));
   const wx = ax + clampedU * (bx - ax), wz = az + clampedU * (bz - az);
   const groundH = lift ? lift(wx, wz) : 0;
-  const wallTop = groundH + WALL_H + 0.04;
+  const wallTop = groundH + wallH + 0.04;
 
   // Solo obstruye si el rayo cámara->pelota pasa por debajo de la coronación del muro
   return rayY < wallTop;
-}
-
-// Comprueba si un poste de esquina bloquea la visión de la pelota
-function postBlocksBall(cam, ball, p) {
-  const dx = ball.x - cam.x, dz = ball.z - cam.z;
-  const lenSq = dx * dx + dz * dz;
-  if (lenSq < 1e-6) return false;
-  const t = ((p.x - cam.x) * dx + (p.z - cam.z) * dz) / lenSq;
-
-  // El poste debe estar estrictamente entre la cámara y la pelota
-  if (t <= 0.02 || t >= 0.98) return false;
-
-  const rx = cam.x + t * dx, rz = cam.z + t * dz;
-  const dXZ = Math.hypot(p.x - rx, p.z - rz);
-  if (dXZ > WALL_HALF * 2.0) return false;
-
-  const rayY = cam.y + t * (ball.y - cam.y);
-  return rayY <= p.h;
 }
 
 // Comprueba si una seta rebotadora bloquea la visión de la pelota

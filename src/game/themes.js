@@ -244,6 +244,7 @@ export const THEMES = {
     flowers: false,
     clouds: 0x24080a,
     floaters: { color: 0xff7a2a, count: 140, size: 0.07, speed: 0.9, glow: true },
+    eruption: true, // columna de ceniza y brasas (assets/eruption.js)
   },
   // dentro del volcán: cámara de magma con paredes de roca, lago de lava
   // alrededor y la boca del cráter arriba (caldera: se construye la cueva)
@@ -270,6 +271,7 @@ export const THEMES = {
     flowers: false,
     clouds: 0x4a2a2a,
     floaters: { color: 0xff8a3a, count: 180, size: 0.06, speed: 0.7, glow: true },
+    eruption: true, // columna de ceniza y brasas (assets/eruption.js)
   },
   // neón: pista oscura con bordes de luz (neon son los colores de las luces)
   neon: {

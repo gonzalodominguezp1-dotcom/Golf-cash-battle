@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { applyWind, WIND_LAYERS } from './wind.js';
+import { TAU, LEVELS, lerp, range, smooth, treeLevel, withRim } from './treeKit.js';
 
 // Árbol redondo del estilo liso (paso 1 de 02-DOCS/wiki/ftd/assets-entorno-1a1.md).
 //
@@ -28,9 +29,6 @@ export const ROUND_TREE_BUDGET = { low: 250, medium: 600, high: 1200 };
 export const ROUND_TREE_VARIANTS = 4;
 export const ROUND_TREE_DEFAULTS = { leaves: [0x4caf3c, 0x3f9f45, 0x66bd3f, 0x2f8f3f], bark: 0x7a4e2c };
 
-const LEVELS = ['low', 'medium', 'high'];
-const TAU = Math.PI * 2;
-
 // detalle por calidad: tronco/rama [lados, tramos], icosaedro de los racimos,
 // racimos de relleno (extras) y tarjetas de hojas por racimo de radio 0,55 m
 const DETAIL = {
@@ -44,50 +42,10 @@ const CULL = 0.8; // una cara se quita si está dentro del 80 % de otro racimo (
 const CARD_POOL = 14; // tarjetas candidatas por racimo (se tiran siempre, se usan según la calidad)
 const PHASE_SPREAD = 0.9; // diferencia máxima de fase entre racimos (rad): se mueven parecido y no se abren huecos
 
-/** Calidad como nombre ('low'...), preset del laboratorio ({ level }), lod (0/1/2) o número. */
-export function roundTreeLevel(q) {
-  if (typeof q === 'string') return LEVELS.includes(q) ? q : 'medium';
-  if (typeof q === 'number' && Number.isFinite(q)) return LEVELS[Math.max(0, Math.min(2, Math.round(q)))];
-  if (q && typeof q === 'object') {
-    if (LEVELS.includes(q.level)) return q.level;
-    if (Number.isFinite(q.lod)) return LEVELS[Math.max(0, Math.min(2, Math.round(q.lod)))];
-  }
-  return 'medium';
-}
+/** Calidad como nombre ('low'...), preset del laboratorio ({ level }), lod (0/1/2) o número. Misma regla que treeKit. */
+export const roundTreeLevel = treeLevel;
 
 // ---------- materiales (compartidos por todos los árboles) ----------
-
-/**
- * Luz de borde a contraluz: el borde de la copa se enciende con el color del sol
- * teñido por la hoja (como si la luz la atravesara), más cuando el sol está detrás.
- * unflip: en materiales de dos caras la normal no se da la vuelta por detrás
- * (las tarjetas se iluminan igual por las dos caras, como la copa que las rodea).
- */
-function withRim(material, strength, unflip = false) {
-  const prev = material.onBeforeCompile;
-  const prevKey = material.customProgramCacheKey.call(material);
-  const rim = [
-    '#if NUM_DIR_LIGHTS > 0',
-    '{',
-    '  float gcbRim = pow(1.0 - saturate(dot(normal, geometryViewDir)), 3.0);',
-    '  float gcbBack = saturate(-dot(directionalLights[0].direction, geometryViewDir));',
-    `  outgoingLight += diffuseColor.rgb * directionalLights[0].color * gcbRim * (0.3 + 0.7 * gcbBack) * ${strength.toFixed(3)};`,
-    '}',
-    '#endif',
-  ].join('\n');
-  material.onBeforeCompile = function (sh, renderer) {
-    prev?.call(this, sh, renderer);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `${rim}\n#include <opaque_fragment>`);
-    if (unflip) {
-      sh.fragmentShader = sh.fragmentShader.replace(
-        '#include <normal_fragment_begin>',
-        '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n  normal *= faceDirection;\n#endif',
-      );
-    }
-  };
-  material.customProgramCacheKey = () => `rim:${strength}:${unflip ? 1 : 0}|${prevKey}`;
-  return material;
-}
 
 /** Ramillete de hojas en blanco y gris (el color lo pone el vértice), fondo transparente. */
 function leafCardTexture() {
@@ -149,9 +107,6 @@ export function roundTreeMaterials() {
 
 // ---------- plan: todas las tiradas del rng (no dependen de la calidad) ----------
 
-const lerp = (a, b, t) => a + (b - a) * t;
-const range = (rng, [a, b]) => lerp(a, b, rng());
-const smooth = (e0, e1, x) => THREE.MathUtils.smoothstep(x, e0, e1);
 const UP = new THREE.Vector3(0, 1, 0);
 
 // forma de cada variante: altura del tronco h, inclinación lean, radio r0, ramas

@@ -286,11 +286,15 @@ function measure(s, r, canvasH) {
 }
 
 let last = performance.now();
+let labT = 0; // reloj del laboratorio para los muros animados (neón, golpe)
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  labT += dt;
   if (windOk) wind.updateWind(dt);
+  // muros con animación propia (neón ASCII, hielo con esquirlas): contrato wall.update(t, dt)
+  for (const s of sides) s.asset?.userData.wall?.update?.(labT, dt);
   const canvasH = stage.clientHeight;
   const doMeasure = measureNow || frame % 30 === 0;
   measureNow = false;
@@ -341,6 +345,10 @@ $('angle').addEventListener('input', () => {
 });
 $('gust').addEventListener('click', () => {
   if (windOk) wind.triggerGust();
+});
+// golpe de bola contra el muro (solo visual): contrato wall.hit(x, fuerza) en el centro del tramo
+$('hit').addEventListener('click', () => {
+  for (const s of sides) s.asset?.userData.wall?.hit?.(0, 1);
 });
 
 applyWindUi();

@@ -12,6 +12,9 @@ import { makeWallCorner } from '../../game/render/assets/wallCorners.js';
 import { oldAshPatch, newAshPatch } from './grassPatch.js';
 import { makeAsciiClouds, makeAsciiPillars, makeAsciiFlyers } from '../../game/render/assets/asciiNeon.js';
 import { makeEruption } from '../../game/render/assets/eruption.js';
+import { makeVolcanicTree, makeVolcanicRock } from '../../game/render/assets/volcanic.js';
+import { makeDeadTree } from '../../game/render/assets/specials.js';
+import { makeRock } from '../../game/render/assets/rock.js';
 import { woodMaps, rockFloorMaps } from '../../game/render/textures.js';
 import { THEMES } from '../../game/themes.js';
 import { WALL_HALF } from '../../game/physics.js';
@@ -216,4 +219,24 @@ registerAsset({
   label: 'Cielo neón · naves ASCII (profundidad 3D)',
   makeOld: () => null,
   makeNew: asciiLab(makeAsciiFlyers),
+});
+
+// Árboles y rocas volcánicas (Paso V2, assets/volcanic.js): solo lava (`volcano`) y caldera.
+// «Antes» = lo que hay hoy en el juego para esos temas: el árbol seco (makeDeadTree, specials.js) y el montón de
+// piedras (makeRock tipo `pile`, rock.js). Copia de las llamadas que hace environment.js, sin tocarlo.
+const VOLCANIC_THEMES = new Set(['volcano', 'caldera']);
+const volcanicLevel = (preset) => (typeof preset.level === 'string' ? preset.level : 'medium');
+
+registerAsset({
+  id: 'volcanic-tree',
+  label: 'Lava y caldera · árbol calcinado (V2)',
+  makeOld: (rng, preset) => (VOLCANIC_THEMES.has(themeIdOf(preset.sceneTheme)) ? makeDeadTree(rng, volcanicLevel(preset)) : null),
+  makeNew: (rng, preset) => (VOLCANIC_THEMES.has(themeIdOf(preset.sceneTheme)) ? withLab(makeVolcanicTree(rng, volcanicLevel(preset)), { dist: 9, target: [0, 1.2, 0] }) : null),
+});
+
+registerAsset({
+  id: 'volcanic-rock',
+  label: 'Lava y caldera · roca volcánica (basalto y escoria, V2)',
+  makeOld: (rng, preset) => (VOLCANIC_THEMES.has(themeIdOf(preset.sceneTheme)) ? makeRock(rng, volcanicLevel(preset), { type: 'pile' }) : null),
+  makeNew: (rng, preset) => (VOLCANIC_THEMES.has(themeIdOf(preset.sceneTheme)) ? withLab(makeVolcanicRock(rng, volcanicLevel(preset)), { dist: 5, target: [0, 0.2, 0] }) : null),
 });
