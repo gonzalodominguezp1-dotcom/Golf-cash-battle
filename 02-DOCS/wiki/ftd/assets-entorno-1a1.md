@@ -146,7 +146,10 @@ los entornos tras la aprobación.
 ## ESTADO ACTUAL (2026-11-30)
 **Hecho y aprobado por el usuario (visto bueno 2026-11-30):** L (laboratorio), 0 (viento), 1 (árbol redondo), 2 (pino), 3 (palmera), 4 (arbustos), 5 (césped), 6 (flores), 7 (rocas), 8 (agua), 9 (especiales), los muros, el neón (N2 ciudad, N3 pilones y cristales, N4 suelo y montañas, N6 agua), el volumen de los elementos ASCII del cielo neón (N7), la ceniza y erupción (V1) y los árboles y rocas volcánicas (V2, visto bueno 2026-11-30, commit `8fe01cd` en `claude/paso-v2-volcan-1c55c5`).
 
-**Decisiones del usuario (2026-11-30):**
+**Decisiones del usuario (2026-11-30, V4 caldera):**
+- Presupuesto de la caldera: fluido en un Nothing Phone 2a y en un portátil con gráficos integrados de hace unas 4 generaciones. Los triángulos por calidad se ajustan a esa estimación (ver V4), no a los del árbol redondo.
+- El humo viejo de la caldera (10 icosaedros) se quita: lo sustituyen la erupción y el humo del lago.
+- El lago de V3 se queda tal cual. La «pared» es la pared de dentro del cráter (`volcanoShell`): hay que ajustar su base al borde del lago para que la orilla incandescente no quede tapada.
 - Los colores actuales de las nubes y naves ASCII del cielo neón se quedan. No se hace el cambio a un solo color.
 - Paso V2 (árboles y rocas volcánicas) se hace en una sesión nueva: `paso-v2-volcan`, en su propio worktree desde `la-chaqueta-bionica`.
 - Paso T (un tema distinto por mapa) y Paso F (cierre) se hacen cuando todo lo demás esté hecho.
@@ -184,7 +187,7 @@ Luces (F2), shaders y optimización: no tocar (aplazado).
 - [x] Paso 8 — agua (`water.js` integrado en `environment.js` 2026-11-19; visto bueno 2026-11-30).
 - [x] Paso 9 — especiales (pino nevado, cactus, árbol seco): visto bueno 2026-11-30; integrados en `environment.js`.
 - [x] Muros (antes llamado «Paso M»): visto bueno 2026-11-30. Los 17 temas construyen sus muros con su familia en `course.js`; esquina de 0,5 m por familia, sin pivote; vallas de playa y otoño sin esquina; neón fijo (azul en `neon` y `cyber2078`, rosa en `neonPink`); el Templo de la Selva usa muros de playa (`wallTheme: 'beach'`). Pendiente solo: decidir si las nubes y naves ASCII del cielo van en un solo color (la profundidad 3D está en N7).
-- [ ] Paso V — lava y caldera. V1 (ceniza y erupción): visto bueno 2026-11-30, integrado en el juego (`environment.js`). V2 (árboles y rocas volcánicas): visto bueno 2026-11-30, commit `8fe01cd`, sin sustituir en `environment.js` (el laboratorio lo muestra). V3 (lago de lava): hecho en código, sin commit, pendiente de visto bueno (laboratorio `volcano` y `caldera`). V4: sin empezar.
+- [ ] Paso V — lava y caldera. V1 (ceniza y erupción): visto bueno 2026-11-30, integrado en el juego (`environment.js`). V2 (árboles y rocas volcánicas): visto bueno 2026-11-30, commit `8fe01cd`, sin sustituir en `environment.js` (el laboratorio lo muestra). V3 (lago de lava, con humo y erupción rediseñada): commit `62de70b`, pendiente de visto bueno (laboratorio `volcano` y `caldera`). El usuario aprueba el lago (2026-11-30). V4 (caldera): prompt listo, sin empezar; decisiones del usuario abajo.
 - [ ] Paso T — un tema distinto por mapa: sin empezar.
 - [ ] Luces (F2), shaders y optimización: aplazado por decisión del usuario (2026-11-24).
 - [ ] Paso F — cierre: pendiente. Ya retirados `makeRock` y `makeFlower` de `environment.js` (2026-11-24). Falta retirar `makeTree`, `makeTuft`, `makeGrassClump` y `waterShader` cuando lava y caldera ya no los usen. La familia `makeLush*`, `makeReeds` y `makeLilyPad` sale con el hub 3D y el «Antes» del agua (decidido 2026-11-24).
@@ -217,7 +220,7 @@ Las luces de la lava (`course.js` ~694, ~773, ~859) no se tocan: van en la fase 
   commiteados allí) con un merge sin commit; V2 queda encima, sin commit. Así `examples.js` carga y se ven las
   entradas de V2 en el laboratorio.
 
-#### V3 — Lago de lava (hecho en código 2026-11-30, sin commit; pendiente de visto bueno)
+#### V3 — Lago de lava (hecho 2026-11-30, commit `62de70b`; pendiente de visto bueno)
 - Hecho: `src/game/render/assets/volcanicLake.js` (`makeVolcanicLake`, `volcanicLakeMaterial`): rejilla n×n sobre un cuadrado;
   forma `disc` (caldera: cuadrado→disco con borde irregular, armónicos 3 y 5) o `plane` (volcano: rectángulo). Atributo
   `aEdge` (0 centro, 1 orilla): el sombreador enciende la orilla y dentro va la costra y el magma de lavaMaterial (lava.js).
@@ -229,7 +232,10 @@ Las luces de la lava (`course.js` ~694, ~773, ~859) no se tocan: van en la fase 
   3 m (el juego lo saca de `volcanoShape`).
 - Laboratorio: entrada `volcanic-lake` en `src/lab/assets/examples.js`, solo para `volcano` (plano) y `caldera` (disco).
 - Humo y movimiento (2026-11-30, pedido del usuario): nube de puntos sobre el lago (`VOLCANIC_SMOKE_COUNT` 24/48/80), que sube
-  2,6 m y se desvía con ráfagas lentas; caliente cerca del lago y gris arriba. La superficie se mece 0,01-0,02 m. Dos llamadas
+  3,2 m y se desvía con ráfagas lentas; caliente cerca del lago y gris arriba. Rediseñado por Opus (2026-11-30): bocanadas
+  en columna con ruido en el fragmento, sin partículas redondas (0 triángulos de humo, 2 llamadas por lago).
+- Erupción rediseñada por Opus (2026-11-30, `eruption.js`): ceniza en bocanadas grandes con ruido (sin círculos), brasas
+  en tiro parabólico estiradas según su velocidad. Mismo contrato y presupuestos de puntos; la versión de V1 queda sustituida. La superficie se mece 0,01-0,02 m. Dos llamadas
   por lago (malla + humo). `setVolcanicLakeTime(t)` mueve lava y humo a la vez.
 - Tests: `tests/volcanic-lake.test.js` (10 tests, en verde).
 - **No sustituido en `environment.js`**: el juego sigue igual hasta el visto bueno. Las luces de la lava (`course.js`) no se tocan.
