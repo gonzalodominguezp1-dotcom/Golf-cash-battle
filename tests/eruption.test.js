@@ -48,10 +48,12 @@ test('erupción: determinista (misma semilla y mismo tiempo, mismas posiciones) 
   a.update(3.7);
   b.update(3.7);
   for (let i = 0; i < 2; i++) {
-    const pa = a.group.children[i].geometry.attributes.position.array;
-    const pb = b.group.children[i].geometry.attributes.position.array;
-    assert.deepEqual(Array.from(pa), Array.from(pb), `malla ${i}`);
-    assert.ok(Array.from(pa).every((v) => Number.isFinite(v)), `malla ${i} con valores no finitos`);
+    // posición y lo que el sombreador lee por fotograma (vida, giro, velocidad de las brasas)
+    for (const [name, attr] of Object.entries(a.group.children[i].geometry.attributes)) {
+      const pa = attr.array, pb = b.group.children[i].geometry.attributes[name].array;
+      assert.deepEqual(Array.from(pa), Array.from(pb), `malla ${i}, ${name}`);
+      assert.ok(Array.from(pa).every((v) => Number.isFinite(v)), `malla ${i}, ${name} con valores no finitos`);
+    }
   }
 });
 

@@ -13,6 +13,8 @@ import { oldAshPatch, newAshPatch } from './grassPatch.js';
 import { makeAsciiClouds, makeAsciiPillars, makeAsciiFlyers } from '../../game/render/assets/asciiNeon.js';
 import { makeEruption } from '../../game/render/assets/eruption.js';
 import { makeVolcanicTree, makeVolcanicRock } from '../../game/render/assets/volcanic.js';
+import { makeVolcanicLake, setVolcanicLakeTime } from '../../game/render/assets/volcanicLake.js';
+import { oldLavaDisc, oldLavaPlane } from './lavaPatch.js';
 import { makeDeadTree } from '../../game/render/assets/specials.js';
 import { makeRock } from '../../game/render/assets/rock.js';
 import { woodMaps, rockFloorMaps } from '../../game/render/textures.js';
@@ -239,4 +241,28 @@ registerAsset({
   label: 'Lava y caldera · roca volcánica (basalto y escoria, V2)',
   makeOld: (rng, preset) => (VOLCANIC_THEMES.has(themeIdOf(preset.sceneTheme)) ? makeRock(rng, volcanicLevel(preset), { type: 'pile' }) : null),
   makeNew: (rng, preset) => (VOLCANIC_THEMES.has(themeIdOf(preset.sceneTheme)) ? withLab(makeVolcanicRock(rng, volcanicLevel(preset)), { dist: 5, target: [0, 0.2, 0] }) : null),
+});
+
+// Lago de lava (Paso V3, volcanicLake.js). «Antes»: el plano de lava (volcano) y el disco del cráter (caldera) de hoy.
+// «Después»: malla con orilla incandescente. La maqueta usa semilados de 3 m (el juego los saca de su terreno).
+const LAKE_LAB_R = 3;
+const LAVA_LAKE_THEMES = { volcano: 'plane', caldera: 'disc' };
+// el lago va 2 cm sobre el suelo de la maqueta (a y=0 lucha con el suelo)
+const lift = (g) => ((g.position.y = 0.02), g);
+// el reloj del laboratorio mueve la lava y el humo del lago nuevo
+const lakeWall = (g) => ((g.userData.wall = { update: (t) => setVolcanicLakeTime(t) }), g);
+registerAsset({
+  id: 'volcanic-lake',
+  label: 'Lava y caldera · lago de lava (plano de lava y disco del cráter, V3)',
+  makeOld: (rng, preset) => {
+    const id = themeIdOf(preset.sceneTheme);
+    if (id === 'volcano') return lift(withLab(oldLavaPlane(2 * LAKE_LAB_R), { dist: 7, target: [0, 0, 0], noPad: true }));
+    if (id === 'caldera') return lift(withLab(oldLavaDisc(1.12 * LAKE_LAB_R), { dist: 8, target: [0, 0, 0], noPad: true }));
+    return null;
+  },
+  makeNew: (rng, preset) => {
+    const shape = LAVA_LAKE_THEMES[themeIdOf(preset.sceneTheme)];
+    if (!shape) return null;
+    return lakeWall(lift(withLab(makeVolcanicLake(rng, volcanicLevel(preset), { shape, rx: LAKE_LAB_R, rz: LAKE_LAB_R }), { dist: 7, target: [0, 0, 0], noPad: true })));
+  },
 });
