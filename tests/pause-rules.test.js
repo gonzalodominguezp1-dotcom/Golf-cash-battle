@@ -40,10 +40,11 @@ test('quitWarning: en vivo con este hoyo ya enviado solo penaliza los que faltan
   assert.doesNotMatch(w, /este hoyo/);
 });
 
-test('quitWarning: si el servidor ya te da por terminado, salir no cuesta nada (tampoco en el desempate)', () => {
+test('quitWarning: si el servidor ya te da por terminado, el premio llega igual, pero no sumas XP, victoria ni racha (tampoco en el desempate)', () => {
   for (const tiebreak of [false, true]) {
     const w = quitWarning({ mode: 'live', entryFee: 5, holesLeft: 0, tiebreak, finished: true });
     assert.match(w, /el premio te llega igual/);
+    assert.match(w, /no sumas la XP, la victoria ni la racha/);
     assert.doesNotMatch(w, /pierdes|renuncias/);
   }
 });

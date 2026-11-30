@@ -1551,7 +1551,7 @@ function retryMsg(text, retry, { onCancel, cancelLabel = 'Cancelar y salir' } = 
       <div class="card">
         <h2>Sin conexión</h2>
         <p class="sub">${text}</p>
-        <button type="button" class="primary">${icon('restart')}Reintentar</button>
+        <button type="button" class="primary retry">${icon('restart')}Reintentar</button>
         ${cancelBtnHtml}
       </div>
     </div>`);

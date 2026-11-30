@@ -129,7 +129,7 @@ test('con un resultado o una confirmación a la vista no se abre la pausa', () =
 
 // ---------- avisos (.overlay) ----------
 
-const NOTICE = '<div class="overlay"><div class="card"><button class="primary">Reintentar</button><button class="ghost cancel">Salir</button></div></div>';
+const NOTICE = '<div class="overlay"><div class="card"><button class="primary retry">Reintentar</button><button class="ghost cancel">Salir</button></div></div>';
 function notice(x, log = x.log) {
   const box = dom.doc.createElement('div');
   box.innerHTML = NOTICE;
@@ -163,18 +163,41 @@ test('con un aviso a la vista no se abre la pausa; al quitarlo, sí', () => scen
   assert.equal(x.layers.pauseOpen, true);
 }));
 
-// como siempre: Esc pulsa el primer botón del aviso, que en retryMsg es «Reintentar»
-for (const code of ['Enter', 'Escape']) {
-  test(`${code} con un aviso es suyo y no abre la pausa, tampoco si esa misma tecla lo cierra`, () => scene(async (x) => {
+for (const [code, done] of [['Enter', 'retry'], ['Escape', 'cancel']]) {
+  test(`${code} con un aviso es suyo (${done}) y no abre la pausa, tampoco si esa misma tecla lo cierra`, () => scene(async (x) => {
     withKeys(x, () => {
       x.layers.showNotice(notice(x));
       dom.doc.pressKey(code, { target: dom.body });
-      assert.deepEqual(x.log, ['retry']);
+      assert.deepEqual(x.log, [done]);
       assert.equal(x.layers.pauseOpen, false);
       assert.equal(x.s.game.paused, false);
     });
   }));
 }
+
+test('Esc nunca pulsa «Reintentar»: sin una opción segura no hace nada, y la tecla tampoco llega al juego', () => scene(async (x) => {
+  withKeys(x, () => {
+    const el = notice(x);
+    el.querySelector('.cancel').remove();
+    x.layers.showNotice(el);
+    const ev = dom.doc.pressKey('Escape', { target: dom.body });
+    assert.deepEqual(x.log, []);
+    assert.equal(el.isConnected, true);
+    assert.equal(ev.stoppedNow, true);
+  });
+}));
+
+test('Esc sigue cerrando los avisos de un solo botón que no reintenta («Volver al lobby»)', () => scene(async (x) => {
+  withKeys(x, () => {
+    const el = notice(x);
+    el.querySelector('.retry').remove();
+    el.querySelector('.cancel').classList.remove('cancel');
+    el.querySelector('.ghost').addEventListener('click', () => x.log.push('lobby'));
+    x.layers.showNotice(el);
+    dom.doc.pressKey('Escape', { target: dom.body });
+    assert.ok(x.log.includes('lobby'));
+  });
+}));
 
 test('un aviso que llega con la pausa abierta la cierra en silencio y se queda con Enter', () => scene(async (x) => {
   withKeys(x, () => {

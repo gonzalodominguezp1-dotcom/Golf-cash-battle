@@ -81,6 +81,11 @@ test('los avisos no conviven con la pausa: se enseñan con showNotice, y Enter y
   assert.match(open, /^\s*if \(layers\.pauseOpen\) return layers\.resumePause\(\);\s*if \(!layers\.canPause\) return;\s*game\.setPaused/);
 });
 
+test('«Reintentar» lleva su clase en el aviso: Esc no lo pulsa (ver overlayKey)', () => {
+  assert.match(body('retryMsg'), /class="primary retry">.{0,40}Reintentar</);
+  assert.equal(main.split('Reintentar</button>').length - 1, 1, 'ningún otro aviso con «Reintentar»');
+});
+
 test('la navegación pasa por la guarda de la partida, también al repintar la misma pantalla', () => {
   const routing = body('startRouting');
   assert.match(routing, /guardPlayNavigation\(\{ router, \.\.\.playSession, ask: askLiveQuit \}\)/);

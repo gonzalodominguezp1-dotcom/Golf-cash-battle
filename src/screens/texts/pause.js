@@ -30,7 +30,7 @@ register('pause', {
   quitLive: 'Si sales ahora abandonas: este hoyo y los que te faltan cuentan con el máximo de golpes. La entrada de {fee} monedas no se devuelve.',
   quitLiveSent: 'Si sales ahora abandonas: los hoyos que te faltan cuentan con el máximo de golpes. La entrada de {fee} monedas no se devuelve.',
   quitLiveRound: 'Has completado tu ronda y tu resultado cuenta. Si hay empate en cabeza, se juega un desempate: si sales ahora, renuncias a él. La entrada de {fee} monedas no se devuelve.',
-  quitLiveDone: 'Ya has terminado. Si sales, el premio te llega igual al saldo.',
+  quitLiveDone: 'Ya has terminado. Si sales, el premio te llega igual al saldo, pero no sumas la XP, la victoria ni la racha.',
   quitLiveTiebreak: 'Si sales ahora pierdes el desempate. La entrada de {fee} monedas no se devuelve.',
   // reloj
   clockLive: 'La partida sigue en directo: el reloj del hoyo no se para · quedan {s} s',
