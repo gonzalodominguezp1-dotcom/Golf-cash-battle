@@ -18,6 +18,10 @@ register('results', {
   bestPar: 'Par',
   bestBogey: 'Bogey',
   bestDouble: 'Doble bogey',
+  overPar: '+{n} sobre el par',
+  // monedas
+  coinsOne: '1 moneda',
+  coinsMany: '{n} monedas',
   // veredicto
   kickerWin: 'VICTORIA',
   kickerPlace: '{n}.º PUESTO',
@@ -67,11 +71,17 @@ register('results', {
   tiebreakPos: '{n}.º en el desempate',
   cardBirdies: 'Birdies',
   cardPar: 'par {n}',
+  cardBest: 'Mejor hoyo',
+  cardBestValue: '{n} · {label}',
   // podio
   podiumTitle: 'Clasificación',
   you: 'Tú',
   rankingOpen: 'Ver clasificación completa',
-  botTag: 'bot · no cuenta para el premio',
+  botTag: 'sin premio',
+  rowTiebreak: 'Desempate {d} m',
+  rowOutOfTime: 'Hoyo {n} fuera de tiempo',
+  cellPending: 'Sin jugar',
+  cellUnknown: 'Sin datos',
   provisionalTitle: 'Clasificación provisional',
   // progreso
   progressTitle: 'Tu progreso',

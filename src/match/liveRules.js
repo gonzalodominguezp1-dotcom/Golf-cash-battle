@@ -145,8 +145,10 @@ export function myTiebreak({ players, holes, me }) {
 export function liveStandings(match, roster, botScores) {
   const rows = roster.flatMap((r) => {
     if (r.isBot) {
-      const scores = botScores.map((h) => h?.[r.id]).filter((s) => s != null);
-      return [{ id: r.id, name: `${r.name} · bot`, color: r.color, isBot: true, scores, total: scores.reduce((a, b) => a + b, 0) }];
+      // `byHole` conserva el hoyo de cada dato: al volver a entrar a mitad de partida faltan los primeros
+      const byHole = Array.from(botScores, (h) => h?.[r.id] ?? null);
+      const scores = byHole.filter((s) => s != null);
+      return [{ id: r.id, name: `${r.name} · bot`, color: r.color, isBot: true, byHole, scores, total: scores.reduce((a, b) => a + b, 0) }];
     }
     // quien se fue antes de empezar ya no está en la partida
     const p = match.players.find((q) => q.id === r.id);
