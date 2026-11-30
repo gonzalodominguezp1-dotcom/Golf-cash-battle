@@ -260,13 +260,7 @@ test('dispose: nada nuevo por objeto (materiales y geometrías compartidos); dis
   assert.ok(trisOf(c) > 0);
 });
 
-test('laboratorio: «Neón · pilón» y «Neón · cristal» registrados', () => {
-  const src = readFileSync(new URL('../src/lab/assets/examples.js', import.meta.url), 'utf8');
-  assert.match(src, /id: 'neon-pylon'/);
-  assert.match(src, /Neón · pilón/);
-  assert.match(src, /id: 'neon-crystal'/);
-  assert.match(src, /Neón · cristal/);
-  assert.match(src, /neonProps\.js/);
+test('neón: paletas de los temas con neón válidas (pilón y cristal ya en producción)', () => {
   for (const k of NEON) assert.ok(THEMES[k].neon.length >= 2);
 });
 

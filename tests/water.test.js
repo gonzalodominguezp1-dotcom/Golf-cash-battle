@@ -561,19 +561,19 @@ test('orilla: bakeStatic junta juncos y nenúfares en pocas llamadas y conserva 
 
 // ---------- laboratorio ----------
 
-test('laboratorio: parches de lago y río (antes y después) se construyen con la orilla juntada', async () => {
-  const { oldLakePatch, newLakePatch, oldRiverPatch, newRiverPatch, LAB_WATER_Y } = await import('../src/lab/assets/waterPatch.js');
+test('laboratorio: parches de lago y río se construyen con la orilla juntada', async () => {
+  const { newLakePatch, newRiverPatch, LAB_WATER_Y } = await import('../src/lab/assets/waterPatch.js');
   const { qualityPreset } = await import('../src/game/render/quality.js');
   for (const level of LEVELS) {
     const preset = { level, ...qualityPreset(level), sceneTheme: day };
-    for (const [make, isNew] of [[oldLakePatch, false], [newLakePatch, true], [oldRiverPatch, false], [newRiverPatch, true]]) {
+    for (const make of [newLakePatch, newRiverPatch]) {
       const g = make(seededRng(1), preset);
       const lab = g.userData.lab;
       assert.ok(lab?.measure && lab.keepShadows, 'userData.lab');
       const meshes = [];
       lab.measure.traverse((o) => o.isMesh && meshes.push(o));
       const waterMeshes = meshes.filter((m) => m.material.isShaderMaterial);
-      if (isNew) {
+      {
         assert.ok(waterMeshes.length >= 1 && waterMeshes.length <= WATER_MAX_CALLS, `${level}: ${waterMeshes.length}`);
         assert.ok(waterMeshes.every((m) => m.material === waterMeshes[0].material));
         // orilla juntada: como mucho 2 mallas de juncos/nenúfares, con viento
@@ -581,7 +581,7 @@ test('laboratorio: parches de lago y río (antes y después) se construyen con l
         assert.ok(shoreMeshes.length >= 1 && shoreMeshes.length <= SHORE_MAX_CALLS, `${level}: orilla ${shoreMeshes.length}`);
         // el agua queda a su nivel
         for (const m of waterMeshes) assert.ok(Math.abs(m.position.y - LAB_WATER_Y) <= RIVER_FLOW.lift + 1e-9);
-      } else assert.equal(waterMeshes.length, 0);
+      }
     }
   }
   // el río del parche: solo la cinta (el cauce queda bajo ella: el lago no repite nada)

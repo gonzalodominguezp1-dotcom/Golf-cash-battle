@@ -554,7 +554,7 @@ export class GolfGame {
    * se quitan los rivales del hoyo anterior y la escena vieja se libera en un rato libre (sin sumar a esta tarea).
    */
   #swapStage(n) {
-    const old = { scene: this.scene, env: this.env };
+    const old = { scene: this.scene, env: this.env, view: this.courseView };
     this.#disposeBots();
     for (const o of this.#dynamicObjects()) n.scene.add(o);
     if (this.skinFx) this.skinFx.scene = n.scene; // lo que SkinFX cree más tarde (estela, aura…) va a la escena nueva
@@ -584,7 +584,7 @@ export class GolfGame {
     this.#applyBloom(this.theme);
     this.#applyQuality();
     this.renderer.shadowMap.needsUpdate = true;
-    this.#retireScene(old.scene, old.env);
+    this.#retireScene(old.scene, old.env, old.view);
   }
 
   /** Libera una escena preparada que no se va a usar (cancelada, otra clave o sin terminar a tiempo). */
@@ -597,7 +597,7 @@ export class GolfGame {
     n.ghostSkins = null;
     n.skinHandle?.dispose();
     n.skinHandle = null;
-    if (n.scene) this.#retireScene(n.scene, n.env);
+    if (n.scene) this.#retireScene(n.scene, n.env, n.courseView);
   }
 
   /**
@@ -605,12 +605,13 @@ export class GolfGame {
    * geometrías, texturas, mapas de sombra e InstancedMesh. Se conservan los materiales, el reflejo PMREM y todo
    * lo que usen la escena activa y la preparada (texturas y geometrías compartidas entre hoyos).
    */
-  #retireScene(scene, env) {
+  #retireScene(scene, env, view = null) {
     if (!scene) return;
     whenIdle(() => {
       if (this.disposed) return; // el contexto ya se soltó entero
       if (PERF) perf.mark('dispose:old:start');
       env?.dispose?.();
+      view?.dispose?.(); // muros de la pista (Paso M): geometrías y materiales propios de cada tramo
       const keep = new Set();
       if (this.envMap) keep.add(this.envMap);
       for (const s of [this.scene, this.#next?.scene]) {
@@ -1075,7 +1076,7 @@ export class GolfGame {
     this.env?.dispose?.(); // césped del hoyo anterior (malla propia; material y atlas son compartidos)
     // la escena del hoyo anterior (renderer reutilizado o preparación descartada): geometrías, texturas y sombras
     // en un rato libre, sin los materiales (three vuelve a subir lo que algo reutilice)
-    this.#retireScene(this.scene, null);
+    this.#retireScene(this.scene, null, this.courseView);
     const st = { course: this.course, theme: this.theme };
     this.#stageEnv(st, PERF);
     this.#stageCourse(st, PERF);
@@ -2114,6 +2115,7 @@ export class GolfGame {
         const wallPower = Math.min(1, r.hit / 8);
         sfx.skin(this.skin.sfx.set, 'wall', { power: wallPower });
         this.skinFx.onWall(wallPower, pos, this.#bounceNormal(vx0, vz0, this.ball) ?? this.#fxNormal.set(0, 1, 0));
+        this.courseView.hitWall?.(pos.x, pos.z, wallPower); // muro de neón (glitch) o de hielo (grietas y esquirlas)
         if (this.genericFx.wall) this.particles.puff(pos, 0xf3e3c3, 5, 0.8, 0.14);
         this.squash = Math.max(this.squash, Math.min(0.25, r.hit * 0.03));
         if (r.hit > 4) {

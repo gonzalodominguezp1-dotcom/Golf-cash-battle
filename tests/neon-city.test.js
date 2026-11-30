@@ -319,11 +319,7 @@ test('dispose seguro: env.dispose quita la ciudad y libera geometrías y materia
   assert.doesNotThrow(() => (none.update(1, 1 / 60), none.dispose()));
 });
 
-test('laboratorio: «Neón · ciudad lejana» registrada', async () => {
-  const src = readFileSync(new URL('../src/lab/assets/examples.js', import.meta.url), 'utf8');
-  assert.match(src, /id: 'neon-city'/);
-  assert.match(src, /Neón · ciudad lejana/);
-  assert.match(src, /makeNeonCity/);
+test('neón: ciudad lejana construye su grupo con el presupuesto de luces (ya en producción)', async () => {
   assert.equal(typeof makeNeonCity, 'function');
   const g = makeNeonCity({ level: 'low', theme: THEMES.neonPink });
   assert.ok(g.isGroup && g.children.length === CITY_BUDGET.calls.low);

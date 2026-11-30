@@ -401,6 +401,8 @@ export const COURSES = [
     par: 10,
     maxStrokes: 20,
     theme: 'jungle',
+    // las vallas de playa (tema beach) en vez de la piedra de la selva; el resto del mapa sigue siendo jungle
+    wallTheme: 'beach',
     tee: [-10, 12.6],
     cup: [10.6, -11.2],
     // la U: calzada izquierda (x -12..-8), templo arriba (z -14..-10) y bajada
