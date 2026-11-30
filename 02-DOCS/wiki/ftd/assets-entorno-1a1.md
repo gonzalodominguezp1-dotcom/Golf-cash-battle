@@ -242,6 +242,48 @@ Las luces de la lava (`course.js` ~694, ~773, ~859) no se tocan: van en la fase 
 - Pendiente de decisión: «agua nueva» se entiende como malla con orilla y sombreador de lava; no lleva las olas ni los
   anillos de `water.js` (la lava no es agua). Si se quiere, se decide al revisar.
 
+#### V4 — Caldera (hecho 2026-11-30, sin commit; pendiente de visto bueno)
+- Hecho: `src/game/render/assets/caldera.js` (`makeCaldera`, `calderaMaterial`, `calderaHaloMaterial`, `setCalderaTime`,
+  `calderaShapeOf`, `calderaLakeRadius`). Una sola malla de anillos con un perfil continuo: faldón bajo el lago, pared de
+  dentro (base a ras del lago con el radio del disco de V3, q 1,08; arriba q 1,12), labio con cresta (+0,6 m) y ladera de
+  fuera con la misma forma que `volcanoShape` (RIM 9 en q 1,22, FOOT -7 en q 2,8). Un solo sentido de giro: la pared mira
+  hacia dentro y el labio y la ladera hacia fuera y arriba (material de una cara; ya no hace falta `BackSide`).
+- Roca al estilo de V2: basalto oscuro abajo y en los entrantes, óxido y escoria en el labio, manchas de escoria y ceniza
+  al pie (más clara que el suelo, para que se distinga). 7 cascadas de lava en la pared (por un canal) y 5 vetas en la
+  ladera (no cruzan la terraza), grietas de brasa con el mapa de los muros volcánicos (M6) y el calor del lago en la base:
+  todo emisivo, con un `uTime` compartido. Halo del cráter: cartel de 2 triángulos que mira a la cámara, aditivo, se
+  apaga por debajo del borde y late con el mismo reloj. `setCalderaTime(t)` mueve lava, grietas y halo a la vez.
+- Terraza: sobre la zona elevada de `course.tiers` y a 1,25 m (pedido: 1 m) ningún vértice pasa de t.h - 0,35; más allá
+  acantilado de 4 m/m. Solo se recortan labio y ladera; la pared queda a ≥ 1,30 m de la zona elevada del hoyo real. Las
+  columnas de la malla se juntan sobre la terraza (densidad ×3). Pie: de q 2,8 a 3 la ladera va a FOOT - 0,5 (el
+  terreno nunca baja de FOOT - 0,4): enterrada, sin huecos. Sin humo propio (lo ponen el lago de V3 y la erupción).
+- Presupuesto (`CALDERA_BUDGET` 2 000 / 4 000 / 6 000; `CALDERA_DETAIL` 60 / 80 / 92 columnas). Medido con 30 semillas
+  (`1 + i·7919`), hoyo real: envoltura Bajo 1 920 / Medio 3 840 / Alto 5 888 tri (mín = máx: la rejilla no depende de la
+  semilla; pared 2 208, labio 736, ladera 2 944 en Alto) + halo 2 tri. Con el lago de V3: 1 954 / 3 940 / 6 090 tri.
+- «Antes» (hoy, igual en todas las calidades): pared 3 840 + ladera 10 880 + halo 2 + humo 200 + disco del lago 64 =
+  14 986 tri; 14 llamadas (pared, ladera, halo, 10 bocanadas, lago) y la PointLight `under`.
+- Llamadas: caldera 2 (`CALDERA_CALLS`: envoltura + halo) + lago de V3 2 (malla + humo) = 4 (hoy 14).
+- Tiradas del rng: 1 (`CALDERA_RNG_DRAWS`); generador propio (mulberry32) con todas sus tiradas siempre en el mismo orden.
+  Con el lago de V3, 2.
+- Otras medidas (30 semillas, 3 calidades): vértice más alto en la terraza 0,05 m bajo t.h - 0,3; superficie sobre el
+  sendero ≥ 0,19 m bajo t.h (Bajo; 0,35 en Medio y Alto); ladera en q ≥ 2,8 a ≥ 0,1 m bajo el terreno; 0 caras del revés;
+  0 NaN; determinista.
+- «Antes» del laboratorio: `src/lab/assets/calderaPatch.js` (copia de `volcanoShell` y del disco del lago de hoy, sin la
+  PointLight `under`).
+- Laboratorio: entrada `caldera` («Caldera · volcán (pared, labio, ladera y resplandor, V4)»), solo tema caldera. Maqueta
+  con el contorno y la zona elevada reales de «Dentro del Volcán» y un suelo de ceniza a FOOT - 0,4; flag nuevo `noGround`
+  en `src/lab/assetsLab.js` (quita el suelo de 60 m). Los contadores miden solo la caldera y su lago.
+- Tests: `tests/caldera.test.js` (14 tests). Pendientes de ejecutar por el usuario: `pnpm test` (o
+  `node --test tests/caldera.test.js`).
+- **No sustituido en `environment.js`**: el juego sigue con `volcanoShell`, el disco del lago y la luz `under`.
+- Decisiones del usuario (2026-11-30): presupuesto ~2 000 / 4 000 / 6 000 tri (fluido en un Nothing Phone 2a en Bajo y en
+  un portátil con gráficos integrados de hace 4 generaciones en Medio); como mucho 3 llamadas de caldera; el humo de 10
+  icosaedros se quita; el lago de V3 no cambia y la base de la pared coincide con el radio de su disco.
+- Pendientes: visto bueno en el laboratorio (Bajo, Medio y Alto). El GLSL no se ha compilado en una GPU real y el
+  rendimiento en móvil e iGPU no se ha medido. El borde del lago de V3 es irregular (±12 %): donde queda corto, se ve el
+  faldón incandescente bajo el lago. Al sustituir en `environment.js`: `setCalderaTime` en `animated`, lago de V3 con
+  `calderaLakeRadius`, quitar disco, halo y humo viejos; la luz `under` se decide en la fase de luces.
+
 #### V1 — Matas de ceniza y erupción (hecho en código 2026-11-25, sin commit; pendiente de visto bueno)
 - Hecho: `src/game/render/assets/ash.js` (`makeAshField`, `addAsh`): el césped nuevo (`makeGrassField`) con paleta de
   ceniza (`ASH_TINT` = carbón `0x1c1917` a punta ceniza `0xb9b1a8`, sin verde ni ocre), reparto `ASH_MIX` (fina, seca y
