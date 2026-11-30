@@ -234,6 +234,9 @@ div.pause.tier--<id>.<foilClass>[role=dialog][aria-modal=true][aria-labelledby=p
 - Pantalla completa: escucha `fullscreenchange` (fuera el `setTimeout(100)`). El texto es siempre «Pantalla
   completa»; el estado lo dice `aria-pressed`.
 - Durante los 160 ms del cierre, la capa sigue tapando el juego pero ignora los clics.
+- **Decisión:** con un aviso (`.overlay`) a la vista no se abre la pausa, ni con Esc, ni con el botón, ni con
+  «atrás». Los avisos se enseñan con `layers.showNotice`, que cierra la pausa. Enter y Esc son solo del aviso
+  (`overlayKey` en `keys.js`): antes, el Esc que lo cerraba abría la pausa en el mismo pulso.
 - Modo Libre: «Reiniciar hoyo» y «Cambiar de mapa» con la lógica de hoy (`main.js:699-718`), sacada a dos funciones
   locales de `playScreen` para no duplicarla con los botones del HUD (`:809-820`) y la tecla R (`:823-834`).
 - **Decisión:** la pausa se cierra sola (sin `requestPointerLock`) cuando el hoyo termina con ella abierta. En vivo
@@ -339,11 +342,17 @@ div.rs.rs--<state>.tier--<id>.<foilClass>[role=dialog][aria-modal=true][aria-lab
     sus botones tampoco responden;
   - con una acción en marcha no ejecuta otra ni frena Enter o Esc. Espacio sí se para.
 - **Decisión:** el foco inicial va al botón principal (Revancha en `final`, Siguiente hoyo en `hole`). En `waiting`
-  con la ronda abierta no hay botón principal: el foco va a la propia pantalla y Enter no sale. Si ya ha terminado, va
-  a Salir al lobby. Los botones de acción **no responden durante los primeros 900 ms** (400 ms con movimiento reducido),
+  no hay botón principal: el foco va a la propia pantalla (§4.4). Los botones de acción **no responden durante los primeros 900 ms** (400 ms con movimiento reducido),
   que es cuando aparecen. El toque que metió la bola puede caer sobre «Revancha · 5»; es la regla de juego
   responsable del §3.7 del prompt.
-- Cada cambio de estado bloquea otros 900 ms completos y cancela el temporizador del bloqueo anterior.
+- Cada cambio de estado bloquea otros 900 ms completos y cancela el temporizador del bloqueo anterior. También:
+  - al desaparecer la capa que tapaba el resultado (recompensas, aviso, pregunta, tutorial). Cuenta desde que
+    desaparece, no desde que se pide cerrarla: el reveal tarda 220 ms en retirarse. Lo vigila un `MutationObserver`;
+  - al terminar una reclamación, aunque falle. El fallo se registra en la consola y «Abrir» sigue disponible;
+  - en la espera, al cambiar `round`.
+
+  Al destaparse o tras reclamar, el foco perdido o puesto en el botón principal va a `.rs`, nunca a la revancha.
+  Al cambiar `round`, va siempre a `.rs`.
 - Una sola acción a la vez, recompensas incluidas: mientras dura, todos los botones están desactivados. Si acaba sin
   cambiar de pantalla (una revancha que falla), se reactivan.
 
@@ -438,8 +447,11 @@ Contenido según el modelo (§6). Reglas:
   `roundState()` (`liveRules.js`), que hace caso al servidor (§0.5):
   - `open` (sin `finished_at`): «Si hay empate en cabeza, se juega un desempate. Si sales ahora, renuncias a él.»
   - `closing` (cierre pedido, sin confirmar): nada más;
-  - `done` (el servidor te da por terminado): «Si sales, el premio te llega igual al saldo.»
-- Acción única: «Salir al lobby». En `open` es secundaria y pide confirmación.
+  - `done` (el servidor te da por terminado): «Si sales antes del final, el premio te llega igual, pero no sumas la
+    XP, la victoria ni la racha.»
+- Acción única: «Salir al lobby». En `open` es secundaria y pide confirmación. **Decisión:** en la espera nunca es
+  la acción de Enter sobre `body` ni recibe el foco sola, sea cual sea `round`. Con el foco puesto en ella a
+  propósito y ya sin bloqueo, Enter la pulsa.
 - `update()` repinta solo los nodos que cambian y no recrea la raíz (sin parpadeo). `.rs-live` anuncia el cambio de
   quién falta. El refresco de cada segundo no cierra la pregunta de salida mientras la ronda siga abierta.
 - Paso a `final`: `update(finalModel)` sobre la misma raíz. Cambia `rs--waiting` por `rs--final`, la medalla cae
@@ -513,25 +525,53 @@ que no se puede romper.
 - **Navegar.** `guardPlayNavigation` (`playLifecycle.js`) usa la guarda del router (`setNavGuard`), que actúa en
   `push`, `replace`, `reset` y en un hash escrito a mano. También cubre el repintado de la pantalla actual, del que
   el router no avisa:
-  - con la ronda en vivo abierta (`liveRoundOpen`: jugando, en la espera o en el desempate), pregunta. Si cancela, no
-    se mueve. Si confirma, `leavePlay()` abandona la partida y después navega;
-  - en el resto de casos, `leavePlay()` cierra el resultado y el juego sin preguntar;
+  - con la ronda en vivo abierta (`playSession.roundOpen`: jugando, en la espera o en el desempate), pregunta. Si
+    cancela, no se mueve. Si confirma, `playSession.leave()` abandona la partida y después navega;
+  - en el resto de casos, `playSession.leave()` cierra el resultado y el juego sin preguntar;
   - en la sala de emparejamiento no pregunta: la búsqueda sigue en segundo plano.
+- **La sesión de partida** (`createPlaySession`, `playLifecycle.js`) dice si la ronda en vivo sigue abierta, si hay
+  algo que cerrar (pantalla, juego o partida en vivo, por separado) y cómo salir. `main.js` solo le pasa sus variables.
+- **Salir durante un `popstate`.** Los saltos del historial son asíncronos. Si `reset()` salta dentro de `onPop` y
+  después se corrige el «atrás», los dos saltos se suman y pueden sacar de la app. **Decisión:** `push`, `replace`,
+  `reset`, `back` y el hash retenido esperan a que el historial cuadre con la pila. Si el `popstate` de la corrección
+  no llega en 500 ms, el router reescribe el historial desde donde esté y hace lo pendiente. La partida se suelta al
+  momento; lo que espera es la navegación. Mientras se corrige no se vuelve a llamar a la guarda de «atrás».
 - **Nada tardío se pinta encima de otra pantalla.** En local, `stillHere()` comprueba después de cada espera que la
-  pantalla de partida es la misma. En vivo manda `live.stopped`: si ya saliste, `showLiveResults` termina sin pintar
-  ni navegar. Los temporizadores que acaban un hoyo y el final del desempate local cuelgan de `playScope`.
+  pantalla de partida es la misma. En vivo manda `live.stopped`: si ya saliste, `liveClose.showResults` termina sin
+  pintar ni navegar.
+- **El final de un hoyo es de ese hoyo.** El aviso de 2200 ms tras embocar es del juego (`holeTimer.js`), y lo cancelan
+  `load`, `restart` y `dispose`. El de fin de tiempo, el del tiro de desempate y los 1400 ms del final del desempate
+  local cuelgan de `playScope`. Además, `createHoleEnd` solo actúa con su juego y su pantalla: con F3 el objeto del
+  juego se repite entre hoyos, pero la pantalla (`stillHere()`) es distinta en cada uno. Mientras el jugador siga en
+  la partida, la pausa o la pregunta de salida no impiden enviar el hoyo.
 
 ### 5.2 Dinero y XP (`src/match/matchClose.js`)
 
-- **El premio no depende de estar mirando.** `settleOnce` cierra y paga una sola vez, y se puede repetir si falla. En
-  el desempate local se llama al acabar el tiro; los 1400 ms siguientes solo retrasan el resultado y se cancelan al
-  salir. Si sales mientras se guarda el último hoyo y no hay empate, también se cierra. Con empate, salir es abandonar
-  el desempate, como avisa `quitWarning`.
-- **La XP y el resultado, solo si sigues en la partida,** y una vez por partida (`finishLocalMatch`). Consecuencia
-  aceptada: si sales en ese momento, el premio llega pero la XP de esa partida no se suma.
+- **En local, ni el premio ni la XP dependen de estar mirando.** `settleLocalMatch` cierra y paga una sola vez. Con el
+  cierre confirmado, suma la XP, la victoria y la racha una sola vez y guarda lo ganado en `match.outcome`. En el
+  desempate se llama al acabar el tiro; los 1400 ms siguientes solo retrasan el resultado y se cancelan al salir. Si
+  sales mientras se guarda el último hoyo y no hay empate, también se cierra.
+- **Enseñar el resultado, solo si sigues en la partida** (`finishLocalMatch`), con lo guardado y sin volver a sumar.
+- **Un abandono no registra nada:** con empate, salir antes de terminar el tiro es abandonar el desempate, como avisa
+  `quitWarning`, y no llega a cerrarse.
+- **Si el cierre falla,** el aviso ofrece «Reintentar» (repite el mismo cierre, con las mismas distancias) y «Volver al
+  lobby».
 - **En vivo, `recordOnce`** suma la XP una vez aunque recargues. No cambian la clave `gcb.tournaments.recorded`, el
   formato (ids, la más nueva primero) ni el máximo de 50. Solo se llama con la partida cerrada.
-- **`stopLive()` va siempre antes de pintar el final en vivo.** Nunca se llama en la rama de espera.
+- **El cierre en vivo está en `src/match/liveClose.js`** (decidir, cerrar, esperar y enseñar), con sus dependencias
+  inyectadas. `live.finished` se marca al pedir el cierre y al enviar el desempate: desde entonces, salir no abandona.
+- **Si el cierre en vivo falla, se reintenta en cada latido** mientras la ronda esté en `closing`: partida abierta,
+  `!me.finished` y el jugador aún en ella. Nunca hay dos peticiones a la vez (`live.closeCall`). Con
+  `match_not_found` se suelta la partida y sale el aviso de error, sin reintentar. Según las migraciones:
+  - repetir `leave_tournament` es seguro: bloquea la partida y tu entrada, y si ya estabas terminado, te habías ido o
+    la partida no está abierta, devuelve el estado sin cambiar nada (`20261105120000_temple_online.sql`);
+  - pero si tu cierre no llegó, **sí puede quitarte un desempate**. El primer intento no contó con un rival
+    desconectado (más de 45 s sin latido). Si vuelve y empata, cerrar te deja sin tiro. **Decisión:** antes de
+    reintentar, y con tus hoyos completos, se mira si falta alguien conectado o si te toca desempatar. Si es así, la
+    ronda vuelve a `open` y se decide de nuevo. No se aplica con el desempate ya jugado ni con un hoyo rechazado;
+  - con `finished_at` puesto, el servidor no admite el desempate, así que `myTiebreak` no lo ofrece.
+- **`stopLive()` va siempre antes de pintar el final en vivo.** Nunca se llama en la rama de espera, salvo con
+  `match_not_found`.
 - **La revancha no cierra el resultado hasta que cambia la pantalla.** Si falla al empezar, el resultado sigue ahí con
   los botones activos. `.rs-host` no se queda vacío.
 
@@ -846,6 +886,18 @@ Escritorio 1280x720 y 1920x1080, vertical 390x844 y 360x740, horizontal 844x390:
 - [ ] Pierde por 4 golpes o más: sale «Tu mejor hoyo…». El resumen de la tarjeta enseña los birdies y cabe en 360 px.
 - [ ] Vuelve a entrar en una partida sin juego detrás, primero en espera y después en el final: el fondo de la mesa se mantiene.
 
+#### Casos nuevos de la ronda 2
+- [ ] Recompensas: al cerrar el reveal con Enter, sigue pulsando Enter. La revancha no arranca antes de 0,9 s desde que desaparece, y el foco no queda en ella. Prueba también a cancelar la pregunta de salida y a cerrar un aviso.
+- [ ] En vivo, deja abierta la pregunta de salida de la espera hasta que se cierre tu ronda. Enter no te saca. Con Tab hasta «Salir» y pasado el bloqueo, Enter sale.
+- [ ] En la espera, con la ronda cerrada, el texto avisa de la XP, la victoria y la racha. Compruébalo en 360x740.
+- [ ] Modo Libre: emboca y pulsa R antes de 2,2 s. El hoyo nuevo se juega con normalidad y no sale el resultado del anterior. Repítelo cambiando de mapa.
+- [ ] En vivo, emboca y abre la pausa antes de 2,2 s: el hoyo se envía y la partida sigue.
+- [ ] En un móvil real, abre la app desde otra página y pulsa «atrás» sobre el final y sobre el resultado de Modo Libre: vuelves al inicio del juego, no a la otra página. Sigue pulsando «atrás» y toca dos veces seguidas.
+- [ ] En vivo, corta la red al terminar la ronda y recupérala unos segundos después: la partida se cierra y sale el final sin hacer nada.
+- [ ] Con un aviso a la vista en la partida («Sin conexión», empate), ni Esc, ni el botón de Ajustes, ni «atrás» abren la pausa. Enter pulsa el botón del aviso. Si llega con la pausa abierta, la pausa se cierra.
+- [ ] Práctica con empate: gana el desempate y sal antes de 1,4 s. La XP, la victoria y la racha suben una vez. Si te quedas, el final enseña la misma XP. Si sales antes de terminar el tiro, no sube nada.
+- [ ] Mesa local con servidor: si falla el cierre, «Reintentar» lo repite y «Volver al lobby» sale.
+
 ### Ronda 1 de arreglos (2026-11-30)
 
 Commits: 243fa15 (teclado, bloqueo y espera del resultado), e01e6f7 (pausa y capas), b09d0f8 (cierre de premio y XP,
@@ -889,3 +941,83 @@ guarda de navegación), 9c67c90 (conexión en `main.js`) y el de este documento.
   solo tiene tests de fuente.
 - **Sin verificar:** nada se ha visto en un navegador ni contra el servidor real. El comportamiento de
   `leave_tournament` y `_record_timed_hole` sale de leer las migraciones.
+
+### Ronda 2 de arreglos (2026-11-30, rama `la-chaqueta-bionica-tarea-09-arreglos`)
+
+Commits: 33d4ec5 (N1, N2, P3), c69b742 (P1), f29f67b (m2), 721e6c2 (m3, m4), 4faa0ee (N3, P2), 2181c63 (m1 y limpieza),
+c00c850 (dos comprobaciones más) y el de este documento.
+
+- `pnpm test`, sobre el código de c00c850: **tests 1780 · pass 1780 · fail 0** (antes 1688), 148 s.
+- `pnpm run build`: `built in 2.88s`.
+- Todos los hallazgos eran ciertos. En m2, el historial asíncrono salió de la app antes del arreglo.
+- Rojo antes de verde:
+  - por aserción: N2, P1 (`createHoleEnd`), m1, m2, m4 y P2. En m1 y m4 hizo falta un andamiaje con el comportamiento
+    anterior, que no se guardó;
+  - N1 falló por aserción, salvo los casos de reclamación fallida. Antes del arreglo, el rechazo sin capturar los
+    cortaba, junto con otros casos del mismo fichero;
+  - m3 falló porque el reintento no existía. `hole-timer-cancel` se escribió con el módulo ya hecho, así que no tuvo
+    rojo propio;
+  - N3 son tests de caracterización sobre el código extraído: en verde desde el principio. Lo que prueban lo dicen los
+    mutantes. Los tests de fuente se ajustaron después de conectar `main.js`.
+- Mutantes: 46, de uno en uno, con 14 ficheros de test. Los nombres M… son los de la revisión; el resto son
+  nuevos. Mueren todos y ninguno se cuelga. m2f sobrevivió en la primera pasada: el test no comprobaba la espera. Con
+  la aserción añadida, muere. «(fuente)» indica que solo lo detecta un test de fuente:
+
+| Mutante | Fallos | Ficheros |
+|---|---|---|
+| M14 leave sin stopLive | 1 | play-lifecycle |
+| M11 showResults sin mirar stopped tras el await | 4 | live-close |
+| M13 active solo con juego | 1 | play-lifecycle |
+| M10 ronda abierta sin searching | 2 | live-close, play-lifecycle |
+| M9 la guarda ignora closing | 3 | live-close, play-lifecycle |
+| M15 la espera ignora closing | 1 | live-close |
+| M12 sin finished al cerrar la ronda | 1 | live-close |
+| M17 sin finished tras el desempate | 1 | live-close |
+| M6 push pregunta antes de isBusy | 1 | router-async |
+| Final en vivo: pinta antes de stopLive | 5 | live-close |
+| N1a no rearma al destaparse | 22 | result-screen-input |
+| N1b no rearma tras reclamar | 1 | result-screen-input |
+| N1c el foco vuelve a la revancha | 7 | result-screen-input |
+| N1d una capa cerrandose sigue tapando | 1 | result-screen-input |
+| N2a Enter pulsa Salir en la espera | 4 | play-layers, result-screen-input |
+| N2b sin rearmar al cambiar round | 3 | result-screen-input |
+| N2c sin devolver el foco al cambiar round | 5 | play-layers, result-screen-input |
+| P1a finish sin comprobar su pantalla | 2 | play-layers |
+| P1b finish con un juego liberado | 1 | play-layers |
+| P1c cancel no cancela | 1 | hole-timer-cancel |
+| P1d load sin cancelar (fuente) | 1 | hole-timer-cancel |
+| P1e main: solo compara el juego (fuente) | 1 | play-screens-source |
+| P2a el latido no reintenta | 4 | live-close |
+| P2b dos cierres a la vez | 1 | live-close |
+| P2c reintenta aunque haya salido | 2 | live-close |
+| P2d match_not_found no corta | 1 | live-close |
+| P2e cierra sin mirar si ha vuelto un rival | 1 | live-close |
+| P2f redecide con el desempate ya jugado | 1 | live-close |
+| P2g desempate con la ronda ya cerrada | 1 | live-close |
+| P2h error de una partida de la que ya salio | 1 | live-close |
+| m1a pausa con un aviso | 1 | play-layers |
+| m1b la tecla del aviso llega al juego | 1 | play-layers |
+| m1c el aviso no cierra la pausa | 1 | play-layers |
+| m2a no aplaza nada | 11 | router-async |
+| m2b aplaza solo hasta salir de onPop | 9 | router-async |
+| m2c sin plazo si no llega el popstate | 2 | router-async |
+| m2d al vencer el plazo no rehace el historial | 2 | router-async |
+| m2e Adelante sin esperar su correccion | 1 | router-async |
+| m2f el hash retenido se aplica sin esperar (tras añadir la aserción) | 1 | router-async |
+| m2g un salto cruzado vuelve a llamar a la guarda | 1 | router-async |
+| m3 fallo sin reintento | 1 | match-close |
+| m4a solo registra si sigue en pantalla | 1 | match-close |
+| m4b vuelve a sumar al enseñar el final | 3 | match-close |
+| m4c main: el desempate cierra sin registrar (fuente) | 1 | play-screens-source |
+| m4d salir tras el ultimo hoyo no cierra | 1 | match-close |
+| m4e abandonar con empate cierra y registra | 1 | match-close |
+
+- **Sin verificar:**
+  - nada se ha visto en un navegador, en un móvil ni contra el servidor real. El historial asíncrono de los tests imita
+    al del navegador, pero no lo sustituye;
+  - `GolfGame` necesita WebGL: que `load`, `restart` y `dispose` cancelen el aviso solo se comprueba en el código
+    fuente. También la conexión de `main.js` con los módulos;
+  - `finish_match_tb`, el cierre de las mesas locales con servidor, no está en las migraciones del repo. No se ha
+    podido comprobar que «Reintentar» sea seguro si el primer cierre llegó y solo se perdió la respuesta.
+- **Sin cambiar:** Esc sobre «Sin conexión» pulsa «Reintentar», porque es el primer botón del aviso. El texto
+  `pause.quitLiveDone` sigue diciendo solo que el premio llega.
