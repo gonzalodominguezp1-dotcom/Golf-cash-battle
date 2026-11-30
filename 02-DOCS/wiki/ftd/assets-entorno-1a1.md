@@ -228,7 +228,10 @@ Las luces de la lava (`course.js` ~694, ~773, ~859) no se tocan: van en la fase 
   waterShader, rama lava); `caldera` = disco del cráter de hoy (CircleGeometry 1.12 con lavaMaterial). Radio de la maqueta
   3 m (el juego lo saca de `volcanoShape`).
 - Laboratorio: entrada `volcanic-lake` en `src/lab/assets/examples.js`, solo para `volcano` (plano) y `caldera` (disco).
-- Tests: `tests/volcanic-lake.test.js` (9 tests, en verde).
+- Humo y movimiento (2026-11-30, pedido del usuario): nube de puntos sobre el lago (`VOLCANIC_SMOKE_COUNT` 24/48/80), que sube
+  2,6 m y se desvía con ráfagas lentas; caliente cerca del lago y gris arriba. La superficie se mece 0,01-0,02 m. Dos llamadas
+  por lago (malla + humo). `setVolcanicLakeTime(t)` mueve lava y humo a la vez.
+- Tests: `tests/volcanic-lake.test.js` (10 tests, en verde).
 - **No sustituido en `environment.js`**: el juego sigue igual hasta el visto bueno. Las luces de la lava (`course.js`) no se tocan.
 - Pendiente de decisión: «agua nueva» se entiende como malla con orilla y sombreador de lava; no lleva las olas ni los
   anillos de `water.js` (la lava no es agua). Si se quiere, se decide al revisar.
