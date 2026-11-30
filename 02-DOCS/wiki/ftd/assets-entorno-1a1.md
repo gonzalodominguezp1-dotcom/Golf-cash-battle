@@ -229,7 +229,10 @@ Las luces de la lava (`course.js` ~694, ~773, ~859) no se tocan: van en la fase 
   3 m (el juego lo saca de `volcanoShape`).
 - Laboratorio: entrada `volcanic-lake` en `src/lab/assets/examples.js`, solo para `volcano` (plano) y `caldera` (disco).
 - Humo y movimiento (2026-11-30, pedido del usuario): nube de puntos sobre el lago (`VOLCANIC_SMOKE_COUNT` 24/48/80), que sube
-  2,6 m y se desvía con ráfagas lentas; caliente cerca del lago y gris arriba. La superficie se mece 0,01-0,02 m. Dos llamadas
+  3,2 m y se desvía con ráfagas lentas; caliente cerca del lago y gris arriba. Rediseñado por Opus (2026-11-30): bocanadas
+  en columna con ruido en el fragmento, sin partículas redondas (0 triángulos de humo, 2 llamadas por lago).
+- Erupción rediseñada por Opus (2026-11-30, `eruption.js`): ceniza en bocanadas grandes con ruido (sin círculos), brasas
+  en tiro parabólico estiradas según su velocidad. Mismo contrato y presupuestos de puntos; la versión de V1 queda sustituida. La superficie se mece 0,01-0,02 m. Dos llamadas
   por lago (malla + humo). `setVolcanicLakeTime(t)` mueve lava y humo a la vez.
 - Tests: `tests/volcanic-lake.test.js` (10 tests, en verde).
 - **No sustituido en `environment.js`**: el juego sigue igual hasta el visto bueno. Las luces de la lava (`course.js`) no se tocan.
