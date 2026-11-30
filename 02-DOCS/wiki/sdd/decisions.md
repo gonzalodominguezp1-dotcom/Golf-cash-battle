@@ -464,3 +464,9 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Qué pidió el usuario:** visto bueno de la ceniza (`ash-tuft`) y de la erupción (`eruption`), y que se integre y se haga commit.
 - **Aprobado:** V1 completo. Ya estaba integrado en el juego: ceniza en lava y caldera (`environment.js`, en lugar de `makeTuft`) y erupción en volcán y caldera. Pendiente de Paso V: V2 (árboles y rocas volcánicas), V3 (lago de lava), V4 (caldera).
 - **Pendiente:** decidir si las nubes y naves ASCII van en un solo color; Paso T; Paso F; `submit-hole` sin desplegar.
+
+## 2026-11-30 · Decisiones del usuario: colores, V2 en otra sesión, orden final y Supabase (feature: assets-entorno-1a1)
+- **Colores:** las nubes y naves ASCII del cielo neón se quedan con sus colores actuales. Se cierra la pregunta de un solo color.
+- **Paso V2:** se hace en la sesión `paso-v2-volcan` (worktree propio desde `la-chaqueta-bionica`).
+- **Paso T y Paso F:** se hacen cuando todo lo demás esté hecho.
+- **Supabase:** no se toca `submit-hole` ni se despliega hasta terminar todos los assets.
