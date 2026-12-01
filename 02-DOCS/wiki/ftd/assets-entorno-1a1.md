@@ -243,6 +243,7 @@ Las luces de la lava (`course.js` ~694, ~773, ~859) no se tocan: van en la fase 
   anillos de `water.js` (la lava no es agua). Si se quiere, se decide al revisar.
 
 #### V4 — Caldera (hecho 2026-11-30, sin commit; pendiente de visto bueno)
+- **Decisión 2026-12-01:** el usuario descarta el rediseño de la envoltura (`caldera.js`): se queda el volcán de antes. La erupción nueva (`eruption.js`) se integra en los dos lados del laboratorio, como en el juego. En la copia del «antes» se quita el humo viejo de 10 icosaedros (2026-12-01), que se veía como una erupción anterior. El «después» cambia el disco de hoy por el lago de V3. Pendiente: decidir si se borra `caldera.js` y `tests/caldera.test.js` (sin commit).
 - Hecho: `src/game/render/assets/caldera.js` (`makeCaldera`, `calderaMaterial`, `calderaHaloMaterial`, `setCalderaTime`,
   `calderaShapeOf`, `calderaLakeRadius`). Una sola malla de anillos con un perfil continuo: faldón bajo el lago, pared de
   dentro (base a ras del lago con el radio del disco de V3, q 1,08; arriba q 1,12), labio con cresta (+0,6 m) y ladera de
