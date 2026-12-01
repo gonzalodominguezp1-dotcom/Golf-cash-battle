@@ -199,8 +199,9 @@ Luces (F2), shaders y optimización: no tocar (aplazado).
 - [x] Antorchas: las del juego, quitadas; el rediseño (`decor-torches`), con visto bueno del usuario (2026-12-01).
 - [x] Antorchas nuevas en La Herradura y El Templo de la Selva, en tierra firme y sin luces (visto bueno del usuario en el juego, 2026-12-01). Si llevan luz, se decide en F2.
 - [x] Paso T — un tema distinto por mapa (visto bueno del usuario, 2026-12-01): 18 hoyos y 17 temas. Única excepción, acordada: Doble Looping y Tubos Neón comparten `neonPink`.
-- [ ] Segundo bloque del decorado (2026-12-01), en el laboratorio: volcán de fondo (`back-volcano`), nieve (`snowfall`) y halo del hoyo (`cup-halo`). Sin visto bueno ni integrar.
-- [ ] Siguientes rediseños, en este orden: obstáculos; montañas; molinos y loopings; detalles de pista; elementos propios de cada tema. Sin empezar.
+- [x] Segundo bloque del decorado: volcán de fondo, nieve y halo del hoyo. Visto bueno del usuario e integrados en el juego (2026-12-01). Falta que los revise en el juego.
+- [ ] Tercer bloque, en el laboratorio: obstáculos (`obstacles`) y borde del hoyo por tema (`cup-rim`). Sin visto bueno ni integrar (2026-12-01).
+- [ ] Siguientes rediseños, en este orden: montañas; molinos y loopings; detalles de pista; elementos propios de cada tema. Sin empezar.
 - [ ] Luces (F2), shaders y optimización: aplazado por decisión del usuario (2026-11-24).
 - [ ] Paso F — cierre: pendiente. Ya retirados `makeRock` y `makeFlower` de `environment.js` (2026-11-24). Falta retirar `makeTree`, `makeTuft`, `makeGrassClump` y `waterShader` cuando lava y caldera ya no los usen. La familia `makeLush*`, `makeReeds` y `makeLilyPad` sale con el hub 3D y el «Antes» del agua (decidido 2026-11-24).
 
@@ -654,22 +655,22 @@ descarte por cámara y sin la pasada de sombras; medias, del decorado de antes a
 
 ### Orden de los siguientes rediseños (aprobado por el usuario, 2026-12-01)
 Uno a uno, con el método de siempre: módulo, tests, laboratorio y medidas; al juego, solo con el visto bueno. Los recuentos salen de `courses.js`.
-1. **Volcán de fondo** (El Abismo): en el laboratorio.
-2. **Nieve que cae** (Turbo y El Glaciar): en el laboratorio.
-3. **Obstáculos de pista:** setas (43, en los 18 hoyos), aspas (10 en 8) y bloques móviles (11 en 6). Solo el aspecto: el tamaño y los
+1. **Volcán de fondo** (El Abismo): aprobado y en el juego.
+2. **Nieve que cae** (Turbo y El Glaciar): aprobada y en el juego.
+3. **Obstáculos de pista** (en el laboratorio): setas (43, en los 18 hoyos), aspas (10 en 8) y bloques móviles (11 en 6). Solo el aspecto: el tamaño y los
    choques no se tocan.
 4. **Montañas lejanas** (`distantMountains`: El Templo y El Glaciar) y fondos para otros temas.
 5. **Molinos y loopings** (`attractions.js`): 4 molinos en 3 hoyos y 5 loopings en 4.
 6. **Detalles de pista:** rampas, aceleradores, huecos, búnkeres y tubos.
 7. **Elementos propios de cada tema** (nuevos): ruinas, barcas, carámbanos, carretas, calabazas...
 
-- **Añadido por el usuario: el halo de luz que sale del hoyo** en los temas con lava (El Abismo y Dentro del Volcán). En el laboratorio, con el
-  primer grupo.
+- **Añadido por el usuario: el halo de luz que sale del hoyo** en los temas con lava (El Abismo y Dentro del Volcán). Aprobado y en el juego.
+- **Añadido por el usuario: lo que rodea al hoyo, según el tema.** En el laboratorio, con los obstáculos.
 - **Luna y cielo: NO de momento.** No empezarlo sin que lo pida.
 - **Lava de los canales y portales: con F2,** no antes.
 
-### Segundo bloque, en el laboratorio (2026-12-01; sin visto bueno)
-El juego no los usa: `environment.js` y `course.js` no cambian. El estilo está en la ficha de cada tema (`backVolcano`, `snow` y
+### Segundo bloque: volcán de fondo, nieve y halo del hoyo (2026-12-01; visto bueno e integrados)
+La integración está al final de esta sección. El estilo está en la ficha de cada tema (`backVolcano`, `snow` y
 `cupHalo`). El «antes» está en `decorPatch.js`. Las luces del laboratorio son las de hoy e iguales en los dos lados.
 
 | Elemento | Módulo | Antes (las tres) | Nuevo: Bajo / Medio / Alto | Llamadas | Tiradas rng |
@@ -687,12 +688,76 @@ El juego no los usa: `environment.js` y `course.js` no cambian. El estilo está 
   cada fotograma, que es la mejora principal. En Bajo se dibuja el 85 %: con menos se notaba en las motas.
 - **Halo:** haz que se apaga hacia arriba y en los bordes, con ondas de calor y tres chispas. La opacidad está limitada a 0,6 para ver la bola
   (en el laboratorio hay una detrás). El cráter, el anillo, las grietas y la luz no cambian.
-- **Al integrar:** conservar las tiradas (`replaceDraws(1800, …)` en la nieve; la del volcán, al final), la `PointLight` de cada uno
-  (F2) y el punto de salida de la erupción (`mouth`). Conectar `update` y `dispose`.
+- **Integración:** la nieve usa una de sus 1.800 tiradas antiguas (`replaceDraws`). El volcán suma una, al final, después de la erupción y del
+  lago. La boca es fija (`BACK_VOLCANO_MOUTH`) y no depende del rng: la erupción la usa antes de que se cree la montaña. Las `PointLight` (F2)
+  siguen en su sitio y con su parpadeo. El halo va en `lavaCrater` (`course.js`). Se retiran `volcanoBackdrop`, los copos que movía la CPU y el
+  cilindro del halo.
+- **Comparación (162 escenas):** 135 idénticas. En las demás solo cambian la nieve (`snow` y `glacier`) y, en `volcano`, la montaña y la
+  erupción, que ahora nace dentro del cráter. Las luces no cambian. La comparación es del entorno: el halo, que va con la pista, se mide aparte.
+- **Coste real** (desde el tee, Bajo / Medio / Alto). El Abismo: llamadas 89 → 87 en las tres; triángulos 21.194 → 20.888 / 34.744 → 34.546 /
+  61.630 → 61.556. Dentro del Volcán: 1 llamada menos y 72 / 64 / 56 triángulos menos. Los dos suman 1 programa de sombreador. En Turbo y El Glaciar
+  no cambian ni llamadas ni triángulos: lo que ahorran es el trabajo de la CPU. Los otros 14 hoyos no cambian.
+
+### Tercer bloque, en el laboratorio: obstáculos y borde del hoyo (2026-12-01; sin visto bueno)
+El juego no los usa todavía. Los estilos están en la ficha de cada tema (`obstacles` y `cupRim`; `meadowDay` estrena ficha).
+El «antes» está en `decorPatch.js`. Sin rng ni luces, y sin cambios en la física.
+
+**Obstáculos** (`obstaculos.js`): siete familias, con los colores de cada tema.
+
+| Familia | Temas | Seta | Aspa | Bloque |
+|---|---|---|---|---|
+| `mushroom` | `meadow`, `meadowDay`, `sunset`, `autumn`, `night`, `gardenNight` | seta con lunares | eje de madera | caja reforzada |
+| `buoy` | `beach`, `beachNight` | boya con farol | eje de boya | cofre con herrajes |
+| `cactus` | `canyon` | cactus barril con flor | eje de tronco | caja reforzada |
+| `ice` | `snow`, `glacier` | bloque de hielo con nieve | eje de hielo | hielo con nieve |
+| `idol` | `jungle` | tambor de piedra y oro | eje de piedra | piedra con franja de oro |
+| `basalt` | `volcano`, `caldera` | roca con grieta y brasas | eje con brasas | roca con vetas |
+| `neon` | `neon`, `neonPink`, `cyber2078` | tambor de luz | eje de luz | bloque con líneas de luz |
+
+- **Choques:** el test compara cada pieza con su zona de choque, con todas las medidas del juego. Seta: como mucho, 4 cm de hueco a la altura de
+  la bola, también en el centro de las caras, y nunca sobresale más del 6 % (el sombrero, el 26 %, por encima de 0,3 m; antes, el 5 % y el 25 %).
+  Aspa: largo y grueso exactos. Bloque: planta exacta, con 1 mm de margen. El test encontró dos huecos reales, en la
+  roca (5,2 cm) y en el cactus (4,4 cm), y se corrigieron sin subir el límite.
+- **Aspas:** dos colores de aviso por tema, a tramos iguales, y las dos puntas del mismo color, para leer el giro.
+- **Sin contorno negro:** duplicaba los triángulos y las llamadas. Es el cambio de aspecto que más hay que mirar.
+- Una malla y un material por pieza, para que cada una se transparente por separado cuando tapa la bola.
+
+**Borde del hoyo** (`bordeHoyo.js`): un dibujo plano, pegado al green, que no entra en el hoyo y llega como mucho a 0,62 m de su borde. Siempre con un
+aro del ancho de siempre encima. El test comprueba su contraste con el césped (en neón, el aro sigue siendo el de hoy). En `glacier` el aro es azul oscuro porque el césped es blanco.
+
+| Dibujo | Temas |
+|---|---|
+| pétalos | `meadow`, `meadowDay`, `gardenNight` |
+| arena, estrellas de mar y guijarros | `beach`, `beachNight` |
+| losas y marcas de oro | `jungle` |
+| escarcha | `snow`, `glacier` |
+| sol con rayos | `sunset`, `canyon` |
+| hojas caídas | `autumn` |
+| estrellas | `night` |
+| magma y basalto (sustituye a la roca, el anillo y las grietas) | `volcano`, `caldera` |
+| trazos de luz | `neon`, `neonPink`, `cyber2078` |
+
+**Coste por pieza** (triángulos Bajo / Medio / Alto; seta de 0,35 m y aspa de 2,4 m; una malla cada una):
+
+| Pieza | Antes (las tres) | Nuevo |
+|---|---|---|
+| Seta | 2.740 en 5 mallas (con lava, 2.540) | según la familia: 119–234 / 139–308 / 169–456 |
+| Aspa | 364 en 4 mallas | 154–170 / 168–188 / 196–224 |
+| Bloque | 24 en 2 mallas | 30–60: **más triángulos**, la mitad de mallas |
+| Borde | 80 en 1 malla (con lava, 274 en 12) | según el dibujo: 118–192 / 144–224 / 180–270. **Sin lava sube** |
+
+- **Media por hoyo, todo junto** (sin la sombra de contacto): de 6.804 triángulos y 17,6 mallas a 719 / 892 / 1.210 triángulos y 4,5 mallas. El
+  test exige que **cada hoyo** baje en triángulos y en mallas en las tres calidades. No cuenta la pasada de sombras ni el coste en GPU.
+- **Al integrar:** conservar `userData` (`mats`, `opacity`, `baseEmissive`, `x`, `z`, `r`, `h`, `w`, `d`, `squash`), que usan la transparencia, el rebote y el
+  giro; la sombra de contacto; y el halo, la luz y el interior del hoyo con lava. El borde debe seguir el relieve donde lo haya
+  (`cupCollar`), ir a 6 mm en `cyberCity` y dibujarse antes que la sombra y el brillo de la bola. En «Desempate» no hay hoyo: su diana no cambia.
+
 
 El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterShader`) se revisa en el Paso F: antes hay que comprobar qué sigue en uso.
 
 ### Decisiones del usuario (2026-12-01)
+- **Noche, después:** visto bueno al volcán de fondo, la nieve y el halo («dalo por bueno y aceptado»). Seguir con el rediseño y añadir lo que rodea
+  al hoyo, según el tema.
 - **Noche:** fuera `neonGreen` (demasiado agresivo para la vista); Tubos Neón vuelve a `neonPink`. El resto del Paso T y las antorchas, bien: commit
   `6cf76b9`. Aprueba el orden de los siguientes rediseños y añade el halo del hoyo; luna y cielo, no; lava y portales, con F2.
 - **Tarde:** traer `origin/main`; antorchas en La Herradura y El Templo de la Selva; hacer ya el Paso T (adelanta la decisión de dejarlo para el
@@ -728,7 +793,9 @@ El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterS
 - Sin comprobar: los sombreadores en una GPU real, el aspecto, el rendimiento en el Nothing Phone 2a y en gráficos integrados.
 - **Antorchas y Paso T, verificación antes del commit (2026-12-01, sobre `70eb093` con cambios, la fusión con `origin/main` `54ce9c4`):** `pnpm test` 2018 de 2019 (solo falla la sincronía con el servidor) y `vite build` correcto. Antes de cerrar la fusión: 2.015 de 2.016 (el mismo fallo), `vite build` correcto y
   `pnpm audit --prod` sin vulnerabilidades conocidas. `deno check`: no ejecutado (HERRAMIENTA-AUSENTE).
-- **Segundo bloque del laboratorio (2026-12-01, sin commit, sobre `6cf76b9`):** `pnpm test` 2027 de 2028 (solo falla la sincronía con el servidor) y `vite build` correcto. El aspecto y los
+- **Integración del segundo bloque y tercer bloque en el laboratorio (2026-12-01, sin commit, sobre `6cf76b9`):** `pnpm test` 2038 de 2039 (solo falla la sincronía con el servidor) y
+  `vite build` correcto. Sin probar en una GPU real.
+- **Segundo bloque, antes de integrarlo (2026-12-01, sobre `6cf76b9`):** `pnpm test` 2027 de 2028 (solo falla la sincronía con el servidor) y `vite build` correcto. El aspecto y los
   sombreadores no se han probado en una GPU real.
 - El usuario ha revisado en el juego las antorchas y los hoyos del Paso T: todo bien salvo el verde de Tubos Neón, que se quitó. Falta medir El Abismo en los dispositivos de referencia.
 
