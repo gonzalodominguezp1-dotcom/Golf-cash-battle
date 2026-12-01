@@ -113,7 +113,7 @@ const bodiesOf = (pred) => RULES.filter(pred).map((r) => r.body).join(';');
 
 // ---------- final: dos botones ----------
 
-test('final: solo Revancha y Lobby; Revancha sin moneda y con el precio en texto; no hay «Otra mesa»', () => {
+test('final: solo Revancha y Lobby; Revancha solo con icono y texto; no hay «Otra mesa»', () => {
   const { model } = finalModel();
   const el = mount(model).el;
   const buttons = el.querySelectorAll('.rs-actions button');
@@ -123,17 +123,17 @@ test('final: solo Revancha y Lobby; Revancha sin moneda y con el precio en texto
   assert.ok(again && exit);
   assert.equal(again.querySelector('.gi-coin, .coin') === null, true, 'Revancha sin icono de moneda');
   assert.ok(again.querySelector('.gi-restart'), 'icono de repetir');
-  assert.match(text(again), /Revancha · 5 monedas/);
+  assert.equal(text(again), 'Revancha');
   assert.equal(text(exit), 'Lobby');
   assert.equal(el.querySelector('.rs-tables, [data-act="tables"]') === null, true);
   assert.doesNotMatch(el.textContent, /Otra mesa/);
 });
 
-test('final: el precio en singular y la revancha gratis en práctica, también sin moneda', () => {
+test('final: Revancha lleva el mismo texto con 1 moneda de entrada y en práctica', () => {
   const one = mount(finalModel({ tier: { id: 'bronze', name: 'Bronce', entryFee: 1 } }).model).el.querySelector('.rs-again');
-  assert.match(text(one), /Revancha · 1 moneda\b/);
+  assert.equal(text(one), 'Revancha');
   const free = mount(finalModel({ mode: 'practice', status: 'practice', tier: PRACTICE, money: null }).model).el;
-  assert.match(text(free.querySelector('.rs-again')), /Revancha gratis/);
+  assert.equal(text(free.querySelector('.rs-again')), 'Revancha');
   assert.equal(free.querySelector('.rs-again .gi-coin, .rs-again .coin') === null, true);
   assert.equal(free.querySelectorAll('.rs-actions button').length, 2);
 });
@@ -407,23 +407,24 @@ test('scrollFor: la tabla solo se mueve si tu fila no cabe, y entonces deja 1,5 
   assert.equal(scrollFor({ top: 80, height: 40, view: 100 }), 80 + 60 - 100, 'fuera: 1,5 filas de margen');
 });
 
-test('medidas por CSS: filas de 44 px, Abrir de 44 px, acciones 2fr 1fr y zona de 1180 px como mucho', () => {
+test('medidas por CSS: filas de 44 px, Abrir de 44 px, acciones al 50 % y zona de 1180 px como mucho', () => {
   const row = bodiesOf((r) => r.at == null && /^\.rs-sb-row\s*>\s*\*$/.test(r.sel));
   assert.match(row, /height\s*:\s*44px/, 'filas del marcador de 44 px');
   const claim = bodiesOf((r) => r.at == null && /(^|,\s*)\.rs-claim\b(?![:\s>])/.test(r.sel) && !/[:>]/.test(r.sel));
   assert.match(claim, /min-height\s*:\s*44px/, 'Abrir de 44 px');
   const actions = bodiesOf((r) => r.at == null && /^\.rs-actions$/.test(r.sel));
-  assert.match(actions, /grid-template-columns\s*:\s*2fr\s+1fr/, 'Revancha 2fr, Lobby 1fr');
+  assert.match(actions, /grid-template-columns\s*:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/, 'Revancha y Lobby, mitad y mitad');
+  const ghost = bodiesOf((r) => r.at == null && /\.rs-actions \.ghost$/.test(r.sel));
+  assert.match(ghost, /margin-top\s*:\s*0\s*(;|$)/, 'sin el margen global de .ghost: Lobby mide lo mismo que Revancha');
   const layout = bodiesOf((r) => r.at == null && /^\.rs-layout$/.test(r.sel));
   assert.match(layout, /max-width\s*:\s*1180px/, 'zona de 1180 px como mucho');
 });
 
-test('legal y precio: ningún media query los oculta (display/visibility) y el legal siempre va visible', () => {
+test('legal: ningún media query lo oculta (display/visibility) y siempre va visible', () => {
   const hidden = RULES.filter((r) => /\.rs-legal\b/.test(r.sel) && /(display|visibility)\s*:\s*(none|hidden)/.test(r.body));
   assert.equal(hidden.length, 0, 'el legal no se esconde nunca');
   const el = mount(finalModel().model).el;
   assert.equal(el.querySelector('.rs-legal').hidden, false, 'el legal está visible en el final');
-  assert.match(text(el.querySelector('.rs-again')), /5 monedas/, 'el precio de la Revancha está en texto');
 });
 
 test('marcador: el scroll propio de la tabla queda en CSS (overflow) y no en la página', () => {

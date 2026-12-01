@@ -8,9 +8,6 @@ const MEDALS = { 1: 'gold', 2: 'silver', 3: 'bronze' };
 /** Color del número de puesto: oro, plata y bronce en los tres primeros. */
 export const medalOf = (position) => MEDALS[position] ?? 'none';
 
-/** «5 monedas» / «1 moneda». */
-export const coinsText = (n) => t(n === 1 ? 'results.coinsOne' : 'results.coinsMany', { n: fmt(n) });
-
 /** Etiqueta de un hoyo («¡Birdie!»). Misma salida que la antigua `scoreLabel` de main.js. */
 export function scoreLabel(strokes, par) {
   if (strokes === 1) return t('results.ace');
@@ -189,12 +186,6 @@ export function cardStats(card) {
 /** «Racha de N victorias» desde 2; `null` antes. */
 export function streakLine(streak) {
   return streak >= 2 ? t('results.streak', { n: streak }) : null;
-}
-
-/** Botón de revancha: `{ label, price }`. El precio va aparte porque la moneda es un icono. */
-export function againLabel(tier) {
-  const fee = tier?.entryFee ?? 0;
-  return fee > 0 ? { label: t('results.again'), price: fmt(fee) } : { label: t('results.againFree'), price: null };
 }
 
 /** Línea legal del bote. Vacía en práctica sin dinero. */

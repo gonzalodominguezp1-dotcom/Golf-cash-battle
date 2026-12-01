@@ -19,9 +19,6 @@ register('results', {
   bestBogey: 'Bogey',
   bestDouble: 'Doble bogey',
   overPar: '+{n} sobre el par',
-  // monedas
-  coinsOne: '1 moneda',
-  coinsMany: '{n} monedas',
   // veredicto
   kickerWin: 'VICTORIA',
   kickerPlace: '{n}.º PUESTO',
@@ -105,8 +102,6 @@ register('results', {
   cancelledNote: 'No había rivales de verdad, así que no hay clasificación ni premio. Te hemos devuelto la entrada entera.',
   // acciones
   again: 'Revancha',
-  againFree: 'Revancha gratis',
-  againPrice: '{label} · {coins}',
   lobby: 'Lobby',
   exit: 'Salir al lobby',
   nextHole: 'Siguiente hoyo',

@@ -1,7 +1,7 @@
 // Reglas del marcador de golf de la pantalla de resultado: marcas, filas, huecos, empates y bots.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cardStats, coinsText, medalOf, scoreboard, scrollFor, strokeMark } from '../src/ui/resultRules.js';
+import { cardStats, medalOf, scoreboard, scrollFor, strokeMark } from '../src/ui/resultRules.js';
 import { buildRoster, liveStandings } from '../src/match/liveRules.js';
 
 const row = (id, position, scores, over = {}) => ({
@@ -157,13 +157,6 @@ test('detalles: total, vs par, birdies y mejor hoyo; vacío sin hoyos jugados', 
 
 test('detalles: sin el par de un hoyo no se calcula nada contra el par', () => {
   assert.deepEqual(cardStats([{ strokes: 1, par: null }]), [{ label: 'Total', value: '1' }]);
-});
-
-test('monedas en singular y en plural', () => {
-  assert.equal(coinsText(1), '1 moneda');
-  assert.equal(coinsText(5), '5 monedas');
-  assert.equal(coinsText(0.9), '0.90 monedas');
-  assert.equal(coinsText(1234.5), '1234.50 monedas');
 });
 
 test('tu fila a la vista: si ya se ve no se mueve; si no, lo justo con media fila de la siguiente', () => {

@@ -11,7 +11,7 @@ import { avatarHtml, coin, esc, fmt, h } from '../screens/shared.js';
 import { tierRootClass } from './matchmakingRules.js';
 import { installDocHidden } from './matchmakingView.js';
 import {
-  againLabel, bestHoleLine, cardStats, cardSummary, coinsText, holeHero, legalLine, nearMiss, prizeLine, scoreLabel,
+  bestHoleLine, cardStats, cardSummary, holeHero, legalLine, nearMiss, prizeLine, scoreLabel,
   scoreboard, scrollFor, streakLine, verdict, waitingTitle,
 } from './resultRules.js';
 
@@ -250,11 +250,9 @@ function actionsHtml(m) {
     }
     return out.join('');
   }
-  // final: solo Revancha (con su precio en texto, sin moneda: regla de juego responsable) y Lobby
-  const again = againLabel(m.tier);
-  const label = again.price != null ? t('results.againPrice', { label: again.label, coins: coinsText(m.tier.entryFee) }) : again.label;
+  // final: solo Revancha (icono y texto, sin precio) y Lobby
   return [
-    btn('again', 'rs-again primary', `${icon('restart')}<span class="rs-again-text">${esc(label)}</span>`),
+    btn('again', 'rs-again primary', `${icon('restart')}${esc(t('results.again'))}`),
     btn('exit', 'rs-exit ghost', `${icon('back')}${esc(t('results.lobby'))}`),
   ].join('');
 }

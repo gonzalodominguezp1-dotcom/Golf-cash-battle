@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  verdict, nearMiss, scoreLabel, scoreTone, cardSummary, streakLine, againLabel,
+  verdict, nearMiss, scoreLabel, scoreTone, cardSummary, streakLine,
   legalLine, prizeLine, holeHero, waitingTitle, prestigeUnlocked,
 } from '../src/ui/resultRules.js';
 
@@ -106,12 +106,6 @@ test('streakLine: solo desde 2 victorias', () => {
   assert.equal(streakLine(1), null);
   assert.equal(streakLine(2), 'Racha de 2 victorias');
   assert.equal(streakLine(5), 'Racha de 5 victorias');
-});
-
-test('againLabel: gratis y con precio (fmt)', () => {
-  assert.deepEqual(againLabel({ entryFee: 0 }), { label: 'Revancha gratis', price: null });
-  assert.deepEqual(againLabel({ entryFee: 5 }), { label: 'Revancha', price: '5' });
-  assert.deepEqual(againLabel({ entryFee: 2.5 }), { label: 'Revancha', price: '2.50' });
 });
 
 test('legalLine: en vivo, cancelada, local de pago y práctica', () => {
