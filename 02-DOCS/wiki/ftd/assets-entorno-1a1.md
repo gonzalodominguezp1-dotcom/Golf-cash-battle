@@ -194,6 +194,10 @@ Luces (F2), shaders y optimización: no tocar (aplazado).
 - [x] Paso 9 — especiales (pino nevado, cactus, árbol seco): visto bueno 2026-11-30; integrados en `environment.js`.
 - [x] Muros (antes llamado «Paso M»): visto bueno 2026-11-30. Los 17 temas construyen sus muros con su familia en `course.js`; esquina de 0,5 m por familia, sin pivote; vallas de playa y otoño sin esquina; neón fijo (azul en `neon` y `cyber2078`, rosa en `neonPink`); el Templo de la Selva usa muros de playa (`wallTheme: 'beach'`). Pendiente solo: decidir si las nubes y naves ASCII del cielo van en un solo color (la profundidad 3D está en N7).
 - [ ] Paso V — lava y caldera. V1 (ceniza y erupción): visto bueno 2026-11-30, integrado en el juego (`environment.js`). V2 (árboles y rocas volcánicas): visto bueno 2026-11-30, commit `8fe01cd`, sin sustituir en `environment.js` (el laboratorio lo muestra). V3 (lago de lava, con humo y erupción rediseñada): commit `62de70b`, pendiente de visto bueno (laboratorio `volcano` y `caldera`). El usuario aprueba el lago (2026-11-30). V4 (caldera): prompt listo, sin empezar; decisiones del usuario abajo.
+- [x] Temas separados: una ficha por tema, sin herencia (2026-12-01). Ver «Decorado nocturno».
+- [x] Decorado nocturno — farolillos, guirnalda, estrellas, motas y nubes: visto bueno del usuario, integrados en `environment.js`, revisados en el juego y corregidos (2026-12-01). Las correcciones también tienen su visto bueno. Falta probar en los dispositivos de referencia.
+- [x] Antorchas: las del juego, quitadas; el rediseño (`decor-torches`), con visto bueno del usuario (2026-12-01).
+- [ ] Antorchas nuevas en el juego: por decidir en qué hoyos van (en tierra firme) y si llevan luz (F2). Hoy no las lleva ninguno.
 - [ ] Paso T — un tema distinto por mapa: sin empezar.
 - [ ] Luces (F2), shaders y optimización: aplazado por decisión del usuario (2026-11-24).
 - [ ] Paso F — cierre: pendiente. Ya retirados `makeRock` y `makeFlower` de `environment.js` (2026-11-24). Falta retirar `makeTree`, `makeTuft`, `makeGrassClump` y `waterShader` cuando lava y caldera ya no los usen. La familia `makeLush*`, `makeReeds` y `makeLilyPad` sale con el hub 3D y el «Antes» del agua (decidido 2026-11-24).
@@ -475,6 +479,168 @@ tests en verde; el usuario aprueba cada tema en laboratorio.
    y optimización. La lava (la forma, no la luz) sí entra en el rediseño (Paso V).
 3. **Tope de `PointLight` por hoyo** (F2.0): 6 en Alto, 4 en Medio, 2 en Bajo. Aprobado, aplicable en la fase de luces.
 4. **Temas sin hoyo** (`meadow`, `autumn`, `volcano`): sí se rediseñan. Cada mapa tendrá un tema distinto (Paso T).
+
+## Decorado nocturno
+(2026-12-01) **Los cinco elementos, con visto bueno del usuario e integrados en el juego (`environment.js`).**
+Encargo: `prompt-decor-nocturno.md`.
+
+### Temas separados (hecho; el juego se ve igual)
+- **Cada tema lleva escrito todo lo suyo** en `src/game/themes.js`. `cyber2078` ya no copia a `neon`: tiene su ficha, con los mismos valores.
+- `theme.stars` y `theme.lanterns` elegían también césped, flores, peces y atracciones. Ahora lo fijan `grassMix`,
+  `flowerPalette`, `fishPalette` (nuevo, `fish.js`) y `attractions` (nuevo, `attractions.js`). Sin esos campos se
+  decide como antes.
+- **El aspecto del decorado está en `src/game/themeDecor.js`**: una ficha completa por tema, sin herencia ni objetos
+  compartidos. `themes.js` la cuelga en `theme.decor`. Para cambiar un tema se edita solo su ficha.
+- Prueba: los valores antiguos de los 17 temas y lo que elige cada uno son idénticos a los de antes.
+  `tests/theme-decor.test.js` fija lo que elige cada tema y que ninguno comparta objetos con otro.
+
+### Diseños nuevos (`src/game/render/assets/`)
+| Elemento | Módulo | Diseño |
+|---|---|---|
+| Farolillos | `farolillos.js` | Tonel (`sunset`) y hexagonal (`night`), mirando a la pista. Gancho curvo, brillo emisivo y halo. Las formas redonda y boya quedan disponibles, sin uso |
+| Guirnalda | `farolillos.js` | Postes lisos propios (sin farolillos), cable, casquillos y bombillas en gota, en una sola malla |
+| Estrellas | `estrellas.js` | Tamaños, tonos y parpadeos distintos, con una franja más densa. La luna no cambia |
+| Motas | `motas.js` | Luciérnagas, neón, brasas u hojas. Se mueven en el sombreador (antes, en la CPU en cada fotograma) |
+| Nubes | `nubesDecor.js` | Base aplanada, silueta y colores por tema. Una malla por nube, con un solo material |
+
+`decorKit.js` tiene las piezas comunes. El laboratorio está en `src/lab/assets/decorExamples.js`, con el «antes» en `decorPatch.js`.
+
+### Correcciones al encargo (comprobadas en el código)
+- Solo `meadowDay` usa las nubes lush. `jungle` y `glacier` usan las antiguas, así que entran en el rediseño: 13 temas.
+- Las motas de `autumn` caen y no brillan: son hojas, no luciérnagas.
+- `cyber2078` también lleva estrellas y motas.
+- `sunset` puede tener de 0 a 4 farolillos, según la semilla y la calidad. Al colocarlos gasta tiradas del rng.
+
+### Medidas (30 semillas, `1 + i * 7919`; `node scripts/measure-decor.mjs`)
+Cada celda nueva es Bajo / Medio / Alto, con las correcciones del 2026-12-01. «Antes» costaba lo mismo en las tres (en las
+nubes, además, variaba con la semilla). Se cuenta lo que hay en la escena, sin descarte por cámara.
+
+| Elemento y tema | Antes | Nuevo | Sprites | Llamadas | Tiradas rng |
+|---|---|---|---|---|---|
+| Farolillos `sunset` (4, su máximo) | 1.200 tri | 552 / 736 / 920 tri + 4 puntos | 4 → 0 | 9 → 2 | sin aislar → 1 |
+| Farolillos `night` (20) | 6.000 tri | 2.840 / 2.980 / 3.120 tri + 20 puntos | 20 → 0 | 26 → 2 | 0 → 1 |
+| Guirnalda `gardenNight` (20 postes) | 4.320 tri | 3.200 / 3.940 / 4.680 tri | 0 | 6 → 1 | 0 → 1 |
+| Estrellas (6 temas) | 500 puntos | 420 / 460 / 500 puntos | 0 | 1 → 1 | 1.000 → 1 |
+| Motas `night` | 60 puntos | 51 / 56 / 60 | 0 | 1 → 1 | 180 → 1 |
+| Motas `gardenNight`, `autumn` | 90 puntos | 77 / 84 / 90 | 0 | 1 → 1 | 270 → 1 |
+| Motas `beachNight` | 50 puntos | 43 / 47 / 50 | 0 | 1 → 1 | 150 → 1 |
+| Motas `volcano` | 140 puntos | 119 / 131 / 140 | 0 | 1 → 1 | 420 → 1 |
+| Motas `caldera` | 180 puntos | 153 / 168 / 180 | 0 | 1 → 1 | 540 → 1 |
+| Motas `neon`, `neonPink`, `cyber2078` | 120 puntos | 102 / 112 / 120 | 0 | 1 → 1 | 360 → 1 |
+| Nubes (13 temas) | 8.280–11.160 tri | 2.880 / 3.840 / 4.320 tri | 0 | 12 → 12 | 198–246 → 1 |
+
+- La guirnalda nueva incluye sus postes. Antes eran los de los farolillos y no cuentan en los 4.320: en `gardenNight`,
+  farolillos y guirnalda sumaban 10.320 triángulos y 32 llamadas.
+- «Tiradas» son las que usa el módulo. En el hoyo, nubes, estrellas y motas conservan el total antiguo (ver «Integración»).
+- **Relleno:** algunos puntos son más grandes que los de antes (p. ej. luciérnagas de 0,26 m frente a 0,08 m). Cada calidad
+  tiene un tope en píxeles, pero el coste en GPU no se ha medido.
+
+### Integración en el juego (2026-12-01)
+- **rng:** nubes, estrellas y motas ocupan las tiradas de las antiguas: se gastan todas menos una sin usarlas y la última
+  es la semilla (`replaceDraws`). El total no cambia, y los tests de neón que lo fijan pasan sin tocarlos. Farolillos y
+  guirnalda no tiraban: suman una tirada cada uno, al final. La colocación de `sunset` (`place`) no cambia.
+- **Luces (F2), en la primera integración:** mismas `PointLight`, en el mismo sitio y orden, y con el mismo parpadeo. El color
+  del farolillo `i` es el de su luz. Lo que cambió después está en «Correcciones tras la revisión».
+- **Siguen igual (en esta integración):** antorchas (quitadas después, ver «Antorchas»), luna, nieve que cae, nubes lush y cielo ASCII.
+- **Retirado de `environment.js`:** `makeLantern`, `festoon`, las nubes antiguas, las estrellas y las motas viejas.
+  `haloSprite` sigue en uso (volcán); `makeTorch` se retiró después (ver «Antorchas»).
+- **Nubes corregidas al integrar:** la primera versión las juntaba en una malla (1 llamada), pero no se descartaban por
+  cámara. Desde el tee, los triángulos subían de media en las tres calidades. Ahora son 12 mallas con el mismo diseño y
+  se descartan por separado.
+- **Prueba de que no cambia nada más (primera integración):** 189 escenas (todos los hoyos y los temas sin hoyo, 3 calidades y 3 semillas). Fuera
+  de los cinco elementos, los objetos, las luces y su parpadeo son idénticos. `tests/decor-env.test.js` fija lo principal.
+
+### Correcciones tras la revisión en el juego (2026-12-01)
+- **Humo del lago de lava:** salía en todo el disco, también bajo la pista, y la atravesaba. Ahora solo nace sobre lava: el lago
+  que asoma alrededor de la pista y los canales de la pista (a la altura de su lava), a 1,2 m o más de lo que no es lava
+  (`smokeAt` de `makeVolcanicLake`, `lavaSurfaceAt` en `environment.js`). Al haber menos sitio, son la mitad de bocanadas: 12 / 24 / 40.
+  En `volcano` (sin hoyo) se aplica la misma regla donde el terreno baja de la lava. La forma del lago no cambia.
+- **Orientación:** todos los farolillos miraban a +x. Ahora cada uno mira al borde más cercano de la pista
+  (`faceCourse`) y su `PointLight` va con él (`lanternHang`), con el mismo color, intensidad y parpadeo.
+- **Guirnalda sin farolillos:** `gardenNight` pierde los farolillos y sus 6 luces. La guirnalda lleva sus propios postes lisos.
+- **La Herradura sin farolillos:** `beachNight` pierde los farolillos y sus 3 luces. **Los 20 puntos
+  del contorno están bajo el agua** (pies a -1,95 m; agua a -0,9 m), también los de las 10 antorchas: se quitaron después (ver «Antorchas»).
+- **Nubes que no se veían:** con la cámara real ocupaban entre el 0 y el 0,66 % de la pantalla. Volaban más arriba de lo que
+  ve la cámara (en horizontal, hasta unos 10° sobre el horizonte) y la niebla les restaba contraste. Ahora:
+  - van en esa franja, a 70–92 m del hoyo y 9–15 m de altura (`jungle` y `glacier`, a 58–72 m y 9–14 m, delante de sus montañas);
+  - hay una en cada doceavo de vuelta y giran juntas alrededor del hoyo, sin pasar por encima de la pista;
+  - la niebla las tapa como mucho un 30 % (20 % en `jungle` y `glacier`);
+  - salvo en `jungle` y `glacier`, son un 50 % más grandes; y son más claras en `canyon`, `beach`, `beachNight` y `night`.
+  - Ocupan entre el 0,6 y el 1,9 % de la pantalla en vertical y entre el 0,7 y el 1,7 % en horizontal normal. En panorámico (más de
+    1,85:1) la cámara solo ve hasta 6,7° y apenas asoman (0–0,8 %; en la caldera, nada).
+  - Pasan al menos 3,2 m por encima del terreno (medido en todos los hoyos con nubes menos la caldera).
+- **Bajo:** más estrellas (260 → 420) y motas (50 % → 85 % de las de Alto). Medio: 380 → 460 estrellas y 75 % → 93 % de las motas.
+- **Build:** se restaura `lushEnvironment.js` tal como está en el commit `a16c3ba`. `makeLushTree` hace falta: `main.js` precarga el
+  hub 3D (`hubScene.js`), que la usa para sus árboles. `vite build` vuelve a funcionar. Solo se retira si se retira el hub 3D.
+- **Comparación (189 escenas):** fuera de los cinco elementos solo cambian las luces de los farolillos (movidas en `night` y
+  `sunset`, quitadas en `gardenNight` y `beachNight`) y el humo de `caldera` y `volcano`. La única tirada de más es la del
+  farolillo o la guirnalda en `sunset`, `night` y `gardenNight`.
+
+**Coste real por hoyo, tras las correcciones y antes de quitar las antorchas** (`node scripts/measure-render.mjs`: 18 hoyos, semilla del juego, cámara en el tee, con
+descarte por cámara y sin la pasada de sombras; medias, del decorado de antes al final):
+
+| Calidad | Llamadas | Triángulos | Programas de sombreador |
+|---|---|---|---|
+| Bajo | 101,9 → 99,6 | 50.460 → 49.563 | 24,4 → 24,7 |
+| Medio | 103,2 → 100,2 | 72.807 → 72.015 | 26,2 → 26,4 |
+| Alto | 106,2 → 103,5 | 128.974 → 128.514 | 26,8 → 27,1 |
+
+- Las medias bajan, pero **suben en los hoyos donde antes casi no se dibujaban nubes**. Peores casos: +960 triángulos y
+  +4 llamadas en Bajo (`Bloques`, `Las Tuberías` y `El Abismo`); +1.280 y +4 en Medio (`Bloques`); +1.440 y +4 en Alto
+  (`Las Tuberías` y `El Glaciar`). Es el coste de que ahora se vean.
+- Mayor ahorro: `Molinos` en Bajo, de 94 a 67 llamadas y de 51.812 a 44.356 triángulos.
+- F2 debe repetir su línea base (`02-DOCS/raw/f2-luces/`): es anterior, y han cambiado las luces de `gardenNight`, `beachNight`, `night` y `sunset`.
+
+### Antorchas (2026-12-01)
+- **Quitadas del juego:** `beachNight` era el único tema con antorchas, y las 10 de La Herradura salían del agua. Fuera las 10 y sus
+  3 `PointLight` (solo se veían en Medio y Alto). El hoyo queda sin luces puntuales. Se retiran `makeTorch`, sus materiales
+  y `theme.torches`. Comparación (189 escenas): solo cambia `beachNight`, que pierde esas piezas y no gana ninguna; las
+  tiradas del rng son las mismas.
+- **Coste de La Herradura** (desde el tee, Bajo / Medio / Alto): llamadas 51 → 40 / 52 → 41 / 54 → 43; 634 triángulos y 2 programas de
+  sombreador menos en las tres.
+- **Medias de los 18 hoyos, del decorado original al final:** llamadas 101,9 → 98,9 / 103,2 → 99,6 / 106,2 → 102,9; triángulos
+  50.460 → 49.528 / 72.807 → 71.980 / 128.974 → 128.479; programas 24,4 → 24,6 / 26,2 → 26,3 / 26,8 → 27,0.
+- **Rediseño, solo en el laboratorio** (`src/game/render/assets/antorchas.js`, entrada `decor-torches`, en todos los temas para ver
+  dónde encajan). Base de piedra medio hundida, caña de bambú con un nudo, cesta abierta con brasas, y fuego con llama, dos chispas y
+  halo. Las luces del laboratorio son las de la antorcha de antes, iguales en los dos lados.
+- **El fuego** es un punto por antorcha, colocado desde su base en pantalla: la llama nace en la cesta también cuando el punto llega
+  a su tope de píxeles. Se atenúa con el alfa y no con el color, para que el halo no sea más ancho en Bajo, que dibuja sin resplandor.
+- **Medidas** (10 antorchas, 30 semillas; Bajo / Medio / Alto): triángulos 720 → 510 / 620 / 720; sprites 10 → 0; puntos 0 → 10;
+  llamadas 22 → 2; tiradas 0 → 1. Por antorcha: 72 → 51 / 62 / 72 triángulos. El coste en GPU no se ha medido.
+- **Para usarlas en un hoyo** hacen falta sitios en tierra firme (altura del terreno por encima del agua), copiar el estilo
+  (`TORCH_STYLES.tiki`) a la ficha del tema, y decidir con F2 si llevan luz (a 1,7 m: `TORCH_LIGHT_Y`).
+
+### Decisiones del usuario (2026-12-01)
+- **Antorchas:** quitar las que salen del agua (son todas las que había) y rediseñarlas en el laboratorio. Después dio el visto bueno al
+  diseño nuevo («Me gusta») y a todas las correcciones («está bien corregido todo»). No ha pedido llevarlas al juego.
+- **Visto bueno a los cinco elementos** («Apruebo los cinco»). El cambio de las nubes a 12 mallas es posterior y no altera su diseño.
+- Separar los elementos por tema, con libertad para hacerlo, y empezar el rediseño.
+- «Quita los farolillos de la guirnalda»: aplicado primero en el laboratorio y, tras su revisión, también en el juego.
+- **Revisión en el juego:** humo del lago solo sobre lava; girar los farolillos mal orientados; sin farolillos donde hay
+  guirnalda ni en La Herradura; las nubes no se veían. Neón y la nieve de El Glaciar, bien. Al punto 5 respondió «Si»: se
+  entiende que en Bajo se notaba que había menos estrellas y motas, y por eso se suben.
+- Recuperar `makeLushTree` si era necesario. Lo es.
+
+### Evidencia y pendientes
+**Verificación antes del commit (2026-12-01; sobre `a16c3ba` + la fusión con `30e8b00`, con cambios sin commit):**
+- **Tests:** `pnpm test`, 1.569 de 1.570. Falla la sincronía de `courses.js` con el servidor, ya conocida y aceptada en el encargo
+  (`courses.js` y `supabase/` no cambian). Por ese fallo la verificación no es un PASS completo.
+- **Build:** `vite build` a una carpeta temporal, correcto.
+- **Seguridad:** `pnpm audit --prod` sin vulnerabilidades conocidas, y sin cambios de dependencias. Una búsqueda de HTML insertado, código
+  dinámico, red, almacenamiento y procesos en 15 ficheros de código, nuevos o cambiados, no encuentra nada. Se probó con un caso
+  malo y otro limpio; solo reconoce esos nombres, no sustituye a una auditoría.
+- **Trazabilidad:** cada cambio responde al encargo o a una decisión del usuario de esta sección. Excepción: la limpieza previa de
+  `environment.js` (árboles de respaldo, plano de lava antiguo y humo del cráter), sin commit y de origen desconocido. Ya estaba en la
+  carpeta al empezar y va en el mismo fichero; todas las pruebas se han hecho con ella.
+- **No ejecutado:** `deno check` (HERRAMIENTA-AUSENTE: Deno no está instalado; las funciones de Supabase no cambian). Lint y cobertura
+  (NO-APLICA: el proyecto no los tiene configurados).
+- **Vuelta atrás:** `git revert` del commit del decorado. No hay migraciones ni cambios en el servidor.
+- El medidor por hoyo (`scripts/measure-render.mjs`) y su línea base son de F2 y no entran en este commit.
+
+- La fusión con `main` (`30e8b00`) se cierra con su propio commit, justo antes del commit del decorado (el usuario pidió commitear).
+  `30e8b00` es el `main` local, que va muy por detrás de `origin/main`: antes de publicar hay que traer lo nuevo.
+- Sin comprobar: los sombreadores en una GPU real, el aspecto, el rendimiento en el Nothing Phone 2a y en gráficos integrados.
+- Por decidir: en qué hoyos va la antorcha nueva, si va en alguno.
 
 ## Reglas que se respetan
 - Solo la física decide el juego: el decorado nunca cambia colisiones ni la simulación.
