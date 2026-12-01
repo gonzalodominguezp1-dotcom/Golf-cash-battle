@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { DecorBuilder, decorLevel, disposeDecor, FOG_AMOUNT_GLSL, glowLambert, ownRng, POINT_SIZE_GLSL, trackViewport } from './decorKit.js';
 
-// Antorchas del decorado (2026-12-01, diseño con visto bueno del usuario). SOLO EN EL LABORATORIO: ningún hoyo las usa.
-// Las de antes solo estaban en La Herradura y salían del agua; se quitaron. Para usarlas hacen falta sitios en tierra firme.
+// Antorchas del decorado (2026-12-01, diseño con visto bueno del usuario). En La Herradura (en la orilla) y en El Templo
+// de la Selva, siempre en tierra firme (torchSpots, environment.js). Las de antes salían del agua y se quitaron.
 //
 // - Cuerpo: TODAS en una malla (base de piedra, caña de bambú con un nudo, cesta abierta y brasas).
 // - Fuego: un THREE.Points con un punto por antorcha que dibuja a la vez la llama, dos chispas y el halo. Con el
@@ -21,7 +21,7 @@ export const TORCH_BUDGET = { low: 51, medium: 62, high: 72 };
 export const TORCH_FIRE_Y = 1.5;
 export const TORCH_LIGHT_Y = 1.7;
 
-/** Estilos. Al usarla en un tema, su estilo se copia entero a la ficha del tema (themeDecor.js, `torches`). */
+/** Estilo del laboratorio. Cada tema con antorchas lleva el suyo, entero, en su ficha (themeDecor.js, `torches`). */
 export const TORCH_STYLES = {
   tiki: {
     stone: 0x6f6a62, // base

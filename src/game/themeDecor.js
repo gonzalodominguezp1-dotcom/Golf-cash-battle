@@ -11,6 +11,8 @@
 // Campos:
 //   lanterns { shape: 'barrel' | 'hex' | 'round' | 'float', frame, colors[], halo (m) }
 //   festoon  { post, wire, socket, colors[] } (lleva sus postes, sin farolillos)
+//   torches  { gap (m entre antorchas a lo largo del contorno), near y far (m: a qué distancia de la pista pueden ir),
+//              stone, cane, knot, basket, rim, ember, flame[3] (corazón, cuerpo, punta), halo, size } (solo en tierra firme)
 //   stars    { tints[], band (0..1, parte de las estrellas en la franja), tilt (rad), size (m), twinkle (0..1) }
 //   motes    { kind: 'firefly' | 'neon' | 'ember' | 'leaf', count (en Alto), color, accent, size (m), rise (m/s), sway (m) }
 //   clouds   { top, belly, rim, y: [min, max] (altura), r: [min, max] (distancia al hoyo), puff: [min, max] (tamaño),
@@ -19,10 +21,15 @@
 
 export const THEME_DECOR = {
   meadow: {
-    clouds: { top: 0x2b4b5a, belly: 0x12222c, rim: 0x3f8f7c, y: [9, 15], r: [70, 92], puff: [2.7, 5.4], stretch: 1.5, height: 0.6, haze: 0.3 },
+    clouds: { top: 0x3f7086, belly: 0x1a3442, rim: 0x3f8f7c, y: [9, 15], r: [70, 92], puff: [2.7, 5.4], stretch: 1.5, height: 0.6, haze: 0.3 },
   },
   // meadowDay: sin ficha; sus nubes son las de la familia lush (lushEnvironment.js)
   jungle: {
+    torches: {
+      gap: 7, near: 1.6, far: 4,
+      stone: 0x6f6a62, cane: 0xb98a4a, knot: 0x6b4423, basket: 0x7a4a24, rim: 0xd9a760, ember: 0xff5a14,
+      flame: [0xfff1b0, 0xffa01e, 0xe8380a], halo: 0xff7a20, size: 1.3,
+    },
     clouds: { top: 0xffffff, belly: 0xb4d3c8, rim: 0xfff4d6, y: [9, 14], r: [58, 72], puff: [2.6, 5.2], stretch: 1.15, height: 0.8, haze: 0.2 },
   },
   beach: {
@@ -54,7 +61,7 @@ export const THEME_DECOR = {
   },
   volcano: {
     motes: { kind: 'ember', count: 140, color: 0xff7a2a, accent: 0xb3200a, size: 0.12, rise: 0.9, sway: 0.4 },
-    clouds: { top: 0x3a1a1a, belly: 0x1a0708, rim: 0xb0401c, y: [9, 15], r: [70, 92], puff: [3, 6], stretch: 1.3, height: 0.7, haze: 0.3 },
+    clouds: { top: 0x6a302a, belly: 0x2e1010, rim: 0xb0401c, y: [9, 15], r: [70, 92], puff: [3, 6], stretch: 1.3, height: 0.7, haze: 0.3 },
   },
   caldera: {
     motes: { kind: 'ember', count: 180, color: 0xff8a3a, accent: 0xb82a0c, size: 0.11, rise: 0.7, sway: 0.4 },
@@ -81,7 +88,12 @@ export const THEME_DECOR = {
     clouds: { top: 0x44377c, belly: 0x1b1638, rim: 0xc07ad8, y: [9, 15], r: [70, 92], puff: [2.6, 5.3], stretch: 1.7, height: 0.5, haze: 0.3 },
   },
   beachNight: {
-    // sin farolillos ni antorchas: salían del agua (usuario, 2026-12-01)
+    // sin farolillos (salían del agua); las antorchas, en la orilla: la tierra firme empieza a 7-9 m (usuario, 2026-12-01)
+    torches: {
+      gap: 5, near: 1.6, far: 13,
+      stone: 0x6f6a62, cane: 0xb98a4a, knot: 0x6b4423, basket: 0x7a4a24, rim: 0xd9a760, ember: 0xff5a14,
+      flame: [0xfff1b0, 0xffa01e, 0xe8380a], halo: 0xff7a20, size: 1.3,
+    },
     stars: { tints: [0xffffff, 0xd0f4ff, 0xbfe0ff], band: 0.5, tilt: 0.3, size: 0.95, twinkle: 0.4 },
     motes: { kind: 'firefly', count: 50, color: 0x7affea, accent: 0x3ab8ff, size: 0.24, rise: 0.04, sway: 0.9 },
     clouds: { top: 0x4468a6, belly: 0x182a52, rim: 0x5fc8d8, y: [9, 15], r: [70, 92], puff: [2.4, 4.8], stretch: 2, height: 0.42, haze: 0.3 },

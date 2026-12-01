@@ -31,6 +31,7 @@ import { makeVolcanicLake, setVolcanicLakeTime, VOLCANIC_SMOKE_MARGIN } from './
 import { makeVolcanicTree, makeVolcanicRock } from './assets/volcanic.js'; // árbol calcinado y roca volcánica (V2)
 // decorado por tema (theme.decor, themeDecor.js)
 import { lanternHang, makeFestoon, makeLanterns } from './assets/farolillos.js';
+import { makeTorches } from './assets/antorchas.js';
 import { makeStars } from './assets/estrellas.js';
 import { makeMotes } from './assets/motas.js';
 import { makeDecorClouds } from './assets/nubesDecor.js';
@@ -43,6 +44,8 @@ const RIPPLE_WINDOW = WATER_RIPPLES.life; // s de vida de un anillo del agua
 const WIND_WRAP = WATER_TIME_WRAP; // vuelta de la hora del viento (3600 s)
 // altura del terreno junto a una pista a ras de suelo (el green está a 0)
 const GROUND_Y = -0.04;
+// antorchas: cuánto sobresale del agua (m) el suelo bajo su base
+const TORCH_DRY = 0.3;
 // altura de la lava de los canales de la pista (buildLava, course.js)
 const LAVA_CHANNEL_Y = -0.09;
 
@@ -519,8 +522,10 @@ export function buildEnvironment(scene, course, theme, rng) {
         })
       : null;
 
+  // cráter del volcán de fondo (lava sin caldera): de ahí sale la erupción
+  let crater = null;
   if (volcano) volcanoShell(scene, course, volcano, animated);
-  else if (theme.lava) volcanoBackdrop(scene, course, bounds, heightAt, animated, rng);
+  else if (theme.lava) crater = volcanoBackdrop(scene, course, bounds, heightAt, animated, rng);
   if (theme.mountains) lush ? lushMountains(scene, theme.mountains, theme.skyHorizon, rng) : distantMountains(scene, theme.mountains, rng);
 
   // --- nubes ---
@@ -596,8 +601,8 @@ export function buildEnvironment(scene, course, theme, rng) {
   // Va al final: su única tirada del rng no mueve el decorado de antes. Sin luces ni física.
   let eruption = null;
   if (theme.eruption) {
-    const at = volcano ? [volcano.cx, volcano.cz] : [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2];
-    eruption = makeEruption({ rng, center: at, radius: volcano ? 9 : 14, base: volcano ? RIM : 2, level: q.lod, wind: [1, 0.3] });
+    const from = volcano ? { center: [volcano.cx, volcano.cz], radius: 9, base: RIM } : crater;
+    eruption = makeEruption({ rng, ...from, level: q.lod, wind: [1, 0.3] });
     scene.add(eruption.group);
     animated.push((t) => eruption.update(t));
   }
@@ -622,6 +627,12 @@ export function buildEnvironment(scene, course, theme, rng) {
 
   // farolillos y guirnalda: los de antes no tiraban, así que su tirada (una cada uno) va lo último
   if (theme.lanterns && look.lanterns) addDecor(makeLanterns({ rng, spots: lanternSpots, level: q.lod, style: look.lanterns }));
+  // antorchas: sitios fijos en tierra firme (0 tiradas) y una tirada del rng; sin luces (fase F2)
+  if (theme.torches && look.torches) {
+    const dry = (x, z) => heightAt(x, z) >= waterY + TORCH_DRY && (!river || river.dist(x, z) > river.w + 0.8);
+    const spots = torchSpots(course, look.torches, dry).map(([x, z]) => ({ x, y: heightAt(x, z), z }));
+    addDecor(makeTorches({ rng, spots, level: q.lod, style: look.torches }));
+  }
   if (theme.festoon && look.festoon) addDecor(makeFestoon({ rng, spots: festoonPosts, level: q.lod, style: look.festoon }));
 
   bakeStatic(decor, scene, { center: new THREE.Vector3((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2) });
@@ -1149,6 +1160,41 @@ function nearestOnPoly(poly, x, z) {
   return { ...best, inside };
 }
 
+/**
+ * Sitios [x, z] para antorchas: uno cada `gap` metros de contorno. Desde el borde se sale hacia fuera y se toma el
+ * primer sitio seco (dry(x, z), también a 0,35 m alrededor) entre `near` y `far` metros. Ninguno queda a menos de
+ * `near` de la pista, ni pegado a otro, ni junto al tee (la cámara va detrás). Sin rng: iguales en todas las calidades.
+ */
+function torchSpots(course, { gap, near, far }, dry) {
+  const { outline, tee } = course;
+  const firm = (x, z) => [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]].every(([a, b]) => dry(x + a, z + b));
+  const edges = outline.map(([ax, az], i) => {
+    const [bx, bz] = outline[(i + 1) % outline.length];
+    return { ax, az, bx, bz, len: Math.hypot(bx - ax, bz - az) };
+  });
+  const total = edges.reduce((n, e) => n + e.len, 0);
+  const count = Math.max(1, Math.round(total / gap));
+  const spots = [];
+  for (let k = 0; k < count; k++) {
+    let s = ((k + 0.5) / count) * total;
+    const e = edges.find((edge) => (s <= edge.len ? true : ((s -= edge.len), false))) ?? edges[edges.length - 1];
+    const ux = (e.bx - e.ax) / e.len, uz = (e.bz - e.az) / e.len;
+    const px = e.ax + ux * s, pz = e.az + uz * s;
+    // hacia fuera: el lado de la arista que no es pista
+    const side = nearestOnPoly(outline, px - uz * 0.05, pz + ux * 0.05).inside ? -1 : 1;
+    for (let d = near; d <= far; d += 0.5) {
+      const x = px - uz * side * d, z = pz + ux * side * d;
+      const edge = nearestOnPoly(outline, x, z);
+      if (edge.inside) break; // ha llegado a otro brazo de la pista
+      if (edge.d < near - 1e-6 || !firm(x, z)) continue;
+      const crowded = spots.some(([a, b]) => Math.hypot(a - x, b - z) < gap * 0.7);
+      if (!crowded && Math.hypot(x - tee[0], z - tee[1]) > 4.5) spots.push([x, z]);
+      break;
+    }
+  }
+  return spots;
+}
+
 /** Dirección unitaria [dx, dz] de (x, z) al borde de la pista más cercano. */
 function faceCourse(course, x, z) {
   const p = nearestOnPoly(course.outline, x, z);
@@ -1382,4 +1428,6 @@ function volcanoBackdrop(scene, course, bounds, heightAt, animated, rng) {
     glow.material.opacity = 0.45 + Math.sin(t * 2.3) * 0.1;
     crater.material.color.setHSL(0.05 + Math.sin(t * 1.3) * 0.015, 1, 0.55);
   });
+  // la ceniza nace dentro de la boca (se reparte en 0,3 veces el radio)
+  return { center: [cx, cz], radius: rTop * 2.5, base: baseY + H - 0.4 };
 }

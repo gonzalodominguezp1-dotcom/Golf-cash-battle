@@ -2,7 +2,7 @@
 // «Antes» = lo que había hasta el 2026-12-01 (decorPatch.js). «Después» = los módulos nuevos con la ficha del tema (theme.decor).
 // Cada entrada solo sale en los temas que llevan ese elemento. Visto bueno del usuario e integrados en el juego
 // (environment.js) el 2026-12-01.
-// Excepción: las antorchas. Ningún hoyo las usa; salen en todos los temas para ver dónde encajan. Diseño con visto bueno.
+// Excepción: las antorchas salen en todos los temas, para ver dónde encajan. En el juego: beachNight y jungle.
 import * as THREE from 'three';
 import { registerAsset } from '../assetRegistry.js';
 import { LANTERN_AT, makeFestoon, makeLanterns } from '../../game/render/assets/farolillos.js';
@@ -91,13 +91,13 @@ const torchView = { dist: 5, target: [0, 1, 0] };
 
 registerAsset({
   id: 'decor-torches',
-  label: 'Decorado · antorchas (diseño nuevo, fuera del juego)',
+  label: 'Decorado · antorchas (en La Herradura y El Templo de la Selva)',
   makeOld: (rng, preset) => {
     const t = oldTorches(TORCH_ROW);
     return stage(t.group, { update: t.update, extra: torchLights(preset), ...torchView });
   },
   makeNew: (rng, preset) => {
-    const t = makeTorches({ rng, spots: TORCH_ROW, level: preset.level, style: TORCH_STYLES.tiki });
+    const t = makeTorches({ rng, spots: TORCH_ROW, level: preset.level, style: decorOf(preset).torches ?? TORCH_STYLES.tiki });
     return stage(t.group, { update: t.update, extra: torchLights(preset), ...torchView });
   },
 });

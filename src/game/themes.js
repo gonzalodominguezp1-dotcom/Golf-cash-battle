@@ -79,6 +79,7 @@ export const THEMES = {
     lowClouds: true,
     mountains: 0x4f8a72,
     stoneWalls: true, // muros de piedra arenisca, como un templo
+    torches: true,
     grassMix: 'jungle', flowerPalette: 'jungle', fishPalette: 'jungle', attractions: 'day',
   },
   beach: {
@@ -251,7 +252,7 @@ export const THEMES = {
     groundMid: 0x1e0b0e,
     groundHigh: 0x2a1014,
     grass: ['#ff4800', '#d82200'], // pista magma incandescente de máximo contraste
-    terrainOffset: -0.8,
+    terrainOffset: -1.8, // por debajo de la lava: un lago rodea la pista (con -0.8 la tapaba toda)
     waterLevel: -1.9,
     water: 0xff2a00,
     lava: true,
@@ -361,7 +362,7 @@ export const THEMES = {
     floaters: { color: 0xd6ff7a, count: 90, size: 0.08, speed: 0.05, glow: true },
     grassMix: 'meadow', flowerPalette: 'night', fishPalette: 'koi', attractions: 'night',
   },
-  // playa de noche con luna sobre el mar (sin farolillos ni antorchas: salían del agua)
+  // playa de noche con luna sobre el mar y antorchas en la orilla (sin farolillos: salían del agua)
   beachNight: {
     rim: [0xff7a00, 0x00f5d4],
     sound: 'waves',
@@ -383,6 +384,7 @@ export const THEMES = {
     clouds: 0x162445,
     stars: true,
     floaters: { color: 0x7affea, count: 50, size: 0.07, speed: 0.04, glow: true },
+    torches: true,
     grassMix: 'beach', fishPalette: 'tropical', attractions: 'night',
   },
   // Cyberpunk2078 (hoyo 15): ficha propia. Empezó igual que neon, pero no hereda nada: cambiar uno no toca al otro

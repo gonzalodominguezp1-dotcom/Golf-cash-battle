@@ -9,13 +9,15 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const THREE = await import('three');
 const { buildEnvironment } = await import('../src/game/render/environment.js');
 const { getQuality, isAutoQuality, setQuality } = await import('../src/game/render/quality.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { COURSES: HOLES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const COURSES = [...HOLES, TIEBREAK_COURSE];
+const { TORCH_FIRE_Y } = await import('../src/game/render/assets/antorchas.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { VOLCANIC_SMOKE_COUNT, VOLCANIC_SMOKE_MARGIN, VOLCANIC_SMOKE_MASKED } = await import('../src/game/render/assets/volcanicLake.js');
 const { motesCount } = await import('../src/game/render/assets/motas.js');
 
 const LEVELS = ['low', 'medium', 'high'];
-const NAMES = /^(lanterns|lantern-halos|festoon|stars|decor-clouds|motes-.+)$/;
+const NAMES = /^(lanterns|lantern-halos|torches|torch-fire|festoon|stars|decor-clouds|motes-.+)$/;
 const courseOf = (id) => COURSES.find((c) => c.theme === id) ?? COURSES.find((c) => c.theme === 'sunset');
 
 function build(id, level, { theme = THEMES[id], seed = 4242, course = courseOf(id) } = {}) {
@@ -50,6 +52,7 @@ test('juego: cada tema dibuja justo los elementos de su ficha, en las tres calid
       if (d.stars) expected.push('stars');
       if (d.motes) expected.push(`motes-${d.motes.kind}`);
       if (d.festoon) expected.push('festoon');
+      if (d.torches) expected.push('torches', 'torch-fire');
       if (theme.lanterns === 'many') expected.push('lanterns', 'lantern-halos');
       // sunset coloca de 0 a 4 según la semilla: aquí no se exige
       const found = Object.keys(decor).filter((n) => theme.lanterns === 'many' || !n.startsWith('lantern'));
@@ -119,13 +122,13 @@ test('juego: todos los farolillos miran a la pista (el papel queda 0,34 m más c
   }
 });
 
-test('juego: gardenNight lleva solo la guirnalda y beachNight nada alrededor de la pista, sin luces', () => {
+test('juego: gardenNight lleva solo la guirnalda y beachNight ni farolillos ni guirnalda, sin luces', () => {
   for (const level of LEVELS) {
     const garden = build('gardenNight', level), beach = build('beachNight', level);
     assert.ok(garden.decor.festoon && !garden.decor.lanterns && !garden.decor['lantern-halos']);
     assert.equal(garden.lights.length, 0);
     assert.ok(!beach.decor.lanterns && !beach.decor['lantern-halos'] && !beach.decor.festoon);
-    assert.equal(beach.lights.length, 0, 'ni farolillos ni antorchas (salían del agua)');
+    assert.equal(beach.lights.length, 0, 'sin farolillos, y las antorchas no llevan luz (F2)');
     garden.env.dispose();
     beach.env.dispose();
   }
@@ -159,8 +162,66 @@ test('caldera: el humo del lago solo nace sobre lava (lago o canales), con aire 
   }
 });
 
-test('juego: ningún tema lleva antorchas y los farolillos no usan sprites', () => {
-  for (const [id, theme] of Object.entries(THEMES)) assert.ok(!theme.torches && !theme.decor?.torches, id);
+test('juego: antorchas solo en La Herradura y El Templo, en tierra firme, lejos de la pista y del tee, y sin luces', () => {
+  assert.deepEqual(COURSES.filter((c) => THEMES[c.theme].torches).map((c) => c.name).sort(), ['El Templo de la Selva', 'La Herradura']);
+  for (const id of ['beachNight', 'jungle']) {
+    const course = courseOf(id), theme = THEMES[id], { near, far, gap } = theme.decor.torches;
+    let ref = null;
+    for (const level of LEVELS) {
+      for (const seed of [4242, 1, 7920]) {
+        const { decor, env, lights } = build(id, level, { seed });
+        const p = decor['torch-fire'].geometry.attributes.position;
+        const feet = [...Array(p.count).keys()].map((i) => [p.getX(i), p.getY(i) - TORCH_FIRE_Y, p.getZ(i)]);
+        assert.ok(feet.length >= 8, `${id}: ${feet.length} antorchas`);
+        if (id === 'beachNight') assert.equal(lights.length, 0);
+        feet.forEach(([x, y, z], i) => {
+          const track = toPoly(course.outline, x, z), what = `${id} ${level} s${seed} #${i}`;
+          assert.ok(Math.abs(y - env.heightAt(x, z)) < 1e-4, `${what}: no toca el suelo`);
+          assert.ok(y > theme.waterLevel + 0.25, `${what}: en el agua (${y.toFixed(2)})`);
+          if (env.river) assert.ok(env.river.dist(x, z) > env.river.w + 0.5, `${what}: en el río`);
+          assert.ok(!track.inside && track.d >= near - 1e-3 && track.d <= far + 1e-3, `${what}: a ${track.d.toFixed(2)} m de la pista`);
+          assert.ok(Math.hypot(x - course.tee[0], z - course.tee[1]) > 4.5, `${what}: junto al tee`);
+          for (const [a, , b] of feet.slice(0, i)) assert.ok(Math.hypot(a - x, b - z) >= gap * 0.7 - 1e-3, `${what}: pegada a otra`);
+        });
+        // el río sale del rng: solo con la misma semilla los sitios tienen que coincidir
+        if (seed === 4242) {
+          ref ??= [...p.array];
+          assert.deepEqual([...p.array], ref, `${id} ${level}: mismos sitios en todas las calidades`);
+        }
+        env.dispose();
+      }
+    }
+  }
+});
+
+test('volcano (El Abismo): la erupción sale del volcán de fondo, no de la pista, y la lava rodea la pista', () => {
+  const course = COURSES.find((c) => c.name === 'El Abismo'), theme = THEMES.volcano;
+  assert.equal(course.theme, 'volcano');
+  for (const level of LEVELS) {
+    const { scene, env } = build('volcano', level, { course });
+    let clouds = 0;
+    for (const t of [1, 8, 20]) {
+      env.update(t, 0.016);
+      scene.traverse((o) => {
+        if (!o.isPoints || !o.geometry.attributes.aState) return;
+        clouds++;
+        const p = o.geometry.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const d = toPoly(course.outline, p.getX(i), p.getZ(i));
+          assert.ok(!d.inside && d.d > 8, `${level} t=${t}: ceniza a ${d.d.toFixed(1)} m de la pista`);
+        }
+      });
+    }
+    assert.equal(clouds, 3, 'una nube de ceniza en cada instante');
+    for (const [x, z] of [[-4.5, 0], [4.5, 0], [0, 15], [0, -19]]) assert.ok(env.heightAt(x, z) < theme.waterLevel - 0.1, `sin lava en (${x}, ${z})`);
+    const smoke = scene.getObjectByName('volcanic-smoke').geometry.attributes.position;
+    assert.ok(smoke.count > 0, 'el lago echa humo');
+    for (let i = 0; i < smoke.count; i++) assert.ok(env.heightAt(smoke.getX(i), smoke.getZ(i)) < theme.waterLevel && !toPoly(course.outline, smoke.getX(i), smoke.getZ(i)).inside);
+    env.dispose();
+  }
+});
+
+test('juego: los farolillos no usan sprites', () => {
   const sprites = (id) => {
     const { scene, env } = build(id, 'high');
     let n = 0;
@@ -173,7 +234,7 @@ test('juego: ningún tema lleva antorchas y los farolillos no usan sprites', () 
   assert.equal(sprites('beachNight'), 0);
 });
 
-test('rng: nubes, estrellas y motas no cambian el total de tiradas (la guirnalda suma una); el resto del hoyo es idéntico', () => {
+test('rng: nubes, estrellas y motas no cambian el total de tiradas (la guirnalda y las antorchas suman una); el resto del hoyo es idéntico', () => {
   const sig = (objects) => objects.map((o) => {
     const p = o.geometry.attributes.position;
     return `${o.name}:${p.count}:${p.getX(0)}:${p.getY(p.count - 1)}:${o.matrixWorld.elements.join()}`;
@@ -183,7 +244,7 @@ test('rng: nubes, estrellas y motas no cambian el total de tiradas (la guirnalda
     const decor = theme.decor?.lanterns ? { lanterns: theme.decor.lanterns } : {};
     for (const level of LEVELS) {
       const full = build(id, level), bare = build(id, level, { theme: { ...theme, decor } });
-      assert.equal(full.draws - bare.draws, theme.decor?.festoon ? 1 : 0, `${id} ${level}`);
+      assert.equal(full.draws - bare.draws, (theme.decor?.festoon ? 1 : 0) + (theme.decor?.torches ? 1 : 0), `${id} ${level}`);
       assert.deepEqual(sig(full.rest), sig(bare.rest), `${id} ${level}`);
       full.env.dispose();
       bare.env.dispose();

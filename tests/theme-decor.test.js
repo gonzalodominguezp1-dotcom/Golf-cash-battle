@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { COURSES, TIEBREAK_COURSE } from '../src/game/courses.js';
 import { THEMES } from '../src/game/themes.js';
 import { THEME_DECOR } from '../src/game/themeDecor.js';
 import { GRASS_MIXES, grassMixOf } from '../src/game/render/assets/grass.js';
@@ -65,6 +66,22 @@ test('temas: ninguno comparte objetos con otro (tampoco cyber2078 con neon)', ()
   for (const [id, theme] of Object.entries(THEMES)) walk(theme, id, '');
 });
 
+// decisión del usuario (2026-12-01): el neón verde era agresivo para la vista, y Tubos Neón sigue con neonPink
+const SHARED = { neonPink: ['Doble Looping', 'Tubos Neón'] };
+
+test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la pareja acordada) y no sobra ninguno', () => {
+  const all = [...COURSES, TIEBREAK_COURSE];
+  assert.equal(all.length, 18);
+  const byTheme = {};
+  for (const c of all) {
+    assert.ok(THEMES[c.theme], `${c.name}: tema ${c.theme}`);
+    (byTheme[c.theme] ??= []).push(c.name);
+  }
+  const repeated = Object.fromEntries(Object.entries(byTheme).filter(([, names]) => names.length > 1));
+  assert.deepEqual(repeated, SHARED);
+  assert.deepEqual(Object.keys(byTheme).sort(), Object.keys(THEMES).sort());
+});
+
 test('temas: cada ficha de decorado es de un tema que existe y cuelga de él', () => {
   for (const id of Object.keys(THEME_DECOR)) assert.ok(THEMES[id], id);
   for (const [id, theme] of Object.entries(THEMES)) assert.equal(theme.decor, THEME_DECOR[id] ?? null, id);
@@ -75,6 +92,7 @@ test('temas: la ficha tiene justo los elementos que el tema dibuja', () => {
     const d = theme.decor ?? {};
     assert.equal(!!d.lanterns, !!theme.lanterns, `${id}: farolillos`);
     assert.equal(!!d.festoon, !!theme.festoon, `${id}: guirnalda`);
+    assert.equal(!!d.torches, !!theme.torches, `${id}: antorchas`);
     assert.equal(!!d.stars, !!theme.stars, `${id}: estrellas`);
     assert.equal(!!d.motes, !!theme.floaters, `${id}: motas`);
     assert.equal(!!d.clouds, !theme.neon && !theme.lushEnv, `${id}: nubes`);
