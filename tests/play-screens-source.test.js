@@ -144,4 +144,7 @@ test('todos los textos que usan las reglas y los componentes existen (t() lanza 
     assert.ok(keys.size > 0, `${file} no usa textos`);
     for (const key of keys) assert.doesNotThrow(() => t(key, {}), `falta el texto ${key}`);
   }
+  // «Otra mesa» y «siguiente objetivo» se quitaron (pantallas-resultado-v2): el código ya no pide sus textos
+  const code = read('../src/ui/resultRules.js') + read('../src/ui/resultScreen.js');
+  for (const gone of ['results.tables', 'results.nextTitle']) assert.ok(!code.includes(`'${gone}'`), `${gone} sigue en uso`);
 });

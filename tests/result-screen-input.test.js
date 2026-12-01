@@ -13,21 +13,21 @@ const row = (id, position, total, over = {}) => ({ id, name: id.toUpperCase(), c
 const CARD = [{ strokes: 3, par: 3 }, { strokes: 2, par: 4 }, { strokes: 5, par: 4 }];
 
 function finalModel(over = {}) {
-  const log = { again: 0, tables: 0, exit: 0, claim: 0 };
+  const log = { again: 0, exit: 0, claim: 0 };
   const model = {
-    state: 'final', mode: 'live', tier: TIER, backdrop: 'game', card: CARD, status: 'settled',
+    state: 'final', mode: 'live', tier: TIER, card: CARD, pars: CARD.map((x) => x.par), status: 'settled',
     me: { position: 1, of: 4, payout: 21.6, total: 10 }, winnerTotal: 10,
     ranking: [row('me', 1, 10, { me: true, payout: 21.6 }), row('b', 2, 11), row('c', 3, 12)],
     tiebreak: null, lastHole: null, money: { pot: 24, commission: 2.4, prize: 21.6 },
-    gained: null, prestige: null, streak: 0, pendingRewards: 2, goal: null,
-    actions: { onAgain: () => { log.again++; }, onTables: () => { log.tables++; }, onExit: () => { log.exit++; }, onClaim: async () => { log.claim++; return 0; } },
+    gained: null, prestige: null, streak: 0, pendingRewards: 2,
+    actions: { onAgain: () => { log.again++; }, onExit: () => { log.exit++; }, onClaim: async () => { log.claim++; return 0; } },
     ...over,
   };
   return { model, log };
 }
 
 const waitingModel = (pending, over = {}) => ({
-  state: 'waiting', mode: 'live', tier: TIER, backdrop: 'game', card: CARD,
+  state: 'waiting', mode: 'live', tier: TIER, card: CARD, pars: CARD.map((x) => x.par),
   pending: pending.map((id) => row(id, '–', 0)), clock: null, provisional: null, round: 'done',
   actions: { onExit() {} }, ...over,
 });
@@ -264,14 +264,15 @@ test('mientras se reclaman recompensas no se ejecuta nada más y «Abrir» no se
   assert.equal(view.busy, true);
   view.el.querySelector('.rs-claim').click();
   assert.equal(claims, 1);
-  for (const sel of ['.rs-again', '.rs-tables', '.rs-exit']) {
+  assert.equal(view.el.querySelector('.rs-tables') === null, true);
+  for (const sel of ['.rs-again', '.rs-exit']) {
     assert.equal(view.el.querySelector(sel).disabled, true, `${sel} desactivado`);
     view.el.querySelector(sel).click();
   }
   for (const code of ['Enter', 'Escape']) {
     assert.equal(dom.doc.dispatchKey('keydown', { code, target: dom.body }).stopped, undefined, code);
   }
-  assert.deepEqual([log.again, log.tables, log.exit], [0, 0, 0]);
+  assert.deepEqual([log.again, log.exit], [0, 0]);
   finish(1);
   await flush();
   assert.equal(view.busy, false);
@@ -326,18 +327,37 @@ test('una tecla mantenida (repeat) nunca pulsa nada, ni con el foco en el botón
 test('Espacio nunca llega al juego y sigue pulsando el botón con foco', () => clocked(async ({ mount, tick, gameKeys }) => {
   const { model, log } = finalModel();
   let finish;
-  model.actions.onTables = () => { log.tables++; return new Promise((r) => { finish = r; }); };
+  model.actions.onExit = () => { log.exit++; return new Promise((r) => { finish = r; }); };
   const view = mount(model);
   tick(2000);
   assert.equal(dom.doc.pressKey('Space', { target: dom.body }).defaultPrevented, true);
+  assert.deepEqual([log.again, log.exit], [0, 0], 'Espacio fuera de un botón no pulsa nada');
   // evento lanzado sobre el propio window: los dos listeners están en el mismo nodo
   assert.equal(dom.doc.dispatchKey('keydown', { code: 'Space', target: dom.win }).stoppedNow, true);
-  view.el.querySelector('.rs-tables').focus();
+  view.el.querySelector('.rs-exit').focus(); // Lobby
   assert.equal(dom.doc.pressKey('Space').defaultPrevented, false);
-  assert.equal(log.tables, 1);
+  assert.deepEqual([log.again, log.exit], [0, 1]);
   dom.doc.pressKey('Space', { target: dom.body }); // con la acción en marcha tampoco llega
   assert.deepEqual(gameKeys, []);
   finish();
+}));
+
+test('con el foco en el marcador, ni Enter ni Espacio pulsan Revancha ni Lobby (y no llegan al juego)', () => clocked(async ({ mount, tick, gameKeys }) => {
+  const { model, log } = finalModel();
+  const view = mount(model);
+  tick(2000);
+  const board = view.el.querySelector('.rs-board');
+  assert.equal(board.getAttribute('tabindex'), '0', 'el marcador es enfocable');
+  board.focus();
+  for (const code of ['Enter', 'Space']) {
+    dom.doc.pressKey(code);
+    dom.doc.pressKey(code, { target: board.querySelector('tbody th[scope="row"]') }); // dentro de la tabla
+  }
+  assert.deepEqual([log.again, log.exit], [0, 0]);
+  assert.deepEqual(gameKeys, []);
+  // control: fuera del marcador Enter sigue pulsando el botón principal
+  dom.doc.pressKey('Enter', { target: dom.body });
+  assert.equal(log.again, 1);
 }));
 
 for (const [name, touch] of Object.entries({
@@ -448,10 +468,12 @@ test('se anuncian el veredicto y el importe final, no el contador del premio', (
 
 // ---------- textos ----------
 
-test('el nombre de un rival nunca se interpreta como HTML (podio, espera y desempate)', () => clocked(async ({ mount }) => {
+test('el nombre de un rival nunca se interpreta como HTML (marcador, espera y desempate)', () => clocked(async ({ mount }) => {
   const evil = '<img src=x onerror=alert(1)>';
   const view = mount(finalModel({ ranking: [row('me', 1, 10, { me: true }), row('b', 2, 11, { name: evil }), row('c', 3, 12)] }).model);
-  assert.equal(view.el.querySelector('.rs-pod--2 .rs-pod-name').textContent, evil);
+  const rival = view.el.querySelectorAll('.rs-board tbody tr')[1]?.querySelector('th[scope="row"]');
+  assert.ok(rival, 'segunda fila del marcador con su th scope=row');
+  assert.ok(rival.textContent.includes(evil), 'el nombre se ve como texto');
   assert.equal(view.el.querySelectorAll('img[onerror]').length, 0);
   const wait = mount({ ...waitingModel([]), pending: [row('x', '–', 0, { name: evil })] });
   assert.equal(wait.el.querySelectorAll('img[onerror]').length, 0);
@@ -478,4 +500,13 @@ test('perder por 4 golpes o más enseña tu mejor hoyo; por 3 o ganando, no', ()
 
 test('la tarjeta resume los birdies', () => clocked(async ({ mount }) => {
   assert.match(mount(finalModel().model).el.querySelector('.rs-total').textContent, /Birdies 1/);
+}));
+
+test('el brillo de Revancha lo enciende el foco del usuario (focusin real), y se apaga al salir el foco', () => clocked(async ({ mount }) => {
+  const again = mount(finalModel().model).el.querySelector('.rs-again');
+  assert.equal(again.classList.contains('is-kfocus'), false, 'el foco que pone el script no enciende el brillo');
+  again.dispatchEvent({ type: 'focusin' });
+  assert.equal(again.classList.contains('is-kfocus'), true, 'foco de usuario: brilla');
+  again.dispatchEvent({ type: 'focusout' });
+  assert.equal(again.classList.contains('is-kfocus'), false, 'al salir el foco, se apaga');
 }));

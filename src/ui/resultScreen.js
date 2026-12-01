@@ -1,5 +1,6 @@
-// Pantalla de resultado única («podio de neón»): tres estados del mismo layout (hole, waiting, final) y el aviso de
-// desempate. Capa propia a pantalla completa (.rs), no un .overlay. Los textos salen de resultRules y texts/results.js;
+// Pantalla de resultado única (v2, 02-DOCS/wiki/ftd/pantallas-resultado-v2.md): tres estados con el mismo esqueleto
+// (hole, waiting, final) y el aviso de desempate. Zonas, en este orden: veredicto, marcador de golf, nivel, detalles y
+// acciones. Capa propia a pantalla completa (.rs), no un .overlay. Los textos salen de resultRules y texts/results.js;
 // main.js solo pasa datos. Contrato del modelo: 02-DOCS/wiki/ftd/pantallas-partida-rediseno.md §6.
 import './resultScreen.css';
 import { t } from '../screens/texts/index.js';
@@ -10,17 +11,48 @@ import { avatarHtml, coin, esc, fmt, h } from '../screens/shared.js';
 import { tierRootClass } from './matchmakingRules.js';
 import { installDocHidden } from './matchmakingView.js';
 import {
-  againLabel, bestHoleLine, cardSummary, holeHero, legalLine, nearMiss, podiumOrder, prizeLine, scoreLabel, scoreTone, streakLine,
-  verdict, waitingTitle,
+  againLabel, bestHoleLine, cardStats, cardSummary, coinsText, holeHero, legalLine, nearMiss, prizeLine, scoreLabel,
+  scoreboard, scrollFor, streakLine, verdict, waitingTitle,
 } from './resultRules.js';
 
 const ARM_MS = 900; // los botones no responden hasta que aparecen (toque accidental sobre «Revancha»)
 const ARM_REDUCED_MS = 400;
-const ENTER_MS = 1700;
-const COUNT_MS = 900;
-const CONFETTI = 48;
-const SPARKS = 24;
-const PARTS = 8;
+const ENTER_MS = 1700; // vida de .rs--enter: la coreografía acaba antes (ENTER.maxMs)
+
+/**
+ * Tiempos de la entrada del final (ms; spec «Animaciones»). El CSS repite los fijos (puesto, título, premio, barra y
+ * salto de nivel); filas, destello de tu fila y marcas los pone el JS en `--rs-d`, `--rs-flash` y `--rs-m`.
+ */
+export const ENTER = Object.freeze({
+  maxMs: 1400,
+  prizeAt: 300, prizeMs: 800, // el premio cuenta de 300 a 1100 ms
+  rowsAt: 300, rowStep: 60, rowsSpan: 400, rowMs: 240, flashMs: 400,
+  markStep: 50, marksSpan: 200, markMs: 180,
+  barAt: 800, barMs: 400, // la XP cuenta con la barra
+});
+
+/**
+ * Retrasos de la entrada del marcador. Filas de abajo arriba, cada `rowStep` con un tope total de `rowsSpan`; tu fila
+ * (`me`, índice o -1) llega la última y su borde se enciende al llegar. Las marcas, después, de izquierda a derecha.
+ * @returns {{ rows: number[], flash: number|null, marks: number[] }}
+ */
+export function enterTimeline({ rows, me = -1, holes }) {
+  const n = Math.max(0, rows);
+  const step = n > 1 ? Math.min(ENTER.rowStep, ENTER.rowsSpan / (n - 1)) : 0;
+  const order = [];
+  for (let i = n - 1; i >= 0; i--) if (i !== me) order.push(i);
+  if (me >= 0 && me < n) order.push(me);
+  const delays = new Array(n);
+  order.forEach((i, k) => { delays[i] = Math.round(ENTER.rowsAt + k * step); });
+  const rowsEnd = (n ? Math.max(...delays) : ENTER.rowsAt) + ENTER.rowMs;
+  const h = Math.max(0, holes);
+  const mStep = h > 1 ? Math.min(ENTER.markStep, ENTER.marksSpan / (h - 1)) : 0;
+  return {
+    rows: delays,
+    flash: me >= 0 && me < n ? delays[me] + ENTER.rowMs : null,
+    marks: Array.from({ length: h }, (_, i) => Math.round(rowsEnd + i * mStep)),
+  };
+}
 
 const reducedMotion = () => (typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)').matches : false);
 const listNames = new Intl.ListFormat('es');
@@ -35,104 +67,137 @@ const nameOf = (r) => (r.me ? t('results.you') : r.name);
 /** Número con los decimales de su valor final (10.8 → «10.80», 12 → «12»). */
 const formatCount = (v, target) => (Number.isInteger(target) ? String(Math.round(v)) : v.toFixed(2));
 
-// ---------- trozos de HTML ----------
+// ---------- marcador de golf ----------
 
-function medalHtml(medal, content) {
-  return `<div class="rs-medal rs-medal--${medal}" aria-hidden="true"><span>${content}</span></div>`;
+const strokesOf = (card) => (card ?? []).map((x) => x?.strokes ?? null);
+
+/** Filas que entran en el marcador. Tu fila toma los golpes de tu tarjeta si no llegan con la fila. */
+function boardSource(m) {
+  const mine = (r) => (r.me && !r.byHole && !r.scores ? { ...r, byHole: strokesOf(m.card) } : r);
+  const rows = m.state === 'final' ? m.ranking : m.state === 'hole' ? m.standings : null;
+  if (rows?.length) return rows.map(mine);
+  const total = cardSummary(m.card).total;
+  return [{ id: 'me', name: t('results.you'), me: true, position: null, total, byHole: strokesOf(m.card) }];
 }
 
-function cardHtml(card, { current = null, tiebreak = null, lastHole = null } = {}) {
-  const cells = (card ?? []).map((hole, i) => {
-    const mark = current === i ? ' is-current' : '';
-    if (!hole) {
-      return `<li class="rs-hole rs-hole--pending${mark}"><span class="rs-hole-n">${esc(t('results.cardHole', { n: i + 1 }))}</span><b>–</b><small>${esc(t('results.cardPending'))}</small></li>`;
-    }
-    return `<li class="rs-hole tone-${scoreTone(hole.strokes, hole.par)}${mark}">
-      <span class="rs-hole-n">${esc(t('results.cardHole', { n: i + 1 }))}</span>
-      <b>${hole.strokes}</b>
-      <small>${esc(scoreLabel(hole.strokes, hole.par))}</small>
-      <i>${esc(t('results.cardPar', { n: hole.par }))}</i>
-    </li>`;
-  });
-  if (tiebreak) {
-    cells.push(`<li class="rs-hole rs-hole--tie"><span class="rs-hole-n">${esc(t('results.cardTiebreak', { d: tiebreak.mine.toFixed(2) }))}</span><b>${ordinal(tiebreak.position)}</b><small>${esc(t('results.tiebreakPos', { n: tiebreak.position }))}</small></li>`);
+/** Celda de un hoyo: la forma rodea al número; el texto accesible va siempre (nunca solo color). */
+function cellHtml(c, markAt = null) {
+  const n = c.strokes ?? '–';
+  const at = markAt != null ? ` style="--rs-m:${markAt}ms"` : '';
+  const num = c.mark === 'none'
+    ? `<span class="rs-sb-n">${n}</span>`
+    : `<span class="rs-sb-n rs-mark rs-mark--${c.mark}"${at}>${n}</span>`;
+  const label = c.label ? `<span class="rs-sr">${esc(c.label)}</span>` : '';
+  return `<td class="rs-sb-cell" data-mark="${c.mark}">${num}${label}</td>`;
+}
+
+/** `time` (solo en el final): `{ row, flash, marks }` de enterTimeline para esta fila. */
+function rowHtml(r, withPrize, time = null) {
+  const medal = r.medal !== 'none' ? ` rs-sb-pos--${r.medal}` : '';
+  const notes = r.notes.length ? `<small class="rs-sb-notes">${esc(r.notes.join(' · '))}</small>` : '';
+  const prize = withPrize ? `<td class="rs-sb-prize">${r.payout ? `+${coin(r.payout)}` : ''}</td>` : '';
+  const style = time ? ` style="--rs-d:${time.row}ms${time.flash != null ? `;--rs-flash:${time.flash}ms` : ''}"` : '';
+  return `<tr class="rs-sb-row rs-rank${r.me ? ' is-me' : ''}${r.isBot && r.position == null ? ' is-bot' : ''}"${style}>`
+    + `<td class="rs-sb-pos${medal}">${r.position ?? '–'}</td>`
+    + `<th scope="row" class="rs-sb-name"><span class="rs-sb-who"><span class="rs-sb-nm">${esc(nameOf(r))}</span>`
+    + `<span class="rs-sb-av" aria-hidden="true">${face(r, 'xs')}</span></span>${notes}</th>`
+    + r.cells.map((c, i) => cellHtml(c, time ? time.marks[i] : null)).join('')
+    + `<td class="rs-sb-total">${r.total ?? '–'}</td>${prize}</tr>`;
+}
+
+/** Marcador: `{ label, html }`. Sin datos de verdad (partida cancelada) no se inventa ninguna fila. */
+function boardHtml(m) {
+  if (m.state === 'final' && m.status === 'cancelled') {
+    return { label: t('results.podiumTitle'), html: `<p class="rs-board-note">${esc(t('results.cancelledNote'))}</p>` };
   }
-  const sum = cardSummary(card);
-  const total = sum.best
-    ? `<div class="rs-total"><span>${esc(t('results.cardTotal'))} <b>${sum.total}</b></span><span>${esc(t('results.cardVsPar'))} <b>${esc(sum.vsPar)}</b></span><span>${esc(t('results.cardBirdies'))} <b>${sum.birdies}</b></span></div>`
-    : '';
-  const strip = lastHole
-    ? `<p class="rs-strip">${esc(lastHole.dq ? t('results.holeStripDq', { n: lastHole.strokes }) : t('results.holeStrip', { label: scoreLabel(lastHole.strokes, lastHole.par) }))}</p>`
-    : '';
-  return `<h3 class="rs-h3">${esc(t('results.cardTitle'))}</h3><ul class="rs-holes">${cells.join('')}</ul>${total}${strip}`;
+  const final = m.state === 'final';
+  // los pares vienen del curso (m.pars), nunca de la tarjeta: un hoyo sin golpes propios también tiene par
+  const sb = scoreboard({ rows: boardSource(m), pars: m.pars ?? [], final });
+  const withPrize = final && (sb.hasPay || !!m.money);
+  const current = m.state === 'hole' && m.hole.distance == null ? m.hole.index : null;
+  const holes = sb.holes.map((x, i) => {
+    const cls = ['rs-sb-hole', !final && !m.card?.[i] && 'rs-hole--pending', current === i && 'is-current'].filter(Boolean).join(' ');
+    const par = x.par != null ? `<small class="rs-sb-par">${esc(t('results.boardPar', { n: x.par }))}</small>` : '';
+    return `<th scope="col" class="${cls}"><span class="rs-sr">${esc(t('results.boardHole', { n: x.n }))}</span><span class="rs-sb-hn" aria-hidden="true">${x.n}</span>${par}</th>`;
+  }).join('');
+  const label = final ? t('results.podiumTitle') : m.state === 'hole' && m.standings?.length ? t('results.provisionalTitle') : t('results.cardTitle');
+  const head = `<tr><th scope="col" class="rs-sb-hpos"><span class="rs-sr">${esc(t('results.boardPos'))}</span><span aria-hidden="true">#</span></th>`
+    + `<th scope="col" class="rs-sb-hname">${esc(t('results.boardPlayer'))}</th>${holes}`
+    + `<th scope="col" class="rs-sb-htotal">${esc(t('results.boardTotal'))}</th>`
+    + `${withPrize ? `<th scope="col" class="rs-sb-hprize">${esc(t('results.boardPrize'))}</th>` : ''}</tr>`;
+  // solo el final tiene coreografía de entrada
+  const tl = final ? enterTimeline({ rows: sb.rows.length, me: sb.rows.findIndex((r) => r.me), holes: sb.holes.length }) : null;
+  const body = sb.rows.map((r, i) => rowHtml(r, withPrize, tl && {
+    row: tl.rows[i], flash: r.me ? tl.flash : null, marks: tl.marks,
+  })).join('');
+  return {
+    label,
+    html: `<table class="rs-sb"><caption class="rs-sr">${esc(label)}</caption><thead>${head}</thead><tbody>${body}</tbody></table>`,
+  };
 }
 
-function rankRow(r) {
-  const extra = r.tiebreak != null ? ` · ${r.tiebreak.toFixed(2)} m` : '';
-  const scores = r.scores ? r.scores.join(' · ') : '';
-  return `<li class="rs-rank${r.me ? ' me' : ''}${r.isBot && typeof r.position !== 'number' ? ' is-bot' : ''}">
-    <span class="rs-rank-pos">${typeof r.position === 'number' ? r.position : '–'}</span>
-    ${face(r, 'xs')}
-    <span class="rs-rank-name">${esc(nameOf(r))}${r.isBot && typeof r.position !== 'number' ? `<small>${esc(t('results.botTag'))}</small>` : ''}</span>
-    <span class="rs-rank-scores">${esc(scores)}${esc(extra)}</span>
-    <b>${r.total ?? '–'}</b>
-    ${r.payout ? `<span class="rs-rank-pay">+${coin(r.payout)}</span>` : ''}
-  </li>`;
-}
+// ---------- nivel y detalles ----------
 
-function podiumHtml(ranking) {
-  const { podium, meOutside } = podiumOrder(ranking);
-  const cols = podium
-    .map((r) => `<li class="rs-pod rs-pod--${r.position}${r.me ? ' me' : ''}" style="--c:${esc(r.color ?? '#fff')}">
-      ${face(r, 'sm')}
-      <span class="rs-pod-name">${esc(nameOf(r))}</span>
-      <b class="rs-pod-total">${r.total ?? '–'}</b>
-      ${r.payout ? `<span class="rs-pod-pay">+${coin(r.payout)}</span>` : ''}
-      <span class="rs-pod-base"><span>${r.position}</span></span>
-    </li>`)
-    .join('');
-  const mine = meOutside ? `<ol class="rs-me-row">${rankRow(meOutside)}</ol>` : '';
-  const full = `<details class="rs-ranking"><summary>${esc(t('results.rankingOpen'))}</summary><ol>${ranking.map(rankRow).join('')}</ol></details>`;
-  return `<h3 class="rs-h3">${esc(t('results.podiumTitle'))}</h3><ol class="rs-podium-cols">${cols}</ol>${mine}${full}`;
-}
-
-function provisionalHtml(rows) {
-  return `<h3 class="rs-h3">${esc(t('results.provisionalTitle'))}</h3><ol class="rs-rankings">${rows.map(rankRow).join('')}</ol>`;
-}
-
-function progressHtml(m) {
-  const parts = [];
+/**
+ * Franja de nivel (solo en el final): nivel, barra, XP ganada y el botón compacto de recompensas.
+ * `fading` (las que había antes): ya no quedan recompensas y «Abrir» se desvanece en su sitio, sin botón, para no
+ * mover de golpe el resto de la franja.
+ */
+function levelHtml(m, fading = 0) {
   const g = m.gained;
+  let main;
   if (g) {
     const up = g.level.level > g.levelBefore;
     const ratio = Math.max(0, Math.min(1, g.level.into / (g.level.need || 1)));
-    parts.push(`<div class="rs-xp">
-      <div class="rs-xp-head"><b class="rs-count" data-count="${g.xp}" data-fmt="xp">${esc(t('results.xp', { n: g.xp }))}</b><span class="${up ? 'is-up' : ''}">${esc(up ? t('results.levelUp', { n: g.level.level }) : t('results.level', { n: g.level.level }))}</span></div>
-      <span class="rs-bar"><i style="--r:${ratio}"></i></span>
-    </div>`);
+    main = `<span class="rs-level-n${up ? ' is-up' : ''}">${esc(up ? t('results.levelUp', { n: g.level.level }) : t('results.level', { n: g.level.level }))}</span>`
+      + `<span class="rs-bar" aria-hidden="true"><i style="--r:${ratio}"></i></span>`
+      + `<b class="rs-xp rs-count" data-count="${g.xp}" data-fmt="xp" data-at="${ENTER.barAt}" data-ms="${ENTER.barMs}">${esc(t('results.xp', { n: g.xp }))}</b>`;
   } else {
-    parts.push(`<p class="rs-xp-done">${esc(t('results.xpDone'))}</p>`);
+    main = `<p class="rs-xp-done">${esc(t('results.xpDone'))}</p>`;
   }
-  if (m.prestige) parts.push(`<p class="rs-line rs-line--prestige" ${m.prestige.style ? `style="${esc(m.prestige.style)}"` : ''}>${icon('star')}<span>${esc(t('results.prestige', { name: m.prestige.name }))}</span></p>`);
-  const streak = streakLine(m.streak);
-  if (streak) parts.push(`<p class="rs-line rs-line--streak">${icon('fire')}<span>${esc(streak)}</span></p>`);
-  if (m.pendingRewards > 0) {
-    parts.push(`<div class="rs-rewards"><span>${icon('coins')}${esc(t(m.pendingRewards === 1 ? 'results.rewardsOne' : 'results.rewardsMany', { n: m.pendingRewards }))}</span><button type="button" class="rs-claim" data-act="claim">${esc(t('results.rewardsOpen'))}</button></div>`);
-  }
-  return `<h3 class="rs-h3">${esc(t('results.progressTitle'))}</h3>${parts.join('')}`;
+  return main + rewardsHtml(m.pendingRewards, fading);
 }
 
-function goalHtml(goal) {
-  if (!goal) return '';
-  return `<h3 class="rs-h3">${esc(t('results.nextTitle'))}</h3>
-    <div class="rs-goal"><span class="rs-goal-thumb" data-skin-id="${esc(goal.skinId)}">${goal.thumbHtml ?? ''}</span>
-      <div class="rs-goal-text"><b>${esc(goal.name)}</b><span>${esc(goal.text)}</span><span class="rs-bar"><i style="--r:${Math.max(0, Math.min(1, goal.ratio))}"></i></span></div>
-    </div>`;
+function rewardsHtml(n, fading = 0) {
+  const many = (k) => t(k === 1 ? 'results.rewardsOne' : 'results.rewardsMany', { n: k });
+  if (n > 0) {
+    return `<span class="rs-rewards"><span class="rs-rewards-text">${esc(many(n))}</span>`
+      + `<button type="button" class="rs-claim" data-act="claim">${icon('coins')}${esc(t('results.rewardsOpen', { n }))}</button></span>`;
+  }
+  if (!(fading > 0)) return '';
+  // los textos van en atributos (los pinta el CSS): ni se leen, ni se pulsan, ni se enfocan
+  return `<span class="rs-rewards rs-rewards--gone" aria-hidden="true">`
+    + `<span class="rs-rewards-text" data-ghost="${esc(many(fading))}"></span>`
+    + `<span class="rs-claim-ghost" data-ghost="${esc(t('results.rewardsOpen', { n: fading }))}">${icon('coins')}</span></span>`;
+}
+
+/** Detalles: resumen de tu tarjeta en una línea; desempate, racha, prestigio y último hoyo en la segunda. */
+function detailsHtml(m) {
+  const stats = cardStats(m.card);
+  const first = stats.length
+    ? `<p class="rs-total">${stats.map((s) => `<span>${esc(s.label)} <b>${esc(s.value)}</b></span>`).join('')}</p>`
+    : '';
+  const more = [];
+  if (m.state === 'final') {
+    if (m.tiebreak) {
+      more.push(`<span class="rs-line rs-line--tie">${esc(t('results.cardTiebreak', { d: m.tiebreak.mine.toFixed(2) }))} · ${esc(t('results.tiebreakPos', { n: m.tiebreak.position }))}</span>`);
+    }
+    const streak = streakLine(m.streak);
+    if (streak) more.push(`<span class="rs-line rs-line--streak">${icon('fire')}${esc(streak)}</span>`);
+    if (m.prestige) {
+      more.push(`<span class="rs-line rs-line--prestige"${m.prestige.style ? ` style="${esc(m.prestige.style)}"` : ''}>${icon('star')}${esc(t('results.prestige', { name: m.prestige.name }))}</span>`);
+    }
+    const last = m.lastHole;
+    if (last) {
+      more.push(`<span class="rs-line rs-strip">${esc(last.dq ? t('results.holeStripDq', { n: last.strokes }) : t('results.holeStrip', { label: scoreLabel(last.strokes, last.par) }))}</span>`);
+    }
+  }
+  return first + (more.length ? `<p class="rs-more">${more.join('')}</p>` : '');
 }
 
 function pendingHtml(pending) {
   return pending
-    .map((p) => `<li data-id="${esc(p.id)}">${face(p, 'sm')}<span>${esc(p.name)}</span><span class="rs-playing"><i class="rs-dot"></i>${esc(t('results.playing'))}</span></li>`)
+    .map((p) => `<li data-id="${esc(p.id)}">${face(p, 'xs')}<span>${esc(p.name)}</span><span class="rs-playing"><i class="rs-dot"></i>${esc(t('results.playing'))}</span></li>`)
     .join('');
 }
 
@@ -185,50 +250,51 @@ function actionsHtml(m) {
     }
     return out.join('');
   }
+  // final: solo Revancha (con su precio en texto, sin moneda: regla de juego responsable) y Lobby
   const again = againLabel(m.tier);
+  const label = again.price != null ? t('results.againPrice', { label: again.label, coins: coinsText(m.tier.entryFee) }) : again.label;
   return [
-    btn('again', 'rs-again primary', `${icon('restart')}<span>${esc(again.label)}</span>${again.price != null ? `<span class="rs-price">· ${coin(m.tier.entryFee)}</span>` : ''}`),
-    btn('tables', 'rs-tables secondary', `${icon('flag')}${esc(t('results.tables'))}`),
-    btn('exit', 'rs-exit ghost', `${icon('back')}${esc(t('results.exit'))}`),
+    btn('again', 'rs-again primary', `${icon('restart')}<span class="rs-again-text">${esc(label)}</span>`),
+    btn('exit', 'rs-exit ghost', `${icon('back')}${esc(t('results.lobby'))}`),
   ].join('');
 }
 
-/** Ids de la caja de cada sección → su HTML para el modelo dado. */
+/** Contenido de cada zona para el modelo dado. */
 function slots(m) {
   if (m.state === 'final') {
     const { near, best, v, prize } = finalInfo(m);
     const line = best ?? (near !== v.title ? near : null);
     const prizeBody = prize.kind === 'win'
-      ? `<span class="rs-money"><span class="rs-plus">+</span>${icon('coin', { cls: 'coin' })}<b class="rs-count" data-count="${m.me.payout}">${fmt(m.me.payout)}</b></span>`
+      ? `<span class="rs-money"><span class="rs-plus">+</span>${icon('coin', { cls: 'coin' })}<b class="rs-count" data-count="${m.me.payout}" data-at="${ENTER.prizeAt}" data-ms="${ENTER.prizeMs}">${fmt(m.me.payout)}</b></span>`
       : prize.kind === 'pot'
         ? `<span class="rs-pot">${esc(prize.label)} ${coin(prize.amount)}</span>`
         : `<span class="rs-note-line">${esc(prize.label)}</span>`;
     const lineBody = line && prize.kind !== 'win' ? `<span class="rs-near">${esc(line)}</span>` : '';
-    const medalContent = v.tone === 'refund' ? icon('coins') : String(m.me.position);
-    const head = {
-      medal: medalHtml(v.medal, medalContent),
-      kicker: v.kicker,
-      title: v.title,
-      sub: '',
-      prize: prizeBody + lineBody,
-      live: prize.kind === 'win' ? t('results.livePrize', { n: fmt(m.me.payout) }) : [prize.label, line].filter(Boolean).join('. '),
-      extra: '',
-    };
+    // el número de puesto de la cabecera no lleva color de medalla (solo las filas del marcador)
+    const place = v.tone === 'refund'
+      ? `<span class="rs-place-icon" aria-hidden="true">${icon('coins')}</span>`
+      : `<b class="rs-place-n">${ordinal(m.me.position)}</b><span class="rs-place-of">${esc(t('results.placeOf2', { total: m.me.of }))}</span>`;
     return {
-      head,
-      podium: m.ranking?.length && m.status !== 'cancelled' ? podiumHtml(m.ranking) : '',
-      card: cardHtml(m.card, { tiebreak: m.tiebreak, lastHole: m.lastHole }),
-      progress: progressHtml(m),
-      goal: goalHtml(m.goal),
+      head: {
+        place,
+        kicker: v.kicker,
+        title: v.title,
+        sub: '',
+        prize: prizeBody + lineBody,
+        live: prize.kind === 'win' ? t('results.livePrize', { n: fmt(m.me.payout) }) : [prize.label, line].filter(Boolean).join('. '),
+        extra: '',
+      },
+      board: boardHtml(m),
+      level: levelHtml(m),
+      details: detailsHtml(m),
       legal: legalLine({ mode: m.mode, ...(m.money ?? {}), cancelled: m.status === 'cancelled' }),
       tone: v.tone,
-      won: v.tone === 'win' || (v.tone === 'practice' && v.medal === 'gold'),
     };
   }
   if (m.state === 'waiting') {
     return {
       head: {
-        medal: medalHtml('wait', icon('hourglass')),
+        place: `<span class="rs-place-icon" aria-hidden="true">${icon('hourglass')}</span>`,
         kicker: t('results.kickerLive'),
         title: waitingTitle(m.pending.length),
         sub: '',
@@ -236,72 +302,46 @@ function slots(m) {
         extra: '<ul class="rs-pending"></ul><p class="rs-clock"></p><p class="rs-prov"></p>', // lo rellena paintWaiting()
         live: listNames.format(m.pending.map((p) => p.name)),
       },
-      podium: '',
-      card: cardHtml(m.card),
-      progress: '<p class="rs-note"></p>',
-      goal: '',
+      board: boardHtml(m),
+      level: '', // sin franja de nivel hasta el final
+      details: detailsHtml(m),
       legal: '',
       tone: 'wait',
-      won: false,
     };
   }
   const hole = holeHero({ strokes: m.hole.strokes, par: m.hole.par, dq: m.hole.dq, distance: m.hole.distance });
   const kicker = m.mode === 'free' ? t('results.kickerFree') : t('results.kickerHole', { n: m.hole.index + 1, total: m.hole.holes });
   return {
-    head: { medal: '', kicker, title: hole.title, sub: hole.sub, prize: '', extra: '', live: '' },
-    podium: m.standings?.length ? provisionalHtml(m.standings) : '',
-    card: cardHtml(m.card, { current: m.hole.distance != null ? null : m.hole.index }),
-    progress: '',
-    goal: '',
+    head: { place: '', kicker, title: hole.title, sub: hole.sub, prize: '', extra: '', live: '' },
+    board: boardHtml(m),
+    level: '',
+    details: detailsHtml(m),
     legal: '',
     tone: hole.tone,
-    won: false,
   };
 }
 
-// retrasos de entrada (s) de la cabecera según el estado: la coreografía del estado final dura 1,6 s
-const DELAYS = {
-  final: { '.rs-medal-slot': 0.2, '.rs-kicker': 0.45, '.rs-title': 0.5, '.rs-sub': 0.5, '.rs-prize': 0.7, '.rs-extra': 0.6 },
-  hole: { '.rs-medal-slot': 0, '.rs-kicker': 0.05, '.rs-title': 0.1, '.rs-sub': 0.15, '.rs-prize': 0.15, '.rs-extra': 0.15 },
-  waiting: { '.rs-medal-slot': 0.05, '.rs-kicker': 0.1, '.rs-title': 0.15, '.rs-sub': 0.15, '.rs-prize': 0.15, '.rs-extra': 0.2 },
-};
-
 const SKELETON = `
-  <div class="rs-bg" aria-hidden="true"></div>
-  <div class="rs-scroll">
-    <p class="rs-live" aria-live="polite"></p>
-    <header class="rs-hero">
-      <div class="rs-medal-slot rs-a"></div>
-      <p class="rs-kicker rs-a"></p>
-      <h1 id="rs-title" class="rs-title rs-a"></h1>
-      <p class="rs-sub rs-a"></p>
-      <div class="rs-prize rs-a"></div>
-      <div class="rs-extra rs-a"></div>
+  <p class="rs-live" aria-live="polite"></p>
+  <div class="rs-layout">
+    <header class="rs-verdict">
+      <div class="rs-place"></div>
+      <div class="rs-verdict-body">
+        <p class="rs-kicker"></p>
+        <h1 id="rs-title" class="rs-title"></h1>
+        <p class="rs-sub"></p>
+        <div class="rs-prize"></div>
+        <div class="rs-extra"></div>
+      </div>
     </header>
-    <section class="rs-podium"></section>
-    <section class="rs-card"></section>
-    <section class="rs-progress"></section>
-    <section class="rs-next"></section>
-  </div>
-  <footer class="rs-actions"></footer>
-  <p class="rs-legal"></p>`;
-
-function bgHtml(m, won, tone) {
-  const parts = Array.from({ length: PARTS }, (_, i) => `<i style="--x:${((i * 61) % 100)}%;--d:${(6 + ((i * 7) % 8)).toFixed(1)}s;--dl:${(-(i * 0.91) % 9).toFixed(2)}s;--s:${2 + (i % 3)}px"></i>`).join('');
-  const base = m.backdrop === 'table'
-    ? `<div class="rs-foil"></div><div class="rs-glow"></div><div class="rs-parts">${parts}</div>`
-    : '<div class="rs-veil"></div>';
-  let extra = '';
-  if (won) {
-    const pieces = Array.from({ length: CONFETTI }, (_, i) => `<i style="--x:${((i * 37) % 100)}%;--r:${(i * 47) % 360}deg;--dl:${((i % 12) * 0.05).toFixed(2)}s;--c:${['#ffd03b', '#ffffff', 'var(--rs-a)', '#ff3d6e'][i % 4]}"></i>`).join('');
-    extra += `<div class="rs-rays"></div><div class="rs-confetti">${pieces}</div>`;
-  }
-  if (tone === 'ace' || tone === 'great') {
-    const sparks = Array.from({ length: SPARKS }, (_, i) => `<i style="--a:${Math.round((360 / SPARKS) * i)}deg;--k:${(i % 3) + 1}"></i>`).join('');
-    extra += `<div class="rs-flash"></div><div class="rs-sparks">${sparks}</div>`;
-  }
-  return base + extra;
-}
+    <div class="rs-main">
+      <section class="rs-board" role="region" tabindex="0"></section>
+      <section class="rs-level rs-progress"></section>
+      <section class="rs-details rs-card"><div class="rs-details-body"></div><p class="rs-note" hidden></p></section>
+    </div>
+    <footer class="rs-actions"></footer>
+    <p class="rs-legal"></p>
+  </div>`;
 
 /**
  * Monta la pantalla. `model.hooks` (opcional) recibe los efectos de sonido: `{ enter, medal, coins }`.
@@ -333,21 +373,36 @@ export function mountResultScreen(root, model) {
   function setCount(node, value, target) {
     node.textContent = node.dataset.fmt === 'xp' ? t('results.xp', { n: Math.round(value) }) : formatCount(value, target);
   }
+  /** Cada contador cuenta en su tramo de la entrada (`data-at`, `data-ms`); adelantar la entrada lo deja en su valor. */
   function startCounts() {
     const nodes = el.querySelectorAll('.rs-count');
     const instant = reducedMotion() || el.classList.contains('rs--skip');
     for (const node of nodes) {
       const target = Number(node.dataset.count);
       if (instant || !(target > 0) || typeof requestAnimationFrame !== 'function') { setCount(node, target, target); continue; }
-      const t0 = Date.now();
+      const at = Number(node.dataset.at) || 0;
+      const dur = Number(node.dataset.ms) || ENTER.prizeMs;
+      let t0 = null;
       const step = () => {
-        if (!open) return;
-        const k = Math.min(1, (Date.now() - t0) / COUNT_MS);
+        if (!open || !node.isConnected) return;
+        if (t0 == null) t0 = Date.now();
+        const k = el.classList.contains('rs--skip') ? 1 : Math.min(1, (Date.now() - t0) / dur);
         setCount(node, target * (1 - (1 - k) ** 3), target);
         if (k < 1) requestAnimationFrame(step);
       };
       setCount(node, 0, target);
-      requestAnimationFrame(step);
+      if (at > 0) later(() => requestAnimationFrame(step), at);
+      else requestAnimationFrame(step);
+    }
+  }
+
+  /** Un clic o una tecla durante la entrada la adelanta: animaciones y contadores a su valor final. */
+  function skipEnter() {
+    if (el.classList.contains('rs--skip')) return;
+    el.classList.add('rs--skip');
+    for (const node of el.querySelectorAll('.rs-count')) {
+      const target = Number(node.dataset.count);
+      setCount(node, target, target);
     }
   }
 
@@ -362,32 +417,56 @@ export function mountResultScreen(root, model) {
   function paintAll() {
     const s = slots(m);
     const tone = s.tone;
-    el.className = `rs rs--${m.state} rs--tone-${tone} ${s.won ? 'rs--won ' : ''}${tierRootClass(m.tier)} rs--enter${el.classList.contains('rs--skip') ? ' rs--skip' : ''}`;
-    $('.rs-bg').innerHTML = bgHtml(m, s.won, tone);
-    $('.rs-medal-slot').innerHTML = s.head.medal;
-    const d = DELAYS[m.state];
-    for (const [sel, v] of Object.entries(d)) $(sel).style.setProperty?.('--d', `${v}s`);
+    el.className = `rs rs--${m.state} rs--tone-${tone} ${tierRootClass(m.tier)} rs--enter${el.classList.contains('rs--skip') ? ' rs--skip' : ''}`;
+    const place = $('.rs-place');
+    place.innerHTML = s.head.place;
+    place.hidden = !s.head.place;
     paintHead(s);
-    const base = m.state === 'final' ? 0.8 : 0.1;
-    const fill = (sel, html, d) => {
-      const box = $(sel);
-      box.innerHTML = html;
-      box.hidden = !html;
-      box.style.setProperty?.('--d', `${d}s`);
-      box.classList.toggle('rs-a', !!html);
-    };
-    fill('.rs-podium', s.podium, base);
-    fill('.rs-card', s.card, base + 0.2);
-    fill('.rs-progress', s.progress, base + 0.26);
-    fill('.rs-next', s.goal, base + 0.32);
+    paintBoard(s);
+    const level = $('.rs-level');
+    level.innerHTML = s.level;
+    level.hidden = !s.level; // la franja de nivel solo existe en el final
+    paintDetails(s);
+    const note = $('.rs-note');
+    if (m.state !== 'waiting') { note.textContent = ''; note.hidden = true; }
     paintActions();
-    const actions = $('.rs-actions');
-    actions.style.setProperty?.('--d', m.state === 'final' ? '0.9s' : '0.2s');
     const legal = $('.rs-legal');
     legal.textContent = s.legal;
     legal.hidden = !s.legal;
     if (m.state === 'waiting') paintWaiting();
     startCounts();
+    scrollToMe();
+  }
+
+  // lo último que se escribió en el marcador y en los detalles: en la espera se repinta cada segundo y solo se
+  // reescribe si cambia el HTML (así no se pierde el desplazamiento ni el foco de la tabla)
+  let paintedBoard = null;
+  let paintedDetails = null;
+
+  function paintBoard(s) {
+    const board = $('.rs-board');
+    board.setAttribute('aria-label', s.board.label);
+    if (s.board.html === paintedBoard) return;
+    paintedBoard = s.board.html;
+    board.innerHTML = s.board.html;
+  }
+
+  function paintDetails(s) {
+    if (s.details !== paintedDetails) {
+      paintedDetails = s.details;
+      $('.rs-details-body').innerHTML = s.details;
+    }
+    $('.rs-details').hidden = !s.details && m.state !== 'waiting'; // en la espera lleva el aviso de salir
+  }
+
+  /** Si tu fila no se ve, la caja del marcador (y solo ella) se desplaza hasta enseñarla. */
+  function scrollToMe() {
+    const board = $('.rs-board');
+    const row = board.querySelector('tr.is-me');
+    if (!row) return;
+    const geo = { top: row.offsetTop, height: row.offsetHeight, view: board.clientHeight };
+    if (!Object.values(geo).every(Number.isFinite) || !(geo.view > 0)) return;
+    board.scrollTop = scrollFor(geo);
   }
 
   function paintActions() {
@@ -432,7 +511,8 @@ export function mountResultScreen(root, model) {
     // sin recrear la raíz ni los nodos; los botones solo cambian si cambia lo que cuesta salir
     const s = slots(m);
     $('.rs-title').textContent = s.head.title;
-    $('.rs-card').innerHTML = s.card;
+    paintBoard(s);
+    paintDetails(s);
     paintWaiting();
     announce(s);
     if (prev.round !== m.round) {
@@ -445,8 +525,20 @@ export function mountResultScreen(root, model) {
   /** Botón que pulsa Enter fuera de los controles. En la espera ninguno: salir siempre se elige a propósito. */
   const mainButton = () => (m.state === 'waiting' ? null : $('.rs-actions .primary'));
 
+  // el foco que pone el script no cuenta como del usuario (no enciende el brillo de Revancha)
+  let scriptedFocus = false;
   function focusMain() {
-    (mainButton() ?? el).focus?.();
+    scriptedFocus = true;
+    try { (mainButton() ?? el).focus?.(); } finally { scriptedFocus = false; }
+  }
+
+  /** Brillo de Revancha solo con foco de usuario real (clase is-kfocus); el hover va por su propia regla CSS. */
+  function onFocusIn(e) {
+    if (scriptedFocus || !e.target?.classList?.contains('rs-again')) return;
+    e.target.classList.add('is-kfocus');
+  }
+  function onFocusOut(e) {
+    e.target?.classList?.remove?.('is-kfocus');
   }
 
   /** Vuelve a bloquear los botones. El foco perdido vuelve a la pantalla, nunca al botón principal (la revancha). */
@@ -497,21 +589,27 @@ export function mountResultScreen(root, model) {
     const target = e.target?.closest?.('[data-act]');
     // durante la entrada, un toque solo adelanta las animaciones y nunca dispara un botón
     if (!armed) {
-      el.classList.add('rs--skip');
+      skipEnter();
       if (target) { e.preventDefault?.(); e.stopPropagation?.(); }
       return;
     }
     if (!target || busy) return;
     const act = target.dataset.act;
     const a = m.actions ?? {};
-    const fn = { again: a.onAgain, tables: a.onTables, exit: a.onExit, next: a.onNext, retry: a.onRetry, map: a.onMap, claim: a.onClaim }[act];
+    const fn = { again: a.onAgain, exit: a.onExit, next: a.onNext, retry: a.onRetry, map: a.onMap, claim: a.onClaim }[act];
     busy = act;
     lock();
     try {
       const left = await fn?.();
       if (open && act === 'claim' && typeof left === 'number') {
+        const had = m.pendingRewards;
         m = { ...m, pendingRewards: left };
-        $('.rs-progress').innerHTML = progressHtml(m);
+        // solo cambia el bloque de recompensas: la barra y la XP no vuelven a animarse
+        const old = $('.rs-level .rs-rewards');
+        const html = rewardsHtml(left, left > 0 ? 0 : had);
+        if (old && html) old.replaceWith(h(html));
+        else if (old) old.remove();
+        else $('.rs-level').innerHTML = levelHtml(m);
       }
     } catch (err) {
       console.error('[gcb] resultado:', err); // la pantalla sigue ahí y se puede repetir
@@ -531,7 +629,9 @@ export function mountResultScreen(root, model) {
     // Espacio no llega nunca al juego (alternaría la vista del mapa), tampoco con una acción en marcha
     if (code === 'Space') swallow(e);
     if (busy) return;
-    if (!armed) el.classList.add('rs--skip');
+    if (!armed) skipEnter();
+    // Espacio sobre el marcador solo desplaza la tabla: no pulsa nada, así que el navegador lo gestiona
+    if (code === 'Space' && onBoard(e)) return;
     if (e.repeat) { // tecla mantenida desde otra pantalla: con el foco en un botón, el navegador generaría el clic
       e.preventDefault();
       swallow(e);
@@ -543,8 +643,15 @@ export function mountResultScreen(root, model) {
     } else if (!onControl(e)) {
       e.preventDefault();
       swallow(e);
-      if (armed) mainButton()?.click();
+      // el marcador se enfoca para leerlo y desplazarlo: Enter ahí no elige nada (la revancha cuesta monedas)
+      if (armed && !onBoard(e)) mainButton()?.click();
     }
+  }
+
+  /** La tecla sale del marcador o de algo dentro de él. */
+  function onBoard(e) {
+    const board = $('.rs-board');
+    return !!board && (e.target === board || board.contains(e.target));
   }
 
   function close() {
@@ -553,6 +660,8 @@ export function mountResultScreen(root, model) {
     coverWatch.disconnect();
     window.removeEventListener('keydown', onKey, true);
     el.removeEventListener('click', onClick);
+    el.removeEventListener('focusin', onFocusIn);
+    el.removeEventListener('focusout', onFocusOut);
     for (const id of timers) clearTimeout(id);
     timers.clear();
     el.remove();
@@ -566,6 +675,8 @@ export function mountResultScreen(root, model) {
   }
 
   el.addEventListener('click', onClick);
+  el.addEventListener('focusin', onFocusIn);
+  el.addEventListener('focusout', onFocusOut);
   window.addEventListener('keydown', onKey, true);
   root.append(el);
   coverWatch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });

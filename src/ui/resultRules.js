@@ -1,7 +1,6 @@
 // Reglas puras de la pantalla de resultado: veredictos, etiquetas y números. Sin DOM.
 import { t } from '../screens/texts/index.js';
 import { fmt } from '../screens/shared.js';
-import { TIERS as SKIN_TIERS } from '../progress/skins.js';
 import '../screens/texts/results.js';
 
 const NEAR_LIMIT = 4; // golpes de diferencia desde los que ya no es un «casi»
@@ -197,26 +196,6 @@ export function cardStats(card) {
     { label: t('results.cardBirdies'), value: String(birdies) },
     { label: t('results.cardBest'), value: t('results.cardBestValue', { n: bestIndex + 1, label: bestLabel }) },
   ];
-}
-
-/**
- * Skin bloqueada más cercana: el mayor `ratio` por debajo de 1 (empate: la de menor tier).
- * Excluye las de serie y las de código secreto. `null` si no queda ninguna.
- */
-export function nextGoal(progress, skins) {
-  let best = null;
-  for (const skin of skins) {
-    if (!skin.unlock || skin.unlock.code) continue;
-    const req = progress.requirement(skin);
-    if (!(req.ratio < 1)) continue;
-    const order = SKIN_TIERS[skin.tier]?.order ?? 0;
-    if (!best || req.ratio > best.ratio || (req.ratio === best.ratio && order < best.order)) {
-      best = { skinId: skin.id, name: skin.name, req, ratio: req.ratio, order };
-    }
-  }
-  if (!best) return null;
-  const pct = Math.floor(best.ratio * 100);
-  return { skinId: best.skinId, name: best.name, text: `${best.req.text} · ${pct} %`, ratio: best.ratio };
 }
 
 /** «Racha de N victorias» desde 2; `null` antes. */

@@ -73,8 +73,7 @@ import { createHoleEnd, createPlayLayers } from './ui/playLayers.js';
 import { overlayKey } from './ui/keys.js';
 import './screens/texts/results.js';
 import { tiebreakNotice } from './ui/resultScreen.js';
-import { nextGoal, prestigeUnlocked, scoreLabel } from './ui/resultRules.js';
-import { SKINS } from './progress/skins.js';
+import { prestigeUnlocked, scoreLabel } from './ui/resultRules.js';
 import { peekJustVerified, takeJustVerified } from './account/verifiedChannel.js';
 import { createWelcome } from './ui/welcomeFlow.js';
 import { deviceFromPointer } from './screens/tutorialRules.js';
@@ -851,17 +850,17 @@ const toRow = (p) => ({
 
 /** Tarjeta de golpes: una casilla por hoyo de la partida; null los que faltan por jugar. */
 const holeCard = (match) => Array.from({ length: match.holes }, (_, i) => match.myHoles?.[i] ?? null);
+/** Par de cada hoyo de la partida, sacado del curso (no de la tarjeta: un hoyo sin golpes propios también tiene par). */
+const holePars = (match) => Array.from({ length: match.holes }, (_, i) => COURSES[match.courses[i]]?.par ?? null);
 
-/** Lo que el estado final enseña de tu progreso (XP, marco, racha, recompensas, siguiente objetivo). */
+/** Lo que el estado final enseña de tu progreso (XP, marco, racha, recompensas). */
 function finalExtras(gained) {
-  const goal = nextGoal(progress, SKINS);
   const frame = prestigeUnlocked(gained, framesUnlocked);
   return {
     gained,
     prestige: frame ? { name: frame.name, style: frameStyle(frame.frame) } : null,
     streak: progress.state.streak,
     pendingRewards: progress.claimable.length,
-    goal: goal ? { ...goal, thumbHtml: ball(SKINS.find((s) => s.id === goal.skinId), 56) } : null,
   };
 }
 
@@ -885,6 +884,7 @@ function practiceHoleModel(match, index, course, strokes, standings, dq) {
     mode: match.service === practice ? 'practice' : 'local',
     tier: match.tier,
     card: holeCard(match),
+    pars: holePars(match),
     hole: { index, holes: match.holes, par: course.par, strokes, dq, distance: null },
     standings: standings.map((p) => toRow(p)),
     exitWarning: quitWarning({ mode: 'practice', entryFee: match.tier.entryFee }), // «atrás» pregunta antes
@@ -999,6 +999,7 @@ function localFinalModel(match, tiebreak, { result, won, gained }) {
     status: paid ? 'settled' : 'practice',
     tier: match.tier,
     card: holeCard(match),
+    pars: holePars(match),
     me: { position: result.me.position, of: PLAYERS_PER_MATCH, payout: result.me.payout, total: result.me.total },
     ranking: result.ranking.map((p) => toRow(p)),
     winnerTotal: result.ranking[0].total,
@@ -1009,7 +1010,6 @@ function localFinalModel(match, tiebreak, { result, won, gained }) {
     hooks: finalHooks(won, result.me.position),
     actions: {
       onAgain: () => startMatch(match.tier), // el resultado sigue a la vista hasta que empieza: si falla, se puede repetir
-      onTables: () => go('tables'),
       onExit: () => goHome(),
       onClaim: claimAndCount,
     },
@@ -1423,6 +1423,7 @@ function waitingModel(live, pendingOf) {
     mode: 'live',
     tier: match.tier,
     card: liveCard(match),
+    pars: holePars(match),
     pending: pendingOf(match).map((p) => toRow(p)),
     clock: live.waitClock.secs != null ? live.waitClock : null,
     provisional,
@@ -1458,6 +1459,7 @@ function liveFinalModel(live, gained) {
     status: cancelled ? 'cancelled' : 'settled',
     tier,
     card: liveCard(match),
+    pars: holePars(match),
     me: { position, of: cancelled ? all.length : match.players.length, payout: cancelled ? 0 : me.payout ?? 0, total: cancelled ? mine?.total ?? me.total : me.total },
     ranking: rows.map((r) => toRow(r)),
     winnerTotal: Math.min(...rows.filter((r) => !r.isBot).map((r) => r.total)),
@@ -1470,7 +1472,6 @@ function liveFinalModel(live, gained) {
     hooks: finalHooks(won, position),
     actions: {
       onAgain: () => startMatch(tier, match.id),
-      onTables: () => go('tables'),
       onExit: () => goHome(),
       onClaim: claimAndCount,
     },
@@ -1621,6 +1622,7 @@ function freePlayResult(courseIndex, course, strokes, distance) {
     mode: 'free',
     tier: null,
     card: [{ strokes, par: course.par }],
+    pars: [course.par],
     hole: { index: 0, holes: 1, par: course.par, strokes, dq: false, distance: isTiebreak ? distance : null },
     standings: null,
     actions: {

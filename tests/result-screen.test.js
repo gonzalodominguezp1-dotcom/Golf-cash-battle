@@ -1,4 +1,4 @@
-import test, { mock } from 'node:test';
+import test, { afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
@@ -15,16 +15,15 @@ const row = (id, position, total, over = {}) => ({ id, name: id.toUpperCase(), c
 const CARD = [{ strokes: 3, par: 3 }, { strokes: 2, par: 4 }, { strokes: 5, par: 4 }];
 
 function finalModel(over = {}) {
-  const log = { again: 0, tables: 0, exit: 0, claim: 0 };
+  const log = { again: 0, exit: 0, claim: 0 };
   const model = {
-    state: 'final', mode: 'live', tier: TIER, backdrop: 'game', card: CARD, status: 'settled',
+    state: 'final', mode: 'live', tier: TIER, card: CARD, pars: CARD.map((x) => x.par), status: 'settled',
     me: { position: 1, of: 4, payout: 21.6, total: 10 }, winnerTotal: 10,
     ranking: [row('me', 1, 10, { me: true, payout: 21.6 }), row('b', 2, 11), row('c', 3, 12), row('d', 4, 13), row('bot', '–', 14, { isBot: true })],
     tiebreak: null, lastHole: null, money: { pot: 24, commission: 2.4, prize: 21.6 },
     gained: { xp: 250, levelBefore: 3, level: { level: 4, into: 30, need: 100 } },
     prestige: null, streak: 2, pendingRewards: 1,
-    goal: { skinId: 'streak', name: 'Racha', text: 'Nivel 5 · 67 %', ratio: 0.67, thumbHtml: '<i></i>' },
-    actions: { onAgain: () => { log.again++; }, onTables: () => { log.tables++; }, onExit: () => { log.exit++; }, onClaim: async () => { log.claim++; return 0; } },
+    actions: { onAgain: () => { log.again++; }, onExit: () => { log.exit++; }, onClaim: async () => { log.claim++; return 0; } },
     hooks: { enter: () => { log.enter = (log.enter ?? 0) + 1; }, medal: () => { log.medal = (log.medal ?? 0) + 1; }, coins: () => { log.coins = (log.coins ?? 0) + 1; } },
     ...over,
   };
@@ -32,37 +31,42 @@ function finalModel(over = {}) {
 }
 
 const waitingModel = (pending) => ({
-  state: 'waiting', mode: 'live', tier: TIER, backdrop: 'game', card: CARD,
+  state: 'waiting', mode: 'live', tier: TIER, card: CARD, pars: CARD.map((x) => x.par),
   pending: pending.map((id) => row(id, '–', 0)), clock: { secs: 30, at: Date.now() }, provisional: { position: 1 }, round: 'done',
   actions: { onExit() {} },
 });
 
 const holeModel = (over = {}) => ({
-  state: 'hole', mode: 'practice', tier: { id: 'practice', name: 'Práctica', entryFee: 0 }, backdrop: 'game',
-  card: [{ strokes: 2, par: 3 }, null, null], hole: { index: 0, holes: 3, par: 3, strokes: 2, dq: false, distance: null },
+  state: 'hole', mode: 'practice', tier: { id: 'practice', name: 'Práctica', entryFee: 0 },
+  card: [{ strokes: 2, par: 3 }, null, null], pars: [3, 3, 3], hole: { index: 0, holes: 3, par: 3, strokes: 2, dq: false, distance: null },
   standings: [row('me', 1, 2, { me: true }), row('b', 2, 3)], actions: { onNext() {}, nextNumber: null }, ...over,
 });
+
+// cada pantalla montada se cierra al acabar su test aunque falle: una abierta seguiría escuchando teclas en el siguiente
+const mounted = [];
+afterEach(() => { mounted.splice(0).forEach((v) => v.close()); });
 
 function mountIn(model) {
   const root = dom.doc.createElement('main');
   dom.body.append(root);
   const view = mountResultScreen(root, model);
+  mounted.push(view);
   return { view, root };
 }
 
-test('final con victoria: medalla de oro, premio con moneda, podio, progreso, objetivo y legal', () => {
+test('final con victoria: premio con moneda, nivel, detalles con racha y legal; sin «siguiente objetivo»', () => {
   const { model } = finalModel();
   const { view } = mountIn(model);
   const el = view.el;
   assert.equal(el.querySelector('.rs-kicker').textContent, 'VICTORIA');
   assert.equal(el.querySelector('#rs-title').textContent, '¡Has ganado!');
-  assert.ok(el.querySelector('.rs-medal--gold'));
   assert.ok(el.querySelector('.rs-money'));
-  assert.equal(el.querySelectorAll('.rs-pod').length, 3);
-  assert.match(el.querySelector('.rs-progress').textContent, /¡Nivel 4!/);
-  assert.match(el.querySelector('.rs-progress').textContent, /Racha de 2 victorias/);
-  assert.match(el.querySelector('.rs-progress').textContent, /Tienes 1 recompensa/);
-  assert.match(el.querySelector('.rs-next').textContent, /Nivel 5 · 67 %/);
+  assert.ok(el.querySelector('.rs-level') && el.querySelector('.rs-details'), 'franjas de nivel y detalles');
+  assert.match(el.querySelector('.rs-level').textContent, /¡Nivel 4!/);
+  assert.match(el.querySelector('.rs-details').textContent, /Racha de 2 victorias/);
+  assert.ok(el.querySelector('.rs-level .rs-claim'), 'recompensas pendientes en la franja de nivel');
+  assert.equal(el.querySelector('.rs-next') === null, true);
+  assert.doesNotMatch(el.textContent, /siguiente objetivo/i);
   assert.match(el.querySelector('.rs-legal').textContent, /Bote 24 · comisión 2\.40 · premio 21\.60 · los bots no cuentan/);
   assert.ok(el.classList.contains('tier--silver'));
   assert.ok(!el.classList.contains('overlay'));
@@ -78,7 +82,7 @@ test('final: el foco inicial va a Revancha, que lleva el precio visible; no hay 
   assert.equal(dom.doc.activeElement, again);
   assert.match(again.textContent, /Revancha/);
   assert.match(again.textContent, /5/);
-  assert.ok(view.el.querySelector('.rs-tables'));
+  assert.equal(view.el.querySelector('.rs-tables') === null, true);
   assert.ok(view.el.querySelector('.rs-exit'));
   view.close();
 });
@@ -104,12 +108,13 @@ test('final: derrota en 2.º con frase de casi y bote apagado', () => {
   view.close();
 });
 
-test('final cancelada: entrada devuelta y sin podio', () => {
+test('final cancelada: entrada devuelta, sin filas de marcador y con la nota de la devolución', () => {
   const { model } = finalModel({ status: 'cancelled', me: { position: 1, of: 4, payout: 0, total: 9 }, money: null, gained: null });
   const { view } = mountIn(model);
   assert.equal(view.el.querySelector('.rs-kicker').textContent, 'ENTRADA DEVUELTA');
   assert.match(view.el.querySelector('.rs-prize').textContent, /devuelto la entrada/);
-  assert.equal(view.el.querySelector('.rs-podium').hidden, true);
+  assert.equal(view.el.querySelectorAll('.rs-sb-row').length, 0, 'ninguna fila inventada en el marcador');
+  assert.match(view.el.querySelector('.rs-board .rs-board-note')?.textContent ?? '', /devuelto la entrada/, 'nota de la devolución');
   assert.equal(view.el.querySelector('.rs-legal').textContent, 'Los bots no cuentan para el premio.');
   view.close();
 });
@@ -183,7 +188,7 @@ test('hole de práctica: título del hoyo, tarjeta con pendientes, clasificació
 test('hole de Modo Libre: acciones y desempate con la distancia a la diana', () => {
   const log = {};
   const m = holeModel({
-    mode: 'free', tier: null, standings: null, card: [{ strokes: 1, par: 1 }],
+    mode: 'free', tier: null, standings: null, card: [{ strokes: 1, par: 1 }], pars: [1],
     hole: { index: 0, holes: 1, par: 1, strokes: 1, dq: false, distance: 0.456 },
     actions: { onNext: () => { log.next = 1; }, onRetry: () => { log.retry = 1; }, onMap: () => { log.map = 1; }, onExit: () => { log.exit = 1; }, nextNumber: 4 },
   });
@@ -195,11 +200,12 @@ test('hole de Modo Libre: acciones y desempate con la distancia a la diana', () 
   view.close();
 });
 
-test('hoyo en uno: celebración extra y etiqueta', () => {
+test('hoyo en uno: etiqueta y tono ace en la pantalla, sin chispas de fondo', () => {
   const m = holeModel({ hole: { index: 0, holes: 3, par: 3, strokes: 1, dq: false, distance: null }, card: [{ strokes: 1, par: 3 }, null, null] });
   const { view } = mountIn(m);
   assert.equal(view.el.querySelector('#rs-title').textContent, '¡Hoyo en uno!');
-  assert.ok(view.el.querySelector('.rs-sparks'));
+  assert.ok(view.el.classList.contains('rs--tone-ace'));
+  assert.equal(view.el.querySelector('.rs-sparks') === null, true);
   view.close();
 });
 
@@ -250,15 +256,16 @@ test('Esc y Espacio se paran (no llegan al juego); Enter pulsa el primario cuand
     const { model, log } = finalModel();
     const { view } = mountIn(model);
     mock.timers.tick(1000);
+    assert.ok(view.el.querySelector('.rs-actions .rs-again') && view.el.querySelector('.rs-actions .rs-exit'));
     const esc = dom.doc.dispatchKey('keydown', { code: 'Escape', target: dom.body });
     assert.equal(esc.stopped, true);
     assert.equal(esc.defaultPrevented, true);
     const space = dom.doc.dispatchKey('keydown', { code: 'Space', target: dom.body });
     assert.equal(space.stopped, true);
-    assert.equal(log.again, 0);
+    assert.deepEqual([log.again, log.exit], [0, 0], 'Esc no sale al lobby ni Espacio pide revancha');
     const enter = dom.doc.dispatchKey('keydown', { code: 'Enter', target: dom.body });
     assert.equal(enter.stopped, true);
-    assert.equal(log.again, 1);
+    assert.deepEqual([log.again, log.exit], [1, 0], 'Enter pulsa Revancha, no Lobby');
     view.close();
   } finally { mock.timers.reset(); }
 });

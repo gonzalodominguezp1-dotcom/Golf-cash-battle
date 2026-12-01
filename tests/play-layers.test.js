@@ -17,7 +17,7 @@ function finalModel(log) {
   return {
     state: 'final', mode: 'live', tier: TIER, card: [{ strokes: 3, par: 3 }], status: 'settled',
     me: { position: 2, of: 2, payout: 0, total: 3 }, winnerTotal: 2, ranking: [row('b', 1, 2), row('me', 2, 3)],
-    tiebreak: null, lastHole: null, money: null, gained: null, prestige: null, streak: 0, pendingRewards: 0, goal: null,
+    tiebreak: null, lastHole: null, money: null, gained: null, prestige: null, streak: 0, pendingRewards: 0,
     actions: { onAgain: () => { log.push('again'); }, onExit: () => { log.push('exit'); } },
   };
 }
@@ -320,12 +320,11 @@ test('si #app se repinta con el resultado abierto, el siguiente se monta de nuev
   assert.equal(x.layers.resultEl.isConnected, true);
 }));
 
-test('sin juego detrás: se pinta el anfitrión una vez y el fondo de la mesa se mantiene al pasar a final', () => scene(async (x) => {
+test('sin juego detrás: se pinta el anfitrión una vez al pasar de la espera al final, con el fondo plano', () => scene(async (x) => {
   x.layers.showResult(waiting(x.log));
   x.layers.showResult(finalModel(x.log));
   assert.deepEqual(x.log.filter((l) => l === 'host'), ['host']);
-  assert.ok(x.layers.resultEl.querySelector('.rs-foil'));
-  assert.equal(x.layers.resultEl.querySelector('.rs-veil'), null);
+  for (const sel of ['.rs-veil', '.rs-foil', '.rs-bg']) assert.equal(x.layers.resultEl.querySelector(sel) === null, true, sel);
 }, { withGame: false }));
 
 // ---------- fin del hoyo ----------

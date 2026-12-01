@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  verdict, nearMiss, scoreLabel, scoreTone, cardSummary, nextGoal, streakLine, againLabel,
+  verdict, nearMiss, scoreLabel, scoreTone, cardSummary, streakLine, againLabel,
   podiumOrder, legalLine, prizeLine, holeHero, waitingTitle, prestigeUnlocked,
 } from '../src/ui/resultRules.js';
 
@@ -99,29 +99,6 @@ test('cardSummary: par (E), negativo, positivo y mejor hoyo', () => {
   assert.equal(cardSummary([{ strokes: 3, par: 3 }, null]).total, 3);
   assert.equal(cardSummary([]).best, null);
   assert.equal(cardSummary([null]).vsPar, 'E');
-});
-
-const skin = (id, tier, unlock) => ({ id, name: id, tier, unlock });
-const prog = (map) => ({ requirement: (s) => map[s.id] ?? { text: 'x', ratio: 0 } });
-
-test('nextGoal: elige el ratio más alto por debajo de 1', () => {
-  const skins = [skin('a', 'rare', { level: 5 }), skin('b', 'rare', { wins: 3 }), skin('c', 'rare', { level: 9 })];
-  const g = nextGoal(prog({ a: { text: 'Nivel 5', ratio: 0.4 }, b: { text: '3 victorias', ratio: 0.67 }, c: { text: 'Nivel 9', ratio: 1 } }), skins);
-  assert.equal(g.skinId, 'b');
-  assert.equal(g.text, '3 victorias · 67 %');
-  assert.equal(g.ratio, 0.67);
-});
-
-test('nextGoal: empate de ratio, gana el de menor tier; ignora código y de serie', () => {
-  const skins = [skin('epic1', 'epic', { level: 8 }), skin('unc', 'uncommon', { level: 3 }), skin('sec', 'common', { code: true }), skin('base', 'common', undefined)];
-  const g = nextGoal(prog({ epic1: { text: 'Nivel 8', ratio: 0.5 }, unc: { text: 'Nivel 3', ratio: 0.5 }, sec: { text: 'Código', ratio: 0.9 }, base: { text: 'De serie', ratio: 0.9 } }), skins);
-  assert.equal(g.skinId, 'unc');
-});
-
-test('nextGoal: null si todo está desbloqueado', () => {
-  const skins = [skin('a', 'rare', { level: 5 })];
-  assert.equal(nextGoal(prog({ a: { text: 'Nivel 5', ratio: 1 } }), skins), null);
-  assert.equal(nextGoal(prog({}), []), null);
 });
 
 test('streakLine: solo desde 2 victorias', () => {

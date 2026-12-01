@@ -88,10 +88,8 @@ export function createPlayLayers({ root, getGame, paintHost }) {
       closePause();
       if (!(open && keepsQuestion(model, next))) closeConfirm();
       const hadGame = !!liveGame();
-      const backdrop = open ? model.backdrop : hadGame ? 'game' : 'table';
       const data = {
         ...next,
-        backdrop,
         actions: { ...next.actions, onExit: () => requestExit() },
         onClose: () => liveGame()?.setIdle?.(false),
       };
@@ -99,7 +97,7 @@ export function createPlayLayers({ root, getGame, paintHost }) {
         closeResult();
         if (!hadGame) paintHost();
       }
-      model = { ...next, backdrop, onExit: next.actions?.onExit };
+      model = { ...next, onExit: next.actions?.onExit };
       if (open) {
         result.update(data);
         return;
