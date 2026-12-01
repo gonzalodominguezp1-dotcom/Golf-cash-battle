@@ -199,8 +199,8 @@ Luces (F2), shaders y optimización: no tocar (aplazado).
 - [x] Antorchas: las del juego, quitadas; el rediseño (`decor-torches`), con visto bueno del usuario (2026-12-01).
 - [x] Antorchas nuevas en La Herradura y El Templo de la Selva, en tierra firme y sin luces (visto bueno del usuario en el juego, 2026-12-01). Si llevan luz, se decide en F2.
 - [x] Paso T — un tema distinto por mapa (visto bueno del usuario, 2026-12-01): 18 hoyos y 17 temas. Única excepción, acordada: Doble Looping y Tubos Neón comparten `neonPink`.
-- [x] Segundo bloque del decorado: volcán de fondo, nieve y halo del hoyo. Visto bueno del usuario e integrados en el juego (2026-12-01). Falta que los revise en el juego.
-- [x] Tercer bloque del decorado: obstáculos y borde del hoyo por tema. Visto bueno del usuario e integrados en `course.js` (2026-12-01). Falta que los revise en el juego.
+- [x] Segundo bloque del decorado: volcán de fondo, nieve y halo del hoyo. Visto bueno del usuario e integrados en el juego (2026-12-01). Estaban en la lista de la revisión en el juego; el usuario dio por bueno el conjunto, sin nombrarlos.
+- [x] Tercer bloque del decorado: obstáculos y borde del hoyo por tema. Visto bueno del usuario e integrados en `course.js`; revisados en el juego, también los rebotes (2026-12-01).
 - [ ] Siguientes rediseños, en este orden: montañas; molinos y loopings; detalles de pista; elementos propios de cada tema. Sin empezar.
 - [ ] Luces (F2), shaders y optimización: aplazado por decisión del usuario (2026-11-24).
 - [ ] Paso F — cierre: pendiente. Ya retirados `makeRock` y `makeFlower` de `environment.js` (2026-11-24). Falta retirar `makeTree`, `makeTuft`, `makeGrassClump` y `waterShader` cuando lava y caldera ya no los usen. La familia `makeLush*`, `makeReeds` y `makeLilyPad` sale con el hub 3D y el «Antes» del agua (decidido 2026-11-24).
@@ -787,6 +787,8 @@ aro del ancho de siempre encima. El test comprueba su contraste con el césped (
 El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterShader`) se revisa en el Paso F: antes hay que comprobar qué sigue en uso.
 
 ### Decisiones del usuario (2026-12-01)
+- **Revisión en el juego, tras integrar el tercer bloque:** «Me gustan los cambios, se ha integrado bien y las fisicas de los rebotes y tal son
+  buenas». Sin correcciones. No dice en qué equipo ni con qué calidad lo ha probado: sigue pendiente en los dispositivos de referencia.
 - **Final del día:** «Acepto todos los cambios, integra en el juego»: visto bueno a los obstáculos (segunda versión) y a los bordes del hoyo. Pide
   además el prompt para seguir en otra sesión (`prompt-continuar-decorado.md`).
 - **Revisión de los obstáculos:** el aspa tenía huecos. Selva: de madera o con mallas de cuerda. Playa: setas como flotadores y una barca como
@@ -830,8 +832,8 @@ El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterS
 - **Antorchas y Paso T, verificación antes del commit (2026-12-01, sobre `70eb093` con cambios, la fusión con `origin/main` `54ce9c4`):** `pnpm test` 2018 de 2019 (solo falla la sincronía con el servidor) y `vite build` correcto. Antes de cerrar la fusión: 2.015 de 2.016 (el mismo fallo), `vite build` correcto y
   `pnpm audit --prod` sin vulnerabilidades conocidas. `deno check`: no ejecutado (HERRAMIENTA-AUSENTE).
 - **Integración del tercer bloque (2026-12-01, sin commit, sobre `6cf76b9`):** `pnpm test` 2049 de 2050 (solo falla la sincronía con el
-  servidor) y `vite build` correcto. Sin cambios en `physics.js`, `courses.js`, `GolfGame.js`, `supabase/` ni en las luces. Sin probar en una GPU real; falta
-  la revisión del usuario en el juego.
+  servidor) y `vite build` correcto. Sin cambios en `physics.js`, `courses.js`, `GolfGame.js`, `supabase/` ni en las luces. El usuario lo ha
+  revisado después en el juego y le parece bien. Sin probar en el Nothing Phone 2a ni en gráficos integrados.
 - **Segunda versión de los obstáculos (2026-12-01, sin commit, sobre `6cf76b9`):** `pnpm test` 2040 de 2041 (solo falla la sincronía con el
   servidor) y `vite build` correcto. Sin probar en una GPU real.
 - **Integración del segundo bloque y primera versión del tercero (2026-12-01, sin commit, sobre `6cf76b9`):** `pnpm test` 2038 de 2039 (solo falla la sincronía con el servidor) y
@@ -851,4 +853,4 @@ Evidencias de los pasos aprobados (2026-11-30) borradas: el estado vive en la ch
 
 ## Next step
 Montañas lejanas y fondos para otros temas (punto 4 de «Orden de los siguientes rediseños»), en el laboratorio. Prompt:
-`prompt-continuar-decorado.md`. Antes, recoger lo que diga el usuario sobre los obstáculos y los bordes en el juego.
+`prompt-continuar-decorado.md`. Los obstáculos y los bordes ya están revisados en el juego, sin correcciones.

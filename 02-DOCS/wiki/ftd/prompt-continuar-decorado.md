@@ -41,8 +41,8 @@ con frases cortas y registro técnico. La siguiente tarea son las **montañas le
 6. Detalles de pista: rampas, aceleradores, huecos, búnkeres y tubos.
 7. Elementos propios de cada tema (nuevos): ruinas, barcas, carámbanos, carretas, calabazas…
 
-También están aprobados y en el juego el halo del hoyo, el borde del hoyo por tema, las antorchas y el Paso T. El tercer bloque tiene el visto bueno
-del laboratorio, pero **falta que lo revise en el juego**. Si te paso correcciones, hazlas antes de seguir.
+También están aprobados y en el juego el halo del hoyo, el borde del hoyo por tema, las antorchas y el Paso T. Ya he revisado
+la integración en el juego, incluidos los rebotes, y la he dado por buena sin correcciones. No la rediseñes ni la reabras sin que te lo pida.
 
 **No empieces nada de esto sin que te lo pida:**
 - Luna y cielo: «NO de momento».
@@ -111,7 +111,7 @@ del laboratorio, pero **falta que lo revise en el juego**. Si te paso correccion
 - `node scripts/measure-decor.mjs` mide los elementos del primer bloque.
 - Al construir los hoyos en node salen 61 avisos de `Object3D.add`. Ya salían antes del tercer bloque y no se han investigado.
 - `deno check` no se puede ejecutar porque Deno no está instalado. Dilo así; no lo des por pasado.
-- **Sin probar:** GPU real, Nothing Phone 2a y gráficos integrados. La prueba más urgente es El Abismo en Bajo. Las miniaturas se regeneran en el Paso F. F2 tiene que repetir
+- **Sin probar:** el Nothing Phone 2a y los gráficos integrados. Mi revisión en el juego no indica equipo ni calidad. La prueba más urgente es El Abismo en Bajo. Las miniaturas se regeneran en el Paso F. F2 tiene que repetir
   su medida inicial (`02-DOCS/raw/f2-luces/` ya no vale) y decidir si las antorchas llevan luz.
 
 ## 9. Servidor
