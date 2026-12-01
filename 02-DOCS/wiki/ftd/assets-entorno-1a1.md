@@ -2,7 +2,7 @@
 author: compañero (rama la-chaqueta-bionica)
 branch: la-chaqueta-bionica
 status: en curso
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 # Rediseño 1 a 1 de los assets de entorno
 
@@ -199,6 +199,9 @@ Luces (F2), shaders y optimización: no tocar (aplazado).
 - [x] Antorchas: las del juego, quitadas; el rediseño (`decor-torches`), con visto bueno del usuario (2026-12-01).
 - [x] Antorchas nuevas en La Herradura y El Templo de la Selva, en tierra firme y sin luces (visto bueno del usuario en el juego, 2026-12-01). Si llevan luz, se decide en F2.
 - [x] Paso T — un tema distinto por mapa (visto bueno del usuario, 2026-12-01): 18 hoyos y 17 temas. Única excepción, acordada: Doble Looping y Tubos Neón comparten `neonPink`.
+- [x] Segundo bloque del decorado: volcán de fondo, nieve y halo del hoyo. Visto bueno del usuario e integrados en el juego (2026-12-01). Estaban en la lista de la revisión en el juego; el usuario dio por bueno el conjunto, sin nombrarlos.
+- [x] Tercer bloque del decorado: obstáculos y borde del hoyo por tema. Visto bueno del usuario e integrados en `course.js`; revisados en el juego, también los rebotes (2026-12-01).
+- [ ] Siguientes rediseños, en este orden: montañas; molinos y loopings; detalles de pista; elementos propios de cada tema. Sin empezar.
 - [ ] Luces (F2), shaders y optimización: aplazado por decisión del usuario (2026-11-24).
 - [ ] Paso F — cierre: pendiente. Ya retirados `makeRock` y `makeFlower` de `environment.js` (2026-11-24). Falta retirar `makeTree`, `makeTuft`, `makeGrassClump` y `waterShader` cuando lava y caldera ya no los usen. La familia `makeLush*`, `makeReeds` y `makeLilyPad` sale con el hub 3D y el «Antes» del agua (decidido 2026-11-24).
 
@@ -650,23 +653,226 @@ descarte por cámara y sin la pasada de sombras; medias, del decorado de antes a
 - Coste en cada hoyo: 2 llamadas y 2 programas más, y 561 / 682 / 792 triángulos. Una tirada más del rng, al final.
 - Comprobación (126 escenas cuyo tema no cambia, con `neonGreen` aún puesto): sin contar las antorchas, son idénticas.
 
-### Decorado que se puede mejorar (propuesta, 2026-12-01; sin empezar)
-Por orden recomendado. Los recuentos salen de `courses.js`. No se ha medido el coste de cada pieza por separado.
-1. **Volcán de fondo** (`volcanoBackdrop`, El Abismo): ahora se ve en un hoyo, y sigue siendo el cono antiguo. No tiene visto bueno.
-2. **Montañas lejanas** (`distantMountains`, Templo y Glaciar): conos de 6 lados y un solo color. Falta un fondo en los demás temas que no son de neón ni lush.
-3. **Obstáculos de pista:** setas (43, en los 18 hoyos), aspas (10 en 8) y bloques móviles (11 en 6). Son lo que más se ve. Solo el aspecto:
-   el tamaño y los choques no se tocan.
-4. **Molinos y loopings** (`attractions.js`): 4 molinos en 3 hoyos y 5 loopings en 4; un estilo por tema.
-5. **Cielo, luna y sol:** la luna es una esfera lisa (3 temas) y el sol, un brillo del cielo. Cráteres, halo y aurora en nieve.
-6. **Nieve que cae** (Turbo y El Glaciar): 600 puntos iguales que mueve la CPU en cada fotograma, también en Bajo. Copos y ráfagas en el
-   sombreador: es la mejora de rendimiento más clara.
-7. **Rampas, aceleradores, huecos, búnkeres y tubos:** bordes, flechas y arena a juego con cada tema.
-8. **Lava de los canales y portales:** aspecto y coste. Conviene hacerlo con F2, porque son sombreadores con luces.
-9. **Elementos propios de cada tema** (nuevos): ruinas y lianas en la selva, barcas y boyas en la playa, carámbanos en el hielo, calaveras y
-   carretas en el cañón, calabazas en otoño.
+### Orden de los siguientes rediseños (aprobado por el usuario, 2026-12-01)
+Uno a uno, con el método de siempre: módulo, tests, laboratorio y medidas; al juego, solo con el visto bueno. Los recuentos salen de `courses.js`.
+1. **Volcán de fondo** (El Abismo): aprobado y en el juego.
+2. **Nieve que cae** (Turbo y El Glaciar): aprobada y en el juego.
+3. **Obstáculos de pista** (aprobados y en el juego): setas (43, en los 18 hoyos), aspas (10 en 8) y bloques móviles (11 en 6). Solo el aspecto: el tamaño y los
+   choques no se tocan.
+4. **Montañas lejanas: visto bueno e integradas en el juego** (El Templo, El Glaciar y los fondos de canyon, sunset, autumn y beachNight; `makeMountains` sustituye a `distantMountains`).
+5. **Molinos y loopings** (`attractions.js`): 4 molinos en 3 hoyos y 5 loopings en 4.
+6. **Detalles de pista:** rampas, aceleradores, huecos, búnkeres y tubos.
+7. **Elementos propios de cada tema** (nuevos): ruinas, barcas, carámbanos, carretas, calabazas...
+
+- **Añadido por el usuario: el halo de luz que sale del hoyo** en los temas con lava (El Abismo y Dentro del Volcán). Aprobado y en el juego.
+- **Añadido por el usuario: lo que rodea al hoyo, según el tema.** Aprobado y en el juego.
+- **Luna y cielo: NO de momento.** No empezarlo sin que lo pida.
+- **Lava de los canales y portales: con F2,** no antes.
+
+### Segundo bloque: volcán de fondo, nieve y halo del hoyo (2026-12-01; visto bueno e integrados)
+La integración está al final de esta sección. El estilo está en la ficha de cada tema (`backVolcano`, `snow` y
+`cupHalo`). El «antes» está en `decorPatch.js`. Las luces del laboratorio son las de hoy e iguales en los dos lados.
+
+| Elemento | Módulo | Antes (las tres) | Nuevo: Bajo / Medio / Alto | Llamadas | Tiradas rng |
+|---|---|---|---|---|---|
+| Volcán de fondo | `volcanFondo.js` | 472 tri + 1 sprite | 240 / 340 / 456 tri + 1 punto | 3 → 2 | 0 → 1 |
+| Nieve | `motas.js` (tipo `snow`) | 600 puntos | 510 / 558 / 600 puntos | 1 → 1 | 1.800 → 1 |
+| Halo del hoyo | `haloHoyo.js` | 48 tri en 2 pasadas | 24 / 32 / 40 tri en 1 pasada | 2 → 1 | 0 |
+
+- Presupuestos fijados en `tests/volcan-nieve-halo.test.js`: 30 semillas (`1 + i * 7919`) para el volcán y las 10 primeras para la nieve. Las pasadas del halo de
+  antes se deducen del código de three (material transparente a doble cara). El coste en GPU no se ha medido.
+- **Volcán:** laderas cóncavas con crestas, borde roto con una brecha hacia la pista, lago en el cráter y tres coladas que bajan. Mismo alto,
+  base y boca de referencia que el de antes. La lava se dibuja en el sombreador, así que no depende de las caras. `mouth` da la altura de la
+  boca y la de la luz, para colocar ahí la erupción y la `PointLight` al integrarlo.
+- **Nieve:** copos redondos y, de cerca, algunos cristales de seis puntas; ráfagas que empujan a todos. La CPU deja de mover 600 copos en
+  cada fotograma, que es la mejora principal. En Bajo se dibuja el 85 %: con menos se notaba en las motas.
+- **Halo:** haz que se apaga hacia arriba y en los bordes, con ondas de calor y tres chispas. La opacidad está limitada a 0,6 para ver la bola
+  (en el laboratorio hay una detrás). El cráter, el anillo, las grietas y la luz no cambian.
+- **Integración:** la nieve usa una de sus 1.800 tiradas antiguas (`replaceDraws`). El volcán suma una, al final, después de la erupción y del
+  lago. La boca es fija (`BACK_VOLCANO_MOUTH`) y no depende del rng: la erupción la usa antes de que se cree la montaña. Las `PointLight` (F2)
+  siguen en su sitio y con su parpadeo. El halo va en `lavaCrater` (`course.js`). Se retiran `volcanoBackdrop`, los copos que movía la CPU y el
+  cilindro del halo.
+- **Comparación (162 escenas):** 135 idénticas. En las demás solo cambian la nieve (`snow` y `glacier`) y, en `volcano`, la montaña y la
+  erupción, que ahora nace dentro del cráter. Las luces no cambian. La comparación es del entorno: el halo, que va con la pista, se mide aparte.
+- **Coste real** (desde el tee, Bajo / Medio / Alto). El Abismo: llamadas 89 → 87 en las tres; triángulos 21.194 → 20.888 / 34.744 → 34.546 /
+  61.630 → 61.556. Dentro del Volcán: 1 llamada menos y 72 / 64 / 56 triángulos menos. Los dos suman 1 programa de sombreador. En Turbo y El Glaciar
+  no cambian ni llamadas ni triángulos: lo que ahorran es el trabajo de la CPU. Los otros 14 hoyos no cambian.
+
+### Tercer bloque: obstáculos y borde del hoyo (2026-12-01; visto bueno e integrados)
+La integración está al final de esta sección. Los estilos están en la ficha de cada tema (`obstacles` y `cupRim`; `meadowDay` estrena ficha).
+El «antes» está en `decorPatch.js`. Sin rng ni luces, y sin cambios en la física.
+
+**Obstáculos** (`obstaculos.js`): siete familias, con los colores de cada tema. Segunda versión, tras la revisión del usuario
+(la primera tenía huecos y la selva era de piedra).
+
+| Familia | Temas | Seta | Aspa | Bloque |
+|---|---|---|---|---|
+| `mushroom` | `meadow`, `meadowDay`, `sunset`, `autumn`, `night`, `gardenNight` | láminas que brillan, volante, diez lunares y gema | refuerzos dorados y eje con sombrero de seta | cofre del tesoro |
+| `totem` (pedido) | `jungle` | troncos atados con cuerda y un orbe encendido bajo una red | tronco con cuerdas; tótem con ojos y plumas | carga de madera con red de cuerdas y nudos |
+| `buoy` (pedido) | `beach`, `beachNight` | dos flotadores y una pelota de playa | la que gustó, sin huecos | barca con bancos, remos y farol |
+| `ice` (pedido) | `snow`, `glacier` | iglú con la puerta iluminada | estalagmitas sobre un banco de hielo | bloque de hielo tallado, con grietas y nieve |
+| `cactus` | `canyon` | cactus con dos brazos y corona de flores | refuerzos de hierro y estrella dorada | vagoneta llena de oro |
+| `basalt` | `volcano`, `caldera` | corona de obsidiana con núcleo encendido | veta de lava, cuchillas y garras | gólem de magma con ojos y cuernos |
+| `neon` | `neon`, `neonPink`, `cyber2078` | reactor con cristal y anillo | flechas de energía, cristal y anillo | cubo con circuitos y núcleo |
+
+- **Huecos (aviso del usuario, con captura):** en el eje, los tramos de distinto radio no se unían; como las caras solo se ven por fuera,
+  por la rendija se veía el césped. Afectaba a 5 de las 7 familias de aspas (entre 102 y 158 rayos) y a las setas de playa y neón.
+  Ahora `lathe` cierra sola cada escalón, y las cuerdas (`cord`) son continuas y tienen las puntas cerradas.
+- **Test de huecos:** lanza rayos a cada pieza desde 32 direcciones y falla si lo primero que se ve es una cara por dentro. No cuenta
+  el reverso de un adorno pegado (a menos de 3 cm detrás está la superficie de la pieza); un adorno con las caras al revés sí falla. Tiene tres casos de
+  control, dos abiertos y uno cerrado. Contra el diseño de la captura falla, con 88 rayos en el aspa de madera. Es un muestreo:
+  no demuestra que no exista una rendija más fina que la separación entre rayos.
+- **Choques:** con todas las medidas del juego. Seta: como mucho, 4 cm de hueco a la altura de la bola, también en el centro de las caras; nunca
+  sobresale más del 6 % (por encima de 0,3 m, el 26 %). Aspa: largo exacto y, como mucho, 1,2 cm de hueco por lado en toda la barra; los adornos
+  suben por encima. Bloque: como mucho, 4 cm de hueco en todo el contorno y 1,2 cm de adorno. La barca lleva las esquinas
+  achaflanadas 4,5 cm y la proa solo se levanta por encima de la bola, para no dejar huecos en las puntas.
+- **Aspas:** dos colores de aviso por tema, en tramos simétricos, con un contraste mínimo de 1,9 entre ellos (test). En `meadow` se parecían y se cambió el
+  naranja. En nieve y glaciar pasan de rojo y blanco a azul y blanco, para que el aspa sea de hielo.
+- **Sin contorno negro:** duplicaba los triángulos de las piezas que lo llevaban. El usuario ha visto esta versión y no ha pedido recuperarlo.
+- Una malla y un material por pieza, para que cada una se transparente por separado cuando tapa la bola.
+
+**Borde del hoyo** (`bordeHoyo.js`): un dibujo plano, pegado al green, que no entra en el hoyo y llega como mucho a 0,62 m de su borde. Siempre con un
+aro del ancho de siempre encima. El test comprueba su contraste con el césped (en neón, el aro sigue siendo el de hoy). En `glacier` el aro es azul oscuro porque el césped es blanco.
+
+| Dibujo | Temas |
+|---|---|
+| pétalos | `meadow`, `meadowDay`, `gardenNight` |
+| arena, estrellas de mar y guijarros | `beach`, `beachNight` |
+| losas y marcas de oro | `jungle` |
+| escarcha | `snow`, `glacier` |
+| sol con rayos | `sunset`, `canyon` |
+| hojas caídas | `autumn` |
+| estrellas | `night` |
+| magma y basalto (sustituye a la roca, el anillo y las grietas) | `volcano`, `caldera` |
+| trazos de luz | `neon`, `neonPink`, `cyber2078` |
+
+**Coste por pieza** (triángulos Bajo / Medio / Alto; seta de 0,35 m y aspa de 2,4 m; una malla cada una):
+
+| Pieza | Antes (las tres) | Nuevo |
+|---|---|---|
+| Seta | 2.740 en 5 mallas (con lava, 2.540) | según la familia: 321–852 / 384–890 / 468–1.256 |
+| Aspa | 364 en 4 mallas | 228–484 / 258–541 / 318–660: **en algunas familias sube**, con la cuarta parte de mallas |
+| Bloque | 24 en 2 mallas | 124–234 en las tres: **más triángulos**, la mitad de mallas |
+| Borde | 80 en 1 malla (con lava, 274 en 12) | según el dibujo: 118–192 / 144–224 / 180–270. **Sin lava sube** |
+
+- **Media por hoyo, todo junto** (sin la sombra de contacto): de 6.804 triángulos y 17,6 mallas a 1.831 / 2.082 / 2.871 triángulos y 4,5 mallas (la primera versión, más sencilla: 719 / 892 / 1.210). El
+  test exige que **cada hoyo** baje en triángulos y en mallas en las tres calidades. No cuenta la pasada de sombras ni el coste en GPU.
+- **Integración (`course.js`):**
+  - Las tres piezas conservan el `userData` que se lee: `mats`, `opacity`, `h`, más `x`, `z` y `r` (setas y aspas), `w` y `d` (bloques) y `squash`
+    (rebote). `baseEmissive` se quita solo de setas y aspas: ahí nada lo leía. Los muros sí lo usan y no cambian.
+  - `GolfGame.js` no cambia: gira el grupo del aspa y marca el rebote igual que antes. La sombra de contacto de la seta tampoco cambia.
+  - Altura para la transparencia: la seta usa su altura real (`bumperHeight(r)`: entre 0,525 y 0,60 m; antes, 0,45 fijos), así que puede
+    transparentarse en más casos. En el aspa (0,84 m) y el bloque (0,52 m) es la de siempre. Los radios no cambian.
+  - Borde: a 3 mm del green (6 mm en `cyberCity`) y por encima de `cupCollar`. El suelo es llano alrededor de los 17 hoyos con copa
+    (desnivel 0 hasta 0,86 m), también en los dos con relieve: no hace falta adaptarlo. Lleva `renderOrder = -1`, para pintarse antes que
+    la sombra y el brillo de la bola. En los 17 hoyos se han buscado con rayos las capas cercanas: ninguna que escriba profundidad queda
+    encima. La arena y otras láminas transparentes se pintan después y pueden cubrir los extremos del dibujo.
+  - Hoyos con lava: el interior, la luz y el halo son los de antes; el borde sustituye a la roca, el anillo y las grietas. «Desempate»
+    conserva su diana. Un tema suelto sin ficha usa la de `meadow`.
+  - Retirado de `course.js`: `outline`, `outlineMat`, `glowMat`, `BUMPER_COLORS`, `emberMat`, `dotMat` y la importación de `crateTexture`. La función
+    sigue en `textures.js` porque la usa el «antes» del laboratorio.
+- **Coste real** (`node scripts/measure-render.mjs`: 18 hoyos desde el tee, Bajo / Medio / Alto). Medias: llamadas 99,9 → 87,9 / 100,7 → 88,6 /
+  103,8 → 91,7; triángulos 48.803 → 44.204 / 71.074 → 66.707 / 126.187 → 122.555; programas de sombreador, igual en las tres.
+  - Las llamadas bajan en 17 hoyos (hasta 24 en Dentro del Volcán) y no cambian en La Herradura. Ningún hoyo cambia sus luces puntuales.
+  - **Única subida de triángulos: La Herradura, +86 / +114 / +154 (como mucho, un 0,11 %).** Su borde cuesta más que el aro de
+    antes y, desde el tee, el ahorro de sus obstáculos no aparece en la medida. Sumando todas sus piezas, también baja.
+  - Los programas cambian según el hoyo: Cyberpunk2078 suma 2, varios suman 1 y otros bajan hasta 3. No es una medida de GPU.
+- **Tests:** `tests/obstaculos-juego.test.js` (9) construye los hoyos reales y comprueba la posición, la altura, el rebote, los bloques con la física, la
+  transparencia de cada pieza (y que vuelva a ser opaca), y la posición, las capas y el latido del borde. No comprueba el aspecto ni ejecuta los sombreadores. El giro
+  del aspa lo aplica `GolfGame.js`, que no ha cambiado; ningún test lo ejecuta.
+- Al construir los hoyos en node, `Object3D.add` avisa 61 veces (`undefined`). No viene de este cambio: con el `course.js` anterior salen los mismos
+  61 avisos. No se ha investigado.
+
+### Montañas lejanas (2026-12-01; visto bueno e integradas en el juego)
+Módulo `src/game/render/assets/montanas.js`. Una malla, una llamada, un material sin luces y sin niebla. Perfiles fijos por tipo
+(`terraces`, `peaks`, `mesas`, `hills`). Una tirada de rng (`ownRng`) en vez de 96; en el juego va con `replaceDraws(96, ...)`.
+El estilo está en la ficha de cada tema, apartado `mountains`.
+
+**Fichas** (los dos temas con montañas hoy):
+- `jungle`: `kind` `terraces`, 10 montañas, ancho 20-30 m. Torres de selva escalonadas, con piedra en los cantiles.
+- `glacier`: `kind` `peaks`, 11 agujas, ancho 14-22 m. Nieve a la sombra azul (`0x8fa9d2`) y roca pizarra.
+
+**Cambio común:** la bruma que sube hacia la cima se revisó, porque las cimas se perdían contra el cielo. Ahora:
+- bruma por montaña (`hazeAmt`) y más en las lejanas (`hazeFar`);
+- neblina al pie (`mist`, `mistTop`);
+- ruido de radio por columna (`jagCol`);
+- alturas sesgadas.
+El ruido de cada cara sale de su posición, no del rng.
+
+**Propuestas** (ya en la ficha de cada tema, `themeDecor.js`; `montanasPropuestas.js` se retiró):
+
+| Tema | Perfil | Estilo |
+|---|---|---|
+| `canyon` | mesas | granate y ciruela, tapa de cobre apagado |
+| `sunset` | agujas | añil con la punta rosa |
+| `autumn` | lomas | ciruela y óxido, cresta de cobre |
+| `beachNight` | islotes bajos | azul noche con labio cian |
+
+Neón, `meadow` y el resto siguen sin fondo.
+
+**Medidas** (30 semillas, `node scripts/measure-decor.mjs`, fila «montañas»; triángulos Bajo / Medio / Alto):
+
+| Tema | Antes (las tres) | Nuevo | Llamadas | Tiradas rng | Hoyos |
+|---|---|---|---|---|---|
+| `jungle` | 192 | 900 / 1.050 / 1.200 | 1 → 1 | 96 → 1 | 1 (El Templo) |
+| `glacier` | 192 | 594 / 693 / 792 | 1 → 1 | 96 → 1 | 1 (El Glaciar) |
+| `canyon` (propuesta) | | 594 / 693 / 792 | 1 | 1 | 1 |
+| `sunset` (propuesta) | | 648 / 756 / 864 | 1 | 1 | 1 |
+| `autumn` (propuesta) | | 648 / 756 / 864 | 1 | 1 | 1 |
+| `beachNight` (propuesta) | | 528 / 616 / 704 | 1 | 1 | 1 |
+
+- Triángulos frente a antes: `jungle` de 192 a 900-1.200 (de 4,7 a 6,3 veces); `glacier` de 192 a 594-792 (de 3 a 4,1 veces). Una malla, una llamada, la misma tirada.
+- El «antes» de la fila del medidor dice «antes (las tres)» porque es la misma geometría en las tres calidades.
+- El coste real por hoyo (18 hoyos) está en «Integración en el juego».
+
+**Integración en el juego (2026-12-01):**
+- `environment.js`: `jungle` y `glacier` usan `makeMountains` con `replaceDraws(96, ...)` en el mismo punto donde estaba `distantMountains`. Las 96 tiradas se gastan igual; el módulo gasta 1. `distantMountains` se ha retirado. Los temas `lush` (`meadowDay`) siguen con `lushMountains`.
+- Los cuatro temas de propuesta (`canyon`, `sunset`, `autumn`, `beachNight`) pasan a su ficha en `themeDecor.js`. No tenían montañas de antes: su tirada va al final del decorado, justo antes de la erupción (una tirada).
+- `montanasPropuestas.js` se ha retirado: sus valores están en las fichas.
+- Retirado en el laboratorio: nada. `decorPatch.js` conserva `oldDistantMountains` como «antes» del laboratorio.
+- `wallCorners.js:327`: `if (meshes.length) group.add(...meshes);`. Quita el aviso `Object3D.add` (65 en 18 hoyos). No cambia la escena.
+- La malla se llama `decor-mountains` (grupo) y `decor-mountain` (malla). Los tests de `decor-env` la excluyen igual que las nubes.
+
+**Medida por hoyo** (`scripts/measure-render.mjs`, antes → después, 18 hoyos, media):
+
+| Calidad | Llamadas | Triángulos |
+|---|---|---|
+| Bajo | 87,9 → 88,1 | 44.204 → 44.400 |
+| Medio | 88,6 → 88,8 | 66.707 → 66.939 |
+| Alto | 91,7 → 91,9 | 122.555 → 122.824 |
+
+- Solo cambian 18 filas (los hoyos con montaña).
+- `jungle` (El Templo): +708 triángulos en Bajo, sin llamadas nuevas.
+- `glacier` (El Glaciar): +402, sin llamadas nuevas.
+- Propuestas: +1 llamada y +528 a +864 triángulos según tema y calidad (`sunset` Zigzag +648 en Bajo; `canyon` Bloques +594; `beachNight` La Herradura +528; `autumn` Desempate +648).
+
+**Lista de revisión en el laboratorio** (entrada «Montañas lejanas», página `/assets-lab.html`):
+1. `jungle`: ¿torres de selva o tarta? Piedra justa. Pie de neblina.
+2. `glacier`: cima nevada contra horizonte claro; nieve azul a la sombra; franja de roca irregular.
+3. `sunset` y `beachNight`: punta rosa sin competir con la pista; islotes visibles.
+4. Calidades Baja, Media y Alta: con 6 lados las torres siguen siendo torres.
+5. `canyon` y `autumn`: ¿apagados? Si hay que avivar, subir `top`/`light` o bajar `ambient` en `montanasPropuestas.js`.
+
+**Verificación (2026-12-01):** `pnpm exec node --test tests/montanas.test.js`, 8 de 8. `pnpm test` completo (antes del rediseño final): 2057 de 2058; el único fallo es el aceptado de la copia del servidor. `vite build` a carpeta temporal: correcto (solo avisos de tamaño de chunk, ya existentes). `deno check`: HERRAMIENTA-AUSENTE (Deno no está instalado).
+Sin probar: GPU real, aspecto real, cámara real de panorámico, Nothing Phone 2a.
+
+- **Avisos `Object3D.add`:** origen en `wallCorners.js:327` (`add(...[])` en familias sin esquina). En la medida de 18 hoyos: `jungle` 45, `beachNight` 8, `beach` 8, `autumn` 4; 65 en total. Inocuo. Arreglo aplicado: `if (meshes.length) group.add(...meshes);` (ver «Integración en el juego»).
+
+
 El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterShader`) se revisa en el Paso F: antes hay que comprobar qué sigue en uso.
 
 ### Decisiones del usuario (2026-12-01)
+- **Revisión en el juego, tras integrar el tercer bloque:** «Me gustan los cambios, se ha integrado bien y las fisicas de los rebotes y tal son
+  buenas». Sin correcciones. No dice en qué equipo ni con qué calidad lo ha probado: sigue pendiente en los dispositivos de referencia.
+- **Final del día:** «Acepto todos los cambios, integra en el juego»: visto bueno a los obstáculos (segunda versión) y a los bordes del hoyo. Pide
+  además el prompt para seguir en otra sesión (`prompt-continuar-decorado.md`).
+- **Revisión de los obstáculos:** el aspa tenía huecos. Selva: de madera o con mallas de cuerda. Playa: setas como flotadores y una barca como
+  bloque; su aspa le gusta. Nieve y glaciar: iglús, bloque de hielo y aspas como estalagmitas o estalactitas. El resto le gusta, con libertad para
+  hacerlo más original, épico y llamativo. Los bordes del hoyo no cambiaron en esa revisión.
+- **Noche, después:** visto bueno al volcán de fondo, la nieve y el halo («dalo por bueno y aceptado»). Seguir con el rediseño y añadir lo que rodea
+  al hoyo, según el tema.
+- **Noche:** fuera `neonGreen` (demasiado agresivo para la vista); Tubos Neón vuelve a `neonPink`. El resto del Paso T y las antorchas, bien: commit
+  `6cf76b9`. Aprueba el orden de los siguientes rediseños y añade el halo del hoyo; luna y cielo, no; lava y portales, con F2.
 - **Tarde:** traer `origin/main`; antorchas en La Herradura y El Templo de la Selva; hacer ya el Paso T (adelanta la decisión de dejarlo para el
   final). **F2, el Paso F y publicar, más adelante.**
 - **Antorchas:** quitar las que salen del agua (son todas las que había) y rediseñarlas en el laboratorio. Después dio el visto bueno al
@@ -700,7 +906,18 @@ El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterS
 - Sin comprobar: los sombreadores en una GPU real, el aspecto, el rendimiento en el Nothing Phone 2a y en gráficos integrados.
 - **Antorchas y Paso T, verificación antes del commit (2026-12-01, sobre `70eb093` con cambios, la fusión con `origin/main` `54ce9c4`):** `pnpm test` 2018 de 2019 (solo falla la sincronía con el servidor) y `vite build` correcto. Antes de cerrar la fusión: 2.015 de 2.016 (el mismo fallo), `vite build` correcto y
   `pnpm audit --prod` sin vulnerabilidades conocidas. `deno check`: no ejecutado (HERRAMIENTA-AUSENTE).
+- **Integración del tercer bloque (2026-12-01, sin commit, sobre `6cf76b9`):** `pnpm test` 2049 de 2050 (solo falla la sincronía con el
+  servidor) y `vite build` correcto. Sin cambios en `physics.js`, `courses.js`, `GolfGame.js`, `supabase/` ni en las luces. El usuario lo ha
+  revisado después en el juego y le parece bien. Sin probar en el Nothing Phone 2a ni en gráficos integrados.
+- **Segunda versión de los obstáculos (2026-12-01, sin commit, sobre `6cf76b9`):** `pnpm test` 2040 de 2041 (solo falla la sincronía con el
+  servidor) y `vite build` correcto. Sin probar en una GPU real.
+- **Integración del segundo bloque y primera versión del tercero (2026-12-01, sin commit, sobre `6cf76b9`):** `pnpm test` 2038 de 2039 (solo falla la sincronía con el servidor) y
+  `vite build` correcto. Sin probar en una GPU real.
+- **Segundo bloque, antes de integrarlo (2026-12-01, sobre `6cf76b9`):** `pnpm test` 2027 de 2028 (solo falla la sincronía con el servidor) y `vite build` correcto. El aspecto y los
+  sombreadores no se han probado en una GPU real.
 - El usuario ha revisado en el juego las antorchas y los hoyos del Paso T: todo bien salvo el verde de Tubos Neón, que se quitó. Falta medir El Abismo en los dispositivos de referencia.
+- **Montañas lejanas, en laboratorio (2026-12-01, sin commit, sobre `6cf76b9`):** `pnpm exec node --test tests/montanas.test.js` 8 de 8. `pnpm test` completo (antes del rediseño final) 2057 de 2058; solo falla la copia del servidor, ya aceptada. `vite build` a carpeta temporal: correcto. `deno check`: HERRAMIENTA-AUSENTE. Sin probar en GPU real, aspecto real, cámara real de panorámico ni Nothing Phone 2a. Avisos `Object3D.add` (`wallCorners.js:327`, 65 en 18 hoyos): inocuos, arreglo aplicado en la integración.
+- **Montañas lejanas, integradas en el juego (2026-12-01, sin commit, sobre `6cf76b9`):** `pnpm test` 2057 de 2058 (solo falla la copia del servidor, aceptada). `vite build` a carpeta temporal: correcto (solo avisos de chunk ya existentes). Tests de decorado (`montanas`, `theme-decor`, `decor-env`): 27 de 27. Sin probar en GPU real, cámara real ni Nothing Phone 2a.
 
 ## Reglas que se respetan
 - Solo la física decide el juego: el decorado nunca cambia colisiones ni la simulación.
@@ -709,7 +926,9 @@ El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterS
 - Trabajo en la rama `la-chaqueta-bionica`; no se hace push a `main` ni a la rama del otro.
 
 ## Evidence
-Evidencias de los pasos aprobados (2026-11-30) borradas: el estado vive en la checklist y en «ESTADO ACTUAL». Pendiente de evidencia: ceniza y erupción (V1).
+Evidencias de los pasos aprobados (2026-11-30) borradas: el estado vive en la checklist y en «ESTADO ACTUAL». Lo más reciente está en «Evidencia y pendientes», dentro de «Decorado nocturno».
 
 ## Next step
-Ver «ESTADO ACTUAL (2026-11-30)»: visto bueno de ceniza y erupción (V1).
+Siguiente rediseño: molinos y loopings (en curso, subagente). Prompt:
+`prompt-continuar-decorado.md`. Los obstáculos, los bordes y las montañas lejanas ya están en el juego con visto bueno.
+- Sin comprobar en GPU real: sombreadores, aspecto, cámara real y Nothing Phone 2a (también gráficos integrados).

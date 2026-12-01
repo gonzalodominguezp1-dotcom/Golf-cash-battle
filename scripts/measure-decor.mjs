@@ -1,4 +1,4 @@
-// Mide el decorado (farolillos, guirnalda, antorchas, estrellas, motas y nubes) por tema y calidad: antes (hasta el
+// Mide el decorado (farolillos, guirnalda, antorchas, estrellas, motas, nubes y montañas) por tema y calidad: antes (hasta el
 // 2026-12-01) frente al diseño nuevo.
 // Uso: node scripts/measure-decor.mjs [semillas=30]. Semillas: 1 + i * 7919. No necesita navegador.
 //
@@ -24,6 +24,7 @@ const { makeTorches, TORCH_STYLES } = await import('../src/game/render/assets/an
 const { makeStars } = await import('../src/game/render/assets/estrellas.js');
 const { makeMotes } = await import('../src/game/render/assets/motas.js');
 const { makeDecorClouds } = await import('../src/game/render/assets/nubesDecor.js');
+const { makeMountains } = await import('../src/game/render/assets/montanas.js');
 
 const SEEDS = Array.from({ length: Number(process.argv[2]) || 30 }, (_, i) => 1 + i * 7919);
 const KEYS = ['tris', 'points', 'sprites', 'calls', 'draws'];
@@ -66,6 +67,7 @@ const ELEMENTS = {
   estrellas: ['stars', (t, rng) => old.oldStars(rng).points, (rng, level, t, style) => makeStars({ rng, level, style }).group],
   motas: ['motes', (t, rng) => old.oldMotes(rng, t.floaters).points, (rng, level, t, style) => makeMotes({ rng, level, style }).group],
   nubes: ['clouds', (t, rng) => old.oldClouds(rng, t).group, (rng, level, t, style) => makeDecorClouds({ rng, level, style, sunDir: t.sunDir }).group],
+  montañas: ['mountains', (t, rng) => (t.mountains == null ? null : old.oldDistantMountains(t.mountains, rng)), (rng, level, t, style) => makeMountains({ rng, level, style }).group],
 };
 
 /** Mínimo–máximo de cada cuenta en todas las semillas. */
@@ -89,7 +91,7 @@ for (const [name, [part, before, after]] of Object.entries(ELEMENTS)) {
   for (const [id, theme] of Object.entries(THEMES)) {
     const style = theme.decor?.[part];
     if (!style) continue;
-    console.log(`| ${name} | ${id} | antes (las tres) | ${range((rng) => before(theme, rng)).join(' | ')} |`);
+    if (before(theme, () => 0)) console.log(`| ${name} | ${id} | antes (las tres) | ${range((rng) => before(theme, rng)).join(' | ')} |`);
     for (const [level, label] of LEVELS) {
       console.log(`| ${name} | ${id} | nuevo ${label} | ${range((rng) => after(rng, level, theme, style)).join(' | ')} |`);
     }
@@ -100,5 +102,11 @@ for (const [id, style] of Object.entries(TORCH_STYLES)) {
   console.log(`| antorchas | (${id}) | antes (las tres) | ${range(() => baked(old.oldTorches(torchSpots).group)).join(' | ')} |`);
   for (const [level, label] of LEVELS) {
     console.log(`| antorchas | (${id}) | nuevo ${label} | ${range((rng) => makeTorches({ rng, level, style, spots: torchSpots }).group).join(' | ')} |`);
+  }
+}
+for (const id of ['canyon', 'sunset', 'autumn', 'beachNight']) {
+  const style = THEMES[id].decor.mountains;
+  for (const [level, label] of LEVELS) {
+    console.log(`| montañas | ${id} (propuesta, no en el juego) | nuevo ${label} | ${range((rng) => makeMountains({ rng, level, style }).group).join(' | ')} |`);
   }
 }

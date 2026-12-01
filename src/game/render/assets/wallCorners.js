@@ -324,7 +324,7 @@ export function makeWallCorner(theme, { level = 'medium', family, colorIndex = 0
   const meshes = none ? [] : fam === 'generic' ? genericCorner() : MAKERS[fam](theme, level, o);
   const group = new THREE.Group();
   group.name = 'wall-corner';
-  group.add(...meshes);
+  if (meshes.length) group.add(...meshes); // sin esquina (valla de playa u otoño) no hay nada que añadir
   group.userData.corner = {
     family: fam,
     none,

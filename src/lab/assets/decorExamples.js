@@ -9,8 +9,15 @@ import { LANTERN_AT, makeFestoon, makeLanterns } from '../../game/render/assets/
 import { makeTorches, TORCH_LIGHT_Y, TORCH_STYLES } from '../../game/render/assets/antorchas.js';
 import { makeStars } from '../../game/render/assets/estrellas.js';
 import { makeMotes } from '../../game/render/assets/motas.js';
+import { makeBackVolcano } from '../../game/render/assets/volcanFondo.js';
+import { makeMountains } from '../../game/render/assets/montanas.js';
+import { makeCupHalo } from '../../game/render/assets/haloHoyo.js';
+import { makeBumper, makeMover, makeSpinner } from '../../game/render/assets/obstaculos.js';
+import { makeCupRim } from '../../game/render/assets/bordeHoyo.js';
+import { softDotTexture } from '../../game/render/textures.js';
+import { BALL_R, CUP_R } from '../../game/physics.js';
 import { makeDecorClouds } from '../../game/render/assets/nubesDecor.js';
-import { OLD_LANTERN_COLORS, oldClouds, oldFestoon, oldLanterns, oldMotes, oldStars, oldTorches } from './decorPatch.js';
+import { cupCrater, oldBackVolcano, oldBumper, oldCupHalo, oldCupRim, oldDistantMountains, oldMover, oldSpinner, OLD_LANTERN_COLORS, oldClouds, oldFestoon, oldLanterns, oldMotes, oldStars, oldTorches } from './decorPatch.js';
 
 const decorOf = (preset) => preset.sceneTheme?.decor ?? {};
 
@@ -157,5 +164,186 @@ registerAsset({
     if (!style) return null;
     const c = makeDecorClouds({ rng, level: preset.level, style, sunDir: preset.sceneTheme.sunDir });
     return stage(c.group, { update: c.update, scale: 0.1, ...cloudsView });
+  },
+});
+
+// ===== Segundo bloque (2026-12-01): volcán de fondo, nieve y halo del hoyo. Visto bueno: en el juego. =====
+
+// --- volcán de fondo: a tamaño real, hundido 3 m como en el juego. La luz es la de hoy, igual en los dos lados ---
+const volcanoLight = (preset) => {
+  if (!preset.maxLights) return [];
+  const light = new THREE.PointLight(0xff5a14, 30, 45, 1.4);
+  light.position.y = 14;
+  return [light];
+};
+const volcanoView = (preset) => ({ extra: volcanoLight(preset), dist: 46, target: [0, 5, 0], noPad: true });
+const sunk = (group) => ((group.position.y = -3), group);
+
+registerAsset({
+  id: 'back-volcano',
+  label: 'Volcán de fondo (El Abismo)',
+  makeOld: (rng, preset) => {
+    if (!decorOf(preset).backVolcano) return null;
+    const v = oldBackVolcano();
+    return stage(sunk(v.group), { update: v.update, ...volcanoView(preset) });
+  },
+  makeNew: (rng, preset) => {
+    const style = decorOf(preset).backVolcano;
+    if (!style) return null;
+    const v = makeBackVolcano({ rng, level: preset.level, style });
+    return stage(sunk(v.group), { update: v.update, ...volcanoView(preset) });
+  },
+});
+
+// --- montañas lejanas: lo de hoy (El Templo y El Glaciar) y las propuestas (canyon, sunset, autumn, beachNight).
+// La cámara ve el anillo entero desde lejos. Sin fondo hoy, el «antes» va vacío. ---
+const mountainView = { dist: 150, target: [0, 12, 0], noPad: true };
+const mountainStyle = (preset) => decorOf(preset).mountains ?? null;
+registerAsset({
+  id: 'distant-mountains',
+  label: 'Montañas lejanas (El Templo, El Glaciar, canyon, sunset, autumn, beachNight)',
+  makeOld: (rng, preset) => {
+    if (!preset.sceneTheme?.mountains) return null;
+    return stage(oldDistantMountains(preset.sceneTheme.mountains, rng), mountainView);
+  },
+  makeNew: (rng, preset) => {
+    const style = mountainStyle(preset);
+    if (!style) return null;
+    return stage(makeMountains({ rng, level: preset.level, style }).group, mountainView);
+  },
+});
+
+// --- nieve que cae: la caja entera, a tamaño real (con la rueda se entra dentro y se ven los cristales) ---
+registerAsset({
+  id: 'snowfall',
+  label: 'Nieve que cae (Turbo y El Glaciar)',
+  makeOld: (rng, preset) => {
+    if (!decorOf(preset).snow) return null;
+    const m = oldMotes(rng, { color: 0xffffff, count: 600, size: 0.07, speed: -0.6 });
+    return stage(wrap(m.points), { update: m.update, ...motesView });
+  },
+  makeNew: (rng, preset) => {
+    const style = decorOf(preset).snow;
+    if (!style) return null;
+    const m = makeMotes({ rng, level: preset.level, style });
+    return stage(m.group, { update: m.update, ...motesView });
+  },
+});
+
+// --- halo del hoyo: con el cráter de hoy y una bola al lado, para ver si la tapa. Solo se mide el halo ---
+const haloView = (preset) => {
+  const extra = [cupCrater()];
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 16), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
+  ball.position.set(0.1, BALL_R + 0.012, -0.32); // detrás del haz, vista de frente
+  extra.push(ball);
+  if (preset.maxLights) {
+    const light = new THREE.PointLight(0xff5a14, 4, 4, 1.5);
+    light.position.y = 0.25;
+    extra.push(light);
+  }
+  return { extra, dist: 2.6, target: [0, 0.4, 0] };
+};
+
+registerAsset({
+  id: 'cup-halo',
+  label: 'Halo de luz del hoyo (lava y caldera)',
+  makeOld: (rng, preset) => {
+    if (!decorOf(preset).cupHalo) return null;
+    const h = oldCupHalo();
+    h.group.position.y = 0.01;
+    return stage(h.group, { update: h.update, ...haloView(preset) });
+  },
+  makeNew: (rng, preset) => {
+    const style = decorOf(preset).cupHalo;
+    if (!style) return null;
+    const h = makeCupHalo({ level: preset.level, style });
+    h.group.position.y = 0.01;
+    return stage(h.group, { update: h.update, ...haloView(preset) });
+  },
+});
+
+// ===== Tercer bloque (2026-12-01): obstáculos y borde del hoyo. Con visto bueno y en el juego. =====
+
+// --- obstáculos: tres setas (radios del juego), un aspa que gira, un bloque que se mueve y una bola de referencia ---
+const LAB_BUMPERS = [[-1.5, 0.4], [-0.3, 0.35], [0.75, 0.3]];
+const LAB_SPINNER = 2.2;
+const LAB_MOVER = { w: 1.2, d: 0.6 };
+const labBall = (x, z) => {
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 16), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
+  ball.position.set(x, BALL_R + 0.006, z);
+  return ball;
+};
+/** Sombra de contacto bajo cada seta: no cambia, va igual en los dos lados y no se mide. */
+const contacts = () =>
+  LAB_BUMPERS.map(([x, r]) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 3.6, r * 3.6), new THREE.MeshBasicMaterial({ map: softDotTexture(), color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, 0.012, 1.1);
+    return m;
+  });
+
+function obstacleSet(bumper, spinner, mover) {
+  const content = new THREE.Group();
+  LAB_BUMPERS.forEach(([x, r], i) => {
+    const g = bumper(r, i);
+    g.position.set(x, 0.006, 1.1);
+    content.add(g);
+  });
+  spinner.position.set(-0.9, 0.006, -0.9);
+  mover.position.set(1.7, 0.006, -0.6);
+  content.add(spinner, mover);
+  return stage(content, {
+    update: (t) => {
+      spinner.rotation.y = -t * 1.3;
+      mover.position.x = 1.7 + Math.sin(t * 1.2) * 0.5;
+    },
+    extra: [...contacts(), labBall(1.6, 1.2)],
+    dist: 6,
+    target: [0, 0.2, 0],
+  });
+}
+
+registerAsset({
+  id: 'obstacles',
+  label: 'Obstáculos · setas, aspa y bloque (por tema)',
+  makeOld: (rng, preset) => {
+    const theme = preset.sceneTheme;
+    if (!decorOf(preset).obstacles) return null;
+    return obstacleSet((r, i) => oldBumper(r, theme, i), oldSpinner(LAB_SPINNER, theme), oldMover(LAB_MOVER.w, LAB_MOVER.d));
+  },
+  makeNew: (rng, preset) => {
+    const style = decorOf(preset).obstacles, { level } = preset;
+    if (!style) return null;
+    return obstacleSet(
+      (r, index) => makeBumper({ r, level, style, index }),
+      makeSpinner({ len: LAB_SPINNER, level, style }),
+      makeMover({ ...LAB_MOVER, style }),
+    );
+  },
+});
+
+// --- borde del hoyo: con el fondo del hoyo y una bola al lado, que no se miden ---
+const rimView = () => {
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(CUP_R, 32), new THREE.MeshBasicMaterial({ color: 0x1b1b1b }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.0075;
+  return { extra: [floor, labBall(0.55, 0.45)], dist: 2.4, target: [0, 0, 0] };
+};
+
+registerAsset({
+  id: 'cup-rim',
+  label: 'Borde del hoyo (por tema)',
+  makeOld: (rng, preset) => {
+    if (!decorOf(preset).cupRim) return null;
+    const rim = oldCupRim(preset.sceneTheme);
+    rim.position.y = 0.006;
+    return stage(rim, { update: still, ...rimView() });
+  },
+  makeNew: (rng, preset) => {
+    const style = decorOf(preset).cupRim;
+    if (!style) return null;
+    const rim = makeCupRim({ level: preset.level, style });
+    rim.group.position.y = 0.009;
+    return stage(rim.group, { update: rim.update, ...rimView() });
   },
 });

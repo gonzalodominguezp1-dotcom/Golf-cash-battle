@@ -15,9 +15,10 @@ const { TORCH_FIRE_Y } = await import('../src/game/render/assets/antorchas.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { VOLCANIC_SMOKE_COUNT, VOLCANIC_SMOKE_MARGIN, VOLCANIC_SMOKE_MASKED } = await import('../src/game/render/assets/volcanicLake.js');
 const { motesCount } = await import('../src/game/render/assets/motas.js');
+const { BACK_VOLCANO_MOUTH } = await import('../src/game/render/assets/volcanFondo.js');
 
 const LEVELS = ['low', 'medium', 'high'];
-const NAMES = /^(lanterns|lantern-halos|torches|torch-fire|festoon|stars|decor-clouds|motes-.+)$/;
+const NAMES = /^(back-volcano|back-volcano-glow|lanterns|lantern-halos|torches|torch-fire|festoon|stars|decor-clouds|decor-mountains|motes-.+)$/;
 const courseOf = (id) => COURSES.find((c) => c.theme === id) ?? COURSES.find((c) => c.theme === 'sunset');
 
 function build(id, level, { theme = THEMES[id], seed = 4242, course = courseOf(id) } = {}) {
@@ -33,7 +34,7 @@ function build(id, level, { theme = THEMES[id], seed = 4242, course = courseOf(i
       if (NAMES.test(o.name)) {
         assert.ok(!decor[o.name], `${id}: ${o.name} repetido`);
         decor[o.name] = o;
-      } else if (o.name !== 'decor-cloud' && (o.isPoints || o.isMesh)) rest.push(o);
+      } else if (o.name !== 'decor-cloud' && o.name !== 'decor-mountain' && (o.isPoints || o.isMesh)) rest.push(o);
       if (o.isPointLight) lights.push(o);
     });
     return { scene, env, decor, rest, lights, draws };
@@ -49,10 +50,13 @@ test('juego: cada tema dibuja justo los elementos de su ficha, en las tres calid
       const d = theme.decor ?? {};
       const expected = [];
       if (d.clouds) expected.push('decor-clouds');
+      if (d.mountains) expected.push('decor-mountains');
       if (d.stars) expected.push('stars');
       if (d.motes) expected.push(`motes-${d.motes.kind}`);
       if (d.festoon) expected.push('festoon');
       if (d.torches) expected.push('torches', 'torch-fire');
+      if (d.snow) expected.push('motes-snow');
+      if (d.backVolcano) expected.push('back-volcano', 'back-volcano-glow');
       if (theme.lanterns === 'many') expected.push('lanterns', 'lantern-halos');
       // sunset coloca de 0 a 4 según la semilla: aquí no se exige
       const found = Object.keys(decor).filter((n) => theme.lanterns === 'many' || !n.startsWith('lantern'));
@@ -234,7 +238,7 @@ test('juego: los farolillos no usan sprites', () => {
   assert.equal(sprites('beachNight'), 0);
 });
 
-test('rng: nubes, estrellas y motas no cambian el total de tiradas (la guirnalda y las antorchas suman una); el resto del hoyo es idéntico', () => {
+test('rng: nubes, estrellas y motas no cambian el total de tiradas (guirnalda, antorchas y volcán de fondo suman una); el resto del hoyo es idéntico', () => {
   const sig = (objects) => objects.map((o) => {
     const p = o.geometry.attributes.position;
     return `${o.name}:${p.count}:${p.getX(0)}:${p.getY(p.count - 1)}:${o.matrixWorld.elements.join()}`;
@@ -244,7 +248,9 @@ test('rng: nubes, estrellas y motas no cambian el total de tiradas (la guirnalda
     const decor = theme.decor?.lanterns ? { lanterns: theme.decor.lanterns } : {};
     for (const level of LEVELS) {
       const full = build(id, level), bare = build(id, level, { theme: { ...theme, decor } });
-      assert.equal(full.draws - bare.draws, (theme.decor?.festoon ? 1 : 0) + (theme.decor?.torches ? 1 : 0), `${id} ${level}`);
+      // las montañas de jungle y glacier ocupan las 96 de antes (no cuentan); las de los temas sin fondo gastan una
+      const mountainDraw = theme.decor?.mountains && !theme.mountains ? 1 : 0;
+      assert.equal(full.draws - bare.draws, ['festoon', 'torches', 'backVolcano'].filter((k) => theme.decor?.[k]).length + mountainDraw, `${id} ${level}`);
       assert.deepEqual(sig(full.rest), sig(bare.rest), `${id} ${level}`);
       full.env.dispose();
       bare.env.dispose();
@@ -252,15 +258,40 @@ test('rng: nubes, estrellas y motas no cambian el total de tiradas (la guirnalda
   }
 });
 
-test('la nieve que cae sigue en snow y glacier (600 copos que bajan)', () => {
+test('la nieve que cae sigue en snow y glacier: baja, la mueve el sombreador y no quedan los copos de antes', () => {
   for (const id of ['snow', 'glacier']) {
-    const { rest, env } = build(id, 'medium');
-    const flakes = rest.filter((o) => o.isPoints && o.geometry.attributes.position.count === 600);
-    assert.equal(flakes.length, 1, id);
-    const y = flakes[0].geometry.attributes.position, i = [...Array(600).keys()].find((k) => y.getY(k) > 2);
-    const before = y.getY(i);
-    env.update(0.1, 0.1);
-    assert.ok(y.getY(i) < before);
+    for (const level of LEVELS) {
+      const { decor, rest, env } = build(id, level);
+      const snow = decor['motes-snow'], { position, aMove } = snow.geometry.attributes;
+      assert.equal(position.count, motesCount(THEMES[id].decor.snow, level));
+      assert.ok([...Array(aMove.count).keys()].every((i) => aMove.getY(i) < 0), 'baja');
+      assert.equal(rest.filter((o) => o.isPoints && o.geometry.attributes.position.count === 600 && o !== snow).length, 0);
+      const before = position.array.slice();
+      env.update(3, 0.1);
+      assert.deepEqual(position.array, before);
+      assert.ok(Math.abs(snow.material.uniforms.uTime.value - 3) < 1e-6);
+      env.dispose();
+    }
+  }
+});
+
+test('volcán de fondo en el juego: en su sitio, con su luz sobre la boca y la ceniza naciendo dentro', () => {
+  const course = COURSES.find((c) => c.name === 'El Abismo');
+  for (const level of LEVELS) {
+    const { scene, env, decor, lights } = build('volcano', level, { course });
+    const at = new THREE.Vector3().setFromMatrixPosition(decor['back-volcano'].matrixWorld);
+    assert.ok(Math.abs(at.y - env.heightAt(at.x, at.z) + 3) < 1e-4, 'hundido 3 m');
+    assert.ok(toPoly(course.outline, at.x, at.z).d > 20);
+    const light = lights.find((l) => l.intensity === 30 && l.distance === 45);
+    assert.ok(light && Math.hypot(light.position.x - at.x, light.position.z - at.z) < 1e-4);
+    assert.ok(Math.abs(light.position.y - at.y - BACK_VOLCANO_MOUTH.light) < 1e-4);
+    env.update(6, 0.016);
+    let ash = null;
+    scene.traverse((o) => o.isPoints && o.geometry.attributes.aState && (ash = o.geometry.attributes.position));
+    let low = Infinity, i0 = 0;
+    for (let i = 0; i < ash.count; i++) if (ash.getY(i) < low) (low = ash.getY(i)), (i0 = i);
+    assert.ok(low > at.y + BACK_VOLCANO_MOUTH.y - 0.5 && low < at.y + 17, `nace a ${(low - at.y).toFixed(1)} m de la base`);
+    assert.ok(Math.hypot(ash.getX(i0) - at.x, ash.getZ(i0) - at.z) < 4, 'sobre la boca');
     env.dispose();
   }
 });

@@ -10,12 +10,15 @@ import { decorLevel, disposeDecor, FOG_AMOUNT_GLSL, ownRng, POINT_SIZE_GLSL, tra
 //   estela ni sale del cráter: eso es de la erupción (eruption.js), y así no se confunden.
 // - leaf (hojas de otoño): hoja con nervio que cae dando vueltas. No brilla.
 //
+// - snow (nieve que cae): copos pequeños y redondos y, de cerca, algunos cristales de seis puntas que giran. Las
+//   ráfagas empujan a todos a la vez. No brilla. Sale de theme.decor.snow (temas con snowfall).
+//
 // - El movimiento es función pura del tiempo y va en el sombreador: en JS solo cambia uTime (antes se recalculaban
 //   y subían todas las posiciones en cada fotograma). Todo da vueltas ENTERAS en MOTES_WRAP: no salta al volver a 0.
 // - Siempre se generan las de Alto y cada calidad dibuja las primeras: las que se ven, en el mismo sitio en las tres.
 // - rng: una tirada.
 
-export const MOTE_KINDS = ['firefly', 'neon', 'ember', 'leaf'];
+export const MOTE_KINDS = ['firefly', 'neon', 'ember', 'leaf', 'snow'];
 /** Parte de las motas de Alto (las de hoy) que dibuja cada calidad. */
 export const MOTES_SHARE = { low: 0.85, medium: 0.93, high: 1 };
 export const MOTES_CALLS = 1;
@@ -42,6 +45,7 @@ const VERTEX = [
   'varying float vA;',
   'varying vec2 vRot;',
   'varying float vFlip;',
+  'varying float vCrystal;',
   'const float TAU = 6.28318531;',
   'void main() {',
   `  float u = uTime / ${MOTES_WRAP.toFixed(1)};`,
@@ -51,15 +55,26 @@ const VERTEX = [
   '  float s = TAU * fract(u * aMove.z) + aMove.x;',
   '  p.x += uSway * sin(s);',
   '  p.z += uSway * 0.7 * cos(s + aMove.x);',
+  '  #if KIND == 4',
+  // ráfagas: una ola lenta cruza la caja y empuja más a los copos altos
+  '    float gust = sin(TAU * fract(u * 110.0) + p.x * 0.1 + p.z * 0.07) + 0.5 * sin(TAU * fract(u * 290.0) + p.z * 0.2);',
+  '    p.x += gust * (0.4 + 0.08 * p.y);',
+  '  #endif',
   '  vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);',
   '  gl_Position = projectionMatrix * mvPosition;',
-  '  float px = pointPx(uSize * (0.75 + 0.5 * aMix), mvPosition);',
+  '  #if KIND == 4',
+  // muchos copos pequeños y unos pocos grandes
+  '    float px = pointPx(uSize * (0.55 + 1.0 * aMix * aMix * aMix), mvPosition);',
+  '  #else',
+  '    float px = pointPx(uSize * (0.75 + 0.5 * aMix), mvPosition);',
+  '  #endif',
   '  gl_PointSize = clamp(px, 1.5, uMaxPt);',
   // aparecen y desaparecen poco a poco en los bordes de la caja (antes saltaban)
   '  float edge = smoothstep(0.0, 0.5, p.y) * (1.0 - smoothstep(H - 1.5, H, p.y));',
   '  float beat = fract(u * aMove.w + aMove.x / TAU);',
   '  float turn = TAU * beat;',
   '  vFlip = 1.0;',
+  '  vCrystal = 0.0;',
   '  #if KIND == 0',
   '    float lit = smoothstep(0.0, 0.12, beat) * (1.0 - smoothstep(0.15, 0.8, beat));',
   '    vA = 0.12 + 0.88 * lit;',
@@ -70,10 +85,15 @@ const VERTEX = [
   '  #elif KIND == 2',
   '    vA = (0.65 + 0.35 * sin(turn * 3.0)) * (1.0 - 0.7 * p.y / H);',
   '    vCol = mix(uColor, uAccent, clamp(p.y / H + 0.25 * aMix, 0.0, 1.0));',
-  '  #else',
+  '  #elif KIND == 3',
   '    vA = 0.95;',
   '    vCol = mix(uColor, uAccent, aMix);',
   '    vFlip = 0.35 + 0.65 * abs(cos(turn * 2.0));',
+  '  #else',
+  '    vA = 0.9;',
+  '    vCol = mix(uColor, uAccent, 0.6 * fract(aMix * 7.0));',
+  // cristal solo si es grande y hay píxeles para dibujarlo
+  '    vCrystal = step(0.6, aMix) * smoothstep(8.0, 12.0, px);',
   '  #endif',
   '  vA *= edge * min(1.0, px / 1.5);',
   '  vRot = vec2(cos(turn), sin(turn));',
@@ -89,6 +109,7 @@ const FRAGMENT = [
   'varying float vA;',
   'varying vec2 vRot;',
   'varying float vFlip;',
+  'varying float vCrystal;',
   'void main() {',
   '  vec2 p = gl_PointCoord * 2.0 - 1.0;',
   '  vec2 q = vec2(vRot.x * p.x - vRot.y * p.y, vRot.y * p.x + vRot.x * p.y);',
@@ -112,22 +133,32 @@ const FRAGMENT = [
   '    float d = length(q * vec2(1.0, 1.6)) * (1.0 + 0.18 * sin(ang * 3.0) + 0.1 * sin(ang * 5.0 + 1.0));',
   '    a = 1.0 - smoothstep(0.45, 0.9, d);',
   '    col += vec3(0.25, 0.12, 0.02) * (1.0 - smoothstep(0.0, 0.5, d));',
-  '  #else',
+  '  #elif KIND == 3',
   // hoja: dos arcos que acaban en punta y el nervio; vFlip la estrecha al darse la vuelta
   '    float w = 0.5 * (1.0 - q.x * q.x) * vFlip;',
   '    a = 1.0 - smoothstep(w - 0.1, w, abs(q.y));',
   '    col *= 0.8 + 0.2 * smoothstep(0.0, 0.1, abs(q.y));',
   '    col *= 0.75 + 0.25 * vFlip;',
+  '  #else',
+  '    float r = length(q);',
+  '    float flake = 1.0 - smoothstep(0.35, 0.95, r);',
+  // cristal: se dibuja un sexto (un brazo con dos ramas) y se repite
+  '    float sixth = mod(atan(q.y, q.x) + 0.5235988, 1.0471976) - 0.5235988;',
+  '    vec2 s = r * vec2(cos(sixth), abs(sin(sixth)));',
+  '    float arm = (1.0 - smoothstep(0.05, 0.13, s.y)) * step(s.x, 0.92);',
+  '    float twig = (1.0 - smoothstep(0.04, 0.11, abs(s.y - (s.x - 0.42) * 0.8))) * step(0.42, s.x) * step(s.x, 0.74);',
+  '    float crystal = max(max(arm, twig), 1.0 - smoothstep(0.1, 0.22, r));',
+  '    a = mix(flake, crystal, vCrystal);',
   '  #endif',
   '  a *= vA;',
-  '  #if KIND != 3',
+  '  #if KIND < 3',
   '    a *= 1.0 - fogAmount();',
   '  #endif',
   '  if (a < 0.01) discard;',
   '  gl_FragColor = vec4(col, a);',
   '  #include <tonemapping_fragment>',
   '  #include <colorspace_fragment>',
-  '  #if KIND == 3',
+  '  #if KIND >= 3',
   '    #include <fog_fragment>',
   '  #endif',
   '}',
@@ -139,6 +170,7 @@ const PACE = {
   neon: { sway: [8, 16], beat: [2, 5] },
   ember: { sway: [4, 9], beat: [1.5, 4] },
   leaf: { sway: [5, 10], beat: [4, 9] },
+  snow: { sway: [6, 12], beat: [5, 12] },
 };
 
 /**
@@ -178,7 +210,7 @@ export function makeMotes({ rng, level, style }) {
     fragmentShader: FRAGMENT,
     transparent: true,
     depthWrite: false,
-    blending: kind === 'leaf' ? THREE.NormalBlending : THREE.AdditiveBlending,
+    blending: kind === 'leaf' || kind === 'snow' ? THREE.NormalBlending : THREE.AdditiveBlending,
     fog: true,
   })));
   points.name = `motes-${kind}`;

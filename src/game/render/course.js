@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BALL_R, CUP_R, LOOP_LANE, LOOP_LANE_HALF, WALL_HALF, moverPos, tubeTable, wallSegmentsOf } from '../physics.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { abyssTexture, chevronTexture, crateTexture, dirtMaps, grassMaps, iceTexture, rockFloorMaps, roughTone, sandMaps, slopeShadeTexture, softDotTexture, stripeTexture, woodMaps } from './textures.js';
+import { abyssTexture, chevronTexture, dirtMaps, grassMaps, iceTexture, rockFloorMaps, roughTone, sandMaps, slopeShadeTexture, softDotTexture, stripeTexture, woodMaps } from './textures.js';
 import { buildPortal } from './portal.js';
 import { groundHeight, hasRelief, tierHeight } from './terrain.js';
 import { lavaMaterial, waterMaterial } from './lava.js';
@@ -17,6 +17,9 @@ import { makeVolcanicWall } from './assets/volcanicWall.js';
 import { fixedNeonColor, makeAsciiNeonWall } from './assets/neonWalls.js';
 import { makeIceWall } from './assets/iceWalls.js';
 import { makeWallCorner } from './assets/wallCorners.js';
+import { makeCupHalo } from './assets/haloHoyo.js';
+import { makeCupRim } from './assets/bordeHoyo.js';
+import { bumperHeight, makeBumper, makeMover, makeSpinner, MOVER_TOP, SPINNER_TOP } from './assets/obstaculos.js';
 import { treeLevel } from './assets/treeKit.js';
 import { flagWaveOffset, flagWindSpec } from './hubSceneRules.js';
 import { reducedMotion } from './skins/fxRules.js';
@@ -75,20 +78,6 @@ const PLATFORM_DEPTH = 2.4;
 const GROUND_SINK = 0.05;
 // antegreen: [desplazamiento hacia fuera, altura, opacidad] de cada anillo
 const COLLAR_RINGS = [[0, -0.012, 1], [0.7, -0.016, 1], [1.0, -0.021, 0.6], [1.25, -0.026, 0.2], [1.45, -0.03, 0]];
-const BUMPER_COLORS = [0x4b7bec, 0xff6b6b, 0xffc145, 0x9b59b6];
-const outlineMat = new THREE.MeshBasicMaterial({ color: 0x1a1a1a, side: THREE.BackSide });
-const glowMat = (color) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35 });
-
-/** Contorno de dibujo animado (casco invertido) alrededor de una malla. */
-function outline(mesh, grow = 0.035) {
-  const oMat = new THREE.MeshBasicMaterial({ color: 0x1a1a1a, side: THREE.BackSide, transparent: true });
-  const o = new THREE.Mesh(mesh.geometry, oMat);
-  const s = mesh.geometry.boundingSphere ?? (mesh.geometry.computeBoundingSphere(), mesh.geometry.boundingSphere);
-  o.scale.setScalar(1 + grow / Math.max(0.05, s.radius));
-  mesh.add(o);
-  return oMat;
-}
-
 // Banderín de todos los hoyos: misma tela y logo que el del hub (public/hub), a escala del palo de 1.7 m.
 const FLAG_W = 0.62;
 const FLAG_H = 0.38;
@@ -122,6 +111,8 @@ export function buildCourse(scene, course, theme) {
   const lift = relief ? (x, z) => groundHeight(course, x, z) : course.tiers ? (x, z) => tierHeight(course, x, z) : () => 0;
   const hc = lift(hx, hz);
   const style = attractionStyle(theme);
+  // ficha del decorado (themeDecor.js); un tema suelto sin ficha usa la de la pradera
+  const decor = theme.decor ?? THEMES.meadow.decor;
   const neon = theme.neon;
   const neonColor = (i) => neon[i % neon.length];
   // remates de muro: neon y neonPink de un solo color (el de su paleta); los demás, por segmento
@@ -183,7 +174,7 @@ export function buildCourse(scene, course, theme) {
     scene.add(reliefSurface(course, grassMat));
   }
 
-  // interior del hoyo y aro blanco
+  // interior del hoyo
   const cupInside = new THREE.Mesh(
     new THREE.CylinderGeometry(CUP_R, CUP_R, 0.4, 32, 1, true),
     new THREE.MeshStandardMaterial({ color: 0xe8e8e8, side: THREE.BackSide, roughness: 0.6 }),
@@ -192,14 +183,16 @@ export function buildCourse(scene, course, theme) {
   const cupBottom = new THREE.Mesh(new THREE.CircleGeometry(CUP_R, 32), new THREE.MeshBasicMaterial({ color: 0x1b1b1b }));
   cupBottom.rotation.x = -Math.PI / 2;
   cupBottom.position.set(hx, hc - 0.38, hz);
-  const rim = new THREE.Mesh(new THREE.RingGeometry(CUP_R, CUP_R + 0.035, 40), new THREE.MeshBasicMaterial({ color: neon ? neonColor(0) : 0xffffff }));
-  rim.rotation.x = -Math.PI / 2;
-  // hoyo 15: el aro sube a 6 mm (no 3) para separarse de la lámina del green en lejanía (ver cyberpunk2078)
-  rim.position.set(hx, hc + (theme.cyberCity ? 0.006 : 0.003), hz);
-  if (!course.noCup) scene.add(cupInside, cupBottom, rim);
-  else scene.add(bullseye(hx, hz));
-  // volcán: el hoyo es un cráter con lava brillante dentro y grietas incandescentes alrededor
-  const lavaCup = theme.lava && !course.noCup ? lavaCrater(scene, hx, hz, cupInside, cupBottom) : null;
+  // aro y dibujo del tema alrededor del hoyo (assets/bordeHoyo.js). Hoyo 15: a 6 mm (no 3) para separarse de la lámina
+  // del green en lejanía (ver cyberpunk2078). Se pinta antes que la sombra y el brillo de la bola
+  const cupRim = course.noCup ? null : makeCupRim({ level: getQuality(), style: decor.cupRim });
+  if (cupRim) {
+    cupRim.group.position.set(hx, hc + (theme.cyberCity ? 0.006 : 0.003), hz);
+    cupRim.group.traverse((o) => (o.renderOrder = -1));
+    scene.add(cupInside, cupBottom, cupRim.group);
+  } else scene.add(bullseye(hx, hz));
+  // volcán: el hoyo es un cráter con lava brillante dentro, luz y halo
+  const lavaCup = theme.lava && !course.noCup ? lavaCrater(scene, hx, hz, cupInside, cupBottom, theme.decor?.cupHalo) : null;
   if (lavaCup) lavaCup.group.position.y = hc;
   else if (relief && !course.noCup) scene.add(cupCollar(hx, hz, hc, grassMat));
 
@@ -370,98 +363,30 @@ export function buildCourse(scene, course, theme) {
     scene.add(corner);
   }
 
-  // setas rebotadoras
+  // setas rebotadoras (assets/obstaculos.js, según el tema)
+  const obstacleLevel = getQuality();
   const bumpers = course.bumpers.map((b, i) => {
-    const g = new THREE.Group();
-    const color = theme.lava ? 0x2e2224 : BUMPER_COLORS[i % BUMPER_COLORS.length];
-    const stemMat = theme.lava
-      ? new THREE.MeshStandardMaterial({ color: 0x1e1618, roughness: 1, flatShading: true, transparent: true })
-      : new THREE.MeshStandardMaterial({ color: 0xfff3dc, roughness: 0.7, transparent: true });
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(b.r, b.r * 1.05, 0.3, theme.lava ? 7 : 32), stemMat);
-    stem.position.y = 0.15;
-    const topMat = neon
-      ? new THREE.MeshStandardMaterial({ color: neonColor(i), emissive: neonColor(i), emissiveIntensity: 0.55, roughness: 0.3, transparent: true })
-      : theme.lava
-        ? new THREE.MeshStandardMaterial({ color, roughness: 0.9, emissive: 0xff4a10, emissiveIntensity: 0.35, flatShading: true, transparent: true })
-        : new THREE.MeshStandardMaterial({ color, roughness: 0.3, emissive: color, emissiveIntensity: night ? 0.45 : 0.08, transparent: true });
-    const top = new THREE.Mesh(
-      new THREE.SphereGeometry(b.r * 1.25, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
-      topMat,
-    );
-    top.scale.y = 0.6;
-    top.position.y = 0.3;
-    const oTop = outline(top, 0.03);
-    const oStem = outline(stem, 0.03);
-    // lunares de la seta en una sola malla
-    const dotGeos = [];
-    for (let k = 0; k < 5; k++) {
-      const d = new THREE.SphereGeometry(b.r * 0.18, 10, 6);
-      const a = (k / 5) * Math.PI * 2;
-      d.scale(1, 0.5, 1);
-      d.translate(Math.cos(a) * b.r * 0.75, 0.3 + b.r * 0.42, Math.sin(a) * b.r * 0.75);
-      dotGeos.push(d);
-    }
-    const dotM = (theme.lava ? emberMat : dotMat(night)).clone();
-    dotM.transparent = true;
-    const dots = new THREE.Mesh(mergeGeometries(dotGeos), dotM);
+    const g = makeBumper({ r: b.r, level: obstacleLevel, style: decor.obstacles, index: i });
     // sombra de contacto suave bajo la seta
     const contact = new THREE.Mesh(new THREE.PlaneGeometry(b.r * 3.6, b.r * 3.6), getContactMat());
     contact.rotation.x = -Math.PI / 2;
     contact.position.y = 0.007;
     contact.userData.noShadow = true;
-    g.add(stem, top, dots, contact);
-    g.position.set(b.x, lift(b.x, b.z), b.z);
-    g.traverse((o) => o.isMesh && !o.userData.noShadow && (o.castShadow = true));
+    g.add(contact);
+    const y = lift(b.x, b.z);
+    g.position.set(b.x, y, b.z);
     scene.add(g);
-    g.userData.mats = [stemMat, topMat, dotM, oTop, oStem];
-    g.userData.opacity = 1;
-    g.userData.baseEmissive = topMat.emissiveIntensity || 0;
-    g.userData.x = b.x;
-    g.userData.z = b.z;
-    g.userData.r = b.r;
-    g.userData.h = lift(b.x, b.z) + 0.45;
+    Object.assign(g.userData, { opacity: 1, x: b.x, z: b.z, r: b.r, h: y + bumperHeight(b.r) });
     return g;
   });
 
-  // aspas giratorias rayadas
-  const spinners = course.spinners.map((sp) => {
-    const g = new THREE.Group();
-    const tex = neon ? stripeTexture('#' + new THREE.Color(neon[1]).getHexString(), '#111122') : stripeTexture('#ff4b3e', '#ffffff');
-    tex.repeat.set(sp.len * 2, 1);
-    const barMat = new THREE.MeshStandardMaterial({
-      map: tex,
-      roughness: 0.5,
-      transparent: true,
-      ...(neon ? { emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.5 } : {}),
-    });
-    const bar = new THREE.Mesh(
-      new THREE.BoxGeometry(sp.len, WALL_H, WALL_HALF * 2),
-      barMat,
-    );
-    bar.position.y = WALL_H / 2 + 0.02;
-    const hubMat = new THREE.MeshStandardMaterial({ color: 0x3d3d5c, metalness: 0.4, roughness: 0.4, transparent: true });
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, WALL_H * 2, 16), hubMat);
-    hub.position.y = WALL_H;
-    const capMat = new THREE.MeshStandardMaterial({
-      color: 0xffc145,
-      emissive: 0xffa020,
-      emissiveIntensity: night ? 0.35 : 0.2,
-      transparent: true,
-    });
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 8), capMat);
-    cap.position.y = WALL_H * 2;
-    bar.castShadow = hub.castShadow = true;
-    const oHub = outline(hub, 0.03);
-    g.add(bar, hub, cap);
-    g.position.set(sp.x, lift(sp.x, sp.z), sp.z);
+  // aspas giratorias: GolfGame gira el grupo
+  const spinners = course.spinners.map((sp, i) => {
+    const g = makeSpinner({ len: sp.len, level: obstacleLevel, style: decor.obstacles, index: i });
+    const y = lift(sp.x, sp.z);
+    g.position.set(sp.x, y, sp.z);
     scene.add(g);
-    g.userData.mats = [barMat, hubMat, capMat, oHub];
-    g.userData.opacity = 1;
-    g.userData.baseEmissive = neon ? 0.5 : (night ? 0.35 : 0.2);
-    g.userData.x = sp.x;
-    g.userData.z = sp.z;
-    g.userData.r = sp.len / 2 + 0.1;
-    g.userData.h = lift(sp.x, sp.z) + WALL_H * 2 + 0.2;
+    Object.assign(g.userData, { opacity: 1, x: sp.x, z: sp.z, r: sp.len / 2 + 0.1, h: y + SPINNER_TOP });
     return g;
   });
 
@@ -530,21 +455,13 @@ export function buildCourse(scene, course, theme) {
     ]);
 
   // bloques que se mueven
-  const crate = crateTexture();
-  const movers = (course.movers ?? []).map((m) => {
-    const geo = new THREE.BoxGeometry(m.w, 0.42, m.d);
-    const moverMat = new THREE.MeshStandardMaterial({ map: crate, roughness: 0.6, transparent: true });
-    const mesh = new THREE.Mesh(geo, moverMat);
-    mesh.position.y = 0.21 + lift(m.x, m.z);
-    mesh.castShadow = mesh.receiveShadow = true;
-    const oMover = outline(mesh, 0.03);
-    scene.add(mesh);
-    mesh.userData.mats = [moverMat, oMover];
-    mesh.userData.opacity = 1;
-    mesh.userData.w = m.w;
-    mesh.userData.d = m.d;
-    mesh.userData.h = 0.42 + lift(m.x, m.z) + 0.1;
-    return mesh;
+  const movers = (course.movers ?? []).map((m, i) => {
+    const g = makeMover({ w: m.w, d: m.d, style: decor.obstacles, index: i });
+    const y = lift(m.x, m.z);
+    g.position.y = y; // x y z las pone update con moverPos
+    scene.add(g);
+    Object.assign(g.userData, { opacity: 1, w: m.w, d: m.d, h: y + MOVER_TOP });
+    return g;
   });
 
   // bandera: el banderín del hub (logo bordado, ambas caras) con el mismo viento que el hub.
@@ -634,6 +551,7 @@ export function buildCourse(scene, course, theme) {
 
       attractions.forEach((a) => a.update(t, ball, cam));
       tubes.forEach((tb) => tb?.update(t));
+      cupRim?.update(t);
       lavaCup?.update(t);
       boostTextures.forEach((tex) => (tex.offset.y = -t * 1.5));
       boostPulse.forEach((u) => (u.uPulse.value = t * 9));
@@ -1046,44 +964,23 @@ function buildRamp(scene, r, y = 0) {
   return tex;
 }
 
-function lavaCrater(scene, hx, hz, cupInside, cupBottom) {
+function lavaCrater(scene, hx, hz, cupInside, cupBottom, haloStyle) {
   cupInside.material = new THREE.MeshStandardMaterial({ color: 0x2a1410, emissive: 0xff4a10, emissiveIntensity: 0.7, side: THREE.BackSide, roughness: 0.8 });
   cupBottom.material = new THREE.MeshBasicMaterial({ color: 0xffa030 });
   const g = new THREE.Group();
-  // borde de roca volcánica y anillo de magma que respira
-  const basalt = new THREE.Mesh(new THREE.RingGeometry(CUP_R + 0.03, CUP_R + 0.42, 40), new THREE.MeshStandardMaterial({ color: 0x1c1416, roughness: 1 }));
-  basalt.rotation.x = -Math.PI / 2;
-  basalt.position.y = 0.0015;
-  const magma = new THREE.Mesh(new THREE.RingGeometry(CUP_R + 0.2, CUP_R + 0.3, 48), new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true }));
-  magma.rotation.x = -Math.PI / 2;
-  magma.position.y = 0.002;
-  // grietas que salen del cráter
-  const crackMat = new THREE.MeshBasicMaterial({ color: 0xff5a14, transparent: true });
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + (i % 3) * 0.2, len = 0.35 + (i % 4) * 0.18;
-    const crack = new THREE.Mesh(new THREE.PlaneGeometry(0.04, len), crackMat);
-    crack.rotation.set(-Math.PI / 2, 0, -a);
-    const r = CUP_R + 0.4 + len / 2;
-    crack.position.set(Math.cos(a) * r, 0.0025, Math.sin(a) * r);
-    g.add(crack);
-  }
-  const glow = new THREE.Mesh(
-    new THREE.CylinderGeometry(CUP_R * 0.9, CUP_R, 0.9, 24, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }),
-  );
-  glow.position.y = 0.45;
+  // haz de luz (assets/haloHoyo.js)
+  const halo = haloStyle ? makeCupHalo({ level: getQuality(), style: haloStyle }) : null;
   const light = new THREE.PointLight(0xff5a14, 4, 4, 1.5);
   light.position.y = 0.25;
-  g.add(basalt, magma, glow, light);
+  g.add(light);
+  if (halo) g.add(halo.group);
   g.position.set(hx, 0, hz);
   scene.add(g);
   return {
     group: g,
     update(t) {
       const k = 0.5 + Math.sin(t * 2.4) * 0.5;
-      magma.material.color.setHSL(0.04 + k * 0.03, 1, 0.5 + k * 0.1);
-      crackMat.opacity = 0.6 + k * 0.4;
-      glow.material.opacity = 0.14 + k * 0.14;
+      halo?.update(t);
       light.intensity = 3 + k * 2.5;
     },
   };
@@ -1539,11 +1436,8 @@ function bunkerMaterial(maps, w, d, seed, theme) {
   return mat;
 }
 
-const emberMat = new THREE.MeshStandardMaterial({ color: 0xff6a1a, emissive: 0xff5a14, emissiveIntensity: 1.6 });
 let contactMat = null;
 const getContactMat = () => (contactMat ??= new THREE.MeshBasicMaterial({ map: softDotTexture(), color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
-const dotMats = {};
-const dotMat = (night) => (dotMats[night] ??= new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: night ? 0.35 : 0.15 }));
 
 /** Degradado transversal: oscuro en el centro (bajo la pared) y transparente a los lados. */
 function aoStripTexture() {
