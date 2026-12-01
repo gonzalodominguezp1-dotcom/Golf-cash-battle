@@ -197,8 +197,8 @@ Luces (F2), shaders y optimización: no tocar (aplazado).
 - [x] Temas separados: una ficha por tema, sin herencia (2026-12-01). Ver «Decorado nocturno».
 - [x] Decorado nocturno — farolillos, guirnalda, estrellas, motas y nubes: visto bueno del usuario, integrados en `environment.js`, revisados en el juego y corregidos (2026-12-01). Las correcciones también tienen su visto bueno. Falta probar en los dispositivos de referencia.
 - [x] Antorchas: las del juego, quitadas; el rediseño (`decor-torches`), con visto bueno del usuario (2026-12-01).
-- [x] Antorchas nuevas en La Herradura y El Templo de la Selva, en tierra firme y sin luces (2026-12-01; falta la revisión del usuario en el juego). Si llevan luz, se decide en F2.
-- [ ] Paso T — un tema distinto por mapa: hecho en código y con test (18 hoyos, 18 temas; 2026-12-01). Falta que el usuario apruebe la asignación.
+- [x] Antorchas nuevas en La Herradura y El Templo de la Selva, en tierra firme y sin luces (visto bueno del usuario en el juego, 2026-12-01). Si llevan luz, se decide en F2.
+- [x] Paso T — un tema distinto por mapa (visto bueno del usuario, 2026-12-01): 18 hoyos y 17 temas. Única excepción, acordada: Doble Looping y Tubos Neón comparten `neonPink`.
 - [ ] Luces (F2), shaders y optimización: aplazado por decisión del usuario (2026-11-24).
 - [ ] Paso F — cierre: pendiente. Ya retirados `makeRock` y `makeFlower` de `environment.js` (2026-11-24). Falta retirar `makeTree`, `makeTuft`, `makeGrassClump` y `waterShader` cuando lava y caldera ya no los usen. La familia `makeLush*`, `makeReeds` y `makeLilyPad` sale con el hub 3D y el «Antes» del agua (decidido 2026-11-24).
 
@@ -444,26 +444,26 @@ compartidos, `rng` con semilla (el mismo hoyo sale igual), compatible con la tra
   `wallBlocksBall` y `baseEmissive` siguen funcionando. Laboratorio `assets-lab.html` (`src/lab/assets/examples.js`)
   con antes/después por tema. Recaptura de previews (`pnpm previews:capture`).
 
-### Paso T — Un tema distinto por mapa (hecho en código 2026-12-01; falta el visto bueno de la asignación)
-- **Asignación:** solo cambian los cuatro hoyos que repetían tema. El otro hoyo de cada pareja conserva el suyo.
+### Paso T — Un tema distinto por mapa (visto bueno del usuario, 2026-12-01)
+- **Asignación:** cambian tres de los cuatro hoyos que repetían tema. El otro hoyo de cada pareja conserva el suyo.
 
   | Hoyo | Antes | Ahora | Motivo |
   |---|---|---|---|
   | El Portal | `night` | `meadow` | prado esmeralda de noche; `night` se queda en Molinos de Noche |
-  | Tubos Neón | `neonPink` | `neonGreen` (nuevo) | tiene que ser neón; `neonPink` se queda en Doble Looping |
   | El Abismo | `canyon` | `volcano` | volcán en erupción al fondo y lago de lava; `canyon` se queda en Bloques |
   | Desempate | `sunset` | `autumn` | dorado, con hojas que caen; `sunset` se queda en Zigzag |
 
-- **`neonGreen`** (lima, violeta y amarillo): ficha propia y completa. Muros, esquinas y texto, en verde fijo, como los otros neones.
-  Pasa las pruebas de neón existentes a las que se ha añadido (ciudad, suelo, pilones, agua, muros, texto ASCII).
+- **Tubos Neón se queda con `neonPink`**, como estaba, y lo comparte con Doble Looping. Se probó un tema verde (`neonGreen`); el usuario lo
+  descartó porque era demasiado agresivo para la vista, y se quitó entero. No volver a proponer ese verde. La norma pasa a ser: un tema
+  por hoyo, con esta única pareja.
 - **`volcano`**, que ningún hoyo usaba, tenía dos fallos: la erupción salía en el centro del hoyo, sobre la pista (ahora sale del cráter
   del volcán de fondo), y el terreno tapaba toda la lava (`terrainOffset` de -0,8 a -1,8: ahora un lago rodea la pista). Los
   huecos de El Abismo siguen siendo negros, como en todos los temas: no enseñan lava.
 - Las nubes de `meadow` y `volcano` son más claras, para que se distingan del cielo.
 - **Física:** los 18 hoyos son idénticos quitando `theme`. `physics.js` y `supabase/` no cambian. La copia del servidor tiene los temas
-  de antes, así que el fallo de sincronía ya conocido incluye ahora también estos cuatro nombres. Se resuelve al publicar.
-- **Test:** `tests/theme-decor.test.js` exige 18 hoyos con 18 temas distintos y ninguno sin usar.
-- **Pendiente:** las miniaturas de `public/courses` enseñan los temas de antes en estos cuatro hoyos, y tampoco tienen el decorado
+  de antes, así que el fallo de sincronía ya conocido incluye ahora también estos tres nombres. Se resuelve al publicar.
+- **Test:** `tests/theme-decor.test.js` exige que no se repita ningún tema salvo esa pareja y que no sobre ninguno.
+- **Pendiente:** las miniaturas de `public/courses` enseñan los temas de antes en estos tres hoyos, y tampoco tienen el decorado
   nuevo. Se regeneran en el Paso F (`pnpm previews:capture`).
 - **Coste** (desde el tee, Bajo / Medio / Alto). El Abismo: llamadas 66 → 89 / 66 → 89 / 69 → 89, triángulos 29.348 → 21.194 /
   50.078 → 34.744 / 107.654 → 61.630, programas 17 → 27 / 18 → 28 / 18 → 28 y 2 luces puntuales más en Medio y Alto. El coste
@@ -648,7 +648,7 @@ descarte por cámara y sin la pasada de sombras; medias, del decorado de antes a
 - Medido con la semilla del juego: pies 0,43–0,75 m sobre el agua, ningún choque con el decorado (salvo el instanciado, como la hierba, que
   no se mide) y todas visibles en alguna de 8 vistas.
 - Coste en cada hoyo: 2 llamadas y 2 programas más, y 561 / 682 / 792 triángulos. Una tirada más del rng, al final.
-- Comprobación (126 escenas cuyo tema no cambia): sin contar las antorchas, son idénticas.
+- Comprobación (126 escenas cuyo tema no cambia, con `neonGreen` aún puesto): sin contar las antorchas, son idénticas.
 
 ### Decorado que se puede mejorar (propuesta, 2026-12-01; sin empezar)
 Por orden recomendado. Los recuentos salen de `courses.js`. No se ha medido el coste de cada pieza por separado.
@@ -698,9 +698,9 @@ El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterS
 - La fusión con `main` (`30e8b00`) se cierra con su propio commit, justo antes del commit del decorado (el usuario pidió commitear).
   `30e8b00` es el `main` local, que va muy por detrás de `origin/main`: antes de publicar hay que traer lo nuevo.
 - Sin comprobar: los sombreadores en una GPU real, el aspecto, el rendimiento en el Nothing Phone 2a y en gráficos integrados.
-- **Después de esa verificación (2026-12-01, sin commit, sobre `70eb093`, la fusión con `origin/main` `54ce9c4`):** `pnpm test` 2018 de 2019 (solo falla la sincronía con el servidor) y `vite build` correcto. Antes de cerrar la fusión: 2.015 de 2.016 (el mismo fallo), `vite build` correcto y
+- **Antorchas y Paso T, verificación antes del commit (2026-12-01, sobre `70eb093` con cambios, la fusión con `origin/main` `54ce9c4`):** `pnpm test` 2018 de 2019 (solo falla la sincronía con el servidor) y `vite build` correcto. Antes de cerrar la fusión: 2.015 de 2.016 (el mismo fallo), `vite build` correcto y
   `pnpm audit --prod` sin vulnerabilidades conocidas. `deno check`: no ejecutado (HERRAMIENTA-AUSENTE).
-- Por revisar en el juego: las antorchas de La Herradura y El Templo; los cuatro hoyos del Paso T; y la fluidez de El Abismo en Bajo.
+- El usuario ha revisado en el juego las antorchas y los hoyos del Paso T: todo bien salvo el verde de Tubos Neón, que se quitó. Falta medir El Abismo en los dispositivos de referencia.
 
 ## Reglas que se respetan
 - Solo la física decide el juego: el decorado nunca cambia colisiones ni la simulación.
