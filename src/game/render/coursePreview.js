@@ -47,7 +47,7 @@ function getSharedRenderer(width, height) {
  * Genera una vista previa en 2D Canvas de alta resolución como fallback
  * si WebGL no está disponible o en entornos sin GPU.
  */
-function generate2DFallback(course, width = 480, height = 270) {
+function generate2DFallback(course, width = 1600, height = 900) {
   if (typeof document === 'undefined') return '';
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -187,7 +187,7 @@ function fitCameraToCourse(camera, center, dir, bounds) {
  * @param {object} options Opciones de tamaño, formato y forzado dinámico
  * @returns {string} URL de la imagen estática o data URL (WebP)
  */
-export function getCoursePreview(course, { width = 480, height = 270, format = 'image/webp', quality = 0.92, forceDynamic = false } = {}) {
+export function getCoursePreview(course, { width = 1600, height = 900, format = 'image/webp', quality = 0.92, forceDynamic = false } = {}) {
   if (!course) return '';
 
   // Usar imagen estática pre-renderizada si está disponible para apertura instantánea (0 ms)
