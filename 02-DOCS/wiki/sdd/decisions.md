@@ -280,14 +280,27 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Tests:** `tests/neon-terrain.test.js` (7). El de la línea de vista falló antes del cambio (15,45 m tapados) y pasa ahora en los 4 hoyos x 3 calidades (peor caso −0,02 m: el llano justo delante del pie, rasante).
 - **Abierto:** sin ver en pantalla ni en GPU real. Los pilares ASCII (96-114 m) nacen ahora detrás de la sierra: su parte baja queda tapada. Con el ojo en otro punto de la pista (no en el centro) el margen cambia algo.
 
-## 2026-11-24 — Muros por tipo de mapa y farolas/luces (feature: assets-entorno-1a1, pasos M y F2)
+## 2026-11-28 — «Ya vio el tutorial» en la cuenta (feature: tutorial-bienvenida)
+- **Problema:** `save_progress` rehace `profiles.progress` con una lista fija de claves, así que un `tutorialDone` dentro de progress se perdería en el servidor.
+- **Qué:** migración `20261128120000_welcome_tutorial.sql`, con la columna `profiles.tutorial_seen_at` y la RPC `claim_welcome_tutorial()`. La RPC marca y devuelve true solo la primera vez, de forma atómica.
+- **Por qué así:** una sola llamada, sin carreras entre pestañas o dispositivos, sin redefinir `save_progress` ni `my_profile`. Se descartó `profiles.settings`: es de último cambio gana, y un dispositivo con ajustes más nuevos podría borrar la marca.
+- **Respaldo:** si la RPC falla (sin desplegar, o red), el cliente lo enseña igual y lo marca en `localStorage` (`gcb.tutorialSeen.<uid>`). Solo pasa con `takeJustVerified()` true, es decir, con una cuenta recién verificada.
+- **Abierto:** la migración está sin aplicar y no se ha probado contra Postgres.
 
-- **Qué pidió el usuario:** rehacer los muros de todos los mapas con variaciones según el tipo de mapa (hoy casi todos son madera) y rediseñar las farolas y luces que se usan. Se añade a la spec como Paso M (muros, subpasos M0–M8) y Paso F2 (farolas y luces, subpasos F2.0–F2.6), con el inventario en «Muros y farolas (pasos M y F2)».
-- **Hallazgo que condiciona el plan:** 10 de los 17 temas usan la madera normal; `snow` no tiene `iceWalls` (solo `glacier`); `meadow`, `autumn` y `volcano` no los usa ningún hoyo de `courses.js`.
-- **Alcance (abierto):** los muros y postes son pista (`course.js`). La spec dice que pista y atracciones no se tocan; la propuesta es tocarlos solo en lo visual, con la física intacta. Las luces de atracciones y de lava quedan fuera hasta que el usuario lo decida.
-- **Orden:** neón (N) → muros (M) → farolas y luces (F2) → cierre (F), para que el cierre retire también lo que dejen M y F2.
-- **Luces:** el tope de `PointLight` reales por hoyo y calidad lo fija F2.0 (propuesta 6/4/2 en Alto/Medio/Bajo); el resto usa halo o emisivo.
-- **Abierto:** sin medir aún; M0 mide la línea base antes de cambiar nada. Sin código tocado en esta sesión.
+## 2026-11-28 — Diseño del popup de bienvenida y del tutorial (feature: tutorial-bienvenida)
+- **Cuándo sale:** `peekJustVerified()` true (lo pone `announceVerified()` en la pestaña que canjea el enlace) y sin `gcb.tutorialSeen.<uid>` en `localStorage`. Cuentas antiguas y recargas no lo ven solas.
+- **Marca de la pestaña:** se lee sin borrarla y se borra (`takeJustVerified`) solo tras cargar la vista y reclamar. Si la espera de 2 min caduca o la vista no carga, `createWelcome().start()` lo reintenta al volver a montar el hub (`reviveHubScene()`, que el hub llama al montarse) en la misma sesión. Se añadió `peekJustVerified` en vez de cambiar `takeJustVerified`.
+- **Momento:** sondeo cada 400 ms hasta tener ruta `hub`, sin partida ni sala en vivo, `#splash` oculto y sin `.sr-root`, `.overlay`, `[role=dialog]` ni transición del host.
+- **Orden:** primero se carga la vista (`import()`); si falla, no se marca nada ni en el servidor ni en local. Después `claim_welcome_tutorial()` con plazo de 8 s; si vence o falla, mismo respaldo: se enseña y se marca en local.
+- **Teclado:** oyente `keydown` en `document` en captura con `stopPropagation`, como `skinReveal.js`. Los atajos de `main.js` (en `window`) no reciben ninguna tecla mientras está abierto, aunque el foco haya caído en `body`. `#app` queda `inert`, y un `focusin` fuera del diálogo devuelve el foco a la tarjeta. La decisión por tecla es pura: `tutorialKey` en `tutorialRules.js`.
+- **Sonido y vibración:** el `AudioContext` no existe hasta el primer gesto (`unlockAudio` en `main.js`). La celebración se intenta al abrir y, si no sonó, en el primer `pointerdown`/`touchend`/tecla dentro del popup (no con «Saltar» ni Esc). Vibración solo en táctil con `settings.controls.vibration`; si el navegador la rechaza por falta de gesto, se reintenta igual.
+- **Partida en vivo:** `playLiveHole` llama a `closeTutorial()`. Cierra como «Saltar» y ya cuenta como visto.
+- **Final:** el último botón siempre lleva a Modo Libre (`go('freeplay')`). Mapas nunca se bloquea, así que no hay rama alternativa a Mesas.
+- **Movimiento reducido:** un solo bloque CSS en `.tut-calm`, que `tutorial.js` pone con `(prefers-reduced-motion: reduce)` al abrir.
+- **Piezas reutilizadas:** `.sr-rays` de `skinReveal.css`, `/splash/coin.png`, `icons.js`, `sfx.reward.reveal` y `sfx.coins`.
+- **Ronda 2 (marca por cuenta):** `gcb.justVerified` guarda el uid que canjeó el enlace. El uid sale de `exchangeCodeForSession` (`AuthService.exchangeCode` devuelve `{ ok, uid }`) y `supabase.js` lo pasa a `announceVerified(uid)`; es el cambio mínimo, porque ahí aún no se ha leído la sesión. Sin uid no se escribe marca y una marca vieja `'1'` no vale.
+- **Ronda 2 (pendiente):** si el servidor dice «enséñalo» pero el jugador ya no está en el hub, o `open` lanza, se guarda `gcb.tutorialPending = uid` en sessionStorage. El siguiente montaje del hub lo abre sin reclamar; al abrirse se borra. La marca local de visto solo se escribe cuando se abre de verdad o el servidor dice que ya lo vio.
+- **Ronda 2 (cierres):** `closeTutorial()` también en `launchLive` (la sala vuelve delante con su «Reintentar»), `beginLive` y `liveAfterRound`. `canShowNow` no ofrece el popup con `searching`.
 
 ## 2026-11-24 — Respuestas del usuario: luces aplazadas, lava y temas únicos (feature: assets-entorno-1a1)
 
@@ -470,3 +483,24 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Paso V2:** se hace en la sesión `paso-v2-volcan` (worktree propio desde `la-chaqueta-bionica`).
 - **Paso T y Paso F:** se hacen cuando todo lo demás esté hecho.
 - **Supabase:** no se toca `submit-hole` ni se despliega hasta terminar todos los assets.
+
+## 2026-11-28 — Skins de los rivales en partida (feature: skins-rivales)
+- **Desbloqueada en el servidor:** una skin cuenta como desbloqueada si tiene instancia en `profiles.progress.inventory`; `classic` es de serie. No se replican en SQL las reglas de nivel, victorias y retos. Si no hay instancia: `classic`.
+- **Lo público:** solo `{ id, seed }`, sin contadores, `variant` ni `unlockedAt`. `low` (calidad de los rivales) no necesita más.
+- **Bots:** `seededRng('skin:<partida>:<bot>')`, una serie aparte de `roster:<partida>` para no mover nombres ni nivel. El pool excluye las skins secretas por código (`unlock.code`).
+- **Caché:** `ghostHandles` con clave `id:seed`. `ghostSkins` desaparece: `#buildBots` busca en la caché por la skin de cada jugador, y la preparación (sala y hoyo siguiente) recibe la lista real de skins. Un número (llamada antigua) se prepara como `classic`.
+- **Módulo nuevo** `src/game/rivalSkins.js` (puro), en vez de meter la lógica en `GolfGame.js`, para probarla en Node sin GPU.
+- **Abierto:** la migración no se ha probado en Postgres. Con calidad `low` el seed aún no cambia el aspecto (mapa horneado).
+- **Ronda 1 (trofeos validados en el servidor):** «tiene instancia» no es «la ha ganado» (`save_progress` crea instancias para cualquier clave). `_public_skin(progress, uid)` valida aparte las dos colecciones de estatus: `ranking` con el premio en `ranking_awards` (skin -> `kind`: `rank_semanal`=`weekly_top10`, `rank_semanal_oro`=`weekly_first`, `rank_mensual`=`monthly_top10`, `rank_mensual_oro`=`monthly_first`, `rank_historico`=`hist_top100`) y `prestigio` con `_level_of_xp` (la curva que ya replica el cliente) sobre la XP guardada, con cast seguro, contra el `goal` del reto (25/50/75/100). Un id `rank_*`/`prestigio_*` sin regla: `classic` (falla cerrada). El resto, `huevo_mio` incluido, sigue con el inventario. Los tests comprueban que la tabla del SQL cubre todo el catálogo.
+- **Ronda 1 (sin security definer en `_public_skin`):** ya no es pura (lee `ranking_awards`) y pasa a `stable`, pero solo la llama `_tournament_json`, que es security definer: lee como su dueño. Llamada con otro rol, RLS deja la tabla vacía y sale `classic`. Firma nueva `(jsonb, uuid)`; se borra la de `(jsonb)` y se revoca la nueva.
+- **Ronda 1 (bots sin trofeos):** `BOT_SKINS` excluye también `ranking` y `prestigio`, para que un bot no luzca algo que en un humano significa haberlo ganado.
+- **Ronda 1 (limpieza en la frontera):** `skinLook` solo en `toPlayer`, `buildRoster` y `botLook`; `withBotSkins` y `ghostLooks` se fían de lo que llega. `ghostHandleFor` sigue limpiando porque recibe también la skin del rival del desempate en vivo. `ghostLooks` ya no acepta un número (por defecto `[]`).
+- **Ronda 1 (F3 comprobable):** `botSkinsOf` pasa de `main.js` a `liveRules.js` y la preparación de los rivales a `prepareGhostHandles` (puro, en `rivalSkins.js`); `#prepareGhosts` y `#nextProbes` comparten `#ghostProbes`.
+
+## 2026-12-01 · Molinos y loopings nuevos en el laboratorio (feature: assets-entorno-1a1)
+- **Hecho:** `molinos.js`, `loopings.js` y `atraccionesKit.js` (src/game/render/assets/), fichas `mill` y `loop` en `themeDecor.js` (solo night, meadowDay, cyber2078, neon y neonPink), «antes» en `src/lab/assets/atraccionesPatch.js` y entradas `attraction-mill` y `attraction-loop`. Sin integrar en el juego: `attractions.js` y `course.js` no cambian.
+- **Suelo del looping 2 mm más arriba (LOOP_BED_LIFT):** antes iba a y = 0 en los tramos rectos, en el mismo plano que el césped. Los cheurones suben lo mismo (3 mm u 8 mm en el hoyo 15, como antes).
+- **Bolardos y no pórticos en las bocas:** en el looping grande (radio 1,2, hoyo 15) la vuelta pasa por encima de las bocas a unos 30 cm; un pórtico de 60 cm la atravesaba. Los bolardos miden 20 cm y van dentro del grueso de las paredes de choque.
+- **Suelo partido por el centro:** el carril va girado (la espiral inclina el lateral) y en Bajo un tramo ancho se combaba 6 mm hacia la bola entre dos cortes. Partido, como mucho 3,6 mm en Bajo, 2,6 en Medio y 2 en Alto (medido; los tests fallan por encima de 4 mm).
+- **Placa del hoyo 15 sin polygonOffset:** va en la malla común, lisa y con la cara de arriba a 1,6 cm (como antes). Hay que mirarla en el juego.
+- **Pendiente:** visto bueno del usuario e integración (course.js: makeWindmill / makeLoop en vez de buildWindmill / buildLoop).
