@@ -1,0 +1,111 @@
+/* Popup de bienvenida y tutorial por pasos (src/ui/tutorial.js). Los rayos son .sr-rays de skinReveal.css. */
+.tut-root {
+  position: fixed; inset: 0; z-index: 1050; display: grid; place-items: center; overflow: hidden;
+  padding: max(12px, env(safe-area-inset-top, 0px)) 16px max(12px, env(safe-area-inset-bottom, 0px)); color: #fff;
+  animation: tut-in 0.25s ease-out both;
+}
+.tut-root.tut-out { opacity: 0; transition: opacity 0.2s ease; pointer-events: none; }
+@keyframes tut-in { from { opacity: 0; } }
+
+.tut-backdrop {
+  position: absolute; inset: 0; background: rgba(4, 7, 12, 0.72);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.tut-rays { top: 50%; }
+
+/* monedas que caen (la moneda del splash) */
+.tut-coins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.tut-coin {
+  position: absolute; top: -60px; height: auto; opacity: 0; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+  animation: tut-fall var(--du) cubic-bezier(0.4, 0.1, 0.7, 1) var(--dl) both;
+}
+@keyframes tut-fall {
+  0% { opacity: 0; transform: translateY(0) rotate(0); }
+  10% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(calc(100vh + 120px)) rotate(var(--rot)); }
+}
+
+.tut-card {
+  position: relative; z-index: 2; box-sizing: border-box; width: min(100%, 460px); max-height: 100%; overflow: auto;
+  display: grid; justify-items: center; gap: 10px; padding: 26px 22px 20px; text-align: center;
+  border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, rgba(30, 38, 58, 0.96), rgba(14, 18, 30, 0.97));
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 212, 71, 0.12) inset;
+}
+.tut-welcome { animation: tut-pop 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) 0.1s both; }
+@keyframes tut-pop { 0% { opacity: 0; transform: scale(0.4); } 60% { opacity: 1; transform: scale(1.06); } 100% { transform: none; } }
+
+.tut-badge {
+  display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6c4, #ffd447 45%, #e0930f);
+  box-shadow: 0 0 0 6px rgba(255, 212, 71, 0.18), 0 10px 30px rgba(255, 180, 40, 0.45);
+  animation: tut-stamp 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) 0.45s both;
+}
+@keyframes tut-stamp { 0% { opacity: 0; transform: scale(2.2) rotate(-10deg); } 100% { opacity: 1; transform: none; } }
+.tut-kicker { margin: 4px 0 0; font: 800 13px var(--display); letter-spacing: 0.16em; text-transform: uppercase; color: #ffd447; }
+.tut-title { margin: 0; font: 900 clamp(24px, 7vw, 34px)/1.08 var(--display); letter-spacing: -0.01em; }
+/* brillo que recorre el título */
+.tut-shine {
+  background: linear-gradient(100deg, #fff 0%, #fff 40%, #ffe78a 50%, #fff 60%, #fff 100%);
+  background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: tut-shine 2.6s ease-in-out 0.8s infinite;
+}
+@keyframes tut-shine { 0% { background-position: 100% 0; } 60%, 100% { background-position: -50% 0; } }
+.tut-name { margin: 0; font: 800 17px var(--body); color: #fff; }
+.tut-p { margin: 0; font: 600 15px/1.45 var(--body); color: rgba(255, 255, 255, 0.85); max-width: 36ch; }
+.tut-note { margin: 0; font: 700 13px/1.4 var(--body); color: #ffd447; }
+
+.tut-actions { display: flex; gap: 10px; width: 100%; margin-top: 8px; }
+.tut-actions button { flex: 1 1 0; margin: 0; min-height: 48px; }
+.tut-actions-welcome { flex-direction: column; align-items: center; }
+.tut-start { width: 100%; max-width: 320px; font-size: 18px; min-height: 56px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; animation: tut-pulse 1.8s ease-in-out 1.2s infinite; }
+@keyframes tut-pulse { 0%, 100% { transform: none; box-shadow: 0 0 0 0 rgba(255, 212, 71, 0.5); } 50% { transform: scale(1.03); box-shadow: 0 0 0 10px rgba(255, 212, 71, 0); } }
+.tut-link {
+  background: none; border: 0; padding: 10px 14px; min-height: 44px; color: rgba(255, 255, 255, 0.7);
+  font: 700 14px var(--body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.tut-link:hover, .tut-link:focus-visible { color: #fff; }
+.tut-root :focus-visible { outline: 3px solid #ffd447; outline-offset: 2px; }
+
+/* pasos */
+.tut-step { gap: 8px; }
+.tut-top { display: flex; align-items: center; gap: 10px; width: 100%; }
+.tut-bar { flex: 1; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.tut-bar i { display: block; height: 100%; width: var(--pct, 0%); border-radius: inherit; background: linear-gradient(90deg, #5fe38a, #ffd447); transition: width 0.3s ease; }
+.tut-skip { padding: 6px 4px; min-height: 40px; }
+.tut-body { display: grid; justify-items: center; gap: 8px; width: 100%; min-height: 220px; align-content: start; }
+.tut-ill { display: grid; place-items: center; width: 96px; height: 96px; margin-top: 6px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.12), transparent 70%); animation: tut-float 2.4s ease-in-out infinite; }
+@keyframes tut-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.tut-count { margin: 0; font: 800 12px var(--display); letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255, 255, 255, 0.55); }
+.tut-h { margin: 0; font: 900 clamp(20px, 6vw, 26px)/1.15 var(--display); }
+.tut-h-big { font-size: clamp(30px, 9vw, 40px); color: #ffd447; }
+.tut-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; width: 100%; text-align: left; }
+.tut-list li { padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); font: 600 14px/1.4 var(--body); color: rgba(255, 255, 255, 0.9); }
+.tut-swap { margin-top: 4px; min-height: 44px; font-size: 14px; }
+.tut-back[hidden] { display: none; }
+.tut-go { font-size: 17px; }
+
+/* horizontal con poca altura (móvil girado): ilustración pequeña y menos aire */
+@media (max-height: 520px) {
+  .tut-card { padding: 14px 18px 12px; gap: 6px; }
+  .tut-badge { width: 52px; height: 52px; }
+  .tut-badge .gi { width: 30px; height: 30px; }
+  .tut-ill { width: 56px; height: 56px; margin-top: 0; }
+  .tut-ill .gi { width: 40px; height: 40px; }
+  .tut-body { min-height: 0; }
+  .tut-actions { margin-top: 4px; }
+  .tut-actions-welcome { flex-direction: row; justify-content: center; }
+  .tut-start { min-height: 48px; }
+}
+@media (max-width: 380px) {
+  .tut-card { padding: 20px 14px 14px; }
+  .tut-list li { font-size: 13px; }
+}
+
+/* movimiento reducido: la misma información, sin rebotes, giros ni monedas.
+   tutorial.js pone .tut-calm con (prefers-reduced-motion: reduce) al abrir; las monedas ni se pintan */
+.tut-root.tut-calm, .tut-calm .tut-welcome, .tut-calm .tut-badge, .tut-calm .tut-start, .tut-calm .tut-ill { animation: none; }
+.tut-calm .tut-rays, .tut-calm .tut-coins { display: none; }
+.tut-calm .tut-shine { animation: none; background: none; color: #fff; }
+.tut-calm .tut-bar i, .tut-root.tut-calm.tut-out { transition: none; }

@@ -52,8 +52,9 @@ export class AuthService {
    * Devuelve { ok: true } o { ok: false, code } con un código de authRules.
    */
   async exchangeCode(code) {
-    const { error } = await this.db.auth.exchangeCodeForSession(code);
-    if (!error) return { ok: true };
+    const { data, error } = await this.db.auth.exchangeCodeForSession(code);
+    // uid: la cuenta que acaba de verificar (ata la marca del popup de bienvenida a ella)
+    if (!error) return { ok: true, uid: data?.session?.user?.id ?? data?.user?.id ?? null };
     this.clearPkceLeftovers();
     const msg = String(error.message ?? '').toLowerCase();
     if (error.code === 'flow_state_not_found' || /code verifier|flow state|pkce/.test(msg)) return { ok: false, code: 'confirm_elsewhere' };

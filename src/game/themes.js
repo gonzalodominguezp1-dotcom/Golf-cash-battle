@@ -1,5 +1,6 @@
 // Ambientación de cada hoyo: cielo, luz, terreno y decorado. Solo visual:
 // cambiar el tema de un hoyo no toca la física ni el replay del servidor.
+// flagTint (opcional, hex): tiñe el banderín del hoyo (el logo queda igual); sin él, el banderín va tal cual.
 //
 // Cada tema lleva escrito todo lo suyo y no hereda de otro. grassMix, flowerPalette, fishPalette y attractions
 // fijan césped, flores, peces y atracciones: stars y lanterns ya solo deciden si hay estrellas o farolillos.
@@ -52,7 +53,6 @@ export const THEMES = {
     mountains: 0x5b8f95,
     glowWalls: true,
     woodMill: true, // molino de madera en lugar de torre blanca con tejado rojo
-    teePad: { color: 0xff2bd6, w: 1.8, d: 2.2 },
     lushEnv: true, // árboles, rocas y montañas lisos (ver lushEnvironment.js)
     grassMix: 'lush', flowerPalette: 'day', fishPalette: 'temperate', attractions: 'day',
   },

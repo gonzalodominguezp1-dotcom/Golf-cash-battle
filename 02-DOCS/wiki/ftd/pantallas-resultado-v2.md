@@ -14,7 +14,7 @@ Esta petición manda sobre el prompt 09 y sobre el diseño anterior cuando se co
 2. Orden en móvil: clasificación, debajo la barra de progreso de nivel, debajo los detalles de la partida.
 3. Fuera «siguiente objetivo».
 4. Final: solo dos botones, Revancha y Lobby. Fuera «Otra mesa».
-5. Revancha sin icono de moneda.
+5. Revancha sin icono de moneda. Desde el 2026-12-01, tampoco lleva el precio (ver «Cambio del 2026-12-01»).
 6. Microanimaciones al interactuar con botones y elementos.
 7. Escritorio: interfaz de resultado y final completamente nueva, con un orden que tenga sentido, más atractiva y con animaciones.
 8. En ambos, fondo plano. Fuera el efecto giratorio.
@@ -45,7 +45,7 @@ Dos zonas, centradas en un máximo de unos 1180 px. Sin scroll de página a 1280
 | +18 (contador)       |  ...  (scroll interno si no caben)       |
 | frase del «casi»     +------------------------------------------+
 |                      |  NIVEL 12  =========------   +85 XP      |
-| [ Revancha · 5 ... ] +------------------------------------------+
+| [ Revancha ]         +------------------------------------------+
 | [ Lobby ]            |  DETALLES: vs par, birdies, mejor hoyo,  |
 | texto legal          |  desempate, racha                        |
 +----------------------+------------------------------------------+
@@ -61,7 +61,7 @@ Altura `100dvh`, `overflow: hidden`, con `env(safe-area-inset-*)`. Filas, de arr
 2. **Clasificación:** `flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y`. Es la **única** zona con scroll. Mínimo visible: 3 filas. Filas de 44 px: puesto, avatar, nombre, golpes por hoyo en pequeño con su marca, total y premio. Si hay más filas, se nota (la última se ve cortada o hay una sombra pegada al borde), y al abrir se desplaza dentro de la caja hasta tu fila si no se ve. Se puede enfocar con teclado (`tabindex="0"`, `role="region"`, `aria-label`).
 3. **Barra de nivel:** una franja con nivel, barra y XP ganada. Las recompensas pendientes salen aquí como un botón compacto de 44 px («Abrir 2»).
 4. **Detalles de la partida:** total, vs par, birdies y mejor hoyo en una fila; desempate, racha y prestigio, si existen, en una segunda línea. Si algo no cabe, se acorta antes de desbordar.
-5. **Acciones:** Revancha (2/3 del ancho) y Lobby (1/3) en la misma fila, con al menos 48 px de alto. Debajo, el texto legal, siempre legible (mínimo 11 px).
+5. **Acciones:** Revancha y Lobby en la misma fila, al 50 % y con la misma altura, de al menos 48 px. Debajo, el texto legal, siempre legible (mínimo 11 px).
 
 Debe caber en 360x640, 360x740, 390x844 y 430x932, con 2, 4 y 8 participantes, con recompensas, racha, prestigio y desempate a la vez. Reduce primero separaciones y tamaño del veredicto con consultas de altura. Ningún texto se solapa.
 
@@ -77,7 +77,7 @@ Mismo esqueleto y mismas zonas, para que se sienta una sola pantalla:
 - **Partida cancelada o solo con bots:** sin marcador inventado; explica la devolución y deja las dos acciones.
 
 ## Botones
-- **Revancha:** icono de repetir y el texto «Revancha · 5 monedas» (sin icono de moneda). En práctica, «Revancha gratis». **El precio no se puede quitar:** es una regla de juego responsable del proyecto. Si no cabe a 360 px, va en dos líneas, nunca se oculta ni se corta.
+- **Revancha:** solo el icono de repetir y el texto «Revancha», también en práctica. Sustituye a la regla anterior de mostrar siempre el precio (ver «Cambio del 2026-12-01»).
 - **Lobby:** texto «Lobby» en el estado final. Mantiene su comportamiento, incluido reclamar recompensas al salir.
 - Se elimina de verdad lo de «Otra mesa» y «siguiente objetivo»: botón, acción, textos, modelo, `nextGoal`, miniatura, CSS y tests. Antes, grep para confirmar que nadie más lo usa.
 
@@ -105,3 +105,12 @@ Solo `transform` y `opacity`. Curvas con salida suave, sin rebotes exagerados. N
 
 ## Lo que no puede cambiar
 Las protecciones de dinero y XP de la ronda 1 y 2: bloqueo de 900 ms y sus rearmes, capas, `e.repeat`, una acción a la vez, `isConnected`, pausa cerrada al mostrar el resultado, confirmaciones de salida, `stopLive` antes de pintar, `recordOnce`, `settleOnce`, reintentos de cierre, foco, `aria-live` sin contadores, nombres escapados, `setIdle` y el texto legal visible.
+
+## Cambio del 2026-12-01 (petición de la persona)
+- [x] Móvil: Revancha y Lobby ocupan el 50 % de la fila cada uno y tienen la misma altura. El margen global de `.ghost` era lo que dejaba Lobby más bajo. En escritorio siguen apilados, con el mismo espaciado.
+- [x] Móvil horizontal de menos de 900 px de ancho: los dos botones se compactan por igual para que «Revancha» quepa en su mitad.
+- [x] Revancha: solo icono y texto, sin precio ni «gratis». La persona lo pidió expresamente; sustituye a la regla de juego responsable que obligaba a mostrar el precio en el botón.
+- **Riesgo que queda:** en las mesas de pago, Revancha se inscribe y cobra la entrada al pulsar, sin confirmación. Ya no se ve el importe en el botón. Se mantiene el bloqueo de 900 ms contra toques accidentales.
+- **Cerrada el 2026-12-01 por decisión de la persona.** El código está en `main` (`b2e6223`). No consta el resultado de la comprobación visual por tamaños.
+- **Evidencia (2026-12-01, antes del commit, sobre 3332c8d con los cambios):** `pnpm test` 1838/1838; `pnpm build` correcto; `pnpm audit --prod` sin vulnerabilidades conocidas; sin credenciales en el diff. Cada cambio de comportamiento responde a la petición de la persona.
+- **No ejecutado:** `deno check` (no se toca `supabase/functions`), prueba visual en navegador (la hace la persona) y revisión independiente de `rsc risk` (recomienda 1).

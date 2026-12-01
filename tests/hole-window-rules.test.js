@@ -81,7 +81,7 @@ test('main.js: paintApp con keepGame no libera el juego (detach, sin dispose)', 
 test('main.js: hoyo siguiente, desempate y Modo Libre (siguiente/repetir) reutilizan; Reiniciar no', () => {
   assert.match(main, /playHole\(match, index \+ 1, \{ reuse: true \}\)/);
   assert.match(fnBody(main, 'function playTiebreak('), /reuse: true/);
-  const fp = fnBody(main, 'export function showFreePlayHoleResult(');
+  const fp = fnBody(main, 'function freePlayResult(');
   assert.match(fp, /playFreePlay\(courseIndex, \{ reuse: true \}\)/);
   assert.match(fp, /playFreePlay\(nextIndex, \{ reuse: true \}\)/);
   assert.match(main, /onRestartHole: \(\) => playFreePlay\(courseIndex\),/);
@@ -96,4 +96,15 @@ test('GolfGame: prepareNext no toca tick, bola de física, golpes, bots, bucle n
   for (const bad of [/this\.tick\b/, /this\.ball\s*=/, /this\.shots/, /#buildBots/, /#resetPlayState/, /#startLoop/, /setAnimationLoop/, /sfx\./, /setAmbient/, /new Bot\(/, /\.render\(/]) {
     assert.doesNotMatch(body, bad, `prepareNext no debe usar ${bad}`);
   }
+});
+
+test('GolfGame.setIdle: para el bucle al ver el resultado y lo rearranca con #startLoop; prepareNext no lo usa', () => {
+  const start = game.indexOf('  setIdle(on) {');
+  assert.ok(start > 0, 'falta setIdle');
+  const body = game.slice(start, game.indexOf('\n  }\n', start));
+  assert.match(body, /setAnimationLoop\(null\)/);
+  assert.match(body, /!this\.running && !this\.disposed\) this\.#startLoop\(\)/);
+  const next = game.indexOf('  async prepareNext(');
+  const nextBody = game.slice(next, game.indexOf('\n  }\n', next));
+  assert.doesNotMatch(nextBody, /setIdle/);
 });

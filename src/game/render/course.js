@@ -7,7 +7,7 @@ import { buildPortal } from './portal.js';
 import { groundHeight, hasRelief, tierHeight } from './terrain.js';
 import { lavaMaterial, waterMaterial } from './lava.js';
 import { attractionStyle, buildLoop, buildTube, buildTunnel, buildWindmill, neonGridTexture } from './attractions.js';
-import { quality } from './quality.js';
+import { getQuality, quality } from './quality.js';
 import { createPuddles } from './cyberpunkPuddles.js';
 import { THEMES } from '../themes.js';
 import { WALL_BODY_H_NEW } from './assets/wallsCommon.js';
@@ -18,6 +18,8 @@ import { fixedNeonColor, makeAsciiNeonWall } from './assets/neonWalls.js';
 import { makeIceWall } from './assets/iceWalls.js';
 import { makeWallCorner } from './assets/wallCorners.js';
 import { treeLevel } from './assets/treeKit.js';
+import { flagWaveOffset, flagWindSpec } from './hubSceneRules.js';
+import { reducedMotion } from './skins/fxRules.js';
 
 /**
  * Familia del muro de pista de cada tema (Paso M). Copia de WALL_FAMILY del laboratorio
@@ -87,6 +89,31 @@ function outline(mesh, grow = 0.035) {
   return oMat;
 }
 
+// Banderín de todos los hoyos: misma tela y logo que el del hub (public/hub), a escala del palo de 1.7 m.
+const FLAG_W = 0.62;
+const FLAG_H = 0.38;
+let flagTextures = null; // una sola carga para todas las pistas; las texturas son compartidas (no se liberan con la escena)
+
+/** Texturas del banderín (cara y trasera), o null si no cargan. Sin `document` (node) tampoco rompe. */
+function loadFlagTextures() {
+  if (!flagTextures) {
+    flagTextures = new Promise((ok) => {
+      const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
+      const loader = new THREE.TextureLoader();
+      // una sola cara que falle deja la tela roja lisa: no se mezclan caras de distinto banderín
+      const load = (file) => new Promise((done, fail) => {
+        const t = loader.load(`${base}hub/${file}`, () => done(t), undefined, fail);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.userData.gcbShared = true;
+      });
+      Promise.all([load('banderin.webp'), load('banderin-back.webp')])
+        .then(([front, back]) => ok({ front, back }))
+        .catch(() => ok(null));
+    });
+  }
+  return flagTextures;
+}
+
 /** Construye la pista: plataforma de césped, hoyo real, paredes de madera, obstáculos y bandera. */
 export function buildCourse(scene, course, theme) {
   const [hx, hz] = course.cup;
@@ -150,8 +177,6 @@ export function buildCourse(scene, course, theme) {
     scene.add(tier);
   }
   if (grounded && !neon) scene.add(collarMesh(course, theme));
-  // salida marcada: losa de cristal verde con borde de color (solo temas con teePad)
-  if (theme.teePad && !neon) scene.add(teePadMesh(course.tee, theme.teePad, lift(course.tee[0], course.tee[1])));
   if (relief) {
     // el césped de verdad es una malla con relieve; la plataforma queda debajo
     geo.translate(0, -0.03, 0);
@@ -522,23 +547,37 @@ export function buildCourse(scene, course, theme) {
     return mesh;
   });
 
-  // bandera con tela que ondea
+  // bandera: el banderín del hub (logo bordado, ambas caras) con el mismo viento que el hub.
+  // El pivote va en el eje del mástil; la tela cuelga a su derecha (x > 0), como en el hub.
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.7, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.3, roughness: 0.3 }));
   pole.position.set(hx, hc + 0.85, hz);
   pole.castShadow = true;
-  const clothGeo = new THREE.PlaneGeometry(0.62, 0.38, 12, 4);
-  clothGeo.translate(0.31, -0.19, 0);
-  const cloth = new THREE.Mesh(clothGeo, new THREE.MeshStandardMaterial({ color: 0xff3b30, side: THREE.DoubleSide, roughness: 0.8 }));
-  cloth.position.set(hx, hc + 1.68, hz);
-  cloth.castShadow = true;
-  scene.add(pole, cloth);
+  const windSpec = flagWindSpec(getQuality(), reducedMotion());
+  const clothGeo = new THREE.PlaneGeometry(FLAG_W, FLAG_H, windSpec?.segW ?? 1, windSpec?.segH ?? 1);
   const clothBase = Float32Array.from(clothGeo.attributes.position.array);
+  const frontMat = new THREE.MeshStandardMaterial({ color: 0xe01212, roughness: 0.8, transparent: true, alphaTest: 0.3, side: THREE.FrontSide });
+  const backMat = new THREE.MeshStandardMaterial({ color: 0xe01212, roughness: 0.8, transparent: true, alphaTest: 0.3, side: THREE.BackSide });
+  const clothFront = new THREE.Mesh(clothGeo, frontMat);
+  const clothBack = new THREE.Mesh(clothGeo, backMat);
+  clothFront.position.x = clothBack.position.x = FLAG_W / 2;
+  clothFront.castShadow = clothBack.castShadow = true;
+  clothBack.visible = false;
+  const cloth = new THREE.Group(); // pivote en el mástil: la tela gira alrededor del palo
+  cloth.position.set(hx, hc + 1.51, hz);
+  cloth.add(clothFront, clothBack);
+  scene.add(pole, cloth);
+  // logo del hub: textura cargada en segundo plano; mientras tanto, tela roja lisa (sin error visible)
+  loadFlagTextures().then((tex) => {
+    if (!tex) return;
+    const tint = new THREE.Color(theme.flagTint ?? 0xffffff);
+    Object.assign(frontMat, { map: tex.front, color: tint });
+    Object.assign(backMat, { map: tex.back, color: tint });
+    clothBack.visible = true;
+    for (const m of [frontMat, backMat]) m.needsUpdate = true;
+  });
 
-  // tee: alfombrilla de salida
-  const tee = new THREE.Mesh(
-    new THREE.CircleGeometry(0.35, 24),
-    neon ? new THREE.MeshStandardMaterial({ color: neonColor(2), emissive: neonColor(2), emissiveIntensity: 0.6 }) : new THREE.MeshStandardMaterial({ color: 0x2f7d32, roughness: 1 }),
-  );
+  // salida: la misma alfombrilla circular en todos los temas (mismo tamaño, forma y color)
+  const tee = new THREE.Mesh(new THREE.CircleGeometry(0.35, 24), new THREE.MeshStandardMaterial({ color: 0x2f7d32, roughness: 1 }));
   tee.rotation.x = -Math.PI / 2;
   tee.position.set(course.tee[0], lift(...course.tee) + (theme.cyberCity ? 0.006 : 0.003), course.tee[1]);
   tee.receiveShadow = true;
@@ -607,19 +646,23 @@ export function buildCourse(scene, course, theme) {
         movers[i].position.x = p.x;
         movers[i].position.z = p.z;
       });
-      const p = clothGeo.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        const x = clothBase[i * 3];
-        p.setZ(i, Math.sin(x * 9 - t * 6) * 0.06 * x * 2);
+      // ondeo del hub (sin viento con calidad baja o reduced-motion: la tela queda quieta)
+      if (windSpec) {
+        const p = clothGeo.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const bx = clothBase[i * 3], by = clothBase[i * 3 + 1], bz = clothBase[i * 3 + 2];
+          const o = flagWaveOffset((bx + FLAG_W / 2) / FLAG_W, (by + FLAG_H / 2) / FLAG_H, t, windSpec);
+          p.setXYZ(i, bx + o.x, by + o.y, bz + o.z);
+        }
+        p.needsUpdate = true;
+        clothGeo.computeVertexNormals();
+        cloth.rotation.y = Math.sin(t * 0.7) * 0.3;
       }
-      p.needsUpdate = true;
-      clothGeo.computeVertexNormals();
-      cloth.rotation.y = Math.sin(t * 0.7) * 0.3;
       // la bandera se levanta cuando la bola se acerca, como en el golf real
       const nearFlag = Math.hypot(ballPos.x - hx, ballPos.z - hz) < 1.2;
       const targetY = nearFlag ? 1.25 : 0;
       pole.position.y += (hc + 0.85 + targetY - pole.position.y) * 0.1;
-      cloth.position.y = pole.position.y + 0.83;
+      cloth.position.y = pole.position.y + 0.66; // tela con su borde superior en la punta del palo
 
       // muros de neón e hielo: tiempo del sombreador, grietas y esquirlas (sin crear objetos)
       const wallDt = wallT === null ? 0 : t - wallT;
@@ -1397,39 +1440,6 @@ function drape(mesh, lift) {
   mesh.rotation.set(0, 0, 0);
   const p = mesh.geometry.attributes.position;
   for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + lift(p.getX(i), p.getZ(i)));
-}
-
-function roundedRect(w, d, r) {
-  const s = new THREE.Shape();
-  const x = -w / 2, y = -d / 2;
-  s.moveTo(x + r, y);
-  s.lineTo(x + w - r, y);
-  s.quadraticCurveTo(x + w, y, x + w, y + r);
-  s.lineTo(x + w, y + d - r);
-  s.quadraticCurveTo(x + w, y + d, x + w - r, y + d);
-  s.lineTo(x + r, y + d);
-  s.quadraticCurveTo(x, y + d, x, y + d - r);
-  s.lineTo(x, y + r);
-  s.quadraticCurveTo(x, y, x + r, y);
-  return s;
-}
-
-/** Losa de salida: cristal verde con un borde brillante (course.tee es el centro de la bola). */
-function teePadMesh([tx, tz], { color, w, d }, y) {
-  const g = new THREE.Group();
-  // el borde es un marco (con el hueco de la losa), para que no se vea a través del cristal
-  const frame = roundedRect(w + 0.2, d + 0.2, 0.24);
-  frame.holes.push(roundedRect(w, d, 0.16));
-  const border = new THREE.Mesh(new THREE.ShapeGeometry(frame, 12), new THREE.MeshBasicMaterial({ color }));
-  const pad = new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(w, d, 0.16), 12), new THREE.MeshLambertMaterial({ color: 0xa6efc7, transparent: true, opacity: 0.6 }));
-  border.rotation.x = pad.rotation.x = -Math.PI / 2;
-  border.position.y = 0.004;
-  pad.position.y = 0.007;
-  pad.receiveShadow = true;
-  g.add(border, pad);
-  // el centro de la losa queda un poco por detrás de la bola, hacia el fondo de la salida
-  g.position.set(tx, y, tz + 0.1);
-  return g;
 }
 
 function scaleUV(geo, su, sv) {

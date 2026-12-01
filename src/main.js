@@ -31,7 +31,9 @@ import { installThumbObserver, thumbCached, upgradeImg, warmThumbs } from './ui/
 import { mountAuth } from './ui/authScreen.js';
 import { LiveRoom } from './match/LiveRoom.js';
 import { seatLook } from './match/playerRules.js';
-import { buildRoster, humanLeaders, liveStandings, roundComplete, roundReady, seededRng } from './match/liveRules.js';
+import { finishLocalMatch, recordLocalHole, recordOnce, settleLocalMatch } from './match/matchClose.js';
+import { botSkinsOf, buildRoster, liveStandings, roundComplete, seededRng, waitingExit, withBotSkins } from './match/liveRules.js';
+import { createLiveClose } from './match/liveClose.js';
 import { notify } from './ui/notifyPopup.js';
 import { createNotifier } from './ui/notifier.js';
 import { createPartyWatch } from './match/partyWatch.js';
@@ -51,7 +53,7 @@ import './screens/texts/matchmaking.js';
 import { createHost } from './screens/host.js';
 import { createContext } from './screens/context.js';
 import { createNavigator } from './screens/navigate.js';
-import { createGoHome } from './screens/playLifecycle.js';
+import { createGoHome, createPlaySession, guardPlayNavigation } from './screens/playLifecycle.js';
 import { createThumbs } from './screens/skinThumbsHook.js';
 import { getQuality } from './game/render/quality.js';
 import { PERF, fitCourses, forcedCourses, perf } from './game/perfProbe.js';
@@ -65,7 +67,16 @@ import { keyOf, withCap } from './game/warmupRules.js';
 import { NEXT_WAIT_MS, canReuseGame, nextToPrepare } from './game/holeWindowRules.js';
 import { mountNetStats } from './ui/netStats.js';
 import { startVersionCheck } from './ui/versionCheck.js';
-import { lobbyButton } from './screens/components.js';
+import './screens/texts/pause.js';
+import { holePlace, livePlace, quitWarning } from './ui/pauseRules.js';
+import { createHoleEnd, createPlayLayers } from './ui/playLayers.js';
+import { overlayKey } from './ui/keys.js';
+import './screens/texts/results.js';
+import { tiebreakNotice } from './ui/resultScreen.js';
+import { prestigeUnlocked, scoreLabel } from './ui/resultRules.js';
+import { peekJustVerified, takeJustVerified } from './account/verifiedChannel.js';
+import { createWelcome } from './ui/welcomeFlow.js';
+import { deviceFromPointer } from './screens/tutorialRules.js';
 
 // hitos del arranque hacia el splash (no-op si no hay #splash: ?skinlab=1)
 // margen de 3 s: la portada no espera más que eso al motor de partida (la descarga sigue en segundo plano)
@@ -166,28 +177,55 @@ let testHole = null; // #hoyoN / #hoyoN-empate capturado al arrancar (el router 
 
 // guarda de «atrás»: en partida abre la pausa; en una mesa en vivo pide confirmación (T011)
 let gameGuard = null;
+let playStage = null; // pantalla de partida a la vista (objeto nuevo en cada paintApp; null al liberarla)
 let playScope = null; // listeners y timers de la partida en curso; se libera al salir o cambiar de hoyo
 let notifier = null;
 let partyWatch = null;
 
-function backGuard() {
-  if (gameGuard) return gameGuard();
-  // en la sala de espera «atrás» es como «Volver al lobby»: la búsqueda sigue (aviso flotante)
-  if (currentLive && !currentLive.finished && !currentLive.searching) {
-    if (!confirm('¿Seguro que quieres salir de la partida en vivo? Cuenta como abandono.')) return true; // cancelar conserva la pila
-    // aceptar = lo mismo que el botón de salir: abandona (stopLive -> leave) y vuelve a la raíz con la pila coherente
-    stopLive();
-    releasePlay();
-    router.reset(ROOT_SCREEN);
-    return true;
-  }
-  return false;
+let game = null;
+
+// pausa, confirmación de salida y resultado: una sola capa a la vez (src/ui/playLayers.js)
+const layers = createPlayLayers({
+  root: app,
+  getGame: () => game,
+  paintHost: () => paintApp(h('<main class="rs-host"></main>')),
+});
+
+/** Devuelve una función que dice si la pantalla de partida de ahora sigue a la vista: sin ella, nada tardío se pinta. */
+function stillHere() {
+  const stage = playStage;
+  return () => stage !== null && playStage === stage;
 }
 
-let game = null;
+const playSession = createPlaySession({
+  getStage: () => playStage,
+  getGame: () => game,
+  getLive: () => currentLive,
+  leaveFinale: () => leaveFinale(),
+  stopLive: () => stopLive(),
+  releasePlay: () => releasePlay(),
+});
+const liveQuitText = ({ match, hole, tying }) => quitWarning({ mode: 'live', entryFee: match.tier.entryFee, ...livePlace({ match, hole, tying }) });
+const askLiveQuit = (onQuit) => layers.askQuit({ text: liveQuitText(currentLive), tier: currentLive.match.tier, onQuit });
+
+function backGuard() {
+  if (layers.confirmOpen) return true; // ya está preguntando
+  if (layers.resultOpen) { layers.back(); return true; } // «atrás» sobre un resultado = su salida
+  if (gameGuard) return gameGuard();
+  // en la sala de espera «atrás» es como «Volver al lobby»: la búsqueda sigue (aviso flotante)
+  if (!playSession.roundOpen()) return false;
+  // cancelar conserva la pila; aceptar = lo mismo que el botón de salir: abandona (stopLive -> leave) y vuelve a la raíz
+  askLiveQuit(() => {
+    playSession.leave();
+    router.reset(ROOT_SCREEN);
+  });
+  return true;
+}
 
 // libera todo lo de la partida y de las pantallas heredadas (la usan paintApp() y goHome())
 function releasePlay() {
+  layers.closeAll(); // antes de soltar el juego: su cierre vuelve a poner en marcha el dibujo
+  playStage = null;
   game?.dispose();
   game = null;
   playScope?.dispose();
@@ -198,6 +236,8 @@ function releasePlay() {
 
 // F3: entre hoyos de la misma partida la canvas se suelta de la pantalla pero el juego (y su contexto WebGL) sigue
 function keepPlay() {
+  layers.closeAll();
+  playStage = null;
   game?.detach();
   playScope?.dispose();
   playScope = null;
@@ -234,39 +274,16 @@ async function waitNextHole() {
 function paintApp(content, { keepGame = false } = {}) {
   if (keepGame && persistOn() && game && !game.disposed) keepPlay();
   else releasePlay();
+  playStage = {};
   app.innerHTML = '';
   window.scrollTo(0, 0);
   app.append(content);
   bindHolo(app);
 }
 
-// Lobby flotante de las pantallas de partida: sale igual que «atrás» (pide confirmación si la partida en vivo no ha acabado)
-function leaveToLobby() {
-  if (backGuard()) return;
-  goHome();
-}
-
-/** Resultados en vivo: su volver es el botón Lobby flotante (lobbyButton) enlazado a leaveToLobby. (La sala de espera es la pantalla 'matchmaking'.) */
-function paintLive(view) {
-  paintApp(view);
-  view.querySelector('[data-lobby]')?.addEventListener('click', leaveToLobby);
-}
-
 // Atajos globales de navegación por teclado en menús y modales
 window.addEventListener('keydown', (e) => {
-  const overlay = document.querySelector('.overlay');
-  if (overlay) {
-    // dentro del panel de ajustes, Enter y las flechas son del control que tiene el foco
-    if (e.target.closest?.('.sp')) return;
-    if (e.code === 'Enter') {
-      const btn = overlay.querySelector('.primary, .next, .confirm, button:not(.close):not(.cancel)');
-      if (btn) { e.preventDefault(); btn.click(); return; }
-    } else if (e.code === 'Escape') {
-      const closeBtn = overlay.querySelector('.close, .cancel, .home, button');
-      if (closeBtn) { e.preventDefault(); closeBtn.click(); return; }
-    }
-    return;
-  }
+  if (overlayKey(e)) return;
   if (game || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
 
   const isNum = (n) => e.key === String(n) || e.code === `Digit${n}` || e.code === `Numpad${n}`;
@@ -301,6 +318,7 @@ let go = () => {};
 // Si el juego sigue vivo se libera primero (su contexto WebGL), así nunca coexisten dos; sin esperarla: el hub
 // se pinta con la imagen fija y la escena entra al llegar. Nada si hay sala en vivo sin acabar.
 function reviveHubScene() {
+  welcome?.start(); // popup de bienvenida pendiente (caducó la espera o no cargó la vista): se reintenta al llegar
   if (currentLive && !currentLive.finished && !currentLive.searching) return;
   if (game) releasePlay();
   hubPreloader.reload().then((scene) => {
@@ -362,18 +380,8 @@ function showBlocked(code) {
     </div>`);
   overlay.querySelector('.go')?.addEventListener('click', () => go('account'));
   overlay.querySelector('.back').addEventListener('click', () => overlay.remove());
-  app.append(overlay);
+  layers.showNotice(overlay);
 }
-
-// ---------- ranking de victorias ----------
-
-/** Aviso de marco nuevo si la partida hizo cruzar un nivel de prestigio. */
-const prestigeNote = (gained) => {
-  const now = framesUnlocked(gained.level.level);
-  if (now.length <= framesUnlocked(gained.levelBefore).length) return '';
-  const f = now.at(-1);
-  return `<p class="reward-note prestige-note" style="${frameStyle(f)}"><i></i>¡Marco de prestigio ${esc(f.name)} desbloqueado!</p>`;
-};
 
 // ---------- matchmaking ----------
 
@@ -440,7 +448,7 @@ async function startMatch(tier, rematchOf = null) {
   go('matchmaking');
   perf.mark('room:shown');
   // F2: el hoyo 1 se prepara oculto mientras se llenan los asientos (con la sala ya tapando el hub)
-  warm = gamePreloader.warm(warmRequest(match.courses[0], match.players.filter((p) => p.isBot).length));
+  warm = gamePreloader.warm(warmRequest(match.courses[0], botSkinsOf(match, match.players)));
   const quit = () => { warm.cancel(); };
   // F5: la sala dura al menos ROOM_MIN_MS desde el clic (`?room=old` o ROOM_MIN_MS = 0: tiempos de antes)
   const roomMin = new URLSearchParams(location.search).get('room') === 'old' ? 0 : ROOM_MIN_MS;
@@ -478,7 +486,7 @@ async function startMatch(tier, rematchOf = null) {
  * Pantalla de juego. mode 'hole' es un hoyo normal; 'tiebreak' es el hoyo
  * sin agujero del desempate (un tiro, gana el más cercano).
  */
-function playScreen(match, { course, title, subtitle, players, onDone, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, freePlay = false, onRestartHole = null, onSelectMap = null, rivals = null, live = false, onGame = null, onShots = null, prepared = null, reuse = false }) {
+function playScreen(match, { course, title, subtitle, players, onDone, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, freePlay = false, onRestartHole = null, onSelectMap = null, rivals = null, live = false, onGame = null, onShots = null, prepared = null, reuse = false, courseNumber = null, place = () => ({}) }) {
   const tiebreak = !!course.noCup;
   // F3: hoyo siguiente de la misma partida (o Modo Libre siguiente/repetir): mismo juego, mismo renderer
   const keep = reusableGame({ reuse, live, prepared });
@@ -513,17 +521,17 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
         <span>${freePlay ? `Modo Libre · Par ${course.par} · Sin tiempo ni rivales` : tiebreak ? 'Deja la bola lo más cerca de la diana' : `Par ${course.par}`}</span>
         ${course.tip && !tiebreak ? `<em>${course.tip}</em>` : ''}
       </div>
-      <div class="overview-banner"><span class="ov-mouse">Vista General del Mapa · Mueve el ratón para orbitar · Pulsa <kbd>Espacio</kbd> para volver</span><span class="ov-touch">Vista del mapa · Desliza para girarla</span></div>
+      <div class="overview-banner"><span class="ov-mouse">Vista General del Mapa · Mueve el ratón para orbitar · Pulsa <kbd>Espacio</kbd> para volver</span><span class="ov-touch">Vista del mapa · Desliza para girarla · Pellizca para el zoom</span></div>
       <div class="cup-banner"></div>
       <div class="hole-timer" hidden><small>Tiempo para embocar</small><b>${timeLimit ?? ''}</b></div>
       <div class="hint">
-        <span class="hint-touch">Desliza: cámara · Arrastra la bola hacia atrás: tiro</span>
-        <span class="hint-mouse">Ratón para apuntar · Clic Izquierdo para calcular y disparar · <kbd>Espacio</kbd> Ver mapa · <kbd>Esc</kbd> Ajustes</span>
+        <span class="hint-touch">Desliza: cámara · Pellizca: zoom · Arrastra la bola hacia atrás: tiro</span>
+        <span class="hint-mouse">Ratón para apuntar · Clic Izquierdo para calcular y disparar · Rueda: zoom · <kbd>Espacio</kbd> Ver mapa · <kbd>Esc</kbd> Ajustes</span>
       </div>
       <div class="desktop-controls-bar">
         <span><kbd>Ratón</kbd> Apuntar y Disparar</span>
         <span><kbd>Clic Der</kbd> Cámara</span>
-        <span><kbd>Rueda</kbd> Zoom / Fuerza</span>
+        <span><kbd>Rueda</kbd> Zoom</span>
         <span><kbd>Espacio</kbd> Vista mapa completo</span>
         <span><kbd>Esc</kbd> Ajustes</span>
         ${freePlay ? '<span><kbd>R</kbd> Reiniciar hoyo</span>' : ''}
@@ -537,8 +545,9 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
     </main>`);
   const gameClass = loadGolfGame();
   paintApp(view, { keepGame: keep });
+  const here = stillHere();
   gameClass.then((GolfGame) => {
-    if (!view.isConnected) { prepared?.dispose(); return; } // se salió de la pantalla mientras cargaba el motor
+    if (!here() || !view.isConnected) { prepared?.dispose(); return; } // se salió de la pantalla mientras cargaba el motor
     playScope?.dispose();
     playScope = createScope();
     // marcador de tus golpes (abajo a la derecha): solo lo mueve el onStroke local, nunca los rivales
@@ -570,7 +579,6 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
     const mapBtn = view.querySelector('.map-btn');
     const stageEl = view.querySelector('.stage');
     const timerEl = view.querySelector('.hole-timer');
-    let finished = false;
     const showDistance = () => distEl && (distEl.textContent = `${game.distanceToCup().toFixed(tiebreak ? 2 : 1)} m`);
     const netEl = view.querySelector('.net-stats');
     if (netEl) mountNetStats(netEl, { ping: backend?.ping });
@@ -580,140 +588,78 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
       cupBanner.textContent = text;
       cupBanner.classList.add('show');
     };
-    const finish = (strokes) => {
-      if (finished) return;
-      finished = true;
+    let holeGame = null; // el juego de este hoyo: `game` puede ser ya el de otra pantalla
+    const finish = createHoleEnd({
+      layers,
+      getGame: () => holeGame,
+      isCurrent: (g) => here() && game === g,
+      onEnd: (g) => {
+        perf.stopFrames(`hole${perf.hole()}`);
+        perf.mark('hole:done', { gl: perf.gl(g.renderer, 'hole:done') });
+      },
+      onDone: (g, strokes) => onDone(g, strokes, banner),
+    });
+    // Modo Libre: reiniciar el hoyo y cambiar de mapa los usan el HUD, la tecla R y el menú de pausa
+    const restartHole = () => {
+      if (onRestartHole) onRestartHole();
+      else if (game) {
+        game.restart();
+        paintStrokes(0);
+        showDistance();
+        toast('Hoyo reiniciado al tee', '#00f076');
+      }
+    };
+    const selectMap = () => {
       game.locked = true;
-      game?.exitPointerLock?.();
-      perf.stopFrames(`hole${perf.hole()}`);
-      perf.mark('hole:done', { gl: perf.gl(game?.renderer, 'hole:done') });
-      onDone(game, strokes, banner);
+      game.exitPointerLock?.();
+      game.dispose();
+      if (onSelectMap) onSelectMap();
+      else go('freeplay');
     };
     stageEl?.addEventListener('click', () => {
-      if (!game?.overview && !view.querySelector('.in-game-settings-overlay')) {
+      if (!game?.overview && !layers.pauseOpen) {
         game?.requestPointerLock?.();
       }
     });
 
-    gameGuard = () => { openSettingsMenu(); return true; };
+    gameGuard = () => {
+      openSettingsMenu(); // con un aviso a la vista no hace nada
+      return true;
+    };
+    // menú de pausa (src/ui/pauseMenu.js): Esc, el botón del HUD y «atrás» lo abren; la misma entrada lo cierra
     function openSettingsMenu() {
-      const existing = view.querySelector('.in-game-settings-overlay');
-      if (existing) {
-        existing.remove();
-        game.setPaused?.(false);
-        game.requestPointerLock?.();
-        return;
-      }
+      if (layers.pauseOpen) return layers.resumePause();
+      if (!layers.canPause) return;
       game.setPaused?.(true);
       game.exitPointerLock?.();
-      const overlay = h(`
-        <div class="overlay in-game-settings-overlay">
-          <div class="in-game-settings-modal">
-            <div class="settings-modal-header">
-              <div class="settings-title">
-                <h3>Ajustes de Partida</h3>
-              </div>
-              <button class="close-settings-btn" aria-label="Cerrar ajustes">${icon('close')}Cerrar</button>
-            </div>
-
-            <div class="settings-modal-body">
-              <div class="settings-row">
-                <div class="settings-label">
-                  <strong>Pantalla</strong>
-                  <small>Modo inmersivo de pantalla completa</small>
-                </div>
-                <button class="settings-btn toggle-fs-btn">
-                  ${icon('fullscreen')}<span class="btn-text">${document.fullscreenElement ? 'Ventana' : 'Pantalla Completa'}</span>
-                </button>
-              </div>
-
-              <div class="settings-row">
-                <div class="settings-label">
-                  <strong>Vista de Campo</strong>
-                  <small>Ver todo el terreno en 3D</small>
-                </div>
-                <button class="settings-btn toggle-overview-btn">
-                  ${icon('eye')}<span class="btn-text">${game.overview ? 'Volver a la bola' : 'Ver todo el terreno'}</span>
-                </button>
-              </div>
-
-              <div class="ig-settings-panel"></div>
-            </div>
-
-            <div class="settings-modal-footer">
-              <button class="primary resume-btn">${icon('play')}Reanudar partida</button>
-              ${freePlay ? `<button class="secondary restart-settings-btn">${icon('restart')}Reiniciar Hoyo</button><button class="secondary map-settings-btn">${icon('map')}Cambiar de Mapa</button>` : ''}
-              <button class="danger quit-btn">${icon('logout')}Salir al Lobby</button>
-            </div>
-          </div>
-        </div>
-      `);
-
-      const close = () => {
-        overlay.remove();
-        game.setPaused?.(false);
-        game.requestPointerLock?.();
-      };
-
-      overlay.querySelector('.close-settings-btn').addEventListener('click', close);
-      overlay.querySelector('.resume-btn').addEventListener('click', close);
-      overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) close();
+      const mode = freePlay ? 'free' : live ? 'live' : 'practice';
+      const at = place(); // hoyo a la vista y si ya está enviado: lo mismo que usa «atrás»
+      const secsLeft = () => (game.deadlineTick != null ? Math.max(0, Math.ceil((game.deadlineTick - game.tick) / 120)) : null);
+      layers.openPause(view, {
+        mode,
+        tier: match?.tier ?? null,
+        title: { ...at, tiebreak, courseNumber },
+        chips: { par: course.par, strokes: shownStrokes, courseName: course.name },
+        quit: { ...at, entryFee: match?.tier?.entryFee ?? 0 },
+        clock: freePlay ? null : secsLeft,
+        canFullscreen: !!document.fullscreenEnabled,
+        isOverview: !!game.overview,
+        mountSettings: (host) => mountSettingsPanel(host, { layout: 'modal', section: lastSection(), onQuality: () => game.refreshQuality?.() }),
+        actions: {
+          onResume: () => {
+            game.setPaused?.(false);
+            game.requestPointerLock?.();
+          },
+          onOverview: () => game.setOverview(!game.overview),
+          onRestart: freePlay ? restartHole : null,
+          onMap: freePlay ? () => { game.setPaused?.(false); selectMap(); } : null,
+          onQuit: () => {
+            game.setPaused?.(false);
+            game.dispose();
+            goHome();
+          },
+        },
       });
-
-      // controles, calidad y sonido: el mismo panel que la pantalla Ajustes; se aplican al momento
-      mountSettingsPanel(overlay.querySelector('.ig-settings-panel'), { layout: 'modal', section: lastSection(), onQuality: () => game.refreshQuality?.() });
-
-      const fsModalBtn = overlay.querySelector('.toggle-fs-btn');
-      fsModalBtn.addEventListener('click', () => {
-        if (!document.fullscreenElement) {
-          document.documentElement.requestFullscreen().catch(() => { });
-        } else {
-          document.exitFullscreen().catch(() => { });
-        }
-        setTimeout(() => {
-          const isFs = !!document.fullscreenElement;
-          fsModalBtn.querySelector('.btn-text').textContent = isFs ? 'Ventana' : 'Pantalla Completa';
-        }, 100);
-      });
-
-      const ovBtn = overlay.querySelector('.toggle-overview-btn');
-      ovBtn.addEventListener('click', () => {
-        game.setOverview(!game.overview);
-        close();
-      });
-
-      overlay.querySelector('.quit-btn').addEventListener('click', () => {
-        if (confirm('¿Seguro que quieres salir al menú principal?')) {
-          overlay.remove();
-          game.setPaused?.(false);
-          game.dispose();
-          goHome();
-        }
-      });
-
-      if (freePlay) {
-        overlay.querySelector('.restart-settings-btn')?.addEventListener('click', () => {
-          close();
-          if (onRestartHole) {
-            onRestartHole();
-          } else if (game) {
-            game.restart();
-            paintStrokes(0);
-            showDistance();
-            toast('Hoyo reiniciado al tee', '#00f076');
-          }
-        });
-        overlay.querySelector('.map-settings-btn')?.addEventListener('click', () => {
-          overlay.remove();
-          game.setPaused?.(false);
-          game.dispose();
-          if (onSelectMap) onSelectMap();
-          else go('freeplay');
-        });
-      }
-
-      view.append(overlay);
     }
 
     const handlers = {
@@ -771,7 +717,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
         setChip('me', 'DQ', true);
         banner('¡Tiempo! Descalificado');
         cupBanner.classList.add('dq');
-        setTimeout(() => finish(maxStrokesOf(course)), 1600);
+        playScope.timeout(() => finish(maxStrokesOf(course)), 1600); // si sale antes, no acaba el hoyo de otra partida
       },
       onLip: () => notify('¡Uy! Demasiado fuerte para entrar', '#ffffff'),
       onLava: () => notify(`${icon('fire')} ¡A la lava! Vuelves al sitio del golpe`, '#ff8a3a'),
@@ -782,51 +728,35 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
         showDistance();
         if (tiebreak) {
           setChip('me', `${game.distanceToCup().toFixed(2)}m`, true);
-          setTimeout(() => finish(n), 900);
+          playScope.timeout(() => finish(n), 900);
         } else if (!freePlay && n >= maxStrokesOf(course)) finish(n);
       },
     };
     // hoyo preparado en la sala: se le dan los avisos y su canvas pasa a la pantalla (load toma el camino rápido).
     // F3: con el juego de la partida en curso, igual: sus avisos y su canvas a esta pantalla; load intercambia la escena
     const kept = keep && game && !game.disposed ? game : null;
-    game = prepared ?? kept ?? new GolfGame(stageEl, handlers);
+    holeGame = game = prepared ?? kept ?? new GolfGame(stageEl, handlers);
     if (prepared || kept) {
       game.setHandlers(handlers);
       game.attach(stageEl);
     }
-    game.load(course, { bots: freePlay ? [] : rivals ?? players.filter((p) => p.isBot), skin: progress.skin, instance: progress.instance(progress.skin.id), firstSunkTick, timeLimit: freePlay ? null : timeLimit, live });
+    game.load(course, { bots: freePlay ? [] : withBotSkins(match.id, rivals ?? players.filter((p) => p.isBot)), skin: progress.skin, instance: progress.instance(progress.skin.id), firstSunkTick, timeLimit: freePlay ? null : timeLimit, live });
     paintStrokes(0); // hoyo nuevo (también el preparado en la sala): el marcador empieza en 0
     onGame?.(game, { toast, view });
     showDistance();
     if (freePlay) {
       view.querySelector('.restart-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (onRestartHole) onRestartHole();
-        else if (game) {
-          game.restart();
-          paintStrokes(0);
-          showDistance();
-          toast('Hoyo reiniciado al tee', '#00f076');
-        }
+        restartHole();
       });
       view.querySelector('.map-select-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
-        game.locked = true;
-        game.exitPointerLock?.();
-        game.dispose();
-        if (onSelectMap) onSelectMap();
-        else go('freeplay');
+        selectMap();
       });
       const onKeyR = (e) => {
-        if (e.code === 'KeyR' && !game?.paused && !view.querySelector('.in-game-settings-overlay')) {
+        if (e.code === 'KeyR' && !game?.paused && !layers.pauseOpen) {
           e.preventDefault();
-          if (onRestartHole) onRestartHole();
-          else if (game) {
-            game.restart();
-            paintStrokes(0);
-            showDistance();
-            toast('Hoyo reiniciado al tee', '#00f076');
-          }
+          restartHole();
         }
       };
       playScope.on(window, 'keydown', onKeyR);
@@ -879,68 +809,96 @@ function playHole(match, index, { prepared = null, reuse = false } = {}) {
     title: `Hoyo ${index + 1}/${match.holes}`,
     subtitle: `Hoyo ${index + 1}`,
     players: match.players,
+    place: () => holePlace({ index, holes: match.holes, sent: !!match.myHoles[index] }),
     onDone: (g, strokes) => {
       const bots = g.finishBots();
       const dq = g.timedOut;
       // F3: el hoyo siguiente se construye mientras se ve el resultado de este (nunca durante el hoyo)
       const nxt = nextToPrepare({ mode: match.service === practice ? 'practice' : 'local', index, holes: match.holes });
-      if (nxt?.kind === 'hole') prepareNextHole(COURSES[match.courses[nxt.index]], match.players.filter((p) => p.isBot).length);
+      if (nxt?.kind === 'hole') prepareNextHole(COURSES[match.courses[nxt.index]], botSkinsOf(match, match.players));
       match.myHoles[index] = { strokes, par: course.par };
-      Promise.resolve()
-        .then(() => match.service.recordHole(match, index, course.par, strokes, bots, maxStrokesOf(course)))
-        .then((standings) => showHoleResult(match, index, course, strokes, standings, dq))
-        .catch(() => alertMsg('Se ha perdido la conexión con el servidor. Tu partida sigue guardada.'));
+      match.lastHole = { strokes, par: course.par, dq }; // el final lo enseña como franja «Último hoyo»
+      const last = index + 1 >= match.holes;
+      recordLocalHole({
+        match,
+        last,
+        record: () => match.service.recordHole(match, index, course.par, strokes, bots, maxStrokesOf(course)),
+        isCurrent: stillHere(),
+        onHole: (standings) => showResultScreen(practiceHoleModel(match, index, course, strokes, standings, dq)),
+        onLast: () => afterLastHole(match),
+        onError: () => alertMsg('Se ha perdido la conexión con el servidor. Tu partida sigue guardada.'),
+        recordMatch,
+      });
     },
   });
 }
 
-function scoreLabel(strokes, par) {
-  if (strokes === 1) return '¡Hoyo en uno!';
-  const d = strokes - par;
-  return { '-3': '¡Albatros!', '-2': '¡Eagle!', '-1': '¡Birdie!', 0: 'Par', 1: 'Bogey', 2: 'Doble bogey' }[d] ?? `+${d}`;
+// ---------- resultado único (src/ui/resultScreen.js) ----------
+// Un solo punto pinta cualquier resultado (hoyo, espera en vivo y final). Los modelos de abajo solo pasan datos:
+// los textos y las reglas viven en resultRules.js y texts/results.js.
+
+/** Quien llama tras una espera comprueba antes que sigue en su partida. */
+function showResultScreen(model) {
+  layers.showResult(model);
 }
 
-function standingsTable(players, highlightPayout) {
-  return `<ol class="standings">${players
-    .map(
-      (p, i) => `<li class="${p.id === 'me' ? 'me' : ''} ${(p.position ?? i + 1) === 1 ? 'first' : ''}" style="--c:${p.color}">
-        <span class="pos">${(p.position ?? i + 1) === 1 ? icon('trophy') : p.position ?? i + 1}</span>
-        <span class="name"><i></i>${p.name}</span>
-        <span class="scores">${p.scores ? p.scores.join(' · ') : p.finished ? 'Terminado' : `Jugando · ${p.holesPlayed} hoyo${p.holesPlayed === 1 ? '' : 's'}`}${p.tiebreak !== undefined ? ` · ${p.tiebreak.toFixed(2)}m` : ''}</span>
-        <b>${p.total ?? '—'}</b>
-        ${highlightPayout && p.payout ? `<span class="payout">+${fmt(p.payout)}</span>` : ''}
-      </li>`,
-    )
-    .join('')}</ol>`;
+/** Fila de clasificación del modelo: datos de la partida + avatar y marco del asiento. */
+const toRow = (p) => ({
+  id: p.id, name: p.name, color: p.color, isBot: !!p.isBot, me: p.id === 'me', position: p.position, total: p.total,
+  payout: p.payout, tiebreak: p.tiebreak, scores: p.scores, ...seatAvatar(p),
+});
+
+/** Tarjeta de golpes: una casilla por hoyo de la partida; null los que faltan por jugar. */
+const holeCard = (match) => Array.from({ length: match.holes }, (_, i) => match.myHoles?.[i] ?? null);
+/** Par de cada hoyo de la partida, sacado del curso (no de la tarjeta: un hoyo sin golpes propios también tiene par). */
+const holePars = (match) => Array.from({ length: match.holes }, (_, i) => COURSES[match.courses[i]]?.par ?? null);
+
+/** Lo que el estado final enseña de tu progreso (XP, marco, racha, recompensas). */
+function finalExtras(gained) {
+  const frame = prestigeUnlocked(gained, framesUnlocked);
+  return {
+    gained,
+    prestige: frame ? { name: frame.name, style: frameStyle(frame.frame) } : null,
+    streak: progress.state.streak,
+    pendingRewards: progress.claimable.length,
+  };
 }
 
-function holeHeader(strokes, par, dq) {
-  if (dq) return `<h2 class="score-title">Descalificado</h2><p class="sub">No embocaste a tiempo · se apuntan ${strokes} golpes</p>`;
-  return `<h2 class="score-title">${scoreLabel(strokes, par)}</h2><p class="sub">${strokes} golpe${strokes === 1 ? '' : 's'} · par ${par}</p>`;
-}
+/** «Abrir»: reclama las recompensas pendientes y devuelve cuántas quedan. */
+const claimAndCount = async () => {
+  await claimRewards();
+  return progress.claimable.length;
+};
 
-function showHoleResult(match, index, course, strokes, standings, dq = false) {
-  const last = index + 1 >= match.holes;
-  const good = !dq && strokes <= course.par;
-  const overlay = h(`
-    <div class="overlay">
-      <div class="card ${good ? 'good' : ''}">
-        ${holeHeader(strokes, course.par, dq)}
-        ${standingsTable(standings)}
-        <button class="primary next">${last ? 'Ver resultado' : 'Siguiente hoyo'}${icon('next')}</button>
-      </div>
-    </div>`);
-  let going = false;
-  overlay.querySelector('.next').addEventListener('click', async () => {
-    if (going) return;
-    going = true;
-    if (last) return afterLastHole(match);
-    perf.mark('hole:next:click');
-    await waitNextHole(); // hoyo siguiente preparado (F3): como mucho NEXT_WAIT_MS
-    if (!overlay.isConnected) return; // se salió mientras tanto
-    playHole(match, index + 1, { reuse: true });
-  });
-  app.append(overlay);
+/** Sonidos del final: el ambiente del podio, el jingle con la medalla y las monedas con premio. */
+const finalHooks = (won, position) => ({
+  enter: () => enterFinale(),
+  medal: () => sfx.endJingle(won, position),
+  coins: () => sfx.coins(),
+});
+
+/** Resultado de un hoyo de práctica o de mesa local (estado «hole»). «Siguiente hoyo» espera al hoyo preparado (F3). */
+function practiceHoleModel(match, index, course, strokes, standings, dq) {
+  return {
+    state: 'hole',
+    mode: match.service === practice ? 'practice' : 'local',
+    tier: match.tier,
+    card: holeCard(match),
+    pars: holePars(match),
+    hole: { index, holes: match.holes, par: course.par, strokes, dq, distance: null },
+    standings: standings.map((p) => toRow(p)),
+    exitWarning: quitWarning({ mode: 'practice', entryFee: match.tier.entryFee }), // «atrás» pregunta antes
+    actions: {
+      nextNumber: null,
+      onNext: async () => {
+        perf.mark('hole:next:click');
+        await waitNextHole(); // hoyo siguiente preparado (F3): como mucho NEXT_WAIT_MS
+        if (!layers.resultOpen) return; // se salió mientras tanto
+        playHole(match, index + 1, { reuse: true });
+      },
+      onExit: () => goHome(), // solo para «atrás»: el hoyo no lleva botón de salir
+    },
+  };
 }
 
 // ---------- desempate ----------
@@ -956,28 +914,25 @@ function afterLastHole(match) {
   const tied = leaders(match.players);
   if (tied.length < 2) return showResults(match);
   const meTied = tied.some((p) => !p.isBot);
-  const overlay = h(`
-    <div class="overlay">
-      <div class="card tiebreak-card">
-        <div class="vs">${tied.map((p) => `<span class="avatar" style="--c:${p.color}">${p.name[0]}</span>`).join('<em>VS</em>')}</div>
-        <h2 class="score-title">¡Empate a ${tied[0].total}!</h2>
-        <p class="sub">${tied.map((p) => p.name).join(', ')} van al desempate. Hoyo sin agujero: un solo tiro y gana quien deje la bola más cerca de la diana.</p>
-        <button class="primary next">${meTied ? 'Jugar desempate' : 'Ver desempate'}${icon('next')}</button>
-      </div>
-    </div>`);
+  const overlay = tiebreakNotice({
+    tier: match.tier,
+    tied: tied.map((p) => toRow(p)),
+    total: tied[0].total,
+    meTied,
+    onPlay: async () => {
+      if (!meTied) {
+        overlay.remove(); // si no, el aviso taparía el resultado
+        return simulateTiebreak(match, tied);
+      }
+      await waitNextHole();
+      if (!overlay.isConnected) return;
+      playTiebreak(match, tied);
+    },
+  });
   // F3: el desempate se construye mientras se ve este aviso (solo si lo juegas tú)
   const nxt = nextToPrepare({ mode: match.service === practice ? 'practice' : 'local', index: match.holes - 1, holes: match.holes, tied: meTied });
-  if (nxt?.kind === 'tiebreak') prepareNextHole(TIEBREAK_COURSE, tied.filter((p) => p.isBot).length);
-  let going = false;
-  overlay.querySelector('.next').addEventListener('click', async () => {
-    if (going) return;
-    going = true;
-    if (!meTied) return simulateTiebreak(match, tied);
-    await waitNextHole();
-    if (!overlay.isConnected) return;
-    playTiebreak(match, tied);
-  });
-  app.append(overlay);
+  if (nxt?.kind === 'tiebreak') prepareNextHole(TIEBREAK_COURSE, botSkinsOf(match, tied));
+  layers.showNotice(overlay);
 }
 
 function playTiebreak(match, tied) {
@@ -988,11 +943,14 @@ function playTiebreak(match, tied) {
     title: 'Desempate',
     subtitle: 'Muerte súbita',
     players: tied,
+    place: () => holePlace({ index: match.holes, holes: match.holes, tiebreak: true }),
     onDone: (g, _strokes, banner) => {
       const distances = { me: g.distanceToCup(), ...g.botDistances() };
+      // la partida ya está decidida: se cierra, paga y suma la XP ahora. Lo que se cancela al salir es enseñar el final
+      settleLocalMatch(match, distances, recordMatch).catch(() => {}); // si falla, showResults lo intenta y deja reintentar
       const winner = Object.entries(distances).sort((a, b) => a[1] - b[1])[0][0];
       banner(winner === 'me' ? '¡El más cercano!' : 'Casi…');
-      setTimeout(() => showTiebreakResult(match, tied, distances), 1400);
+      playScope.timeout(() => showResults(match, distances), 1400);
     },
   });
 }
@@ -1006,53 +964,59 @@ function simulateTiebreak(match, tied) {
     bot.finishInstantly(0);
     distances[p.id] = Math.hypot(bot.ball.x - TIEBREAK_COURSE.cup[0], bot.ball.z - TIEBREAK_COURSE.cup[1]);
   }
-  showTiebreakResult(match, tied, distances);
-}
-
-function showTiebreakResult(match, tied, distances) {
-  app.querySelector('.overlay')?.remove();
-  const rows = [...tied].sort((a, b) => distances[a.id] - distances[b.id]);
-  const overlay = h(`
-    <div class="overlay">
-      <div class="card tiebreak-card">
-        <h2 class="score-title">Desempate</h2>
-        <ol class="standings">${rows
-      .map((p, i) => `<li class="${p.id === 'me' ? 'me' : ''} ${i === 0 ? 'first' : ''}" style="--c:${p.color}"><span class="pos">${i + 1}</span><span class="name"><i></i>${p.name}</span><span></span><b>${distances[p.id].toFixed(2)} m</b></li>`)
-      .join('')}</ol>
-        <button class="primary next">Ver resultado${icon('next')}</button>
-      </div>
-    </div>`);
-  overlay.querySelector('.next').addEventListener('click', () => showResults(match, distances));
-  app.append(overlay);
+  showResults(match, distances);
 }
 
 // ---------- resultados ----------
 
-async function showResults(match, tiebreak = {}) {
-  let result;
-  try {
-    result = await match.service.finish(match, tiebreak);
-  } catch {
-    return alertMsg('No se ha podido cerrar la partida. Prueba otra vez.');
-  }
-  const won = result.me.position === 1 || result.me.payout > 0;
-  const tiebreakWon = won && tiebreak.me !== undefined;
-  const gained = progress.recordMatch({ position: result.me.position, won, entryFee: match.tier.entryFee, holes: match.myHoles.filter(Boolean), tiebreakWon });
-  showEndOverlay({
-    onRematch: () => startMatch(match.tier),
-    won,
-    position: result.me.position,
-    total: PLAYERS_PER_MATCH,
-    prize: match.tier.entryFee ? (won ? `Premio ${coin(result.me.payout)}` : `Bote ${coin(result.pot)} para el ganador`) : 'Partida de práctica',
-    ranking: result.ranking,
-    legal: match.tier.entryFee ? `Bote ${fmt(result.pot)} · comisión ${fmt(result.commission)} · premio ${fmt(result.prize)}` : '',
-    holes: match.myHoles.filter(Boolean),
-    gained,
+/** Metros del desempate: los tuyos, el mejor y tu puesto (null si no jugaste el desempate). */
+function tiebreakInfo(distances) {
+  if (distances?.me == null) return null;
+  const sorted = Object.values(distances).sort((a, b) => a - b);
+  return { mine: distances.me, best: sorted[0], position: sorted.indexOf(distances.me) + 1 };
+}
+
+/** Suma la XP, la victoria y la racha. Solo se pasa a los cierres de matchClose.js, que la llaman una vez por partida. */
+const recordMatch = (summary) => progress.recordMatch(summary);
+
+function showResults(match, tiebreak = {}) {
+  return finishLocalMatch({
+    match,
+    tiebreak,
+    isCurrent: stillHere(),
+    record: recordMatch,
+    show: (end) => showResultScreen(localFinalModel(match, tiebreak, end)),
+    fail: (retry) => retryMsg('No se ha podido cerrar la partida.', retry, { cancelLabel: 'Volver al lobby', onCancel: () => goHome() }),
   });
 }
 
-// Final de partida: 1) resultado con XP y aviso de recompensas, sobre el propio juego;
-// 2) recompensas, ya fuera del juego, al salir hacia el menú; 3) menú principal.
+/** Estado «final» de práctica y mesa local. */
+function localFinalModel(match, tiebreak, { result, won, gained }) {
+  const paid = match.tier.entryFee > 0;
+  return {
+    state: 'final',
+    mode: match.service === practice ? 'practice' : 'local',
+    status: paid ? 'settled' : 'practice',
+    tier: match.tier,
+    card: holeCard(match),
+    pars: holePars(match),
+    me: { position: result.me.position, of: PLAYERS_PER_MATCH, payout: result.me.payout, total: result.me.total },
+    ranking: result.ranking.map((p) => toRow(p)),
+    winnerTotal: result.ranking[0].total,
+    tiebreak: tiebreakInfo(tiebreak),
+    lastHole: match.lastHole ?? null,
+    money: paid ? { pot: result.pot, commission: result.commission, prize: result.prize } : null,
+    ...finalExtras(gained),
+    hooks: finalHooks(won, result.me.position),
+    actions: {
+      onAgain: () => startMatch(match.tier), // el resultado sigue a la vista hasta que empieza: si falla, se puede repetir
+      onExit: () => goHome(),
+      onClaim: claimAndCount,
+    },
+  };
+}
+
+// Recompensas pendientes: se abren con «Abrir» en el resultado; las que queden, al llegar al hub o a Mesas.
 let rewardsOpen = false;
 
 async function claimRewards() {
@@ -1065,57 +1029,6 @@ async function claimRewards() {
   } finally {
     rewardsOpen = false;
   }
-}
-
-function showEndOverlay({ won, position, total, prize, ranking, legal, holes, gained, onRematch }) {
-  app.querySelector('.overlay')?.remove();
-  const levelUp = gained.level.level > gained.levelBefore;
-  const pending = progress.claimable.length;
-  const overlay = h(`
-    <div class="overlay end-overlay">
-      <div class="card end-card ${won ? 'good' : ''}">
-        <div class="trophy">${won ? 'Victoria' : `Puesto #${position}`}</div>
-        <h2 class="score-title">${won ? '¡Has ganado!' : `Posición ${position} de ${total}`}</h2>
-        <p class="sub">${prize}</p>
-        <div class="xp-card">
-          <div class="xp-head"><b>+${gained.xp} XP</b><span>${levelUp ? `¡Nivel ${gained.level.level}!` : `Nivel ${gained.level.level}`}</span></div>
-          <span class="bar"><i style="--to:${(gained.level.into / gained.level.need) * 100}%"></i></span>
-        </div>
-        ${prestigeNote(gained)}
-        ${pending ? `<p class="reward-note"><i></i>${pending === 1 ? 'Tienes 1 recompensa por reclamar' : `Tienes ${pending} recompensas por reclamar`}</p>` : ''}
-        ${statsGrid(holes)}
-        ${standingsTable(ranking, true)}
-        ${legal ? `<p class="legal">${legal}</p>` : ''}
-        <div class="row">
-          <button class="primary again">${icon('restart')}Revancha</button>
-          <button class="ghost next">${pending ? `${icon('coins')}Reclamar y salir` : `${icon('back')}Salir`}</button>
-        </div>
-      </div>
-    </div>`);
-  overlay.querySelector('.again').addEventListener('click', (e) => {
-    e.target.disabled = true;
-    overlay.remove();
-    onRematch();
-  });
-  overlay.querySelector('.next').addEventListener('click', () => goHome());
-  app.append(overlay);
-  enterFinale();
-  sfx.endJingle(won, position);
-}
-
-function statsGrid(holes) {
-  if (!holes.length) return '';
-  const strokes = holes.reduce((a, x) => a + x.strokes, 0);
-  const diff = strokes - holes.reduce((a, x) => a + x.par, 0);
-  const birdies = holes.filter((x) => x.strokes < x.par).length;
-  const best = holes.reduce((a, x) => (x.strokes - x.par < a.strokes - a.par ? x : a));
-  const cell = (k, v) => `<div><b>${v}</b><span>${k}</span></div>`;
-  return `<div class="stats-grid">
-    ${cell('Golpes', strokes)}
-    ${cell('Vs par', diff > 0 ? `+${diff}` : diff === 0 ? 'E' : diff)}
-    ${cell('Birdies', birdies)}
-    ${cell('Mejor hoyo', scoreLabel(best.strokes, best.par).replace('¡', '').replace('!', ''))}
-  </div>`;
 }
 
 // ---------- partidas en vivo contra jugadores reales ----------
@@ -1151,6 +1064,8 @@ function stopLive({ force = false } = {}) {
   live.warm = null;
   clearTimeout(live.beat);
   clearInterval(live.timer);
+  clearInterval(live.waitTick);
+  live.waitTick = null;
   live.room?.close();
   live.search?.abort(); // sin efecto si ya se canceló o empezó
   // salir a mitad de partida cuenta como abandono (lo que falte, con el máximo)
@@ -1197,7 +1112,7 @@ function enterLive(match) {
   const prev = activeSearch();
   if (prev && currentLive?.search !== prev) prev.cancel();
   stopLive({ force: true });
-  const live = { match, botScores: [], finished: false, hole: -1 };
+  const live = { match, botScores: [], finished: false, hole: -1, tying: false };
   currentLive = live;
   const beat = async () => {
     if (live.stopped) return;
@@ -1205,11 +1120,11 @@ function enterLive(match) {
       await backend.tournaments.status(match);
     } catch { }
     if (live.stopped) return;
-    live.onStatus?.();
+    liveClose.beat(live);
     live.beat = setTimeout(beat, live.fast ? 1500 : LIVE_BEAT_MS);
   };
   live.beat = setTimeout(beat, 1500);
-  if (match.me.finished) return showLiveResults(live);
+  if (match.me.finished) return liveClose.showResults(live);
   if (match.me.started || !match.startsAt || liveNow(match) >= match.startsAt) return beginLive(live);
   showLiveRoom(live);
 }
@@ -1261,6 +1176,8 @@ async function launchLive(live) {
   const { match } = live;
   const { search } = live;
   if (live.stopped || search.ended) return;
+  // la sala vuelve delante para el arranque (y su retryMsg): el tutorial no se queda encima con #app inert
+  tutorialView?.closeTutorial();
   perf.mark('room:launching');
   search.setPhase('launching');
   const shown = search.present(); // desde otra pantalla: vuelve a la sala para ver el arranque
@@ -1272,7 +1189,7 @@ async function launchLive(live) {
   if (live.stopped) return;
   live.roster = buildRoster(match);
   // F2 en vivo: apagado (WARM_LIVE = false) hasta tener un entorno de pruebas; con false no se prepara nada
-  if (WARM_LIVE) live.warm = gamePreloader.warm(warmRequest(match.courses[0], live.roster.length - 1));
+  if (WARM_LIVE) live.warm = gamePreloader.warm(warmRequest(match.courses[0], live.roster.filter((r) => r.id !== 'me').map((r) => r.skin)));
   for (const r of live.roster) {
     if (r.isBot) continue;
     search.setSeat(r.seat, { name: r.name, color: r.color, me: r.id === 'me', ...seatAvatar(r) });
@@ -1319,6 +1236,7 @@ async function beginLive(live) {
   live.fast = false;
   live.onStatus = null;
   live.searching = false; // ya en partida: salir cuenta como abandono (stopLive vuelve a actuar)
+  tutorialView?.closeTutorial(); // también al volver a una partida ya empezada (sin pasar por launchLive)
   live.search?.finish();
   // volviendo a una partida que ya arrancó sin haber pulsado nada
   if (!match.me.started) await backend.tournaments.start(match).catch(() => { });
@@ -1337,6 +1255,7 @@ async function beginLive(live) {
 
 function playLiveHole(live, index) {
   const { match } = live;
+  tutorialView?.closeTutorial(); // la partida empieza: el tutorial no se queda encima (ya cuenta como visto)
   app.querySelector('.overlay')?.remove();
   const course = COURSES[match.courses[index]];
   perf.setContext({ hole: index, course: course.name, courseIndex: match.courses[index] });
@@ -1358,6 +1277,7 @@ function playLiveHole(live, index) {
     players: [me, ...rivals],
     rivals,
     live: true,
+    place: () => livePlace(live),
     timeLimit: match.timeLimit,
     onGame: (g, ui) => {
       live.game = g;
@@ -1380,7 +1300,7 @@ async function submitOnline(match, hole, g, then) {
   } catch (e) {
     if (currentLive?.match !== match) return;
     if (e.code === 'invalid_shots') return alertMsg('El servidor no ha podido validar los golpes de este hoyo.');
-    if (['time_up', 'match_closed', 'wrong_hole', 'match_not_found'].includes(e.code)) return showLiveResults(currentLive);
+    if (['time_up', 'match_closed', 'wrong_hole', 'match_not_found'].includes(e.code)) return liveClose.showResults(currentLive);
     retryMsg(`Se ha perdido la conexión con el servidor. Tus golpes siguen guardados en este ${DEVICE}.`, () => submitOnline(match, hole, { shots, aim, endTick }, then));
   }
 }
@@ -1435,7 +1355,7 @@ async function finishLiveHole(live, index, course, result) {
     await backend.tournaments.status(match);
   } catch { }
   if (live.stopped || live.hole !== index) return;
-  if (match.status !== 'open') return showLiveResults(live);
+  if (match.status !== 'open') return liveClose.showResults(live);
   // sin marcador entre hoyos: la clasificación sale solo al final de la partida.
   // Una pausa corta para ver el «¡Birdie!» del hoyo y se pasa al siguiente.
   const last = index + 1 >= match.holes;
@@ -1455,69 +1375,125 @@ async function finishLiveHole(live, index, course, result) {
  * su ronda (o se hayan desconectado). Así el que acaba primero también ve si empata.
  */
 function liveAfterRound(live) {
+  tutorialView?.closeTutorial(); // la espera y los resultados no quedan debajo del tutorial con #app inert
   app.querySelector('.overlay')?.remove();
-  live.roundWait = null;
+  live.waitClock = null;
   live.decided = false;
   live.fast = true;
-  live.onStatus = () => decideAfterRound(live);
-  decideAfterRound(live);
+  live.onStatus = () => liveClose.decide(live);
+  liveClose.decide(live);
 }
 
-async function decideAfterRound(live) {
-  if (live.stopped || live.decided) return;
+const liveClose = createLiveClose({
+  finish: (match) => backend.tournaments.finish(match),
+  status: (match) => backend.tournaments.status(match),
+  // una sola vez por partida (null si ya estaba: se pinta igual, sin XP ni suma doble)
+  record: (live) => recordOnce({
+    match: live.match,
+    rows: liveRanking(live).all,
+    parOf: (i) => COURSES[live.match.courses[i]].par,
+    record: recordMatch,
+  }),
+  stopLive: () => stopLive(),
+  clearNotices: () => app.querySelector('.overlay')?.remove(),
+  showWaiting,
+  playTiebreak: liveTiebreak,
+  showFinal: (live, gained) => showResultScreen(liveFinalModel(live, gained)),
+  showGone: () => alertMsg('No se ha podido cerrar la partida.'),
+});
+
+// ---------- espera y resultado en vivo (ResultScreen) ----------
+
+/** Tu tarjeta en vivo: lo jugado hasta ahora y null en lo que falta. */
+const liveCard = (match) => Array.from({ length: match.holes }, (_, i) => (match.me.scores?.[i] != null ? { strokes: match.me.scores[i], par: COURSES[match.courses[i]].par } : null));
+
+/** Estado «waiting»: ya has terminado y faltan jugadores reales. */
+function waitingModel(live, pendingOf) {
   const { match } = live;
-  if (match.status !== 'open') {
-    live.decided = true;
-    return showLiveResults(live);
-  }
-  if (!roundReady(match.players, match.holes)) return showRoundWait(live);
-  live.decided = true;
-  live.roundWait?.remove();
-  live.roundWait = null;
-  const tied = humanLeaders(match.players, match.holes);
-  // si empatas y aún no has jugado el desempate, lo juegas (el servidor solo lo admite con la partida abierta)
-  if (tied.length >= 2 && tied.some((p) => p.id === 'me') && match.me.tiebreak === undefined) {
-    live.onStatus = null;
-    return liveTiebreak(live, tied);
-  }
-  live.finished = true;
-  try {
-    await backend.tournaments.finish(match);
-  } catch { }
-  showLiveResults(live);
+  const g = live.game && !live.game.disposed ? live.game : null;
+  // foto del reloj al entrar: el juego de detrás se para y su tick ya no avanza, así que se descuenta con la hora real
+  live.waitClock ??= { secs: g?.deadlineTick != null ? Math.max(0, Math.ceil((g.deadlineTick - g.tick) / 120)) : null, at: Date.now() };
+  // posición provisional solo entre quienes ya cerraron su ronda: los demás tienen el total a medias
+  const done = match.players.filter((p) => roundComplete(p, match.holes));
+  const provisional = done.length > 1 && roundComplete(match.me, match.holes)
+    ? { position: 1 + done.filter((p) => p.id !== 'me' && p.total < match.me.total).length }
+    : null;
+  return {
+    state: 'waiting',
+    mode: 'live',
+    tier: match.tier,
+    card: liveCard(match),
+    pars: holePars(match),
+    pending: pendingOf(match).map((p) => toRow(p)),
+    clock: live.waitClock.secs != null ? live.waitClock : null,
+    provisional,
+    ...waitingExit(live, liveQuitText),
+    actions: { onExit: () => goHome() },
+  };
 }
 
-/** Mientras esperamos al resto: quién falta por cerrar su ronda. */
-function showRoundWait(live) {
-  const { match } = live;
+/** Pinta la espera y la mantiene viva: cambios del servidor (onStatus) y reloj cada segundo, siempre en el sitio. */
+function showWaiting(live, pendingOf) {
   live.fast = true;
-  const left = match.players.filter((p) => p.id !== 'me' && p.online && !roundComplete(p, match.holes)).map((p) => p.name);
-  if (!live.roundWait) {
-    live.roundWait = h(`
-      <div class="overlay">
-        <div class="card">
-          <h2>Esperando a los demás</h2>
-          <p class="sub"></p>
-          <p class="legal">Si hay empate, jugáis el desempate.</p>
-        </div>
-      </div>`);
-    app.append(live.roundWait);
-  }
-  live.roundWait.querySelector('.sub').textContent = left.length ? `Están terminando: ${left.join(', ')}` : 'Cerrando la partida…';
+  live.waitPending = pendingOf;
+  showResultScreen(waitingModel(live, pendingOf));
+  live.waitTick ??= setInterval(() => {
+    if (live.stopped || !layers.resultOpen || !live.waitPending) return;
+    showResultScreen(waitingModel(live, live.waitPending));
+  }, 1000);
+}
+
+/** Estado «final» de una partida en vivo (también al volver a entrar en una ya acabada, con o sin XP nueva). */
+function liveFinalModel(live, gained) {
+  const { match } = live;
+  const { me, tier } = match;
+  const cancelled = match.status === 'cancelled';
+  const { all, rows } = liveRanking(live);
+  const mine = all.find((r) => r.id === 'me');
+  const won = cancelled ? mine?.position === 1 : me.position === 1 || me.payout > 0;
+  const position = cancelled ? mine?.position ?? 1 : me.position;
+  const byTiebreak = match.players.filter((p) => p.tiebreak != null).sort((a, b) => a.tiebreak - b.tiebreak);
+  return {
+    state: 'final',
+    mode: 'live',
+    status: cancelled ? 'cancelled' : 'settled',
+    tier,
+    card: liveCard(match),
+    pars: holePars(match),
+    me: { position, of: cancelled ? all.length : match.players.length, payout: cancelled ? 0 : me.payout ?? 0, total: cancelled ? mine?.total ?? me.total : me.total },
+    ranking: rows.map((r) => toRow(r)),
+    winnerTotal: Math.min(...rows.filter((r) => !r.isBot).map((r) => r.total)),
+    tiebreak: !cancelled && me.tiebreak != null && byTiebreak.length > 1
+      ? { mine: me.tiebreak, best: byTiebreak[0].tiebreak, position: byTiebreak.findIndex((p) => p.id === 'me') + 1 }
+      : null,
+    lastHole: null,
+    money: cancelled ? null : { pot: match.pot, commission: match.commission, prize: match.prize },
+    ...finalExtras(gained),
+    hooks: finalHooks(won, position),
+    actions: {
+      onAgain: () => startMatch(tier, match.id),
+      onExit: () => goHome(),
+      onClaim: claimAndCount,
+    },
+  };
 }
 
 function liveTiebreak(live, tied) {
   const { match } = live;
-  const label = (p) => (p.id === 'me' ? 'Tú' : p.name);
-  const overlay = h(`
-    <div class="overlay">
-      <div class="card tiebreak-card">
-        <div class="vs">${tied.map((p) => `<span class="avatar" style="--c:${p.color}">${esc(label(p)[0])}</span>`).join('<em>VS</em>')}</div>
-        <h2 class="score-title">¡Empate a ${tied[0].total}!</h2>
-        <p class="sub">${tied.map((p) => esc(label(p))).join(', ')} vais al desempate. Hoyo sin agujero: un solo tiro y gana quien deje la bola más cerca de la diana.</p>
-        <button class="primary next">Jugar desempate${icon('next')}</button>
-      </div>
-    </div>`);
+  layers.closeAll(); // la espera (y su pregunta de salida) deja paso al aviso y devuelve el dibujo al juego
+  live.tying = true;
+  clearInterval(live.waitTick);
+  live.waitTick = null;
+  live.waitPending = null;
+  live.waitClock = null;
+  const overlay = tiebreakNotice({
+    tier: match.tier,
+    tied: tied.map((p) => toRow(p)),
+    total: tied[0].total,
+    meTied: true,
+    autoSecs: 5,
+    onPlay: () => play(),
+  });
   const play = () => {
     clearTimeout(auto);
     if (live.stopped || !overlay.isConnected) return;
@@ -1528,7 +1504,7 @@ function liveTiebreak(live, tied) {
     const rivals = tied
       .filter((p) => p.id !== 'me')
       .map((p) => ({
-        ...(live.roster.find((r) => r.id === p.id) ?? { id: p.id, seat: p.seat, name: p.name, color: p.color, human: true }),
+        ...(live.roster.find((r) => r.id === p.id) ?? { id: p.id, seat: p.seat, name: p.name, color: p.color, skin: p.skin, human: true }),
         remote: live.room.feed(p.seat, hole),
       }));
     playScreen(match, {
@@ -1538,6 +1514,7 @@ function liveTiebreak(live, tied) {
       players: [me, ...rivals],
       rivals,
       live: true,
+      place: () => livePlace(live),
       onGame: (g, ui) => {
         live.game = g;
         live.ui = ui;
@@ -1545,43 +1522,12 @@ function liveTiebreak(live, tied) {
       onShots: (shots) => live.room.sendShots(hole, shots),
       onDone: (g, _strokes, banner) => {
         live.room.sendDone(hole, { shots: g.shots, strokes: 1, sunk: false, dq: false });
-        submitOnline(match, hole, g, (r) => {
-          live.finished = true;
-          banner(`${r.distance.toFixed(2)} m`);
-          setTimeout(() => showLiveResults(live), 1800);
-        });
+        submitOnline(match, hole, g, (r) => liveClose.tiebreakSent(live, () => banner(`${r.distance.toFixed(2)} m`)));
       },
     });
   };
   const auto = setTimeout(play, 5000);
-  overlay.querySelector('.next').addEventListener('click', play);
-  app.append(overlay);
-}
-
-function recordOnce(match, rows) {
-  const KEY = 'gcb.tournaments.recorded';
-  let seen = [];
-  try {
-    seen = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-  } catch { }
-  if (seen.includes(match.id)) return null;
-  try {
-    localStorage.setItem(KEY, JSON.stringify([match.id, ...seen].slice(0, 50)));
-  } catch { }
-  const me = match.me;
-  // solo bots (se devolvió la entrada): cuenta como una partida de práctica
-  const cancelled = match.status === 'cancelled';
-  const mine = rows.find((r) => r.id === 'me');
-  const position = cancelled ? mine?.position ?? 1 : me.position ?? match.players.length;
-  const won = cancelled ? position === 1 : me.position === 1 || me.payout > 0;
-  const leaders = match.players.filter((p) => p.total === me.total).length;
-  return progress.recordMatch({
-    position,
-    won,
-    entryFee: cancelled ? 0 : match.tier.entryFee,
-    holes: me.scores.map((strokes, i) => ({ strokes, par: COURSES[match.courses[i]].par })),
-    tiebreakWon: !cancelled && won && leaders > 1,
-  });
+  layers.showNotice(overlay);
 }
 
 /** Clasificación final: jugadores reales por su puesto y, aparte, los bots (sin puesto ni premio). */
@@ -1596,84 +1542,6 @@ function liveRanking(live) {
   return { all, humans, rows: [...humans, ...bots] };
 }
 
-async function showLiveResults(live) {
-  if (!live || live.stopped) return goHome();
-  const { match } = live;
-  live.finished = true;
-  live.check = null;
-  live.onStatus = null;
-  clearInterval(live.timer);
-  app.querySelector('.overlay')?.remove();
-  try {
-    // si llegas aquí sin haber cerrado tu ronda en el servidor (p. ej. te rechazó un
-    // hoyo), ciérrala: si no, tu latido la tendría abierta y nadie cobraría hasta que salieras
-    if (match.status === 'open' && !match.me.finished) await backend.tournaments.finish(match);
-    else await backend.tournaments.status(match);
-  } catch { }
-  if (live.stopped) return;
-  const { me, tier } = match;
-  const open = match.status === 'open';
-  const cancelled = match.status === 'cancelled';
-  const { all, rows } = liveRanking(live);
-  if (!open) {
-    const gained = recordOnce(match, all);
-    if (gained) {
-      const mine = all.find((r) => r.id === 'me');
-      const won = cancelled ? mine?.position === 1 : me.position === 1 || me.payout > 0;
-      // antes del overlay: stopLive quita cualquier .overlay abierto y se llevaría el resultado recién pintado
-      stopLive();
-      showEndOverlay({
-        onRematch: () => startMatch(tier, match.id),
-        won,
-        position: cancelled ? mine?.position ?? 1 : me.position,
-        total: cancelled ? all.length : match.players.length,
-        prize: cancelled ? 'Solo jugaron bots: te hemos devuelto la entrada' : won ? `Premio ${coin(me.payout)}` : `Bote ${coin(match.pot)} para el ganador`,
-        ranking: rows,
-        legal: cancelled ? 'Los bots no cuentan para el premio.' : `Bote ${fmt(match.pot)} · comisión ${fmt(match.commission)} · premio ${fmt(match.prize)} · los bots no cuentan`,
-        holes: me.scores.map((strokes, i) => ({ strokes, par: COURSES[match.courses[i]].par })),
-        gained,
-      });
-      if (won && !cancelled) sfx.coins();
-      return;
-    }
-  }
-  const won = !open && !cancelled && (me.position === 1 || me.payout > 0);
-  const waiting = match.players.filter((p) => !p.finished && p.online);
-  let title, sub;
-  if (open) {
-    title = 'Esperando a los demás';
-    sub = waiting.length ? `Están terminando: ${waiting.map((p) => esc(p.name)).join(', ')}` : 'Cerrando la partida…';
-  } else if (cancelled) {
-    title = 'Solo jugaron bots';
-    sub = 'Te hemos devuelto la entrada';
-  } else {
-    title = won ? '¡Has ganado!' : `Posición ${me.position} de ${match.players.length}`;
-    sub = won ? `Premio ${coin(me.payout)}` : `Bote ${coin(match.pot)} para el ganador`;
-  }
-  const view = h(`
-    <main class="screen results ${won ? 'won' : ''}">
-      ${won ? '<div class="rays"></div>' : ''}
-      <div class="trophy">${open ? icon('hourglass') : won ? icon('trophy') : ''}${open ? 'En espera' : won ? 'Victoria' : cancelled ? 'Devuelto' : `Puesto #${me.position}`}</div>
-      <h1 class="score-title">${title}</h1>
-      <p class="sub">${sub}</p>
-      ${standingsTable(rows, !open)}
-      ${match.status === 'settled' ? `<p class="legal">Bote ${fmt(match.pot)} · comisión ${fmt(match.commission)} · premio ${fmt(match.prize)} · los bots no cuentan</p>` : ''}
-      ${open ? '<p class="legal">Si alguien se ha desconectado, en menos de un minuto se le da por terminado. Si sales, el premio te llega igual al saldo.</p>' : ''}
-      ${open ? '' : `<div class="row"><button class="primary again">${icon('restart')}Revancha</button></div>`}
-      ${lobbyButton()}
-    </main>`);
-  view.querySelector('.again')?.addEventListener('click', () => startMatch(tier, match.id));
-  const key = `${match.status}:${waiting.length}`;
-  paintLive(view);
-  if (!open) return stopLive();
-  live.fast = true;
-  live.onStatus = () => {
-    if (!view.isConnected) return;
-    const now = `${match.status}:${match.players.filter((p) => !p.finished && p.online).length}`;
-    if (now !== key) showLiveResults(live);
-  };
-}
-
 function retryMsg(text, retry, { onCancel, cancelLabel = 'Cancelar y salir' } = {}) {
   app.querySelector('.overlay')?.remove();
   const cancelBtnHtml = onCancel
@@ -1684,7 +1552,7 @@ function retryMsg(text, retry, { onCancel, cancelLabel = 'Cancelar y salir' } = 
       <div class="card">
         <h2>Sin conexión</h2>
         <p class="sub">${text}</p>
-        <button type="button" class="primary">${icon('restart')}Reintentar</button>
+        <button type="button" class="primary retry">${icon('restart')}Reintentar</button>
         ${cancelBtnHtml}
       </div>
     </div>`);
@@ -1698,7 +1566,7 @@ function retryMsg(text, retry, { onCancel, cancelLabel = 'Cancelar y salir' } = 
       onCancel();
     });
   }
-  app.append(overlay);
+  layers.showNotice(overlay);
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1714,7 +1582,7 @@ function alertMsg(text) {
       </div>
     </div>`);
   overlay.querySelector('button').addEventListener('click', () => goHome());
-  app.append(overlay);
+  layers.showNotice(overlay);
 }
 
 // ---------- juego libre en solitario ----------
@@ -1738,71 +1606,33 @@ export function playFreePlay(courseIndex, { reuse = false } = {}) {
     timeLimit: null,
     onRestartHole: () => playFreePlay(courseIndex),
     onSelectMap: () => go('freeplay'),
-    onDone: (_g, strokes, _banner) => {
-      showFreePlayHoleResult(courseIndex, course, strokes);
+    courseNumber: isTiebreak ? null : holeNum,
+    onDone: (g, strokes, _banner) => {
+      freePlayResult(courseIndex, course, strokes, g.distanceToCup());
     },
   });
 }
 
-export function showFreePlayHoleResult(courseIndex, course, strokes) {
+// Modo Libre: resultado del hoyo (estado «hole» de la ResultScreen). Siguiente y repetir reutilizan el juego (F3).
+function freePlayResult(courseIndex, course, strokes, distance) {
   const isTiebreak = courseIndex === 'tiebreak';
-  const parDiff = strokes - course.par;
-  const scoreName = scoreLabel(strokes, course.par);
   const nextIndex = typeof courseIndex === 'number' && courseIndex + 1 < COURSES.length ? courseIndex + 1 : null;
-  const isGood = strokes <= course.par;
-
-  const overlay = h(`
-    <div class="overlay freeplay-result-overlay">
-      <div class="card freeplay-result-card ${isGood ? 'good' : ''}">
-        <div class="freeplay-result-badge">HOYO COMPLETADO · MODO LIBRE</div>
-        <h2 class="score-title">${scoreName}</h2>
-        <p class="sub">${course.name} · ${strokes} golpe${strokes === 1 ? '' : 's'} · Par ${course.par}</p>
-        
-        <div class="freeplay-stats-box">
-          <div class="stat-item">
-            <span class="stat-label">Golpes</span>
-            <strong class="stat-val">${strokes}</strong>
-          </div>
-          <div class="stat-item">
-            <span class="stat-label">Par del Hoyo</span>
-            <strong class="stat-val">${course.par}</strong>
-          </div>
-          <div class="stat-item">
-            <span class="stat-label">Balance</span>
-            <strong class="stat-val ${parDiff <= 0 ? 'good' : ''}">${parDiff === 0 ? 'Par (E)' : parDiff < 0 ? `${parDiff}` : `+${parDiff}`}</strong>
-          </div>
-        </div>
-
-        <div class="freeplay-actions">
-          <button class="primary retry-btn">${icon('restart')}Repetir este hoyo</button>
-          ${nextIndex != null ? `<button class="primary next-btn">Siguiente hoyo (${nextIndex + 1})${icon('next')}</button>` : ''}
-          <button class="secondary select-map-btn">${icon('map')}Elegir otro mapa</button>
-          <button class="ghost to-lobby-btn">${icon('back')}Lobby principal</button>
-        </div>
-      </div>
-    </div>
-  `);
-
-  overlay.querySelector('.retry-btn').addEventListener('click', () => {
-    overlay.remove();
-    playFreePlay(courseIndex, { reuse: true });
+  showResultScreen({
+    state: 'hole',
+    mode: 'free',
+    tier: null,
+    card: [{ strokes, par: course.par }],
+    pars: [course.par],
+    hole: { index: 0, holes: 1, par: course.par, strokes, dq: false, distance: isTiebreak ? distance : null },
+    standings: null,
+    actions: {
+      nextNumber: nextIndex != null ? nextIndex + 1 : null,
+      onNext: nextIndex != null ? () => playFreePlay(nextIndex, { reuse: true }) : null,
+      onRetry: () => playFreePlay(courseIndex, { reuse: true }),
+      onMap: () => go('freeplay'),
+      onExit: () => goHome(),
+    },
   });
-  if (nextIndex != null) {
-    overlay.querySelector('.next-btn').addEventListener('click', () => {
-      overlay.remove();
-      playFreePlay(nextIndex, { reuse: true });
-    });
-  }
-  overlay.querySelector('.select-map-btn').addEventListener('click', () => {
-    overlay.remove();
-    go('freeplay');
-  });
-  overlay.querySelector('.to-lobby-btn').addEventListener('click', () => {
-    overlay.remove();
-    goHome();
-  });
-
-  app.append(overlay);
   sfx.cup();
 }
 
@@ -1866,6 +1696,15 @@ if (skinLab) {
       onDiscard() {},
     });
     startRouting(b);
+    // bienvenida + tutorial: solo la primera entrada tras verificar el email, con el hub ya a la vista (src/ui/welcomeFlow.js)
+    // si la espera caduca o la vista no carga, se reintenta al volver a montar el hub (reviveHubScene)
+    if (b.account && b.db) welcome = createWelcome({
+      uid: b.user.id, justVerified: () => peekJustVerified(b.user.id), consumeJustVerified: takeJustVerified,
+      storage: safeStore('localStorage'), session: safeStore('sessionStorage'), getState: tutorialState, load: loadTutorial,
+      claim: () => b.db.rpc('claim_welcome_tutorial').then(({ data, error }) => { if (error) throw error; return data; }),
+      open: (view) => showTutorial(view, true),
+    });
+    welcome?.start();
     hubScene.then((scene) => { if (scene && hubPreloader.current() === scene) startCtx.setHubScene(scene); });
     // `hub` espera al lobby pintado y a que la escena llegue o se omita (margen de 8 s)
     const maxMs = Number(document.getElementById('splash')?.dataset.maxMs) || 15000;
@@ -1907,6 +1746,37 @@ const hubPreloader = createHubPreloader({
   onReleased: (sc) => { if (startCtx && startCtx.hubScene === sc) startCtx.setHubScene(null); },
 });
 
+// ---------- tutorial ----------
+// Estado para decidir si el popup de bienvenida puede salir ya: hub a la vista, sin splash, sin partida ni otra ventana.
+function tutorialState() {
+  const splash = document.getElementById('splash');
+  return {
+    routeId: router?.top?.id,
+    inMatch: !!game || !!(currentLive && !currentLive.finished && !currentLive.searching),
+    searching: !!currentLive?.searching, // buscando rivales: la sala vuelve sola al arrancar
+    splashVisible: !!splash && !splash.hidden,
+    blocked: !!document.querySelector('.sr-root, .overlay, .tut-root, [role="dialog"]') || !!screenHost?.isBusy(),
+  };
+}
+let welcome = null; // espera del popup de bienvenida (src/ui/welcomeFlow.js)
+// con el almacenamiento bloqueado, leer `localStorage`/`sessionStorage` lanza: entonces sin almacén
+const safeStore = (name) => { try { return globalThis[name] ?? null; } catch { return null; } };
+let tutorialView = null; // módulo src/ui/tutorial.js, una vez cargado
+// la vista se descarga al abrirla: el arranque no la paga
+const loadTutorial = () => import('./ui/tutorial.js').then((m) => (tutorialView = m));
+function showTutorial(view, isWelcome) {
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  return view.openTutorial({
+    welcome: isWelcome,
+    name: backend?.account?.profile?.username ?? '',
+    device: deviceFromPointer(coarse),
+    go: (to) => go(to),
+    vibrate: coarse && settings.peek().controls.vibration,
+  });
+}
+// «Ver tutorial» de Ajustes
+const openTutorialNow = () => loadTutorial().then((m) => showTutorial(m, false)).catch((err) => console.error('[gcb] tutorial:', err));
+
 // ---------- navegación ----------
 // El router y el host llevan la pila de pantallas; las pantallas aún no migradas se pintan con sus show* de siempre.
 function startRouting(b) {
@@ -1928,12 +1798,23 @@ function startRouting(b) {
       // llegar al hub (también con la búsqueda activa) descarta el hoyo preparado antes de que el hub recree su escena 3D
       reviveHubScene: () => { gamePreloader.release(); reviveHubScene(); },
       playFreePlay: (i) => playFreePlay(i),
+      openTutorial: () => openTutorialNow(), // «Ver tutorial» de Ajustes
     },
     // al entrar en Mesas, Ajustes o Mapas: cerrar el final y la sala en vivo, y liberar la partida
-    leavePlay: () => { leaveFinale(); stopLive(); releasePlay(); },
+    leavePlay: () => playSession.leave(),
   });
   screenHost = createHost({ router, routes, root: app, ctx, notify, win: window, doc: document });
-  const navigate = createNavigator({ router, host: screenHost, rootId: ROOT_SCREEN });
+  // navegar con una partida a la vista: pregunta si la ronda en vivo sigue abierta; si no, cierra el resultado y el juego
+  const playNav = guardPlayNavigation({ router, ...playSession, ask: askLiveQuit });
+  const navigate = createNavigator({
+    router,
+    host: {
+      isBusy: () => screenHost.isBusy(),
+      whenIdle: (fn) => screenHost.whenIdle(fn),
+      refresh: () => playNav.refresh(() => screenHost.refresh()),
+    },
+    rootId: ROOT_SCREEN,
+  });
   go = (to) => navigate(to === 'lobby' ? 'tables' : to); // «lobby» (Jugar, tecla 1) = Mesas
   startCtx = ctx;
   screenHost.attach();

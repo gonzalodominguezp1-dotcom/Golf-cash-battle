@@ -1,6 +1,7 @@
 // Jugador de una partida en vivo tal como lo pinta la app. Pura (sin red ni Vite): se prueba en Node.
 import { fromWire } from '../progress/avatar.js';
 import { frameById } from '../progress/prestige.js';
+import { skinLook } from '../game/rivalSkins.js';
 
 /** Fila de `players` del servidor -> jugador del cliente. Avatar y marco llegan públicos; sin ellos, por defecto. */
 export function toPlayer(p) {
@@ -12,6 +13,8 @@ export function toPlayer(p) {
     // avatar y marco públicos (el servidor los manda; tu propio jugador usa lo equipado en el cliente)
     avatar: fromWire(p.avatar),
     frame: frameById(p.frame),
+    // skin equipada pública ({ id, seed }, validada en el servidor); desconocida o sin ella: classic
+    skin: skinLook(p.skin),
     holesPlayed: p.holes_played,
     started: !!p.started,
     online: p.online !== false,

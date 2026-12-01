@@ -1,0 +1,378 @@
+/* Pantalla de resultado única v2 (src/ui/resultScreen.js; spec 02-DOCS/wiki/ftd/pantallas-resultado-v2.md).
+   Mismo esqueleto en los tres estados (.rs--hole, .rs--waiting, .rs--final): veredicto, marcador de golf, nivel,
+   detalles y acciones. Fondo liso y opaco; el color de la mesa solo en bordes, fila propia, barra y botón principal.
+   Base = móvil vertical (< 1000 px): cabe en 100dvh y la única zona con scroll es el marcador.
+   Escritorio (>= 1000 x > 500) y horizontal bajo (<= 500 de alto): dos columnas.
+   Rendimiento: solo se anima transform y opacity; nada de backdrop-filter; las animaciones infinitas se pausan con
+   la pestaña oculta (html.doc-hidden); con prefers-reduced-motion todo queda en su valor final. */
+
+.rs {
+  --rs-a: var(--edge, #6dffb5);
+  --rs-g: var(--glow, rgba(16, 185, 129, 0.55));
+  --rs-foil: var(--foil, linear-gradient(135deg, #0c4a24, #2fb865 34%, #0a3d1d));
+  --rs-ink: var(--ink, #03210e);
+  --rs-glass: rgba(255, 255, 255, 0.035);
+  --rs-head: #121826;
+  --rs-gold: #ffd03b;
+  --rs-silver: #d3dbe7;
+  --rs-bronze: #e39a5c;
+  --rs-money: var(--pos, #10b981);
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--body);
+  background-color: #0b0f18;
+}
+.rs [hidden] { display: none !important; }
+.rs:focus { outline: none; } /* recibe el foco cuando no hay botón principal (espera con la ronda abierta) */
+.rs-live, .rs-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- esqueleto (móvil vertical) ---------- */
+.rs-layout {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px;
+  width: 100%; max-width: 1180px; margin: 0 auto; box-sizing: border-box;
+  padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right))
+    calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+}
+.rs-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+
+/* ---------- veredicto: una banda (puesto a la izquierda; título y premio a la derecha) ---------- */
+.rs-verdict { flex: none; display: flex; align-items: center; gap: 14px; min-width: 0; }
+.rs-place { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.rs-place-n { font: 900 46px/0.9 var(--display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: #fff; }
+.rs-place-of { color: var(--text-dim); font: 700 13px/1.2 var(--display); }
+.rs-place-icon { display: grid; place-items: center; width: 48px; height: 48px; color: var(--rs-a); }
+.rs-place-icon svg { width: 40px; height: 40px; }
+.rs-verdict-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.rs-kicker { margin: 0; color: var(--text-dim); font: 800 11px/1.3 var(--display); letter-spacing: 0.16em; text-transform: uppercase; }
+.rs-title { margin: 0; color: #fff; font: 900 24px/1.08 var(--display); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rs-sub { margin: 0; color: var(--text-dim); font: 700 14px/1.3 var(--display); }
+.rs-prize { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.rs-money { display: inline-flex; align-items: center; gap: 4px; color: var(--rs-money); font: 900 30px/1 var(--display); font-variant-numeric: tabular-nums; }
+.rs-money .coin { width: 0.8em; height: 0.8em; }
+.rs-pot { display: inline-flex; align-items: center; gap: 5px; color: var(--text-dim); font: 800 16px/1.2 var(--display); font-variant-numeric: tabular-nums; }
+.rs-pot .coin { width: 1em; height: 1em; }
+.rs-near { color: var(--rs-a); font: 800 14px/1.3 var(--display); }
+.rs-note-line { color: var(--text-dim); font: 700 14px/1.3 var(--body); }
+
+/* espera: quién falta, reloj y posición provisional */
+.rs-extra:empty { display: none; }
+.rs-pending { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+.rs-pending li { display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); font: 700 13px/1 var(--display); }
+.rs-playing { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font: 600 11px/1 var(--body); }
+.rs-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--rs-a); animation: rs-dot 1.2s ease-in-out infinite; }
+.rs-clock, .rs-prov { margin: 2px 0 0; color: var(--text-dim); font: 700 13px/1.3 var(--body); font-variant-numeric: tabular-nums; }
+.rs-prov { color: var(--rs-a); }
+
+/* ---------- marcador de golf: la única zona con scroll ---------- */
+.rs-board {
+  flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  box-sizing: border-box; border-radius: 16px; background: var(--rs-glass);
+  border: 1px solid color-mix(in srgb, var(--rs-a) 30%, transparent);
+}
+.rs-board:focus-visible { outline: 2px solid var(--rs-a); outline-offset: 2px; }
+.rs-board-note { margin: 0; padding: 18px 16px; color: var(--text-dim); font: 600 15px/1.45 var(--body); }
+.rs-sb { width: 100%; border-collapse: separate; border-spacing: 0; font: 700 14px/1.2 var(--display); font-variant-numeric: tabular-nums; }
+.rs-sb thead th {
+  position: sticky; top: 0; z-index: 1; padding: 6px 3px; background: var(--rs-head); border-bottom: 1px solid var(--line);
+  color: var(--muted); font: 800 11px/1.1 var(--display); letter-spacing: 0.06em; text-transform: uppercase; text-align: center; white-space: nowrap;
+}
+.rs-sb thead .rs-sb-hname { text-align: left; }
+.rs-sb-par { display: block; margin-top: 2px; font: 600 10px/1 var(--body); letter-spacing: 0; text-transform: none; }
+.rs-sb-hole.is-current { color: var(--rs-a); }
+.rs-hole--pending { opacity: 0.5; }
+.rs-sb-row > * { position: relative; height: 44px; padding: 0 3px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); text-align: center; vertical-align: middle; }
+.rs-sb-row:last-child > * { border-bottom: 0; }
+.rs-sb-row.is-me > * { background: color-mix(in srgb, var(--rs-a) 13%, transparent); }
+.rs-sb-row.is-me > :first-child { box-shadow: inset 3px 0 0 var(--rs-a); }
+/* capa que ilumina la fila al pasar o tocar: solo cambia su opacidad (las filas no son botones: sin cursor de mano) */
+.rs-sb-row > *::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: rgba(255, 255, 255, 0.06); opacity: 0; transition: opacity 0.15s ease;
+}
+.rs-sb-row:hover > *::before, .rs-sb-row:active > *::before { opacity: 1; }
+/* borde de tu fila: se enciende una vez al llegar (entrada del final) */
+.rs-sb-row.is-me > *::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  border-top: 1px solid var(--rs-a); border-bottom: 1px solid var(--rs-a);
+}
+.rs-sb-row.is-me > :first-child::after { border-left: 1px solid var(--rs-a); }
+.rs-sb-row.is-me > :last-child::after { border-right: 1px solid var(--rs-a); }
+.rs-sb-row.is-bot { color: var(--text-dim); }
+.rs-sb-pos { width: 26px; color: var(--muted); font: 900 15px/1 var(--display); }
+.rs-sb-pos--gold { color: var(--rs-gold); }
+.rs-sb-pos--silver { color: var(--rs-silver); }
+.rs-sb-pos--bronze { color: var(--rs-bronze); }
+.rs-sb-name { width: 100%; max-width: 0; text-align: left; font-weight: 700; }
+.rs-sb-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rs-sb-av { order: -1; flex: none; display: inline-flex; }
+.rs-sb-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-sb-row.is-me .rs-sb-nm { color: var(--rs-a); }
+.rs-sb-notes { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 600 11px/1.2 var(--body); }
+.rs-sb-cell { width: 30px; }
+.rs-sb-n { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 22px; height: 22px; padding: 0 2px; font: 800 13px/1 var(--display); }
+.rs-sb-total { width: 34px; color: #fff; font: 900 15px/1 var(--display); }
+.rs-sb-prize { color: var(--rs-money); font: 900 13px/1 var(--display); white-space: nowrap; }
+.rs-sb-prize .coin { width: 12px; height: 12px; vertical-align: -2px; }
+
+/* marcas de las tarjetas de golf: la forma va siempre (el color solo acompaña). La forma es un ::before para que en
+   la entrada aparezca después del número; al pasar crece la marca entera (forma y número). */
+.rs-mark { --mk: #6ee7b7; position: relative; transition: transform 0.15s var(--ease-out); }
+.rs-mark::before { content: ''; position: absolute; inset: 0; border: 1.5px solid var(--mk); border-radius: inherit; pointer-events: none; }
+.rs-mark--ring, .rs-mark--ring2 { border-radius: 50%; }
+.rs-mark--box, .rs-mark--box2 { border-radius: 3px; }
+.rs-mark--ring2 { --mk: var(--rs-gold); }
+.rs-mark--box { --mk: #fbbf24; }
+.rs-mark--box2 { --mk: #fca5a5; }
+.rs-mark--ring2::before, .rs-mark--box2::before { outline: 1.5px solid var(--mk); outline-offset: 1.5px; }
+
+/* ---------- nivel: una franja ---------- */
+.rs-level { flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 2px 6px; }
+.rs-level-n { flex: none; color: #fff; font: 900 14px/1 var(--display); }
+.rs-level-n.is-up { color: var(--rs-gold); }
+.rs-bar { flex: 1 1 auto; min-width: 40px; display: block; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.rs-bar i { display: block; width: 100%; height: 100%; border-radius: 4px; background: var(--rs-a); transform: scaleX(var(--r, 0)); transform-origin: left center; }
+.rs-xp { flex: none; color: var(--rs-gold); font: 900 15px/1 var(--display); font-variant-numeric: tabular-nums; }
+.rs-xp-done { flex: 1 1 auto; margin: 0; color: var(--muted); font: 600 12px/1.3 var(--body); }
+.rs-rewards { flex: none; display: inline-flex; align-items: center; gap: 8px; }
+.rs-rewards-text { color: var(--text-dim); font: 700 12px/1.2 var(--body); }
+.rs-claim, .rs-claim-ghost {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; cursor: pointer;
+  background: var(--rs-gold); color: #231a00; font: 900 14px/1 var(--display); white-space: nowrap;
+  transition: transform 0.18s var(--ease-out), opacity 0.18s ease;
+}
+.rs-claim svg, .rs-claim-ghost svg { width: 18px; height: 18px; }
+/* sin recompensas, «Abrir» se desvanece en su sitio: queda un hueco invisible e inerte y el resto no se mueve */
+.rs-rewards--gone { opacity: 0; pointer-events: none; }
+.rs-rewards--gone [data-ghost]::after { content: attr(data-ghost); }
+.rs-claim-ghost { cursor: default; }
+
+/* ---------- detalles: franja más baja separada por una línea ---------- */
+.rs-details { flex: none; min-width: 0; padding: 6px 2px 0; border-top: 1px solid var(--line); }
+.rs-level:not([hidden]) + .rs-details { margin-top: 0; }
+.rs-total { display: flex; gap: 4px 14px; margin: 0; min-width: 0; color: var(--text-dim); font: 700 12px/1.4 var(--display); white-space: nowrap; }
+.rs-total span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rs-total span:last-child { flex: 0 1 auto; }
+.rs-total b { display: inline-block; color: #fff; font-size: 14px; font-variant-numeric: tabular-nums; }
+.rs-more { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 3px 0 0; color: var(--text-dim); font: 600 12px/1.35 var(--body); }
+.rs-line { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.rs-line svg { width: 14px; height: 14px; flex: none; }
+.rs-line--streak svg { color: #ff8a3a; }
+.rs-line--prestige svg, .rs-strip { color: var(--rs-gold); }
+.rs-note { margin: 4px 0 0; color: var(--text-dim); font: 500 12px/1.4 var(--body); }
+
+/* ---------- acciones: Revancha y Lobby al 50 % en una fila (en escritorio, apiladas) ---------- */
+.rs-actions { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rs-actions button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 52px; padding: 6px 12px;
+  box-sizing: border-box; border-radius: 14px; border: 1px solid var(--line-light); cursor: pointer;
+  background: rgba(255, 255, 255, 0.06); color: #fff; font: 900 15px/1.15 var(--display); text-align: center;
+  transition: transform 0.18s var(--ease-out), opacity 0.18s ease;
+}
+.rs-actions button svg { width: 20px; height: 20px; flex: none; }
+.rs-actions .primary { border: 0; background: var(--rs-foil); color: var(--rs-ink); }
+/* brillo de Revancha: por dentro del botón y por debajo del texto; solo cruza al pasar o enfocar */
+.rs-again { position: relative; overflow: hidden; isolation: isolate; }
+.rs-again::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transform: translateX(-100%);
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+}
+.rs-actions .secondary { border-color: color-mix(in srgb, var(--rs-a) 50%, transparent); }
+/* margin-top: 0 anula el de .ghost (style.css), que en la fila dejaba Lobby más bajo que Revancha */
+.rs-actions .ghost { margin-top: 0; background: transparent; color: var(--text-dim); }
+.rs-actions button:disabled { opacity: 0.6; cursor: default; }
+.rs--waiting .rs-actions { grid-template-columns: minmax(0, 1fr); }
+.rs--hole .rs-actions { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.rs--hole .rs-actions .primary { grid-column: 1 / -1; }
+.rs button:focus-visible { outline: 2px solid var(--rs-a); outline-offset: 3px; }
+.rs-legal { flex: none; margin: 0; text-align: center; color: var(--text-dim); font: 500 11px/1.35 var(--body); }
+.is-arming .rs-actions, .is-arming .rs-claim { pointer-events: none; }
+
+/* ---------- microinteracciones (solo transform y opacity) ----------
+   Los botones bloqueados (.is-arming los primeros 900 ms, :disabled con una acción en marcha) no se mueven: así no
+   parecen activos. El foco de teclado (.rs button:focus-visible) no depende de nada de esto. */
+@media (prefers-reduced-motion: no-preference) {
+  .rs-actions button svg, .rs-claim svg, .rs-sb-av { transition: transform 0.3s var(--ease-out); }
+  .rs:not(.is-arming) .rs-actions button:not(:disabled):active,
+  .rs:not(.is-arming) .rs-claim:not(:disabled):active { transform: scale(0.97); transition-duration: 90ms; }
+  .rs:not(.is-arming) .rs-again.is-kfocus:not(:disabled)::after { animation: rs-shine 650ms var(--ease-out) 1; }
+  .rs:not(.is-arming) .rs-again.is-kfocus:not(:disabled) svg { transform: rotate(-180deg); }
+  .rs:not(.is-arming) .rs-exit:not(:disabled):focus-visible svg { transform: translateX(-3px); }
+  .rs:not(.is-arming) .rs-claim:not(:disabled):active svg { animation: rs-hop 280ms var(--ease-out) 1; }
+  .rs-sb-row:active .rs-sb-av { transform: scale(1.06); }
+  .rs-level:active .rs-xp, .rs-level:active .rs-level-n, .rs-total span:active b { animation: rs-pop 260ms var(--ease-out) 1; }
+  .rs-rewards--gone { animation: rs-out 240ms ease-out both; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .rs:not(.is-arming) .rs-actions button:not(:disabled):hover,
+  .rs:not(.is-arming) .rs-claim:not(:disabled):hover { transform: translateY(-2px); }
+  .rs:not(.is-arming) .rs-again:not(:disabled):hover::after { animation: rs-shine 650ms var(--ease-out) 1; }
+  .rs:not(.is-arming) .rs-again:not(:disabled):hover svg { transform: rotate(-180deg); }
+  .rs:not(.is-arming) .rs-exit:not(:disabled):hover svg { transform: translateX(-3px); }
+  .rs:not(.is-arming) .rs-claim:not(:disabled):hover svg { animation: rs-hop 280ms var(--ease-out) 1; }
+  .rs-sb-row:hover .rs-sb-av { transform: scale(1.06); }
+  .rs-sb-cell:hover .rs-mark { transform: scale(1.12); }
+  .rs-level:hover .rs-xp, .rs-level:hover .rs-level-n, .rs-total span:hover b { animation: rs-pop 260ms var(--ease-out) 1; }
+}
+
+/* ---------- entrada del final (máximo 1,4 s; tiempos en ENTER de resultScreen.js) ----------
+   0-300 puesto con golpe de escala y título · 300-1100 premio (cuenta el JS) · desde 300 filas de abajo arriba, la
+   tuya la última y su borde se enciende (--rs-d, --rs-flash) · después las marcas de izquierda a derecha (--rs-m) ·
+   800-1200 la barra se llena (y la XP cuenta) · 1200-1400 salto del nivel si sube. Los botones y el texto legal no
+   entran: se ven y se leen desde el principio. .rs--skip (un clic o una tecla) la deja en su estado final. */
+@media (prefers-reduced-motion: no-preference) {
+  .rs--final.rs--enter:not(.rs--skip) .rs-place-n,
+  .rs--final.rs--enter:not(.rs--skip) .rs-place-icon { transform-origin: left bottom; animation: rs-punch 300ms var(--ease-out) backwards; }
+  .rs--final.rs--enter:not(.rs--skip) .rs-kicker,
+  .rs--final.rs--enter:not(.rs--skip) .rs-title,
+  .rs--final.rs--enter:not(.rs--skip) .rs-place-of { animation: rs-rise 220ms var(--ease-out) 60ms backwards; }
+  .rs--final.rs--enter:not(.rs--skip) .rs-prize { animation: rs-fade 160ms ease-out 300ms backwards; }
+  .rs--final.rs--enter:not(.rs--skip) .rs-sb-row > * { animation: rs-row-in 240ms var(--ease-out) var(--rs-d, 0ms) backwards; }
+  .rs--final.rs--enter:not(.rs--skip) .rs-sb-row.is-me > *::after { animation: rs-lit 400ms ease-out var(--rs-flash, 0ms) backwards; }
+  .rs--final.rs--enter:not(.rs--skip) .rs-mark::before { animation: rs-mark-in 180ms var(--ease-out) var(--rs-m, 0ms) backwards; }
+  .rs--final.rs--enter:not(.rs--skip) .rs-bar i { animation: rs-fill 400ms var(--ease-out) 800ms backwards; }
+  .rs--final.rs--enter:not(.rs--skip) .rs-level-n.is-up { animation: rs-jump 200ms var(--ease-out) 1200ms; }
+}
+
+/* ---------- móvil vertical con poco alto: primero se reducen separaciones y veredicto ---------- */
+@media (max-width: 999px) and (max-height: 700px) {
+  .rs-layout { gap: 8px; padding-top: calc(8px + env(safe-area-inset-top)); }
+  .rs-place-n { font-size: 38px; }
+  .rs-title { font-size: 20px; }
+  .rs-money { font-size: 24px; }
+  .rs-level { padding: 4px 2px; }
+}
+@media (max-width: 479px) {
+  .rs-rewards-text { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* ---------- escritorio: dos zonas centradas, sin scroll de página ---------- */
+@media (min-width: 1000px) and (min-height: 501px) {
+  .rs-layout {
+    display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'verdict main' 'actions main' 'legal main'; column-gap: 40px; row-gap: 14px;
+    padding: 40px 32px 28px;
+  }
+  .rs-verdict { grid-area: verdict; flex-direction: column; align-items: flex-start; justify-content: center; gap: 16px; min-height: 0; }
+  .rs-place { flex-direction: row; align-items: baseline; gap: 12px; }
+  .rs-place-n { font-size: 112px; }
+  .rs-place-of { font-size: 22px; }
+  .rs-place-icon { width: 96px; height: 96px; }
+  .rs-place-icon svg { width: 80px; height: 80px; }
+  .rs-verdict-body { gap: 8px; }
+  .rs-kicker { font-size: 13px; }
+  .rs-title { font-size: 40px; }
+  .rs-sub { font-size: 18px; }
+  .rs-prize { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .rs-money { font-size: 56px; }
+  .rs-pot { font-size: 22px; }
+  .rs-near { font-size: 17px; }
+  .rs-main { grid-area: main; }
+  .rs-board { border-radius: 20px; }
+  .rs-sb { font-size: 15px; }
+  .rs-sb thead th { padding: 10px 6px; }
+  .rs-sb-row > * { height: 50px; padding: 0 6px; }
+  .rs-sb-cell { width: 44px; }
+  .rs-sb-n { min-width: 28px; height: 28px; font-size: 15px; }
+  .rs-sb-total { width: 56px; font-size: 17px; }
+  .rs-level { gap: 14px; padding: 14px 4px 12px; }
+  .rs-level-n { font-size: 16px; }
+  .rs-xp { font-size: 18px; }
+  .rs-details { padding: 12px 4px 0; }
+  .rs-total { font-size: 13px; }
+  .rs-total b { font-size: 16px; }
+  .rs-more { font-size: 13px; }
+  .rs-actions { grid-area: actions; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .rs-actions button { min-height: 56px; font-size: 16px; }
+  .rs-actions .ghost { margin-top: 14px; }
+  .rs--final .rs-again { min-height: 60px; font-size: 18px; }
+  .rs--hole .rs-actions { grid-template-columns: minmax(0, 1fr); }
+  .rs-legal { grid-area: legal; text-align: left; font-size: 12px; }
+}
+
+/* ---------- móvil horizontal (poco alto): dos columnas ---------- */
+@media (max-height: 500px) {
+  .rs-layout {
+    display: grid; grid-template-columns: minmax(220px, 38%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'verdict main' 'actions main' 'legal main'; column-gap: 14px; row-gap: 6px;
+    padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right))
+      calc(6px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+  }
+  .rs-verdict { grid-area: verdict; align-self: center; min-height: 0; }
+  .rs-place-n { font-size: 40px; }
+  .rs-title { font-size: 20px; }
+  .rs-money { font-size: 24px; }
+  .rs-main { grid-area: main; }
+  .rs-sb-row > * { height: 40px; }
+  .rs-level { padding: 4px 2px; }
+  .rs-details { padding-top: 4px; }
+  .rs-actions { grid-area: actions; }
+  .rs-actions button { min-height: 48px; }
+  .rs--hole .rs-actions { grid-template-columns: 1fr 1fr; }
+  .rs--hole .rs-actions .primary { grid-column: 1 / -1; }
+  .rs-legal { grid-area: legal; }
+}
+/* columna estrecha: los dos botones se compactan igual para que «Revancha» quepa en su mitad */
+@media (max-height: 500px) and (max-width: 899px) {
+  .rs--final .rs-actions button { gap: 5px; padding: 6px; font-size: 12px; letter-spacing: 0.02em; }
+  .rs--final .rs-actions button svg { width: 16px; height: 16px; }
+}
+
+/* ---------- red de seguridad: alto extremo, la página puede desplazarse para no cortar botones ---------- */
+@media (max-height: 319px) {
+  .rs { overflow-y: auto; }
+  .rs-layout { flex: none; min-height: 320px; }
+}
+
+/* ---------- aviso de desempate (rediseño de B; sigue siendo un .overlay) ---------- */
+.overlay.rs-tie {
+  --rs-a: var(--edge, #6dffb5);
+  --rs-g: var(--glow, rgba(16, 185, 129, 0.55));
+  --rs-foil: var(--foil, linear-gradient(135deg, #0c4a24, #2fb865 34%, #0a3d1d));
+  --rs-ink: var(--ink, #03210e);
+  backdrop-filter: none; background: rgba(4, 6, 12, 0.8);
+}
+.rs-tie-card {
+  background: rgba(10, 12, 20, 0.94); border: 1px solid color-mix(in srgb, var(--rs-a) 45%, transparent);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 40px color-mix(in srgb, var(--rs-g) 35%, transparent);
+}
+.rs-tie-vs { display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.rs-tie-vs em { font: 900 18px/1 var(--display); color: var(--rs-a); font-style: normal; letter-spacing: 0.1em; }
+.rs-tie-seat { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.rs-tie-seat small { font: 700 12px/1 var(--display); color: var(--text-dim); }
+.rs-tie-seat.me small { color: var(--rs-a); }
+.rs-tie-card .primary { background: var(--rs-foil); color: var(--rs-ink); border: 0; }
+.rs-tie-bar { display: block; height: 4px; margin-top: 12px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.rs-tie-bar i { display: block; height: 100%; background: var(--rs-a); transform-origin: left center; animation: rs-drain linear both; }
+
+/* ---------- animaciones (solo transform y opacity) ---------- */
+@keyframes rs-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rs-dot { 0%, 100% { opacity: 0.35; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.1); } }
+@keyframes rs-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes rs-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes rs-punch { from { opacity: 0; transform: scale(1.4); } 65% { opacity: 1; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+@keyframes rs-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes rs-row-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes rs-lit { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rs-mark-in { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: scale(1); } }
+@keyframes rs-fill { from { transform: scaleX(0); } }
+@keyframes rs-jump { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-6px) scale(1.08); } }
+@keyframes rs-shine { from { opacity: 1; transform: translateX(-100%); } to { opacity: 1; transform: translateX(100%); } }
+@keyframes rs-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-4px); } }
+@keyframes rs-pop { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.12); } }
+
+/* pestaña oculta: se pausa lo que quede (el punto de «jugando» es la única animación infinita) */
+.doc-hidden .rs *, .doc-hidden .rs *::before, .doc-hidden .rs *::after { animation-play-state: paused; }
+
+/* movimiento reducido: todo en su valor final al momento, sin desplazamientos, escala ni contadores (los pone el JS) */
+@media (prefers-reduced-motion: reduce) {
+  .rs, .rs-sb-row, .rs-mark, .rs-bar, .rs-bar i, .rs-actions button, .rs-claim { animation: none; transition: none; }
+  .rs *, .rs *::before, .rs *::after { animation: none; transition: none; }
+  .rs-dot { animation: none; opacity: 1; }
+}

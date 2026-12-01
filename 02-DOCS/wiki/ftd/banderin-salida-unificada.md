@@ -24,8 +24,9 @@ Todos los hoyos usan el banderín del hub (logo bordado, ambas caras, ondeo con 
 ## Evidence
 - `pnpm run build`: OK.
 - `node --test` sobre course-preview, courses, cyberpunk-rain, hub-flag, hub-flag-rules, neon-city, hub-ambient: 72/72.
-- `pnpm test` completo: 1804/1807. Los 3 fallos son el archivo `tests/ascii-neon.test.js`, que se cierra con un error nativo del proceso dentro de la suite completa; aislado pasa y no importa los módulos cambiados.
+- Bug encontrado en Cyberpunk2078 (`quality()` sin importar en `course.js`, arreglado en `87c26e4`). Nuevo test `tests/course-build.test.js`: construye todos los hoyos y el desempate con su tema; con el bug vuelve a fallar (2 de 3), con el arreglo pasa (3 de 3).
+- Previews `public/courses` regeneradas (18 WebP) con el código corregido; Cyberpunk pasa de 2.7 KB en blanco a 11.4 KB.
+- `pnpm test` completo: 1841/1841. En una ejecución anterior `tests/ascii-neon.test.js` se cerró con un error nativo; no se ha reproducido en esta ni al correrlo aislado. Queda registrado como fallo intermitente sin causa encontrada.
 
 ## Next
-- Revisión visual por la persona en varios temas (incluido `meadowDay` y neón).
-- Decidir si se sube a `origin/main`.
+- Revisión visual por la persona (no se abre navegador): ondeo del banderín y legibilidad del logo en varios temas, salida circular en `meadowDay` y neón, y un hoyo de Cyberpunk2078 cargando en partida.

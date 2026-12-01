@@ -55,6 +55,12 @@ export function tierFoilClass(tierId) {
   return tierId === 'practice' ? 'rarity-uncommon' : '';
 }
 
+/** Clases de mesa de una capa de la partida (pausa, resultado, aviso de empate). Sin mesa (Modo Libre): las de Práctica. */
+export function tierRootClass(tier) {
+  const id = tier?.id ?? 'practice';
+  return `tier--${id} ${tierFoilClass(id)}`;
+}
+
 /**
  * Qué enseña el aviso flotante de una búsqueda: solo mientras se busca (o se lanza) y la sala no está a la vista
  * (tras haberla visto: «Volver al lobby», atrás, otra pantalla).

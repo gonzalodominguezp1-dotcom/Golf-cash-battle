@@ -91,7 +91,7 @@ export function createGamePreloader({ importGame, releaseHub = () => {}, release
         const ok = await g.prepare(req.course, {
           skin: req.skin,
           instance: req.instance,
-          ghosts: req.ghosts ?? 0,
+          ghosts: req.ghosts ?? [],
           signal,
           onProgress: (p) => { handle.progress = p; },
           onStep: (name) => mark(`warm:step:${name}`),
