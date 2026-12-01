@@ -174,6 +174,12 @@ Luces (F2), shaders y optimización: no tocar (aplazado).
 **Sin verificar:** el GLSL de la profundidad ASCII, del viento y de la erupción no se ha compilado en GPU real. El aspecto en pantalla lo valida el usuario.
 
 
+**Auditoría en el juego (2026-12-01): aprobados frente a integrados en `environment.js` / `course.js`.**
+- Integrados (en el juego): L, 0 (viento), 1 (árbol redondo), 2 (pino), 3 (palmera), 4 (arbustos), 5 (césped), 6 (flores), 7 (rocas), 8 (agua), 9 (especiales), muros (`course.js`), esquinas, neón (N2–N7), V1 (ceniza y erupción nueva), V2 (árbol calcinado y roca volcánica: en lava y caldera sustituyen al árbol seco y al montón), V3 (lago de lava: disco en la caldera, plano en la lava), V4 (caldera: envoltura de antes sin el humo viejo de 10 icosaedros, con la erupción nueva).
+- Pendiente de integrar: nada de lo aprobado. Aún no aprobado: volcanoBackdrop (tema `volcano` sin hoyo) y la lava de pista de `course.js`.
+- Código que queda para Paso F (cierre): `waterShader` y la rama vieja de plano de agua (solo ciudad sin neón), `makeDeadTree` de `specials.js` (sigue exportado) y `makeRock` tipo `pile` en lava.
+- Integración de V2, V3 y V4 en `environment.js`: commit de esta sesión en `claude/paso-v2-volcan-1c55c5`. Tests de entorno ajustados al contrato nuevo (`specials-env`, `water-env`).
+
 ## Checklist
 - [x] Paso L — laboratorio (visto bueno 2026-11-15).
 - [x] Paso 0 — viento compartido (visto bueno 2026-11-15).
