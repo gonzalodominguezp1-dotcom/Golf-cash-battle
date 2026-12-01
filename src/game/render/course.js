@@ -7,7 +7,7 @@ import { buildPortal } from './portal.js';
 import { groundHeight, hasRelief, tierHeight } from './terrain.js';
 import { lavaMaterial, waterMaterial } from './lava.js';
 import { attractionStyle, buildLoop, buildTube, buildTunnel, buildWindmill, neonGridTexture } from './attractions.js';
-import { getQuality } from './quality.js';
+import { getQuality, quality } from './quality.js';
 import { createPuddles } from './cyberpunkPuddles.js';
 import { flagWaveOffset, flagWindSpec } from './hubSceneRules.js';
 import { reducedMotion } from './skins/fxRules.js';
