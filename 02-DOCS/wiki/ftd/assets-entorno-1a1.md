@@ -659,7 +659,7 @@ Uno a uno, con el método de siempre: módulo, tests, laboratorio y medidas; al 
 2. **Nieve que cae** (Turbo y El Glaciar): aprobada y en el juego.
 3. **Obstáculos de pista** (aprobados y en el juego): setas (43, en los 18 hoyos), aspas (10 en 8) y bloques móviles (11 en 6). Solo el aspecto: el tamaño y los
    choques no se tocan.
-4. **Montañas lejanas, lo siguiente** (`distantMountains`: El Templo y El Glaciar) y fondos para otros temas.
+4. **Montañas lejanas: en laboratorio (pendiente de visto bueno)** (`distantMountains`: El Templo y El Glaciar) y fondos para otros temas.
 5. **Molinos y loopings** (`attractions.js`): 4 molinos en 3 hoyos y 5 loopings en 4.
 6. **Detalles de pista:** rampas, aceleradores, huecos, búnkeres y tubos.
 7. **Elementos propios de cada tema** (nuevos): ruinas, barcas, carámbanos, carretas, calabazas...
@@ -783,6 +783,62 @@ aro del ancho de siempre encima. El test comprueba su contraste con el césped (
 - Al construir los hoyos en node, `Object3D.add` avisa 61 veces (`undefined`). No viene de este cambio: con el `course.js` anterior salen los mismos
   61 avisos. No se ha investigado.
 
+### Montañas lejanas (2026-12-01; en laboratorio, pendiente de visto bueno)
+Módulo `src/game/render/assets/montanas.js`. Una malla, una llamada, un material sin luces y sin niebla. Perfiles fijos por tipo
+(`terraces`, `peaks`, `mesas`, `hills`). Una tirada de rng (`ownRng`) en vez de 96; en el juego iría con `replaceDraws(96, ...)`.
+El estilo está en la ficha de cada tema, apartado `mountains`.
+
+**Fichas** (los dos temas con montañas hoy):
+- `jungle`: `kind` `terraces`, 10 montañas, ancho 20-30 m. Torres de selva escalonadas, con piedra en los cantiles.
+- `glacier`: `kind` `peaks`, 11 agujas, ancho 14-22 m. Nieve a la sombra azul (`0x8fa9d2`) y roca pizarra.
+
+**Cambio común:** la bruma que sube hacia la cima se revisó, porque las cimas se perdían contra el cielo. Ahora:
+- bruma por montaña (`hazeAmt`) y más en las lejanas (`hazeFar`);
+- neblina al pie (`mist`, `mistTop`);
+- ruido de radio por columna (`jagCol`);
+- alturas sesgadas.
+El ruido de cada cara sale de su posición, no del rng.
+
+**Propuestas** (solo laboratorio, `src/lab/assets/montanasPropuestas.js`; no están en `themeDecor.js`):
+
+| Tema | Perfil | Estilo |
+|---|---|---|
+| `canyon` | mesas | granate y ciruela, tapa de cobre apagado |
+| `sunset` | agujas | añil con la punta rosa |
+| `autumn` | lomas | ciruela y óxido, cresta de cobre |
+| `beachNight` | islotes bajos | azul noche con labio cian |
+
+Neón, `meadow` y el resto siguen sin fondo.
+
+**Medidas** (30 semillas, `node scripts/measure-decor.mjs`, fila «montañas»; triángulos Bajo / Medio / Alto):
+
+| Tema | Antes (las tres) | Nuevo | Llamadas | Tiradas rng | Hoyos |
+|---|---|---|---|---|---|
+| `jungle` | 192 | 900 / 1.050 / 1.200 | 1 → 1 | 96 → 1 | 1 (El Templo) |
+| `glacier` | 192 | 594 / 693 / 792 | 1 → 1 | 96 → 1 | 1 (El Glaciar) |
+| `canyon` (propuesta) | | 594 / 693 / 792 | 1 | 1 | 1 |
+| `sunset` (propuesta) | | 648 / 756 / 864 | 1 | 1 | 1 |
+| `autumn` (propuesta) | | 648 / 756 / 864 | 1 | 1 | 1 |
+| `beachNight` (propuesta) | | 528 / 616 / 704 | 1 | 1 | 1 |
+
+- Triángulos frente a antes: `jungle` de 192 a 900-1.200 (de 4,7 a 6,3 veces); `glacier` de 192 a 594-792 (de 3 a 4,1 veces). Una malla, una llamada, la misma tirada.
+- El «antes» de la fila del medidor dice «antes (las tres)» porque es la misma geometría en las tres calidades.
+- **El coste real por hoyo (18 hoyos) no se ha medido con `measure-render`:** el juego aún no usa el módulo nuevo.
+
+**Integración prevista (solo con visto bueno):** en `environment.js`, sustituir `distantMountains` por `makeMountains` con `replaceDraws(96, ...)` y retirar `distantMountains`.
+
+**Lista de revisión en el laboratorio** (entrada «Montañas lejanas», página `/assets-lab.html`):
+1. `jungle`: ¿torres de selva o tarta? Piedra justa. Pie de neblina.
+2. `glacier`: cima nevada contra horizonte claro; nieve azul a la sombra; franja de roca irregular.
+3. `sunset` y `beachNight`: punta rosa sin competir con la pista; islotes visibles.
+4. Calidades Baja, Media y Alta: con 6 lados las torres siguen siendo torres.
+5. `canyon` y `autumn`: ¿apagados? Si hay que avivar, subir `top`/`light` o bajar `ambient` en `montanasPropuestas.js`.
+
+**Verificación (2026-12-01):** `pnpm exec node --test tests/montanas.test.js`, 8 de 8. `pnpm test` completo (antes del rediseño final): 2057 de 2058; el único fallo es el aceptado de la copia del servidor. `vite build` a carpeta temporal: correcto (solo avisos de tamaño de chunk, ya existentes). `deno check`: HERRAMIENTA-AUSENTE (Deno no está instalado).
+Sin probar: GPU real, aspecto real, cámara real de panorámico, Nothing Phone 2a.
+
+- **Avisos `Object3D.add`:** origen en `wallCorners.js:327` (`add(...[])` en familias sin esquina). En la medida de 18 hoyos: `jungle` 45, `beachNight` 8, `beach` 8, `autumn` 4; 65 en total. Inocuo. Arreglo propuesto, no aplicado: `if (meshes.length) group.add(...meshes);`. Pendiente de decisión.
+
 
 El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterShader`) se revisa en el Paso F: antes hay que comprobar qué sigue en uso.
 
@@ -841,6 +897,7 @@ El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterS
 - **Segundo bloque, antes de integrarlo (2026-12-01, sobre `6cf76b9`):** `pnpm test` 2027 de 2028 (solo falla la sincronía con el servidor) y `vite build` correcto. El aspecto y los
   sombreadores no se han probado en una GPU real.
 - El usuario ha revisado en el juego las antorchas y los hoyos del Paso T: todo bien salvo el verde de Tubos Neón, que se quitó. Falta medir El Abismo en los dispositivos de referencia.
+- **Montañas lejanas, en laboratorio (2026-12-01, sin commit, sobre `6cf76b9`):** `pnpm exec node --test tests/montanas.test.js` 8 de 8. `pnpm test` completo (antes del rediseño final) 2057 de 2058; solo falla la copia del servidor, ya aceptada. `vite build` a carpeta temporal: correcto. `deno check`: HERRAMIENTA-AUSENTE. Sin probar en GPU real, aspecto real, cámara real de panorámico ni Nothing Phone 2a. Avisos `Object3D.add` (`wallCorners.js:327`, 65 en 18 hoyos): inocuos, arreglo propuesto y sin aplicar.
 
 ## Reglas que se respetan
 - Solo la física decide el juego: el decorado nunca cambia colisiones ni la simulación.
@@ -854,3 +911,6 @@ Evidencias de los pasos aprobados (2026-11-30) borradas: el estado vive en la ch
 ## Next step
 Montañas lejanas y fondos para otros temas (punto 4 de «Orden de los siguientes rediseños»), en el laboratorio. Prompt:
 `prompt-continuar-decorado.md`. Los obstáculos y los bordes ya están revisados en el juego, sin correcciones.
+- Pendiente de las montañas lejanas: visto bueno del usuario en el laboratorio. Después, integrarlas en el juego (`environment.js`: sustituir `distantMountains` por `makeMountains` con `replaceDraws(96, ...)` y retirar `distantMountains`; el «antes» hoy son 192 triángulos).
+- Propuestas de `canyon`, `sunset`, `autumn` y `beachNight`: solo con visto bueno.
+- Sin comprobar: GPU real y Nothing Phone 2a. Decidir el arreglo de los avisos de `wallCorners.js:327`.
