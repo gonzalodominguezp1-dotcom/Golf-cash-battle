@@ -702,24 +702,33 @@ La integración está al final de esta sección. El estilo está en la ficha de 
 El juego no los usa todavía. Los estilos están en la ficha de cada tema (`obstacles` y `cupRim`; `meadowDay` estrena ficha).
 El «antes» está en `decorPatch.js`. Sin rng ni luces, y sin cambios en la física.
 
-**Obstáculos** (`obstaculos.js`): siete familias, con los colores de cada tema.
+**Obstáculos** (`obstaculos.js`): siete familias, con los colores de cada tema. Segunda versión, tras la revisión del usuario
+(la primera tenía huecos y la selva era de piedra).
 
 | Familia | Temas | Seta | Aspa | Bloque |
 |---|---|---|---|---|
-| `mushroom` | `meadow`, `meadowDay`, `sunset`, `autumn`, `night`, `gardenNight` | seta con lunares | eje de madera | caja reforzada |
-| `buoy` | `beach`, `beachNight` | boya con farol | eje de boya | cofre con herrajes |
-| `cactus` | `canyon` | cactus barril con flor | eje de tronco | caja reforzada |
-| `ice` | `snow`, `glacier` | bloque de hielo con nieve | eje de hielo | hielo con nieve |
-| `idol` | `jungle` | tambor de piedra y oro | eje de piedra | piedra con franja de oro |
-| `basalt` | `volcano`, `caldera` | roca con grieta y brasas | eje con brasas | roca con vetas |
-| `neon` | `neon`, `neonPink`, `cyber2078` | tambor de luz | eje de luz | bloque con líneas de luz |
+| `mushroom` | `meadow`, `meadowDay`, `sunset`, `autumn`, `night`, `gardenNight` | láminas que brillan, volante, diez lunares y gema | refuerzos dorados y eje con sombrero de seta | cofre del tesoro |
+| `totem` (pedido) | `jungle` | troncos atados con cuerda y un orbe encendido bajo una red | tronco con cuerdas; tótem con ojos y plumas | carga de madera con red de cuerdas y nudos |
+| `buoy` (pedido) | `beach`, `beachNight` | dos flotadores y una pelota de playa | la que gustó, sin huecos | barca con bancos, remos y farol |
+| `ice` (pedido) | `snow`, `glacier` | iglú con la puerta iluminada | estalagmitas sobre un banco de hielo | bloque de hielo tallado, con grietas y nieve |
+| `cactus` | `canyon` | cactus con dos brazos y corona de flores | refuerzos de hierro y estrella dorada | vagoneta llena de oro |
+| `basalt` | `volcano`, `caldera` | corona de obsidiana con núcleo encendido | veta de lava, cuchillas y garras | gólem de magma con ojos y cuernos |
+| `neon` | `neon`, `neonPink`, `cyber2078` | reactor con cristal y anillo | flechas de energía, cristal y anillo | cubo con circuitos y núcleo |
 
-- **Choques:** el test compara cada pieza con su zona de choque, con todas las medidas del juego. Seta: como mucho, 4 cm de hueco a la altura de
-  la bola, también en el centro de las caras, y nunca sobresale más del 6 % (el sombrero, el 26 %, por encima de 0,3 m; antes, el 5 % y el 25 %).
-  Aspa: largo y grueso exactos. Bloque: planta exacta, con 1 mm de margen. El test encontró dos huecos reales, en la
-  roca (5,2 cm) y en el cactus (4,4 cm), y se corrigieron sin subir el límite.
-- **Aspas:** dos colores de aviso por tema, a tramos iguales, y las dos puntas del mismo color, para leer el giro.
-- **Sin contorno negro:** duplicaba los triángulos y las llamadas. Es el cambio de aspecto que más hay que mirar.
+- **Huecos (aviso del usuario, con captura):** en el eje, los tramos de distinto radio no se unían; como las caras solo se ven por fuera,
+  por la rendija se veía el césped. Afectaba a 5 de las 7 familias de aspas (entre 102 y 158 rayos) y a las setas de playa y neón.
+  Ahora `lathe` cierra sola cada escalón, y las cuerdas (`cord`) son continuas y tienen las puntas cerradas.
+- **Test de huecos:** lanza rayos a cada pieza desde 32 direcciones y falla si lo primero que se ve es una cara por dentro. No cuenta
+  el reverso de un adorno pegado (a menos de 3 cm detrás está la superficie de la pieza); un adorno con las caras al revés sí falla. Tiene tres casos de
+  control, dos abiertos y uno cerrado. Contra el diseño de la captura falla, con 88 rayos en el aspa de madera. Es un muestreo:
+  no demuestra que no exista una rendija más fina que la separación entre rayos.
+- **Choques:** con todas las medidas del juego. Seta: como mucho, 4 cm de hueco a la altura de la bola, también en el centro de las caras; nunca
+  sobresale más del 6 % (por encima de 0,3 m, el 26 %). Aspa: largo exacto y, como mucho, 1,2 cm de hueco por lado en toda la barra; los adornos
+  suben por encima. Bloque: como mucho, 4 cm de hueco en todo el contorno y 1,2 cm de adorno. La barca lleva las esquinas
+  achaflanadas 4,5 cm y la proa solo se levanta por encima de la bola, para no dejar huecos en las puntas.
+- **Aspas:** dos colores de aviso por tema, en tramos simétricos, con un contraste mínimo de 1,9 entre ellos (test). En `meadow` se parecían y se cambió el
+  naranja. En nieve y glaciar pasan de rojo y blanco a azul y blanco, para que el aspa sea de hielo.
+- **Sin contorno negro:** duplicaba los triángulos de las piezas que lo llevaban. El usuario ha visto esta versión y no ha pedido recuperarlo.
 - Una malla y un material por pieza, para que cada una se transparente por separado cuando tapa la bola.
 
 **Borde del hoyo** (`bordeHoyo.js`): un dibujo plano, pegado al green, que no entra en el hoyo y llega como mucho a 0,62 m de su borde. Siempre con un
@@ -741,12 +750,12 @@ aro del ancho de siempre encima. El test comprueba su contraste con el césped (
 
 | Pieza | Antes (las tres) | Nuevo |
 |---|---|---|
-| Seta | 2.740 en 5 mallas (con lava, 2.540) | según la familia: 119–234 / 139–308 / 169–456 |
-| Aspa | 364 en 4 mallas | 154–170 / 168–188 / 196–224 |
-| Bloque | 24 en 2 mallas | 30–60: **más triángulos**, la mitad de mallas |
+| Seta | 2.740 en 5 mallas (con lava, 2.540) | según la familia: 321–852 / 384–890 / 468–1.256 |
+| Aspa | 364 en 4 mallas | 228–484 / 258–541 / 318–660: **en algunas familias sube**, con la cuarta parte de mallas |
+| Bloque | 24 en 2 mallas | 124–234 en las tres: **más triángulos**, la mitad de mallas |
 | Borde | 80 en 1 malla (con lava, 274 en 12) | según el dibujo: 118–192 / 144–224 / 180–270. **Sin lava sube** |
 
-- **Media por hoyo, todo junto** (sin la sombra de contacto): de 6.804 triángulos y 17,6 mallas a 719 / 892 / 1.210 triángulos y 4,5 mallas. El
+- **Media por hoyo, todo junto** (sin la sombra de contacto): de 6.804 triángulos y 17,6 mallas a 1.831 / 2.082 / 2.871 triángulos y 4,5 mallas (la primera versión, más sencilla: 719 / 892 / 1.210). El
   test exige que **cada hoyo** baje en triángulos y en mallas en las tres calidades. No cuenta la pasada de sombras ni el coste en GPU.
 - **Al integrar:** conservar `userData` (`mats`, `opacity`, `baseEmissive`, `x`, `z`, `r`, `h`, `w`, `d`, `squash`), que usan la transparencia, el rebote y el
   giro; la sombra de contacto; y el halo, la luz y el interior del hoyo con lava. El borde debe seguir el relieve donde lo haya
@@ -756,6 +765,9 @@ aro del ancho de siempre encima. El test comprueba su contraste con el césped (
 El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterShader`) se revisa en el Paso F: antes hay que comprobar qué sigue en uso.
 
 ### Decisiones del usuario (2026-12-01)
+- **Revisión de los obstáculos:** el aspa tenía huecos. Selva: de madera o con mallas de cuerda. Playa: setas como flotadores y una barca como
+  bloque; su aspa le gusta. Nieve y glaciar: iglús, bloque de hielo y aspas como estalagmitas o estalactitas. El resto le gusta, con libertad para
+  hacerlo más original, épico y llamativo. Los bordes del hoyo no han cambiado: falta su visto bueno expreso.
 - **Noche, después:** visto bueno al volcán de fondo, la nieve y el halo («dalo por bueno y aceptado»). Seguir con el rediseño y añadir lo que rodea
   al hoyo, según el tema.
 - **Noche:** fuera `neonGreen` (demasiado agresivo para la vista); Tubos Neón vuelve a `neonPink`. El resto del Paso T y las antorchas, bien: commit
@@ -793,7 +805,9 @@ El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterS
 - Sin comprobar: los sombreadores en una GPU real, el aspecto, el rendimiento en el Nothing Phone 2a y en gráficos integrados.
 - **Antorchas y Paso T, verificación antes del commit (2026-12-01, sobre `70eb093` con cambios, la fusión con `origin/main` `54ce9c4`):** `pnpm test` 2018 de 2019 (solo falla la sincronía con el servidor) y `vite build` correcto. Antes de cerrar la fusión: 2.015 de 2.016 (el mismo fallo), `vite build` correcto y
   `pnpm audit --prod` sin vulnerabilidades conocidas. `deno check`: no ejecutado (HERRAMIENTA-AUSENTE).
-- **Integración del segundo bloque y tercer bloque en el laboratorio (2026-12-01, sin commit, sobre `6cf76b9`):** `pnpm test` 2038 de 2039 (solo falla la sincronía con el servidor) y
+- **Segunda versión de los obstáculos (2026-12-01, sin commit, sobre `6cf76b9`):** `pnpm test` 2040 de 2041 (solo falla la sincronía con el
+  servidor) y `vite build` correcto. Sin probar en una GPU real.
+- **Integración del segundo bloque y primera versión del tercero (2026-12-01, sin commit, sobre `6cf76b9`):** `pnpm test` 2038 de 2039 (solo falla la sincronía con el servidor) y
   `vite build` correcto. Sin probar en una GPU real.
 - **Segundo bloque, antes de integrarlo (2026-12-01, sobre `6cf76b9`):** `pnpm test` 2027 de 2028 (solo falla la sincronía con el servidor) y `vite build` correcto. El aspecto y los
   sombreadores no se han probado en una GPU real.
