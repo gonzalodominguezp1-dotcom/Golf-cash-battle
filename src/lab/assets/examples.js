@@ -15,6 +15,9 @@ import { makeEruption } from '../../game/render/assets/eruption.js';
 import { makeVolcanicTree, makeVolcanicRock } from '../../game/render/assets/volcanic.js';
 import { makeVolcanicLake, setVolcanicLakeTime } from '../../game/render/assets/volcanicLake.js';
 import { oldLavaDisc, oldLavaPlane } from './lavaPatch.js';
+import { calderaShapeOf, calderaLakeRadius, CALDERA_SHAPE } from '../../game/render/assets/caldera.js';
+import { oldCaldera } from './calderaPatch.js';
+import { COURSES } from '../../game/courses.js';
 import { makeDeadTree } from '../../game/render/assets/specials.js';
 import { makeRock } from '../../game/render/assets/rock.js';
 import { woodMaps, rockFloorMaps } from '../../game/render/textures.js';
@@ -264,5 +267,73 @@ registerAsset({
     const shape = LAVA_LAKE_THEMES[themeIdOf(preset.sceneTheme)];
     if (!shape) return null;
     return lakeWall(lift(withLab(makeVolcanicLake(rng, volcanicLevel(preset), { shape, rx: LAKE_LAB_R, rz: LAKE_LAB_R }), { dist: 7, target: [0, 0, 0], noPad: true })));
+  },
+});
+
+// Caldera (Paso V4, caldera.js): pared de dentro, labio, ladera de fuera y halo, solo para el tema caldera.
+// Maqueta con el contorno y la zona elevada reales de «Dentro del Volcán» (courses.js) y un suelo de ceniza a la altura
+// del terreno de fuera (FOOT - 0,4); el suelo del laboratorio (y = 0) se quita: cortaría el volcán. Todo va centrado en
+// el cráter. Los contadores miden solo la caldera y su lago (userData.lab.measure), no la maqueta.
+// «Antes»: calderaPatch.js (volcanoShell + el disco del lago de hoy, sin la PointLight), con la erupción nueva. «Después»: lo mismo sin el disco, con el lago de V3 (2026-12-01).
+// lago de V3 (forma disco) con el radio de la base de la pared. El reloj del laboratorio mueve lava, grietas, halo y lago.
+const CALDERA_COURSE = COURSES.find((c) => c.theme === 'caldera');
+const calderaMaqueta = (course, theme) => {
+  const g = new THREE.Group();
+  const lambert = (color) => new THREE.MeshLambertMaterial({ color });
+  // suelo de la pista (y = 0) con el contorno del hoyo; ShapeGeometry en (x, -z) y girada: queda en el plano xz
+  const floor = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(course.outline.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2), lambert(theme.grass?.[0] ?? theme.groundHigh));
+  g.add(floor);
+  // zonas elevadas (el sendero): losa de 0,4 m con la cara de arriba a t.h
+  for (const t of course.tiers ?? []) {
+    const shape = new THREE.Shape(t.poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.4, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, t.h - 0.4, 0), lambert(0x7a6a60));
+    g.add(slab);
+  }
+  // terreno de fuera: llano de ceniza en FOOT - 0,4 (el mínimo del terreno del juego)
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(70, 48).rotateX(-Math.PI / 2), lambert(theme.groundLow));
+  ground.position.y = CALDERA_SHAPE.foot - 0.4;
+  g.add(ground);
+  g.traverse((n) => n.isMesh && (n.receiveShadow = true));
+  return g;
+};
+const calderaLab = (content, v, theme, update) => {
+  const root = new THREE.Group();
+  const world = new THREE.Group();
+  world.position.set(-v.cx, 0, -v.cz); // el cráter en el centro de la maqueta
+  world.add(calderaMaqueta(CALDERA_COURSE, theme), content);
+  root.add(world);
+  root.userData.wall = { update };
+  return withLab(root, { dist: 55, target: [0, 3, 0], noPad: true, noGround: true, keepShadows: true, measure: content });
+};
+// Caldera (Paso V4). El usuario descartó el rediseño de la envoltura (2026-12-01): se queda el volcán de antes.
+// La erupción nueva (eruption.js) va en los dos lados, como en el juego; el «después» cambia el disco de hoy por el
+// lago de V3 (misma base que la pared). Solo el tema caldera; el hoyo es «Dentro del Volcán».
+const calderaEruption = (rng, preset, v) => makeEruption({
+  rng, center: [v.cx, v.cz], radius: CALDERA_SHAPE.rim, base: CALDERA_SHAPE.rim, level: LEVEL_NUM[volcanicLevel(preset)] ?? 1, wind: [1, 0.3],
+});
+registerAsset({
+  id: 'caldera',
+  label: 'Caldera · volcán de antes + erupción nueva (V4 integrada)',
+  makeOld: (rng, preset) => {
+    if (themeIdOf(preset.sceneTheme) !== 'caldera' || !CALDERA_COURSE) return null;
+    const v = calderaShapeOf(CALDERA_COURSE);
+    const old = oldCaldera(CALDERA_COURSE, v, preset.sceneTheme.waterLevel ?? CALDERA_SHAPE.lakeY);
+    const e = calderaEruption(rng, preset, v);
+    const content = new THREE.Group();
+    content.add(old, e.group);
+    return calderaLab(content, v, preset.sceneTheme, (t) => { old.userData.wall.update(t); e.update(t); });
+  },
+  makeNew: (rng, preset) => {
+    if (themeIdOf(preset.sceneTheme) !== 'caldera' || !CALDERA_COURSE) return null;
+    const v = calderaShapeOf(CALDERA_COURSE);
+    const level = volcanicLevel(preset);
+    const lakeY = preset.sceneTheme.waterLevel ?? CALDERA_SHAPE.lakeY;
+    const old = oldCaldera(CALDERA_COURSE, v, lakeY, { withLake: false });
+    const lake = makeVolcanicLake(rng, level, { shape: 'disc', ...calderaLakeRadius(v) });
+    lake.position.set(v.cx, lakeY, v.cz);
+    const e = calderaEruption(rng, preset, v);
+    const content = new THREE.Group();
+    content.add(old, lake, e.group);
+    return calderaLab(content, v, preset.sceneTheme, (t) => { old.userData.wall.update(t); e.update(t); setVolcanicLakeTime(t); });
   },
 });

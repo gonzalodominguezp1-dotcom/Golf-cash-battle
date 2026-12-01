@@ -97,6 +97,7 @@ function buildScene(theme, preset) {
   pad.receiveShadow = true;
   scene.add(ground, pad);
   scene.userData.pad = pad; // el asset puede ocultarlo (userData.lab.noPad)
+  scene.userData.ground = ground; // y el suelo de 60 m (userData.lab.noGround)
   return scene;
 }
 
@@ -153,6 +154,8 @@ function rebuild() {
     s.asset = obj;
     // assets que van al nivel del suelo (lago de lava): sin el disco central, que los taparía
     if (obj?.userData.lab?.noPad && s.scene.userData.pad) s.scene.userData.pad.visible = false;
+    // assets que bajan del suelo (caldera: la ladera llega a y = -7): sin el suelo circular de 60 m en y = 0
+    if (obj?.userData.lab?.noGround && s.scene.userData.ground) s.scene.userData.ground.visible = false;
     if (obj) {
       // obj.userData.lab (parches como el césped): { measure, keepShadows, dist, target }
       if (!obj.userData.lab?.keepShadows) obj.traverse((n) => {

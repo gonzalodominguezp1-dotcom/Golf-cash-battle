@@ -144,13 +144,16 @@ test('entorno: ciudad, lava y caldera quedan intactos (plano viejo o lava, sin m
     const { scene, meshes, plane } = build(c);
     assert.equal(meshes.length, 0, `${c.name} (${c.theme})`);
     assert.equal(scene.children.some((o) => o.name === 'water' || o.name === 'fish'), false, c.name);
-    if (!THEMES[c.theme].caldera) assert.equal(plane.length, 1, `${c.name}: el plano viejo`);
+    // la ciudad conserva su plano viejo; lava y caldera ya no lo usan (V3: lago de lava, assets/volcanicLake.js)
+    if (!THEMES[c.theme].caldera && !THEMES[c.theme].lava) assert.equal(plane.length, 1, `${c.name}: el plano viejo`);
+    if (THEMES[c.theme].lava) assert.equal(plane.length, 0, `${c.name}: sin plano viejo de lava`);
   }
   // un tema de lava sintético (ningún hoyo lo usa suelto): plano de lava, sin agua nueva
   const lavaCourse = COURSES.find((c) => !c.grounded && isNatural(THEMES[c.theme]));
-  const { meshes, plane } = build(lavaCourse, { ...THEMES[lavaCourse.theme], lava: true, water: 0x551100 });
+  const { scene, meshes, plane } = build(lavaCourse, { ...THEMES[lavaCourse.theme], lava: true, water: 0x551100 });
   assert.equal(meshes.length, 0);
-  assert.equal(plane.length, 1);
+  assert.equal(plane.length, 0);
+  assert.ok(scene.getObjectByName('volcanic-lake'), 'lava: lago de lava V3');
 });
 
 test('entorno: mismo hoyo y misma semilla, mismo agua y mismo estado del rng', () => {

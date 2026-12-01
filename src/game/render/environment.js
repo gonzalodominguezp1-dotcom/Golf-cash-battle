@@ -27,6 +27,8 @@ import { addWater, makeLilyPad, makeReeds, waterSupported, WATER_RIPPLES, WATER_
 import { addFish, FISH_REACH } from './assets/fish.js';
 import { addAsciiNeon } from './assets/asciiNeon.js';
 import { makeEruption } from './assets/eruption.js';
+import { makeVolcanicLake, setVolcanicLakeTime } from './assets/volcanicLake.js'; // lago de lava (V3)
+import { makeVolcanicTree, makeVolcanicRock } from './assets/volcanic.js'; // árbol calcinado y roca volcánica (V2)
 import { neonGlowAttribute, neonRelief, neonTerrainMaterial } from './assets/neonTerrain.js';
 import { lushMountains, makeGrassClump, makeLushCloud, makeLushTree, meadowGroundTexture } from './lushEnvironment.js';
 
@@ -275,15 +277,7 @@ export function buildEnvironment(scene, course, theme, rng) {
   // --- agua ---
   let water = null, fish = null;
   if (volcano) {
-    // dentro del volcán hay un lago de lava de verdad (costra que se mueve y se
-    // rompe); fuera, nada de agua
-    const lake = lavaMaterial({ flow: [0.15, 0.1], scale: 0.35, heat: -0.08 });
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.12, 64), lake);
-    disc.rotation.x = -Math.PI / 2;
-    disc.scale.set(volcano.rx, volcano.rz, 1);
-    disc.position.set(volcano.cx, theme.waterLevel, volcano.cz);
-    scene.add(disc);
-    animated.push((t) => (lake.uniforms.uTime.value = t));
+    // lago de lava (V3, assets/volcanicLake.js): se crea al final, con su tirada del rng
   } else if (waterSupported(theme)) {
     // agua nueva (assets/water.js): rejilla con la MISMA malla que el terreno (seg y warp) para que la espuma caiga en la
     // orilla, cinta para el río, un material compartido; el tiempo es el del viento. A ras de suelo solo se dibuja con río.
@@ -310,6 +304,8 @@ export function buildEnvironment(scene, course, theme, rng) {
         });
       }
     }
+  } else if (theme.lava) {
+    // lava (sin caldera): plano de lava de V3, se crea al final con su tirada del rng
   } else if (!isNeon) {
     // (neón entra arriba con waterSupported desde 2026-11-23; los canales `water` del hoyo 15 los sigue dibujando course.js.)
     // plano viejo: solo ciudad sin neón y lava. Las olas se mueven en la tarjeta gráfica (antes se recalculaban en el procesador)
@@ -605,6 +601,20 @@ export function buildEnvironment(scene, course, theme, rng) {
     scene.add(eruption.group);
     animated.push((t) => eruption.update(t));
   }
+  // lago de lava (V3): disco del cráter (caldera) o plano de la lava (volcano). Va al final, tras la erupción, para
+  // que su tirada no mueva el decorado de antes. Una malla y el humo de puntos (2 llamadas).
+  let lavaLake = null;
+  if (volcano) {
+    lavaLake = makeVolcanicLake(rng, q.lod, { shape: 'disc', rx: volcano.rx, rz: volcano.rz });
+    lavaLake.position.set(volcano.cx, theme.waterLevel, volcano.cz);
+  } else if (theme.lava && (!grounded || river)) {
+    lavaLake = makeVolcanicLake(rng, q.lod, { shape: 'plane', rx: size / 2, rz: size / 2 });
+    lavaLake.position.y = theme.waterLevel;
+  }
+  if (lavaLake) {
+    scene.add(lavaLake);
+    animated.push((t) => setVolcanicLakeTime(t));
+  }
 
   bakeStatic(decor, scene, { center: new THREE.Vector3((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2) });
   return {
@@ -647,6 +657,11 @@ export function buildEnvironment(scene, course, theme, rng) {
       grassField?.dispose();
       ashField?.dispose();
       flowerField?.dispose();
+      if (lavaLake) {
+        lavaLake.parent?.remove(lavaLake);
+        lavaLake.traverse((o) => o.geometry?.dispose());
+        lavaLake = null;
+      }
       if (eruption) {
         eruption.group.parent?.remove(eruption.group);
         eruption.dispose();
@@ -902,6 +917,9 @@ export const makeNatureSnowPine = makeNatureSpecial(makeSnowPine, SNOW_PINE_SCAL
 export const makeNatureCactus = makeNatureSpecial(makeCactus, CACTUS_SCALE, () => ({}));
 /** Coloca un árbol seco. Gasta SIEMPRE tres tiradas del rng del hoyo. */
 export const makeNatureDeadTree = makeNatureSpecial(makeDeadTree, DEAD_TREE_SCALE, () => ({}));
+/** Árbol calcinado y roca volcánica (V2, assets/volcanic.js): en lava y caldera sustituyen al árbol seco y al montón. */
+export const makeNatureVolcanicTree = makeNatureSpecial(makeVolcanicTree, 1, () => ({}));
+export const makeNatureVolcanicRock = makeNatureSpecial(makeVolcanicRock, 2.2, () => ({}));
 
 /** Árbol nuevo para el tipo pedido ('round', 'pine', 'palm', 'snowpine', 'cactus', 'deadtree' o el montón 'rockpile'); null si el tipo sigue siendo el viejo. */
 export function natureTree(kind, rng, x, y, z, theme, level) {
@@ -910,8 +928,8 @@ export function natureTree(kind, rng, x, y, z, theme, level) {
   if (kind === 'palm') return makeNaturePalm(rng, x, y, z, theme, level);
   if (kind === 'snowpine') return makeNatureSnowPine(rng, x, y, z, theme, level);
   if (kind === 'cactus') return makeNatureCactus(rng, x, y, z, theme, level);
-  if (kind === 'deadtree') return makeNatureDeadTree(rng, x, y, z, theme, level);
-  if (kind === 'rockpile') return makeNatureRock(rng, x, y, z, theme, level, 'pile');
+  if (kind === 'deadtree') return theme.lava ? makeNatureVolcanicTree(rng, x, y, z, theme, level) : makeNatureDeadTree(rng, x, y, z, theme, level);
+  if (kind === 'rockpile') return theme.lava ? makeNatureVolcanicRock(rng, x, y, z, theme, level) : makeNatureRock(rng, x, y, z, theme, level, 'pile');
   return null;
 }
 
@@ -1301,24 +1319,11 @@ function volcanoShell(scene, course, v, animated) {
   glow.material.opacity = 0.3;
   const under = new THREE.PointLight(0xff5a14, 8, 40, 1.4);
   under.position.set(cx, -0.2, cz);
-  // humo que sale del cráter
-  const puffs = [];
-  const smokeMat = new THREE.MeshLambertMaterial({ color: 0x3a3036, transparent: true, opacity: 0.45, flatShading: true, depthWrite: false });
-  for (let i = 0; i < 10; i++) {
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(2 + (i % 3) * 0.8, 0), smokeMat);
-    m.userData.t = i / 10;
-    puffs.push(m);
-  }
-  scene.add(glow, under, ...puffs);
+  // (el humo viejo de 10 icosaedros se quitó: lo sustituye la erupción nueva, eruption.js)
+  scene.add(glow, under);
   animated.push((t) => {
     under.intensity = 8 + Math.sin(t * 1.9) * 1.5 + Math.sin(t * 5.3) * 0.6;
     glow.material.opacity = 0.26 + Math.sin(t * 0.8) * 0.05;
-    for (const p of puffs) {
-      const k = (p.userData.t + t * 0.03) % 1;
-      const a = p.userData.t * 9;
-      p.position.set(cx + Math.cos(a) * rx * 0.7 + k * 8, RIM + 6 + k * 22, cz + Math.sin(a) * rz * 0.7);
-      p.scale.setScalar(0.6 + k * 2.6);
-    }
   });
 }
 
