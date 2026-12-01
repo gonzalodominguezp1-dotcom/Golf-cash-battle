@@ -111,6 +111,6 @@ Las protecciones de dinero y XP de la ronda 1 y 2: bloqueo de 900 ms y sus rearm
 - [x] Móvil horizontal de menos de 900 px de ancho: los dos botones se compactan por igual para que «Revancha» quepa en su mitad.
 - [x] Revancha: solo icono y texto, sin precio ni «gratis». La persona lo pidió expresamente; sustituye a la regla de juego responsable que obligaba a mostrar el precio en el botón.
 - **Riesgo que queda:** en las mesas de pago, Revancha se inscribe y cobra la entrada al pulsar, sin confirmación. Ya no se ve el importe en el botón. Se mantiene el bloqueo de 900 ms contra toques accidentales.
-- **Pendiente:** comprobación visual de la persona en móvil vertical, móvil horizontal y escritorio.
+- **Cerrada el 2026-12-01 por decisión de la persona.** El código está en `main` (`b2e6223`). No consta el resultado de la comprobación visual por tamaños.
 - **Evidencia (2026-12-01, antes del commit, sobre 3332c8d con los cambios):** `pnpm test` 1838/1838; `pnpm build` correcto; `pnpm audit --prod` sin vulnerabilidades conocidas; sin credenciales en el diff. Cada cambio de comportamiento responde a la petición de la persona.
 - **No ejecutado:** `deno check` (no se toca `supabase/functions`), prueba visual en navegador (la hace la persona) y revisión independiente de `rsc risk` (recomienda 1).
