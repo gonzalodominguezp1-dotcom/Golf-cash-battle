@@ -199,6 +199,8 @@ Luces (F2), shaders y optimización: no tocar (aplazado).
 - [x] Antorchas: las del juego, quitadas; el rediseño (`decor-torches`), con visto bueno del usuario (2026-12-01).
 - [x] Antorchas nuevas en La Herradura y El Templo de la Selva, en tierra firme y sin luces (visto bueno del usuario en el juego, 2026-12-01). Si llevan luz, se decide en F2.
 - [x] Paso T — un tema distinto por mapa (visto bueno del usuario, 2026-12-01): 18 hoyos y 17 temas. Única excepción, acordada: Doble Looping y Tubos Neón comparten `neonPink`.
+- [ ] Segundo bloque del decorado (2026-12-01), en el laboratorio: volcán de fondo (`back-volcano`), nieve (`snowfall`) y halo del hoyo (`cup-halo`). Sin visto bueno ni integrar.
+- [ ] Siguientes rediseños, en este orden: obstáculos; montañas; molinos y loopings; detalles de pista; elementos propios de cada tema. Sin empezar.
 - [ ] Luces (F2), shaders y optimización: aplazado por decisión del usuario (2026-11-24).
 - [ ] Paso F — cierre: pendiente. Ya retirados `makeRock` y `makeFlower` de `environment.js` (2026-11-24). Falta retirar `makeTree`, `makeTuft`, `makeGrassClump` y `waterShader` cuando lava y caldera ya no los usen. La familia `makeLush*`, `makeReeds` y `makeLilyPad` sale con el hub 3D y el «Antes» del agua (decidido 2026-11-24).
 
@@ -650,23 +652,49 @@ descarte por cámara y sin la pasada de sombras; medias, del decorado de antes a
 - Coste en cada hoyo: 2 llamadas y 2 programas más, y 561 / 682 / 792 triángulos. Una tirada más del rng, al final.
 - Comprobación (126 escenas cuyo tema no cambia, con `neonGreen` aún puesto): sin contar las antorchas, son idénticas.
 
-### Decorado que se puede mejorar (propuesta, 2026-12-01; sin empezar)
-Por orden recomendado. Los recuentos salen de `courses.js`. No se ha medido el coste de cada pieza por separado.
-1. **Volcán de fondo** (`volcanoBackdrop`, El Abismo): ahora se ve en un hoyo, y sigue siendo el cono antiguo. No tiene visto bueno.
-2. **Montañas lejanas** (`distantMountains`, Templo y Glaciar): conos de 6 lados y un solo color. Falta un fondo en los demás temas que no son de neón ni lush.
-3. **Obstáculos de pista:** setas (43, en los 18 hoyos), aspas (10 en 8) y bloques móviles (11 en 6). Son lo que más se ve. Solo el aspecto:
-   el tamaño y los choques no se tocan.
-4. **Molinos y loopings** (`attractions.js`): 4 molinos en 3 hoyos y 5 loopings en 4; un estilo por tema.
-5. **Cielo, luna y sol:** la luna es una esfera lisa (3 temas) y el sol, un brillo del cielo. Cráteres, halo y aurora en nieve.
-6. **Nieve que cae** (Turbo y El Glaciar): 600 puntos iguales que mueve la CPU en cada fotograma, también en Bajo. Copos y ráfagas en el
-   sombreador: es la mejora de rendimiento más clara.
-7. **Rampas, aceleradores, huecos, búnkeres y tubos:** bordes, flechas y arena a juego con cada tema.
-8. **Lava de los canales y portales:** aspecto y coste. Conviene hacerlo con F2, porque son sombreadores con luces.
-9. **Elementos propios de cada tema** (nuevos): ruinas y lianas en la selva, barcas y boyas en la playa, carámbanos en el hielo, calaveras y
-   carretas en el cañón, calabazas en otoño.
+### Orden de los siguientes rediseños (aprobado por el usuario, 2026-12-01)
+Uno a uno, con el método de siempre: módulo, tests, laboratorio y medidas; al juego, solo con el visto bueno. Los recuentos salen de `courses.js`.
+1. **Volcán de fondo** (El Abismo): en el laboratorio.
+2. **Nieve que cae** (Turbo y El Glaciar): en el laboratorio.
+3. **Obstáculos de pista:** setas (43, en los 18 hoyos), aspas (10 en 8) y bloques móviles (11 en 6). Solo el aspecto: el tamaño y los
+   choques no se tocan.
+4. **Montañas lejanas** (`distantMountains`: El Templo y El Glaciar) y fondos para otros temas.
+5. **Molinos y loopings** (`attractions.js`): 4 molinos en 3 hoyos y 5 loopings en 4.
+6. **Detalles de pista:** rampas, aceleradores, huecos, búnkeres y tubos.
+7. **Elementos propios de cada tema** (nuevos): ruinas, barcas, carámbanos, carretas, calabazas...
+
+- **Añadido por el usuario: el halo de luz que sale del hoyo** en los temas con lava (El Abismo y Dentro del Volcán). En el laboratorio, con el
+  primer grupo.
+- **Luna y cielo: NO de momento.** No empezarlo sin que lo pida.
+- **Lava de los canales y portales: con F2,** no antes.
+
+### Segundo bloque, en el laboratorio (2026-12-01; sin visto bueno)
+El juego no los usa: `environment.js` y `course.js` no cambian. El estilo está en la ficha de cada tema (`backVolcano`, `snow` y
+`cupHalo`). El «antes» está en `decorPatch.js`. Las luces del laboratorio son las de hoy e iguales en los dos lados.
+
+| Elemento | Módulo | Antes (las tres) | Nuevo: Bajo / Medio / Alto | Llamadas | Tiradas rng |
+|---|---|---|---|---|---|
+| Volcán de fondo | `volcanFondo.js` | 472 tri + 1 sprite | 240 / 340 / 456 tri + 1 punto | 3 → 2 | 0 → 1 |
+| Nieve | `motas.js` (tipo `snow`) | 600 puntos | 510 / 558 / 600 puntos | 1 → 1 | 1.800 → 1 |
+| Halo del hoyo | `haloHoyo.js` | 48 tri en 2 pasadas | 24 / 32 / 40 tri en 1 pasada | 2 → 1 | 0 |
+
+- Presupuestos fijados en `tests/volcan-nieve-halo.test.js`: 30 semillas (`1 + i * 7919`) para el volcán y las 10 primeras para la nieve. Las pasadas del halo de
+  antes se deducen del código de three (material transparente a doble cara). El coste en GPU no se ha medido.
+- **Volcán:** laderas cóncavas con crestas, borde roto con una brecha hacia la pista, lago en el cráter y tres coladas que bajan. Mismo alto,
+  base y boca de referencia que el de antes. La lava se dibuja en el sombreador, así que no depende de las caras. `mouth` da la altura de la
+  boca y la de la luz, para colocar ahí la erupción y la `PointLight` al integrarlo.
+- **Nieve:** copos redondos y, de cerca, algunos cristales de seis puntas; ráfagas que empujan a todos. La CPU deja de mover 600 copos en
+  cada fotograma, que es la mejora principal. En Bajo se dibuja el 85 %: con menos se notaba en las motas.
+- **Halo:** haz que se apaga hacia arriba y en los bordes, con ondas de calor y tres chispas. La opacidad está limitada a 0,6 para ver la bola
+  (en el laboratorio hay una detrás). El cráter, el anillo, las grietas y la luz no cambian.
+- **Al integrar:** conservar las tiradas (`replaceDraws(1800, …)` en la nieve; la del volcán, al final), la `PointLight` de cada uno
+  (F2) y el punto de salida de la erupción (`mouth`). Conectar `update` y `dispose`.
+
 El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterShader`) se revisa en el Paso F: antes hay que comprobar qué sigue en uso.
 
 ### Decisiones del usuario (2026-12-01)
+- **Noche:** fuera `neonGreen` (demasiado agresivo para la vista); Tubos Neón vuelve a `neonPink`. El resto del Paso T y las antorchas, bien: commit
+  `6cf76b9`. Aprueba el orden de los siguientes rediseños y añade el halo del hoyo; luna y cielo, no; lava y portales, con F2.
 - **Tarde:** traer `origin/main`; antorchas en La Herradura y El Templo de la Selva; hacer ya el Paso T (adelanta la decisión de dejarlo para el
   final). **F2, el Paso F y publicar, más adelante.**
 - **Antorchas:** quitar las que salen del agua (son todas las que había) y rediseñarlas en el laboratorio. Después dio el visto bueno al
@@ -700,6 +728,8 @@ El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterS
 - Sin comprobar: los sombreadores en una GPU real, el aspecto, el rendimiento en el Nothing Phone 2a y en gráficos integrados.
 - **Antorchas y Paso T, verificación antes del commit (2026-12-01, sobre `70eb093` con cambios, la fusión con `origin/main` `54ce9c4`):** `pnpm test` 2018 de 2019 (solo falla la sincronía con el servidor) y `vite build` correcto. Antes de cerrar la fusión: 2.015 de 2.016 (el mismo fallo), `vite build` correcto y
   `pnpm audit --prod` sin vulnerabilidades conocidas. `deno check`: no ejecutado (HERRAMIENTA-AUSENTE).
+- **Segundo bloque del laboratorio (2026-12-01, sin commit, sobre `6cf76b9`):** `pnpm test` 2027 de 2028 (solo falla la sincronía con el servidor) y `vite build` correcto. El aspecto y los
+  sombreadores no se han probado en una GPU real.
 - El usuario ha revisado en el juego las antorchas y los hoyos del Paso T: todo bien salvo el verde de Tubos Neón, que se quitó. Falta medir El Abismo en los dispositivos de referencia.
 
 ## Reglas que se respetan
