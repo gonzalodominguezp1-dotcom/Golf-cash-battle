@@ -151,7 +151,7 @@ export const COURSES = [
     name: 'El Portal',
     tip: 'Entra en el portal morado para salir al otro lado',
     par: 3,
-    theme: 'night',
+    theme: 'meadow',
     tee: [-1.6, 8.2],
     cup: [1.6, -7.4],
     outline: [[-3.2, 9.8], [3.2, 9.8], [3.2, -9.8], [-3.2, -9.8]],
@@ -357,7 +357,7 @@ export const COURSES = [
     name: 'El Abismo',
     tip: 'Salta los agujeros con las rampas: si caes, vuelves a tirar desde donde estabas',
     par: 4,
-    theme: 'canyon',
+    theme: 'volcano',
     tee: [-1.3, 11.6],
     cup: [-0.8, -15],
     outline: [[-3, 13.2], [3, 13.2], [3, -17.4], [-3, -17.4]],
@@ -401,6 +401,8 @@ export const COURSES = [
     par: 10,
     maxStrokes: 20,
     theme: 'jungle',
+    // las vallas de playa (tema beach) en vez de la piedra de la selva; el resto del mapa sigue siendo jungle
+    wallTheme: 'beach',
     tee: [-10, 12.6],
     cup: [10.6, -11.2],
     // la U: calzada izquierda (x -12..-8), templo arriba (z -14..-10) y bajada
@@ -514,7 +516,7 @@ export const COURSES = [
 export const TIEBREAK_COURSE = {
   name: 'Desempate',
   par: 1,
-  theme: 'sunset',
+  theme: 'autumn',
   noCup: true,
   tee: [0, 9],
   cup: [0, -6],

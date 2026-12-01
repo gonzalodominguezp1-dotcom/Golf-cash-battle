@@ -32,6 +32,7 @@ import { makeVolcanicTree, makeVolcanicRock } from './assets/volcanic.js'; // á
 // decorado por tema (theme.decor, themeDecor.js)
 import { lanternHang, makeFestoon, makeLanterns } from './assets/farolillos.js';
 import { makeTorches } from './assets/antorchas.js';
+import { BACK_VOLCANO_MOUTH, makeBackVolcano } from './assets/volcanFondo.js';
 import { makeStars } from './assets/estrellas.js';
 import { makeMotes } from './assets/motas.js';
 import { makeDecorClouds } from './assets/nubesDecor.js';
@@ -522,10 +523,10 @@ export function buildEnvironment(scene, course, theme, rng) {
         })
       : null;
 
-  // cráter del volcán de fondo (lava sin caldera): de ahí sale la erupción
-  let crater = null;
+  // volcán de fondo (lava sin caldera): su sitio y su luz. De su boca sale la erupción; la montaña se crea al final
+  let backVolcano = null;
   if (volcano) volcanoShell(scene, course, volcano, animated);
-  else if (theme.lava) crater = volcanoBackdrop(scene, course, bounds, heightAt, animated, rng);
+  else if (theme.lava) backVolcano = backVolcanoSite(scene, bounds, heightAt, animated);
   if (theme.mountains) lush ? lushMountains(scene, theme.mountains, theme.skyHorizon, rng) : distantMountains(scene, theme.mountains, rng);
 
   // --- nubes ---
@@ -569,39 +570,18 @@ export function buildEnvironment(scene, course, theme, rng) {
     }
   }
 
-  // motas: luciérnagas, neón, brasas u hojas (las de antes: 3 tiradas cada una); sin motas, la nieve que cae
+  // motas: luciérnagas, neón, brasas u hojas; sin motas, la nieve que cae (los de antes: 3 tiradas por punto)
   if (theme.floaters) {
     replaceDraws(3 * theme.floaters.count, look.motes && (() => makeMotes({ rng, level: q.lod, style: look.motes })));
   } else if (theme.snowfall) {
-    const fl = { color: 0xffffff, count: 600, size: 0.07, speed: -0.6 };
-    const n = fl.count, H = 14;
-    const pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) pos.set([(rng() - 0.5) * 40, rng() * H, (rng() - 0.5) * 40], i * 3);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const mat = new THREE.PointsMaterial({ color: fl.color, size: fl.size, transparent: true, opacity: 0.9, depthWrite: false });
-    const pts = new THREE.Points(g, mat);
-    pts.frustumCulled = false;
-    scene.add(pts);
-    animated.push((t, dt) => {
-      const p = g.attributes.position;
-      for (let i = 0; i < n; i++) {
-        let y = p.getY(i) + dt * fl.speed * (1 + (i % 5) * 0.2);
-        if (y < 0) y += H;
-        if (y > H) y -= H;
-        p.setY(i, y);
-        p.setX(i, p.getX(i) + Math.sin(t + i) * dt * 0.25);
-        p.setZ(i, p.getZ(i) + Math.cos(t * 0.7 + i) * dt * 0.15);
-      }
-      p.needsUpdate = true;
-    });
+    replaceDraws(3 * 600, look.snow && (() => makeMotes({ rng, level: q.lod, style: look.snow })));
   }
 
   // erupción (assets/eruption.js): columna de ceniza y brasas sobre el cráter; solo volcán y caldera.
   // Va al final: su única tirada del rng no mueve el decorado de antes. Sin luces ni física.
   let eruption = null;
   if (theme.eruption) {
-    const from = volcano ? { center: [volcano.cx, volcano.cz], radius: 9, base: RIM } : crater;
+    const from = volcano ? { center: [volcano.cx, volcano.cz], radius: 9, base: RIM } : backVolcano.eruption;
     eruption = makeEruption({ rng, ...from, level: q.lod, wind: [1, 0.3] });
     scene.add(eruption.group);
     animated.push((t) => eruption.update(t));
@@ -632,6 +612,12 @@ export function buildEnvironment(scene, course, theme, rng) {
     const dry = (x, z) => heightAt(x, z) >= waterY + TORCH_DRY && (!river || river.dist(x, z) > river.w + 0.8);
     const spots = torchSpots(course, look.torches, dry).map(([x, z]) => ({ x, y: heightAt(x, z), z }));
     addDecor(makeTorches({ rng, spots, level: q.lod, style: look.torches }));
+  }
+  // volcán de fondo: su tirada va lo último, para que la erupción y el lago de lava salgan igual
+  if (backVolcano && look.backVolcano) {
+    const mountain = makeBackVolcano({ rng, level: q.lod, style: look.backVolcano });
+    mountain.group.position.set(...backVolcano.at);
+    addDecor(mountain);
   }
   if (theme.festoon && look.festoon) addDecor(makeFestoon({ rng, spots: festoonPosts, level: q.lod, style: look.festoon }));
 
@@ -1373,61 +1359,15 @@ function distPoly(poly, x, z) {
   return best;
 }
 
-// Volcán de verdad detrás del hoyo: cono de roca, cráter de lava, coladas y humo
-function volcanoBackdrop(scene, course, bounds, heightAt, animated, rng) {
-  const cx = (bounds.minX + bounds.maxX) / 2 + 4, cz = bounds.minZ - 26;
-  const H = 15, R = 17, rTop = 3;
-  const geo = new THREE.CylinderGeometry(rTop, R, H, 28, 8, true).toNonIndexed();
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const k = 1 + (noise(x * 0.5 + 9, z * 0.5 + y * 0.3) - 0.5) * 0.35;
-    if (y < H / 2 - 0.01) pos.setXYZ(i, x * k, y, z * k);
-  }
-  // coladas: franjas que bajan desde el cráter y brillan
-  const flows = [0.6, 2.2, 3.9, 4.75, 5.5];
-  const colors = new Float32Array(pos.count * 3);
-  const rock = new THREE.Color(0x2a2022), hot = new THREE.Color(0xff5a14), c = new THREE.Color();
-  for (let i = 0; i < pos.count; i += 3) {
-    const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3, y = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3, z = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
-    const a = Math.atan2(z, x) + Math.PI;
-    const h = (y + H / 2) / H;
-    const inFlow = flows.some((f) => Math.abs(((a - f + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.05 + (1 - h) * 0.07);
-    c.copy(rock).offsetHSL(0, 0, (hash(i, 7) - 0.5) * 0.06);
-    if (inFlow && h > 0.15) c.copy(hot).lerp(new THREE.Color(0xffc040), h * 0.6);
-    else if (h > 0.9) c.lerp(hot, (h - 0.9) * 6);
-    for (let k = 0; k < 3; k++) c.toArray(colors, (i + k) * 3);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  // las coladas emiten luz propia: emisivo = color del vértice solo donde es lava
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 });
-  mat.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace(
-      '#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n totalEmissiveRadiance += vColor * smoothstep(0.35, 0.6, vColor.r - vColor.b) * 2.2;',
-    );
-  };
-  const cone = new THREE.Mesh(geo, mat);
-  const baseY = heightAt(cx, cz) - 3;
-  cone.position.set(cx, baseY + H / 2, cz);
-  scene.add(cone);
-  // lago de lava en el cráter
-  const crater = new THREE.Mesh(new THREE.CircleGeometry(rTop * 0.95, 24), new THREE.MeshBasicMaterial({ color: 0xff6a1a }));
-  crater.rotation.x = -Math.PI / 2;
-  crater.position.set(cx, baseY + H - 0.4, cz);
-  const glow = haloSprite(0xff5a14, 12);
-  glow.position.set(cx, baseY + H + 1.5, cz);
-  glow.material.opacity = 0.5;
+/**
+ * Sitio del volcán de fondo, al otro lado del hoyo, y su luz (fase F2: la misma de siempre). Devuelve { at (pie de la
+ * montaña), eruption (de dónde sale la ceniza: dentro de la boca; makeEruption la reparte en 0,3 veces el radio) }.
+ */
+function backVolcanoSite(scene, bounds, heightAt, animated) {
+  const x = (bounds.minX + bounds.maxX) / 2 + 4, z = bounds.minZ - 26, y = heightAt(x, z) - 3;
   const light = new THREE.PointLight(0xff5a14, 30, 45, 1.4);
-  light.position.set(cx, baseY + H + 2, cz);
-  scene.add(crater, glow, light);
-  // (el humo de icosaedros del cráter se quitó: lo sustituye la erupción nueva, eruption.js)
-  animated.push((t) => {
-    light.intensity = 30 + Math.sin(t * 2.3) * 6;
-    glow.material.opacity = 0.45 + Math.sin(t * 2.3) * 0.1;
-    crater.material.color.setHSL(0.05 + Math.sin(t * 1.3) * 0.015, 1, 0.55);
-  });
-  // la ceniza nace dentro de la boca (se reparte en 0,3 veces el radio)
-  return { center: [cx, cz], radius: rTop * 2.5, base: baseY + H - 0.4 };
+  light.position.set(x, y + BACK_VOLCANO_MOUTH.light, z);
+  scene.add(light);
+  animated.push((t) => (light.intensity = 30 + Math.sin(t * 2.3) * 6));
+  return { at: [x, y, z], eruption: { center: [x, z], radius: BACK_VOLCANO_MOUTH.radius * 3, base: y + BACK_VOLCANO_MOUTH.y } };
 }

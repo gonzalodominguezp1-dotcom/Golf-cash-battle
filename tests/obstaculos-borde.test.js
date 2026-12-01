@@ -1,0 +1,396 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+// Tercer bloque del decorado (2026-12-01): obstáculos de pista y borde del hoyo, por tema.
+const ctx2d = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx2d()), set: (t, k, v) => ((t[k] = v), true) });
+globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx2d() }) };
+
+const {
+  BUMPER_BASE_H, BUMPER_BUDGET, bumperHeight, makeBumper, makeMover, makeSpinner, MOVER_BUDGET, MOVER_H, OBSTACLE_CALLS,
+  MOVER_TOP, OBSTACLE_KINDS, SPINNER_BUDGET, SPINNER_H, SPINNER_LIFT, SPINNER_TOP,
+} = await import('../src/game/render/assets/obstaculos.js');
+const { CUP_RIM_BUDGET, CUP_RIM_CALLS, CUP_RIM_KINDS, CUP_RIM_REACH, CUP_RING_W, makeCupRim } = await import('../src/game/render/assets/bordeHoyo.js');
+const { BALL_R, CUP_R, WALL_HALF } = await import('../src/game/physics.js');
+const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const { THEMES } = await import('../src/game/themes.js');
+const { qualityPreset } = await import('../src/game/render/quality.js');
+const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
+const old = await import('../src/lab/assets/decorPatch.js');
+await import('../src/lab/assets/decorExamples.js');
+
+const THREE = await import('three');
+const { mergeGeometries } = await import('three/examples/jsm/utils/BufferGeometryUtils.js');
+const LEVELS = ['low', 'medium', 'high'];
+const ALL = [...COURSES, TIEBREAK_COURSE];
+const RADII = [...new Set(ALL.flatMap((c) => c.bumpers.map((b) => b.r)))];
+const LENS = [...new Set(ALL.flatMap((c) => c.spinners.map((s) => s.len)))];
+const SIZES = [...new Set(ALL.flatMap((c) => (c.movers ?? []).map((m) => `${m.w},${m.d}`)))].map((s) => s.split(',').map(Number));
+const styles = Object.entries(THEMES).map(([id, t]) => [id, t.decor?.obstacles]);
+const triCount = (g) => (g.index?.count ?? g.attributes.position.count) / 3;
+function cost(root) {
+  const c = { tris: 0, calls: 0 };
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    c.tris += triCount(o.geometry);
+    c.calls++;
+  });
+  return c;
+}
+/** Finita, sin caras degeneradas y con las normales del lado de cada cara. */
+function checkSurface(mesh, what) {
+  const { position: p, normal } = mesh.geometry.attributes;
+  for (const [k, at] of Object.entries(mesh.geometry.attributes)) assert.ok(at.array.every(Number.isFinite), `${what}: ${k}`);
+  for (let i = 0; i < p.count; i += 3) {
+    const v = (k) => [p.getX(i + k), p.getY(i + k), p.getZ(i + k)];
+    const [a, b, c] = [v(0), v(1), v(2)];
+    const u = b.map((x, k) => x - a[k]), w = c.map((x, k) => x - a[k]);
+    const f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    assert.ok(Math.hypot(...f) > 1e-9, `${what}: cara degenerada ${i / 3}`);
+    const s = [0, 1, 2].reduce((t, k) => t + f[0] * normal.getX(i + k) + f[1] * normal.getY(i + k) + f[2] * normal.getZ(i + k), 0);
+    assert.ok(s > 0, `${what}: normal del revés ${i / 3}`);
+  }
+}
+const bounds = (mesh) => (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox);
+
+/**
+ * Corte de la malla con el plano y = h: un tramo [[x, z], [x, z]] por cada cara que lo cruza.
+ */
+function slice(mesh, h) {
+  const p = mesh.geometry.attributes.position, out = [];
+  for (let i = 0; i < p.count; i += 3) {
+    const cut = [];
+    for (let k = 0; k < 3; k++) {
+      const a = i + k, b = i + ((k + 1) % 3), ya = p.getY(a) - h, yb = p.getY(b) - h;
+      if (ya * yb >= 0) continue;
+      const t = ya / (ya - yb);
+      cut.push([p.getX(a) + (p.getX(b) - p.getX(a)) * t, p.getZ(a) + (p.getZ(b) - p.getZ(a)) * t]);
+    }
+    if (cut.length === 2) out.push(cut);
+  }
+  return out;
+}
+/** Distancia del eje al contorno del corte en la dirección `a` (lo más lejos que lo cruza; 0 si no lo cruza). */
+function reach(cuts, a) {
+  const dx = Math.cos(a), dz = Math.sin(a);
+  let far = 0;
+  for (const [[x0, z0], [x1, z1]] of cuts) {
+    const ex = x1 - x0, ez = z1 - z0, det = dx * ez - dz * ex;
+    if (Math.abs(det) < 1e-12) continue;
+    const along = (x0 * ez - z0 * ex) / det, k = (x0 * dz - z0 * dx) / det;
+    if (along > 0 && k >= -1e-9 && k <= 1 + 1e-9) far = Math.max(far, along);
+  }
+  return far;
+}
+
+/**
+ * Huecos a la vista: rayos desde todo alrededor y desde arriba. Como las caras solo se dibujan por fuera, si lo primero
+ * que toca un rayo es una cara por dentro, ahí se ve un agujero. Excepción: el reverso de un adorno pegado (tira, lunar
+ * o puerta) no es un agujero. Se reconoce porque justo detrás, a menos de 3 cm, está la superficie de la pieza vista
+ * por fuera; por dentro de un tubo abierto no la hay. Devuelve los rayos malos y los que dieron en algo.
+ */
+function gapsOf(mesh, size) {
+  const side = mesh.material.side, rays = new THREE.Raycaster(), under = new THREE.Raycaster();
+  under.far = 0.03;
+  mesh.material.side = THREE.DoubleSide;
+  mesh.updateMatrixWorld(true);
+  let bad = 0, hit = 0;
+  for (let a = 0; a < 8; a++) {
+    for (const el of [8, 30, 50, 75]) {
+      const an = (a / 8) * Math.PI * 2 + 0.13, e = (el * Math.PI) / 180;
+      const dir = new THREE.Vector3(-Math.cos(an) * Math.cos(e), -Math.sin(e), -Math.sin(an) * Math.cos(e));
+      const u = new THREE.Vector3(-Math.sin(an), 0, Math.cos(an)), v = new THREE.Vector3().crossVectors(u, dir);
+      for (let x = -12; x <= 12; x++) {
+        for (let y = -7; y <= 7; y++) {
+          rays.set(new THREE.Vector3(0, 0.3, 0).addScaledVector(dir, -4).addScaledVector(u, (x / 12) * size).addScaledVector(v, (y / 7) * 0.55), dir);
+          const hits = rays.intersectObject(mesh, false);
+          if (!hits.length) continue;
+          hit++;
+          if (hits[0].face.normal.dot(dir) <= 0) continue;
+          const inward = hits[0].face.normal.clone().negate();
+          under.set(hits[0].point.clone().addScaledVector(inward, 1e-4), inward);
+          if (!under.intersectObject(mesh, false).some((h) => h.face.normal.dot(inward) < 0)) bad++;
+        }
+      }
+    }
+  }
+  mesh.material.side = side;
+  return { bad, hit };
+}
+
+test('huecos: el control ve un agujero en un tubo con un escalón sin cerrar, y no lo ve en un cuerpo cerrado', () => {
+  const open = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 12, 1, true).translate(0, 0.25, 0), new THREE.MeshBasicMaterial());
+  const shut = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 12).translate(0, 0.25, 0), new THREE.MeshBasicMaterial());
+  assert.ok(gapsOf(open, 0.4).bad > 20);
+  assert.equal(gapsOf(shut, 0.4).bad, 0);
+  // tres tubos de distinto radio, uno sobre otro y sin cerrar el escalón: el fallo del eje de las aspas (captura del usuario)
+  const parts = [[0.234, 0.1, 0.05], [0.203, 0.4, 0.3], [0.239, 0.06, 0.53]].map(([r, h, y]) => new THREE.CylinderGeometry(r, r, h, 10, 1, true).translate(0, y, 0));
+  const step = new THREE.Mesh(mergeGeometries([...parts, new THREE.SphereGeometry(0.2, 10, 6).translate(0, 0.62, 0)]), new THREE.MeshBasicMaterial());
+  assert.ok(gapsOf(step, 0.4).bad > 0, 'el escalón abierto se detecta');
+});
+
+test('huecos: en ninguna seta, aspa ni bloque se ve una cara por dentro (todas las familias y calidades)', () => {
+  const kinds = new Map(styles.map(([, s]) => [s.kind, s]));
+  assert.equal(kinds.size, OBSTACLE_KINDS.length);
+  for (const [kind, style] of kinds) {
+    for (const level of LEVELS) {
+      const pieces = [
+        ...[Math.min(...RADII), Math.max(...RADII)].map((r, index) => ['seta', makeBumper({ r, level, style, index }), r * 1.3]),
+        ...[Math.min(...LENS), Math.max(...LENS)].map((len) => ['aspa', makeSpinner({ len, level, style }), len / 2 + 0.1]),
+        ...(level === 'low' ? SIZES.map(([w, d]) => ['bloque', makeMover({ w, d, style }), w / 2 + 0.2]) : []),
+      ];
+      for (const [what, g, size] of pieces) {
+        const { bad, hit } = gapsOf(g.children[0], size);
+        assert.ok(hit > 300, `${what} ${kind}: solo ${hit} rayos`);
+        assert.equal(bad, 0, `${what} ${kind} ${level}: ${bad} de ${hit} rayos ven un hueco`);
+      }
+    }
+  }
+});
+
+test('fichas: cada tema tiene sus obstáculos y su borde de hoyo, y se usan todas las familias y dibujos', () => {
+  for (const [id, theme] of Object.entries(THEMES)) {
+    const { obstacles: o, cupRim: c } = theme.decor ?? {};
+    assert.ok(o && OBSTACLE_KINDS.includes(o.kind), `${id}: obstáculos`);
+    assert.ok(o.colors.length >= 2 && o.warn.length === 2 && o.warn[0] !== o.warn[1], id);
+    for (const k of ['body', 'trim', 'glow', 'warnGlow', ...(['mushroom', 'totem', 'buoy', 'cactus'].includes(o.kind) ? ['wood'] : []), ...(o.kind === 'buoy' ? ['lamp'] : [])]) {
+      assert.ok(Number.isFinite(o[k]), `${id}: obstacles.${k}`);
+    }
+    assert.ok(c && CUP_RIM_KINDS.includes(c.kind), `${id}: borde`);
+    for (const k of ['ring', 'ringGlow', 'a', 'b', 'c', 'tip', 'glow', 'pulse']) assert.ok(Number.isFinite(c[k]), `${id}: cupRim.${k}`);
+    assert.ok(c.pulse >= 0 && c.pulse <= 0.5);
+    if (theme.lava) assert.equal(c.kind, 'magma', id);
+    if (theme.neon) assert.equal(c.kind, 'tech', id);
+  }
+  assert.deepEqual([...new Set(styles.map(([, s]) => s.kind))].sort(), [...OBSTACLE_KINDS].sort());
+  assert.deepEqual([...new Set(Object.values(THEMES).map((t) => t.decor.cupRim.kind))].sort(), [...CUP_RIM_KINDS].sort());
+});
+
+// ---------- setas ----------
+test('setas: presupuesto, 1 malla con su propio material, superficie correcta e iguales cada vez', () => {
+  for (const [id, style] of styles) {
+    for (const level of LEVELS) {
+      for (const r of RADII) {
+        for (const index of [0, 1, 2]) {
+          const g = makeBumper({ r, level, style, index }), what = `${id} ${level} r=${r} #${index}`;
+          const c = cost(g);
+          assert.equal(c.calls, OBSTACLE_CALLS);
+          assert.ok(c.tris <= BUMPER_BUDGET[level], `${what}: ${c.tris}`);
+          checkSurface(g.children[0], what);
+          const again = makeBumper({ r, level, style, index });
+          assert.deepEqual(g.children[0].geometry.attributes.position.array, again.children[0].geometry.attributes.position.array);
+          assert.notEqual(g.userData.mats[0], again.userData.mats[0], 'cada una se transparenta sola');
+          assert.ok(g.userData.mats[0].transparent && g.children[0].material === g.userData.mats[0]);
+        }
+      }
+    }
+  }
+});
+
+test('setas: lo que se ve es lo que choca (radio a la altura de la bola) y el sombrero sobresale como antes', () => {
+  for (const [id, style] of styles) {
+    for (const level of LEVELS) {
+      for (const r of RADII) {
+        const mesh = makeBumper({ r, level, style, index: 1 }).children[0], what = `${id} ${level} r=${r}`;
+        const p = mesh.geometry.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const d = Math.hypot(p.getX(i), p.getZ(i)), y = p.getY(i);
+          assert.ok(d <= r * (y <= BUMPER_BASE_H + 1e-6 ? 1.06 : 1.26) + 1e-6, `${what}: ${(d / r).toFixed(3)} r a ${y.toFixed(2)} m`);
+        }
+        const box = bounds(mesh);
+        assert.ok(Math.abs(box.min.y) < 1e-6 && box.max.y <= bumperHeight(r) + 0.02, `${what}: alto ${box.max.y.toFixed(3)}`);
+        // en todas las direcciones hay pared cerca del radio de choque, a la altura del centro de la bola
+        // (también en el centro de cada cara, que es lo más hundido): como mucho, 4 cm de hueco
+        const cuts = slice(mesh, BALL_R + 0.0007);
+        for (let k = 0; k < 96; k++) {
+          const d = reach(cuts, (k / 96) * Math.PI * 2 + 0.003);
+          assert.ok(r - d <= 0.04, `${what}: hueco de ${((r - d) * 100).toFixed(1)} cm`);
+        }
+      }
+    }
+  }
+});
+
+// ---------- aspas ----------
+test('aspas: presupuesto, 1 malla, miden lo que chocan a lo largo de toda la barra y llevan los dos colores de aviso', () => {
+  for (const [id, style] of styles) {
+    for (const level of LEVELS) {
+      for (const len of LENS) {
+        const g = makeSpinner({ len, level, style }), mesh = g.children[0], what = `${id} ${level} len=${len}`;
+        const c = cost(g);
+        assert.equal(c.calls, OBSTACLE_CALLS);
+        assert.ok(c.tris <= SPINNER_BUDGET[level], `${what}: ${c.tris}`);
+        checkSurface(mesh, what);
+        const box = bounds(mesh), { position: p, color } = mesh.geometry.attributes;
+        assert.ok(Math.abs(box.max.x - len / 2) < 1e-6 && Math.abs(box.min.x + len / 2) < 1e-6, `${what}: largo`);
+        assert.ok(box.max.y <= SPINNER_TOP + 1e-6);
+        const bar = new Set();
+        for (let i = 0; i < p.count; i++) {
+          const x = Math.abs(p.getX(i));
+          if (x <= 0.27) continue; // eje
+          // los adornos suben por encima de la barra, nunca a los lados
+          assert.ok(Math.abs(p.getZ(i)) <= WALL_HALF + 0.0035, `${what}: barra`);
+          const key = [color.getX(i), color.getY(i), color.getZ(i)].map((v) => v.toFixed(3)).join();
+          bar.add(key);
+        }
+        for (const hex of style.warn) {
+          const c = new THREE.Color(hex);
+          assert.ok(bar.has([c.r, c.g, c.b].map((v) => v.toFixed(3)).join()), `${what}: falta un color de aviso`);
+        }
+        const lum = style.warn.map((hex) => new THREE.Color(hex)).map((c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b).sort((a, z) => z - a);
+        assert.ok((lum[0] + 0.05) / (lum[1] + 0.05) >= 1.9, `${id}: los colores de aviso se parecen`);
+        // a la altura de la bola la barra tiene su grueso en todo el largo: como mucho, 1,2 cm de hueco por lado
+        const cuts = slice(mesh, BALL_R + 0.0007);
+        for (let k = 0; k <= 40; k++) {
+          const x = (len / 2 - 0.012) * (-1 + k / 20) + 0.0003;
+          const z = cuts.filter(([a, c]) => (a[0] - x) * (c[0] - x) <= 0 && a[0] !== c[0]).map(([a, c]) => a[1] + ((c[1] - a[1]) * (x - a[0])) / (c[0] - a[0]));
+          assert.ok(z.length && Math.max(...z) >= WALL_HALF - 0.012 && Math.min(...z) <= 0.012 - WALL_HALF, `${what}: hueco en x=${x.toFixed(2)}`);
+        }
+      }
+    }
+  }
+});
+
+// ---------- bloques ----------
+test('bloques: presupuesto, 1 malla y su planta de choque (4 cm de hueco y 1,2 cm de adorno como mucho)', () => {
+  for (const [id, style] of styles) {
+    for (const [w, d] of SIZES) {
+      const g = makeMover({ w, d, style }), mesh = g.children[0], what = `${id} ${w}x${d}`;
+      const c = cost(g);
+      assert.equal(c.calls, OBSTACLE_CALLS);
+      assert.ok(LEVELS.every((l) => c.tris <= MOVER_BUDGET[l]), `${what}: ${c.tris}`);
+      checkSurface(mesh, what);
+      const box = bounds(mesh);
+      for (const [got, want, axis] of [[box.max.x, w / 2, 'x'], [-box.min.x, w / 2, 'x'], [box.max.z, d / 2, 'z'], [-box.min.z, d / 2, 'z']]) {
+        assert.ok(got >= want - 1e-6 && got <= want + 0.012, `${what}: ${axis} ${got} en vez de ${want}`);
+      }
+      assert.ok(Math.abs(box.min.y) < 1e-6 && box.max.y >= MOVER_H - 0.005 && box.max.y <= MOVER_TOP + 1e-6, `${what}: alto ${box.max.y}`);
+      // a la altura de la bola, la pared está en su sitio en todo el contorno, esquinas incluidas
+      const cuts = slice(mesh, BALL_R + 0.0007);
+      for (let k = 0; k < 120; k++) {
+        const a = (k / 120) * Math.PI * 2 + 0.003, cos = Math.abs(Math.cos(a)), sin = Math.abs(Math.sin(a));
+        const want = Math.min(w / 2 / cos, d / 2 / sin), gap = want - reach(cuts, a);
+        assert.ok(gap <= 0.04, `${what}: hueco de ${(gap * 100).toFixed(1)} cm`);
+      }
+    }
+  }
+});
+
+// ---------- borde del hoyo ----------
+test('borde del hoyo: presupuesto, 1 llamada, plano, mira hacia arriba y no entra en el hoyo', () => {
+  for (const [id, theme] of Object.entries(THEMES)) {
+    const style = theme.decor.cupRim;
+    let before = 0;
+    for (const level of LEVELS) {
+      const rim = makeCupRim({ level, style }), mesh = rim.group.children[0], what = `${id} ${level} (${style.kind})`;
+      const c = cost(rim.group);
+      assert.equal(c.calls, CUP_RIM_CALLS);
+      assert.ok(c.tris <= CUP_RIM_BUDGET[level] && c.tris >= before, `${what}: ${c.tris}`);
+      before = c.tris;
+      checkSurface(mesh, what);
+      const { position: p, normal } = mesh.geometry.attributes;
+      for (let i = 0; i < p.count; i++) {
+        assert.equal(p.getY(i), 0);
+        assert.equal(normal.getY(i), 1);
+        assert.ok(Math.hypot(p.getX(i), p.getZ(i)) <= CUP_R + CUP_RIM_REACH, `${what}: llega demasiado lejos`);
+      }
+      // ningún triángulo del dibujo tapa el hoyo: se mira el punto más cercano de cada arista al centro
+      for (let i = 0; i < p.count; i += 3) {
+        for (let k = 0; k < 3; k++) {
+          const a = i + k, b = i + ((k + 1) % 3), ax = p.getX(a), az = p.getZ(a), dx = p.getX(b) - ax, dz = p.getZ(b) - az;
+          const t = Math.max(0, Math.min(1, -(ax * dx + az * dz) / (dx * dx + dz * dz)));
+          assert.ok(Math.hypot(ax + dx * t, az + dz * t) >= CUP_R * 0.985, `${what}: entra en el hoyo`);
+        }
+      }
+      assert.ok(mesh.material.transparent && !mesh.material.depthWrite && mesh.material.polygonOffset);
+      assert.deepEqual(p.array, makeCupRim({ level, style }).group.children[0].geometry.attributes.position.array);
+    }
+  }
+});
+
+test('borde del hoyo: el aro va entero y lo último (encima del dibujo), y contrasta con el césped de su tema', async () => {
+  const lum = (hex) => {
+    const c = new THREE.Color(hex);
+    return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  };
+  for (const [id, theme] of Object.entries(THEMES)) {
+    const style = theme.decor.cupRim;
+    for (const [level, segs] of [['low', 24], ['medium', 32], ['high', 40]]) {
+      const p = makeCupRim({ level, style }).group.children[0].geometry.attributes.position;
+      for (let i = p.count - segs * 6; i < p.count; i++) {
+        const r = Math.hypot(p.getX(i), p.getZ(i));
+        assert.ok(Math.abs(r - CUP_R) < 1e-6 || Math.abs(r - CUP_R - CUP_RING_W) < 1e-6, `${id} ${level}`);
+      }
+    }
+    // relación de contraste (WCAG) del aro con el color más parecido del césped; en neón el aro es el de siempre
+    if (theme.neon) {
+      assert.equal(style.ring, theme.neon[0], id);
+      continue;
+    }
+    const ratio = Math.min(...theme.grass.map((g) => {
+      const [a, b] = [lum(style.ring), lum(g)].sort((x, y) => y - x);
+      return (a + 0.05) / (b + 0.05);
+    }));
+    const today = Math.min(...theme.grass.map((g) => (1.05) / (lum(g) + 0.05)));
+    assert.ok(ratio >= Math.min(3, today * 0.9), `${id}: contraste ${ratio.toFixed(2)} (hoy ${today.toFixed(2)})`);
+  }
+});
+
+test('borde del hoyo: late sin salto, dentro de su margen, y el sombreador recibe el latido', async () => {
+  for (const [id, theme] of Object.entries(THEMES)) {
+    const style = theme.decor.cupRim, rim = makeCupRim({ level: 'low', style });
+    const mesh = rim.group.children[0], { pulse } = mesh.userData;
+    for (const t of [0, 0.7, 1.9, 60, 119.99, 1e5]) {
+      rim.update(t);
+      assert.ok(pulse.value <= 1 + 1e-9 && pulse.value >= 1 - style.pulse - 1e-9, id);
+    }
+    rim.update(120 - 1e-4);
+    const before = pulse.value;
+    rim.update(120 + 1e-4);
+    assert.ok(Math.abs(before - pulse.value) < 1e-3);
+    const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
+    mesh.material.onBeforeCompile(sh);
+    assert.equal(sh.uniforms.uPulse, pulse);
+    assert.ok(sh.fragmentShader.includes('uniform float uPulse;') && sh.fragmentShader.includes('vGlow * uPulse;'));
+    rim.dispose();
+  }
+});
+
+// ---------- coste por hoyo y laboratorio ----------
+test('cada hoyo, con sus obstáculos y su borde, gasta menos triángulos y llamadas que antes en todas las calidades', () => {
+  for (const course of ALL) {
+    const theme = THEMES[course.theme], { obstacles: style, cupRim } = theme.decor;
+    const sum = (parts) => parts.map(cost).reduce((a, c) => ({ tris: a.tris + c.tris, calls: a.calls + c.calls }), { tris: 0, calls: 0 });
+    const before = sum([
+      ...course.bumpers.map((b, i) => old.oldBumper(b.r, theme, i)),
+      ...course.spinners.map((s) => old.oldSpinner(s.len, theme)),
+      ...(course.movers ?? []).map((m) => old.oldMover(m.w, m.d)),
+      ...(course.noCup ? [] : [old.oldCupRim(theme)]),
+    ]);
+    for (const level of LEVELS) {
+      const after = sum([
+        ...course.bumpers.map((b, index) => makeBumper({ r: b.r, level, style, index })),
+        ...course.spinners.map((s, index) => makeSpinner({ len: s.len, level, style, index })),
+        ...(course.movers ?? []).map((m, index) => makeMover({ w: m.w, d: m.d, style, index })),
+        ...(course.noCup ? [] : [makeCupRim({ level, style: cupRim }).group]),
+      ]);
+      assert.ok(after.tris < before.tris && after.calls < before.calls, `${course.name} ${level}: ${JSON.stringify({ before, after })}`);
+    }
+  }
+});
+
+test('laboratorio: obstáculos y borde del hoyo salen en todos los temas, con antes y después animados', () => {
+  for (const id of ['obstacles', 'cup-rim']) {
+    const asset = getAsset(id);
+    for (const [themeId, sceneTheme] of Object.entries(THEMES)) {
+      for (const level of LEVELS) {
+        const preset = { level, ...qualityPreset(level), sceneTheme };
+        for (const make of [asset.makeOld, asset.makeNew]) {
+          const side = make(seededRng(1), preset);
+          assert.ok(side, `${id} ${themeId} ${level}`);
+          side.userData.wall.update(1.5, 0.016);
+          assert.ok(cost(side.userData.lab.measure).tris > 0);
+        }
+      }
+    }
+  }
+});

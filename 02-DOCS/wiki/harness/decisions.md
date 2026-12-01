@@ -10,3 +10,9 @@
 - Instalar: `pnpm install`. Tests: `pnpm test`. Binarios (Supabase CLI, vite): `pnpm exec <bin>` o `pnpm dlx <paquete>`.
 - El único lockfile válido es `pnpm-lock.yaml`. No se crea ni se commitea `package-lock.json`.
 - Motivo: `npm install` generó un `package-lock.json` redundante junto al `pnpm-lock.yaml` ya versionado.
+
+## Decorado: obstáculos y bordes del hoyo, en el juego
+
+- Decisión del usuario (2026-12-01): acepta los obstáculos y los bordes del hoyo por tema y pide integrarlos. Lo siguiente, por el orden que
+  ya había aprobado, son las montañas lejanas.
+- Detalle, medidas y pendientes: [Rediseño 1 a 1 de los assets de entorno](../ftd/assets-entorno-1a1.md), «Tercer bloque».
