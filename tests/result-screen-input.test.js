@@ -70,7 +70,6 @@ async function clocked(fn) {
 const PRESSES = {
   clic: (v) => v.el.querySelector('.rs-again').click(),
   'Enter con el foco en el botón': (v) => { v.el.querySelector('.rs-again').focus(); dom.doc.pressKey('Enter'); },
-  'Enter sobre body': () => dom.doc.pressKey('Enter', { target: dom.body }),
 };
 
 // ---------- bloqueo inicial ----------
@@ -158,7 +157,7 @@ for (const html of ['<div class="sr-root"></div>', '<div class="overlay"></div>'
 
 test('cerrar una capa por su clase (is-closing) cuenta como que desaparece; quitar después el nodo ya no rearma', () => clocked(async ({ mount, layer, tick }) => {
   const { model, log } = finalModel();
-  mount(model);
+  const view = mount(model);
   tick(2000);
   const top = layer('<div class="pause" role="alertdialog"></div>');
   await flush();
@@ -168,10 +167,10 @@ test('cerrar una capa por su clase (is-closing) cuenta como que desaparece; quit
   top.remove();
   await flush();
   tick(739);
-  dom.doc.pressKey('Enter', { target: dom.body });
+  view.el.querySelector('.rs-again').click();
   assert.equal(log.again, 0);
   tick(2);
-  dom.doc.pressKey('Enter', { target: dom.body });
+  view.el.querySelector('.rs-again').click();
   assert.equal(log.again, 1);
 }));
 
@@ -237,10 +236,10 @@ test('una reclamación que falla sin llegar a taparse también rearma y «Abrir�
     assert.equal(dom.doc.activeElement, view.el);
     assert.equal(view.el.querySelector('.rs-claim').disabled, false);
     tick(899);
-    dom.doc.pressKey('Enter', { target: dom.body });
+    view.el.querySelector('.rs-again').click();
     assert.equal(log.again, 0);
     tick(2);
-    dom.doc.pressKey('Enter', { target: dom.body });
+    view.el.querySelector('.rs-again').click();
     assert.equal(log.again, 1);
   });
 });
@@ -301,7 +300,6 @@ test('una acción en marcha bloquea las demás; si acaba sin cambiar de pantalla
   tick(2000);
   view.el.querySelector('.rs-again').click();
   for (const sel of ['.rs-again', '.rs-claim', '.rs-exit']) view.el.querySelector(sel).click();
-  dom.doc.pressKey('Enter', { target: dom.body });
   assert.deepEqual([again, log.claim, log.exit], [1, 0, 0]);
   finish();
   await flush();
@@ -355,9 +353,10 @@ test('con el foco en el marcador, ni Enter ni Espacio pulsan Revancha ni Lobby (
   }
   assert.deepEqual([log.again, log.exit], [0, 0]);
   assert.deepEqual(gameKeys, []);
-  // control: fuera del marcador Enter sigue pulsando el botón principal
+  // Enter fuera de un control no pulsa nada, ni siquiera ya armado (Q1: la revancha cuesta monedas)
+  tick(1000);
   dom.doc.pressKey('Enter', { target: dom.body });
-  assert.equal(log.again, 1);
+  assert.equal(log.again, 0);
 }));
 
 for (const [name, touch] of Object.entries({
@@ -509,4 +508,31 @@ test('el brillo de Revancha lo enciende el foco del usuario (focusin real), y se
   assert.equal(again.classList.contains('is-kfocus'), true, 'foco de usuario: brilla');
   again.dispatchEvent({ type: 'focusout' });
   assert.equal(again.classList.contains('is-kfocus'), false, 'al salir el foco, se apaga');
+}));
+
+test('Q2: una pulsación que empieza bloqueada no cuenta aunque se suelte ya desbloqueada (Espacio y puntero)', () => clocked(async ({ mount, tick }) => {
+  const { model, log } = finalModel();
+  const view = mount(model);
+  const again = view.el.querySelector('.rs-again');
+  again.focus();
+  // Espacio bajado con el bloqueo puesto; el clic del navegador llega al soltar, ya a 950 ms
+  dom.doc.dispatchKey('keydown', { code: 'Space', target: again });
+  tick(950);
+  again.click();
+  assert.equal(log.again, 0, 'Espacio bajado bloqueado: al soltar no paga');
+  // la misma pulsación con el bloqueo ya quitado sí cuenta
+  dom.doc.dispatchKey('keydown', { code: 'Space', target: again });
+  again.click();
+  assert.equal(log.again, 1, 'Espacio bajado desbloqueado: sí');
+  // puntero: mismo criterio, en otra pantalla con su propio contador
+  const other = finalModel();
+  const v2 = mount(other.model);
+  const again2 = v2.el.querySelector('.rs-again');
+  again2.dispatchEvent({ type: 'pointerdown' });
+  tick(950);
+  again2.click();
+  assert.equal(other.log.again, 0, 'el puntero bajado bloqueado no cuenta');
+  again2.dispatchEvent({ type: 'pointerdown' });
+  again2.click();
+  assert.equal(other.log.again, 1, 'el puntero bajado desbloqueado sí');
 }));

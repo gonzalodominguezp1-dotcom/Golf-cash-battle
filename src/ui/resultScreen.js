@@ -584,11 +584,18 @@ export function mountResultScreen(root, model) {
   function lock() {
     el.querySelectorAll('[data-act]').forEach((b) => { b.disabled = !!busy; });
   }
+  // Q2: el clic llega al soltar (Espacio o puntero). Cuenta el estado con el que empezó la pulsación, no el de al soltar.
+  // null = no hay pulsación pendiente (clic programado o de teclado): manda el estado actual.
+  let pressOk = null;
+  function onPointerDown() { pressOk = armed; }
+
   async function onClick(e) {
     if (!alive() || isCovered()) { e.preventDefault?.(); return; } // p. ej. el clic de una tecla con el foco aún en un botón tapado
     const target = e.target?.closest?.('[data-act]');
-    // durante la entrada, un toque solo adelanta las animaciones y nunca dispara un botón
-    if (!armed) {
+    const startedArmed = pressOk ?? armed;
+    pressOk = null;
+    // durante la entrada, un toque solo adelanta las animaciones y nunca dispara un botón; lo mismo si empezó bloqueado
+    if (!armed || !startedArmed) {
       skipEnter();
       if (target) { e.preventDefault?.(); e.stopPropagation?.(); }
       return;
@@ -626,6 +633,8 @@ export function mountResultScreen(root, model) {
     if (!alive() || isCovered()) return; // la tecla es de la capa de encima
     const { code } = e;
     if (code !== 'Escape' && code !== 'Space' && code !== 'Enter') return;
+    // Q2: si Espacio empieza con el bloqueo puesto, su clic (al soltar) no cuenta aunque ya esté desbloqueado
+    if (code === 'Space') { if (!e.repeat) pressOk = armed; } else pressOk = null;
     // Espacio no llega nunca al juego (alternaría la vista del mapa), tampoco con una acción en marcha
     if (code === 'Space') swallow(e);
     if (busy) return;
@@ -641,10 +650,9 @@ export function mountResultScreen(root, model) {
       e.preventDefault();
       swallow(e); // no abre la pausa del juego de detrás
     } else if (!onControl(e)) {
+      // Q1: Enter fuera de un control no pulsa nada (la revancha cuesta monedas). Con el foco en un botón, lo pulsa el navegador.
       e.preventDefault();
       swallow(e);
-      // el marcador se enfoca para leerlo y desplazarlo: Enter ahí no elige nada (la revancha cuesta monedas)
-      if (armed && !onBoard(e)) mainButton()?.click();
     }
   }
 
@@ -660,6 +668,7 @@ export function mountResultScreen(root, model) {
     coverWatch.disconnect();
     window.removeEventListener('keydown', onKey, true);
     el.removeEventListener('click', onClick);
+    el.removeEventListener('pointerdown', onPointerDown);
     el.removeEventListener('focusin', onFocusIn);
     el.removeEventListener('focusout', onFocusOut);
     for (const id of timers) clearTimeout(id);
@@ -675,6 +684,7 @@ export function mountResultScreen(root, model) {
   }
 
   el.addEventListener('click', onClick);
+  el.addEventListener('pointerdown', onPointerDown);
   el.addEventListener('focusin', onFocusIn);
   el.addEventListener('focusout', onFocusOut);
   window.addEventListener('keydown', onKey, true);

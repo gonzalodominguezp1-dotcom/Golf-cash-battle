@@ -250,7 +250,7 @@ test('hooks de sonido: enter al montar el final, medalla a los 200 ms y monedas 
   } finally { mock.timers.reset(); }
 });
 
-test('Esc y Espacio se paran (no llegan al juego); Enter pulsa el primario cuando ya está armado', () => {
+test('Esc y Espacio se paran (no llegan al juego); Enter fuera de un control no pulsa nada (Q1)', () => {
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   try {
     const { model, log } = finalModel();
@@ -265,7 +265,7 @@ test('Esc y Espacio se paran (no llegan al juego); Enter pulsa el primario cuand
     assert.deepEqual([log.again, log.exit], [0, 0], 'Esc no sale al lobby ni Espacio pide revancha');
     const enter = dom.doc.dispatchKey('keydown', { code: 'Enter', target: dom.body });
     assert.equal(enter.stopped, true);
-    assert.deepEqual([log.again, log.exit], [1, 0], 'Enter pulsa Revancha, no Lobby');
+    assert.deepEqual([log.again, log.exit], [0, 0], 'Enter sobre el cuerpo no paga Revancha ni sale');
     view.close();
   } finally { mock.timers.reset(); }
 });

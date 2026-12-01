@@ -1,7 +1,7 @@
 // Reglas del marcador de golf de la pantalla de resultado: marcas, filas, huecos, empates y bots.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cardStats, coinsText, entryDelays, medalOf, scoreboard, scrollFor, strokeMark } from '../src/ui/resultRules.js';
+import { cardStats, coinsText, medalOf, scoreboard, scrollFor, strokeMark } from '../src/ui/resultRules.js';
 import { buildRoster, liveStandings } from '../src/match/liveRules.js';
 
 const row = (id, position, scores, over = {}) => ({
@@ -164,18 +164,6 @@ test('monedas en singular y en plural', () => {
   assert.equal(coinsText(5), '5 monedas');
   assert.equal(coinsText(0.9), '0.90 monedas');
   assert.equal(coinsText(1234.5), '1234.50 monedas');
-});
-
-test('entrada de las filas: del último al primero, cada 60 ms, con tope de 400 ms y la tuya al final', () => {
-  const rows = (n, me) => Array.from({ length: n }, (_, i) => ({ me: i === me }));
-  assert.deepEqual(entryDelays(rows(1, 0)), [0]);
-  assert.deepEqual(entryDelays(rows(4, 1)), [120, 180, 60, 0]);
-  assert.deepEqual(entryDelays(rows(3, -1)), [120, 60, 0]);
-  const eight = entryDelays(rows(8, 7));
-  assert.equal(eight[7], 400);
-  assert.equal(Math.max(...eight), 400);
-  assert.deepEqual(eight.slice(0, 7), [...eight.slice(0, 7)].sort((a, b) => b - a));
-  assert.deepEqual(entryDelays([]), []);
 });
 
 test('tu fila a la vista: si ya se ve no se mueve; si no, lo justo con media fila de la siguiente', () => {

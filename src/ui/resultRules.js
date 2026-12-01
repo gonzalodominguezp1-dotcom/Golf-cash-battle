@@ -94,18 +94,6 @@ export function scoreboard({ rows, pars, final = false, outOfTime = null }) {
   };
 }
 
-const ROW_STEP = 60;
-const ROWS_MAX = 400;
-
-/** Retraso (ms) de entrada de cada fila: de abajo arriba, y la tuya la última. */
-export function entryDelays(rows) {
-  const step = rows.length > 1 ? Math.min(ROW_STEP, ROWS_MAX / (rows.length - 1)) : 0;
-  const order = rows.map((_, i) => i).reverse().sort((a, b) => Number(!!rows[a].me) - Number(!!rows[b].me));
-  const out = [];
-  order.forEach((i, k) => { out[i] = Math.round(k * step); });
-  return out;
-}
-
 /** `scrollTop` de la lista para ver tu fila entera y media de la siguiente. 0 si ya se ve sin desplazar. */
 export function scrollFor({ top, height, view }) {
   return top + height > view ? top + height * 1.5 - view : 0;
@@ -207,18 +195,6 @@ export function streakLine(streak) {
 export function againLabel(tier) {
   const fee = tier?.entryFee ?? 0;
   return fee > 0 ? { label: t('results.again'), price: fmt(fee) } : { label: t('results.againFree'), price: null };
-}
-
-/**
- * Podio: `[2.º, 1.º, 3.º]` (los que existan) y mi fila si queda fuera del top 3.
- * Solo cuentan las filas con puesto numérico (los bots del vivo van al final sin puesto).
- */
-export function podiumOrder(rows) {
-  const ranked = (rows ?? []).filter((r) => typeof r.position === 'number');
-  const top = ranked.slice(0, 3);
-  const podium = [top[1], top[0], top[2]].filter(Boolean);
-  const me = ranked.find((r) => r.me);
-  return { podium, meOutside: me && !top.includes(me) ? me : null };
 }
 
 /** Línea legal del bote. Vacía en práctica sin dinero. */

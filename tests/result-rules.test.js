@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   verdict, nearMiss, scoreLabel, scoreTone, cardSummary, streakLine, againLabel,
-  podiumOrder, legalLine, prizeLine, holeHero, waitingTitle, prestigeUnlocked,
+  legalLine, prizeLine, holeHero, waitingTitle, prestigeUnlocked,
 } from '../src/ui/resultRules.js';
 
 test('scoreLabel: misma salida que la función de main.js', () => {
@@ -112,20 +112,6 @@ test('againLabel: gratis y con precio (fmt)', () => {
   assert.deepEqual(againLabel({ entryFee: 0 }), { label: 'Revancha gratis', price: null });
   assert.deepEqual(againLabel({ entryFee: 5 }), { label: 'Revancha', price: '5' });
   assert.deepEqual(againLabel({ entryFee: 2.5 }), { label: 'Revancha', price: '2.50' });
-});
-
-test('podiumOrder: 2.º-1.º-3.º y mi fila fuera del top 3', () => {
-  const rows = [
-    { id: 'a', position: 1 }, { id: 'b', position: 2 }, { id: 'c', position: 3 }, { id: 'me', me: true, position: 4 },
-    { id: 'bot', isBot: true, position: '–' },
-  ];
-  const p = podiumOrder(rows);
-  assert.deepEqual(p.podium.map((r) => r.id), ['b', 'a', 'c']);
-  assert.equal(p.meOutside.id, 'me');
-  assert.equal(podiumOrder([{ id: 'me', me: true, position: 1 }, { id: 'b', position: 2 }]).meOutside, null);
-  assert.deepEqual(podiumOrder([{ id: 'x', position: 1 }]).podium.map((r) => r.id), ['x']);
-  // en práctica los bots tienen puesto y cuentan
-  assert.equal(podiumOrder([{ id: 'bot', isBot: true, position: 1 }, { id: 'me', me: true, position: 2 }]).podium.length, 2);
 });
 
 test('legalLine: en vivo, cancelada, local de pago y práctica', () => {

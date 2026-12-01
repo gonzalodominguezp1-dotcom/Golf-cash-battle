@@ -88,8 +88,10 @@ for (const [name, open, isOpen] of [
     assert.equal(x.s.game.paused, false);
     assert.deepEqual(x.log, [], 'ni onResume ni captura del puntero');
     x.tick(2000);
-    dom.doc.pressKey('Enter', { target: dom.body });
-    assert.deepEqual(x.log, ['again'], 'Enter solo lo procesa el resultado');
+    dom.doc.pressKey('Enter', { target: dom.body }); // Q1: Enter fuera de un control no paga la revancha
+    assert.deepEqual(x.log, [], 'Enter sobre el cuerpo no hace nada');
+    dom.doc.querySelector('.rs-again').click();
+    assert.deepEqual(x.log, ['again'], 'la revancha la pulsa el propio botón');
     dom.doc.pressKey('Escape', { target: dom.body });
     assert.deepEqual(x.log, ['again']);
   }));
