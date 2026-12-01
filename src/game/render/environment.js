@@ -27,10 +27,15 @@ import { addWater, makeLilyPad, makeReeds, waterSupported, WATER_RIPPLES, WATER_
 import { addFish, FISH_REACH } from './assets/fish.js';
 import { addAsciiNeon } from './assets/asciiNeon.js';
 import { makeEruption } from './assets/eruption.js';
-import { makeVolcanicLake, setVolcanicLakeTime } from './assets/volcanicLake.js'; // lago de lava (V3)
+import { makeVolcanicLake, setVolcanicLakeTime, VOLCANIC_SMOKE_MARGIN } from './assets/volcanicLake.js'; // lago de lava (V3)
 import { makeVolcanicTree, makeVolcanicRock } from './assets/volcanic.js'; // árbol calcinado y roca volcánica (V2)
+// decorado por tema (theme.decor, themeDecor.js)
+import { lanternHang, makeFestoon, makeLanterns } from './assets/farolillos.js';
+import { makeStars } from './assets/estrellas.js';
+import { makeMotes } from './assets/motas.js';
+import { makeDecorClouds } from './assets/nubesDecor.js';
 import { neonGlowAttribute, neonRelief, neonTerrainMaterial } from './assets/neonTerrain.js';
-import { lushMountains, makeGrassClump, makeLushCloud, makeLushTree, meadowGroundTexture } from './lushEnvironment.js';
+import { lushMountains, makeGrassClump, makeLushCloud, meadowGroundTexture } from './lushEnvironment.js';
 
 // tiempo compartido por los sombreadores animados del agua (el viento va en assets/wind.js)
 const windUniforms = { uTime: { value: 0 } };
@@ -38,6 +43,8 @@ const RIPPLE_WINDOW = WATER_RIPPLES.life; // s de vida de un anillo del agua
 const WIND_WRAP = WATER_TIME_WRAP; // vuelta de la hora del viento (3600 s)
 // altura del terreno junto a una pista a ras de suelo (el green está a 0)
 const GROUND_Y = -0.04;
+// altura de la lava de los canales de la pista (buildLava, course.js)
+const LAVA_CHANNEL_Y = -0.09;
 
 // Cielo, terreno, agua y decorado low-poly alrededor del hoyo.
 
@@ -311,19 +318,32 @@ export function buildEnvironment(scene, course, theme, rng) {
     // plano viejo: solo ciudad sin neón y lava. Las olas se mueven en la tarjeta gráfica (antes se recalculaban en el procesador)
     const waterGeo = new THREE.PlaneGeometry(size, size, 90, 90);
     waterGeo.rotateX(-Math.PI / 2);
-    const waterMat = theme.lava
-      ? new THREE.MeshPhongMaterial({ color: theme.water, emissive: 0xff3a0a, emissiveIntensity: 0.9, shininess: 30, flatShading: true })
-      : new THREE.MeshPhongMaterial({ color: theme.water ?? (theme.sunIntensity < 2 ? 0x1b5f86 : 0x2bb3e6), shininess: 110, specular: 0xffffff, transparent: true, opacity: 0.86, flatShading: true });
-    waterShader(waterMat, theme);
+    const waterMat = new THREE.MeshPhongMaterial({ color: theme.water ?? (theme.sunIntensity < 2 ? 0x1b5f86 : 0x2bb3e6), shininess: 110, specular: 0xffffff, transparent: true, opacity: 0.86, flatShading: true });
+    waterShader(waterMat);
     const water = new THREE.Mesh(waterGeo, waterMat); // (plano viejo: solo ciudad y lava)
     water.position.y = theme.waterLevel;
     // a ras de suelo el terreno no baja hasta el agua: no se dibuja (salvo por el cauce del río)
     if (river?.grounded) water.position.y = river.y;
     if (!grounded || river) scene.add(water);
-    if (theme.lava) animated.push((t) => (water.material.emissiveIntensity = 0.9 + Math.sin(t * 1.7) * 0.25));
   }
 
   // --- decorado ---
+  // aspecto de farolillos, guirnalda, estrellas, motas y nubes de este tema (themeDecor.js)
+  const look = theme.decor ?? {};
+  const decorParts = [];
+  const addDecor = (part) => {
+    if (!part) return; // sin postes o sin tramos de guirnalda: no hay nada que dibujar
+    scene.add(part.group);
+    if (part.update) animated.push((t) => part.update(t));
+    decorParts.push(part);
+  };
+  // El decorado nuevo ocupa las `n` tiradas del antiguo: gasta n - 1 sin usarlas y la última es su semilla. Así el
+  // total no cambia y lo que viene detrás (nieve, erupción, lago de lava) sale igual.
+  const replaceDraws = (n, make) => {
+    skipDraws(rng, make ? n - 1 : n);
+    if (make) addDecor(make());
+  };
+  const lanternSpots = [], festoonPosts = [];
   // lo que queda lejos de la pista no proyecta sombra (no entra en la caja de la sombra)
   // y, en los temas lisos, se dibuja con menos detalle
   const FAR = 15;
@@ -364,7 +384,6 @@ export function buildEnvironment(scene, course, theme, rng) {
     if (theme.cyberCity) buildCyberCity(scene, decor, bounds, theme, rng, animated, q);
   } else if (lush) {
     // copas y rocas lisas, arbustos y matas de hierba curvas
-    const leaves = (theme.leaves ?? [0x3bb54a]).map((color) => applyWind(new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.8 }), { layer: 'canopy' }));
     const grass = applyWind(new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.groundHigh).multiplyScalar(0.9), vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), { layer: 'grass' });
     const [tx, tz] = course.tee;
     const clear = (x, z) => !grounded || Math.hypot(x - tx, z - tz) > 9;
@@ -372,7 +391,7 @@ export function buildEnvironment(scene, course, theme, rng) {
       if (!clear(x, z)) return;
       const kind = theme.trees[Math.floor(rng() * theme.trees.length)];
       if (kind === 'rockpile' && d < ROCK_PILE_MIN_D) return; // el montón es ancho (radio hasta ~2,7 m): más lejos de la pista
-      const tree = natureTree(kind, rng, x, y, z, theme, detail(d)) ?? makeLushTree(kind, rng, x, y, z, leaves, detail(d));
+      const tree = natureTree(kind, rng, x, y, z, theme, detail(d));
       tree.userData.swayRoot = true;
       decor.add(tree);
     });
@@ -382,7 +401,6 @@ export function buildEnvironment(scene, course, theme, rng) {
     // matas sueltas de hoy: solo si el césped nuevo no las sustituye (addGrass ya lleva matas altas)
     if (!newGrass) place(grounded ? 1.6 : 1, 16, 220, (x, y, z) => decor.add(makeGrassClump(rng, x, y, z, grass)));
   } else {
-    const leaves = theme.leaves?.map((color) => applyWind(new THREE.MeshLambertMaterial({ color, flatShading: true }), { layer: 'canopy' }));
     // a ras de suelo nada pisa el antegreen, y detrás del tee queda un claro para la cámara
     const [tx, tz] = course.tee;
     const clear = (x, z) => !grounded || Math.hypot(x - tx, z - tz) > 9;
@@ -390,7 +408,7 @@ export function buildEnvironment(scene, course, theme, rng) {
       if (!clear(x, z)) return;
       const kind = theme.trees[Math.floor(rng() * theme.trees.length)];
       if (kind === 'rockpile' && d < ROCK_PILE_MIN_D) return; // el montón es ancho (radio hasta ~2,7 m): más lejos de la pista
-      const tree = natureTree(kind, rng, x, y, z, theme, detail(d)) ?? makeTree(kind, rng, x, y, z, leaves);
+      const tree = natureTree(kind, rng, x, y, z, theme, detail(d));
       // los árboles se mecen con el viento (en el sombreador, ver assets/wind.js)
       tree.userData.swayRoot = true;
       decor.add(tree);
@@ -402,22 +420,26 @@ export function buildEnvironment(scene, course, theme, rng) {
     // matas sueltas de hoy: solo en los temas sin césped nuevo (lava y caldera siguen como estaban)
     // lava y caldera: sus matas son de ceniza (addAsh, más abajo); las de hoy ya no se usan allí
     if (!newGrass && !theme.lava && !theme.caldera) place(grounded ? 1.6 : 1, 14, 90, (x, y, z) => decor.add(makeTuft(rng, x, y, z, theme)));
-    if (theme.lanterns) {
-      // farolillos alrededor de la pista; solo unos pocos llevan luz real (cada luz cuesta en el móvil)
-      const spots = theme.lanterns === 'many' ? perimeterSpots(course, grounded ? 1.7 : 1.3, 3.2) : [];
+    if ((theme.lanterns && look.lanterns) || (theme.festoon && look.festoon)) {
+      // postes alrededor de la pista (con farolillo o con la guirnalda; sunset: hasta 4 farolillos sueltos); solo unos pocos llevan luz real (cada luz cuesta en el móvil)
+      const spots = theme.lanterns !== true ? perimeterSpots(course, grounded ? 1.7 : 1.3, 3.2) : [];
       if (!spots.length) place(grounded ? 1.7 : 1.2, grounded ? 3.5 : 3, 30, (x, y, z) => spots.length < 4 && spots.push([x, z]));
-      const lamps = spots.map(([x, z], i) => {
-        const lamp = theme.torches && i % 2 ? makeTorch(x, heightAt(x, z), z, i < 6) : makeLantern(x, heightAt(x, z), z, i, i < 6);
-        decor.add(lamp);
-        return lamp;
+      const lamps = [];
+      spots.forEach(([x, z], i) => {
+        const y = heightAt(x, z), lit = i < 6;
+        if (theme.festoon) festoonPosts.push({ x, y, z });
+        if (theme.lanterns) {
+          // mira hacia la pista, y su luz va con él
+          const spot = { x, y, z, i, face: faceCourse(course, x, z) };
+          lanternSpots.push(spot);
+          if (lit) lamps.push(lanternLight(spot, look.lanterns.colors));
+        }
       });
-      if (theme.festoon) decor.add(festoon(lamps));
+      if (lamps.length) decor.add(...lamps);
       animated.push((t) => {
         for (const l of lamps) {
           const f = 1 + Math.sin(t * 9 + l.userData.phase) * 0.06 + Math.sin(t * 23 + l.userData.phase * 3) * 0.04;
-          if (l.userData.light) l.userData.light.intensity = l.userData.base * f;
-          l.userData.halo.material.opacity = 0.55 * f;
-          if (l.userData.flame) l.userData.flame.scale.set(1, f * 1.1, 1);
+          l.userData.light.intensity = l.userData.base * f;
         }
       });
     }
@@ -502,37 +524,16 @@ export function buildEnvironment(scene, course, theme, rng) {
   if (theme.mountains) lush ? lushMountains(scene, theme.mountains, theme.skyHorizon, rng) : distantMountains(scene, theme.mountains, rng);
 
   // --- nubes ---
-  // nubes de algodón (solo para temas naturales, no en neón cyberpunk)
-  if (theme.clouds && !isNeon) {
+  // las lisas de la familia lush; las del resto de temas son las de assets/nubesDecor.js
+  if (theme.clouds && lush) {
     const cloudDetail = [2, 3, 4][q.lod];
-    // de día (lowClouds): más bajas, más gordas y de un blanco que apenas se sombrea
-    const low = !!theme.lowClouds;
-    const cloudMat = new THREE.MeshLambertMaterial({ color: theme.clouds, emissive: theme.clouds, emissiveIntensity: low ? 0.45 : 0.3 });
     const clouds = [];
     // decorado suave: nubes lisas y altas, que no se apoyan en el horizonte
-    const lushCloudMat = lush ? new THREE.MeshLambertMaterial({ color: theme.clouds, emissive: theme.clouds, emissiveIntensity: 0.55, vertexColors: true }) : null;
-    for (let i = 0; i < 12 && lush; i++) {
+    const lushCloudMat = new THREE.MeshLambertMaterial({ color: theme.clouds, emissive: theme.clouds, emissiveIntensity: 0.55, vertexColors: true });
+    for (let i = 0; i < 12; i++) {
       const g = makeLushCloud(rng, lushCloudMat, cloudDetail);
       const a = rng() * Math.PI * 2, r = 55 + rng() * 55;
       g.position.set(Math.cos(a) * r, 24 + rng() * 16, Math.sin(a) * r);
-      g.userData.speed = 0.4 + rng() * 0.6;
-      clouds.push(g);
-      scene.add(g);
-    }
-    for (let i = 0; i < 12 && !lush; i++) {
-      const n = 3 + Math.floor(rng() * 4);
-      const parts = [];
-      for (let k = 0; k < n; k++) {
-        const r = (1.5 + rng() * 2) * (low ? 1.5 : 1);
-        const geo = new THREE.IcosahedronGeometry(r, 2);
-        geo.scale(1, 0.62, 1);
-        // la parte central más alta: forma de cúmulo
-        geo.translate(k * 2 - n, rng() * 1 + (k > 0 && k < n - 1 ? 0.6 : 0), rng() * 1.5);
-        parts.push(geo);
-      }
-      const g = new THREE.Mesh(mergeGeometries(parts), cloudMat);
-      const a = rng() * Math.PI * 2, r = low ? 45 + rng() * 55 : 50 + rng() * 60;
-      g.position.set(Math.cos(a) * r, low ? 11 + rng() * 14 : 18 + rng() * 22, Math.sin(a) * r);
       g.userData.speed = 0.4 + rng() * 0.6;
       clouds.push(g);
       scene.add(g);
@@ -543,37 +544,37 @@ export function buildEnvironment(scene, course, theme, rng) {
         if (cl.position.x > 120) cl.position.x = -120;
       }
     });
+  } else if (theme.clouds && !isNeon) {
+    // tiradas de cada una de las 12 nubes de antes: cuántos bultos, 3 por bulto, y ángulo, radio, altura y velocidad
+    const oldDraws = () => 3 * (3 + Math.floor(rng() * 4)) + 4;
+    for (let i = 0; i < 11; i++) skipDraws(rng, oldDraws());
+    replaceDraws(oldDraws(), look.clouds && (() => makeDecorClouds({
+      rng, level: q.lod, style: look.clouds, sunDir: theme.sunDir,
+      center: [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2],
+    })));
   }
 
   if (theme.stars) {
-    const n = 500;
-    const pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      const a = rng() * Math.PI * 2, y = 0.12 + rng() * 0.88, r = Math.sqrt(1 - y * y);
-      pos.set([Math.cos(a) * r * 170, y * 170, Math.sin(a) * r * 170], i * 3);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, sizeAttenuation: true, fog: false, transparent: true }));
-    scene.add(stars);
+    // las 500 estrellas de antes: 2 tiradas cada una
+    replaceDraws(1000, look.stars && (() => makeStars({ rng, level: q.lod, style: look.stars })));
     if (!isNeon) {
       const moon = new THREE.Mesh(new THREE.SphereGeometry(6, 24, 16), new THREE.MeshBasicMaterial({ color: 0xf4f1dc, fog: false }));
       moon.position.copy(sunDir).multiplyScalar(160);
       scene.add(moon);
     }
-    animated.push((t) => (stars.material.opacity = 0.75 + Math.sin(t * 2) * 0.2));
   }
 
-  // nieve que cae, hojas, luciérnagas o brasas que suben
-  const fl = theme.floaters ?? (theme.snowfall ? { color: 0xffffff, count: 600, size: 0.07, speed: -0.6 } : null);
-  if (fl) {
+  // motas: luciérnagas, neón, brasas u hojas (las de antes: 3 tiradas cada una); sin motas, la nieve que cae
+  if (theme.floaters) {
+    replaceDraws(3 * theme.floaters.count, look.motes && (() => makeMotes({ rng, level: q.lod, style: look.motes })));
+  } else if (theme.snowfall) {
+    const fl = { color: 0xffffff, count: 600, size: 0.07, speed: -0.6 };
     const n = fl.count, H = 14;
     const pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) pos.set([(rng() - 0.5) * 40, rng() * H, (rng() - 0.5) * 40], i * 3);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({ color: fl.color, size: fl.size, transparent: true, opacity: 0.9, depthWrite: false });
-    if (fl.glow) mat.blending = THREE.AdditiveBlending;
     const pts = new THREE.Points(g, mat);
     pts.frustumCulled = false;
     scene.add(pts);
@@ -588,7 +589,6 @@ export function buildEnvironment(scene, course, theme, rng) {
         p.setZ(i, p.getZ(i) + Math.cos(t * 0.7 + i) * dt * 0.15);
       }
       p.needsUpdate = true;
-      if (fl.glow) mat.opacity = 0.7 + Math.sin(t * 3) * 0.25;
     });
   }
 
@@ -605,16 +605,24 @@ export function buildEnvironment(scene, course, theme, rng) {
   // que su tirada no mueva el decorado de antes. Una malla y el humo de puntos (2 llamadas).
   let lavaLake = null;
   if (volcano) {
-    lavaLake = makeVolcanicLake(rng, q.lod, { shape: 'disc', rx: volcano.rx, rz: volcano.rz });
+    // humo solo sobre lava: el lago que asoma alrededor de la pista y los canales de lava de la pista
+    const smokeAt = (x, z) => lavaSurfaceAt(course, x + volcano.cx, z + volcano.cz, theme.waterLevel);
+    lavaLake = makeVolcanicLake(rng, q.lod, { shape: 'disc', rx: volcano.rx, rz: volcano.rz, smokeAt });
     lavaLake.position.set(volcano.cx, theme.waterLevel, volcano.cz);
   } else if (theme.lava && (!grounded || river)) {
-    lavaLake = makeVolcanicLake(rng, q.lod, { shape: 'plane', rx: size / 2, rz: size / 2 });
+    // aquí la lava asoma donde el terreno baja de su altura
+    const smokeAt = (x, z) => (heightAt(x, z) < theme.waterLevel - 0.1 ? lavaSurfaceAt(course, x, z, theme.waterLevel) : null);
+    lavaLake = makeVolcanicLake(rng, q.lod, { shape: 'plane', rx: size / 2, rz: size / 2, smokeAt });
     lavaLake.position.y = theme.waterLevel;
   }
   if (lavaLake) {
     scene.add(lavaLake);
     animated.push((t) => setVolcanicLakeTime(t));
   }
+
+  // farolillos y guirnalda: los de antes no tiraban, así que su tirada (una cada uno) va lo último
+  if (theme.lanterns && look.lanterns) addDecor(makeLanterns({ rng, spots: lanternSpots, level: q.lod, style: look.lanterns }));
+  if (theme.festoon && look.festoon) addDecor(makeFestoon({ rng, spots: festoonPosts, level: q.lod, style: look.festoon }));
 
   bakeStatic(decor, scene, { center: new THREE.Vector3((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2) });
   return {
@@ -654,6 +662,8 @@ export function buildEnvironment(scene, course, theme, rng) {
         terrain.material.dispose();
         terrain = null;
       }
+      decorParts.forEach((part) => part.dispose());
+      decorParts.length = 0;
       grassField?.dispose();
       ashField?.dispose();
       flowerField?.dispose();
@@ -676,7 +686,7 @@ export function buildEnvironment(scene, course, theme, rng) {
  * franja de espuma clara donde toca la orilla (agua poco profunda = cerca de
  * la costa, que aquí se aproxima con el ruido de las olas).
  */
-function waterShader(material, theme) {
+function waterShader(material) {
   material.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = windUniforms.uTime;
     sh.vertexShader = sh.vertexShader
@@ -696,10 +706,10 @@ function waterShader(material, theme) {
         '#include <dithering_fragment>',
         `#include <dithering_fragment>
         // crestas más claras
-        gl_FragColor.rgb += vec3(${theme.lava ? '0.25, 0.08, 0.0' : '0.12, 0.16, 0.18'}) * smoothstep(0.35, 0.8, vWave);`,
+        gl_FragColor.rgb += vec3(0.12, 0.16, 0.18) * smoothstep(0.35, 0.8, vWave);`,
       );
   };
-  material.customProgramCacheKey = () => 'water' + (theme.lava ? 'lava' : '');
+  material.customProgramCacheKey = () => 'water';
 }
 
 // viento (assets/wind.js): el tronco se dobla, la copa además se balancea y aletea;
@@ -1097,11 +1107,11 @@ function lumpy(geo, rng, amount) {
   return geo;
 }
 
-const LANTERN_COLORS = [0xff4a3d, 0xffb020, 0xff5fb0, 0xffe066, 0x5fd8ff];
-const lampPostMat = new THREE.MeshLambertMaterial({ color: 0x2a2a33 });
-const paperMats = new Map();
-const torchPoleMat = new THREE.MeshLambertMaterial({ color: 0x7a4a24, flatShading: true });
-const torchCupMat = new THREE.MeshLambertMaterial({ color: 0x4a2c14, flatShading: true });
+/** Gasta `n` tiradas del rng del hoyo sin usarlas (las de un decorado retirado): lo que viene detrás no cambia. */
+function skipDraws(rng, n) {
+  for (let i = 0; i < n; i++) rng();
+}
+
 
 // Puntos alrededor del contorno de la pista, separados `gap` y a `off` del borde.
 function perimeterSpots(course, off, gap) {
@@ -1125,84 +1135,52 @@ function haloSprite(color, size) {
   return halo;
 }
 
-// Farol de jardín con farolillo de papel de color colgando
-function makeLantern(x, y, z, i = 0, lit = true) {
-  const g = new THREE.Group();
-  const color = LANTERN_COLORS[i % LANTERN_COLORS.length];
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.5, 8), lampPostMat);
-  post.position.y = 0.75;
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.04), post.material);
-  arm.position.set(0.18, 1.48, 0);
-  if (!paperMats.has(color)) paperMats.set(color, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.6, roughness: 0.6 }));
-  const paper = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), paperMats.get(color));
-  paper.scale.y = 1.25;
-  paper.position.set(0.34, 1.26, 0);
-  const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.05, 10), post.material);
-  capTop.position.set(0.34, 1.48, 0);
-  const halo = haloSprite(color, 1.3);
-  halo.position.copy(paper.position);
-  g.add(post, arm, paper, capTop, halo);
-  g.userData = { halo, phase: i * 1.7 };
-  if (lit) {
-    const light = new THREE.PointLight(color, 3.2, 6.5, 1.4);
-    light.position.copy(paper.position);
-    g.add(light);
-    Object.assign(g.userData, { light, base: light.intensity });
+/** Punto más cercano del contorno `poly` a (x, z): { x, z, d (distancia), inside (si el punto está dentro) }. */
+function nearestOnPoly(poly, x, z) {
+  let best = { x, z, d: Infinity }, inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, az] = poly[j], [bx, bz] = poly[i];
+    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+    const len2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
+    const k = THREE.MathUtils.clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / len2, 0, 1);
+    const px = ax + (bx - ax) * k, pz = az + (bz - az) * k, d = Math.hypot(x - px, z - pz);
+    if (d < best.d) best = { x: px, z: pz, d };
   }
-  g.position.set(x, y, z);
-  return g;
+  return { ...best, inside };
 }
 
-// Antorcha tiki con llama que parpadea
-function makeTorch(x, y, z, lit = true) {
-  const g = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 1.4, 6), torchPoleMat);
-  pole.position.y = 0.7;
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.07, 0.22, 8), torchCupMat);
-  cup.position.y = 1.45;
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.32, 8), new THREE.MeshBasicMaterial({ color: 0xffb030 }));
-  flame.geometry.translate(0, 0.16, 0);
-  flame.position.y = 1.55;
-  flame.userData.keep = true; // se anima: no se junta con el resto
-  const halo = haloSprite(0xff7a20, 1.4);
-  halo.position.y = 1.7;
-  g.add(pole, cup, flame, halo);
-  g.userData = { halo, flame, phase: x * 3 + z };
-  if (lit) {
-    const light = new THREE.PointLight(0xff8a30, 3, 6, 1.4);
-    light.position.y = 1.7;
-    g.add(light);
-    Object.assign(g.userData, { light, base: light.intensity });
-  }
-  g.position.set(x, y, z);
-  return g;
+/** Dirección unitaria [dx, dz] de (x, z) al borde de la pista más cercano. */
+function faceCourse(course, x, z) {
+  const p = nearestOnPoly(course.outline, x, z);
+  return p.d > 1e-6 ? [(p.x - x) / p.d, (p.z - z) / p.d] : [1, 0];
 }
 
-// Guirnalda de bombillas colgando entre farolillo y farolillo
-function festoon(lamps) {
+/**
+ * Altura de la lava que se ve en (x, z), medida desde el lago (que está en `lakeY`), o null si ahí no hay lava o está a
+ * menos de VOLCANIC_SMOKE_MARGIN de algo que no lo es: el lago, fuera de la pista; y los canales, dentro de ella.
+ */
+function lavaSurfaceAt(course, x, z, lakeY) {
+  const onTier = (course.tiers ?? []).some((t) => {
+    const p = nearestOnPoly(t.poly, x, z);
+    return p.inside || p.d < VOLCANIC_SMOKE_MARGIN;
+  });
+  if (onTier) return null;
+  const edge = nearestOnPoly(course.outline, x, z);
+  if (!edge.inside) return edge.d >= VOLCANIC_SMOKE_MARGIN ? 0 : null;
+  const inChannel = (course.lava ?? []).some((l) => {
+    const p = nearestOnPoly(l.poly, x, z);
+    return p.inside && p.d >= VOLCANIC_SMOKE_MARGIN;
+  });
+  return inChannel ? LAVA_CHANNEL_Y - lakeY : null;
+}
+
+// Luz de un farolillo (fase F2: la misma de siempre), donde cuelga el papel (assets/farolillos.js)
+function lanternLight(spot, colors) {
   const g = new THREE.Group();
-  const bulbGeo = new THREE.SphereGeometry(0.045, 6, 4);
-  const mats = LANTERN_COLORS.map((color) => new THREE.MeshBasicMaterial({ color }));
-  const wire = [];
-  for (let i = 0; i < lamps.length; i++) {
-    const a = lamps[i].position, b = lamps[(i + 1) % lamps.length].position;
-    if (a.distanceTo(b) > 6) continue;
-    const n = 7;
-    for (let k = 0; k <= n; k++) {
-      const t = k / n;
-      const p = new THREE.Vector3().lerpVectors(a, b, t);
-      p.y += 1.5 - Math.sin(t * Math.PI) * 0.35;
-      wire.push(p);
-      if (k > 0 && k < n) {
-        const bulb = new THREE.Mesh(bulbGeo, mats[(i + k) % mats.length]);
-        bulb.position.copy(p).y -= 0.05;
-        g.add(bulb);
-      }
-    }
-  }
-  const segs = [];
-  for (let i = 0; i + 1 < wire.length; i++) if (wire[i].distanceTo(wire[i + 1]) < 1.2) segs.push(wire[i], wire[i + 1]);
-  g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(segs), new THREE.LineBasicMaterial({ color: 0x222222 })));
+  const light = new THREE.PointLight(colors[spot.i % colors.length], 3.2, 6.5, 1.4);
+  g.add(light);
+  g.userData = { light, base: light.intensity, phase: spot.i * 1.7 };
+  g.position.set(...lanternHang(spot));
   return g;
 }
 
@@ -1398,24 +1376,10 @@ function volcanoBackdrop(scene, course, bounds, heightAt, animated, rng) {
   const light = new THREE.PointLight(0xff5a14, 30, 45, 1.4);
   light.position.set(cx, baseY + H + 2, cz);
   scene.add(crater, glow, light);
-  // humo que sale del cráter
-  const puffs = [];
-  const smokeMat = new THREE.MeshLambertMaterial({ color: 0x3a3036, transparent: true, opacity: 0.55, flatShading: true, depthWrite: false });
-  for (let i = 0; i < 9; i++) {
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6 + rng() * 1.2, 0), smokeMat);
-    m.userData.t = i / 9;
-    puffs.push(m);
-    scene.add(m);
-  }
+  // (el humo de icosaedros del cráter se quitó: lo sustituye la erupción nueva, eruption.js)
   animated.push((t) => {
     light.intensity = 30 + Math.sin(t * 2.3) * 6;
     glow.material.opacity = 0.45 + Math.sin(t * 2.3) * 0.1;
     crater.material.color.setHSL(0.05 + Math.sin(t * 1.3) * 0.015, 1, 0.55);
-    for (const p of puffs) {
-      const k = (p.userData.t + t * 0.04) % 1;
-      p.position.set(cx + Math.sin(k * 6 + p.userData.t * 9) * 2 + k * 6, baseY + H + k * 18, cz + Math.cos(k * 5) * 1.5);
-      p.scale.setScalar(0.6 + k * 2.4);
-    }
-    smokeMat.opacity = 0.5;
   });
 }

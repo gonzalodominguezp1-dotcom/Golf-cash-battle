@@ -3,6 +3,7 @@
 // agua, pez, especiales y neón) salieron de aquí el 2026-11-25; su historia está en git.
 // Cada entrada tiene un «antes» (lo que hay hoy en el juego) y un «después» (el diseño nuevo).
 import { registerAsset } from '../assetRegistry.js';
+import './decorExamples.js'; // farolillos, guirnalda, estrellas, motas y nubes por tema
 import { makeStoneWall } from '../../game/render/assets/stoneWall.js';
 import { makeFenceWall } from '../../game/render/assets/fenceWall.js';
 import { makeVolcanicWall } from '../../game/render/assets/volcanicWall.js';

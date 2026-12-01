@@ -26,6 +26,10 @@ export const VOLCANIC_LAKE_RIM = { a3: 0.06, a5: 0.04 };
 export const VOLCANIC_LAKE_LAVA = { flow: [0.15, 0.1], scale: 0.35, heat: -0.08 };
 /** Bocanadas de humo por calidad (una llamada de puntos). */
 export const VOLCANIC_SMOKE_COUNT = { low: 24, medium: 48, high: 80 };
+/** Con `smokeAt` (solo sobre lava) hay menos sitio: la mitad de bocanadas, para que no se amontonen. */
+export const VOLCANIC_SMOKE_MASKED = 0.5;
+/** Aire (m) entre el nacimiento de una bocanada y lo que no es lava: lo que se abre y deriva al subir. */
+export const VOLCANIC_SMOKE_MARGIN = 1.2;
 /**
  * Humo: altura (m) a la que sube, deriva lateral (m), píxeles por metro a 1 m (foco de la cámara), ciclo (vueltas/s)
  * y ancho de la bocanada al nacer (m; crece hasta ×2,6 arriba).
@@ -200,13 +204,17 @@ export function setVolcanicLakeTime(t) {
   volcanicSmokeMaterial().uniforms.uTime.value = t;
 }
 
-/** Bocanadas del humo: dentro de la huella del lago (disco o rectángulo), con fase, velocidad, ancho y semilla. */
-function makeSmoke(r, level, shape, rx, rz) {
-  const n = VOLCANIC_SMOKE_COUNT[level];
-  const pos = new Float32Array(n * 3), seed = new Float32Array(n * 4);
+/**
+ * Bocanadas del humo: dentro de la huella del lago (disco o rectángulo), con fase, velocidad, ancho y semilla.
+ * smokeAt(x, z) (opcional, coordenadas del lago): altura a la que nace ahí el humo, o null si ahí no hay lava.
+ */
+function makeSmoke(r, level, shape, rx, rz, smokeAt) {
+  const want = smokeAt ? Math.ceil(VOLCANIC_SMOKE_COUNT[level] * VOLCANIC_SMOKE_MASKED) : VOLCANIC_SMOKE_COUNT[level];
+  const pos = [], seed = [];
   const [s0, s1] = VOLCANIC_SMOKE.rate;
   const [w0, w1] = VOLCANIC_SMOKE.size;
-  for (let i = 0; i < n; i++) {
+  // cada intento gasta las mismas tiradas: las bocanadas de Bajo son las primeras de Alto
+  for (let tries = 0; pos.length < want * 3 && tries < want * 200; tries++) {
     let x, z;
     if (shape === 'disc') {
       const rad = Math.sqrt(r()) * 0.9, ang = r() * TAU;
@@ -216,12 +224,15 @@ function makeSmoke(r, level, shape, rx, rz) {
       x = (r() * 2 - 1) * 0.9 * rx;
       z = (r() * 2 - 1) * 0.9 * rz;
     }
-    pos.set([x, 0, z], i * 3);
-    seed.set([r(), s0 + (s1 - s0) * r(), w0 + (w1 - w0) * r(), r() * TAU], i * 4);
+    const own = [r(), s0 + (s1 - s0) * r(), w0 + (w1 - w0) * r(), r() * TAU];
+    const y = smokeAt ? smokeAt(x, z) : 0;
+    if (y === null) continue;
+    pos.push(x, y, z);
+    seed.push(...own);
   }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 4));
   const pts = new THREE.Points(geo, volcanicSmokeMaterial());
   pts.name = 'volcanic-smoke';
   pts.frustumCulled = false; // el humo sube fuera de la caja de la posición inicial
@@ -230,7 +241,7 @@ function makeSmoke(r, level, shape, rx, rz) {
 
 /**
  * Lago de lava: un grupo con la malla del lago y el humo (dos llamadas de dibujo). opts: { shape: 'disc' | 'plane'
- * (def. 'disc'), rx, rz (radios del disco, o semilados del plano; def. 1) }. Una tirada del rng recibido.
+ * (def. 'disc'), rx, rz (radios del disco, o semilados del plano; def. 1), smokeAt (dónde hay humo, ver makeSmoke) }. Una tirada del rng recibido.
  */
 export function makeVolcanicLake(rng, level, opts = {}) {
   const L = treeLevel(level);
@@ -282,7 +293,8 @@ export function makeVolcanicLake(rng, level, opts = {}) {
   mesh.name = 'volcanic-lake';
   const g = new THREE.Group();
   g.name = 'volcanic-lake';
-  g.add(mesh, makeSmoke(r, L, shape, rx, rz));
-  g.userData.volcanicLake = { shape, level: L, grid: n, rx, rz, smoke: VOLCANIC_SMOKE_COUNT[L] };
+  const smoke = makeSmoke(r, L, shape, rx, rz, opts.smokeAt);
+  g.add(mesh, smoke);
+  g.userData.volcanicLake = { shape, level: L, grid: n, rx, rz, smoke: smoke.geometry.attributes.position.count };
   return g;
 }

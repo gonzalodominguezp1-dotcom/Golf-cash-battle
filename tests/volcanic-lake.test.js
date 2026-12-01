@@ -61,6 +61,28 @@ test('lago de lava: una llamada de dibujo (una malla) en todas las calidades y f
   }
 });
 
+test('lago de lava: con smokeAt el humo solo nace donde hay lava, a su altura, y son las mismas bocanadas en las tres calidades', () => {
+  const smokeAt = (x, z) => (Math.hypot(x, z) > 1.5 ? 0.25 : null);
+  const at = (level, opts) => {
+    let pts = null;
+    lake(7, level, opts).traverse((o) => o.isPoints && (pts = o));
+    return pts.geometry.attributes;
+  };
+  const full = at('high', { smokeAt });
+  for (const level of LEVELS) {
+    const { position, aSeed } = at(level, { smokeAt });
+    assert.equal(position.count, Math.ceil(VOLCANIC_SMOKE_COUNT[level] / 2));
+    for (let i = 0; i < position.count; i++) {
+      assert.ok(Math.hypot(position.getX(i), position.getZ(i)) > 1.5);
+      assert.equal(position.getY(i), 0.25);
+    }
+    assert.deepEqual(position.array, full.position.array.slice(0, position.array.length));
+    assert.deepEqual(aSeed.array, full.aSeed.array.slice(0, aSeed.array.length));
+  }
+  // sin sitio para el humo no se queda colgado ni falla
+  assert.equal(at('high', { smokeAt: () => null }).position.count, 0);
+});
+
 test('lago de lava: una sola tirada del rng recibido, igual en todas las calidades', () => {
   assert.equal(VOLCANIC_LAKE_RNG_DRAWS, 1);
   for (const shape of SHAPES) {

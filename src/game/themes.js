@@ -1,5 +1,10 @@
 // Ambientación de cada hoyo: cielo, luz, terreno y decorado. Solo visual:
 // cambiar el tema de un hoyo no toca la física ni el replay del servidor.
+//
+// Cada tema lleva escrito todo lo suyo y no hereda de otro. grassMix, flowerPalette, fishPalette y attractions
+// fijan césped, flores, peces y atracciones: stars y lanterns ya solo deciden si hay estrellas o farolillos.
+import { THEME_DECOR } from './themeDecor.js';
+
 export const THEMES = {
   meadow: {
     rim: [0x00f076, 0x38bdf8], // contraluces esmeralda y cian
@@ -19,6 +24,7 @@ export const THEMES = {
     trees: ['round', 'pine'],
     flowers: true,
     clouds: 0x182c38,
+    grassMix: 'meadow', flowerPalette: 'night', fishPalette: 'temperate', attractions: 'day',
   },
   // pradera de día: cielo azul, sol cálido arriba a la izquierda, colinas en terrazas y
   // montañas lejanas; las paredes brillan esmeralda (izquierda) y cian (derecha)
@@ -48,6 +54,7 @@ export const THEMES = {
     woodMill: true, // molino de madera en lugar de torre blanca con tejado rojo
     teePad: { color: 0xff2bd6, w: 1.8, d: 2.2 },
     lushEnv: true, // árboles, rocas y montañas lisos (ver lushEnvironment.js)
+    grassMix: 'lush', flowerPalette: 'day', fishPalette: 'temperate', attractions: 'day',
   },
   // selva: cielo verdoso de mediodía, césped a cuadros y muros de piedra arenisca
   jungle: {
@@ -72,6 +79,7 @@ export const THEMES = {
     lowClouds: true,
     mountains: 0x4f8a72,
     stoneWalls: true, // muros de piedra arenisca, como un templo
+    grassMix: 'jungle', flowerPalette: 'jungle', fishPalette: 'jungle', attractions: 'day',
   },
   beach: {
     rim: [0xff007f, 0x00f5d4], // contraluces magenta y turquesa bioluminiscente
@@ -92,6 +100,7 @@ export const THEMES = {
     trees: ['palm'],
     flowers: false,
     clouds: 0x12233a,
+    grassMix: 'beach', fishPalette: 'tropical', attractions: 'day',
   },
   sunset: {
     rim: [0xff2bd6, 0xffb703], // contraluces fucsia y ámbar synthwave
@@ -112,6 +121,7 @@ export const THEMES = {
     flowers: true,
     clouds: 0x381448,
     lanterns: true,
+    grassMix: 'meadow', flowerPalette: 'sunset', fishPalette: 'temperate', attractions: 'night',
   },
   snow: {
     rim: [0x00ffa3, 0x9d4edd], // contraluces aurora verde y violeta
@@ -133,6 +143,7 @@ export const THEMES = {
     flowers: false,
     clouds: 0x112338,
     snowfall: true,
+    grassMix: 'snow', fishPalette: 'cold', attractions: 'day',
   },
   // glaciar: mañana fría de cielo azul pálido, pista nevada, placas de hielo
   // azul, muros de hielo con remate de nieve, pinos nevados y montañas blancas
@@ -159,6 +170,7 @@ export const THEMES = {
     snowfall: true,
     iceWalls: true, // muros de hielo azul con remate de nieve
     snowSand: true, // la "arena" es nieve polvo
+    grassMix: 'snow', attractions: 'day',
   },
   canyon: {
     rim: [0xff2a6d, 0xffa000], // contraluces carmesí y ámbar cósmico
@@ -178,6 +190,7 @@ export const THEMES = {
     trees: ['cactus', 'cactus', 'rockpile'],
     flowers: false,
     clouds: 0x260d1c,
+    grassMix: 'desert', fishPalette: 'temperate', attractions: 'day',
   },
   autumn: {
     rim: [0xff7b00, 0x9d4edd], // contraluces fuego y amatista
@@ -199,6 +212,7 @@ export const THEMES = {
     flowers: false,
     clouds: 0x221124,
     floaters: { color: 0xffa200, count: 90, size: 0.09, speed: -0.35 },
+    grassMix: 'autumn', fishPalette: 'temperate', attractions: 'day',
   },
   night: {
     rim: [0x00f0ff, 0x9d4edd],
@@ -222,6 +236,7 @@ export const THEMES = {
     lanterns: 'many',
     stars: true,
     floaters: { color: 0xd6ff7a, count: 60, size: 0.08, speed: 0.05, glow: true },
+    grassMix: 'meadow', fishPalette: 'temperate', attractions: 'night',
   },
   volcano: {
     rim: [0xff2200, 0xffae00],
@@ -245,6 +260,7 @@ export const THEMES = {
     clouds: 0x24080a,
     floaters: { color: 0xff7a2a, count: 140, size: 0.07, speed: 0.9, glow: true },
     eruption: true, // columna de ceniza y brasas (assets/eruption.js)
+    attractions: 'day',
   },
   // dentro del volcán: cámara de magma con paredes de roca, lago de lava
   // alrededor y la boca del cráter arriba (caldera: se construye la cueva)
@@ -340,12 +356,12 @@ export const THEMES = {
     trees: ['round', 'pine'],
     flowers: true,
     clouds: 0x241d4a,
-    lanterns: 'many',
     festoon: true,
     stars: true,
     floaters: { color: 0xd6ff7a, count: 90, size: 0.08, speed: 0.05, glow: true },
+    grassMix: 'meadow', flowerPalette: 'night', fishPalette: 'koi', attractions: 'night',
   },
-  // playa de noche con antorchas tiki y luna sobre el mar
+  // playa de noche con luna sobre el mar (sin farolillos ni antorchas: salían del agua)
   beachNight: {
     rim: [0xff7a00, 0x00f5d4],
     sound: 'waves',
@@ -365,12 +381,37 @@ export const THEMES = {
     trees: ['palm'],
     flowers: false,
     clouds: 0x162445,
-    lanterns: 'many',
-    torches: true,
     stars: true,
     floaters: { color: 0x7affea, count: 50, size: 0.07, speed: 0.04, glow: true },
+    grassMix: 'beach', fishPalette: 'tropical', attractions: 'night',
+  },
+  // Cyberpunk2078 (hoyo 15): ficha propia. Empezó igual que neon, pero no hereda nada: cambiar uno no toca al otro
+  cyber2078: {
+    rim: [0x00f0ff, 0xff007f],
+    sound: 'crickets',
+    skyTop: 0x04010a,
+    skyHorizon: 0x200742,
+    sunColor: 0x00f0ff,
+    sunIntensity: 1.2,
+    sunDir: [-0.3, 0.8, 0.4],
+    ambient: 0.5,
+    groundLow: 0x0a0417,
+    groundMid: 0x14082b,
+    groundHigh: 0x1e0d3d,
+    grass: ['#00f0ff', '#0099cc'],
+    terrainOffset: -0.6,
+    waterLevel: -1.6,
+    water: 0x00b8ff,
+    trees: ['rockpile'],
+    flowers: false,
+    clouds: 0x200a3d,
+    stars: true,
+    floaters: { color: 0x00f0ff, count: 120, size: 0.07, speed: 0.25, glow: true },
+    neon: [0x00f0ff, 0xff007f, 0xffd23f],
+    cyberCity: true,
+    cyberFog: 0x6a1758,
   },
 };
 
-// Cyberpunk2078 (hoyo 15): clon de neon con clave propia, para que el entorno de ciudad no toque «Looping Neón»
-THEMES.cyber2078 = { ...THEMES.neon, cyberCity: true, cyberFog: 0x6a1758 };
+// Aspecto del decorado (farolillos, guirnalda, estrellas, motas y nubes): una ficha por tema en themeDecor.js
+for (const [id, theme] of Object.entries(THEMES)) theme.decor = THEME_DECOR[id] ?? null;
