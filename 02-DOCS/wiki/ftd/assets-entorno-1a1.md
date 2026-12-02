@@ -913,7 +913,7 @@ hoy `course.js`, en `rampasPatch.js`, `aceleradoresPatch.js`, `huecosPatch.js` y
 | Pieza | Antes (las tres) | Después |
 |---|---|---|
 | Rampa | 368 / 4 | 16 / 1 en las tres (las 9: 3.312 → 144 triángulos y 36 → 9 llamadas) |
-| Acelerador | 4 / 2 | 2 / 1 en las tres |
+| Acelerador | 4 / 2 | 10 / 1 en las tres (placa con bisel; ver «Corrección del acelerador») |
 | Hueco de El Abismo (×2) | 14 / 7 | 332 / 500 / 828, 1 llamada |
 | Hueco de El Glaciar | 16 / 8 | 391 / 553 / 937, 1 llamada |
 | Búnker | 2.240-5.846 / 1 | 494-1.176 / 782-1.944 / 1.392-3.234, 1 llamada (los 24: 83.830 → 17.854 / 30.332 / 48.582) |
@@ -927,7 +927,7 @@ hoy `course.js`, en `rampasPatch.js`, `aceleradoresPatch.js`, `huecosPatch.js` y
 - **Choques:**
   - Rampa: la cubierta es el plano de la cuña física, comprobada con 361 rayos contra `rampHeight` (±2 mm). Nada sale del rectángulo ni
     sube por encima. Ya no hay remaches que sobresalgan.
-  - Acelerador: el interior es exactamente el rectángulo de `onBoost`, más un marco de 6 cm por fuera.
+  - Acelerador: el interior es exactamente el rectángulo de `onBoost`, más un marco de 6 cm por fuera y el bisel (1 cm más).
   - Hueco: nada por encima de y = 0 dentro del hueco físico. El remate está fuera, a 6 mm del suelo.
   - Búnker: la malla cubre el rectángulo y 0,3 m de fundido.
 - **Cambio de diseño a confirmar:** en Turbo (`snow`), el búnker pasa de arena a nieve polvo. Hasta ahora solo `glacier` tenía nieve.
@@ -944,6 +944,19 @@ hoy `course.js`, en `rampasPatch.js`, `aceleradoresPatch.js`, `huecosPatch.js` y
   de usarse en `course.js` `buildRamp`, `buildPits`, el bucle de `boosts` con `pulseAlong`, `bunkerGeometry`, `bunkerMaterial`, `BUNKER_FADE`
   y `sandM`. Nadie más los usa (ni el hub 3D ni el laboratorio).
 
+**Corrección del acelerador (2026-12-02, revisión del usuario):** «debe estar ligeramente elevado del suelo, ahora la textura se integra mal
+con el suelo y hace parpadeos según la posición de la cámara».
+- **Causa:** era un plano sin grosor. En el laboratorio quedaba a la misma altura que el disco de césped (los dos a 5 mm) y se peleaban por la
+  profundidad. El «antes» tenía el mismo problema allí (marco a 4 mm, bajo el disco).
+- **Ahora es una placa:** cara de arriba a 8 mm del green (`BOOST_TOP`) y bisel en los cuatro cantos, que sale 1 cm por fuera
+  (`BOOST_BEVEL`) y se entierra 6 mm (`BOOST_SINK`). Sin rendija por debajo. El bisel lleva el canto del marco, más oscuro. Las esquinas del
+  marco pasan de redondeadas a rectas, para que la cara de arriba y el bisel cierren.
+- **Coste:** 2 → 10 triángulos; sigue siendo 1 llamada y 0 tiradas. `BOOST_LIFT` pasa a 0: el grosor ya lo lleva la placa.
+- **La bola** se dibuja a ras del green (la física es plana), así que al cruzar se hunde 8 mm en la placa (radio de la bola: 13 cm).
+- **Laboratorio:** el «antes» y el «después» van sobre el disco de césped (`LAB_PAD_Y`), como en el juego sobre el green.
+- **Test:** altura de la cara de arriba entre 5 mm y 1 cm, pie enterrado, normales hacia fuera en el bisel y la huella física. Con la placa a
+  ras (`BOOST_TOP = 0`) falla; restaurada, 11 de 11.
+
 **Lista de revisión en el laboratorio** (`/assets-lab.html`):
 1. «Pista · rampa» (`caldera`, `volcano`, `jungle` y `glacier`):
    - si se ve hacia dónde sube y dónde está el labio (en Bajo, solo flechas y colores);
@@ -952,6 +965,7 @@ hoy `course.js`, en `rampasPatch.js`, `aceleradoresPatch.js`, `huecosPatch.js` y
    - nieve sobre césped blanco en el glaciar;
    - la sombra bajo la losa.
 2. «Pista · acelerador» (`snow`, `beachNight`, `meadowDay`, `neonPink`, `neon` y `cyber2078`):
+   - que ya no parpadee al mover la cámara, y que el bisel se vea como el canto de una placa;
    - si se lee «impulso hacia allí»;
    - que las flechas sean iguales en las tres calidades;
    - el marco de nieve sobre blanco;
