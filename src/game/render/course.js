@@ -6,7 +6,9 @@ import { abyssTexture, chevronTexture, dirtMaps, grassMaps, iceTexture, rockFloo
 import { buildPortal } from './portal.js';
 import { groundHeight, hasRelief, tierHeight } from './terrain.js';
 import { lavaMaterial, waterMaterial } from './lava.js';
-import { attractionStyle, buildLoop, buildTube, buildTunnel, buildWindmill, neonGridTexture } from './attractions.js';
+import { attractionStyle, buildTube, buildTunnel, neonGridTexture } from './attractions.js';
+import { loopStyleOf, makeLoop } from './assets/loopings.js';
+import { makeWindmill, millStyleOf } from './assets/molinos.js';
 import { getQuality, quality } from './quality.js';
 import { createPuddles } from './cyberpunkPuddles.js';
 import { THEMES } from '../themes.js';
@@ -427,11 +429,12 @@ export function buildCourse(scene, course, theme) {
   // rampas de salto: cuña de hierro con flechas que suben hacia el labio
   const rampTextures = (course.ramps ?? []).map((r) => buildRamp(scene, r, lift(r.x, r.z)));
 
-  // atracciones
+  // atracciones: molinos y loopings de assets/ (mismo sitio, misma firma update(t, ball, cam)); cada uno añade su malla
+  const attach = (a) => (scene.add(a.group), a);
   const attractions = [
     // solo el hoyo 15 (tema cyber2078) transparenta el looping cuando tapa la bola
     ...(course.loops ?? []).map((l, i) =>
-      buildLoop(scene, l, style, i, theme.cyberCity
+      attach(makeLoop(l, style, { level: getQuality(), decor: loopStyleOf(theme), index: i, ...(theme.cyberCity
         ? {
             // la placa de la boca sale 0,15 m por fuera de la entrada: no pisa el acelerador (z 0,8)
             outReach: 0.15,
@@ -439,8 +442,8 @@ export function buildCourse(scene, course, theme) {
             plainPlate: true,
             blocks: (cam, ball) => loopBlocksBall(cam, ball, { x: l.x, z: l.z, dir: l.dir, radius: l.radius, halfWidth: LOOP_LANE + LOOP_LANE_HALF }),
           }
-        : {})),
-    ...(course.windmills ?? []).map((wm) => buildWindmill(scene, wm, style, lift(wm.x, wm.z))),
+        : {}) }))),
+    ...(course.windmills ?? []).map((wm) => attach(makeWindmill(wm, style, { level: getQuality(), decor: millStyleOf(theme), lift: lift(wm.x, wm.z) }))),
     ...(course.tunnels ?? []).map((tn, i) => buildTunnel(scene, tn, style, lift(tn.x, tn.z), i)),
   ];
   const tubes = (course.portals ?? []).map((p, i) => (p.drop ? buildChute(scene, p, lift(...p.a)) : p.tube ? buildTube(scene, p, style, i, lift(...p.a)) : null));

@@ -30,6 +30,13 @@
 //   clouds   { top, belly, rim, y: [min, max] (altura), r: [min, max] (distancia al hoyo), puff: [min, max] (tamaño),
 //              stretch, height, haze (0..1, cuánto las tapa la niebla como mucho) }
 //            La cámara solo ve una franja baja del cielo: con más altura o menos distancia, las nubes no se ven.
+//   mill     { kind ('wood' | 'tower' | 'neon'), base (zócalo), body, bodyAlt (tablas, banda o paneles), trim (esquinas y
+//              marcos), roof, roofAlt (hiladas), window, windowGlow, door (paso), arm, sail, sailAlt (lona a rayas), cap
+//              (buje), tip (bombilla de las puntas, o null), edge (aristas de luz, o null), glow, bulbs } (molinos.js;
+//              en laboratorio, sin visto bueno)
+//   loop     { kind ('day' | 'night' | 'neon'), colors[] (uno por looping, en orden: los de su luz), bed, line, curb, curbAlt
+//              (null = el color del looping), hull, rail, accentRails, frame, spine, plate, plateAlt, lip, sign, glow }
+//              (loopings.js; en laboratorio, sin visto bueno)
 
 export const THEME_DECOR = {
   meadow: {
@@ -41,6 +48,15 @@ export const THEME_DECOR = {
   meadowDay: {
     obstacles: { kind: 'mushroom', colors: [0xe8483a, 0xffa92e, 0x9b59d6], body: 0xfff3dc, trim: 0xffffff, wood: 0xa8713f, warn: [0xe8483a, 0xfffaf0], glow: 0.05, warnGlow: 0.05 },
     cupRim: { kind: 'petals', ring: 0xffffff, ringGlow: 0.15, a: 0xff6fa3, b: 0xffd23f, c: 0x3f9f45, tip: 0xfff6fb, glow: 0.05, pulse: 0 },
+    // El Molino del Prado: casa de madera con tejado de paja y velas a rayas; looping de feria azul con bordillos rojos
+    mill: {
+      kind: 'wood', base: 0x9a958a, body: 0xa8713f, bodyAlt: 0x8f5c30, trim: 0x5e3b1e, roof: 0xc9a45a, roofAlt: 0xb08a44,
+      window: 0x4a6fa5, windowGlow: 0, door: 0x3a2a1e, arm: 0x7a4a24, sail: 0xfff6e0, sailAlt: 0xe8483a, cap: 0x6e4526, tip: null, edge: null, glow: 0, bulbs: false,
+    },
+    loop: {
+      kind: 'day', colors: [0xff5a4e, 0x3d8bff, 0xffc145], bed: 0x2f86d6, line: 0xffffff, curb: 0xe8483a, curbAlt: 0xfffaf0, hull: 0xa8713f,
+      rail: 0xf4f4f0, accentRails: false, frame: 0x7a4c2a, spine: 0x8a5a30, plate: 0x8f949c, plateAlt: 0x6f747e, lip: 0xe8b83c, sign: 0xfffaf0, glow: 0,
+    },
   },
   jungle: {
     obstacles: { kind: 'totem', colors: [0x1fc49a, 0xff8a2e, 0x3f8fe8], body: 0xd8ac6c, trim: 0xe6cf9a, wood: 0x7a4c2a, warn: [0xd9382a, 0xf4e2b4], glow: 0.2, warnGlow: 0.05 },
@@ -107,6 +123,11 @@ export const THEME_DECOR = {
   night: {
     obstacles: { kind: 'mushroom', colors: [0x4b8bff, 0xa06bff, 0xff8fd0], body: 0xdfe6ff, trim: 0xf4f8ff, wood: 0x6a5a7a, warn: [0xff5a6e, 0xeef2ff], glow: 0.4, warnGlow: 0.3 },
     cupRim: { kind: 'stars', ring: 0xffffff, ringGlow: 0.5, a: 0x7cb3ff, b: 0xffe08a, c: 0xb48cff, tip: 0xffffff, glow: 0.6, pulse: 0.35 },
+    // Molinos de Noche: torre encalada con sillares, banda azul, teja, farol y bombillas en las aspas
+    mill: {
+      kind: 'tower', base: 0x6f6a78, body: 0xd9d2c5, bodyAlt: 0x3f5a8a, trim: 0x8a8496, roof: 0xb8403a, roofAlt: 0x8f2f2c,
+      window: 0xffc46b, windowGlow: 1, door: 0x2a2630, arm: 0x5a3a24, sail: 0xe8dcc0, sailAlt: 0xc9b48a, cap: 0x3d3d5c, tip: 0xffd27a, edge: null, glow: 0.9, bulbs: true,
+    },
     lanterns: { shape: 'hex', frame: 0x23262f, colors: [0xff4a3d, 0xffb020, 0xff5fb0, 0xffe066, 0x5fd8ff], halo: 0.95 },
     stars: { tints: [0xffffff, 0xcfe0ff, 0xfff0d0], band: 0.4, tilt: 0.5, size: 0.9, twinkle: 0.45 },
     motes: { kind: 'firefly', count: 60, color: 0xd6ff7a, accent: 0x8fe03a, size: 0.26, rise: 0.05, sway: 0.7 },
@@ -133,16 +154,35 @@ export const THEME_DECOR = {
     cupRim: { kind: 'tech', ring: 0x00f0ff, ringGlow: 0.7, a: 0x00f0ff, b: 0xff007f, c: 0xffd23f, tip: 0xffffff, glow: 0.6, pulse: 0.3 },
     stars: { tints: [0xffffff, 0xffffff, 0x00f0ff, 0xff007f], band: 0.3, tilt: -0.4, size: 0.85, twinkle: 0.5 },
     motes: { kind: 'neon', count: 120, color: 0x00f0ff, accent: 0xff007f, size: 0.16, rise: 0.25, sway: 0.3 },
+    // Looping Neón: pista oscura, bordillos y barandillas de luz cian, espinazo rosa
+    loop: {
+      kind: 'neon', colors: [0x00f0ff, 0xff007f, 0xffd23f], bed: 0x161c3c, line: 0xffffff, curb: 0x1c2248, curbAlt: null, hull: 0x101428,
+      rail: 0x00f0ff, accentRails: true, frame: 0x2a3158, spine: 0xff007f, plate: 0x1c2030, plateAlt: 0x323a54, lip: 0x2a3158, sign: 0x0c0e1e, glow: 0.9,
+    },
   },
   neonPink: {
     obstacles: { kind: 'neon', colors: [0xff007f, 0x00ffa3, 0x8a5cff], body: 0x20142c, trim: 0x38244a, warn: [0x00ffa3, 0x1a1024], glow: 0.9, warnGlow: 0.6 },
     cupRim: { kind: 'tech', ring: 0xff007f, ringGlow: 0.7, a: 0xff007f, b: 0x00ffa3, c: 0x8a5cff, tip: 0xffffff, glow: 0.6, pulse: 0.3 },
     stars: { tints: [0xffffff, 0xffffff, 0xff007f, 0x00ffa3], band: 0.3, tilt: 0.6, size: 0.85, twinkle: 0.5 },
     motes: { kind: 'neon', count: 120, color: 0xff4fd8, accent: 0x00ffa3, size: 0.16, rise: 0.25, sway: 0.3 },
+    // Doble Looping: el primero rosa y el segundo menta (los colores de sus luces), espinazo violeta
+    loop: {
+      kind: 'neon', colors: [0xff007f, 0x00ffa3, 0x8a5cff], bed: 0x1e1230, line: 0xffffff, curb: 0x2a1840, curbAlt: null, hull: 0x140a22,
+      rail: 0xff007f, accentRails: true, frame: 0x38244a, spine: 0x8a5cff, plate: 0x201628, plateAlt: 0x3a2a4e, lip: 0x38244a, sign: 0x120a1c, glow: 0.9,
+    },
   },
   cyber2078: {
     obstacles: { kind: 'neon', colors: [0x00f0ff, 0xff007f, 0xffd23f], body: 0x1a1830, trim: 0x2c2a4a, warn: [0xffd23f, 0x16142a], glow: 0.9, warnGlow: 0.6 },
     cupRim: { kind: 'tech', ring: 0x00f0ff, ringGlow: 0.7, a: 0xffd23f, b: 0x00f0ff, c: 0xff007f, tip: 0xffffff, glow: 0.6, pulse: 0.3 },
+    // Cyberpunk2078: molino de paneles con aristas cian y velas rosas; looping de metal con bordillos de aviso amarillos
+    mill: {
+      kind: 'neon', base: 0x0e0c1e, body: 0x14122a, bodyAlt: 0x1d1a3a, trim: 0x2c2a4a, roof: 0x1d0f33, roofAlt: 0x26143f,
+      window: 0xffd23f, windowGlow: 0.9, door: 0x0a0914, arm: 0x222244, sail: 0x1a1830, sailAlt: 0xff007f, cap: 0x00f0ff, tip: 0xff007f, edge: 0x00f0ff, glow: 0.9, bulbs: false,
+    },
+    loop: {
+      kind: 'neon', colors: [0x00f0ff, 0xff007f, 0xffd23f], bed: 0x1a1d2a, line: 0xffd23f, curb: 0x16142a, curbAlt: 0xffd23f, hull: 0x12101f,
+      rail: 0x00f0ff, accentRails: true, frame: 0x2c2a4a, spine: 0xff007f, plate: 0x161a2e, plateAlt: 0x161a2e, lip: 0x2c2a4a, sign: 0x0c0e1e, glow: 0.9,
+    },
     stars: { tints: [0xffffff, 0xffffff, 0x00f0ff, 0xff007f], band: 0.3, tilt: -0.4, size: 0.85, twinkle: 0.5 },
     motes: { kind: 'neon', count: 120, color: 0x00f0ff, accent: 0xff007f, size: 0.16, rise: 0.25, sway: 0.3 },
   },

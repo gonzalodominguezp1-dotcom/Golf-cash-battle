@@ -496,3 +496,11 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Ronda 1 (bots sin trofeos):** `BOT_SKINS` excluye también `ranking` y `prestigio`, para que un bot no luzca algo que en un humano significa haberlo ganado.
 - **Ronda 1 (limpieza en la frontera):** `skinLook` solo en `toPlayer`, `buildRoster` y `botLook`; `withBotSkins` y `ghostLooks` se fían de lo que llega. `ghostHandleFor` sigue limpiando porque recibe también la skin del rival del desempate en vivo. `ghostLooks` ya no acepta un número (por defecto `[]`).
 - **Ronda 1 (F3 comprobable):** `botSkinsOf` pasa de `main.js` a `liveRules.js` y la preparación de los rivales a `prepareGhostHandles` (puro, en `rivalSkins.js`); `#prepareGhosts` y `#nextProbes` comparten `#ghostProbes`.
+
+## 2026-12-01 · Molinos y loopings nuevos en el laboratorio (feature: assets-entorno-1a1)
+- **Hecho:** `molinos.js`, `loopings.js` y `atraccionesKit.js` (src/game/render/assets/), fichas `mill` y `loop` en `themeDecor.js` (solo night, meadowDay, cyber2078, neon y neonPink), «antes» en `src/lab/assets/atraccionesPatch.js` y entradas `attraction-mill` y `attraction-loop`. Sin integrar en el juego: `attractions.js` y `course.js` no cambian.
+- **Suelo del looping 2 mm más arriba (LOOP_BED_LIFT):** antes iba a y = 0 en los tramos rectos, en el mismo plano que el césped. Los cheurones suben lo mismo (3 mm u 8 mm en el hoyo 15, como antes).
+- **Bolardos y no pórticos en las bocas:** en el looping grande (radio 1,2, hoyo 15) la vuelta pasa por encima de las bocas a unos 30 cm; un pórtico de 60 cm la atravesaba. Los bolardos miden 20 cm y van dentro del grueso de las paredes de choque.
+- **Suelo partido por el centro:** el carril va girado (la espiral inclina el lateral) y en Bajo un tramo ancho se combaba 6 mm hacia la bola entre dos cortes. Partido, como mucho 3,6 mm en Bajo, 2,6 en Medio y 2 en Alto (medido; los tests fallan por encima de 4 mm).
+- **Placa del hoyo 15 sin polygonOffset:** va en la malla común, lisa y con la cara de arriba a 1,6 cm (como antes). Hay que mirarla en el juego.
+- **Pendiente:** visto bueno del usuario e integración (course.js: makeWindmill / makeLoop en vez de buildWindmill / buildLoop).
