@@ -504,3 +504,14 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Suelo partido por el centro:** el carril va girado (la espiral inclina el lateral) y en Bajo un tramo ancho se combaba 6 mm hacia la bola entre dos cortes. Partido, como mucho 3,6 mm en Bajo, 2,6 en Medio y 2 en Alto (medido; los tests fallan por encima de 4 mm).
 - **Placa del hoyo 15 sin polygonOffset:** va en la malla común, lisa y con la cara de arriba a 1,6 cm (como antes). Hay que mirarla en el juego.
 - **Pendiente:** visto bueno del usuario e integración (course.js: makeWindmill / makeLoop en vez de buildWindmill / buildLoop).
+
+## 2026-12-02 · Detalles de pista en el laboratorio (feature: assets-entorno-1a1)
+- **Hecho:** `rampas.js`, `aceleradores.js`, `huecos.js` y `bunkeres.js` (src/game/render/assets/), con su «antes», su entrada de laboratorio y su test. Sin integrar: `course.js` no cambia.
+- **Fichas en themeDecor.js como única fuente:** `ramp`, `boost`, `pit` y `bunker`. Los módulos calculan `*_FICHAS` a partir de `THEME_DECOR`; `themeDecor.js` no importa ningún módulo (evita el ciclo con `themes.js`).
+- **Una malla por pieza:** rampa 16 tri (antes 368 en 4 mallas), acelerador 2 tri (antes 4 en 2), hueco 1 malla (antes hasta 8 llamadas, pero con más triángulos), búnker con malla en anillos densa solo en el lomo (los 24: 83.830 → 17.854 / 30.332 / 48.582).
+- **Búnker: un solo programa** (`bunker-v2`) para todos los temas; las diferencias van en uniformes.
+- **Búnkeres de Turbo (`snow`): arena**, como en el juego. La nieve polvo solo en `glacier` (decidido al leer «arena/barro según el tema»).
+- **Segunda vuelta por revisión del usuario:** acelerador nuevo en `neon` (LED ASCII), `neonPink` (rótulo de tubos) y `meadowDay` (pista de feria); `snow`, `beachNight` y `cyber2078` fijados sin cambios por test. Búnkeres sin destellos: arena o barro, con adornos solo de la lista (piedrecitas, conchas en playa, hojas en `autumn` y `jungle`, glitch en neón).
+- **Choque por detrás de la rampa (petición del usuario; cambia physics.js):** `rampBack` en el paso en el suelo y en el aire (solo con y < h). No es un muro de courses.js porque pararía el salto (sale a 32 cm < WALL_TOP 36 cm) y se dibujaría. La copia del servidor no se toca: hay que sincronizarla antes de publicar.
+- **Acelerador elevado (revisión del usuario):** placa de 8 mm con bisel enterrado 6 mm en lugar de un plano a ras. El plano sin grosor parpadeaba con el suelo según la cámara. 10 triángulos en vez de 2; la bola se hunde 8 mm al cruzarla (la física sigue plana).
+- **Integrados en el juego (visto bueno del usuario):** course.js usa makeRamp, makeBoost, makePit y makeBunker; se retiran buildRamp, buildPits, pulseAlong y el búnker viejo. Hueco sin ficha: la de volcano.

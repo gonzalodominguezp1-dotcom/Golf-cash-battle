@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BALL_R, CUP_R, LOOP_LANE, LOOP_LANE_HALF, WALL_HALF, moverPos, tubeTable, wallSegmentsOf } from '../physics.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { abyssTexture, chevronTexture, dirtMaps, grassMaps, iceTexture, rockFloorMaps, roughTone, sandMaps, slopeShadeTexture, softDotTexture, stripeTexture, woodMaps } from './textures.js';
+import { dirtMaps, grassMaps, iceTexture, rockFloorMaps, roughTone, slopeShadeTexture, softDotTexture, woodMaps } from './textures.js';
 import { buildPortal } from './portal.js';
 import { groundHeight, hasRelief, tierHeight } from './terrain.js';
 import { lavaMaterial, waterMaterial } from './lava.js';
@@ -21,6 +21,10 @@ import { makeIceWall } from './assets/iceWalls.js';
 import { makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
 import { makeCupRim } from './assets/bordeHoyo.js';
+import { makeRamp, rampStyleOf } from './assets/rampas.js';
+import { BOOST_LIFT, boostStyleOf, makeBoost } from './assets/aceleradores.js';
+import { makePit, pitEdges, pitStyleOf } from './assets/huecos.js';
+import { bunkerStyleOf, makeBunker } from './assets/bunkeres.js';
 import { bumperHeight, makeBumper, makeMover, makeSpinner, MOVER_TOP, SPINNER_TOP } from './assets/obstaculos.js';
 import { treeLevel } from './assets/treeKit.js';
 import { flagWaveOffset, flagWindSpec } from './hubSceneRules.js';
@@ -55,23 +59,6 @@ const WALL_MAKERS = {
 export function wallFamilyOf(theme) {
   const key = Object.keys(THEMES).find((k) => THEMES[k] === theme);
   return (key && WALL_FAMILY[key]) || null;
-}
-
-// pulso que recorre un acelerador hacia +v (la dirección del impulso, ver chevronTexture)
-function pulseAlong(material) {
-  const u = { uPulse: { value: 0 } };
-  material.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
-    sh.fragmentShader = sh.fragmentShader
-      .replace('void main() {', 'uniform float uPulse;\nvoid main() {')
-      .replace(
-        '#include <map_fragment>',
-        `#include <map_fragment>
-  diffuseColor.rgb *= 0.7 + 0.5 * pow(0.5 + 0.5 * sin(vMapUv.y * 7.0 - uPulse), 3.0);`
-      );
-  };
-  material.customProgramCacheKey = () => 'boost-pulse';
-  return u;
 }
 
 const WALL_H = 0.32;
@@ -200,22 +187,14 @@ export function buildCourse(scene, course, theme) {
 
   // ríos y charcos de lava que corren por los canales
   const lavaMats = (course.lava ?? []).map((l) => buildLava(scene, l));
-  if (pitRects.length) buildPits(scene, course, pitRects, theme);
+  const pits = pitRects.map((r) => makePit(r, { level: getQuality(), style: pitStyleOf(theme) ?? pitStyleOf(THEMES.volcano), depth: PLATFORM_DEPTH - 0.2, edges: pitEdges(course.outline, r) }));
+  pits.forEach((p) => scene.add(p.group));
 
   // arena: un montoncito con volumen que se deshace en granos sobre el césped,
   // sin borde dibujado. La zona de juego (física) es el rectángulo; el fundido
   // queda repartido a ambos lados de su borde
-  const sandM = course.sand.length ? sandMaps(!!theme.snowSand) : null;
-  if (sandM) sandM.map.repeat.set(0.5, 0.5);
-  course.sand.forEach((s, i) => {
-    const m = new THREE.Mesh(bunkerGeometry(s.w, s.d), bunkerMaterial(sandM, s.w, s.d, i, theme));
-    m.rotation.x = -Math.PI / 2;
-    // la arena va a 2 mm del green: en el hoyo 15 a 6 mm, para no parpadear con el césped a distancia
-    m.position.set(s.x, lift(s.x, s.z) + (theme.cyberCity ? 0.006 : 0.002), s.z);
-    m.receiveShadow = true;
-    m.renderOrder = 1;
-    scene.add(m);
-  });
+  // la arena va a 2 mm del green: en el hoyo 15 a 6 mm, para no parpadear con el césped a distancia
+  const bunkers = course.sand.map((s, i) => { const bk = makeBunker(s, { level: getQuality(), style: decor.bunker ?? bunkerStyleOf(theme), seed: i }); bk.mesh.position.set(s.x, lift(s.x, s.z) + (theme.cyberCity ? 0.006 : 0.002), s.z); scene.add(bk.mesh); return bk; });
 
   // hielo: placas azules lisas que brillan con el sol; el agua que cae dentro
   // queda recortada para que se vea debajo
@@ -394,25 +373,7 @@ export function buildCourse(scene, course, theme) {
 
   // aceleradores con flechas animadas; en el hoyo 15 son amarillas y un pulso recorre cada una
   // hacia la dirección del impulso (solo en cyber2078: los demás hoyos no cambian)
-  const cyber = !!theme.cyberCity;
-  const boostPulse = [];
-  const boostTextures = (course.boosts ?? []).map((b) => {
-    const tex = cyber ? chevronTexture('#1a1400', '#ffd23f') : chevronTexture();
-    tex.repeat.set(1, b.d / b.w);
-    // el pad (+5 mm) y el marco (+4 mm) son planos casi iguales que se solapan: en el hoyo 15 el pad
-    // gana por polygonOffset (1 mm de separación no basta a 30-40 m con la profundidad de 24 bits)
-    const padMat = new THREE.MeshBasicMaterial({ map: tex, ...(cyber ? { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 } : {}) });
-    if (cyber) boostPulse.push(pulseAlong(padMat));
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.d), padMat);
-    pad.rotation.x = -Math.PI / 2;
-    pad.rotation.z = Math.atan2(b.dir[0], -b.dir[1]) * -1;
-    pad.position.set(b.x, lift(b.x, b.z) + 0.005, b.z);
-    const frame = new THREE.Mesh(new THREE.PlaneGeometry(b.w + 0.12, b.d + 0.12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    frame.rotation.copy(pad.rotation);
-    frame.position.set(b.x, lift(b.x, b.z) + 0.004, b.z);
-    scene.add(frame, pad);
-    return tex;
-  });
+  const boosts = (course.boosts ?? []).map((b) => { const m = makeBoost(b, { level: getQuality(), style: boostStyleOf(theme, THEMES), cyber: !!theme.cyberCity }); m.group.position.set(b.x, lift(b.x, b.z) + BOOST_LIFT, b.z); scene.add(m.group); return m; });
 
   // pendientes: sombreado de cuesta pegado al relieve (el relieve ya muestra la inclinación, sin flechas)
   (course.slopes ?? []).forEach((sl) => {
@@ -427,7 +388,7 @@ export function buildCourse(scene, course, theme) {
   });
 
   // rampas de salto: cuña de hierro con flechas que suben hacia el labio
-  const rampTextures = (course.ramps ?? []).map((r) => buildRamp(scene, r, lift(r.x, r.z)));
+  const ramps = (course.ramps ?? []).map((r) => { const rp = makeRamp(r, { level: getQuality(), style: rampStyleOf(theme) }); rp.group.position.set(r.x, lift(r.x, r.z), r.z); scene.add(rp.group); return rp; });
 
   // atracciones: molinos y loopings de assets/ (mismo sitio, misma firma update(t, ball, cam)); cada uno añade su malla
   const attach = (a) => (scene.add(a.group), a);
@@ -556,9 +517,10 @@ export function buildCourse(scene, course, theme) {
       tubes.forEach((tb) => tb?.update(t));
       cupRim?.update(t);
       lavaCup?.update(t);
-      boostTextures.forEach((tex) => (tex.offset.y = -t * 1.5));
-      boostPulse.forEach((u) => (u.uPulse.value = t * 9));
-      rampTextures.forEach((tex) => (tex.offset.y = -t * 0.9));
+      boosts.forEach((m) => m.update(t));
+      ramps.forEach((rp) => rp.update(t));
+      pits.forEach((p) => p.update(t));
+      bunkers.forEach((bk) => bk.update(t));
       lavaMats.forEach((m) => m.update(t));
       portalTime.value = t;
       portals.forEach((p) => p.update(t));
@@ -857,36 +819,6 @@ function pitRect(course, p) {
   };
 }
 
-/** Agujeros: oscuridad que se traga la bola y borde de aviso amarillo y negro. */
-function buildPits(scene, course, rects, theme) {
-  const xs = course.outline.map((q) => q[0]), zs = course.outline.map((q) => q[1]);
-  const dark = new THREE.MeshBasicMaterial({ map: abyssTexture(), transparent: true, side: THREE.BackSide, depthWrite: false });
-  const hidden = new THREE.MeshBasicMaterial({ visible: false });
-  // en el glaciar es una grieta: el borde avisa en azul hielo y blanco
-  const hazard = theme.iceWalls ? stripeTexture('#e8f6ff', '#2f7fb3') : stripeTexture('#ffc400', '#1a1a1a');
-  const depth = PLATFORM_DEPTH - 0.2;
-  for (const r of rects) {
-    const w = r.x1 - r.x0, d = r.z1 - r.z0, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
-    // caja abierta por arriba un poco dentro de las paredes del recorte
-    const box = new THREE.Mesh(new THREE.BoxGeometry(w - 0.06, depth, d - 0.06), [dark, dark, hidden, hidden, dark, dark]);
-    box.position.set(cx, -depth / 2, cz);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ color: 0x000000 }));
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(cx, -depth + 0.05, cz);
-    scene.add(box, floor);
-    for (const [ex, ez, ew, ed] of [[cx, r.z0 - 0.09, w, 0.18], [cx, r.z1 + 0.09, w, 0.18], [r.x0 - 0.09, cz, 0.18, d], [r.x1 + 0.09, cz, 0.18, d]]) {
-      if (ex < Math.min(...xs) || ex > Math.max(...xs) || ez < Math.min(...zs) || ez > Math.max(...zs)) continue;
-      const tex = hazard.clone();
-      tex.repeat.set(Math.max(ew, ed) / 0.5, 0.36);
-      const strip = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(ew, ed), Math.min(ew, ed)), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
-      strip.rotation.set(-Math.PI / 2, 0, ew > ed ? 0 : Math.PI / 2);
-      strip.position.set(ex, 0.004, ez);
-      strip.receiveShadow = true;
-      scene.add(strip);
-    }
-  }
-}
-
 /** Río o charco de lava en su canal, con una luz que parpadea (o un río de agua, sin luz). */
 function buildLava(scene, l) {
   const shape = new THREE.Shape(l.poly.map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -917,54 +849,6 @@ function buildLava(scene, l) {
       light.intensity = base * (1 + Math.sin(t * 3.1 + phase) * 0.12 + Math.sin(t * 7.3 + phase * 2) * 0.05);
     },
   };
-}
-
-/** Rampa: cuña de hierro oscuro, cubierta con flechas y franjas de peligro en el labio. */
-function buildRamp(scene, r, y = 0) {
-  const along = r.dir[0] !== 0;
-  const L = along ? r.w : r.d, W = along ? r.d : r.w, h = r.h;
-  // en local la rampa sube hacia -z (el labio queda en z = -L/2)
-  const FL = [-W / 2, 0, L / 2], FR = [W / 2, 0, L / 2];
-  const LLb = [-W / 2, 0, -L / 2], LRb = [W / 2, 0, -L / 2], LLt = [-W / 2, h, -L / 2], LRt = [W / 2, h, -L / 2];
-  const tris = [FL, FR, LRt, FL, LRt, LLt, FL, LLt, LLb, FR, LRb, LRt];
-  const body = new THREE.BufferGeometry();
-  body.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(), 3));
-  body.computeVertexNormals();
-  const g = new THREE.Group();
-  const bodyMesh = new THREE.Mesh(body, new THREE.MeshStandardMaterial({ color: 0x2a2428, roughness: 0.55, metalness: 0.6 }));
-  bodyMesh.castShadow = bodyMesh.receiveShadow = true;
-  // labio: franjas amarillas y negras de aviso
-  const stripes = stripeTexture('#ffb020', '#1a1414');
-  stripes.repeat.set(W * 2, 1);
-  const lip = new THREE.Mesh(new THREE.PlaneGeometry(W, h), new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.5, emissive: 0xff8a20, emissiveIntensity: 0.25, emissiveMap: stripes }));
-  lip.rotation.y = Math.PI;
-  lip.position.set(0, h / 2, -L / 2 - 0.002);
-  // cubierta con flechas que corren hacia el labio
-  const tex = chevronTexture('#2a1a14', '#ffb020');
-  const slope = Math.hypot(L, h);
-  tex.repeat.set(1, slope / (W - 0.3));
-  const deckGeo = new THREE.PlaneGeometry(W - 0.3, slope);
-  deckGeo.rotateX(-Math.PI / 2);
-  deckGeo.rotateX(Math.atan2(h, L));
-  deckGeo.translate(0, h / 2 + 0.004, 0);
-  const deck = new THREE.Mesh(deckGeo, new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.5 }));
-  deck.receiveShadow = true;
-  // remaches a lo largo de los bordes
-  const rivets = [];
-  for (let k = 0; k <= 4; k++) {
-    for (const s of [-1, 1]) {
-      const z = L / 2 - (k / 4) * L;
-      const rv = new THREE.SphereGeometry(0.03, 6, 4);
-      rv.translate(s * (W / 2 - 0.08), (h * k) / 4 + 0.012, z);
-      rivets.push(rv);
-    }
-  }
-  const rivetMesh = new THREE.Mesh(mergeGeometries(rivets), new THREE.MeshStandardMaterial({ color: 0x9a8a80, metalness: 0.8, roughness: 0.3 }));
-  g.add(bodyMesh, lip, deck, rivetMesh);
-  g.rotation.y = Math.atan2(-r.dir[0], -r.dir[1]);
-  g.position.set(r.x, y, r.z);
-  scene.add(g);
-  return tex;
 }
 
 function lavaCrater(scene, hx, hz, cupInside, cupBottom, haloStyle) {
@@ -1345,98 +1229,6 @@ function drape(mesh, lift) {
 function scaleUV(geo, su, sv) {
   const uv = geo.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
-}
-
-const BUNKER_FADE = 0.35; // metros de fundido fuera del rectángulo de la arena
-
-/** Malla subdividida del búnker, con las UV en metros para que la textura no se estire. */
-function bunkerGeometry(w, d) {
-  const W = w + BUNKER_FADE * 2, D = d + BUNKER_FADE * 2;
-  const geo = new THREE.PlaneGeometry(W, D, Math.ceil(W / 0.06), Math.ceil(D / 0.06));
-  const pos = geo.attributes.position, uv = geo.attributes.uv;
-  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i), pos.getY(i));
-  return geo;
-}
-
-/**
- * Material del búnker. Con la distancia al borde (rectángulo redondeado,
- * deformado con ruido para que no sea un contorno perfecto):
- * - el vértice sube formando un lomo suave, y la normal sigue esa forma;
- * - la arena se vuelve transparente hacia fuera y se rompe en granos sueltos
- *   que se quedan entre el césped, sin ninguna línea de borde.
- */
-function bunkerMaterial(maps, w, d, seed, theme) {
-  // con las luces de color de los temas oscuros la arena perdería su tono:
-  // un poco de luz propia la mantiene dorada sin que llegue a brillar
-  const glow = theme.sunIntensity < 2 || theme.neon ? 0.32 : 0.12;
-  const mat = new THREE.MeshStandardMaterial({
-    ...maps,
-    emissiveMap: maps.map,
-    emissive: 0xffffff,
-    emissiveIntensity: glow,
-    roughness: 1,
-    normalScale: new THREE.Vector2(0.9, 0.9),
-    transparent: true,
-    depthWrite: false,
-  });
-  const common = /* glsl */ `
-    uniform vec4 uBunker; // semiancho, semifondo, radio de esquina, semilla
-    float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float bNoise(vec2 p) {
-      vec2 i = floor(p), f = fract(p);
-      f = f * f * (3.0 - 2.0 * f);
-      return mix(mix(bHash(i), bHash(i + vec2(1, 0)), f.x), mix(bHash(i + vec2(0, 1)), bHash(i + vec2(1, 1)), f.x), f.y);
-    }
-    // distancia hacia dentro del borde (positiva dentro), con el contorno ondulado
-    float bInside(vec2 p) {
-      vec2 q = abs(p) - uBunker.xy + uBunker.z;
-      float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uBunker.z;
-      vec2 o = p + uBunker.w * 17.0;
-      return -sd + (bNoise(o * 2.2) - 0.5) * 0.22 + (bNoise(o * 6.0) - 0.5) * 0.06;
-    }
-    // altura del lomo: sube rápido desde el borde y se queda casi llano dentro
-    float bHeight(vec2 p) {
-      float e = bInside(p);
-      return 0.035 * smoothstep(-0.12, 0.45, e) + 0.008 * (bNoise(p * 3.0 + uBunker.w) - 0.5) * smoothstep(0.0, 0.4, e);
-    }
-  `;
-  mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uBunker = { value: new THREE.Vector4(w / 2, d / 2, Math.min(w, d) * 0.3, seed + 1) };
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vBunker;\n${common}`)
-      .replace(
-        '#include <beginnormal_vertex>',
-        `vec2 bp = position.xy;
-        float bh = bHeight(bp);
-        float bx = bHeight(bp + vec2(0.03, 0.0)) - bh, by = bHeight(bp + vec2(0.0, 0.03)) - bh;
-        vec3 objectNormal = normalize(vec3(-bx / 0.03, -by / 0.03, 1.0));
-        #ifdef USE_TANGENT
-          vec3 objectTangent = vec3(tangent.xyz);
-        #endif`,
-      )
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.z += bh;\nvBunker = position.xy;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vBunker;\n${common}`)
-      .replace(
-        '#include <map_fragment>',
-        `#include <map_fragment>
-        float e = bInside(vBunker);
-        // núcleo opaco, fundido suave y granos sueltos que se esparcen por el césped
-        float body = smoothstep(-0.1, 0.16, e);
-        float grains = step(0.82 - 0.5 * smoothstep(-0.35, 0.05, e), bHash(floor(vBunker * 140.0)));
-        float scatter = grains * smoothstep(-0.34, -0.05, e) * 0.85;
-        diffuseColor.a *= max(body, scatter);
-        // donde la capa es fina se ve más oscura (sombra entre la hierba)
-        diffuseColor.rgb *= mix(0.78, 1.0, smoothstep(-0.05, 0.3, e));`,
-      )
-      .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-        totalEmissiveRadiance *= mix(0.5, 1.0, smoothstep(-0.05, 0.3, e));`,
-      );
-  };
-  mat.customProgramCacheKey = () => 'bunker2';
-  return mat;
 }
 
 let contactMat = null;

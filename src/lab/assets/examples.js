@@ -5,6 +5,10 @@
 import { registerAsset } from '../assetRegistry.js';
 import './decorExamples.js'; // farolillos, guirnalda, estrellas, motas y nubes por tema
 import './atraccionesEjemplos.js'; // molinos y loopings por tema
+import './rampasEjemplos.js'; // detalles de pista: rampas por tema
+import './aceleradoresEjemplos.js'; // detalles de pista: aceleradores por tema
+import './huecosEjemplos.js'; // detalles de pista: huecos por tema
+import './bunkeresEjemplos.js'; // detalles de pista: búnkeres por tema
 import { makeStoneWall } from '../../game/render/assets/stoneWall.js';
 import { makeFenceWall } from '../../game/render/assets/fenceWall.js';
 import { makeVolcanicWall } from '../../game/render/assets/volcanicWall.js';

@@ -660,8 +660,8 @@ Uno a uno, con el método de siempre: módulo, tests, laboratorio y medidas; al 
 3. **Obstáculos de pista** (aprobados y en el juego): setas (43, en los 18 hoyos), aspas (10 en 8) y bloques móviles (11 en 6). Solo el aspecto: el tamaño y los
    choques no se tocan.
 4. **Montañas lejanas: visto bueno e integradas en el juego** (El Templo, El Glaciar y los fondos de canyon, sunset, autumn y beachNight; `makeMountains` sustituye a `distantMountains`).
-5. **Molinos y loopings** (`attractions.js`): 4 molinos en 3 hoyos y 5 loopings en 4.
-6. **Detalles de pista:** rampas, aceleradores, huecos, búnkeres y tubos.
+5. **Molinos y loopings** (`attractions.js`): 4 molinos en 3 hoyos y 5 loopings en 4. Visto bueno e integrados (`32cc674`).
+6. **Detalles de pista:** rampas, aceleradores, huecos, búnkeres y tubos. Rampas, aceleradores, huecos y búnkeres: en el juego (2026-12-02). Tubos: pendientes.
 7. **Elementos propios de cada tema** (nuevos): ruinas, barcas, carámbanos, carretas, calabazas...
 
 - **Añadido por el usuario: el halo de luz que sale del hoyo** en los temas con lava (El Abismo y Dentro del Volcán). Aprobado y en el juego.
@@ -861,6 +861,212 @@ Sin probar: GPU real, aspecto real, cámara real de panorámico, Nothing Phone 2
 
 El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterShader`) se revisa en el Paso F: antes hay que comprobar qué sigue en uso.
 
+### Molinos y loopings (2026-12-01; visto bueno e integrados en el juego, commit `32cc674`)
+Módulos `molinos.js`, `loopings.js` y `atraccionesKit.js` (`src/game/render/assets/`). Fichas `mill` y `loop` en `themeDecor.js`
+(`night`, `meadowDay`, `cyber2078`, `neon` y `neonPink`). «Antes» del laboratorio en `src/lab/assets/atraccionesPatch.js`; entradas
+`attraction-mill` y `attraction-loop`. Decisiones de diseño en `02-DOCS/wiki/sdd/decisions.md` (2026-12-01).
+- **Integración (`course.js`):** `makeWindmill` y `makeLoop` en el mismo sitio y con la misma firma `update(t, ball, cam)` que
+  `buildWindmill` y `buildLoop`. Cuerpo quieto y piezas en 2 mallas con color por vértice (antes, 16-49 llamadas por pieza). Geometría de
+  choque, física y luces (F2) sin cambios. `buildTube` y `buildTunnel` siguen en `attractions.js`.
+- **Coste por hoyo** (`measure-render.mjs`, desde el tee; llamadas en Bajo, antes → después): Looping Neón 136 → 89; Doble Looping 177 → 83;
+  Cyberpunk2078 188 → 117; El Molino del Prado 168 → 107; Molinos de Noche 108 → 80. Media de los 18 hoyos en Bajo (con las montañas):
+  llamadas 87,9 → 71,4; triángulos 44.204 → 42.871.
+- **Laboratorio:** el molino de `neon` y `neonPink` usa la forma de Cyberpunk2078; el looping oculta el disco de césped (`noPad`).
+- **Verificación:** `pnpm test` 2070 de 2071 (solo falla la copia del servidor, aceptada). `vite build` correcto. Sin probar en GPU real ni en
+  los dispositivos de referencia.
+
+### Detalles de pista: inventario (2026-12-02)
+Recuento de `courses.js` (18 hoyos + Desempate) y de cómo los dibuja `course.js` hoy. Triángulos por pieza, contados en el código (iguales en las
+tres calidades: hoy ninguna pieza depende de la calidad).
+
+| Pieza | Código | Cuántas | Hoyos (tema) | Hoy | Coste por pieza |
+|---|---|---|---|---|---|
+| Rampas | `buildRamp` (`course.js`) | 9 | Dentro del Volcán ×3 (`caldera`), El Abismo ×2 (`volcano`), El Templo ×3 (`jungle`), El Glaciar ×1 (`glacier`) | cuña de hierro, flechas ámbar animadas, labio a franjas, 10 remaches. Igual en los 4 temas | ~368 tri, 4 mallas |
+| Aceleradores | bucle `boosts` (`course.js`) | 6 | Turbo ×2 (`snow`), La Herradura (`beachNight`), Doble Looping (`neonPink`), El Molino del Prado (`meadowDay`), Cyberpunk2078 (`cyber2078`, amarillo con pulso) | plano con cheurones azules y marco blanco | 4 tri, 2 mallas |
+| Huecos | `buildPits` (`course.js`) | 3 | El Abismo ×2 (`volcano`), El Glaciar ×1 (`glacier`, franjas azules) | caja abierta oscura, suelo negro, franjas de aviso | ~22 tri, hasta 9 llamadas |
+| Búnkeres | `bunkerGeometry` + `bunkerMaterial` (`course.js`) | 24 | 16 hoyos, todos los temas salvo `caldera` y `volcano`. Nieve polvo solo en `glacier` | plano muy subdividido (0,06 m) con lomo y granos en el sombreador | 2.240-4.508 tri (83.830 en total; 2.496-7.392 por hoyo), 1 malla |
+| Tubos | `buildTube` (`attractions.js`) | 3 | Tubos Neón ×2 (`neonPink`), Las Tuberías ×1 (`beach`) | tubo translúcido, aro en la boca, agujero y aro de salida; luz en neón (F2) | ~5.190 tri, 4 mallas |
+| Tobogán de lava | `buildChute` (`course.js`) | 1 | Dentro del Volcán (`caldera`) | media caña, dos bordes de magma, boca con arco de roca; luz (F2) | ~5.030 tri, 6 mallas |
+
+- **Fuera de este paso:** portales (3, con F2), el pasadizo de Las Tuberías (`buildTunnel`), las placas de hielo de El Glaciar (5) y la sombra de
+  la pendiente de La Herradura (1). No están en el encargo.
+- **Choques:** la física no choca con ninguna de estas piezas por los lados. Rampa: rectángulo `w × d` que sube `h` a lo largo de `dir`
+  (`rampHeight`); el aspecto tiene que seguir esa cuña. Hueco: polígono sin suelo (`inPit`). Acelerador y búnker: rectángulos planos. Tubo y
+  tobogán: el recorrido de `tubeTable` y la boca de radio `r`.
+- **Quién más los usa:** solo `course.js`. El hub 3D y el laboratorio no llaman a `buildRamp`, `buildTube`, `buildChute` ni `buildPits`.
+
+### Detalles de pista: integración en el juego (2026-12-02; visto bueno del usuario)
+«Me gustan todos los resultados. Integra los cambios en el juego que no estén integrados (hazlo con un agente haiku), y mergea los cambios a
+origin main».
+- **`course.js`:**
+  - `makeRamp`, `makeBoost`, `makePit` y `makeBunker` sustituyen a `buildRamp`, al bucle de `boosts` con `pulseAlong`, a `buildPits` y a
+    `bunkerGeometry`/`bunkerMaterial`/`BUNKER_FADE`. Las cuatro piezas se animan en `update(t)`.
+  - Fuera las importaciones `abyssTexture`, `chevronTexture`, `sandMaps` y `stripeTexture`. Las funciones siguen en `textures.js`, porque
+    las usan los «antes» del laboratorio.
+  - Hueco sin ficha en el tema: usa la de `volcano`. Hoy solo tienen huecos `volcano` y `glacier`, que tienen ficha.
+  - `pitRect`, el recorte de la plataforma, los tubos y el tobogán no cambian.
+- **Tests:** `tests/pista-juego.test.js` (nuevo) construye los 19 hoyos en las tres calidades. Comprueba que hay una pieza por rampa,
+  acelerador, hueco y búnker, en su sitio, sin piezas viejas, y que `update` corre. En `tests/bunkeres.test.js`, el test de «copia exacta de
+  course.js» pasa a comprobar que el búnker viejo ya no está.
+- **Coste real** (`measure-render.mjs`, 18 hoyos desde el tee; medias, antes → después):
+
+| Calidad | Llamadas | Triángulos |
+|---|---|---|
+| Bajo | 71,4 → 68,6 | 42.871 → 39.088 (−8,8 %) |
+| Medio | 72,1 → 69,3 | 65.917 → 62.854 (−4,6 %) |
+| Alto | 75,2 → 72,4 | 122.271 → 120.281 (−1,6 %) |
+
+  - Bajan las llamadas en El Abismo (72 → 54), El Glaciar (−10), Dentro del Volcán (−9) y El Templo (−9). Los triángulos bajan en todos los
+    hoyos salvo uno.
+  - **Única subida: El Abismo, en triángulos, +268 en Medio y +924 en Alto** (en Bajo, −68). Son los huecos nuevos.
+  - No incluye la pasada de sombras ni el coste en GPU. Los programas de sombreador no se han comparado hoyo a hoyo.
+- **Verificación:** `pnpm test` 2126 de 2127 (solo falla la copia del servidor, aceptada). `vite build` correcto. `pnpm audit --prod` sin
+  vulnerabilidades. CRLF comprobado.
+
+### Detalles de pista: rampas, aceleradores, huecos y búnkeres en el laboratorio (2026-12-02; integrados, ver arriba)
+Hechos en paralelo, con un fork por pieza. Solo en el laboratorio: `course.js` no cambia. Las fichas están en `themeDecor.js` (`ramp`, `boost`,
+`pit` y `bunker`), una completa por tema. Los módulos las leen de ahí por id (`RAMP_FICHAS`, `BOOST_FICHAS`, `PIT_FICHAS` y `BUNKER_FICHAS` se
+calculan a partir de `THEME_DECOR`). Sin luces nuevas (F2), sin rng y sin cambios en la física. Los «antes» son copias exactas de lo que dibuja
+hoy `course.js`, en `rampasPatch.js`, `aceleradoresPatch.js`, `huecosPatch.js` y `bunkeresPatch.js`.
+
+| Pieza | Módulo | Entrada | Temas |
+|---|---|---|---|
+| Rampa | `rampas.js` | `track-ramp` | `caldera` y `volcano`: basalto con juntas de lava. `jungle`: tablones atados sobre piedra. `glacier`: nieve pisada con aviso azul |
+| Acelerador | `aceleradores.js` | `track-boost` | `snow`: hielo pulido. `beachNight`: tablas con flechas cian. `meadowDay`: tierra con flechas de hierba. `neonPink` y `neon`: rejilla de energía. `cyber2078`: el amarillo con pulso de antes |
+| Hueco | `huecos.js` | `track-pit` | `volcano`: basalto que se calienta hasta lava en el fondo, con vetas. `glacier`: hielo que pasa a azul y a negro, con carámbanos |
+| Búnker | `bunkeres.js` | `track-bunker` | 15 temas con su arena: guijarros, conchas, hojas, nieve polvo o granos que brillan (neón y `cyber2078`) |
+
+**Coste por pieza** (triángulos / llamadas; Bajo / Medio / Alto; tiradas de rng: 0 antes y 0 después en las cuatro):
+
+| Pieza | Antes (las tres) | Después |
+|---|---|---|
+| Rampa | 368 / 4 | 16 / 1 en las tres (las 9: 3.312 → 144 triángulos y 36 → 9 llamadas) |
+| Acelerador | 4 / 2 | 10 / 1 en las tres (placa con bisel; ver «Corrección del acelerador») |
+| Hueco de El Abismo (×2) | 14 / 7 | 332 / 500 / 828, 1 llamada |
+| Hueco de El Glaciar | 16 / 8 | 391 / 553 / 937, 1 llamada |
+| Búnker | 2.240-5.846 / 1 | 494-1.176 / 782-1.944 / 1.392-3.234, 1 llamada (los 24: 83.830 → 17.854 / 30.332 / 48.582) |
+
+- **Qué sube:**
+  - **Triángulos de los huecos.** Antes eran una caja con textura; ahora tienen paredes con estratos, vetas o carámbanos y el remate de aviso.
+    En El Abismo pasan de 28 a 664 / 1.000 / 1.656 por hoyo, aunque las llamadas bajan de 14 a 2.
+  - **Programas de sombreador.** Rampa y acelerador tienen uno por tipo y calidad. En un hoyo solo se usa uno de cada, pero son programas
+    nuevos. El búnker comparte uno para todos los temas (`bunker-v2`, que sustituye a `bunker2`).
+  - **Trabajo por píxel.** Flechas, juntas y adornos se dibujan en el sombreador; antes se leía una textura. No está medido en GPU.
+- **Choques:**
+  - Rampa: la cubierta es el plano de la cuña física, comprobada con 361 rayos contra `rampHeight` (±2 mm). Nada sale del rectángulo ni
+    sube por encima. Ya no hay remaches que sobresalgan.
+  - Acelerador: el interior es exactamente el rectángulo de `onBoost`, más un marco de 6 cm por fuera y el bisel (1 cm más).
+  - Hueco: nada por encima de y = 0 dentro del hueco físico. El remate está fuera, a 6 mm del suelo.
+  - Búnker: la malla cubre el rectángulo y 0,3 m de fundido.
+- **Cambio de diseño a confirmar:** en Turbo (`snow`), el búnker pasa de arena a nieve polvo. Hasta ahora solo `glacier` tenía nieve.
+- **Remates de los huecos:** en El Glaciar quedan 3 mm por encima de las placas de hielo (antes, 1 mm): hay que ver en GPU si parpadean. En El
+  Abismo el remate del lado de la rampa queda dentro del cuerpo de la rampa, junto al labio.
+- **Tests:** `rampas` 10, `aceleradores` 11, `huecos` 11 y `bunkeres` 10. Comprueban:
+  - presupuesto por calidad, sin NaN, sin caras degeneradas y normales correctas;
+  - determinismo con 30 semillas (`1 + i * 7919`) y tiradas de rng;
+  - la huella física de cada pieza;
+  - que el «antes» es una copia exacta.
+  Hay mutaciones comprobadas en rampas (cubierta 1 cm más alta) y búnkeres (caras al revés y malla más densa).
+- **Integración** (pendiente del visto bueno): firmas `makeRamp(r, { level, style })`, `makeBoost(b, { level, style, cyber })`,
+  `makePit(rect, { level, style, depth, edges })` con `pitEdges(outline, rect)`, y `makeBunker(s, { level, style, seed })`. Al integrar dejan
+  de usarse en `course.js` `buildRamp`, `buildPits`, el bucle de `boosts` con `pulseAlong`, `bunkerGeometry`, `bunkerMaterial`, `BUNKER_FADE`
+  y `sandM`. Nadie más los usa (ni el hub 3D ni el laboratorio).
+
+**Corrección del acelerador (2026-12-02, revisión del usuario):** «debe estar ligeramente elevado del suelo, ahora la textura se integra mal
+con el suelo y hace parpadeos según la posición de la cámara».
+- **Causa:** era un plano sin grosor. En el laboratorio quedaba a la misma altura que el disco de césped (los dos a 5 mm) y se peleaban por la
+  profundidad. El «antes» tenía el mismo problema allí (marco a 4 mm, bajo el disco).
+- **Ahora es una placa:** cara de arriba a 8 mm del green (`BOOST_TOP`) y bisel en los cuatro cantos, que sale 1 cm por fuera
+  (`BOOST_BEVEL`) y se entierra 6 mm (`BOOST_SINK`). Sin rendija por debajo. El bisel lleva el canto del marco, más oscuro. Las esquinas del
+  marco pasan de redondeadas a rectas, para que la cara de arriba y el bisel cierren.
+- **Coste:** 2 → 10 triángulos; sigue siendo 1 llamada y 0 tiradas. `BOOST_LIFT` pasa a 0: el grosor ya lo lleva la placa.
+- **La bola** se dibuja a ras del green (la física es plana), así que al cruzar se hunde 8 mm en la placa (radio de la bola: 13 cm).
+- **Laboratorio:** el «antes» y el «después» van sobre el disco de césped (`LAB_PAD_Y`), como en el juego sobre el green.
+- **Test:** altura de la cara de arriba entre 5 mm y 1 cm, pie enterrado, normales hacia fuera en el bisel y la huella física. Con la placa a
+  ras (`BOOST_TOP = 0`) falla; restaurada, 11 de 11.
+
+**Segunda vuelta del acelerador y de los búnkeres (2026-12-02, revisión del usuario):**
+- **Acelerador.** Petición: «cambia el diseño para neon y neonPink (deben ir más con el diseño de cada tema), también para meadowDay,
+  rediséñalo por completo y adécualo más al juego; beachNight y Glacier déjalo tal cual». `glacier` no tiene acelerador: se entiende el de hielo
+  (`snow`, Turbo). `snow`, `beachNight` y `cyber2078` no cambian: un test compara su ficha, sus sombreadores, sus uniformes y la placa con
+  una huella tomada antes del cambio.
+  - `neon` (`ascii`): matriz de LED de 6 cm, como los caracteres de sus muros. Flechas de celdas cian con estela y la cabeza blanca, guiones
+    rosas en los bordes y marco de metal oscuro con una línea cian. Bajo: celdas llenas; Medio: separación entre LED; Alto: alguna celda que
+    parpadea.
+  - `neonPink` (`sign`): rótulo de tubos de neón. Flechas huecas de tubo rosa con núcleo blanco y halo, y borde de tubo menta. En Medio y Alto,
+    pistas de circuito violetas con un pulso.
+  - `meadowDay` (`fair`): pista de feria como su looping. Fondo azul, líneas blancas de carril, flechas blancas con borde rojo y bordillo a
+    franjas rojas y blancas.
+  - Coste igual: 10 triángulos, 1 llamada y 0 tiradas en las tres calidades. 5 tipos por 3 calidades dan 15 programas; en cada hoyo, uno.
+- **Búnkeres.** Petición: «aspecto de arena o barro según el tema; como máximo, alguna roca pequeña, conchas (beach), hojas (autumn o jungle) y
+  glitch o distorsión (neón)».
+  - Granulado fino, lomo suave y borde que se deshace en granos, como el del juego. Sin destellos ni mica: nada depende del ángulo de vista.
+  - Arena dorada en `meadow` y `meadowDay`, cálida en `sunset`, roja en `canyon` y fría en `snow` (Turbo vuelve a arena, como en el juego).
+    Nieve polvo en `glacier`, como hoy. Barro oscuro y húmedo con hojas verdes en `jungle`, tierra con hojas en `autumn`, arena clara con
+    conchas en `beach` y arena en penumbra con conchas en `beachNight`. `night` y `gardenNight`: arena en penumbra con piedrecitas.
+  - `neon`, `neonPink` y `cyber2078`: arena oscura con glitch. Bandas desplazadas, colores separados y algún bloque que salta, a saltos de
+    1,4 por segundo. `makeBunker` devuelve `{ mesh, update(t) }`: al integrar hay que llamar a `update`.
+  - Triángulos iguales que en la primera vuelta. Un solo programa (`bunker-v3`). La tabla `BUNKER_DECO_THEMES` fija qué tema puede llevar
+    cada adorno, y el test lo comprueba.
+- **Tests:** `aceleradores` y `theme-decor`, 22 de 22; `bunkeres`, 12 de 12. Mutaciones comprobadas: una cifra del hielo cambiada (falla el
+  test de «sin cambios»), `night` con glitch y `beachNight` sin conchas (fallan las reglas de adornos). Al restaurar, en verde.
+
+**Choque por detrás de la rampa (2026-12-02, petición del usuario: «si chocas con el lado contrario a la subida sea un choque normal»).**
+**Cambia la física del juego** (`physics.js`); el usuario lo pidió expresamente.
+- **Antes:** la rampa era solo una zona de altura. Los lados ya tenían paredes (`ramp()` en `courses.js`), pero la cara de atrás (el labio,
+  32 cm) no chocaba: la bola entraba en el rectángulo por el lado alto, la pendiente la empujaba hacia abajo y se veía atravesando la rampa.
+- **Ahora** (`rampBack`): la bola cuyo centro venía de detrás del labio, dentro del ancho de la rampa, rebota en él como en una pared
+  (`bounce`, la misma restitución) y se queda a `BALL_R` del labio, que es donde se ve la cara de atrás. En el aire, solo si va más baja
+  que la rampa (`y < h`); por encima la salta. Las esquinas las cubren los extremos de las paredes laterales.
+- **No es un muro de `courses.js`:** un muro normal también para la bola en el aire por debajo de 36 cm (`WALL_TOP`), y la bola sale del
+  labio a 32 cm, así que pararía cada salto. Además se dibujaría como muro. `courses.js` no cambia.
+- **Sin cambios:** subir por el pie, el frenado de la cuña y el salto (`rampLaunch` va antes y no pasa por `rampBack`).
+- **Test** `tests/rampa-choque.test.js` (6): las 9 rampas aisladas, por detrás, a 0,6–14 m/s, en cuatro carriles y en diagonal (también
+  por las esquinas); el salto y la vuelta rodando por el pie; en el aire, alta pasa y baja rebota; y los 9 hoyos reales. Sin el choque
+  fallan 3; restaurado, pasan los 6. `tests/courses.test.js` sigue en verde.
+- **Pendiente antes de publicar:** la copia del servidor (`supabase/functions/submit-hole/game/physics.js`) no lleva este cambio. Ya iba
+  desfasada (el fallo aceptado de la sincronía). Una jugada que choque con la parte de atrás de una rampa daría otro resultado en el servidor.
+
+**Lista de revisión en el laboratorio** (`/assets-lab.html`):
+1. «Pista · rampa» (`caldera`, `volcano`, `jungle` y `glacier`):
+   - si se ve hacia dónde sube y dónde está el labio (en Bajo, solo flechas y colores);
+   - si las vetas de lava cansan;
+   - si se leen los tablones de la selva;
+   - nieve sobre césped blanco en el glaciar;
+   - la sombra bajo la losa.
+2. «Pista · acelerador» (`snow`, `beachNight`, `meadowDay`, `neonPink`, `neon` y `cyber2078`):
+   - que ya no parpadee al mover la cámara, y que el bisel se vea como el canto de una placa;
+   - `neon`: si las flechas de LED se leen a 5–8 m y si en Bajo no queda un borrón;
+   - `neonPink`: si el halo de los tubos es excesivo con resplandor y si el borde menta compite con las flechas;
+   - `meadowDay`: si encaja con el looping de feria y si el bordillo hace escalones en las esquinas;
+   - si se lee «impulso hacia allí»;
+   - que las flechas sean iguales en las tres calidades;
+   - el marco de nieve sobre blanco;
+   - las flores de `meadowDay` a distancia;
+   - el brillo en neón;
+   - el pulso de `cyber2078` frente al «antes».
+3. «Pista · huecos» (`volcano` y `glacier`):
+   - resplandor del fondo;
+   - que no haya rendija entre el césped y la pared;
+   - el canto roto del remate;
+   - carámbanos y vetas bien pegados;
+   - los estratos en Bajo (4 filas).
+4. «Pista · búnker» (15 temas):
+   - el borde se deshace en granos sin escalones de malla (sobre todo en Bajo);
+   - si se lee como arena o barro (el barro de `jungle` y la arena fría de Turbo);
+   - tamaño y cantidad de piedrecitas, conchas y hojas;
+   - que el glitch de neón y `cyber2078` sea sutil (se baja con `glitch.amount`, 0,6, o `speed`, 1,4);
+   - las esquinas, con algo menos de granos sueltos;
+   - que el granulado no haga ruido de píxeles a media distancia.
+5. Rampa en el juego (cambio de física): tirar contra la parte de atrás de una rampa debe rebotar como en una pared.
+
+**Verificación de la segunda vuelta (2026-12-02, sin commit, sobre `32cc674`):** `pnpm test` 2124 de 2125 (solo falla la copia del servidor, aceptada). `vite build` correcto. `pnpm audit --prod` sin vulnerabilidades. CRLF comprobado. Fuera de lo pedido no cambia: `courses.js`, `course.js` y `supabase/` están intactos; `physics.js` solo suma `rampBack`.
+
+**Verificación (2026-12-02, sin commit, sobre `32cc674`):** `pnpm test` 2112 de 2113 (solo falla la copia del servidor, aceptada). `vite build` a
+carpeta temporal: correcto. `pnpm audit --prod`: sin vulnerabilidades conocidas. Ficheros en CRLF. `deno check`: HERRAMIENTA-AUSENTE. Sin probar:
+GLSL compilado en GPU real, aspecto, coste por píxel, Nothing Phone 2a y gráficos integrados. La medida inicial por hoyo (`measure-render.mjs
+--json`) está guardada en el scratchpad de la sesión para comparar al integrar.
+
 ### Decisiones del usuario (2026-12-01)
 - **Revisión en el juego, tras integrar el tercer bloque:** «Me gustan los cambios, se ha integrado bien y las fisicas de los rebotes y tal son
   buenas». Sin correcciones. No dice en qué equipo ni con qué calidad lo ha probado: sigue pendiente en los dispositivos de referencia.
@@ -929,6 +1135,9 @@ El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterS
 Evidencias de los pasos aprobados (2026-11-30) borradas: el estado vive en la checklist y en «ESTADO ACTUAL». Lo más reciente está en «Evidencia y pendientes», dentro de «Decorado nocturno».
 
 ## Next step
-Siguiente rediseño: molinos y loopings (en curso, subagente). Prompt:
-`prompt-continuar-decorado.md`. Los obstáculos, los bordes y las montañas lejanas ya están en el juego con visto bueno.
+Detalles de pista (paso 6): rampas, aceleradores, huecos y búnkeres integrados en el juego con visto bueno (ver «Detalles de pista: rampas,
+aceleradores, huecos y búnkeres»). El choque por detrás de la rampa ya está en
+`physics.js`. Falta: llevar el choque a la copia del servidor (`supabase/functions/submit-hole/game/physics.js`), probar en GPU real y en los dispositivos de
+referencia, y después los tubos y el tobogán (paso 6) y los elementos propios de cada tema (paso 7). Los tubos y el
+tobogán, después. Molinos y loopings ya están en el juego (`32cc674`), como los obstáculos, los bordes y las montañas lejanas.
 - Sin comprobar en GPU real: sombreadores, aspecto, cámara real y Nothing Phone 2a (también gráficos integrados).
