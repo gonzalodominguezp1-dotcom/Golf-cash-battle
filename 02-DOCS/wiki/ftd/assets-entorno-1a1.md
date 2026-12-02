@@ -1024,8 +1024,10 @@ con el suelo y hace parpadeos según la posición de la cámara».
 - **Test** `tests/rampa-choque.test.js` (6): las 9 rampas aisladas, por detrás, a 0,6–14 m/s, en cuatro carriles y en diagonal (también
   por las esquinas); el salto y la vuelta rodando por el pie; en el aire, alta pasa y baja rebota; y los 9 hoyos reales. Sin el choque
   fallan 3; restaurado, pasan los 6. `tests/courses.test.js` sigue en verde.
-- **Pendiente antes de publicar:** la copia del servidor (`supabase/functions/submit-hole/game/physics.js`) no lleva este cambio. Ya iba
-  desfasada (el fallo aceptado de la sincronía). Una jugada que choque con la parte de atrás de una rampa daría otro resultado en el servidor.
+- **Copia del servidor sincronizada (2026-12-02, petición del usuario: «aplica los cambios a las physics de supabase»):** `pnpm run
+  sync:functions` copia física, replay, hoyos y antibots a `supabase/functions/submit-hole/`. Solo cambia `physics.js` (`rampBack`): los
+  otros tres ya eran iguales. El test «la función del servidor usa la misma física que el juego» pasa: `pnpm test` 2127 de 2127, sin fallos.
+  **Falta desplegar la función** (`submit-hole`) en Supabase: hasta entonces, el servidor en producción sigue con la física anterior.
 
 **Lista de revisión en el laboratorio** (`/assets-lab.html`):
 1. «Pista · rampa» (`caldera`, `volcano`, `jungle` y `glacier`):
@@ -1137,7 +1139,7 @@ Evidencias de los pasos aprobados (2026-11-30) borradas: el estado vive en la ch
 ## Next step
 Detalles de pista (paso 6): rampas, aceleradores, huecos y búnkeres integrados en el juego con visto bueno (ver «Detalles de pista: rampas,
 aceleradores, huecos y búnkeres»). El choque por detrás de la rampa ya está en
-`physics.js`. Falta: llevar el choque a la copia del servidor (`supabase/functions/submit-hole/game/physics.js`), probar en GPU real y en los dispositivos de
+`physics.js`. Copia del servidor sincronizada (2126 → 2127 tests). Falta: desplegar la función `submit-hole` en Supabase, probar en GPU real y en los dispositivos de
 referencia, y después los tubos y el tobogán (paso 6) y los elementos propios de cada tema (paso 7). Los tubos y el
 tobogán, después. Molinos y loopings ya están en el juego (`32cc674`), como los obstáculos, los bordes y las montañas lejanas.
 - Sin comprobar en GPU real: sombreadores, aspecto, cámara real y Nothing Phone 2a (también gráficos integrados).
