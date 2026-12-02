@@ -1027,7 +1027,12 @@ con el suelo y hace parpadeos según la posición de la cámara».
 - **Copia del servidor sincronizada (2026-12-02, petición del usuario: «aplica los cambios a las physics de supabase»):** `pnpm run
   sync:functions` copia física, replay, hoyos y antibots a `supabase/functions/submit-hole/`. Solo cambia `physics.js` (`rampBack`): los
   otros tres ya eran iguales. El test «la función del servidor usa la misma física que el juego» pasa: `pnpm test` 2127 de 2127, sin fallos.
-  **Falta desplegar la función** (`submit-hole`) en Supabase: hasta entonces, el servidor en producción sigue con la física anterior.
+  **Desplegada** (`submit-hole`, 2026-12-02, la desplegó el usuario): el servidor en producción usa esta física.
+- **CI en rojo tras subir `295e77e` (2026-12-02):** además del test del servidor, fallaba «snow, beachNight y cyber2078 no cambian» de
+  `tests/aceleradores.test.js`. Su huella era un SHA-256 de números en coma flotante (la conversión de color de three, con `Math.pow`), y
+  daba otro hash con Node 22 (CI) que con Node 26 (local). Lo confirmó el usuario ejecutando el test con Node 22. Ahora los números se redondean
+  a 1e-6 antes del hash y las huellas se han regenerado cuando la de sin redondear aún coincidía (el dibujo de los tres temas es el mismo). Con
+  una cifra del dibujo del hielo cambiada, sigue fallando.
 
 **Lista de revisión en el laboratorio** (`/assets-lab.html`):
 1. «Pista · rampa» (`caldera`, `volcano`, `jungle` y `glacier`):
