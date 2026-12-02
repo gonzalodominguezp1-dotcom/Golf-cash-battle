@@ -957,6 +957,32 @@ con el suelo y hace parpadeos según la posición de la cámara».
 - **Test:** altura de la cara de arriba entre 5 mm y 1 cm, pie enterrado, normales hacia fuera en el bisel y la huella física. Con la placa a
   ras (`BOOST_TOP = 0`) falla; restaurada, 11 de 11.
 
+**Segunda vuelta del acelerador y de los búnkeres (2026-12-02, revisión del usuario):**
+- **Acelerador.** Petición: «cambia el diseño para neon y neonPink (deben ir más con el diseño de cada tema), también para meadowDay,
+  rediséñalo por completo y adécualo más al juego; beachNight y Glacier déjalo tal cual». `glacier` no tiene acelerador: se entiende el de hielo
+  (`snow`, Turbo). `snow`, `beachNight` y `cyber2078` no cambian: un test compara su ficha, sus sombreadores, sus uniformes y la placa con
+  una huella tomada antes del cambio.
+  - `neon` (`ascii`): matriz de LED de 6 cm, como los caracteres de sus muros. Flechas de celdas cian con estela y la cabeza blanca, guiones
+    rosas en los bordes y marco de metal oscuro con una línea cian. Bajo: celdas llenas; Medio: separación entre LED; Alto: alguna celda que
+    parpadea.
+  - `neonPink` (`sign`): rótulo de tubos de neón. Flechas huecas de tubo rosa con núcleo blanco y halo, y borde de tubo menta. En Medio y Alto,
+    pistas de circuito violetas con un pulso.
+  - `meadowDay` (`fair`): pista de feria como su looping. Fondo azul, líneas blancas de carril, flechas blancas con borde rojo y bordillo a
+    franjas rojas y blancas.
+  - Coste igual: 10 triángulos, 1 llamada y 0 tiradas en las tres calidades. 5 tipos por 3 calidades dan 15 programas; en cada hoyo, uno.
+- **Búnkeres.** Petición: «aspecto de arena o barro según el tema; como máximo, alguna roca pequeña, conchas (beach), hojas (autumn o jungle) y
+  glitch o distorsión (neón)».
+  - Granulado fino, lomo suave y borde que se deshace en granos, como el del juego. Sin destellos ni mica: nada depende del ángulo de vista.
+  - Arena dorada en `meadow` y `meadowDay`, cálida en `sunset`, roja en `canyon` y fría en `snow` (Turbo vuelve a arena, como en el juego).
+    Nieve polvo en `glacier`, como hoy. Barro oscuro y húmedo con hojas verdes en `jungle`, tierra con hojas en `autumn`, arena clara con
+    conchas en `beach` y arena en penumbra con conchas en `beachNight`. `night` y `gardenNight`: arena en penumbra con piedrecitas.
+  - `neon`, `neonPink` y `cyber2078`: arena oscura con glitch. Bandas desplazadas, colores separados y algún bloque que salta, a saltos de
+    1,4 por segundo. `makeBunker` devuelve `{ mesh, update(t) }`: al integrar hay que llamar a `update`.
+  - Triángulos iguales que en la primera vuelta. Un solo programa (`bunker-v3`). La tabla `BUNKER_DECO_THEMES` fija qué tema puede llevar
+    cada adorno, y el test lo comprueba.
+- **Tests:** `aceleradores` y `theme-decor`, 22 de 22; `bunkeres`, 12 de 12. Mutaciones comprobadas: una cifra del hielo cambiada (falla el
+  test de «sin cambios»), `night` con glitch y `beachNight` sin conchas (fallan las reglas de adornos). Al restaurar, en verde.
+
 **Choque por detrás de la rampa (2026-12-02, petición del usuario: «si chocas con el lado contrario a la subida sea un choque normal»).**
 **Cambia la física del juego** (`physics.js`); el usuario lo pidió expresamente.
 - **Antes:** la rampa era solo una zona de altura. Los lados ya tenían paredes (`ramp()` en `courses.js`), pero la cara de atrás (el labio,
@@ -982,6 +1008,9 @@ con el suelo y hace parpadeos según la posición de la cámara».
    - la sombra bajo la losa.
 2. «Pista · acelerador» (`snow`, `beachNight`, `meadowDay`, `neonPink`, `neon` y `cyber2078`):
    - que ya no parpadee al mover la cámara, y que el bisel se vea como el canto de una placa;
+   - `neon`: si las flechas de LED se leen a 5–8 m y si en Bajo no queda un borrón;
+   - `neonPink`: si el halo de los tubos es excesivo con resplandor y si el borde menta compite con las flechas;
+   - `meadowDay`: si encaja con el looping de feria y si el bordillo hace escalones en las esquinas;
    - si se lee «impulso hacia allí»;
    - que las flechas sean iguales en las tres calidades;
    - el marco de nieve sobre blanco;
@@ -996,11 +1025,14 @@ con el suelo y hace parpadeos según la posición de la cámara».
    - los estratos en Bajo (4 filas).
 4. «Pista · búnker» (15 temas):
    - el borde se deshace en granos sin escalones de malla (sobre todo en Bajo);
-   - conchas, hojas y guijarros;
-   - los destellos al girar la cámara;
-   - la arena oscura de neón;
+   - si se lee como arena o barro (el barro de `jungle` y la arena fría de Turbo);
+   - tamaño y cantidad de piedrecitas, conchas y hojas;
+   - que el glitch de neón y `cyber2078` sea sutil (se baja con `glitch.amount`, 0,6, o `speed`, 1,4);
    - las esquinas, con algo menos de granos sueltos;
-   - la nieve de Turbo (`snow`).
+   - que el granulado no haga ruido de píxeles a media distancia.
+5. Rampa en el juego (cambio de física): tirar contra la parte de atrás de una rampa debe rebotar como en una pared.
+
+**Verificación de la segunda vuelta (2026-12-02, sin commit, sobre `32cc674`):** `pnpm test` 2124 de 2125 (solo falla la copia del servidor, aceptada). `vite build` correcto. `pnpm audit --prod` sin vulnerabilidades. CRLF comprobado. Fuera de lo pedido no cambia: `courses.js`, `course.js` y `supabase/` están intactos; `physics.js` solo suma `rampBack`.
 
 **Verificación (2026-12-02, sin commit, sobre `32cc674`):** `pnpm test` 2112 de 2113 (solo falla la copia del servidor, aceptada). `vite build` a
 carpeta temporal: correcto. `pnpm audit --prod`: sin vulnerabilidades conocidas. Ficheros en CRLF. `deno check`: HERRAMIENTA-AUSENTE. Sin probar:
@@ -1075,7 +1107,8 @@ GLSL compilado en GPU real, aspecto, coste por píxel, Nothing Phone 2a y gráfi
 Evidencias de los pasos aprobados (2026-11-30) borradas: el estado vive en la checklist y en «ESTADO ACTUAL». Lo más reciente está en «Evidencia y pendientes», dentro de «Decorado nocturno».
 
 ## Next step
-Detalles de pista (paso 6): rampas, aceleradores, huecos y búnkeres en el laboratorio, sin visto bueno (ver «Detalles de pista: rampas,
-aceleradores, huecos y búnkeres»). Falta: revisión del usuario, confirmar la nieve en los búnkeres de Turbo, integrar y medir por hoyo. Los tubos y el
+Detalles de pista (paso 6): rampas, aceleradores (segunda vuelta), huecos y búnkeres (segunda vuelta) en el laboratorio, sin visto bueno (ver «Detalles de pista: rampas,
+aceleradores, huecos y búnkeres»). El choque por detrás de la rampa ya está en
+`physics.js`. Falta: revisión del usuario, integrar y medir por hoyo, y llevar el choque a la copia del servidor antes de publicar. Los tubos y el
 tobogán, después. Molinos y loopings ya están en el juego (`32cc674`), como los obstáculos, los bordes y las montañas lejanas.
 - Sin comprobar en GPU real: sombreadores, aspecto, cámara real y Nothing Phone 2a (también gráficos integrados).
