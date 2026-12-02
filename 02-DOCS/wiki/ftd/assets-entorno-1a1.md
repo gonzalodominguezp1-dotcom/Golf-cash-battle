@@ -957,6 +957,22 @@ con el suelo y hace parpadeos según la posición de la cámara».
 - **Test:** altura de la cara de arriba entre 5 mm y 1 cm, pie enterrado, normales hacia fuera en el bisel y la huella física. Con la placa a
   ras (`BOOST_TOP = 0`) falla; restaurada, 11 de 11.
 
+**Choque por detrás de la rampa (2026-12-02, petición del usuario: «si chocas con el lado contrario a la subida sea un choque normal»).**
+**Cambia la física del juego** (`physics.js`); el usuario lo pidió expresamente.
+- **Antes:** la rampa era solo una zona de altura. Los lados ya tenían paredes (`ramp()` en `courses.js`), pero la cara de atrás (el labio,
+  32 cm) no chocaba: la bola entraba en el rectángulo por el lado alto, la pendiente la empujaba hacia abajo y se veía atravesando la rampa.
+- **Ahora** (`rampBack`): la bola cuyo centro venía de detrás del labio, dentro del ancho de la rampa, rebota en él como en una pared
+  (`bounce`, la misma restitución) y se queda a `BALL_R` del labio, que es donde se ve la cara de atrás. En el aire, solo si va más baja
+  que la rampa (`y < h`); por encima la salta. Las esquinas las cubren los extremos de las paredes laterales.
+- **No es un muro de `courses.js`:** un muro normal también para la bola en el aire por debajo de 36 cm (`WALL_TOP`), y la bola sale del
+  labio a 32 cm, así que pararía cada salto. Además se dibujaría como muro. `courses.js` no cambia.
+- **Sin cambios:** subir por el pie, el frenado de la cuña y el salto (`rampLaunch` va antes y no pasa por `rampBack`).
+- **Test** `tests/rampa-choque.test.js` (6): las 9 rampas aisladas, por detrás, a 0,6–14 m/s, en cuatro carriles y en diagonal (también
+  por las esquinas); el salto y la vuelta rodando por el pie; en el aire, alta pasa y baja rebota; y los 9 hoyos reales. Sin el choque
+  fallan 3; restaurado, pasan los 6. `tests/courses.test.js` sigue en verde.
+- **Pendiente antes de publicar:** la copia del servidor (`supabase/functions/submit-hole/game/physics.js`) no lleva este cambio. Ya iba
+  desfasada (el fallo aceptado de la sincronía). Una jugada que choque con la parte de atrás de una rampa daría otro resultado en el servidor.
+
 **Lista de revisión en el laboratorio** (`/assets-lab.html`):
 1. «Pista · rampa» (`caldera`, `volcano`, `jungle` y `glacier`):
    - si se ve hacia dónde sube y dónde está el labio (en Bajo, solo flechas y colores);

@@ -511,4 +511,5 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Una malla por pieza:** rampa 16 tri (antes 368 en 4 mallas), acelerador 2 tri (antes 4 en 2), hueco 1 malla (antes hasta 8 llamadas, pero con más triángulos), búnker con malla en anillos densa solo en el lomo (los 24: 83.830 → 17.854 / 30.332 / 48.582).
 - **Búnker: un solo programa** (`bunker-v2`) para todos los temas; las diferencias van en uniformes.
 - **Pendiente de decidir:** nieve polvo en los búnkeres de Turbo (`snow`); antes solo en `glacier`.
+- **Choque por detrás de la rampa (petición del usuario; cambia physics.js):** `rampBack` en el paso en el suelo y en el aire (solo con y < h). No es un muro de courses.js porque pararía el salto (sale a 32 cm < WALL_TOP 36 cm) y se dibujaría. La copia del servidor no se toca: hay que sincronizarla antes de publicar.
 - **Acelerador elevado (revisión del usuario):** placa de 8 mm con bisel enterrado 6 mm en lugar de un plano a ras. El plano sin grosor parpadeaba con el suelo según la cámara. 10 triángulos en vez de 2; la bola se hunde 8 mm al cruzarla (la física sigue plana).
