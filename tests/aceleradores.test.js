@@ -79,11 +79,14 @@ function boostPrint(id, level) {
   const m = makeBoost({ w: 1, d: 1.6, dir: [0, -1] }, { level, style: THEMES[id].decor.boost, cyber: id === 'cyber2078' });
   const mat = m.mesh.material, g = m.mesh.geometry;
   const u = Object.fromEntries(Object.entries(mat.uniforms).filter(([k]) => k.startsWith('u') && !/fog/i.test(k)).map(([k, v]) => [k, v.value?.toArray ? v.value.toArray() : v.value]));
+  // los números se redondean a 1e-6: la conversión de color de three (Math.pow) cambia en el último bit entre versiones de
+  // Node (22 en la CI, 26 en local) y un bit distinto cambiaba toda la huella. 1e-6 sigue detectando cualquier cambio de dibujo
+  const round = (k, v) => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1e6) / 1e6 : v);
   const txt = JSON.stringify({
     ficha: THEMES[id].decor.boost, kind: mat.defines.KIND, detail: mat.defines.DETAIL,
     frag: resolveGlsl(mat.fragmentShader, mat.defines), vert: resolveGlsl(mat.vertexShader, mat.defines), u,
     pos: Array.from(g.attributes.position.array), po: [mat.polygonOffset, mat.polygonOffsetFactor, mat.polygonOffsetUnits],
-  });
+  }, round);
   return createHash('sha256').update(txt).digest('hex').slice(0, 16);
 }
 
@@ -295,11 +298,13 @@ test('laboratorio: antes y después solo en los temas con acelerador (neon, solo
 
 // --- segunda vuelta (revisión del usuario, 2026-12-02): neon, neonPink y meadowDay nuevos; snow, beachNight y cyber2078 igual ---
 
-// huella tomada antes de la segunda vuelta (ficha, sombreadores resueltos, uniformes, placa y polygonOffset)
+// huella de antes de la segunda vuelta (ficha, sombreadores resueltos, uniformes, placa y polygonOffset), con los números
+// redondeados a 1e-6 (2026-12-02: las de sin redondear daban otro hash con Node 22 en la CI). Regeneradas cuando la huella sin
+// redondear aún coincidía con la de antes de la segunda vuelta: el dibujo de los tres temas es el mismo.
 const KEPT = {
-  snow: { low: '0644bdcde2fb4520', medium: '6933ba8b05201989', high: '34080687f4fbb23a' },
-  beachNight: { low: '38385d54790ab4f5', medium: 'f357af36d427ec7a', high: 'f01f2bf95b8f7895' },
-  cyber2078: { low: '5b09a183d9c2c83e', medium: '63ddc36c78ffc5c5', high: '885b595b46dcd9e0' },
+  snow: { low: '77a59532e0a1cb99', medium: '5c1df12cae234078', high: '1754c16f69c7dbe4' },
+  beachNight: { low: '13c6fc10ac21c1f4', medium: 'c081386b0136de53', high: 'bd34513cf3012a7f' },
+  cyber2078: { low: '5f7cdbf0d54bbf0a', medium: 'cc85c3819a2fdd8b', high: 'ef78ece41db3e39b' },
 };
 
 test('snow, beachNight y cyber2078 no cambian: misma ficha y mismo dibujo que antes de la segunda vuelta', () => {
