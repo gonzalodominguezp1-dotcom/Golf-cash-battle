@@ -660,7 +660,7 @@ Uno a uno, con el método de siempre: módulo, tests, laboratorio y medidas; al 
 3. **Obstáculos de pista** (aprobados y en el juego): setas (43, en los 18 hoyos), aspas (10 en 8) y bloques móviles (11 en 6). Solo el aspecto: el tamaño y los
    choques no se tocan.
 4. **Montañas lejanas: visto bueno e integradas en el juego** (El Templo, El Glaciar y los fondos de canyon, sunset, autumn y beachNight; `makeMountains` sustituye a `distantMountains`).
-5. **Molinos y loopings** (`attractions.js`): 4 molinos en 3 hoyos y 5 loopings en 4.
+5. **Molinos y loopings** (`attractions.js`): 4 molinos en 3 hoyos y 5 loopings en 4. Visto bueno e integrados (`32cc674`).
 6. **Detalles de pista:** rampas, aceleradores, huecos, búnkeres y tubos.
 7. **Elementos propios de cada tema** (nuevos): ruinas, barcas, carámbanos, carretas, calabazas...
 
@@ -861,6 +861,40 @@ Sin probar: GPU real, aspecto real, cámara real de panorámico, Nothing Phone 2
 
 El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterShader`) se revisa en el Paso F: antes hay que comprobar qué sigue en uso.
 
+### Molinos y loopings (2026-12-01; visto bueno e integrados en el juego, commit `32cc674`)
+Módulos `molinos.js`, `loopings.js` y `atraccionesKit.js` (`src/game/render/assets/`). Fichas `mill` y `loop` en `themeDecor.js`
+(`night`, `meadowDay`, `cyber2078`, `neon` y `neonPink`). «Antes» del laboratorio en `src/lab/assets/atraccionesPatch.js`; entradas
+`attraction-mill` y `attraction-loop`. Decisiones de diseño en `02-DOCS/wiki/sdd/decisions.md` (2026-12-01).
+- **Integración (`course.js`):** `makeWindmill` y `makeLoop` en el mismo sitio y con la misma firma `update(t, ball, cam)` que
+  `buildWindmill` y `buildLoop`. Cuerpo quieto y piezas en 2 mallas con color por vértice (antes, 16-49 llamadas por pieza). Geometría de
+  choque, física y luces (F2) sin cambios. `buildTube` y `buildTunnel` siguen en `attractions.js`.
+- **Coste por hoyo** (`measure-render.mjs`, desde el tee; llamadas en Bajo, antes → después): Looping Neón 136 → 89; Doble Looping 177 → 83;
+  Cyberpunk2078 188 → 117; El Molino del Prado 168 → 107; Molinos de Noche 108 → 80. Media de los 18 hoyos en Bajo (con las montañas):
+  llamadas 87,9 → 71,4; triángulos 44.204 → 42.871.
+- **Laboratorio:** el molino de `neon` y `neonPink` usa la forma de Cyberpunk2078; el looping oculta el disco de césped (`noPad`).
+- **Verificación:** `pnpm test` 2070 de 2071 (solo falla la copia del servidor, aceptada). `vite build` correcto. Sin probar en GPU real ni en
+  los dispositivos de referencia.
+
+### Detalles de pista: inventario (2026-12-02)
+Recuento de `courses.js` (18 hoyos + Desempate) y de cómo los dibuja `course.js` hoy. Triángulos por pieza, contados en el código (iguales en las
+tres calidades: hoy ninguna pieza depende de la calidad).
+
+| Pieza | Código | Cuántas | Hoyos (tema) | Hoy | Coste por pieza |
+|---|---|---|---|---|---|
+| Rampas | `buildRamp` (`course.js`) | 9 | Dentro del Volcán ×3 (`caldera`), El Abismo ×2 (`volcano`), El Templo ×3 (`jungle`), El Glaciar ×1 (`glacier`) | cuña de hierro, flechas ámbar animadas, labio a franjas, 10 remaches. Igual en los 4 temas | ~368 tri, 4 mallas |
+| Aceleradores | bucle `boosts` (`course.js`) | 6 | Turbo ×2 (`snow`), La Herradura (`beachNight`), Doble Looping (`neonPink`), El Molino del Prado (`meadowDay`), Cyberpunk2078 (`cyber2078`, amarillo con pulso) | plano con cheurones azules y marco blanco | 4 tri, 2 mallas |
+| Huecos | `buildPits` (`course.js`) | 3 | El Abismo ×2 (`volcano`), El Glaciar ×1 (`glacier`, franjas azules) | caja abierta oscura, suelo negro, franjas de aviso | ~22 tri, hasta 9 llamadas |
+| Búnkeres | `bunkerGeometry` + `bunkerMaterial` (`course.js`) | 24 | 16 hoyos, todos los temas salvo `caldera` y `volcano`. Nieve polvo solo en `glacier` | plano muy subdividido (0,06 m) con lomo y granos en el sombreador | 2.240-4.508 tri (83.830 en total; 2.496-7.392 por hoyo), 1 malla |
+| Tubos | `buildTube` (`attractions.js`) | 3 | Tubos Neón ×2 (`neonPink`), Las Tuberías ×1 (`beach`) | tubo translúcido, aro en la boca, agujero y aro de salida; luz en neón (F2) | ~5.190 tri, 4 mallas |
+| Tobogán de lava | `buildChute` (`course.js`) | 1 | Dentro del Volcán (`caldera`) | media caña, dos bordes de magma, boca con arco de roca; luz (F2) | ~5.030 tri, 6 mallas |
+
+- **Fuera de este paso:** portales (3, con F2), el pasadizo de Las Tuberías (`buildTunnel`), las placas de hielo de El Glaciar (5) y la sombra de
+  la pendiente de La Herradura (1). No están en el encargo.
+- **Choques:** la física no choca con ninguna de estas piezas por los lados. Rampa: rectángulo `w × d` que sube `h` a lo largo de `dir`
+  (`rampHeight`); el aspecto tiene que seguir esa cuña. Hueco: polígono sin suelo (`inPit`). Acelerador y búnker: rectángulos planos. Tubo y
+  tobogán: el recorrido de `tubeTable` y la boca de radio `r`.
+- **Quién más los usa:** solo `course.js`. El hub 3D y el laboratorio no llaman a `buildRamp`, `buildTube`, `buildChute` ni `buildPits`.
+
 ### Decisiones del usuario (2026-12-01)
 - **Revisión en el juego, tras integrar el tercer bloque:** «Me gustan los cambios, se ha integrado bien y las fisicas de los rebotes y tal son
   buenas». Sin correcciones. No dice en qué equipo ni con qué calidad lo ha probado: sigue pendiente en los dispositivos de referencia.
@@ -929,6 +963,6 @@ El resto del decorado antiguo (`makeTree`, `makeTuft`, `makeGrassClump`, `waterS
 Evidencias de los pasos aprobados (2026-11-30) borradas: el estado vive en la checklist y en «ESTADO ACTUAL». Lo más reciente está en «Evidencia y pendientes», dentro de «Decorado nocturno».
 
 ## Next step
-Siguiente rediseño: molinos y loopings (en curso, subagente). Prompt:
-`prompt-continuar-decorado.md`. Los obstáculos, los bordes y las montañas lejanas ya están en el juego con visto bueno.
+Siguiente rediseño: detalles de pista (paso 6). Inventario hecho (ver «Detalles de pista: inventario»); falta elegir por qué pieza
+empezar. Molinos y loopings ya están en el juego (`32cc674`), como los obstáculos, los bordes y las montañas lejanas.
 - Sin comprobar en GPU real: sombreadores, aspecto, cámara real y Nothing Phone 2a (también gráficos integrados).
