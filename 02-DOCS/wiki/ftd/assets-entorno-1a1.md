@@ -661,7 +661,7 @@ Uno a uno, con el método de siempre: módulo, tests, laboratorio y medidas; al 
    choques no se tocan.
 4. **Montañas lejanas: visto bueno e integradas en el juego** (El Templo, El Glaciar y los fondos de canyon, sunset, autumn y beachNight; `makeMountains` sustituye a `distantMountains`).
 5. **Molinos y loopings** (`attractions.js`): 4 molinos en 3 hoyos y 5 loopings en 4. Visto bueno e integrados (`32cc674`).
-6. **Detalles de pista:** rampas, aceleradores, huecos, búnkeres y tubos. Rampas, aceleradores, huecos y búnkeres: en el laboratorio (2026-12-02). Tubos: pendientes.
+6. **Detalles de pista:** rampas, aceleradores, huecos, búnkeres y tubos. Rampas, aceleradores, huecos y búnkeres: en el juego (2026-12-02). Tubos: pendientes.
 7. **Elementos propios de cada tema** (nuevos): ruinas, barcas, carámbanos, carretas, calabazas...
 
 - **Añadido por el usuario: el halo de luz que sale del hoyo** en los temas con lava (El Abismo y Dentro del Volcán). Aprobado y en el juego.
@@ -895,7 +895,35 @@ tres calidades: hoy ninguna pieza depende de la calidad).
   tobogán: el recorrido de `tubeTable` y la boca de radio `r`.
 - **Quién más los usa:** solo `course.js`. El hub 3D y el laboratorio no llaman a `buildRamp`, `buildTube`, `buildChute` ni `buildPits`.
 
-### Detalles de pista: rampas, aceleradores, huecos y búnkeres en el laboratorio (2026-12-02; sin visto bueno)
+### Detalles de pista: integración en el juego (2026-12-02; visto bueno del usuario)
+«Me gustan todos los resultados. Integra los cambios en el juego que no estén integrados (hazlo con un agente haiku), y mergea los cambios a
+origin main».
+- **`course.js`:**
+  - `makeRamp`, `makeBoost`, `makePit` y `makeBunker` sustituyen a `buildRamp`, al bucle de `boosts` con `pulseAlong`, a `buildPits` y a
+    `bunkerGeometry`/`bunkerMaterial`/`BUNKER_FADE`. Las cuatro piezas se animan en `update(t)`.
+  - Fuera las importaciones `abyssTexture`, `chevronTexture`, `sandMaps` y `stripeTexture`. Las funciones siguen en `textures.js`, porque
+    las usan los «antes» del laboratorio.
+  - Hueco sin ficha en el tema: usa la de `volcano`. Hoy solo tienen huecos `volcano` y `glacier`, que tienen ficha.
+  - `pitRect`, el recorte de la plataforma, los tubos y el tobogán no cambian.
+- **Tests:** `tests/pista-juego.test.js` (nuevo) construye los 19 hoyos en las tres calidades. Comprueba que hay una pieza por rampa,
+  acelerador, hueco y búnker, en su sitio, sin piezas viejas, y que `update` corre. En `tests/bunkeres.test.js`, el test de «copia exacta de
+  course.js» pasa a comprobar que el búnker viejo ya no está.
+- **Coste real** (`measure-render.mjs`, 18 hoyos desde el tee; medias, antes → después):
+
+| Calidad | Llamadas | Triángulos |
+|---|---|---|
+| Bajo | 71,4 → 68,6 | 42.871 → 39.088 (−8,8 %) |
+| Medio | 72,1 → 69,3 | 65.917 → 62.854 (−4,6 %) |
+| Alto | 75,2 → 72,4 | 122.271 → 120.281 (−1,6 %) |
+
+  - Bajan las llamadas en El Abismo (72 → 54), El Glaciar (−10), Dentro del Volcán (−9) y El Templo (−9). Los triángulos bajan en todos los
+    hoyos salvo uno.
+  - **Única subida: El Abismo, en triángulos, +268 en Medio y +924 en Alto** (en Bajo, −68). Son los huecos nuevos.
+  - No incluye la pasada de sombras ni el coste en GPU. Los programas de sombreador no se han comparado hoyo a hoyo.
+- **Verificación:** `pnpm test` 2126 de 2127 (solo falla la copia del servidor, aceptada). `vite build` correcto. `pnpm audit --prod` sin
+  vulnerabilidades. CRLF comprobado.
+
+### Detalles de pista: rampas, aceleradores, huecos y búnkeres en el laboratorio (2026-12-02; integrados, ver arriba)
 Hechos en paralelo, con un fork por pieza. Solo en el laboratorio: `course.js` no cambia. Las fichas están en `themeDecor.js` (`ramp`, `boost`,
 `pit` y `bunker`), una completa por tema. Los módulos las leen de ahí por id (`RAMP_FICHAS`, `BOOST_FICHAS`, `PIT_FICHAS` y `BUNKER_FICHAS` se
 calculan a partir de `THEME_DECOR`). Sin luces nuevas (F2), sin rng y sin cambios en la física. Los «antes» son copias exactas de lo que dibuja
@@ -1107,8 +1135,9 @@ GLSL compilado en GPU real, aspecto, coste por píxel, Nothing Phone 2a y gráfi
 Evidencias de los pasos aprobados (2026-11-30) borradas: el estado vive en la checklist y en «ESTADO ACTUAL». Lo más reciente está en «Evidencia y pendientes», dentro de «Decorado nocturno».
 
 ## Next step
-Detalles de pista (paso 6): rampas, aceleradores (segunda vuelta), huecos y búnkeres (segunda vuelta) en el laboratorio, sin visto bueno (ver «Detalles de pista: rampas,
+Detalles de pista (paso 6): rampas, aceleradores, huecos y búnkeres integrados en el juego con visto bueno (ver «Detalles de pista: rampas,
 aceleradores, huecos y búnkeres»). El choque por detrás de la rampa ya está en
-`physics.js`. Falta: revisión del usuario, integrar y medir por hoyo, y llevar el choque a la copia del servidor antes de publicar. Los tubos y el
+`physics.js`. Falta: llevar el choque a la copia del servidor (`supabase/functions/submit-hole/game/physics.js`), probar en GPU real y en los dispositivos de
+referencia, y después los tubos y el tobogán (paso 6) y los elementos propios de cada tema (paso 7). Los tubos y el
 tobogán, después. Molinos y loopings ya están en el juego (`32cc674`), como los obstáculos, los bordes y las montañas lejanas.
 - Sin comprobar en GPU real: sombreadores, aspecto, cámara real y Nothing Phone 2a (también gráficos integrados).
