@@ -19,6 +19,11 @@ const siteUrlPlugin = {
 
 // Id de build: el commit de Vercel si existe; si no, una marca de tiempo (cada build cambia).
 const buildId = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || Date.now().toString(36);
+// Canal de la build para el entorno de testers (src/ui/errorLog.js): las vistas previas de Vercel (ramas y PR) son «beta»
+// y enseñan el botón de reportar errores; producción no, salvo con ?tester=1.
+const vercelEnv = process.env.VERCEL_ENV;
+const channel = vercelEnv === 'production' ? 'prod' : vercelEnv === 'preview' ? 'beta' : 'dev';
+const branch = process.env.VERCEL_GIT_COMMIT_REF || '';
 const pkgVersion = JSON.parse(readFileSync(resolve(import.meta.dirname, 'package.json'), 'utf8')).version;
 
 // Publica dist/version.json para que la página detecte una build nueva (ver src/ui/versionCheck.js).
@@ -28,7 +33,7 @@ const versionJsonPlugin = {
     this.emitFile({
       type: 'asset',
       fileName: 'version.json',
-      source: `${JSON.stringify({ version: pkgVersion, build: buildId })}\n`,
+      source: `${JSON.stringify({ version: pkgVersion, build: buildId, channel })}\n`,
     });
   },
 };
@@ -38,6 +43,8 @@ export default defineConfig({
   plugins: [siteUrlPlugin, versionJsonPlugin],
   define: {
     __APP_BUILD__: JSON.stringify(buildId),
+    __APP_CHANNEL__: JSON.stringify(channel),
+    __APP_BRANCH__: JSON.stringify(branch),
   },
   build: {
     rollupOptions: {
