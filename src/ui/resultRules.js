@@ -47,6 +47,18 @@ export function strokeMark(strokes, par) {
   return d === 1 ? 'box' : 'box2';
 }
 
+/** Ganador de la partida: el 1.º puesto (los empatados en cabeza comparten el 1.º). Sin puesto numérico no se gana. */
+export const isWinner = (position) => position === 1;
+
+/**
+ * Pone arriba a quien va primero: orden estable por puesto, los que no tienen puesto numérico (bots del vivo) al final.
+ * No modifica el array que recibe.
+ */
+export function winnersFirst(rows) {
+  const rank = (r) => (typeof r.position === 'number' ? r.position : Infinity);
+  return rows.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map((x) => x.r);
+}
+
 /** Golpes de un hoyo si se saben; `null` si no. */
 const known = (n) => (Number.isFinite(n) && n > 0 ? n : null);
 
@@ -78,7 +90,7 @@ export function scoreboard({ rows, pars, final = false, outOfTime = null }) {
       const partial = outside && final && cells.some((c) => c.strokes == null);
       return {
         id: r.id, name: r.name, me: !!r.me, isBot: !!r.isBot, avatar: r.avatar ?? null, frame: r.frame ?? null,
-        position, medal: medalOf(position), cells,
+        position, medal: medalOf(position), winner: final && isWinner(position), cells,
         total: partial ? null : known(r.total),
         payout: r.payout > 0 ? r.payout : null,
         notes: [
