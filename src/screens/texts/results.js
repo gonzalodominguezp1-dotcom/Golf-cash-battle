@@ -102,7 +102,7 @@ register('results', {
   boardPrize: 'Premio',
   cancelledNote: 'No había rivales de verdad, así que no hay clasificación ni premio. Te hemos devuelto la entrada entera.',
   // acciones
-  again: 'Revancha',
+  again: 'Volver a jugar',
   lobby: 'Lobby',
   exit: 'Salir al lobby',
   nextHole: 'Siguiente hoyo',

@@ -516,3 +516,11 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Acelerador elevado (revisión del usuario):** placa de 8 mm con bisel enterrado 6 mm en lugar de un plano a ras. El plano sin grosor parpadeaba con el suelo según la cámara. 10 triángulos en vez de 2; la bola se hunde 8 mm al cruzarla (la física sigue plana).
 - **Integrados en el juego (visto bueno del usuario):** course.js usa makeRamp, makeBoost, makePit y makeBunker; se retiran buildRamp, buildPits, pulseAlong y el búnker viejo. Hueco sin ficha: la de volcano.
 - **Copia del servidor sincronizada (petición del usuario):** `pnpm run sync:functions`; solo cambia `supabase/functions/submit-hole/game/physics.js` (rampBack). El test de sincronía deja de fallar: `pnpm test` 2127 de 2127. Pendiente: desplegar `submit-hole` en Supabase.
+
+## 2026-12-04 · R4 «Volver a jugar» en sala (antes «Revancha»)
+- **Plazo en el servidor:** migración `20261204130000_volver_a_jugar_sala.sql` (tablas `party_replays` y `party_replay_votes`). `expires_at = clock_timestamp() + 10 s` al abrir; «caducada» se calcula en cada llamada (`expires_at <= clock_timestamp()`), sin cron: quien consulte después la ve caducada aunque nadie más llame. Un voto tardío nunca abre una votación nueva.
+- **Tres RPC en vez de una:** `party_replay_start` (abre o acepta la abierta), `party_replay_vote(bool)` (acepta o «ahora no», solo sobre una abierta) y `party_replay_status` (solo lee). Separar «abrir» de «votar» es lo que impide que un clic a las 10,01 s cree otra votación.
+- **Al aceptar el último** el servidor llama a `_party_queue` (lo mismo que «Listo»): todos entran en el mismo torneo. Cobra la entrada de la mesa del GRUPO, así que el cliente solo vota si `party.tier_id` es la mesa que se acaba de jugar; si no, flujo directo.
+- **Jugador sin sala:** flujo de siempre (solo cambia el texto). Constante `SOLO_REPLAY_MODE = 'direct'` en `src/match/replayRules.js` (único valor implementado).
+- **Modo local:** no hay grupos, así que el botón va directo; `LocalReplay` es un doble del servidor para pruebas.
+- **Límite conocido:** quien está en la sala pero no mira la pantalla de resultado no ve la propuesta y la votación caduca (vuelven todos a la sala).
