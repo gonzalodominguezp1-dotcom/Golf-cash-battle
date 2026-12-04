@@ -13,7 +13,7 @@ import {
   buildCyberCity,
 } from './cyberpunkEnvironment.js';
 import { addGrassField, floraOf, groundDetailTexture, makeBush, makeLilyPad, makeReeds, makeRiver, TERRAIN_FOCUS, warpCoord } from './flora.js';
-import { lushMountains, makeGrassClump, makeLushCloud, makeLushBush, makeLushRock, makeLushTree, meadowGroundTexture } from './lushEnvironment.js';
+import { lushMountains, makeGrassClump, makeLushCloud, makeLushBush, makeLushRock, makeLushTree, makeOak, meadowGroundTexture } from './lushEnvironment.js';
 
 // tiempo compartido por los sombreadores animados (viento, agua)
 const windUniforms = { uTime: { value: 0 } };
@@ -292,6 +292,8 @@ export function buildEnvironment(scene, course, theme, rng) {
       // nada bajo el agua, ni dentro o encima del volcán, ni en el cauce del río
       if (volcano ? volcano.q(x, z) < 2.9 : y < waterY + 0.25) continue;
       if (river && river.dist(x, z) < river.w + 1.1) continue;
+      // claro alrededor de los árboles del hoyo (los que tocan la bola)
+      if (course.trees?.some((t) => Math.hypot(x - t.x, z - t.z) < 3.4)) continue;
       const before = decor.children.length;
       fn(x, y, z, d);
       if (d > FAR) for (let k = before; k < decor.children.length; k++) decor.children[k].traverse((o) => (o.castShadow = false));
@@ -368,6 +370,11 @@ export function buildEnvironment(scene, course, theme, rng) {
         }
       });
     }
+  }
+  // --- los árboles del hoyo (course.trees): fuera del campo, la bola que salta rebota en ellos ---
+  if (course.trees && !isNeon) {
+    const oakLeaves = (theme.leaves ?? [0x3bb54a, 0x5db83e]).map((color) => addWind(new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.8 }), windUniforms, WIND));
+    for (const t of course.trees) decor.add(makeOak(t, rng, heightAt(t.x, t.z), oakLeaves, q.lod));
   }
   // --- orillas del río: piedras, juncos y nenúfares (solo cerca: de lejos no se ven) ---
   if (river) {

@@ -210,6 +210,30 @@ const HOP_MIN = 1.6; // por debajo de esta velocidad de caída ya no bota
 const AIR_WALL_RESTITUTION = 0.12;
 /** Altura del sombrero de una seta: la bola que vuela más baja choca con ella. */
 export const bumperTop = (b) => 0.3 + 0.75 * b.r;
+// Árboles (trees): troncos fuera del campo con los que choca la bola que salta
+// por encima del contorno. Paran la bola por debajo de su copa (h) y la
+// madera devuelve menos que una seta.
+const TREE_RESTITUTION = 0.6;
+
+/** Choca la bola con los troncos (solo si va más baja que h); el índice del tronco tocado o -1. */
+function collideTrees(course, ball, y) {
+  const ts = course.trees;
+  if (!ts) return { hit: 0, tree: -1 };
+  let hit = 0, tree = -1;
+  for (let i = 0; i < ts.length; i++) {
+    const t = ts[i];
+    if (y >= t.h) continue;
+    const dx = ball.x - t.x, dz = ball.z - t.z;
+    const d = hyp(dx, dz);
+    const minD = BALL_R + t.r;
+    if (d < minD && d > 1e-6) {
+      const h = bounce(ball, dx / d, dz / d, minD - d, 0, 0, TREE_RESTITUTION);
+      if (h > 0) tree = i;
+      hit = Math.max(hit, h);
+    }
+  }
+  return { hit, tree };
+}
 
 /** ¿Está (x, z) dentro del polígono? (regla par-impar, solo + - * /). */
 export function insidePoly(poly, x, z) {
@@ -303,7 +327,9 @@ function airStep(course, segs, ball, dt) {
       hit = Math.max(hit, h);
     }
   }
-  const out = { sunk: false, hit, bumper, portal: -1, air: true, landed: false };
+  const tr = collideTrees(course, ball, y);
+  hit = Math.max(hit, tr.hit);
+  const out = { sunk: false, hit, bumper, portal: -1, air: true, landed: false, tree: tr.tree };
   if (y > 0) {
     ball.air = { y, vy };
     return out;

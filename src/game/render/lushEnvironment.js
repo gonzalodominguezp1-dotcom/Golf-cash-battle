@@ -123,6 +123,42 @@ export function makeLushTree(kind, rng, x, y, z, leaves, detail = 2) {
   return g;
 }
 
+/**
+ * Roble grande de un hoyo (course.trees): tronco ancho con el radio de la
+ * física (t.r) a la altura de la bola, ramas gruesas y una copa enorme muy
+ * por encima de donde vuela la bola (t.h).
+ */
+export function makeOak(t, rng, y, leaves, detail = 2) {
+  const g = new THREE.Group();
+  const h = t.h + 0.9;
+  // trunk() va de r abajo a 0,6·r arriba: a media altura de vuelo (~0,5 m) mide ~t.r
+  g.add(new THREE.Mesh(trunk(h, t.r * 1.12, detail), barkMat));
+  // tres ramas gruesas que abren la copa
+  const branches = [];
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + rng() * 0.5;
+    const b = new THREE.CylinderGeometry(t.r * 0.22, t.r * 0.38, 1.6, TRUNK_SEG[detail], 1);
+    b.translate(0, 0.8, 0);
+    b.rotateZ(0.75);
+    b.rotateY(a);
+    b.translate(0, h - 0.35, 0);
+    branches.push(b);
+  }
+  g.add(new THREE.Mesh(shadeByHeight(mergeGeometries(branches), 0x5a5a5a, 0xffffff, h - 0.4, h + 1), barkMat));
+  const leaf = leaves[Math.floor(rng() * leaves.length)];
+  g.add(new THREE.Mesh(canopy(rng, 2.1, h + 1.1, detail), leaf));
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.6;
+    const c = canopy(rng, 1.15, h + 0.75, detail);
+    c.translate(Math.cos(a) * 1.7, 0, Math.sin(a) * 1.7);
+    g.add(new THREE.Mesh(c, leaves[(i + 1) % leaves.length]));
+  }
+  g.position.set(t.x, y - 0.05, t.z);
+  g.rotation.y = rng() * Math.PI * 2;
+  g.traverse((o) => o.isMesh && (o.castShadow = true));
+  return g;
+}
+
 /** Arbusto redondo bajo, de las mismas hojas que los árboles. */
 export function makeLushBush(rng, x, y, z, leaves, detail = 2) {
   const leaf = leaves[Math.floor(rng() * leaves.length)];
