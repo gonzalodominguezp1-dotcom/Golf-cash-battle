@@ -118,8 +118,8 @@ register('results', {
   tieWatch: 'Ver desempate',
   tieVs: 'VS',
   // legal
-  legalLive: 'Bote {pot} · comisión {commission} · premio {prize} · los bots no cuentan',
-  legalLocal: 'Bote {pot} · comisión {commission} · premio {prize}',
+  legalLive: 'Bote {pot} · comisión {commission} · premios {prize} · los bots no cuentan',
+  legalLocal: 'Bote {pot} · comisión {commission} · premios {prize}',
   legalCancelled: 'Los bots no cuentan para el premio.',
   // región accesible: importe final (el contador que sube no se anuncia)
   livePrize: 'Premio: {n} monedas',

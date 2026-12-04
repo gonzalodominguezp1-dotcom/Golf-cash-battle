@@ -144,7 +144,7 @@ export function verdict({ status, position, total, payout = 0, nearMiss: near = 
   if (status === 'cancelled') {
     return { kicker: t('results.kickerRefund'), title: t('results.onlyBots'), medal: 'none', tone: 'refund' };
   }
-  const won = position === 1 || payout > 0;
+  const won = position === 1; // 2.º y 3.º cobran premio, pero no «ganan»
   const placeTitle = t('results.placeOf', { n: position, total });
   if (status === 'practice') {
     return {

@@ -28,8 +28,10 @@ test('textos: créditos sin valor real, cuenta atrás con segundos y progreso co
   assert.match(t('tutorial.welcomeName', { name: 'Ana' }), /Ana/);
 });
 
-test('textos: el bote menos la comisión para quien gana, y el empate se decide con un tiro de desempate', () => {
-  const txt = t('tutorial.tablesText', { pct: 10 });
+test('textos: reparto por puestos con comisión, y el empate se decide con un tiro de desempate', () => {
+  const txt = t('tutorial.tablesText', { pct: 10, bonus: 30 });
+  assert.match(txt, /30 %/);
+  assert.match(txt, /3\.º recupera/);
   assert.match(txt, /10 %/);
   assert.match(txt, /comisión/);
   assert.match(txt, /entradas de los jugadores forman el bote/);
