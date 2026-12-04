@@ -266,3 +266,38 @@ test('roundState: abierta hasta que el servidor te da por terminado', () => {
   assert.equal(at({ holesPlayed: 3 }, 'settled'), 'done');
   assert.equal(at({ holesPlayed: 3 }, 'cancelled'), 'done');
 });
+
+// ---------- 2.º y 3.º cobran premio pero no ganan ----------
+
+function fullTable(myTotal) {
+  const others = [7, 8, 9, 10, 11, 12, 13].filter((x) => x !== myTotal).slice(0, 7);
+  const totals = [myTotal, ...others];
+  const paid = [];
+  const service = new MatchService({ payPrize: async (a) => { paid.push(a); } });
+  const match = {
+    id: 'f1', holes: 1, tier: { id: 'gold', name: 'Oro', entryFee: 10 }, service, myHoles: [{ strokes: myTotal, par: 9 }],
+    players: totals.map((total, i) => ({ id: i ? `b${i}` : 'me', isBot: i > 0, total, scores: [total] })),
+  };
+  return { match, paid };
+}
+
+for (const [pos, total, prize] of [[2, 8, 12], [3, 9, 9]]) {
+  test(`local: el ${pos}.º cobra ${prize} pero no cuenta como victoria (sin XP de victoria ni racha ni desempate)`, async () => {
+    const { match, paid } = fullTable(total);
+    const calls = [];
+    const out = await settleLocalMatch(match, { me: 0.5 }, (s) => { calls.push(s); return 'xp'; });
+    assert.equal(out.result.me.position, pos);
+    assert.deepEqual(paid, [prize]);
+    assert.equal(out.won, false);
+    assert.equal(calls[0].won, false);
+    assert.equal(calls[0].tiebreakWon, false);
+  });
+
+  test(`vivo: el ${pos}.º con premio no cuenta como victoria`, () => {
+    const me = { id: 'me', total, position: pos, payout: prize, scores: [total] };
+    const match = { id: `l${pos}`, status: 'settled', tier: { entryFee: 10 }, me, players: [me, { id: 'b', total }] };
+    const { calls } = once(match, memory());
+    assert.equal(calls[0].won, false);
+    assert.equal(calls[0].tiebreakWon, false);
+  });
+}

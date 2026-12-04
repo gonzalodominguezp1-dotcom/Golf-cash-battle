@@ -1457,7 +1457,7 @@ function liveFinalModel(live, gained) {
   const cancelled = match.status === 'cancelled';
   const { all, rows } = liveRanking(live);
   const mine = all.find((r) => r.id === 'me');
-  const won = cancelled ? mine?.position === 1 : me.position === 1 || me.payout > 0;
+  const won = cancelled ? mine?.position === 1 : me.position === 1; // 2.º y 3.º también cobran, pero ganar es ser 1.º
   const position = cancelled ? mine?.position ?? 1 : me.position;
   const byTiebreak = match.players.filter((p) => p.tiebreak != null).sort((a, b) => a.tiebreak - b.tiebreak);
   return {
