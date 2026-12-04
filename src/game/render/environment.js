@@ -4,6 +4,7 @@ import { bakeStatic } from './batch.js';
 import { applyWind, setWindField, updateWind, windUniforms as windShared } from './assets/wind.js';
 import { quality } from './quality.js';
 import { makeRoundTree } from './assets/roundTree.js';
+import { detailOak } from './assets/oakDetail.js';
 import { makePine } from './assets/pine.js';
 import { makePalm } from './assets/palm.js';
 import { makeShrub } from './assets/shrub.js';
@@ -457,7 +458,8 @@ export function buildEnvironment(scene, course, theme, rng) {
     // Con su propio rng: no gasta tiradas del decorado (lo de detrás sale igual)
     const { leaves, bark } = roundTreePalette(theme);
     course.trees.forEach((t, i) => {
-      const oak = makeRoundTree(mulberry32(OAK_SEED + i), q.lod, bark === undefined ? { leaves, variant: 2 } : { leaves, bark, variant: 2 });
+      // siempre en Alto (con las tarjetas de hojas que rompen la silueta): es un solo árbol y se ve de cerca
+      const oak = detailOak(makeRoundTree(mulberry32(OAK_SEED + i), 'high', bark === undefined ? { leaves, variant: 2 } : { leaves, bark, variant: 2 }));
       oak.scale.setScalar(t.r * OAK_SCALE_PER_R);
       oak.position.set(t.x, heightAt(t.x, t.z) - 0.05, t.z);
       decor.add(oak);
