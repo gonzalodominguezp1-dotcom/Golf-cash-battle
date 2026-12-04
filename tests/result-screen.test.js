@@ -80,7 +80,7 @@ test('final: el foco inicial va a Revancha, sin precio; no hay cuenta atrás', (
   const { view } = mountIn(model);
   const again = view.el.querySelector('.rs-again');
   assert.equal(dom.doc.activeElement, again);
-  assert.equal(again.textContent.trim(), 'Revancha');
+  assert.equal(again.textContent.trim(), 'Volver a jugar');
   assert.equal(view.el.querySelector('.rs-tables') === null, true);
   assert.ok(view.el.querySelector('.rs-exit'));
   view.close();
@@ -89,7 +89,7 @@ test('final: el foco inicial va a Revancha, sin precio; no hay cuenta atrás', (
 test('final: en práctica, Revancha y sin legal', () => {
   const { model } = finalModel({ mode: 'practice', status: 'practice', tier: { id: 'practice', name: 'Práctica', entryFee: 0 }, money: null, me: { position: 2, of: 4, payout: 0, total: 11 } });
   const { view } = mountIn(model);
-  assert.equal(view.el.querySelector('.rs-again').textContent.trim(), 'Revancha');
+  assert.equal(view.el.querySelector('.rs-again').textContent.trim(), 'Volver a jugar');
   assert.equal(view.el.querySelector('.rs-legal').hidden, true);
   assert.equal(view.el.querySelector('.rs-kicker').textContent, 'PARTIDA DE PRÁCTICA');
   assert.match(view.el.querySelector('.rs-prize').textContent, /Sin dinero en juego/);
