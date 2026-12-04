@@ -17,6 +17,7 @@ const TABS = [
   ['players', 'Cuentas'],
   ['held', 'Premios'],
   ['tournaments', 'Torneos'],
+  ['testers', 'Testers'],
   ['log', 'Registro'],
 ];
 const FLAGS = {
@@ -31,7 +32,13 @@ const FLAGS = {
 const RISK = { ok: 'Normal', review: 'En revisión', cleared: 'Limpia', blocked: 'Bloqueada' };
 const T_STATUS = { open: 'Abierto', settled: 'Repartido', cancelled: 'Cancelado' };
 
-let state = { tab: 'overview', filter: 'review', heldFilter: 'held', tFilter: 'all', search: '', email: '' };
+let state = { tab: 'overview', filter: 'review', heldFilter: 'held', tFilter: 'all', search: '', email: '', testerView: 'reports', bugFilter: 'open', errFilter: 'new' };
+
+// entorno de testers (supabase/migrations/20261203120000_tester_reports.sql)
+const BUG_KIND = { bug: 'Fallo', visual: 'Gráficos', control: 'Controles', rendimiento: 'Va lento', idea: 'Idea', otro: 'Otro' };
+const BUG_STATUS = { new: 'Nuevo', seen: 'Visto', fixed: 'Arreglado', wontfix: 'No se arregla', duplicate: 'Repetido' };
+const ERR_STATUS = { new: 'Nuevo', seen: 'Visto', fixed: 'Arreglado', wontfix: 'Ignorado' };
+const CH = { prod: 'Producción', beta: 'Beta', dev: 'Local' };
 
 const esc = (v) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -325,6 +332,90 @@ const VIEWS = {
     bindFilters(view);
   },
 
+  async testers(view) {
+    const sum = await rpc('admin_tester_summary');
+    const reports = state.testerView === 'reports';
+    const list = reports
+      ? await rpc('admin_bug_reports', { p_status: state.bugFilter, p_limit: 100 })
+      : await rpc('admin_client_errors', { p_status: state.errFilter, p_limit: 100 });
+    view.innerHTML = `
+      <div class="a-grid">
+        <button class="a-tile" data-tview="reports"><span>Reportes nuevos</span><b>${sum.reports_new}</b></button>
+        <button class="a-tile" data-tview="reports"><span>Reportes 7 días · testers</span><b>${sum.reports_7d} · ${sum.testers_7d}</b></button>
+        <button class="a-tile" data-tview="errors"><span>Errores nuevos · 24 h</span><b>${sum.errors_new} · ${sum.errors_24h}</b></button>
+      </div>
+      <div class="a-filters">
+        <button class="a-chip${reports ? ' on' : ''}" data-tview="reports">Reportes de testers</button>
+        <button class="a-chip${reports ? '' : ' on'}" data-tview="errors">Errores automáticos</button>
+      </div>
+      ${reports
+        ? filters('bugFilter', [['open', 'Abiertos'], ['new', 'Nuevos'], ['fixed', 'Arreglados'], ['all', 'Todos']])
+        : filters('errFilter', [['new', 'Nuevos'], ['seen', 'Vistos'], ['fixed', 'Arreglados'], ['all', 'Todos']])}
+      ${list.length ? '' : `<p class="a-muted">${reports ? 'No hay reportes aquí.' : 'No hay errores aquí.'}</p>`}
+      <div class="a-list">${list.map(reports ? bugCard : errorCard).join('')}</div>`;
+    bindFilters(view);
+    view.querySelectorAll('[data-tview]').forEach((b) =>
+      b.addEventListener('click', () => {
+        state.testerView = b.dataset.tview;
+        show();
+      }),
+    );
+    view.querySelectorAll('[data-bug]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const [id, status] = b.dataset.bug.split(':');
+        const note = status === 'seen' ? '' : prompt(`Marcar como «${BUG_STATUS[status]}».\nNota (opcional):`, '');
+        if (note === null) return;
+        b.disabled = true;
+        try {
+          await rpc('admin_set_bug_status', { p_id: Number(id), p_status: status, p_note: note || null });
+          toast('Hecho');
+          show();
+        } catch (e) {
+          b.disabled = false;
+          toast(e.message, true);
+        }
+      }),
+    );
+    view.querySelectorAll('[data-err]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const [fp, status] = b.dataset.err.split(':');
+        b.disabled = true;
+        try {
+          await rpc('admin_set_error_status', { p_fingerprint: fp, p_status: status });
+          toast('Hecho');
+          show();
+        } catch (e) {
+          b.disabled = false;
+          toast(e.message, true);
+        }
+      }),
+    );
+    view.querySelectorAll('[data-bug-detail]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const box = view.querySelector(`[data-bug-box="${b.dataset.bugDetail}"]`);
+        if (box.innerHTML) return (box.innerHTML = '');
+        box.innerHTML = '<p class="a-muted">Cargando…</p>';
+        try {
+          box.innerHTML = bugDetail(await rpc('admin_bug_report', { p_id: Number(b.dataset.bugDetail) }));
+          box.querySelectorAll('.a-shot').forEach((img) => img.addEventListener('click', () => img.classList.toggle('big')));
+        } catch (e) {
+          box.innerHTML = `<p class="a-error">${esc(e.message)}</p>`;
+        }
+      }),
+    );
+    view.querySelectorAll('[data-copy]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const card = b.closest('.a-card');
+        try {
+          await navigator.clipboard.writeText(card.dataset.json);
+          toast('Copiado: pégalo en el chat con Claude');
+        } catch {
+          toast('No se pudo copiar', true);
+        }
+      }),
+    );
+  },
+
   async log(view) {
     const list = await rpc('admin_log', { p_limit: 100 });
     const ACTIONS = {
@@ -333,6 +424,15 @@ const VIEWS = {
       'review:review': 'Devolvió a revisión',
       'payout:release': 'Liberó premio',
       'payout:void': 'Anuló premio',
+      'bug:seen': 'Reporte visto',
+      'bug:fixed': 'Reporte arreglado',
+      'bug:wontfix': 'Reporte descartado',
+      'bug:duplicate': 'Reporte repetido',
+      'bug:new': 'Reporte reabierto',
+      'error:seen': 'Error visto',
+      'error:fixed': 'Error arreglado',
+      'error:wontfix': 'Error ignorado',
+      'error:new': 'Error reabierto',
     };
     view.innerHTML = list.length
       ? `<div class="a-list">${list
@@ -363,6 +463,80 @@ function bindFilters(view) {
       show();
     }),
   );
+}
+
+const short = (ua) => {
+  const s = String(ua ?? '');
+  const os = /iPhone|iPad/.test(s) ? 'iOS' : /Android/.test(s) ? 'Android' : /Windows/.test(s) ? 'Windows' : /Mac OS/.test(s) ? 'Mac' : /Linux/.test(s) ? 'Linux' : '?';
+  const br = /SamsungBrowser/.test(s) ? 'Samsung' : /EdgA?\//.test(s) ? 'Edge' : /CriOS|Chrome\//.test(s) ? 'Chrome' : /FxiOS|Firefox\//.test(s) ? 'Firefox' : /Safari\//.test(s) ? 'Safari' : '?';
+  return `${os} · ${br}`;
+};
+
+function bugCard(r) {
+  const d = r.device ?? {};
+  const g = r.game ?? {};
+  const next = [
+    r.status === 'new' && `<button class="a-btn" data-bug="${r.id}:seen">Visto</button>`,
+    r.status !== 'fixed' && `<button class="a-btn ok" data-bug="${r.id}:fixed">Arreglado</button>`,
+    !['wontfix', 'duplicate'].includes(r.status) && `<button class="a-btn ghost" data-bug="${r.id}:duplicate">Repetido</button>`,
+    !['wontfix', 'duplicate'].includes(r.status) && `<button class="a-btn bad" data-bug="${r.id}:wontfix">No se arregla</button>`,
+    ['fixed', 'wontfix', 'duplicate'].includes(r.status) && `<button class="a-btn" data-bug="${r.id}:new">Reabrir</button>`,
+  ].filter(Boolean).join('');
+  const json = esc(JSON.stringify({ id: r.id, kind: r.kind, text: r.body, steps: r.steps, build: r.build, channel: r.channel, branch: r.branch, screen: r.screen, device: d, game: g }));
+  return `
+    <div class="a-card" data-json="${json}">
+      <div class="a-row"><b>#${r.id} · ${esc(BUG_KIND[r.kind] ?? r.kind)}</b><span class="a-badge b-${esc(r.status)}">${esc(BUG_STATUS[r.status] ?? r.status)}</span></div>
+      <div class="a-body">${esc(r.body)}</div>
+      ${r.steps ? `<small class="a-muted">Cómo repetirlo: ${esc(r.steps)}</small>` : ''}
+      <div class="a-kv">
+        <span>Quién</span><b>${esc(r.username || r.email || (r.user_id ? `${String(r.user_id).slice(0, 8)}…` : '—'))}</b>
+        <span>Dónde</span><b>${esc(r.screen || '—')}${g.course ? ` · ${esc(g.course)} (${g.strokes ?? '?'} golpes)` : ''}</b>
+        <span>Dispositivo</span><b>${esc(short(d.ua))} · ${esc(d.viewport ?? '')} · ${esc(d.gpu ?? '')}</b>
+        <span>Versión</span><b>${esc(CH[r.channel] ?? r.channel)} · ${esc(r.build)}${r.branch ? ` · ${esc(r.branch)}` : ''}</b>
+        <span>Adjuntos</span><b>${r.shots} capturas · ${r.error_count} errores</b>
+      </div>
+      ${r.admin_note ? `<small class="a-muted">Nota: ${esc(r.admin_note)}</small>` : ''}
+      <small class="a-muted">${when(r.created_at)}${r.updated_at !== r.created_at ? ` · cambiado ${when(r.updated_at)}` : ''}</small>
+      <div class="a-actions">${next}<button class="a-btn ghost" data-bug-detail="${r.id}">Ver capturas y consola</button><button class="a-btn ghost" data-copy>Copiar</button></div>
+      <div data-bug-box="${r.id}"></div>
+    </div>`;
+}
+
+function bugDetail(d) {
+  if (!d) return '<p class="a-muted">No encontrado.</p>';
+  const shots = (d.shots ?? []).map((u) => (/^data:image\/(jpeg|png|webp);base64,/.test(u) ? `<img class="a-shot" src="${u}" alt="captura (toca para ampliar)" />` : '')).join('');
+  const errs = (d.errors ?? []).map((e) => `<div class="a-log l-error"><b>${esc(e.message)}</b><pre>${esc(e.stack)}</pre></div>`).join('');
+  const log = (d.log ?? []).map((l) => `<div class="a-log l-${esc(l.level)}"><small>${new Date(l.t).toLocaleTimeString('es-ES')}</small> ${esc(l.text)}</div>`).join('');
+  return `
+    <div class="a-detail">
+      ${shots ? `<h3>Capturas</h3><div class="a-shots">${shots}</div>` : ''}
+      <h3>Errores del juego</h3>${errs || '<p class="a-muted">Ninguno.</p>'}
+      <h3>Consola (avisos y errores)</h3>${log || '<p class="a-muted">Vacía.</p>'}
+    </div>`;
+}
+
+function errorCard(e) {
+  const c = e.last_context ?? {};
+  const actions = [
+    e.status === 'new' && `<button class="a-btn" data-err="${esc(e.fingerprint)}:seen">Visto</button>`,
+    e.status !== 'fixed' && `<button class="a-btn ok" data-err="${esc(e.fingerprint)}:fixed">Arreglado</button>`,
+    e.status !== 'wontfix' && `<button class="a-btn ghost" data-err="${esc(e.fingerprint)}:wontfix">Ignorar</button>`,
+    e.status !== 'new' && `<button class="a-btn" data-err="${esc(e.fingerprint)}:new">Reabrir</button>`,
+  ].filter(Boolean).join('');
+  const json = esc(JSON.stringify({ message: e.message, stack: e.stack, source: e.source, build: e.build, channel: e.channel, count: e.count, context: c }));
+  return `
+    <div class="a-card" data-json="${json}">
+      <div class="a-row"><b>${esc(e.message)}</b><span class="a-badge b-${esc(e.status)}">${esc(ERR_STATUS[e.status] ?? e.status)}</span></div>
+      <div class="a-kv">
+        <span>Veces</span><b>${e.count}</b>
+        <span>Versión</span><b>${esc(CH[e.channel] ?? e.channel)} · ${esc(e.build)}</b>
+        <span>Dónde</span><b>${esc(c.screen || '—')}${c.hole?.course ? ` · ${esc(c.hole.course)}` : ''}</b>
+        <span>Último</span><b>${esc(e.last_username || '—')} · ${when(e.last_seen)}</b>
+      </div>
+      <details><summary class="a-muted">Pila</summary><pre class="a-pre">${esc(e.stack || e.source || '—')}</pre></details>
+      <small class="a-muted">Primera vez ${when(e.first_seen)} · huella ${esc(e.fingerprint)}</small>
+      <div class="a-actions">${actions}<button class="a-btn ghost" data-copy>Copiar</button></div>
+    </div>`;
 }
 
 function playerCard(p) {

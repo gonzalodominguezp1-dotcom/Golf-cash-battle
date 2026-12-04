@@ -1059,6 +1059,48 @@ export class GolfGame {
   }
 
   /**
+   * Foto del hoyo para un reporte de tester (JPEG en data URL, lado mayor `maxSide`). Se dibuja un frame y se lee
+   * en la misma tarea: sin preserveDrawingBuffer, la canvas solo conserva la imagen hasta que el navegador la muestra.
+   * Devuelve null si no hay nada que fotografiar.
+   */
+  snapshot(maxSide = 1280) {
+    try {
+      if (this.disposed || !this.scene || !this.camera) return null;
+      if (this.usePost) this.composer.render(0);
+      else this.renderer.render(this.scene, this.camera);
+      const src = this.renderer.domElement;
+      if (!src.width || !src.height) return null;
+      const k = Math.min(1, maxSide / Math.max(src.width, src.height));
+      const out = document.createElement('canvas');
+      out.width = Math.round(src.width * k);
+      out.height = Math.round(src.height * k);
+      out.getContext('2d').drawImage(src, 0, 0, out.width, out.height);
+      return out.toDataURL('image/jpeg', 0.72);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Estado del hoyo para los reportes de tester y los errores automáticos (sin datos personales). */
+  debugState() {
+    const r2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : null);
+    return {
+      course: this.course?.name ?? null,
+      theme: this.course?.theme ?? null,
+      strokes: this.strokes ?? null,
+      sunk: !!this.sunk,
+      live: !!this.live,
+      tick: this.tick ?? null,
+      ball: this.ball ? { x: r2(this.ball.x), z: r2(this.ball.z), vx: r2(this.ball.vx), vz: r2(this.ball.vz), y: r2(this.ball.y) } : null,
+      toCup: this.ball && this.course ? r2(this.distanceToCup()) : null,
+      overview: !!this.overview,
+      paused: !!this.paused,
+      quality: getQuality(),
+      pixelRatio: r2(this.renderer?.getPixelRatio?.()),
+    };
+  }
+
+  /**
    * Golpes de cada rival; los que no han terminado juegan lo que les queda al
    * instante, a su ritmo, hasta que se acabe el tiempo (los que no emboquen
    * quedan descalificados con el máximo).
