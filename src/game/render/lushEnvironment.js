@@ -125,25 +125,6 @@ export function makeLushTree(kind, rng, x, y, z, leaves, detail = 2) {
   return g;
 }
 
-/**
- * Roble grande de un hoyo (course.trees): tronco ancho con el radio de la
- * física (t.r) a la altura de la bola y, encima, la copa (crown: el árbol
- * redondo del decorado nuevo, assets/roundTree.js, a lo grande), muy por
- * encima de donde vuela la bola (t.h).
- */
-export function makeOak(t, y, crown, detail = 2) {
-  const g = new THREE.Group();
-  const h = t.h + 0.9;
-  // trunk() va de r abajo a 0,6·r arriba: a media altura de vuelo (~0,5 m) mide ~t.r
-  g.add(new THREE.Mesh(trunk(h, t.r * 1.12, detail), barkMat));
-  // la copa arranca donde acaba el tronco ancho; su tronco fino queda dentro
-  crown.position.y = h - 2.4;
-  g.add(crown);
-  g.position.set(t.x, y - 0.05, t.z);
-  g.traverse((o) => o.isMesh && (o.castShadow = true));
-  return g;
-}
-
 /** Arbusto redondo bajo, de las mismas hojas que los árboles. */
 export function makeLushBush(rng, x, y, z, leaves, detail = 2) {
   const leaf = leaves[Math.floor(rng() * leaves.length)];

@@ -37,7 +37,7 @@ import { makeMotes } from './assets/motas.js';
 import { makeDecorClouds } from './assets/nubesDecor.js';
 import { makeMountains } from './assets/montanas.js';
 import { neonGlowAttribute, neonRelief, neonTerrainMaterial } from './assets/neonTerrain.js';
-import { lushMountains, makeGrassClump, makeLushCloud, makeOak, meadowGroundTexture } from './lushEnvironment.js';
+import { lushMountains, makeGrassClump, makeLushCloud, meadowGroundTexture } from './lushEnvironment.js';
 
 // tiempo compartido por los sombreadores animados del agua (el viento va en assets/wind.js)
 const windUniforms = { uTime: { value: 0 } };
@@ -362,7 +362,7 @@ export function buildEnvironment(scene, course, theme, rng) {
       if (volcano ? volcano.q(x, z) < 2.9 : y < waterY + 0.25) continue;
       if (river && river.dist(x, z) < river.w + 1.1) continue;
       // claro alrededor de los árboles del hoyo (los que tocan la bola)
-      if (course.trees?.some((t) => Math.hypot(x - t.x, z - t.z) < 3.4)) continue;
+      if (course.trees?.some((t) => Math.hypot(x - t.x, z - t.z) < 5)) continue;
       const before = decor.children.length;
       fn(x, y, z, d);
       if (d > FAR) for (let k = before; k < decor.children.length; k++) decor.children[k].traverse((o) => (o.castShadow = false));
@@ -452,12 +452,15 @@ export function buildEnvironment(scene, course, theme, rng) {
   }
   // --- los árboles del hoyo (course.trees): fuera del campo, la bola que salta rebota en ellos ---
   if (course.trees && !isNeon) {
-    // con su propio rng: no gasta tiradas del decorado (lo de detrás sale igual)
+    // el árbol redondo del decorado (assets/roundTree.js), variante «ancho» (copa en paraguas) a lo grande: su tronco
+    // mide ~t.r a la altura a la que vuela la bola. Semilla fija y sin girar: el tronco queda centrado en (t.x, t.z).
+    // Con su propio rng: no gasta tiradas del decorado (lo de detrás sale igual)
     const { leaves, bark } = roundTreePalette(theme);
     course.trees.forEach((t, i) => {
-      const crown = makeRoundTree(mulberry32(9173 + i * 7919), q.lod, bark === undefined ? { leaves, variant: 0 } : { leaves, bark, variant: 0 });
-      crown.scale.setScalar(OAK_CROWN_SCALE);
-      decor.add(makeOak(t, heightAt(t.x, t.z), crown, q.lod));
+      const oak = makeRoundTree(mulberry32(OAK_SEED + i), q.lod, bark === undefined ? { leaves, variant: 2 } : { leaves, bark, variant: 2 });
+      oak.scale.setScalar(t.r * OAK_SCALE_PER_R);
+      oak.position.set(t.x, heightAt(t.x, t.z) - 0.05, t.z);
+      decor.add(oak);
     });
   }
   // --- orillas del río: piedras, juncos y nenúfares (solo cerca: de lejos no se ven) ---
@@ -752,8 +755,9 @@ function shadowAll(g) {
 // ROUND_TREE_SCALE x (0,8..1,25) lo deja en ~2,2 m de alto de media (1,5-4,1 m): el mismo
 // peso visual en el paisaje, con menos dispersión (las variantes ya varían la altura).
 export const ROUND_TREE_SCALE = 0.95;
-// la copa de los robles del hoyo (course.trees): el árbol redondo a lo grande
-const OAK_CROWN_SCALE = 2.3;
+// los robles del hoyo (course.trees): con la semilla 9173 y la escala 3,2 el tronco mide ~0,48 m de radio a 0,5 m de altura
+const OAK_SEED = 9173;
+const OAK_SCALE_PER_R = 6.4;
 const NATURE_LEAVES = [0x2f9e44, 0x3bb54a, 0x25803a, 0x4cc25a]; // hojas del decorado viejo cuando el tema no trae paleta
 
 /** Paleta del árbol redondo para un tema: sus hojas (o las verdes de siempre) y la corteza por defecto. */

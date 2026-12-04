@@ -550,7 +550,7 @@ export const COURSES = [
     movers: [{ x: 0.2, z: -1, w: 0.6, d: 0.6, axis: 'z', range: 1.2, speed: 1.2 }],
     ramps: [OAK_RAMP.ramp],
     // el roble, fuera del campo, detrás de la valla de la derecha
-    trees: [{ x: 5.4, z: 4.4, r: 1, h: 1.6 }],
+    trees: [{ x: 4.8, z: 4.2, r: 0.5, h: 2.5 }],
     // el hoyo está en un embudo (montículo hundido: accel < 0 tira hacia dentro): lo que cae cerca rueda al hoyo
     mounds: [{ x: 2.6, z: -1, top: 0.3, base: 1.4, accel: -3.5, tint: 0xb8f09a }],
     waypoints: [[-2.4, 3.2], [-2.8, -3.2], [0.6, -5.9], [3.3, -5.2], [3.3, -2.6]],

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BALL_R, CUP_R, LOOP_LANE, LOOP_LANE_HALF, WALL_HALF, moverPos, tubeTable, wallSegmentsOf } from '../physics.js';
+import { BALL_R, CUP_R, GRAVITY, LOOP_LANE, LOOP_LANE_HALF, WALL_HALF, moverPos, tubeTable, wallSegmentsOf } from '../physics.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { dirtMaps, grassMaps, iceTexture, rockFloorMaps, roughTone, slopeShadeTexture, softDotTexture, woodMaps } from './textures.js';
@@ -159,7 +159,9 @@ export function buildCourse(scene, course, theme) {
   if (grounded && !neon) scene.add(collarMesh(course, theme));
   if (relief) {
     // el césped de verdad es una malla con relieve; la plataforma queda debajo
-    geo.translate(0, -0.03, 0);
+    // un embudo (montículo hundido, accel < 0) baja del suelo: la plataforma va por debajo de su fondo o lo tapa
+    const dip = Math.min(0, ...(course.mounds ?? []).map((m) => m.accel / GRAVITY));
+    geo.translate(0, -0.03 + dip, 0);
     scene.add(reliefSurface(course, grassMat));
   }
 
