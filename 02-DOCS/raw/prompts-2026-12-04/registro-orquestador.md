@@ -39,8 +39,8 @@ R4 y R5 van en serie (mismo flujo de emparejamiento). Máximo 4 ejecutores a la 
 | R1 | **hecha**, fusionada | 9890a0f, merge a729535 | verde / build ok | rev-cesped sonnet: APROBADO (solo cubre pérdida de contexto) |
 | R2 | **hecha**, fusionada en integración | 9bf9dfb, merge 1615826 | 2147 verde / build ok | rev-ganador sonnet: APROBADO |
 | R3 | **hecha**, fusionada | merge en integración | 2147 verde / build ok | rev-favicon sonnet: APROBADO (ojo: el logo de authScreen.js:191 usa el PNG 512, ahora con fondo negro) |
-| R7 | CAMBIOS pedidos por rev-tutorial opus (signIn debe adoptar el alta; rememberSignup solo si cuenta nueva; tests del cableado); devuelto a dev-tutorial | — | — | pendiente |
-| R6 | pendiente | — | — | — |
+| R7 | **hecha**, fusionada. Bloqueante: revisión humana antes de main (autenticación) | bc32f89, merge b315f0f | 2154 verde / build ok | seg-tutorial opus: sin riesgos; rev-tutorial opus: APROBADO en 2.ª ronda |
+| R6 | en ejecución (dev-economia sonnet), worktree r6-economia | — | — | pendiente rev-economia + seg-economia opus |
 | R4 | pendiente | — | — | — |
 | R5 | pendiente | — | — | — |
 
