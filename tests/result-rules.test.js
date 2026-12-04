@@ -109,9 +109,9 @@ test('streakLine: solo desde 2 victorias', () => {
 });
 
 test('legalLine: en vivo, cancelada, local de pago y práctica', () => {
-  assert.equal(legalLine({ mode: 'live', pot: 80, commission: 8, prize: 72 }), 'Bote 80 · comisión 8 · premio 72 · los bots no cuentan');
+  assert.equal(legalLine({ mode: 'live', pot: 80, commission: 8, prize: 72 }), 'Bote 80 · comisión 8 · premios 72 · los bots no cuentan');
   assert.equal(legalLine({ mode: 'live', cancelled: true }), 'Los bots no cuentan para el premio.');
-  assert.equal(legalLine({ mode: 'local', pot: 8, commission: 0.8, prize: 7.2 }), 'Bote 8 · comisión 0.80 · premio 7.20');
+  assert.equal(legalLine({ mode: 'local', pot: 8, commission: 0.8, prize: 7.2 }), 'Bote 8 · comisión 0.80 · premios 7.20');
   assert.equal(legalLine({ mode: 'practice' }), '');
   assert.equal(legalLine({ mode: 'practice', pot: 0, commission: 0, prize: 0 }), '');
 });

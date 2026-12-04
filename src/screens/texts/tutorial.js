@@ -31,7 +31,7 @@ register('tutorial', {
 
   tablesTitle: 'Mesas y bote',
   // settle (src/match/MatchService.js): empate en cabeza -> tiro de desempate; solo se reparte si sigue empatado
-  tablesText: 'Las entradas de los jugadores forman el bote. Quien gana se lleva el bote menos un {pct} % de comisión. Si hay empate, se juega un tiro de desempate.',
+  tablesText: 'Las entradas de los jugadores forman el bote. Con 4 o más jugadores hay premio por puesto: el 3.º recupera su entrada, el 2.º gana un {bonus} % más y el 1.º se lleva el resto, con un {pct} % de comisión descontada en cada puesto. Con menos jugadores, el 1.º se lleva el bote menos la comisión. Si hay empate, se juega un tiro de desempate.',
   tablesNote: 'Son créditos de demostración: no tienen valor real.',
 
   skinsTitle: 'Skins, marcos y avatar',

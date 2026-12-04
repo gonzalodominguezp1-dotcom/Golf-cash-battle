@@ -2,7 +2,7 @@ import './skinReveal.css'; // rayos giratorios (.sr-rays) del revelado de skins
 import './tutorial.css';
 import { sfx } from '../game/audio.js';
 import { icon } from './icons.js';
-import { HOLE_TIME_LIMIT, PLATFORM_COMMISSION } from '../config.js';
+import { HOLE_TIME_LIMIT, PLATFORM_COMMISSION, SECOND_PLACE_BONUS } from '../config.js';
 import { t } from '../screens/texts/index.js';
 import '../screens/texts/tutorial.js';
 import { startTour, nextStep, prevStep, toggleDevice, tourView, tutorialKey, firstPaint } from '../screens/tutorialRules.js';
@@ -53,7 +53,7 @@ function stepBody(v) {
     case 'timer':
       return `<h2 class="tut-h" id="tut-h">${esc(t('tutorial.timerTitle'))}</h2><p class="tut-p">${esc(t('tutorial.timerText', { s: HOLE_TIME_LIMIT }))}</p>`;
     case 'tables':
-      return `<h2 class="tut-h" id="tut-h">${esc(t('tutorial.tablesTitle'))}</h2><p class="tut-p">${esc(t('tutorial.tablesText', { pct: Math.round(PLATFORM_COMMISSION * 100) }))}</p><p class="tut-note">${esc(t('tutorial.tablesNote'))}</p>`;
+      return `<h2 class="tut-h" id="tut-h">${esc(t('tutorial.tablesTitle'))}</h2><p class="tut-p">${esc(t('tutorial.tablesText', { pct: Math.round(PLATFORM_COMMISSION * 100), bonus: Math.round(SECOND_PLACE_BONUS * 100) }))}</p><p class="tut-note">${esc(t('tutorial.tablesNote'))}</p>`;
     case 'finish':
       return `<h2 class="tut-h tut-h-big" id="tut-h">${esc(t('tutorial.finishTitle'))}</h2><p class="tut-p">${esc(t('tutorial.finishText'))}</p>`;
     default:

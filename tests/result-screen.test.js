@@ -67,7 +67,7 @@ test('final con victoria: premio con moneda, nivel, detalles con racha y legal; 
   assert.ok(el.querySelector('.rs-level .rs-claim'), 'recompensas pendientes en la franja de nivel');
   assert.equal(el.querySelector('.rs-next') === null, true);
   assert.doesNotMatch(el.textContent, /siguiente objetivo/i);
-  assert.match(el.querySelector('.rs-legal').textContent, /Bote 24 · comisión 2\.40 · premio 21\.60 · los bots no cuentan/);
+  assert.match(el.querySelector('.rs-legal').textContent, /Bote 24 · comisión 2\.40 · premios 21\.60 · los bots no cuentan/);
   assert.ok(el.classList.contains('tier--silver'));
   assert.ok(!el.classList.contains('overlay'));
   assert.equal(el.getAttribute('role'), 'dialog');
