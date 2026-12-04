@@ -1,4 +1,5 @@
 import { BALL_R, GRAVITY, LOOP_LANE, LOOP_PAD, insidePoly, loopTable, rampHeight, sampleAt, tubeTable } from '../physics.js';
+import { bridgeHeight, bridgesOf } from './courseModelRules.js';
 
 // Relieve que se ve: la física es plana (x, z) y aquí se saca la altura del
 // césped a partir de las pendientes y montículos del hoyo, para levantar la
@@ -121,7 +122,14 @@ function loopFlightPoint(l, tr) {
   return { x: l.x + dx * along + sx * side, y, z: l.z + dz * along + sz * side, nAlong: -sn, nY: c, dx, dz };
 }
 
-/** Dónde se dibuja el centro de la bola (también dentro de un looping o un tubo). */
+// puentes válidos de cada hoyo (una sola validación por hoyo, no por fotograma)
+const bridgeCache = new WeakMap();
+function bridgesOfCached(course) {
+  if (!bridgeCache.has(course)) bridgeCache.set(course, bridgesOf(course));
+  return bridgeCache.get(course);
+}
+
+/** Dónde se dibuja el centro de la bola (también dentro de un looping o un tubo, y sobre un puente: solo visual). */
 export function ballPose(course, ball) {
   const tr = ball.track;
   if (tr?.kind === 'loop' && tr.fly) {
@@ -136,8 +144,10 @@ export function ballPose(course, ball) {
     const q = sampleAt(tubeTable(course.portals[tr.i]), tr.s);
     return { x: q.x, y: q.y, z: q.z, ground: groundHeight(course, q.x, q.z), onTrack: true };
   }
-  // las rampas son una cuña encima del césped; en el aire la bola va por encima
-  const g = groundHeight(course, ball.x, ball.z) + (course.ramps ? rampHeight(course, ball.x, ball.z) : 0);
+  // las rampas son una cuña encima del césped; en el aire la bola va por encima. Los puentes del modelo glTF
+  // (course.model.bridges) la suben solo a la vista: la física sigue plana
+  const g = groundHeight(course, ball.x, ball.z) + (course.ramps ? rampHeight(course, ball.x, ball.z) : 0)
+    + (course.model?.bridges ? bridgeHeight(bridgesOfCached(course), ball.x, ball.z) : 0);
   // en un hoyo con borde la bola baja dentro de la boca (cup.y < 0) o bota sobre ella
   return { x: ball.x, y: g + BALL_R + (ball.air?.y ?? 0) + (ball.cup?.y ?? 0), z: ball.z, ground: g, onTrack: false };
 }

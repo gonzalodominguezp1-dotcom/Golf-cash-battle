@@ -20,10 +20,12 @@ const offHandle = () => ({ ready: Promise.resolve(false), progress: 0, key: null
 
 /**
  * deps: importGame() -> Promise<GolfGame>, releaseHub(), releaseCurrentGame(), makeHolder() -> elemento,
- * enabled() -> boolean, timers ({ setTimeout, clearTimeout }), probe ({ mark(name, detail) }).
+ * enabled() -> boolean, timers ({ setTimeout, clearTimeout }), probe ({ mark(name, detail) }),
+ * preload(course) -> Promise (opcional): descarga lo pesado del hoyo (modelo glTF) en paralelo con el import del juego;
+ * un fallo no para la preparación (prepare() vuelve a esperarlo con tope y, si no está, usa la pista de siempre).
  * req = { course, courseIndex, skin, instance, ghosts, quality }.
  */
-export function createGamePreloader({ importGame, releaseHub = () => {}, releaseCurrentGame = () => {}, makeHolder = makeHiddenHolder, enabled = () => true, timers = globalThis, probe = null } = {}) {
+export function createGamePreloader({ importGame, releaseHub = () => {}, releaseCurrentGame = () => {}, makeHolder = makeHiddenHolder, enabled = () => true, timers = globalThis, probe = null, preload = null } = {}) {
   const mark = (name, detail) => { try { probe?.mark?.(name, detail); } catch { /* sin sonda */ } };
   let gen = 0;
   let state = 'idle'; // 'idle' | 'preparing' | 'ready'
@@ -80,6 +82,8 @@ export function createGamePreloader({ importGame, releaseHub = () => {}, release
       try {
         releaseCurrentGame();
         releaseHub();
+        // el modelo del hoyo empieza a bajar ya, a la vez que el código del juego
+        if (preload && req.course) Promise.resolve().then(() => preload(req.course)).catch(() => {});
         const GolfGame = await importGame();
         if (stale()) return false;
         box = makeHolder();

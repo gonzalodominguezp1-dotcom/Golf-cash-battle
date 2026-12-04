@@ -24,6 +24,7 @@ export const STATIC_COURSE_PREVIEWS = {
   'El Templo de la Selva': '/courses/course-16.webp',
   'El Glaciar': '/courses/course-17.webp',
   'El Viejo Roble': '/courses/course-18.webp',
+  'La Selva Esmeralda': '/courses/course-19.webp',
   'Desempate': '/courses/tiebreak.webp',
 };
 

@@ -114,6 +114,8 @@ const gamePreloader = createGamePreloader({
   makeHolder: () => makeHiddenHolder(document),
   enabled: () => WARM_IN_ROOM && !urlOff('warm'),
   probe: perf,
+  // modelo glTF del hoyo (course.model): se descarga mientras se importa el juego
+  preload: (course) => (course?.model ? import('./game/render/courseModel.js').then((m) => m.preloadCourseModel(course)) : null),
 });
 /** Lo que se prepara: el primer hoyo de la partida con la skin equipada y la calidad de ahora. */
 const warmRequest = (courseIndex, ghosts) => ({

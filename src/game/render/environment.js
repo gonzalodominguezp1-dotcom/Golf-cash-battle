@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { roughTone, softDotTexture } from './textures.js';
 import { bakeStatic } from './batch.js';
+import { flattenZones, inZones, modelZonesOf, tagLayer } from './courseModelRules.js';
 import { applyWind, setWindField, updateWind, windUniforms as windShared } from './assets/wind.js';
 import { quality } from './quality.js';
 import { makeRoundTree } from './assets/roundTree.js';
@@ -167,6 +168,8 @@ export function buildEnvironment(scene, course, theme, rng) {
     });
   }
 
+  // capas que un modelo glTF del hoyo puede ocultar (course.model.hide): terreno con su agua, decorado y fondo
+  let mark = scene.children.length;
   // --- terreno: colinas suaves con color por altura ---
   const flora = floraOf(theme);
   const size = 220, seg = Math.round((lush ? 180 : 130) * q.terrainSeg);
@@ -229,7 +232,13 @@ export function buildEnvironment(scene, course, theme, rng) {
     const ramp = THREE.MathUtils.smoothstep(d, 2, 16);
     return theme.terrainOffset * (1 - ramp * 0.3) - 0.55 + fbm(x * 0.06, z * 0.06) * 9 * ramp - 2.2 * ramp + ramp * ramp * 1.5;
   };
-  const heightAt = river ? (x, z) => river.carve(x, z, baseHeight(x, z)) : baseHeight;
+  // zonas del modelo glTF del hoyo (course.model.zones): el terreno se allana bajo sus estructuras y el decorado
+  // no sale dentro. Sin zonas (todos los demás hoyos) no cambia nada
+  const zones = modelZonesOf(course);
+  const blocked = (x, z, margin) => zones.length > 0 && inZones(zones, x, z, margin);
+  const heightAt = flattenZones(river ? (x, z) => river.carve(x, z, baseHeight(x, z)) : baseHeight, zones);
+  // el modelo glTF del hoyo asienta sus estructuras (nodos vis_struct_*) en este terreno (courseModel.js)
+  scene.userData.terrainHeightAt = heightAt;
   for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
   if (grounded && !course.noCup) {
     // sin losa debajo, el terreno se vería dentro del agujero: se hunden los
@@ -332,6 +341,7 @@ export function buildEnvironment(scene, course, theme, rng) {
     if (!grounded || river) scene.add(water);
   }
 
+  mark = tagLayer(scene, mark, 'terrain');
   // --- decorado ---
   // aspecto de farolillos, guirnalda, estrellas, motas y nubes de este tema (themeDecor.js)
   const look = theme.decor ?? {};
@@ -362,6 +372,7 @@ export function buildEnvironment(scene, course, theme, rng) {
       // nada bajo el agua, ni dentro o encima del volcán, ni en el cauce del río
       if (volcano ? volcano.q(x, z) < 2.9 : y < waterY + 0.25) continue;
       if (river && river.dist(x, z) < river.w + 1.1) continue;
+      if (blocked(x, z, 1.2)) continue; // dentro de una estructura del modelo (templo, ruinas...)
       // claro alrededor de los árboles del hoyo (los que tocan la bola)
       if (course.trees?.some((t) => Math.hypot(x - t.x, z - t.z) < 5)) continue;
       const before = decor.children.length;
@@ -476,7 +487,7 @@ export function buildEnvironment(scene, course, theme, rng) {
         const lat = sideK * (river.w + 0.15 + rng() * 1.1);
         const [x, z] = river.along(t + (rng() - 0.5), lat);
         const d = distToBounds(bounds, x, z);
-        if (d < 1.5 || r > 0.62 * q.decor + 0.15) continue;
+        if (d < 1.5 || r > 0.62 * q.decor + 0.15 || blocked(x, z, 0.6)) continue;
         const y = heightAt(x, z);
         const before = decor.children.length;
         // a ras de suelo, las piedras de la orilla tampoco pisan el claro del tee (salida pegada al borde: El Viejo Roble)
@@ -507,7 +518,7 @@ export function buildEnvironment(scene, course, theme, rng) {
         reach: GRASS_REACH,
         tint: grassTint,
         // fuera del agua y del cauce, y sin tapar el tee (la cámara está ahí detrás)
-        ok: (x, z, y) => y > waterY + 0.18 && (!river || river.dist(x, z) > river.w + 0.3) && Math.hypot(x - tx0, z - tz0) > 1.2,
+        ok: (x, z, y) => y > waterY + 0.18 && (!river || river.dist(x, z) > river.w + 0.3) && Math.hypot(x - tx0, z - tz0) > 1.2 && !blocked(x, z, 0.2),
       })
     : null;
 
@@ -538,17 +549,20 @@ export function buildEnvironment(scene, course, theme, rng) {
           reach: FLOWER_REACH,
           // como las flores de antes: ni bajo el agua ni en el cauce, y a ras de suelo algo más lejos de la pista
           ok: (x, z, y, d) =>
-            d >= (grounded ? 1.6 : 1.2) && y >= waterY + 0.25 && (!river || river.dist(x, z) >= river.w + 1.1) && Math.hypot(x - tx0, z - tz0) > 1.2,
+            d >= (grounded ? 1.6 : 1.2) && y >= waterY + 0.25 && (!river || river.dist(x, z) >= river.w + 1.1) && Math.hypot(x - tx0, z - tz0) > 1.2 && !blocked(x, z, 0.3),
         })
       : null;
 
+  mark = tagLayer(scene, mark, 'decor');
   // volcán de fondo (lava sin caldera): su sitio y su luz. De su boca sale la erupción; la montaña se crea al final
   let backVolcano = null;
   if (volcano) volcanoShell(scene, course, volcano, animated);
   else if (theme.lava) backVolcano = backVolcanoSite(scene, bounds, heightAt, animated);
   // montañas lejanas: las de la familia lush (meadowDay) como antes; el resto, con su ficha (themeDecor.js) y las 96 tiradas del antiguo
+  mark = scene.children.length;
   if (lush && theme.mountains) lushMountains(scene, theme.mountains, theme.skyHorizon, rng);
   else if (theme.mountains) replaceDraws(96, look.mountains && (() => makeMountains({ rng, level: q.lod, style: look.mountains })));
+  tagLayer(scene, mark, 'backdrop');
 
   // --- nubes ---
   // las lisas de la familia lush; las del resto de temas son las de assets/nubesDecor.js
@@ -599,7 +613,9 @@ export function buildEnvironment(scene, course, theme, rng) {
   }
 
   // montañas de los temas sin fondo de antes (propuestas aprobadas): una tirada, al final, para no mover el decorado de antes
+  mark = scene.children.length;
   if (!theme.mountains && look.mountains) addDecor(makeMountains({ rng, level: q.lod, style: look.mountains }));
+  tagLayer(scene, mark, 'backdrop');
 
   // erupción (assets/eruption.js): columna de ceniza y brasas sobre el cráter; solo volcán y caldera.
   // Va al final: su única tirada del rng no mueve el decorado de antes. Sin luces ni física.
@@ -629,11 +645,12 @@ export function buildEnvironment(scene, course, theme, rng) {
     animated.push((t) => setVolcanicLakeTime(t));
   }
 
+  mark = scene.children.length;
   // farolillos y guirnalda: los de antes no tiraban, así que su tirada (una cada uno) va lo último
   if (theme.lanterns && look.lanterns) addDecor(makeLanterns({ rng, spots: lanternSpots, level: q.lod, style: look.lanterns }));
   // antorchas: sitios fijos en tierra firme (0 tiradas) y una tirada del rng; sin luces (fase F2)
   if (theme.torches && look.torches) {
-    const dry = (x, z) => heightAt(x, z) >= waterY + TORCH_DRY && (!river || river.dist(x, z) > river.w + 0.8);
+    const dry = (x, z) => heightAt(x, z) >= waterY + TORCH_DRY && (!river || river.dist(x, z) > river.w + 0.8) && !blocked(x, z, 0.8);
     const spots = torchSpots(course, look.torches, dry).map(([x, z]) => ({ x, y: heightAt(x, z), z }));
     addDecor(makeTorches({ rng, spots, level: q.lod, style: look.torches }));
   }
@@ -641,11 +658,13 @@ export function buildEnvironment(scene, course, theme, rng) {
   if (backVolcano && look.backVolcano) {
     const mountain = makeBackVolcano({ rng, level: q.lod, style: look.backVolcano });
     mountain.group.position.set(...backVolcano.at);
+    mountain.group.userData.gcbLayer = 'backdrop';
     addDecor(mountain);
   }
   if (theme.festoon && look.festoon) addDecor(makeFestoon({ rng, spots: festoonPosts, level: q.lod, style: look.festoon }));
 
   bakeStatic(decor, scene, { center: new THREE.Vector3((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2) });
+  tagLayer(scene, mark, 'decor'); // farolillos, antorchas, guirnalda y el decorado horneado
   return {
     sun,
     sunDir,
