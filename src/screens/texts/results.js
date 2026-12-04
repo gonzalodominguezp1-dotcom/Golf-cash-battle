@@ -74,6 +74,7 @@ register('results', {
   podiumTitle: 'Clasificación',
   you: 'Tú',
   rankingOpen: 'Ver clasificación completa',
+  winner: 'Ganador',
   botTag: 'sin premio',
   rowTiebreak: 'Desempate {d} m',
   rowOutOfTime: 'Hoyo {n} fuera de tiempo',

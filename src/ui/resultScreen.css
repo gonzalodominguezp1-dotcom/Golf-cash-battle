@@ -104,6 +104,10 @@
 }
 .rs-sb-row.is-me > :first-child::after { border-left: 1px solid var(--rs-a); }
 .rs-sb-row.is-me > :last-child::after { border-right: 1px solid var(--rs-a); }
+.rs-sb-row.is-winner:not(.is-me) > * { background: color-mix(in srgb, var(--rs-gold) 12%, transparent); }
+.rs-sb-row.is-winner:not(.is-me) > :first-child { box-shadow: inset 3px 0 0 var(--rs-gold); }
+.rs-sb-win { display: inline-flex; align-items: center; gap: 3px; color: var(--rs-gold); font-weight: 800; }
+.rs-sb-win svg { width: 12px; height: 12px; flex: none; fill: currentColor; transform-origin: center bottom; }
 .rs-sb-row.is-bot { color: var(--text-dim); }
 .rs-sb-pos { width: 26px; color: var(--muted); font: 900 15px/1 var(--display); }
 .rs-sb-pos--gold { color: var(--rs-gold); }
@@ -235,6 +239,7 @@
   .rs--final.rs--enter:not(.rs--skip) .rs-prize { animation: rs-fade 160ms ease-out 300ms backwards; }
   .rs--final.rs--enter:not(.rs--skip) .rs-sb-row > * { animation: rs-row-in 240ms var(--ease-out) var(--rs-d, 0ms) backwards; }
   .rs--final.rs--enter:not(.rs--skip) .rs-sb-row.is-me > *::after { animation: rs-lit 400ms ease-out var(--rs-flash, 0ms) backwards; }
+  .rs--final.rs--enter:not(.rs--skip) .rs-sb-win svg { animation: rs-pop 700ms var(--ease-out) 1000ms 2 backwards; }
   .rs--final.rs--enter:not(.rs--skip) .rs-mark::before { animation: rs-mark-in 180ms var(--ease-out) var(--rs-m, 0ms) backwards; }
   .rs--final.rs--enter:not(.rs--skip) .rs-bar i { animation: rs-fill 400ms var(--ease-out) 800ms backwards; }
   .rs--final.rs--enter:not(.rs--skip) .rs-level-n.is-up { animation: rs-jump 200ms var(--ease-out) 1200ms; }
