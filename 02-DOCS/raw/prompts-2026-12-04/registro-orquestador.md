@@ -36,10 +36,10 @@ R4 y R5 van en serie (mismo flujo de emparejamiento). Máximo 4 ejecutores a la 
 
 | Tarea | Estado | Commits | Tests / build | Revisor |
 |---|---|---|---|---|
-| R1 | ejecutor listo (contextRecovery.js), en revisión sonnet | — | 2148 verde / build ok | pendiente |
+| R1 | **hecha**, fusionada | 9890a0f, merge a729535 | verde / build ok | rev-cesped sonnet: APROBADO (solo cubre pérdida de contexto) |
 | R2 | **hecha**, fusionada en integración | 9bf9dfb, merge 1615826 | 2147 verde / build ok | rev-ganador sonnet: APROBADO |
-| R3 | ejecutor listo, en revisión sonnet | — | 2147 verde / build ok | pendiente |
-| R7 | ejecutor listo; seguridad opus: sin riesgos (nit: rememberSignup también en email_taken, AuthService.js:111, corregir); revisión código opus en curso | — | 2149 verde / build ok | pendiente |
+| R3 | **hecha**, fusionada | merge en integración | 2147 verde / build ok | rev-favicon sonnet: APROBADO (ojo: el logo de authScreen.js:191 usa el PNG 512, ahora con fondo negro) |
+| R7 | CAMBIOS pedidos por rev-tutorial opus (signIn debe adoptar el alta; rememberSignup solo si cuenta nueva; tests del cableado); devuelto a dev-tutorial | — | — | pendiente |
 | R6 | pendiente | — | — | — |
 | R4 | pendiente | — | — | — |
 | R5 | pendiente | — | — | — |
