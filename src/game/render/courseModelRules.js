@@ -111,6 +111,37 @@ export function flattenZones(heightAt, zones) {
   };
 }
 
+/**
+ * Puentes del modelo (course.model.bridges): solo visuales, la física sigue plana. Cada uno es un rectángulo
+ * { x0, x1, z0, z1 } con altura máxima h y eje axis ('z' o 'x': la dirección en la que se cruza). El tablero
+ * sigue y = h·sin(π·t), con t de 0 a 1 a lo largo del eje; fuera de todos los puentes, 0.
+ */
+export function bridgesOf(course) {
+  const list = course?.model?.bridges;
+  if (!Array.isArray(list)) return null;
+  const num = (v) => typeof v === 'number' && Number.isFinite(v);
+  const ok = list.filter((b) => b && num(b.x0) && num(b.x1) && num(b.z0) && num(b.z1) && num(b.h) && b.x0 !== b.x1 && b.z0 !== b.z1);
+  return ok.length ? ok : null;
+}
+
+/** Altura del tablero de un puente en t (0..1 a lo largo del eje): h·sin(π·t). */
+export function bridgeProfile(h, t) {
+  return t <= 0 || t >= 1 ? 0 : h * Math.sin(Math.PI * t);
+}
+
+/** Altura visual de los puentes en (x, z) (la mayor si se solapan); 0 fuera o sin puentes. */
+export function bridgeHeight(bridges, x, z) {
+  if (!bridges) return 0;
+  let h = 0;
+  for (const b of bridges) {
+    const x0 = Math.min(b.x0, b.x1), x1 = Math.max(b.x0, b.x1), z0 = Math.min(b.z0, b.z1), z1 = Math.max(b.z0, b.z1);
+    if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+    const t = b.axis === 'x' ? (x - x0) / (x1 - x0) : (z - z0) / (z1 - z0);
+    h = Math.max(h, bridgeProfile(b.h, t));
+  }
+  return h;
+}
+
 /** `hide` (lista de capas o atajos) → { layers: Set de capas válidas, unknown: [nombres que no existen] }. */
 export function resolveHide(hide) {
   const layers = new Set();

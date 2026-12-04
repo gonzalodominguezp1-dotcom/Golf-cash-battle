@@ -539,6 +539,9 @@ export const COURSES = [
     model: {
       url: '/models/selva-blender.glb',
       hide: ['floor'],
+      // puente de madera arqueado (nodo vis_bridge) sobre el paso seco del río: solo visual, la física sigue plana.
+      // La bola se dibuja sobre su tablero, y = h·sin(π·t) de z0 a z1 (courseModelRules.js, bridgeHeight)
+      bridges: [{ x0: 5.2, x1: 6.8, z0: 6.1, z1: 9.0, h: 0.25, axis: 'z' }],
       zones: [
         { poly: [[-1.55, -23.25], [8.0, -20.29], [11.25, -30.8], [1.7, -33.75]], flat: true },
         { poly: [[-4.99, -22.01], [-0.54, -23.15], [-1.01, -24.99], [-5.46, -23.85]], flat: true },

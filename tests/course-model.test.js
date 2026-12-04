@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { LAYER_ALIASES, MODEL_LAYERS, createModelCache, flattenZones, inZones, modelSpecOf, modelZonesOf, nearestSegment, nodeFlags, resolveHide, tagLayer, withTimeout, zoneDistance } from '../src/game/render/courseModelRules.js';
+import { LAYER_ALIASES, MODEL_LAYERS, bridgeHeight, bridgeProfile, bridgesOf, createModelCache, flattenZones, inZones, modelSpecOf, modelZonesOf, nearestSegment, nodeFlags, resolveHide, tagLayer, withTimeout, zoneDistance } from '../src/game/render/courseModelRules.js';
 
 // Modelo glTF por hoyo (course.model = { url, hide }): reglas puras (capas, nombres, caché) y montaje en la pista.
 
@@ -106,6 +106,52 @@ test('flattenZones: allana a y (o a la altura del centro con flat) y funde alred
   const f = flattenZones(slope, [{ poly: [[4, -1], [6, -1], [6, 1], [4, 1]], flat: true }]);
   assert.equal(f(4.2, 0), 5, 'flat: altura del centro');
   assert.equal(f(5.9, 0.5), 5);
+});
+
+test('puentes: perfil h·sin(π·t), cero fuera y en los extremos, eje x o z', () => {
+  assert.equal(bridgeProfile(0.25, 0), 0);
+  assert.equal(bridgeProfile(0.25, 1), 0);
+  assert.ok(Math.abs(bridgeProfile(0.25, 0.5) - 0.25) < 1e-12);
+  assert.equal(bridgeProfile(0.25, -0.1), 0);
+  const b = bridgesOf({ model: { bridges: [{ x0: 5.2, x1: 6.8, z0: 6.1, z1: 9.0, h: 0.25, axis: 'z' }, { x0: 1 }] } });
+  assert.equal(b.length, 1, 'los mal formados se ignoran');
+  assert.ok(Math.abs(bridgeHeight(b, 6, 7.55) - 0.25) < 1e-12, 'cima en el centro');
+  assert.ok(Math.abs(bridgeHeight(b, 5.3, 6.1 + 2.9 / 4) - 0.25 * Math.SQRT1_2) < 1e-12);
+  assert.equal(bridgeHeight(b, 6, 6.1), 0, 'a ras en el extremo');
+  assert.equal(bridgeHeight(b, 6, 5), 0, 'fuera a lo largo');
+  assert.equal(bridgeHeight(b, 7, 7.5), 0, 'fuera a lo ancho');
+  // z0 > z1 da lo mismo (perfil simétrico)
+  const r = bridgesOf({ model: { bridges: [{ x0: 5.2, x1: 6.8, z0: 9.0, z1: 6.1, h: 0.25 }] } });
+  assert.ok(Math.abs(bridgeHeight(r, 6, 6.5) - bridgeHeight(b, 6, 6.5)) < 1e-12);
+  const bx = bridgesOf({ model: { bridges: [{ x0: 0, x1: 2, z0: -1, z1: 1, h: 0.2, axis: 'x' }] } });
+  assert.ok(Math.abs(bridgeHeight(bx, 1, 0.9) - 0.2) < 1e-12, 'eje x: cima en x medio');
+  // sin puentes: nada
+  assert.equal(bridgesOf({}), null);
+  assert.equal(bridgesOf({ model: { url: 'x' } }), null);
+  assert.equal(bridgeHeight(null, 6, 7.5), 0);
+});
+
+test('ballPose: la bola (y su sombra, previsión y rivales) sube sobre el puente sin tocar la física', async () => {
+  const { ballPose } = await import('../src/game/render/terrain.js');
+  const { BALL_R } = await import('../src/game/physics.js');
+  const course = COURSES.find((c) => c.model?.bridges);
+  assert.ok(course, 'hay un hoyo con puente');
+  const [br] = course.model.bridges;
+  const cx = (br.x0 + br.x1) / 2, cz = (br.z0 + br.z1) / 2;
+  const ball = { x: cx, z: cz, vx: 0, vz: 0 };
+  const p = ballPose(course, ball);
+  assert.ok(Math.abs(p.ground - br.h) < 1e-9, 'sombra (ground) en el tablero');
+  assert.ok(Math.abs(p.y - (br.h + BALL_R)) < 1e-9);
+  assert.deepEqual(ball, { x: cx, z: cz, vx: 0, vz: 0 }, 'el estado de la bola no cambia');
+  // el mismo hoyo sin `model` (lo que ve la física y el servidor) y fuera del puente: idéntico a antes
+  const flat = { ...course, model: undefined };
+  assert.equal(ballPose(flat, ball).y, BALL_R);
+  assert.deepEqual(ballPose(course, { x: 0, z: 0, vx: 0, vz: 0 }), ballPose(flat, { x: 0, z: 0, vx: 0, vz: 0 }));
+  // los demás hoyos (sin puentes) no cambian en ningún punto
+  for (const c of COURSES.filter((k) => !k.model?.bridges)) {
+    const q = { x: c.tee[0], z: c.tee[1], vx: 0, vz: 0 };
+    assert.deepEqual(ballPose(c, q), ballPose({ ...c, model: undefined }, q), c.name);
+  }
 });
 
 test('tagLayer: marca lo añadido desde `from` sin pisar capas ya puestas', () => {

@@ -29,7 +29,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 
 CUP_R = 0.24
-FORD_Y = 0.012  # vado sobre el césped (y = 0) sin parpadeo de lejos
 SINK = 1.5  # zócalo enterrado de cada estructura: cubre las lomas del terreno del motor
 
 # ---------- paleta (sRGB, la del tema jungle algo más viva) ----------
@@ -258,6 +257,10 @@ def build_floor(L, M):
     ob = prism_from_poly(L.outline, -0.2, 0.0, 'floor_tmp')
     cutters = [prism_from_poly(poly, -1, 1, f'cut_w{i}') for i, poly in enumerate(L.water)]
     cutters.append(cyl_cutter(L.cup, CUP_R, 'cut_cup'))
+    # bajo el tablero del puente no hay césped (en los extremos irían a la misma altura y parpadearían)
+    for i, br in enumerate(L.d.get('model', {}).get('bridges') or BRIDGES):
+        za, zb = sorted((br['z0'], br['z1']))
+        cutters.append(prism_from_poly([(br['x0'], -za), (br['x1'], -za), (br['x1'], -zb), (br['x0'], -zb)], -1, 1, f'cut_b{i}'))
     for c in cutters:
         b = ob.modifiers.new('b' + c.name, 'BOOLEAN')
         b.operation = 'DIFFERENCE'
@@ -337,28 +340,104 @@ def apply_all(ob):
     bpy.data.meshes.remove(old)
 
 
-def build_fords(L, M):
-    """Vado de tablas pintado a ras de suelo (y = FORD_Y) en el paso seco entre dos aguas: no es un obstáculo,
-    solo marca por dónde se cruza el río sin mojarse."""
-    acc = Acc()
+# Puente del río si courses.js no trae model.bridges (los mismos valores que allí)
+BRIDGES = [{'x0': 5.2, 'x1': 6.8, 'z0': 9.0, 'z1': 6.1, 'h': 0.25, 'axis': 'z'}]
+
+
+def bridge_y(b, z):
+    """Altura del tablero (superficie de rodadura) en z del juego: h·sin(π·t), t = (z - z0)/(z1 - z0). La misma
+    función que usa el motor para subir la bola: el tablero la sigue al mm."""
+    t = (z - b['z0']) / (b['z1'] - b['z0'])
+    return b['h'] * math.sin(math.pi * t) if 0 <= t <= 1 else 0.0
+
+
+def build_bridges(L, M):
+    """Puente de madera arqueado sobre el paso del río: tablones sobre el perfil, largueros a los lados (enrasados
+    con el tablero: no hacen de pretil), pilotes que bajan al agua y barandilla de postes finos con pasamanos alto
+    (y + 0.58): la bola pasa por debajo, se ve que no es un muro. La física es plana."""
     rng = random.Random(9)
-    bb = [(min(p[0] for p in w), max(p[0] for p in w), min(p[1] for p in w), max(p[1] for p in w)) for w in L.water]
-    for i in range(len(bb)):
-        for j in range(len(bb)):
-            a, b = bb[i], bb[j]
-            gap = b[0] - a[1]
-            y0, y1 = max(a[2], b[2]), min(a[3], b[3])
-            if not (0.6 < gap < 2.6 and y1 - y0 > 0.6):
-                continue
-            x0, x1 = a[1] + 0.06, b[0] - 0.06
-            k = max(3, round((y1 - y0) / 0.22))
-            for t in range(k):
-                q0 = y0 + (y1 - y0) * t / k + 0.015
-                q1 = y0 + (y1 - y0) * (t + 1) / k - 0.015
-                c = jit(rng, pick(rng, WOOD), 0.05)
-                acc.face([(x0, q0, FORD_Y), (x1, q0, FORD_Y), (x1, q1, FORD_Y), (x0, q1, FORD_Y)], c)
+    acc = Acc()
+    bridges = L.d.get('model', {}).get('bridges') or BRIDGES
+    for b in bridges:
+        assert b.get('axis', 'z') == 'z', 'solo puentes que se cruzan a lo largo de z'
+        x0, x1 = b['x0'], b['x1']
+        za, zb = sorted((b['z0'], b['z1']))
+        Y = lambda z: bridge_y(b, z)
+        P = lambda x, z, y: Vector((x, -z, y))  # juego -> Blender
+        # tablones atravesados, con una junta oscura entre uno y otro
+        n = max(6, round((zb - za) / 0.16))
+        gap = 0.014
+        for k in range(n):
+            z0, z1 = za + (zb - za) * k / n, za + (zb - za) * (k + 1) / n
+            c = jit(rng, pick(rng, [0x9a6a3a, 0x8a5a32, 0xa8784a, 0x946436]), 0.05)
+            g0, g1 = z0 + gap / 2, z1 - gap / 2
+            # algún tablón un poco más corto o más largo por los lados (hecho a mano)
+            e0 = x0 - rng.uniform(0.0, 0.03)
+            e1 = x1 + rng.uniform(0.0, 0.03)
+            top = [P(e0, g0, Y(g0)), P(e1, g0, Y(g0)), P(e1, g1, Y(g1)), P(e0, g1, Y(g1))]
+            acc.face(top if True else top, [c, shade(c, 0.95), shade(c, 0.9), c])
+            th = 0.05
+            for zz in (g0, g1):
+                side = [P(e0, zz, Y(zz) - th), P(e1, zz, Y(zz) - th), P(e1, zz, Y(zz)), P(e0, zz, Y(zz))]
+                acc.face(side if zz == g0 else side[::-1], shade(c, 0.7))
+            # junta
+            if k < n - 1:
+                j0, j1 = g1, z1 + gap / 2
+                acc.face([P(x0, j0, Y(j0) - 0.02), P(x1, j0, Y(j0) - 0.02), P(x1, j1, Y(j1) - 0.02), P(x0, j1, Y(j1) - 0.02)], lin(0x2e1d10))
+        # largueros: vigas a los lados, por fuera del carril, con la cara de arriba enrasada con el tablero
+        m = 24
+        beam = lin(0x6c4326)
+        for (bx0, bx1) in ((x0 - 0.11, x0 - 0.01), (x1 + 0.01, x1 + 0.11)):
+            for k in range(m):
+                z0, z1 = za + (zb - za) * k / m, za + (zb - za) * (k + 1) / m
+                y0, y1 = Y(z0) + 0.005, Y(z1) + 0.005
+                bot0, bot1 = min(-0.2, y0 - 0.16), min(-0.2, y1 - 0.16)
+                acc.face([P(bx0, z0, y0), P(bx1, z0, y0), P(bx1, z1, y1), P(bx0, z1, y1)], shade(beam, 1.1))
+                acc.face([P(bx0, z0, bot0), P(bx0, z0, y0), P(bx0, z1, y1), P(bx0, z1, bot1)], beam)
+                acc.face([P(bx1, z1, bot1), P(bx1, z1, y1), P(bx1, z0, y0), P(bx1, z0, bot0)], shade(beam, 0.85))
+            for zz in (za, zb):
+                acc.face([P(bx0, zz, -0.2), P(bx1, zz, -0.2), P(bx1, zz, Y(zz) + 0.005), P(bx0, zz, Y(zz) + 0.005)], shade(beam, 0.8))
+        # pilotes en el agua y postes de la barandilla (sobre los largueros)
+        posts = [za + (zb - za) * f for f in (0.04, 0.27, 0.5, 0.73, 0.96)]
+        rail_h = 0.58
+        for xp in (x0 - 0.06, x1 + 0.06):
+            for zp in posts:
+                yt = Y(zp) + rail_h + 0.05
+                v, f = prism(6, 0.04, 0.035, yt + 0.5, z0=-0.5, rot=rng.random())
+                acc.mesh(v, f, lambda i, c, nr, p_: jit(rng, lin(0x7a4c2a) if nr.z < 0.5 else lin(0xb98a4a), 0.05), TRS(P(xp, zp, 0)))
+                # atadura de cuerda bajo el pasamanos
+                v, f = prism(6, 0.05, 0.05, 0.05, z0=Y(zp) + rail_h - 0.07)
+                acc.mesh(v, f, lin(0xd9b77a), TRS(P(xp, zp, 0)))
+            for zp in (za + (zb - za) * 0.385, za + (zb - za) * 0.615):
+                # pilotes gruesos en mitad del río, de la viga al fondo
+                v, f = prism(7, 0.07, 0.065, Y(zp) + 0.6, z0=-0.6, rot=rng.random())
+                acc.mesh(v, f, lambda i, c, nr, p_: jit(rng, lin(0x5a3a20), 0.06), TRS(P(xp + (0.03 if xp > x1 else -0.03), zp, 0)))
+            # pasamanos: listón que sigue el arco por encima de la bola
+            k = 16
+            for j in range(k):
+                z0, z1 = posts[0] + (posts[-1] - posts[0]) * j / k, posts[0] + (posts[-1] - posts[0]) * (j + 1) / k
+                y0, y1 = Y(z0) + rail_h, Y(z1) + rail_h
+                w, h = 0.035, 0.03
+                c = jit(rng, lin(0xa8784a), 0.04)
+                q = lambda dx, dy, z, y: P(xp + dx, z, y + dy)
+                acc.face([q(-w, h, z0, y0), q(w, h, z0, y0), q(w, h, z1, y1), q(-w, h, z1, y1)], shade(c, 1.1))
+                acc.face([q(-w, -h, z0, y0), q(-w, h, z0, y0), q(-w, h, z1, y1), q(-w, -h, z1, y1)], c)
+                acc.face([q(w, -h, z1, y1), q(w, h, z1, y1), q(w, h, z0, y0), q(w, -h, z0, y0)], shade(c, 0.85))
+                acc.face([q(-w, -h, z1, y1), q(w, -h, z1, y1), q(w, -h, z0, y0), q(-w, -h, z0, y0)], shade(c, 0.6))
+            # cuerda que cuelga entre poste y poste (por fuera, bajo el pasamanos)
+            for zp0, zp1 in zip(posts, posts[1:]):
+                k = 6
+                pts = []
+                for j in range(k + 1):
+                    z = zp0 + (zp1 - zp0) * j / k
+                    sag = 0.1 * math.sin(math.pi * j / k)
+                    pts.append(P(xp + (0.035 if xp > x1 else -0.035), z, Y(z) + rail_h - 0.06 - sag))
+                for p0, p1 in zip(pts, pts[1:]):
+                    d = Vector((0, 0, 0.012))
+                    acc.face([p0 - d, p1 - d, p1 + d, p0 + d], lin(0xc9a66a))
     if len(acc):
-        return [acc.build('nocast_ford', M['vc'])]  # dentro del campo: no es vis_struct_ (el motor no lo asienta en su terreno)
+        # dentro del campo, en coordenadas del juego tal cual: no es vis_struct_ (el motor no lo asienta en su terreno)
+        return [acc.build('vis_bridge', M['struct'])]
     return []
 
 
@@ -643,6 +722,18 @@ def render_checks(L, outdir, tag='selva', only='', heights=None):
     gp = bpy.data.objects.new('ground_preview', me)
     sc.collection.objects.link(gp)
     tmp.append(gp)
+    # agua del motor (a -0.12) bajo los huecos del césped, solo para ver el puente con su río
+    x0, x1, y0, y1 = L.box
+    me = bpy.data.meshes.new('water_preview')
+    me.from_pydata([(x0, y0, -0.12), (x1, y0, -0.12), (x1, y1, -0.12), (x0, y1, -0.12)], [], [(0, 1, 2, 3)])
+    wm = bpy.data.materials.new('water_preview')
+    wm.use_nodes = True
+    wm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = lin(0x2aa6b8)
+    wm.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.15
+    me.materials.append(wm)
+    wp = bpy.data.objects.new('water_preview', me)
+    sc.collection.objects.link(wp)
+    tmp.append(wp)
     sc.render.engine = 'CYCLES'
     sc.cycles.device = 'CPU'
     sc.cycles.samples = 16
@@ -677,6 +768,11 @@ def render_checks(L, outdir, tag='selva', only='', heights=None):
     shots.append(('tee', Vector((tx - 0.6, ty - 3.4, 1.6)), Vector((tx + 2.5, ty + 4.0, 0.15)), 55))
     # cenital
     shots.append(('top', Vector((cx, cy, 60)), Vector((cx, cy + 0.01, 0)), 40))
+    # el puente: desde atrás, como la cámara de juego, y de lado
+    br = (L.d.get('model', {}).get('bridges') or BRIDGES)[0]
+    bx, bz = (br['x0'] + br['x1']) / 2, (br['z0'] + br['z1']) / 2
+    shots.append(('bridge', Vector((bx - 0.6, -(bz + 3.6), 1.5)), Vector((bx, -(bz - 0.5), 0.1)), 55))
+    shots.append(('bridge_side', Vector((bx - 3.2, -(bz - 1.6), 1.0)), Vector((bx, -bz, 0.15)), 50))
     # el fondo con el templo
     shots.append(('back', Vector((cx + 2, L.box[3] - 4, 3.0)), Vector((cx + 1, L.box[3] + 12, 2.0)), 60))
     out = []
@@ -786,7 +882,7 @@ def main():
     reset()
     M = setup_materials()
     build_floor(L, M)
-    build_fords(L, M)
+    build_bridges(L, M)
     zones = build_structures(L, M)
     tris = 0
     for ob in COLL.objects:
