@@ -1,0 +1,252 @@
+// Aspecto del decorado de cada tema: farolillos, guirnalda, estrellas, motas flotantes y nubes.
+// Solo dibujo: nada de aquí llega a la física.
+//
+// - UNA ficha por tema, escrita entera. Ninguna hereda ni comparte objetos con otra: para cambiar un tema se edita
+//   solo su ficha y los demás no se mueven (lo comprueba tests/theme-decor.test.js).
+// - themes.js cuelga cada ficha en theme.decor. Los módulos de assets/ (farolillos, estrellas, motas, nubesDecor)
+//   leen solo su apartado; sin apartado, ese elemento no tiene diseño nuevo en el tema.
+// - Los colores de los farolillos van en el mismo orden que sus PointLight del juego (fase F2): no se cambian aquí
+//   sin cambiar también la luz.
+//
+// Campos:
+//   lanterns { shape: 'barrel' | 'hex' | 'round' | 'float', frame, colors[], halo (m) }
+//   festoon  { post, wire, socket, colors[] } (lleva sus postes, sin farolillos)
+//   torches  { gap (m entre antorchas a lo largo del contorno), near y far (m: a qué distancia de la pista pueden ir),
+//              stone, cane, knot, basket, rim, ember, flame[3] (corazón, cuerpo, punta), halo, size } (solo en tierra firme)
+//   stars    { tints[], band (0..1, parte de las estrellas en la franja), tilt (rad), size (m), twinkle (0..1) }
+//   motes    { kind: 'firefly' | 'neon' | 'ember' | 'leaf', count (en Alto), color, accent, size (m), rise (m/s), sway (m) }
+//   snow     { kind: 'snow' y lo mismo que motes } (nieve que cae)
+//   backVolcano { rock, ash, burnt, lava, lavaHot, glow, glowSize (m) } (volcán de fondo)
+//   cupHalo  { base, top, spark, height (m), flare (radio de arriba, en radios del hoyo), strength (0..0,6) }
+//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon'), colors[] (uno por obstáculo, en
+//              orden), body, trim, wood (mushroom, totem, buoy y cactus), lamp (buoy), warn[2] (colores de aviso), glow, warnGlow }
+//   cupRim   { kind ('petals' | 'shells' | 'glyphs' | 'frost' | 'sunburst' | 'leaves' | 'stars' | 'magma' | 'tech'), ring y
+//              ringGlow (aro del hoyo), a, b, c, tip (colores del dibujo), glow, pulse (0..1, cuánto late) }
+//   mountains { kind ('terraces' | 'peaks' | 'mesas' | 'hills'), count, dist, height, width ([min, max]), sun, ambient,
+//              haze (color del aire), hazeAmt (bruma en toda la montaña), hazeFar (bruma de más en las lejanas),
+//              mist + mistTop (neblina al pie y hasta qué altura relativa), y la paleta de su tipo: tiers[4] + stone
+//              (terraces), shade + lit (roca) + snow + snowShade + snowFrom (peaks), strata + top (mesas), dark + mid +
+//              light + rim (hills). Sin ficha, no hay montañas nuevas (ver montanas.js)
+//   clouds   { top, belly, rim, y: [min, max] (altura), r: [min, max] (distancia al hoyo), puff: [min, max] (tamaño),
+//              stretch, height, haze (0..1, cuánto las tapa la niebla como mucho) }
+//            La cámara solo ve una franja baja del cielo: con más altura o menos distancia, las nubes no se ven.
+//   mill     { kind ('wood' | 'tower' | 'neon'), base (zócalo), body, bodyAlt (tablas, banda o paneles), trim (esquinas y
+//              marcos), roof, roofAlt (hiladas), window, windowGlow, door (paso), arm, sail, sailAlt (lona a rayas), cap
+//              (buje), tip (bombilla de las puntas, o null), edge (aristas de luz, o null), glow, bulbs } (molinos.js;
+//              en laboratorio, sin visto bueno)
+//   loop     { kind ('day' | 'night' | 'neon'), colors[] (uno por looping, en orden: los de su luz), bed, line, curb, curbAlt
+//              (null = el color del looping), hull, rail, accentRails, frame, spine, plate, plateAlt, lip, sign, glow }
+//              (loopings.js; en laboratorio, sin visto bueno)
+//   ramp     { kind ('basalt' | 'wood' | 'ice'), slab y inset (m: losa y apoyo metido), speed (flechas, m/s), deck, edge, under,
+//              support, arrow, arrowGlow, accent, accentGlow, stripeA y stripeB (labio), seam } (rampas.js; en laboratorio)
+//   boost    { kind ('ice' | 'planks' | 'cyber' | 'ascii' | 'sign' | 'fair'), base, baseAlt, arrow, arrowEdge, frame, frameAlt, accent,
+//              speed, glow, pulse (pulso del hoyo 15) } (aceleradores.js; en laboratorio)
+//   pit      { wall (paradas [profundidad m, color, brillo]), shadeJitter, floor { color, glow }, veins { count por calidad, len,
+//              width, color, glow }, icicles { count por calidad, len [min, max], radius, color, tip, glow }, rim (remate de aviso:
+//              width, edgeW, stripe, slant, jag, a, b, edge y sus brillos), pulse } (huecos.js; en laboratorio)
+//   bunker   { snow (nieve polvo), tint, glow, glowColor, height (m, lomo), rim, damp [humedad o barro: cantidad, escala],
+//              grain [granulado: cantidad, granos por metro], deco { shape ('none' | 'pebble' | 'shell' | 'leaf'), density,
+//              size, scale, a, b }, glitch { amount (0 = sin glitch), band, shift, speed, a, b } } (bunkeres.js; en
+//              laboratorio). Conchas solo en beach y beachNight, hojas solo en autumn y jungle, glitch solo en neón
+
+export const THEME_DECOR = {
+  meadow: {
+    obstacles: { kind: 'mushroom', colors: [0x2fb8a0, 0x7a5cff, 0xffb84a], body: 0xf2ead6, trim: 0xffffff, wood: 0x8a6238, warn: [0xe0561e, 0xf4f1e6], glow: 0.3, warnGlow: 0.25 },
+    cupRim: { kind: 'petals', ring: 0xffffff, ringGlow: 0.5, a: 0x3fe0c0, b: 0xa08cff, c: 0x1f7a4c, tip: 0xeafff6, glow: 0.35, pulse: 0.25 },
+    clouds: { top: 0x3f7086, belly: 0x1a3442, rim: 0x3f8f7c, y: [9, 15], r: [70, 92], puff: [2.7, 5.4], stretch: 1.5, height: 0.6, haze: 0.3 },
+    bunker: { snow: false, tint: 0xf6e6c4, glow: 0.3, glowColor: 0xfff0d8, height: 0.035, rim: 0.76, damp: [0.08, 1.4], grain: [0.2, 90], deco: { shape: 'pebble', density: 0.07, size: 0.035, scale: 3, a: 0x9a8c78, b: 0x6f6656 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  // sin nubes aquí: las suyas son las de la familia lush (lushEnvironment.js)
+  meadowDay: {
+    obstacles: { kind: 'mushroom', colors: [0xe8483a, 0xffa92e, 0x9b59d6], body: 0xfff3dc, trim: 0xffffff, wood: 0xa8713f, warn: [0xe8483a, 0xfffaf0], glow: 0.05, warnGlow: 0.05 },
+    cupRim: { kind: 'petals', ring: 0xffffff, ringGlow: 0.15, a: 0xff6fa3, b: 0xffd23f, c: 0x3f9f45, tip: 0xfff6fb, glow: 0.05, pulse: 0 },
+    // El Molino del Prado: casa de madera con tejado de paja y velas a rayas; looping de feria azul con bordillos rojos
+    mill: {
+      kind: 'wood', base: 0x9a958a, body: 0xa8713f, bodyAlt: 0x8f5c30, trim: 0x5e3b1e, roof: 0xc9a45a, roofAlt: 0xb08a44,
+      window: 0x4a6fa5, windowGlow: 0, door: 0x3a2a1e, arm: 0x7a4a24, sail: 0xfff6e0, sailAlt: 0xe8483a, cap: 0x6e4526, tip: null, edge: null, glow: 0, bulbs: false,
+    },
+    loop: {
+      kind: 'day', colors: [0xff5a4e, 0x3d8bff, 0xffc145], bed: 0x2f86d6, line: 0xffffff, curb: 0xe8483a, curbAlt: 0xfffaf0, hull: 0xa8713f,
+      rail: 0xf4f4f0, accentRails: false, frame: 0x7a4c2a, spine: 0x8a5a30, plate: 0x8f949c, plateAlt: 0x6f747e, lip: 0xe8b83c, sign: 0xfffaf0, glow: 0,
+    },
+    boost: { kind: 'fair', base: 0x2f86d6, baseAlt: 0x4a9fe8, arrow: 0xfffaf0, arrowEdge: 0xe8483a, frame: 0xe8483a, frameAlt: 0x9e2f24, accent: 0xfffaf0, speed: 1.4, glow: 0, pulse: false },
+    // El Viejo Roble: rampa de tablas de feria (madera clara con flechas rojas y blancas)
+    ramp: { kind: 'wood', slab: 0.05, inset: 0.04, speed: 0.6, deck: 0xb07a45, edge: 0x8a5a32, under: 0x3a2616, support: 0x7d776a, arrow: 0xfffaf0, arrowGlow: 0, accent: 0xe8483a, accentGlow: 0, stripeA: 0xe8483a, stripeB: 0xfffaf0, seam: 0x5e3b1e },
+    bunker: { snow: false, tint: 0xfff6e2, glow: 0.12, glowColor: 0xffffff, height: 0.035, rim: 0.78, damp: [0.06, 1.4], grain: [0.18, 90], deco: { shape: 'pebble', density: 0.07, size: 0.035, scale: 3, a: 0xa89a84, b: 0x7a705e }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  jungle: {
+    obstacles: { kind: 'totem', colors: [0x1fc49a, 0xff8a2e, 0x3f8fe8], body: 0xd8ac6c, trim: 0xe6cf9a, wood: 0x7a4c2a, warn: [0xd9382a, 0xf4e2b4], glow: 0.2, warnGlow: 0.05 },
+    cupRim: { kind: 'glyphs', ring: 0xfffaf0, ringGlow: 0.15, a: 0x8f8162, b: 0xe8b93c, c: 0x2f8f78, tip: 0xb3a37e, glow: 0.2, pulse: 0 },
+    torches: {
+      gap: 7, near: 1.6, far: 4,
+      stone: 0x6f6a62, cane: 0xb98a4a, knot: 0x6b4423, basket: 0x7a4a24, rim: 0xd9a760, ember: 0xff5a14,
+      flame: [0xfff1b0, 0xffa01e, 0xe8380a], halo: 0xff7a20, size: 1.3,
+    },
+    // montañas: torres de selva escalonadas (templo-montaña) que salen de la neblina: cantiles de piedra del color de los
+    // muros, repisas de selva cada vez más claras y una copa redonda (2026-12-01, laboratorio)
+    mountains: {
+      kind: 'terraces', count: 10, dist: [88, 110], height: [16, 30], width: [20, 30], sun: [-0.45, 0.85, 0.3], ambient: 0.55,
+      tiers: [0x1f5a3c, 0x2f7a46, 0x3f9450, 0x5aae58], stone: 0xa89a78,
+      haze: 0xbfe6cf, hazeAmt: 0.15, hazeFar: 0.3, mist: 0.75, mistTop: 0.38,
+    },
+    clouds: { top: 0xffffff, belly: 0xb4d3c8, rim: 0xfff4d6, y: [9, 14], r: [58, 72], puff: [2.6, 5.2], stretch: 1.15, height: 0.8, haze: 0.2 },
+    ramp: { kind: 'wood', slab: 0.05, inset: 0.04, speed: 0.6, deck: 0x8a5a32, edge: 0x6c4326, under: 0x2c1d12, support: 0x6f6a5a, arrow: 0xe9c46a, arrowGlow: 0, accent: 0xcaa66a, accentGlow: 0, stripeA: 0xe9c46a, stripeB: 0x3a2414, seam: 0x3a2616 },
+    bunker: { snow: false, tint: 0x8c6a46, glow: 0.12, glowColor: 0xd8c0a0, height: 0.026, rim: 0.6, damp: [0.6, 1.6], grain: [0.12, 70], deco: { shape: 'leaf', density: 0.12, size: 0.05, scale: 3, a: 0x4f7a2c, b: 0x7a6a28 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  beach: {
+    obstacles: { kind: 'buoy', colors: [0xff3d5a, 0xff8a2e], body: 0x2a4a68, trim: 0xf6fbff, wood: 0x8a6238, lamp: 0xffd86b, warn: [0xff3d5a, 0xf6fbff], glow: 0.9, warnGlow: 0.3 },
+    cupRim: { kind: 'shells', ring: 0xffffff, ringGlow: 0.5, a: 0xd8c08a, b: 0xff7a9c, c: 0x35d6e8, tip: 0xf4e4b8, glow: 0.4, pulse: 0.2 },
+    clouds: { top: 0x365f88, belly: 0x13263e, rim: 0x2f9fb0, y: [9, 15], r: [70, 92], puff: [2.4, 4.8], stretch: 1.9, height: 0.45, haze: 0.3 },
+    bunker: { snow: false, tint: 0xfff4e0, glow: 0.3, glowColor: 0xfff2dc, height: 0.03, rim: 0.8, damp: [0.06, 1.2], grain: [0.18, 100], deco: { shape: 'shell', density: 0.1, size: 0.04, scale: 3, a: 0xfff4ea, b: 0xf2b8a0 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  sunset: {
+    obstacles: { kind: 'mushroom', colors: [0xff5f8f, 0xff9a3c, 0x8f5cff], body: 0xf6e2d0, trim: 0xfff0c0, wood: 0x7a4a38, warn: [0xff5a3c, 0xffe9c4], glow: 0.3, warnGlow: 0.25 },
+    cupRim: { kind: 'sunburst', ring: 0xffffff, ringGlow: 0.5, a: 0xff9a3c, b: 0xff5f8f, c: 0xa05cff, tip: 0xffe08a, glow: 0.4, pulse: 0.2 },
+    lanterns: { shape: 'barrel', frame: 0x2e1a26, colors: [0xff4a3d, 0xffb020, 0xff5fb0, 0xffe066, 0x5fd8ff], halo: 0.95 },
+    mountains: { kind: 'peaks', count: 12, dist: [88, 110], height: [12, 24], width: [16, 26], sun: [-0.7, 0.5, -0.6], ambient: 0.5, shade: 0x160628, lit: 0x3a1458, snow: 0xe0607a, snowShade: 0x2a0c44, snowFrom: 0.86, lean: 0.08, jag: 0.08, haze: 0x6a1378, hazeAmt: 0.12, hazeFar: 0.3, mist: 0.75, mistTop: 0.45 },
+    clouds: { top: 0x5a2468, belly: 0x2a0d3a, rim: 0xff8a4a, y: [9, 15], r: [70, 92], puff: [2.6, 5.1], stretch: 2, height: 0.42, haze: 0.3 },
+    bunker: { snow: false, tint: 0xffd8b4, glow: 0.32, glowColor: 0xffc8a0, height: 0.035, rim: 0.74, damp: [0.08, 1.4], grain: [0.2, 90], deco: { shape: 'pebble', density: 0.07, size: 0.035, scale: 3, a: 0xb0705a, b: 0x8a5240 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  snow: {
+    obstacles: { kind: 'ice', colors: [0x5cc8f0, 0x7a9cff], body: 0xeaf6ff, trim: 0xc8f4ff, warn: [0x2a6fe0, 0xeaf6ff], glow: 0.3, warnGlow: 0.35 },
+    cupRim: { kind: 'frost', ring: 0xffffff, ringGlow: 0.5, a: 0x6fb8e0, b: 0x8fd0f0, c: 0x9fe8ff, tip: 0xf4fcff, glow: 0.45, pulse: 0.25 },
+    snow: { kind: 'snow', count: 600, color: 0xffffff, accent: 0xb8e4ff, size: 0.11, rise: -0.6, sway: 0.5 },
+    clouds: { top: 0x24466a, belly: 0x0d1c30, rim: 0x4fd0b0, y: [9, 15], r: [70, 92], puff: [2.7, 5.4], stretch: 1.6, height: 0.55, haze: 0.3 },
+    boost: { kind: 'ice', base: 0xa9d8f5, baseAlt: 0x6fb2e2, arrow: 0xffffff, arrowEdge: 0x3f9be0, frame: 0xf2f9ff, frameAlt: 0x8fb8d6, accent: 0xffffff, speed: 1.4, glow: 0.15, pulse: false },
+    bunker: { snow: false, tint: 0xf2ece0, glow: 0.3, glowColor: 0xeef2ff, height: 0.035, rim: 0.8, damp: [0.05, 1.2], grain: [0.16, 90], deco: { shape: 'pebble', density: 0.05, size: 0.035, scale: 3, a: 0x9aa0aa, b: 0x767c88 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  glacier: {
+    obstacles: { kind: 'ice', colors: [0x3fa6dc, 0x4f8fe0], body: 0xfbfdff, trim: 0x9fdcf6, warn: [0x1a5fc0, 0xf4fbff], glow: 0.05, warnGlow: 0.05 },
+    cupRim: { kind: 'frost', ring: 0x1f5f94, ringGlow: 0, a: 0x3f8fc4, b: 0x5fb0dc, c: 0x2f7fb3, tip: 0x8fd0f0, glow: 0, pulse: 0 },
+    snow: { kind: 'snow', count: 600, color: 0xffffff, accent: 0xa9cbe6, size: 0.12, rise: -0.6, sway: 0.5 },
+    // montañas: agujas alpinas (cuernos inclinados) que salen de la neblina: roca pizarra a la vista en los cantiles, nieve
+    // en las caras tendidas, nieve azul a sombra y blanca a sol (así la cima se recorta contra el horizonte claro)
+    mountains: {
+      kind: 'peaks', count: 11, dist: [88, 110], height: [18, 32], width: [14, 22], sun: [0.45, 0.75, 0.4], ambient: 0.45,
+      shade: 0x34496a, lit: 0x8ea4bf, snow: 0xffffff, snowShade: 0x8fa9d2, snowFrom: 0.5,
+      haze: 0xe4f1fa, hazeAmt: 0.12, hazeFar: 0.3, mist: 0.9, mistTop: 0.45,
+    },
+    clouds: { top: 0xffffff, belly: 0xb9cfe2, rim: 0xfff1df, y: [9, 14], r: [58, 72], puff: [2.4, 5], stretch: 1.4, height: 0.65, haze: 0.2 },
+    ramp: { kind: 'ice', slab: 0.04, inset: 0.04, speed: 0.8, deck: 0xe6f2fa, edge: 0xb8dcf0, under: 0x4f7ea2, support: 0x8cbede, arrow: 0x2f7fb3, arrowGlow: 0.35, accent: 0xd6f0ff, accentGlow: 0.15, stripeA: 0xe8f6ff, stripeB: 0x2f7fb3, seam: 0x9cc6e2 },
+    pit: { wall: [[0, 0xf2fbff, 0.25], [0.08, 0xbfe6fb, 0.2], [0.22, 0x7cc4ec, 0.18], [0.45, 0x3f8fc8, 0.12], [0.8, 0x1d4f86, 0.05], [1.3, 0x0b1c38, 0], [2.2, 0x02050c, 0]], shadeJitter: 0.14, floor: { color: 0x03070f, glow: 0 }, veins: { count: { low: 0, medium: 0, high: 0 }, len: 0.5, width: 0.02, color: 0x9ad8ff, glow: 0 }, icicles: { count: { low: 6, medium: 10, high: 16 }, len: [0.12, 0.3], radius: 0.03, color: 0xbfe6fb, tip: 0xf4fcff, glow: 0.3 }, rim: { width: 0.2, edgeW: 0.03, stripe: 0.32, slant: 0.12, jag: 0.03, a: 0xf4fbff, aGlow: 0.05, b: 0x2f7fb3, bGlow: 0.1, edge: 0x9ad8ff, edgeGlow: 0.45 }, pulse: { speed: 0.8, amount: 0.08 } },
+    bunker: { snow: true, tint: 0xe2eeff, glow: 0.14, glowColor: 0xe8f4ff, height: 0.045, rim: 0.82, damp: [0, 1], grain: [0.08, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0x8a8070, b: 0x6a6256 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  canyon: {
+    obstacles: { kind: 'cactus', colors: [0xff5fa0, 0xffc13c], body: 0x3f9a5c, trim: 0xfff0c8, wood: 0x9a5a34, warn: [0xffc13c, 0x5a1a24], glow: 0.35, warnGlow: 0.3 },
+    cupRim: { kind: 'sunburst', ring: 0xfff6e0, ringGlow: 0.5, a: 0xffc13c, b: 0x6a1f30, c: 0x8f3040, tip: 0xffe2a0, glow: 0.25, pulse: 0.15 },
+    mountains: { kind: 'mesas', count: 9, dist: [88, 110], height: [12, 24], width: [16, 26], sun: [0.6, 0.75, -0.2], ambient: 0.38, strata: [0x4a1820, 0x62242a, 0x7a322e, 0x5c2226, 0x904232], top: 0xb8603e, haze: 0x330f1e, hazeAmt: 0.15, hazeFar: 0.3, mist: 0.75, mistTop: 0.4 },
+    clouds: { top: 0x8a3a50, belly: 0x3a1526, rim: 0xd0603a, y: [9, 15], r: [70, 92], puff: [2.3, 4.5], stretch: 2.2, height: 0.38, haze: 0.3 },
+    bunker: { snow: false, tint: 0xf09468, glow: 0.3, glowColor: 0xff9a70, height: 0.04, rim: 0.7, damp: [0.05, 1.2], grain: [0.22, 80], deco: { shape: 'pebble', density: 0.1, size: 0.035, scale: 3, a: 0x8a4a2e, b: 0x6a3624 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  autumn: {
+    obstacles: { kind: 'mushroom', colors: [0xc23a1e, 0x8a4ab0, 0x5a7a2e], body: 0xf0dcb8, trim: 0xffe9b8, wood: 0x6e4526, warn: [0xb3261e, 0xfff0cc], glow: 0.2, warnGlow: 0.2 },
+    cupRim: { kind: 'leaves', ring: 0xffffff, ringGlow: 0.5, a: 0xb3321e, b: 0x7a2f6a, c: 0x6a4a1e, tip: 0xffd27a, glow: 0, pulse: 0 },
+    // sus motas son hojas que caen (bajan y no brillan), no luciérnagas
+    motes: { kind: 'leaf', count: 90, color: 0xffa200, accent: 0xd94f1a, size: 0.14, rise: -0.35, sway: 0.5 },
+    mountains: { kind: 'hills', count: 12, dist: [88, 110], height: [10, 18], width: [22, 34], sun: [0.55, 0.7, 0.4], ambient: 0.5, dark: 0x2a1020, mid: 0x4e2226, light: 0xa85a2e, rim: 0.5, haze: 0x291024, hazeAmt: 0.12, hazeFar: 0.3, mist: 0.7, mistTop: 0.45 },
+    clouds: { top: 0x432344, belly: 0x1b0e1e, rim: 0xd98a3a, y: [9, 15], r: [70, 92], puff: [2.7, 5.4], stretch: 1.6, height: 0.55, haze: 0.3 },
+    bunker: { snow: false, tint: 0xe2be8c, glow: 0.3, glowColor: 0xffd0a0, height: 0.035, rim: 0.72, damp: [0.18, 1.6], grain: [0.2, 85], deco: { shape: 'leaf', density: 0.14, size: 0.05, scale: 3, a: 0xd9692a, b: 0xa8341e }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  night: {
+    obstacles: { kind: 'mushroom', colors: [0x4b8bff, 0xa06bff, 0xff8fd0], body: 0xdfe6ff, trim: 0xf4f8ff, wood: 0x6a5a7a, warn: [0xff5a6e, 0xeef2ff], glow: 0.4, warnGlow: 0.3 },
+    cupRim: { kind: 'stars', ring: 0xffffff, ringGlow: 0.5, a: 0x7cb3ff, b: 0xffe08a, c: 0xb48cff, tip: 0xffffff, glow: 0.6, pulse: 0.35 },
+    // Molinos de Noche: torre encalada con sillares, banda azul, teja, farol y bombillas en las aspas
+    mill: {
+      kind: 'tower', base: 0x6f6a78, body: 0xd9d2c5, bodyAlt: 0x3f5a8a, trim: 0x8a8496, roof: 0xb8403a, roofAlt: 0x8f2f2c,
+      window: 0xffc46b, windowGlow: 1, door: 0x2a2630, arm: 0x5a3a24, sail: 0xe8dcc0, sailAlt: 0xc9b48a, cap: 0x3d3d5c, tip: 0xffd27a, edge: null, glow: 0.9, bulbs: true,
+    },
+    lanterns: { shape: 'hex', frame: 0x23262f, colors: [0xff4a3d, 0xffb020, 0xff5fb0, 0xffe066, 0x5fd8ff], halo: 0.95 },
+    stars: { tints: [0xffffff, 0xcfe0ff, 0xfff0d0], band: 0.4, tilt: 0.5, size: 0.9, twinkle: 0.45 },
+    motes: { kind: 'firefly', count: 60, color: 0xd6ff7a, accent: 0x8fe03a, size: 0.26, rise: 0.05, sway: 0.7 },
+    clouds: { top: 0x446199, belly: 0x1a274a, rim: 0x7fa8e8, y: [9, 15], r: [70, 92], puff: [2.4, 5], stretch: 1.9, height: 0.45, haze: 0.3 },
+    bunker: { snow: false, tint: 0xb8c2dc, glow: 0.32, glowColor: 0xb0c4ff, height: 0.035, rim: 0.74, damp: [0.1, 1.4], grain: [0.18, 90], deco: { shape: 'pebble', density: 0.06, size: 0.035, scale: 3, a: 0x7c869e, b: 0x56607a }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  volcano: {
+    obstacles: { kind: 'basalt', colors: [0xff5a14, 0xff8a2a], body: 0x3a2e30, trim: 0x6a5652, warn: [0xffe08a, 0x1c1416], glow: 1.1, warnGlow: 0.5 },
+    cupRim: { kind: 'magma', ring: 0xfff0d8, ringGlow: 0.6, a: 0xff7a1a, b: 0xff3c0a, c: 0x1c1416, tip: 0x3a2c2c, glow: 1, pulse: 0.4 },
+    backVolcano: { rock: 0x2c2023, ash: 0x584a48, burnt: 0x170f11, lava: 0xff4a0c, lavaHot: 0xffc040, glow: 0xff5a14, glowSize: 12 },
+    cupHalo: { base: 0xffa030, top: 0xff3c0a, spark: 0xffe08a, height: 1.05, flare: 1.35, strength: 0.5 },
+    motes: { kind: 'ember', count: 140, color: 0xff7a2a, accent: 0xb3200a, size: 0.12, rise: 0.9, sway: 0.4 },
+    clouds: { top: 0x6a302a, belly: 0x2e1010, rim: 0xb0401c, y: [9, 15], r: [70, 92], puff: [3, 6], stretch: 1.3, height: 0.7, haze: 0.3 },
+    ramp: { kind: 'basalt', slab: 0.06, inset: 0.04, speed: 0.9, deck: 0x262022, edge: 0x342827, under: 0x120c0c, support: 0x1f1818, arrow: 0xff5a20, arrowGlow: 1, accent: 0xff3a10, accentGlow: 0.8, stripeA: 0xff8a2a, stripeB: 0x180f0f, seam: 0x0b0707 },
+    pit: { wall: [[0, 0x2e2220, 0], [0.1, 0x4f2c20, 0.04], [0.22, 0x221918, 0], [0.4, 0x5c2414, 0.14], [0.7, 0x120c0b, 0], [1.3, 0x050303, 0], [1.8, 0x3a0e04, 0.25], [2.2, 0xc8400e, 0.7]], shadeJitter: 0.22, floor: { color: 0xff5a14, glow: 0.85 }, veins: { count: { low: 4, medium: 6, high: 8 }, len: 0.6, width: 0.03, color: 0xff6a1a, glow: 1.1 }, icicles: { count: { low: 0, medium: 0, high: 0 }, len: [0.1, 0.2], radius: 0.03, color: 0x2e2220, tip: 0x2e2220, glow: 0 }, rim: { width: 0.2, edgeW: 0.03, stripe: 0.32, slant: 0.12, jag: 0.03, a: 0x1d1514, aGlow: 0, b: 0xff7a1a, bGlow: 0.55, edge: 0xffb040, edgeGlow: 0.9 }, pulse: { speed: 1.6, amount: 0.18 } },
+  },
+  caldera: {
+    obstacles: { kind: 'basalt', colors: [0xff6a1a, 0xffa030], body: 0x463838, trim: 0x786460, warn: [0xffd23f, 0x2a1a16], glow: 1, warnGlow: 0.45 },
+    cupRim: { kind: 'magma', ring: 0xfff0d8, ringGlow: 0.6, a: 0xffa030, b: 0xff5a1a, c: 0x2a2022, tip: 0x4a3a38, glow: 0.9, pulse: 0.4 },
+    cupHalo: { base: 0xffb040, top: 0xff5a1a, spark: 0xffe6a0, height: 0.95, flare: 1.3, strength: 0.45 },
+    motes: { kind: 'ember', count: 180, color: 0xff8a3a, accent: 0xb82a0c, size: 0.11, rise: 0.7, sway: 0.4 },
+    clouds: { top: 0x5c3a36, belly: 0x2e1a1a, rim: 0xc8602c, y: [9, 15], r: [70, 92], puff: [3, 6], stretch: 1.3, height: 0.7, haze: 0.3 },
+    ramp: { kind: 'basalt', slab: 0.06, inset: 0.04, speed: 0.9, deck: 0x2b2326, edge: 0x3b2d2b, under: 0x150e0e, support: 0x241b1b, arrow: 0xff7a1a, arrowGlow: 1.1, accent: 0xff5212, accentGlow: 0.9, stripeA: 0xffa53a, stripeB: 0x1a1414, seam: 0x0d0909 },
+  },
+  // neón: estrellas blancas con algún destello de la paleta de su tema (theme.neon); sin nubes: las suyas son ASCII
+  neon: {
+    obstacles: { kind: 'neon', colors: [0x00f0ff, 0xff007f, 0xffd23f], body: 0x1a1830, trim: 0x2c2a4a, warn: [0xff007f, 0x16142a], glow: 0.9, warnGlow: 0.6 },
+    cupRim: { kind: 'tech', ring: 0x00f0ff, ringGlow: 0.7, a: 0x00f0ff, b: 0xff007f, c: 0xffd23f, tip: 0xffffff, glow: 0.6, pulse: 0.3 },
+    stars: { tints: [0xffffff, 0xffffff, 0x00f0ff, 0xff007f], band: 0.3, tilt: -0.4, size: 0.85, twinkle: 0.5 },
+    motes: { kind: 'neon', count: 120, color: 0x00f0ff, accent: 0xff007f, size: 0.16, rise: 0.25, sway: 0.3 },
+    // Looping Neón: pista oscura, bordillos y barandillas de luz cian, espinazo rosa
+    loop: {
+      kind: 'neon', colors: [0x00f0ff, 0xff007f, 0xffd23f], bed: 0x161c3c, line: 0xffffff, curb: 0x1c2248, curbAlt: null, hull: 0x101428,
+      rail: 0x00f0ff, accentRails: true, frame: 0x2a3158, spine: 0xff007f, plate: 0x1c2030, plateAlt: 0x323a54, lip: 0x2a3158, sign: 0x0c0e1e, glow: 0.9,
+    },
+    boost: { kind: 'ascii', base: 0x03070f, baseAlt: 0x0a2230, arrow: 0x00f0ff, arrowEdge: 0xe8feff, frame: 0x00f0ff, frameAlt: 0x0a1626, accent: 0xff007f, speed: 1.6, glow: 0.8, pulse: false },
+    bunker: { snow: false, tint: 0x5a5470, glow: 0.22, glowColor: 0x6a64a0, height: 0.03, rim: 0.7, damp: [0, 1], grain: [0.22, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0x8a8070, b: 0x6a6256 }, glitch: { amount: 0.6, band: 9, shift: 0.05, speed: 1.4, a: 61695, b: 0xff007f } },
+  },
+  neonPink: {
+    obstacles: { kind: 'neon', colors: [0xff007f, 0x00ffa3, 0x8a5cff], body: 0x20142c, trim: 0x38244a, warn: [0x00ffa3, 0x1a1024], glow: 0.9, warnGlow: 0.6 },
+    cupRim: { kind: 'tech', ring: 0xff007f, ringGlow: 0.7, a: 0xff007f, b: 0x00ffa3, c: 0x8a5cff, tip: 0xffffff, glow: 0.6, pulse: 0.3 },
+    stars: { tints: [0xffffff, 0xffffff, 0xff007f, 0x00ffa3], band: 0.3, tilt: 0.6, size: 0.85, twinkle: 0.5 },
+    motes: { kind: 'neon', count: 120, color: 0xff4fd8, accent: 0x00ffa3, size: 0.16, rise: 0.25, sway: 0.3 },
+    // Doble Looping: el primero rosa y el segundo menta (los colores de sus luces), espinazo violeta
+    loop: {
+      kind: 'neon', colors: [0xff007f, 0x00ffa3, 0x8a5cff], bed: 0x1e1230, line: 0xffffff, curb: 0x2a1840, curbAlt: null, hull: 0x140a22,
+      rail: 0xff007f, accentRails: true, frame: 0x38244a, spine: 0x8a5cff, plate: 0x201628, plateAlt: 0x3a2a4e, lip: 0x38244a, sign: 0x120a1c, glow: 0.9,
+    },
+    boost: { kind: 'sign', base: 0x0e0418, baseAlt: 0x3a0a2c, arrow: 0xff007f, arrowEdge: 0xfff0f8, frame: 0x00ffa3, frameAlt: 0x160a24, accent: 0x8a5cff, speed: 1.4, glow: 0.9, pulse: false },
+    bunker: { snow: false, tint: 0x5c4470, glow: 0.22, glowColor: 0x80508c, height: 0.03, rim: 0.7, damp: [0, 1], grain: [0.22, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0x8a8070, b: 0x6a6256 }, glitch: { amount: 0.6, band: 9, shift: 0.05, speed: 1.4, a: 0xff007f, b: 65443 } },
+  },
+  cyber2078: {
+    obstacles: { kind: 'neon', colors: [0x00f0ff, 0xff007f, 0xffd23f], body: 0x1a1830, trim: 0x2c2a4a, warn: [0xffd23f, 0x16142a], glow: 0.9, warnGlow: 0.6 },
+    cupRim: { kind: 'tech', ring: 0x00f0ff, ringGlow: 0.7, a: 0xffd23f, b: 0x00f0ff, c: 0xff007f, tip: 0xffffff, glow: 0.6, pulse: 0.3 },
+    // Cyberpunk2078: molino de paneles con aristas cian y velas rosas; looping de metal con bordillos de aviso amarillos
+    mill: {
+      kind: 'neon', base: 0x0e0c1e, body: 0x14122a, bodyAlt: 0x1d1a3a, trim: 0x2c2a4a, roof: 0x1d0f33, roofAlt: 0x26143f,
+      window: 0xffd23f, windowGlow: 0.9, door: 0x0a0914, arm: 0x222244, sail: 0x1a1830, sailAlt: 0xff007f, cap: 0x00f0ff, tip: 0xff007f, edge: 0x00f0ff, glow: 0.9, bulbs: false,
+    },
+    loop: {
+      kind: 'neon', colors: [0x00f0ff, 0xff007f, 0xffd23f], bed: 0x1a1d2a, line: 0xffd23f, curb: 0x16142a, curbAlt: 0xffd23f, hull: 0x12101f,
+      rail: 0x00f0ff, accentRails: true, frame: 0x2c2a4a, spine: 0xff007f, plate: 0x161a2e, plateAlt: 0x161a2e, lip: 0x2c2a4a, sign: 0x0c0e1e, glow: 0.9,
+    },
+    stars: { tints: [0xffffff, 0xffffff, 0x00f0ff, 0xff007f], band: 0.3, tilt: -0.4, size: 0.85, twinkle: 0.5 },
+    motes: { kind: 'neon', count: 120, color: 0x00f0ff, accent: 0xff007f, size: 0.16, rise: 0.25, sway: 0.3 },
+    boost: { kind: 'cyber', base: 0x1a1400, baseAlt: 0x2a2000, arrow: 0xffd23f, arrowEdge: 0xffd23f, frame: 0xf2f2f2, frameAlt: 0xb8b8b8, accent: 0xffd23f, speed: 0.9, glow: 0.3, pulse: true },
+    bunker: { snow: false, tint: 0x4a4854, glow: 0.2, glowColor: 0x5a5870, height: 0.03, rim: 0.7, damp: [0.2, 2.2], grain: [0.2, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0x8a8070, b: 0x6a6256 }, glitch: { amount: 0.6, band: 9, shift: 0.05, speed: 1.4, a: 0xffd23f, b: 58879 } },
+  },
+  gardenNight: {
+    obstacles: { kind: 'mushroom', colors: [0xff5fb0, 0x5fd8ff, 0xffb020], body: 0xece4ff, trim: 0xfff6d8, wood: 0x6a5478, warn: [0xff5fb0, 0xf6f0ff], glow: 0.4, warnGlow: 0.3 },
+    cupRim: { kind: 'petals', ring: 0xffffff, ringGlow: 0.5, a: 0xff7ac8, b: 0xb88cff, c: 0x2a7a5a, tip: 0xfff0fa, glow: 0.45, pulse: 0.25 },
+    // solo guirnalda, sin farolillos (usuario, 2026-12-01)
+    festoon: { post: 0x2a2438, wire: 0x222222, socket: 0x3a3028, colors: [0xff4a3d, 0xffb020, 0xff5fb0, 0xffe066, 0x5fd8ff] },
+    stars: { tints: [0xffffff, 0xe0d4ff, 0xffe2f2], band: 0.35, tilt: -0.6, size: 0.9, twinkle: 0.4 },
+    motes: { kind: 'firefly', count: 90, color: 0xd6ff7a, accent: 0xffd75a, size: 0.26, rise: 0.05, sway: 0.7 },
+    clouds: { top: 0x44377c, belly: 0x1b1638, rim: 0xc07ad8, y: [9, 15], r: [70, 92], puff: [2.6, 5.3], stretch: 1.7, height: 0.5, haze: 0.3 },
+    bunker: { snow: false, tint: 0xc8c0dc, glow: 0.32, glowColor: 0xc4b8ff, height: 0.035, rim: 0.74, damp: [0.1, 1.4], grain: [0.18, 90], deco: { shape: 'pebble', density: 0.06, size: 0.035, scale: 3, a: 0x8a82a0, b: 0x625a78 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  beachNight: {
+    obstacles: { kind: 'buoy', colors: [0xff7a2e, 0xff4a6a], body: 0x24405e, trim: 0xeaf8ff, wood: 0x7a5636, lamp: 0x7affea, warn: [0xff7a2e, 0xeaf8ff], glow: 0.9, warnGlow: 0.3 },
+    cupRim: { kind: 'shells', ring: 0xffffff, ringGlow: 0.5, a: 0xb8a67a, b: 0xff8a5a, c: 0x3ab8ff, tip: 0xe0d2a4, glow: 0.45, pulse: 0.25 },
+    // sin farolillos (salían del agua); las antorchas, en la orilla: la tierra firme empieza a 7-9 m (usuario, 2026-12-01)
+    torches: {
+      gap: 5, near: 1.6, far: 13,
+      stone: 0x6f6a62, cane: 0xb98a4a, knot: 0x6b4423, basket: 0x7a4a24, rim: 0xd9a760, ember: 0xff5a14,
+      flame: [0xfff1b0, 0xffa01e, 0xe8380a], halo: 0xff7a20, size: 1.3,
+    },
+    stars: { tints: [0xffffff, 0xd0f4ff, 0xbfe0ff], band: 0.5, tilt: 0.3, size: 0.95, twinkle: 0.4 },
+    motes: { kind: 'firefly', count: 50, color: 0x7affea, accent: 0x3ab8ff, size: 0.24, rise: 0.04, sway: 0.9 },
+    mountains: { kind: 'mesas', count: 8, dist: [88, 110], height: [8, 16], width: [16, 26], sun: [-0.4, 0.6, -0.5], ambient: 0.3, strata: [0x0e1e32, 0x142a44, 0x1a3452, 0x12243c, 0x22406a], top: 0x5aa6c8, haze: 0x0a1c3b, hazeAmt: 0.1, hazeFar: 0.3, mist: 0.7, mistTop: 0.4 },
+    clouds: { top: 0x4468a6, belly: 0x182a52, rim: 0x5fc8d8, y: [9, 15], r: [70, 92], puff: [2.4, 4.8], stretch: 2, height: 0.42, haze: 0.3 },
+    boost: { kind: 'planks', base: 0x3a4652, baseAlt: 0x242e38, arrow: 0x7affea, arrowEdge: 0x1f8fff, frame: 0x6b4a2e, frameAlt: 0x3a2618, accent: 0xb8fff4, speed: 1.4, glow: 0.55, pulse: false },
+    bunker: { snow: false, tint: 0xc6d0e8, glow: 0.34, glowColor: 0xb8d0ff, height: 0.03, rim: 0.76, damp: [0.08, 1.2], grain: [0.18, 100], deco: { shape: 'shell', density: 0.09, size: 0.04, scale: 3, a: 0xe4e0f0, b: 0xb8a8c8 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+};

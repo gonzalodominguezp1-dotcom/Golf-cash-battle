@@ -1,0 +1,255 @@
+import * as THREE from 'three';
+import { DecorBuilder, decorLevel } from './decorKit.js';
+import { flatQuad, flatTri } from './atraccionesKit.js';
+import { THEMES } from '../../themes.js';
+import { THEME_DECOR } from '../../themeDecor.js';
+
+// Rampas de salto por tema (laboratorio, 2026-12-02). Solo aspecto: la física (physics.js, rampHeight) no cambia.
+// - Una malla y un material por rampa. La cubierta es el plano exacto de la cuña física (sube h a lo largo de L).
+//   Nada sube por encima de la cubierta ni sale del rectángulo w × d: lo que se ve es lo que hay.
+// - Debajo de la cubierta va una losa de grosor `slab` y, metido `inset` hacia dentro, el apoyo (piedra, basalto o
+//   hielo). Las caras de la losa y del apoyo dan el volumen sin salir de la cuña.
+// - El dibujo (flechas que corren hacia el labio, placas, tablones, cuerdas, vetas, franjas del labio) sale del
+//   sombreador a partir de la posición local: sin texturas, sin rng. La calidad cambia el detalle del dibujo, no la malla.
+// - Sin luces (F2). update(t) solo mueve el tiempo del sombreador.
+//
+// Ejes locales (como buildRamp de course.js): la rampa sube hacia -z; el pie está en z = +L/2 (altura 0) y el labio en
+// z = -L/2 (altura h). x va de -W/2 a W/2. El llamante gira con RAMP_ROTATION y coloca el grupo en (r.x, suelo, r.z).
+
+/** Superficies (atributo aSurf): cubierta, canto de la losa, bajo de la losa, apoyo, labio de la losa, labio del apoyo. */
+export const RAMP_SURF = Object.freeze({ deck: 0, edge: 1, under: 2, support: 3, lip: 4, lipLow: 5 });
+/** Triángulos por rampa (iguales en las tres calidades) y llamadas de dibujo. */
+export const RAMP_TRIS = 16;
+export const RAMP_CALLS = 1;
+export const RAMP_KINDS = Object.freeze(['basalt', 'wood', 'ice']);
+
+/**
+ * Fichas por tema (se pasarán a themeDecor.js como `ramp`). Una ficha completa por tema, sin herencia.
+ * kind: 'basalt' | 'wood' | 'ice'. Colores en hex. slab/inset en metros. speed: m/s de las flechas.
+ */
+// las fichas viven en themeDecor.js (theme.decor.ramp): aquí solo se leen, por id de tema
+export const RAMP_FICHAS = Object.fromEntries(Object.entries(THEME_DECOR).filter(([, d]) => d.ramp).map(([id, d]) => [id, d.ramp]));
+
+const themeIdOf = (theme) => Object.keys(THEMES).find((k) => THEMES[k] === theme) ?? null;
+
+/** Ficha de la rampa del tema: la de su decorado (theme.decor.ramp) o la de RAMP_FICHAS; sin ninguna, la de volcano. */
+export function rampStyleOf(theme) {
+  if (theme?.decor?.ramp) return theme.decor.ramp;
+  return RAMP_FICHAS[themeIdOf(theme)] ?? RAMP_FICHAS.volcano;
+}
+
+/** Giro del grupo para que la rampa suba hacia r.dir (igual que buildRamp). */
+export const rampRotation = (r) => Math.atan2(-r.dir[0], -r.dir[1]);
+/** Largo (a lo largo de dir) y ancho de la rampa. */
+export const rampSize = (r) => (r.dir[0] !== 0 ? { L: r.w, W: r.d } : { L: r.d, W: r.w });
+
+const SURF_GLSL = /* glsl */ `
+  uniform float uTime;
+  uniform vec4 uRamp; // W, L, h, seed
+  uniform float uSpeed;
+  uniform vec3 uArrow; uniform float uArrowGlow;
+  uniform vec3 uAccent; uniform float uAccentGlow;
+  uniform vec3 uStripeA; uniform vec3 uStripeB; uniform vec3 uSeam;
+  varying float vSurf;
+  varying vec3 vLoc;
+  float rHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+`;
+
+// Dibujo por tipo. Entra: u (de lado a lado), v (desde el pie, en metros), y (altura); sale: col y glow.
+const KIND_GLSL = {
+  basalt: /* glsl */ `
+    if (vSurf < 0.5) {
+      #if RAMP_Q >= 1
+        // placas de basalto con juntas
+        vec2 cell = vec2(u * 2.6, v * 2.6 + floor(u * 2.6) * 0.5);
+        vec2 f = fract(cell);
+        float seam = 1.0 - smoothstep(0.0, 0.07, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
+        col *= 0.82 + 0.3 * rHash(floor(cell) + uRamp.w);
+        col = mix(col, uSeam, seam * 0.8);
+        glow += uAccent * uAccentGlow * seam * 0.35 * (0.6 + 0.4 * sin(uTime * 2.0 + v * 3.0));
+      #endif
+    } else if (vSurf > 3.5 && vSurf < 4.5) {
+      // labio: banda de lava
+      glow += uAccent * uAccentGlow * (0.8 + 0.2 * sin(uTime * 3.0 + u * 4.0));
+      col = mix(col, uStripeA, 0.5);
+    } else {
+      #if RAMP_Q >= 2
+        // vetas de lava en los costados
+        float w = abs(sin(y * 26.0 + sin(v * 5.0 + u * 3.0 + uRamp.w) * 1.8));
+        float vein = 1.0 - smoothstep(0.0, 0.12, w);
+        glow += uAccent * uAccentGlow * vein * 0.7;
+      #endif
+    }
+  `,
+  wood: /* glsl */ `
+    if (vSurf < 0.5 || (vSurf > 0.5 && vSurf < 1.5) || (vSurf > 3.5 && vSurf < 4.5)) {
+      // tablones de lado a lado
+      float k = floor(v / 0.16);
+      #if RAMP_Q >= 1
+        float fv = fract(v / 0.16);
+        col *= 0.84 + 0.28 * rHash(vec2(k, uRamp.w));
+        col = mix(col, uSeam, 1.0 - smoothstep(0.0, 0.08, min(fv, 1.0 - fv)));
+        #if RAMP_Q >= 2
+          col *= 0.94 + 0.06 * sin(u * 38.0 + rHash(vec2(k, 7.0)) * 6.0);
+        #endif
+      #endif
+      // cuerdas que atan los tablones, cada tres, cerca de los bordes
+      float rope = step(mod(k, 3.0), 0.5) * step(abs(abs(u) - (uRamp.x * 0.5 - 0.1)), 0.035);
+      if (vSurf > 0.5 && vSurf < 1.5) rope = step(mod(k, 3.0), 0.5);
+      col = mix(col, uAccent * (0.85 + 0.15 * sin(v * 120.0)), rope);
+      if (vSurf > 3.5) {
+        // labio: franjas de aviso pintadas
+        float s = step(0.5, fract((u + y) * 4.0));
+        col = mix(uStripeA, uStripeB, s);
+      }
+    } else if (vSurf > 2.5) {
+      #if RAMP_Q >= 1
+        // apoyo de piedra: hiladas con llagas
+        float row = floor(y / 0.09);
+        vec2 b = vec2((v + u + row * 0.11) / 0.22, y / 0.09);
+        vec2 fb = fract(b);
+        col *= 0.86 + 0.22 * rHash(floor(b) + uRamp.w);
+        col = mix(col, col * 0.55, 1.0 - smoothstep(0.0, 0.08, min(min(fb.x, 1.0 - fb.x), min(fb.y, 1.0 - fb.y))));
+      #endif
+    }
+  `,
+  ice: /* glsl */ `
+    if (vSurf < 0.5) {
+      #if RAMP_Q >= 2
+        // nieve pisada: motas
+        col *= 0.95 + 0.07 * rHash(floor(vec2(u, v) * 40.0));
+      #endif
+      #if RAMP_Q >= 1
+        // huellas de la cuchilla a lo largo
+        col = mix(col, uSeam, 0.35 * (1.0 - smoothstep(0.0, 0.015, abs(fract(u * 3.0 + 0.5) - 0.5))));
+      #endif
+    } else if (vSurf > 3.5 && vSurf < 4.5) {
+      float s = step(0.5, fract((u + y) * 4.0));
+      col = mix(uStripeA, uStripeB, s);
+      glow += uStripeB * uArrowGlow * s * 0.6;
+    } else {
+      // hielo: más claro arriba, brillo frío
+      col = mix(col, uAccent, smoothstep(0.0, uRamp.z, y) * 0.4);
+      glow += uAccent * uAccentGlow * 0.5;
+    }
+  `,
+};
+
+// Flechas que corren hacia el labio por la cubierta (todas las clases); se dejan 0,15 m a cada lado, como antes.
+const ARROW_GLSL = /* glsl */ `
+  if (vSurf < 0.5) {
+    float inner = step(abs(u), uRamp.x * 0.5 - 0.15) * step(0.12, v) * step(v, uRamp.y - 0.12);
+    float c = fract((v + abs(u) * 0.7 - uTime * uSpeed) / 0.42);
+    float a = smoothstep(0.5, 0.54, c) * (1.0 - smoothstep(0.76, 0.8, c)) * inner;
+    col = mix(col, uArrow, a);
+    glow += uArrow * uArrowGlow * a;
+  }
+`;
+
+function rampMaterial(s, kind, q, W, L, h, seed) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const uniforms = {
+    uTime: { value: 0 },
+    uRamp: { value: new THREE.Vector4(W, L, h, seed) },
+    uSpeed: { value: s.speed },
+    uArrow: { value: new THREE.Color(s.arrow) },
+    uArrowGlow: { value: s.arrowGlow },
+    uAccent: { value: new THREE.Color(s.accent) },
+    uAccentGlow: { value: s.accentGlow },
+    uStripeA: { value: new THREE.Color(s.stripeA) },
+    uStripeB: { value: new THREE.Color(s.stripeB) },
+    uSeam: { value: new THREE.Color(s.seam) },
+  };
+  mat.defines = { RAMP_Q: q };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aSurf;\nvarying float vSurf;\nvarying vec3 vLoc;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSurf = aSurf;\n  vLoc = position;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\n${SURF_GLSL}`)
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec3 col = diffuseColor.rgb;
+        vec3 glow = vec3(0.0);
+        float u = vLoc.x, v = uRamp.y * 0.5 - vLoc.z, y = vLoc.y;
+        ${KIND_GLSL[kind]}
+        ${ARROW_GLSL}
+        diffuseColor.rgb = col;`,
+      )
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += glow;');
+  };
+  mat.customProgramCacheKey = () => `ramp-${kind}-${q}`;
+  mat.userData.uniforms = uniforms;
+  return mat;
+}
+
+const C = (hex) => ({ color: new THREE.Color(hex), glow: 0 });
+
+/** Geometría de la cuña: cubierta, losa y apoyo metido hacia dentro. 16 triángulos. */
+function wedge(b, W, L, h, slab, inset, s) {
+  const hw = W / 2, iw = hw - inset, zf = L / 2, zl = -L / 2, hs = h - slab;
+  const z0 = zf - (slab * L) / h; // donde el bajo de la losa toca el suelo
+  const up = [0, 1, h / L], down = [0, -1, -h / L];
+  const surf = [];
+  const put = (id, fn) => {
+    const n0 = b.pos.length;
+    fn();
+    for (let k = n0 / 3; k < b.pos.length / 3; k++) surf.push(id);
+  };
+  // cubierta: el plano exacto de la cuña física
+  put(RAMP_SURF.deck, () => flatQuad(b, [-hw, 0, zf], [hw, 0, zf], [hw, h, zl], [-hw, h, zl], up, C(s.deck)));
+  for (const sx of [-1, 1]) {
+    const xo = sx * hw, xi = sx * iw;
+    // canto de la losa (de la cubierta a slab por debajo; al pie llega al suelo)
+    put(RAMP_SURF.edge, () => flatQuad(b, [xo, 0, zf], [xo, h, zl], [xo, hs, zl], [xo, 0, z0], [sx, 0, 0], C(s.edge)));
+    // bajo de la losa, paralelo a la cubierta
+    put(RAMP_SURF.under, () => flatQuad(b, [xi, 0, z0], [xo, 0, z0], [xo, hs, zl], [xi, hs, zl], down, C(s.under)));
+    // apoyo, metido inset hacia dentro
+    put(RAMP_SURF.support, () => flatTri(b, [xi, 0, z0], [xi, 0, zl], [xi, hs, zl], [sx, 0, 0], C(s.support)));
+  }
+  // labio: canto de la losa (ancho entero) y frente del apoyo
+  put(RAMP_SURF.lip, () => flatQuad(b, [-hw, hs, zl], [hw, hs, zl], [hw, h, zl], [-hw, h, zl], [0, 0, -1], C(s.edge)));
+  put(RAMP_SURF.lipLow, () => flatQuad(b, [-iw, 0, zl], [iw, 0, zl], [iw, hs, zl], [-iw, hs, zl], [0, 0, -1], C(s.support)));
+  return surf;
+}
+
+const QUALITY = { low: 0, medium: 1, high: 2 };
+
+/**
+ * Rampa nueva. r = la de courses.js ({ x, z, w, d, dir, h }); style = ficha del tema (rampStyleOf).
+ * Devuelve { group, mesh, update(t) }. El grupo sale girado (RAMP_ROTATION) y en el origen: el llamante lo coloca en
+ * (r.x, altura del suelo, r.z). Sin rng.
+ */
+export function makeRamp(r, { level = 'medium', style = null } = {}) {
+  const s = style ?? RAMP_FICHAS.volcano;
+  const kind = RAMP_KINDS.includes(s.kind) ? s.kind : 'basalt';
+  const q = QUALITY[decorLevel(level)];
+  const { L, W } = rampSize(r);
+  const h = r.h;
+  const slab = Math.min(s.slab, h * 0.5), inset = Math.min(s.inset, W * 0.2);
+  const b = new DecorBuilder();
+  const surf = wedge(b, W, L, h, slab, inset, s);
+  const geo = b.geometry();
+  geo.deleteAttribute('aGlow');
+  geo.setAttribute('aSurf', new THREE.Float32BufferAttribute(surf, 1));
+  // semilla del dibujo: de la posición de la rampa (sin rng)
+  const seed = (((Math.round(r.x * 100) * 73856093) ^ (Math.round(r.z * 100) * 19349663)) >>> 0) % 997;
+  const mat = rampMaterial(s, kind, q, W, L, h, seed);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'ramp';
+  mesh.castShadow = mesh.receiveShadow = true;
+  const group = new THREE.Group();
+  group.name = 'ramp';
+  group.add(mesh);
+  group.rotation.y = rampRotation(r);
+  const uTime = mat.userData.uniforms.uTime;
+  return {
+    group,
+    mesh,
+    update(t) {
+      uTime.value = t;
+    },
+  };
+}

@@ -1,0 +1,108 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { COURSES, TIEBREAK_COURSE } from '../src/game/courses.js';
+import { THEMES } from '../src/game/themes.js';
+import { THEME_DECOR } from '../src/game/themeDecor.js';
+import { GRASS_MIXES, grassMixOf } from '../src/game/render/assets/grass.js';
+import { flowerPaletteName } from '../src/game/render/assets/flower.js';
+import { fishPaletteName } from '../src/game/render/assets/fish.js';
+import { attractionStyle } from '../src/game/render/attractions.js';
+
+// Lo que elegía cada tema el 2026-12-01, antes de separar los temas: [césped, flores, peces, atracciones]
+const BEFORE = {
+  meadow: ['meadow', 'night', 'temperate', 'day'],
+  meadowDay: ['lush', 'day', 'temperate', 'day'],
+  jungle: ['jungle', 'jungle', 'jungle', 'day'],
+  beach: ['beach', null, 'tropical', 'day'],
+  sunset: ['meadow', 'sunset', 'temperate', 'night'],
+  snow: ['snow', null, 'cold', 'day'],
+  glacier: ['snow', null, null, 'day'],
+  canyon: ['desert', null, 'temperate', 'day'],
+  autumn: ['autumn', null, 'temperate', 'day'],
+  night: ['meadow', null, 'temperate', 'night'],
+  volcano: [null, null, null, 'day'],
+  caldera: [null, null, null, 'lava'],
+  neon: [null, null, null, 'neon'],
+  neonPink: [null, null, null, 'neon'],
+  gardenNight: ['meadow', 'night', 'koi', 'night'],
+  beachNight: ['beach', null, 'tropical', 'night'],
+  cyber2078: [null, null, null, 'neon'],
+};
+
+const pick = (theme) => {
+  const mix = grassMixOf(theme);
+  return [
+    mix ? Object.keys(GRASS_MIXES).find((k) => GRASS_MIXES[k] === mix) : null,
+    flowerPaletteName(theme),
+    fishPaletteName(theme),
+    attractionStyle(theme).kind,
+  ];
+};
+
+test('temas: césped, flores, peces y atracciones son los de antes de separarlos', () => {
+  assert.deepEqual(Object.keys(THEMES).sort(), Object.keys(BEFORE).sort());
+  for (const id of Object.keys(BEFORE)) assert.deepEqual(pick(THEMES[id]), BEFORE[id], id);
+});
+
+test('temas: cambiar estrellas, farolillos, motas o nubes no cambia césped, flores, peces ni atracciones', () => {
+  for (const id of Object.keys(THEMES)) {
+    for (const stars of [true, false]) {
+      for (const lanterns of [true, 'many', false]) {
+        const theme = { ...THEMES[id], stars, lanterns, festoon: false, floaters: undefined, clouds: 0xffffff };
+        assert.deepEqual(pick(theme), BEFORE[id], `${id} stars=${stars} lanterns=${lanterns}`);
+      }
+    }
+  }
+});
+
+test('temas: ninguno comparte objetos con otro (tampoco cyber2078 con neon)', () => {
+  const seen = new Map();
+  const walk = (value, id, path) => {
+    if (!value || typeof value !== 'object') return;
+    assert.ok(!seen.has(value), `${id}.${path} es el mismo objeto que ${seen.get(value)}`);
+    seen.set(value, `${id}.${path}`);
+    for (const [k, v] of Object.entries(value)) walk(v, id, `${path}.${k}`);
+  };
+  for (const [id, theme] of Object.entries(THEMES)) walk(theme, id, '');
+});
+
+// decisión del usuario (2026-12-01): el neón verde era agresivo para la vista, y Tubos Neón sigue con neonPink
+// decisión del usuario (2026-12-04): El Viejo Roble usa la pradera de día, como El Molino del Prado
+const SHARED = { neonPink: ['Doble Looping', 'Tubos Neón'], meadowDay: ['El Molino del Prado', 'El Viejo Roble'] };
+
+test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la pareja acordada) y no sobra ninguno', () => {
+  const all = [...COURSES, TIEBREAK_COURSE];
+  assert.equal(all.length, 19);
+  const byTheme = {};
+  for (const c of all) {
+    assert.ok(THEMES[c.theme], `${c.name}: tema ${c.theme}`);
+    (byTheme[c.theme] ??= []).push(c.name);
+  }
+  const repeated = Object.fromEntries(Object.entries(byTheme).filter(([, names]) => names.length > 1));
+  assert.deepEqual(repeated, SHARED);
+  assert.deepEqual(Object.keys(byTheme).sort(), Object.keys(THEMES).sort());
+});
+
+test('temas: cada ficha de decorado es de un tema que existe y cuelga de él', () => {
+  for (const id of Object.keys(THEME_DECOR)) assert.ok(THEMES[id], id);
+  for (const [id, theme] of Object.entries(THEMES)) assert.equal(theme.decor, THEME_DECOR[id] ?? null, id);
+});
+
+test('temas: la ficha tiene justo los elementos que el tema dibuja', () => {
+  for (const [id, theme] of Object.entries(THEMES)) {
+    const d = theme.decor ?? {};
+    assert.equal(!!d.lanterns, !!theme.lanterns, `${id}: farolillos`);
+    assert.equal(!!d.festoon, !!theme.festoon, `${id}: guirnalda`);
+    assert.equal(!!d.torches, !!theme.torches, `${id}: antorchas`);
+    assert.equal(!!d.stars, !!theme.stars, `${id}: estrellas`);
+    assert.equal(!!d.motes, !!theme.floaters, `${id}: motas`);
+    assert.equal(!!d.clouds, !theme.neon && !theme.lushEnv, `${id}: nubes`);
+  }
+});
+
+test('temas: las estrellas de neón solo usan blanco y la paleta de su tema', () => {
+  for (const id of ['neon', 'neonPink', 'cyber2078']) {
+    for (const c of THEMES[id].decor.stars.tints) assert.ok(c === 0xffffff || THEMES[id].neon.includes(c), `${id}: ${c.toString(16)}`);
+    assert.equal(THEMES[id].decor.motes.color, THEMES[id].floaters.color, `${id}: color de las motas`);
+  }
+});

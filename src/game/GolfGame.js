@@ -18,12 +18,27 @@ import { PerfGovernor } from './render/perfGovernor.js';
 import { ResolutionGovernor } from './render/resolutionGovernor.js';
 import { AimDots, Particles, Shockwaves } from './render/effects.js';
 import { labelTexture, softDotTexture } from './render/textures.js';
-import { createSkinMaterial } from './render/ballSkins.js';
+import { attachSkinDecor, createSkinMaterial } from './render/ballSkins.js';
 import { SkinFX } from './render/skins/skinFx.js';
 import { SKINS } from '../progress/skins.js';
+import { ghostHandleFor, prepareGhostHandles } from './rivalSkins.js';
 import { HOLE_TIME_LIMIT, maxStrokesOf } from '../config.js';
+import { PERF, perf } from './perfProbe.js';
+import { INTRO_SKIP } from './loadingFlags.js';
+import { introSkipAction } from './introSkip.js';
+import { t } from '../screens/texts/index.js';
+import '../screens/texts/common.js';
+import { beginTouch, blockPageGestures, hasFinePointer, pinchMove, releaseTouches, resetInput, shouldRequestPointerLock, touchGone, touchUp } from './pointerRules.js';
+import { createHoleTimer } from './holeTimer.js';
+import { aimPower, approachZoom, clampZoom, dragPower, touchAimPhase, touchReleaseShoots, wheelZoom } from './gestureRules.js';
+import { chunk, collectTextures, keyOf, runSteps, withCap, yieldToMain } from './warmupRules.js';
+import { collectSceneResources, disposeSceneResources } from './render/sceneDisposal.js';
+import { setWindField } from './render/assets/wind.js';
 import { setAmbient, setCharge, setRolling, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
 
+// Interruptor de rollback: false devuelve la carga anterior (compileAsync sin esperar y bucle directo).
+export const WARM_GPU = true;
+const WARM_CAP_MS = 6000;
 const INTRO_SECONDS = 2.2;
 const FOLLOW_DIST = 3.2;
 const FOLLOW_HEIGHT = 1.45;
@@ -35,20 +50,22 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
 const forwardOf = (yaw) => new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
 const lerpAngle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
-// una skin al azar por rival; no se repite hasta agotar el catálogo
-const pickRandomSkins = (n) => {
-  const pool = [];
-  return Array.from({ length: n }, () => {
-    if (!pool.length) pool.push(...SKINS);
-    return pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-  });
+// zona de ráfagas del viento compartido para un hoyo (la misma cuenta que buildEnvironment)
+const windFieldOf = (b) => ({ x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, radius: Math.hypot(b.maxX - b.minX, b.maxZ - b.minZ) / 2 + 40 });
+// lo que el tema cambia en el material de la bola (estudio claro u oscuro y su tinte; ver skinMaterial.js)
+const ballLook = (theme) => {
+  const dark = !!theme && !!(theme.dark || theme.neon || theme.lava || (theme.sunIntensity !== undefined && theme.sunIntensity < 2));
+  return `${dark}|${String(theme?.rim ?? '')}`;
 };
+// trabajo que no debe sumarse a la tarea del intercambio de escenas
+const whenIdle = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 0));
 
 /**
  * Hoyo en 3D con cámara en tercera persona detrás de la bola.
  * Controles táctiles: deslizar en cualquier parte mueve la cámara (y con ella
- * hacia dónde apuntas); solo arrastrando desde la bola se carga el tiro: a
- * los lados afina la dirección, hacia abajo la potencia; suelta para golpear.
+ * hacia dónde apuntas) y pellizcar con dos dedos hace zoom; solo arrastrando
+ * desde la bola se carga el tiro: a los lados afina la dirección, hacia abajo
+ * la potencia; suelta para golpear (toque corto o volver a la bola no tira).
  *
  * Contador: cuando el primero emboca (tú, un rival o, en torneos, el mejor
  * tiempo del hoyo que manda el servidor) quedan HOLE_TIME_LIMIT segundos.
@@ -56,6 +73,7 @@ const pickRandomSkins = (n) => {
 export class GolfGame {
   #onContextMenu = null;
   #onPointerDown = null;
+  #skipClick = false;
   #onPointerMove = null;
   #onPointerUp = null;
   #onPointerCancel = null;
@@ -66,6 +84,19 @@ export class GolfGame {
   #onPointerLockError = null;
   #onClickCanvas = null;
   #onBlur = null;
+  #onVisibility = null;
+  #onPageHide = null;
+  #onLostCapture = null;
+  #onAnyPointerDown = null;
+  #lastPointerType = '';
+  /** Dedos que tocan el canvas: id → { x, y }. Dos dedos vivos = pellizco (tarea 7). */
+  #touches = new Map();
+  /** Zoom al que va la cámara con suavizado (rueda y pellizco); null = quieto. */
+  #zoomTarget = null;
+  /** Quita los gestos de iOS del canvas (blockPageGestures); null = no puestos. */
+  #unblockGestures = null;
+  #loadToken = 0;
+  ready = Promise.resolve();
   // vectores reutilizados por los efectos de skin (sin asignar en cada golpe o choque)
   #fxPos = new THREE.Vector3();
   #fxDir = new THREE.Vector3();
@@ -76,25 +107,27 @@ export class GolfGame {
   #aimColor = new THREE.Color();
   #cupV = new THREE.Vector3();
 
-  constructor(container, { onStroke, onSunk, onAim, onRest, onCup, onRival, onLip, onLava, onWater, onOut, onFall, onOpenSettings, onOverviewChange, onTimer, onTimeUp } = {}) {
-    this.onLava = onLava;
-    this.onFall = onFall;
+  #inputBound = false;
+  /** Final del hoyo, un rato después de embocar. Lo cancelan load(), restart() y dispose(). */
+  #sunkTimer = createHoleTimer();
+  /** F3: escena del hoyo siguiente preparada con prepareNext() ({ scene, env, courseView, cyberFx, course, theme, bounds, statics, key, ... }). */
+  #next = null;
+  /** Hijos de la escena activa que son del hoyo (entorno y pista); el resto (bola y efectos) pasa a la escena siguiente. */
+  #statics = null;
+  /** Ya arrancó un hoyo (load): el siguiente load reutiliza el renderer. */
+  #played = false;
+  /** Clave del hoyo preparado con prepare() (keyOf): load() con la misma clave toma el camino rápido. */
+  preparedKey = null;
+  /** Contenedor oculto de la preparación (lo pone el preloader); attach() lo quita. */
+  holder = null;
+
+  constructor(container, handlers = {}) {
     this.container = container;
-    this.onTimer = onTimer;
-    this.onTimeUp = onTimeUp;
-    this.onStroke = onStroke;
-    this.onSunk = onSunk;
-    this.onAim = onAim;
-    this.onRest = onRest;
-    this.onCup = onCup;
-    this.onRival = onRival;
-    this.onLip = onLip;
-    this.onWater = onWater;
-    this.onOut = onOut;
-    this.onOpenSettings = onOpenSettings;
-    this.onOverviewChange = onOverviewChange;
+    this.setHandlers(handlers);
     // en Bajo, sin antialias: en un móvil modesto cada píxel cuenta
-    this.renderer = new THREE.WebGLRenderer({ antialias: getQuality() !== 'low', powerPreference: 'high-performance' });
+    // el antialias se elige al crear el contexto: con otro, la pantalla siguiente no reutiliza este juego (F3)
+    this.antialias = getQuality() !== 'low';
+    this.renderer = new THREE.WebGLRenderer({ antialias: this.antialias, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality().pixelRatio));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = quality().softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
@@ -104,6 +137,20 @@ export class GolfGame {
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(this.renderer.domElement);
+    if (PERF) {
+      perf.setRenderer(this.renderer);
+      perf.mark('ctx:create');
+      perf.count('contextos_creados');
+      this.renderer.domElement.addEventListener('webglcontextlost', () => { perf.mark('ctx:lost'); perf.count('contextos_perdidos'); });
+    }
+    // contexto perdido (móvil sin memoria): three lo recupera solo, como antes; lo preparado del hoyo siguiente no vale
+    // y el reflejo PMREM (una imagen dibujada en la GPU) se vuelve a generar en el hoyo siguiente
+    this.renderer.domElement.addEventListener('webglcontextlost', () => { if (!this.disposed) this.cancelNext(); });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      if (this.disposed) return;
+      this.envMap = null;
+      this.renderer.shadowMap.needsUpdate = true;
+    });
     // indicador del hoyo: se ve a través de las paredes y, si queda fuera de pantalla, apunta hacia él
     this.cupMarker = document.createElement('div');
     this.cupMarker.className = 'cup-marker';
@@ -139,7 +186,8 @@ export class GolfGame {
       getSkinFx: () => this.skinFx,
       busy: () => !!this.ball && isMoving(this.ball),
     });
-    this.#bindInput();
+    // la entrada (Esc, Espacio, puntero) se enlaza al arrancar el hoyo (#ensureInput en load):
+    // un juego preparado oculto durante la sala no debe robar teclas
     // ?perf=1: expone el juego para medir (pruebas de rendimiento)
     try {
       if (new URLSearchParams(location.search).get('perf') === '1') window.__golf = this;
@@ -153,11 +201,204 @@ export class GolfGame {
    * que ya han jugado este hoyo (arranca el contador desde ese momento).
    */
   load(course, { bots = [], skin = SKINS[0], instance = null, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, live = false } = {}) {
+    if (PERF) { perf.mark('load:start'); this.perfFirst = true; this.perfPlayable = true; }
+    this.#sunkTimer.cancel(); // el final del hoyo anterior no acaba este
+    // renderer reutilizado (F3): el sonido del hoyo anterior se corta como al liberar el juego
+    if (this.#played) {
+      setCharge(0);
+      stopAmbient();
+      stopRolling();
+    }
+    const fast = this.preparedKey != null && this.preparedKey === keyOf(course, skin, instance, getQuality());
+    this.preparedKey = null; // una preparación vale para un solo arranque
+    // F3: hoyo siguiente preparado con la misma clave (hoyo, skin, acabado y calidad) → intercambio de escenas
+    const next = this.#takeNext(fast ? null : keyOf(course, skin, instance, getQuality()));
     this.botPlayers = bots;
     // en vivo: los rivales siguen jugando cuando terminas, los bots empiezan en un paso fijo
     // (todos los móviles ven lo mismo) y solo los jugadores reales arrancan el contador
     this.live = live;
     this.botStartTick = live ? Math.round(INTRO_SECONDS / DT) : null;
+    if (fast) {
+      // camino rápido: entorno, pista, bola, réplicas y shaders ya están (prepare); solo falta el estado de juego
+      if (PERF) perf.mark('load:fast');
+      this.#resetPlayState(course, firstSunkTick, timeLimit);
+      this.#buildBots();
+      this.#prevPose.ok = false;
+      this.#shadowAt.x = NaN;
+      this.perf.reset();
+      this.#resize();
+      this.intro = 0;
+      this.#ensureInput();
+      this.#placeCamera(1, true);
+      if (PERF) perf.mark('load:end');
+      ++this.#loadToken; // nada de una carga anterior en vuelo toca este arranque
+      this.renderer.domElement.style.visibility = '';
+      this.ready = Promise.resolve();
+      this.#played = true;
+      if (!this.running) this.#startLoop();
+      return;
+    }
+    if (next) {
+      // intercambio (F3): la escena preparada pasa a activa con la bola y sus efectos; el bucle no se para
+      if (PERF) perf.mark('swap:start', { next: course.name });
+      this.#swapStage(next);
+      this.#resetPlayState(course, firstSunkTick, timeLimit);
+      this.#resetFx();
+      this.#buildBots();
+      this.#prevPose.ok = false;
+      this.#shadowAt.x = NaN;
+      this.perf.reset();
+      this.#resize();
+      this.intro = 0;
+      this.#ensureInput();
+      this.#placeCamera(1, true);
+      this.renderer.shadowMap.needsUpdate = true;
+      ++this.#loadToken;
+      this.renderer.domElement.style.visibility = '';
+      this.ready = Promise.resolve();
+      this.#played = true;
+      if (PERF) { perf.mark('swap:end'); perf.mark('load:end'); }
+      if (!this.running) this.#startLoop();
+      return;
+    }
+    this.#played = true;
+    this.#applyCourseVisuals(course, skin, instance);
+    this.#resetPlayState(course, firstSunkTick, timeLimit);
+    this.#buildScene();
+    this.#prevPose.ok = false;
+    this.#shadowAt.x = NaN;
+    this.perf.reset();
+    this.#resize();
+    this.intro = 0;
+    this.#ensureInput();
+    this.#placeCamera(1, true);
+    if (PERF) perf.mark('load:end');
+    if (!WARM_GPU) {
+      if (!this.running) this.#startLoop();
+      return;
+    }
+    // calienta la GPU con la canvas oculta y arranca el bucle (y con él la intro) al tener imagen
+    const token = ++this.#loadToken;
+    if (this.running) {
+      this.running = false;
+      this.renderer.setAnimationLoop(null);
+    }
+    const canvas = this.renderer.domElement;
+    canvas.style.visibility = 'hidden';
+    const sig = { cancelled: false };
+    this.ready = withCap(this.#warmGpu(token, sig), WARM_CAP_MS)
+      .then((r) => { if (!r.ok) sig.cancelled = true; })
+      .catch(() => { sig.cancelled = true; })
+      .finally(() => {
+        if (this.disposed || token !== this.#loadToken) return;
+        canvas.style.visibility = '';
+        if (!this.running) this.#startLoop();
+      });
+  }
+
+  /** Asigna los avisos a la interfaz (on*). Un juego preparado se crea sin ellos y los recibe al mostrarse. */
+  setHandlers({ onStroke, onSunk, onAim, onRest, onCup, onRival, onLip, onLava, onWater, onOut, onFall, onOpenSettings, onOverviewChange, onTimer, onTimeUp } = {}) {
+    this.onLava = onLava;
+    this.onFall = onFall;
+    this.onTimer = onTimer;
+    this.onTimeUp = onTimeUp;
+    this.onStroke = onStroke;
+    this.onSunk = onSunk;
+    this.onAim = onAim;
+    this.onRest = onRest;
+    this.onCup = onCup;
+    this.onRival = onRival;
+    this.onLip = onLip;
+    this.onWater = onWater;
+    this.onOut = onOut;
+    this.onOpenSettings = onOpenSettings;
+    this.onOverviewChange = onOverviewChange;
+  }
+
+  /** Pasa la canvas (y la marca del hoyo) a otro contenedor. Mover la canvas en el DOM no pierde el contexto. */
+  attach(container) {
+    if (!container || container === this.container) return;
+    const prev = this.container;
+    container.appendChild(this.renderer.domElement);
+    container.appendChild(this.cupMarker);
+    this.resizeObserver.disconnect();
+    this.resizeObserver.observe(container);
+    this.container = container;
+    if (this.#inputBound && !this.#unblockGestures) this.#unblockGestures = blockPageGestures(this.renderer.domElement);
+    if (this.holder && prev === this.holder) {
+      this.holder.remove();
+      this.holder = null;
+    }
+    this.#resize();
+  }
+
+  /**
+   * F3: suelta la canvas (y la marca del hoyo) de su contenedor sin liberar nada, antes de que la pantalla se vacíe
+   * entre hoyos. attach() la pone en la pantalla nueva. Mover la canvas en el DOM no pierde el contexto.
+   */
+  detach() {
+    this.resizeObserver.disconnect();
+    this.exitPointerLock();
+    this.renderer.domElement.remove();
+    this.cupMarker?.remove();
+    this.#unblockGestures?.();
+    this.#unblockGestures = null;
+  }
+
+  /** Enlaza la entrada una sola vez por instancia, al arrancar el hoyo. */
+  #ensureInput() {
+    if (this.#inputBound) return;
+    this.#inputBound = true;
+    this.#bindInput();
+  }
+
+  /**
+   * Prepara un hoyo sin arrancarlo (F2, durante la sala): curso, tema, calidad, escena, bola, réplicas
+   * (skins elegidas aquí) y GPU caliente con un frame dibujado. Sin estado de juego: ni tick, ni bola de
+   * física, ni golpes, ni bots, ni bucle, ni audio. load() con la misma clave arranca en el camino rápido.
+   * Resuelve true si quedó listo, false si se canceló. Un error se propaga.
+   */
+  async prepare(course, { skin = SKINS[0], instance = null, ghosts = [], signal = null, onProgress, onStep } = {}) {
+    const token = ++this.#loadToken;
+    // cancelado desde fuera, liberado o reemplazado por otra carga
+    const stale = () => !!signal?.cancelled || this.disposed || token !== this.#loadToken;
+    const live = { get cancelled() { return stale(); } };
+    const quality = getQuality();
+    this.preparedKey = null;
+    this.renderer.domElement.style.visibility = 'hidden';
+    // el preloader deja la marca warm:step:<nombre> con onStep
+    const named = (name, fn) => async () => { onStep?.(name); await fn(); };
+    let probes = [];
+    const steps = [
+      named('visuals', () => this.#applyCourseVisuals(course, skin, instance)),
+      named('static', () => this.#buildStatic()),
+      named('ball', () => {
+        this.#buildBall();
+        if (PERF) perf.mark('ball:end');
+      }),
+      named('ghosts', () => { probes = this.#prepareGhosts(ghosts); }),
+      named('gpu', async () => {
+        this.#resize();
+        this.#placePreviewCamera();
+        if (WARM_GPU) await withCap(this.#warmGpu(token, live, { prepared: true }), WARM_CAP_MS);
+      }),
+    ];
+    let r;
+    try {
+      r = await runSteps(steps, { signal: live, onProgress });
+    } finally {
+      // las réplicas de prueba solo servían para compilar sus materiales
+      for (const o of probes) o.removeFromParent();
+      for (const o of probes) if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); }
+    }
+    if (r.cancelled || stale()) return false;
+    this.preparedKey = keyOf(course, skin, instance, quality);
+    onStep?.('ready');
+    return true;
+  }
+
+  /** Curso, tema, resplandor, calidad y skin propia: lo visual del hoyo, sin estado de juego. */
+  #applyCourseVisuals(course, skin, instance) {
     this.skin = skin;
     // instance: { seed, ... } de la skin equipada (progress.instance(id)); sin ella, el acabado base
     this.instance = instance;
@@ -166,16 +407,300 @@ export class GolfGame {
     this.genericFx = { hit: fx.hit === 'generic', wall: fx.wall === 'generic', lip: !fx.lip, sink: fx.sink === 'generic' };
     this.course = course;
     this.theme = THEMES[course.theme] ?? THEMES.meadow;
-    // El bloom nunca supera el 15% (0.14 en mapas nocturnos/neón/lava, 0.08 en día)
-    const glowy = this.theme.sunIntensity < 2 || this.theme.lava || this.theme.neon;
+    this.#applyBloom(this.theme);
+    this.#applyQuality();
+  }
+
+  /** El bloom nunca supera el 15% (0.14 en mapas nocturnos/neón/lava, 0.08 en día). */
+  #applyBloom(theme) {
+    const glowy = theme.sunIntensity < 2 || theme.lava || theme.neon;
     this.bloom.strength = glowy ? 0.14 : 0.08;
     this.bloom.threshold = glowy ? 0.85 : 0.95;
+  }
+
+  /** Cámara de la vista general (el primer frame de la intro): no necesita la bola de física. */
+  #placePreviewCamera() {
+    const a = this.#overviewTarget();
+    this.camPos = a.pos.clone();
+    this.camLook = a.look.clone();
+    this.camera.position.copy(this.camPos);
+    this.camera.lookAt(this.camLook);
+  }
+
+  /**
+   * Réplicas de la preparación: materiales de las skins reales de los rivales (ghosts: [{ id, seed }]) creados ya
+   * en la caché, más mallas y una etiqueta de prueba para compilarlos.
+   * Devuelve esas piezas de prueba (se quitan tras compilar).
+   */
+  #prepareGhosts(ghosts) {
+    this.ghostGeo = new THREE.SphereGeometry(BALL_R, 20, 14);
+    this.ghostHandles = new Map();
+    const probes = this.#ghostProbes(this.ghostHandles, ghosts, this.theme, this.course.tee);
+    for (const o of probes) this.scene.add(o);
+    return probes;
+  }
+
+  /**
+   * Piezas de prueba de los rivales (prepare y prepareNext): un material nuevo por skin + instancia en la caché
+   * (con el tema de esa escena), una malla bajo el tee por cada uno y una etiqueta si hay rivales.
+   */
+  #ghostProbes(cache, ghosts, theme, [tx, tz]) {
+    const probes = prepareGhostHandles(cache, ghosts, (s, i) => this.#ghostHandle(s, i, theme)).map((handle) => {
+      const mesh = new THREE.Mesh(this.ghostGeo, handle.material);
+      mesh.position.set(tx, -50, tz);
+      return mesh;
+    });
+    if (cache.size) {
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture('', '#ffffff'), transparent: true, depthWrite: false }));
+      label.renderOrder = 10;
+      label.position.set(tx, -50, tz);
+      probes.push(label);
+    }
+    return probes;
+  }
+
+  /** Material fantasma de un rival: su skin con su instancia (seed, siempre de rivalLook), en calidad low y semitransparente. */
+  #ghostHandle(skin, instance, theme = this.theme) {
+    const handle = createSkinMaterial(skin, { quality: 'low', instance, theme });
+    handle.material.transparent = true;
+    handle.material.opacity = 0.75;
+    return handle;
+  }
+
+  // ---------- hoyo siguiente (F3) ----------
+
+  /**
+   * Construye la escena del hoyo siguiente sobre el mismo renderer mientras se ve el resultado del actual:
+   * entorno, pista, efectos del hoyo, réplicas de los rivales (skins elegidas aquí) y GPU caliente
+   * (compileAsync con su destino de dibujo e initTexture por trozos). No dibuja en pantalla. Sin estado de juego:
+   * ni tick, ni bola de física, ni golpes, ni bots, ni bucle, ni audio. Solo un hoyo por delante: otra llamada
+   * cancela la anterior. load() con la misma clave hace el intercambio. Resuelve true si quedó lista.
+   */
+  async prepareNext(course, { ghosts = [], signal = null } = {}) {
+    if (this.disposed || !course || !this.skin) return false;
+    this.cancelNext();
+    const n = {
+      course,
+      theme: THEMES[course.theme] ?? THEMES.meadow,
+      key: keyOf(course, this.skin, this.instance, getQuality()),
+      sig: { cancelled: false },
+      running: true,
+      ok: false,
+      released: false,
+    };
+    let settle;
+    n.ready = new Promise((r) => (settle = r));
+    this.#next = n;
+    const stale = () => n.sig.cancelled || !!signal?.cancelled || this.disposed || this.#next !== n;
+    const live = { get cancelled() { return stale(); } };
+    if (PERF) perf.mark('next:prepare:start', { next: course.name });
+    let probes = [];
+    const steps = [
+      () => yieldToMain(), // nada en la tarea del final del hoyo
+      () => {
+        this.#stageEnv(n);
+        // buildEnvironment mueve el viento compartido al hoyo nuevo: vuelve al actual hasta el intercambio
+        if (this.bounds) setWindField(windFieldOf(this.bounds));
+      },
+      () => this.#stageCourse(n),
+      () => this.#stageFinish(n),
+      () => { probes = this.#nextProbes(n, ghosts); },
+      () => this.#warmNext(n, probes, live),
+    ];
+    let r = { cancelled: true };
+    try {
+      r = await runSteps(steps, { signal: live });
+    } catch (e) {
+      if (PERF) perf.mark('next:prepare:error', { message: String(e?.message ?? e) });
+    } finally {
+      for (const o of probes) o.removeFromParent();
+      for (const o of probes) if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); }
+      n.running = false;
+    }
+    const ok = !r.cancelled && !stale();
+    if (ok) n.ok = true;
+    else {
+      if (this.#next === n) this.#next = null;
+      this.#releaseStage(n);
+    }
+    if (PERF) perf.mark('next:prepare:end', { ok, next: course.name });
+    settle(ok);
+    return ok;
+  }
+
+  /** Promesa del hoyo siguiente en preparación (true si quedó listo) o null si no hay ninguno. */
+  whenNextReady() {
+    return this.#next?.ready ?? null;
+  }
+
+  /** Cancela y libera el hoyo siguiente preparado (o en preparación). */
+  cancelNext() {
+    const n = this.#next;
+    if (!n) return;
+    this.#next = null;
+    n.sig.cancelled = true;
+    if (PERF) perf.mark('next:cancel', { next: n.course?.name });
+    if (!n.running) this.#releaseStage(n);
+  }
+
+  /** El hoyo siguiente si está listo y su clave coincide; si no, se libera y se sigue por el camino normal. */
+  #takeNext(key) {
+    const n = this.#next;
+    if (!n) return null;
+    this.#next = null;
+    if (key != null && n.ok && n.key === key && !this.disposed) {
+      if (PERF) perf.mark('next:hit', { next: n.course.name });
+      return n;
+    }
+    if (PERF) perf.mark('next:miss', { next: n.course?.name, reason: !n.ok ? 'pending' : 'key' });
+    n.sig.cancelled = true;
+    if (!n.running) this.#releaseStage(n);
+    return null;
+  }
+
+  /** Bola, halo, sombra, partículas, SkinFX, puntos de apuntado y ondas: lo de la escena activa que no es del hoyo ni de los rivales. */
+  #dynamicObjects() {
+    const scene = this.scene;
+    if (!scene) return [];
+    const st = this.#statics;
+    const rivals = new Set();
+    for (const b of this.bots ?? []) {
+      if (b.mesh) rivals.add(b.mesh);
+      if (b.label) rivals.add(b.label);
+    }
+    return scene.children.filter((o) => !st?.has(o) && !rivals.has(o));
+  }
+
+  /**
+   * La escena preparada pasa a activa: se le mueven la bola y sus efectos (scene.add los quita de la anterior),
+   * se quitan los rivales del hoyo anterior y la escena vieja se libera en un rato libre (sin sumar a esta tarea).
+   */
+  #swapStage(n) {
+    const old = { scene: this.scene, env: this.env, view: this.courseView };
+    this.#disposeBots();
+    for (const o of this.#dynamicObjects()) n.scene.add(o);
+    if (this.skinFx) this.skinFx.scene = n.scene; // lo que SkinFX cree más tarde (estela, aura…) va a la escena nueva
+    if (n.skinHandle && this.ballMesh) {
+      // el tema cambia los reflejos de la bola: material nuevo (ya compilado en prepareNext), misma malla y efectos
+      const prev = this.skinHandle;
+      this.skinHandle = n.skinHandle;
+      n.skinHandle = null;
+      this.ballMesh.material = this.skinHandle.material;
+      attachSkinDecor(this.ballMesh, this.skinHandle, BALL_R);
+      prev?.dispose();
+    }
+    this.course = n.course;
+    this.theme = n.theme;
+    this.scene = n.scene;
+    this.env = n.env;
+    this.courseView = n.courseView;
+    this.cyberFx = n.cyberFx;
+    this.bounds = n.bounds;
+    this.#statics = n.statics;
+    this.ghostHandles = n.ghostHandles;
+    n.ghostHandles = null;
+    n.released = true; // ya es la escena activa: la libera el siguiente intercambio o dispose()
+    setWindField(windFieldOf(this.bounds));
+    this.#applyBloom(this.theme);
     this.#applyQuality();
+    this.renderer.shadowMap.needsUpdate = true;
+    this.#retireScene(old.scene, old.env, old.view);
+  }
+
+  /** Libera una escena preparada que no se va a usar (cancelada, otra clave o sin terminar a tiempo). */
+  #releaseStage(n) {
+    if (!n || n.released) return;
+    n.released = true;
+    n.sig.cancelled = true;
+    for (const h of n.ghostHandles?.values() ?? []) h.dispose();
+    n.ghostHandles = null;
+    n.skinHandle?.dispose();
+    n.skinHandle = null;
+    if (n.scene) this.#retireScene(n.scene, n.env, n.courseView);
+  }
+
+  /**
+   * Libera una escena que ya no se dibuja, en un rato libre: su entorno (césped, flores, peces, agua) y sus
+   * geometrías, texturas, mapas de sombra e InstancedMesh. Se conservan los materiales, el reflejo PMREM y todo
+   * lo que usen la escena activa y la preparada (texturas y geometrías compartidas entre hoyos).
+   */
+  #retireScene(scene, env, view = null) {
+    if (!scene) return;
+    whenIdle(() => {
+      if (this.disposed) return; // el contexto ya se soltó entero
+      if (PERF) perf.mark('dispose:old:start');
+      env?.dispose?.();
+      view?.dispose?.(); // muros de la pista (Paso M): geometrías y materiales propios de cada tramo
+      const keep = new Set();
+      if (this.envMap) keep.add(this.envMap);
+      for (const s of [this.scene, this.#next?.scene]) {
+        if (!s || s === scene) continue;
+        const res = collectSceneResources(s);
+        for (const g of res.geometries) keep.add(g);
+        for (const t of res.textures) keep.add(t);
+      }
+      const counts = disposeSceneResources(scene, { keep });
+      if (PERF) perf.mark('dispose:old:end', { ...counts, gl: perf.gl(this.renderer, 'dispose:old') });
+    });
+  }
+
+  /** Réplicas de prueba del hoyo siguiente (sus skins y materiales) y, si el tema cambia los reflejos, el material nuevo de la bola. */
+  #nextProbes(n, ghosts) {
+    const [tx, tz] = n.course.tee;
+    n.ghostHandles = new Map();
+    this.ghostGeo ??= new THREE.SphereGeometry(BALL_R, 20, 14);
+    const probes = this.#ghostProbes(n.ghostHandles, ghosts, n.theme, n.course.tee);
+    if (this.ballMesh && ballLook(n.theme) !== ballLook(this.theme)) {
+      n.skinHandle = createSkinMaterial(this.skin, { quality: getQuality(), instance: this.instance ?? {}, theme: n.theme });
+      const mesh = new THREE.Mesh(this.ballMesh.geometry, n.skinHandle.material);
+      mesh.position.set(tx, -50, tz);
+      probes.push(mesh);
+    }
+    return probes;
+  }
+
+  /**
+   * GPU caliente para la escena siguiente sin dibujar: la bola y sus efectos se pasan un instante a esa escena
+   * (en la misma tarea, sin ningún frame en medio) para que los programas salgan con sus luces y su entorno,
+   * se lanza compileAsync con el destino de dibujo que tendrá, y vuelven. Después, texturas por trozos.
+   */
+  async #warmNext(n, probes, live) {
+    const r = this.renderer;
+    const back = this.scene;
+    const moved = this.#dynamicObjects();
+    const prev = r.getRenderTarget();
+    let p, textures;
+    try {
+      for (const o of moved) n.scene.add(o);
+      for (const o of probes) n.scene.add(o);
+      r.setRenderTarget(this.#wantsPost(n.theme) ? this.composer.renderTarget1 : null);
+      p = r.compileAsync(n.scene, this.camera);
+      textures = [...collectTextures(n.scene)];
+    } finally {
+      r.setRenderTarget(prev);
+      for (const o of moved) back.add(o);
+      for (const o of probes) o.removeFromParent();
+    }
+    await withCap(p, 4000);
+    if (live.cancelled) return;
+    for (const part of chunk(textures, 4)) {
+      part.forEach((t) => r.initTexture(t));
+      await yieldToMain();
+      if (live.cancelled) return;
+    }
+  }
+
+  /** Estado de juego del hoyo: bola de física, golpes, contador, cámara. Solo en load(). */
+  #resetPlayState(course, firstSunkTick, timeLimit) {
     this.segs = segmentsOf(course);
     this.ball = { x: course.tee[0], z: course.tee[1], vx: 0, vz: 0 };
     this.strokes = 0;
     this.sunk = false;
     this.timedOut = false;
+    // con el renderer reutilizado (F3) viene del hoyo anterior: la pantalla lo bloquea al acabar
+    this.locked = false;
+    this.lipped = false;
+    this.inDrop = false;
     this.endTick = null; // paso en el que se acabó el tiempo (se manda al servidor)
     this.sunkTick = null; // paso en el que embocaste
     this.firstSunkTick = course.noCup ? null : firstSunkTick;
@@ -212,18 +737,54 @@ export class GolfGame {
     this.yaw = Math.atan2(course.cup[0] - course.tee[0], -(course.cup[1] - course.tee[1]));
     if (course.aimYaw !== undefined) this.yaw = course.aimYaw;
     this.camYaw = this.yaw;
-    this.#buildScene();
-    this.#prevPose.ok = false;
-    this.#shadowAt.x = NaN;
-    this.perf.reset();
-    this.#resize();
-    this.intro = 0;
-    this.#placeCamera(1, true);
-    if (!this.running) {
-      this.running = true;
-      this.clock.start();
-      this.renderer.setAnimationLoop(() => this.#frame());
+  }
+
+  #startLoop() {
+    this.running = true;
+    this.clock.start();
+    this.renderer.setAnimationLoop(() => this.#frame());
+  }
+
+  #compileTarget() {
+    return this.usePost ? this.composer.renderTarget1 : null;
+  }
+
+  /** Compila con el mismo render target que usará el juego, sube texturas por trozos y hace el primer render oculto. */
+  async #warmGpu(token, sig, { prepared = false } = {}) {
+    const stale = () => sig.cancelled || this.disposed || token !== this.#loadToken;
+    // preparando en la sala: el frame oculto no es el primero del hoyo (ese lo marca #frame al mostrarse)
+    const marks = PERF && !prepared;
+    const renderer = this.renderer;
+    if (PERF) perf.mark('compile:start');
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.#compileTarget());
+    let p;
+    try {
+      p = renderer.compileAsync(this.scene, this.camera);
+    } finally {
+      renderer.setRenderTarget(prev);
     }
+    await withCap(p, 4000);
+    if (PERF) perf.mark('compile:end');
+    if (stale()) return;
+    for (const part of chunk([...collectTextures(this.scene)], 4)) {
+      part.forEach((t) => renderer.initTexture(t));
+      await yieldToMain();
+      if (stale()) return;
+    }
+    if (marks) {
+      this.perfFirst = false;
+      perf.mark('frame1:start', { gl: perf.gl(renderer, 'frame1:start') });
+    } else if (PERF) perf.mark('warm:frame:start');
+    if (this.usePost) {
+      this.renderPass.scene = this.scene;
+      this.composer.render(0);
+    } else renderer.render(this.scene, this.camera);
+    if (marks) {
+      perf.mark('frame1:end', { gl: perf.gl(renderer, 'frame1:end') });
+      this.perfHole = perf.hole();
+      perf.startFrames(`hole${this.perfHole}`);
+    } else if (PERF) perf.mark('warm:frame:end', { gl: perf.gl(renderer, 'warm:frame:end') });
   }
 
   /**
@@ -262,9 +823,7 @@ export class GolfGame {
       this.#resize();
     }
     this.bloom.enabled = q.bloom;
-    // de día el resplandor apenas se nota: en Medio no se paga (solo en Alto)
-    const glowy = !this.theme || this.theme.sunIntensity < 2 || this.theme.lava || this.theme.neon;
-    this.usePost = q.bloom && (glowy || getQuality() === 'high');
+    this.usePost = this.#wantsPost(this.theme);
     this.renderer.shadowMap.enabled = q.shadows;
     const type = q.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     if (this.renderer.shadowMap.type !== type) this.renderer.shadowMap.type = type;
@@ -272,6 +831,12 @@ export class GolfGame {
     const max = Math.min(window.devicePixelRatio, q.pixelRatio);
     this.resGov.configure(Math.min(max, q.minPixelRatio), max);
     this.#setPixelRatio(max);
+  }
+
+  /** ¿Se dibuja con resplandor (composer)? De día apenas se nota: en Medio no se paga (solo en Alto). */
+  #wantsPost(theme) {
+    const glowy = !theme || theme.sunIntensity < 2 || theme.lava || theme.neon;
+    return !!quality().bloom && (!!glowy || getQuality() === 'high');
   }
 
   /** Cambia la calidad en caliente: resolución y resplandor al momento, el resto al volver a cargar el hoyo. */
@@ -282,37 +847,44 @@ export class GolfGame {
   setOverview(on) {
     this.overview = !!on;
     if (this.overview) {
-      this.charging = false;
-      this.chargeAnchor = null;
-      this.power = 0;
-      this.fullPower = false;
-      setCharge(0);
-      this.onAim?.(0);
-      this.aimDots.hide();
+      this.#cancelAim({ keepDrag: true });
       this.overviewYaw = 0;
       this.overviewPitch = 0.85;
     }
     this.onOverviewChange?.(this.overview);
   }
 
-  setPaused(on) {
-    this.paused = !!on;
-    if (this.paused) {
-      if (this.charging || this.power > 0) {
-        this.charging = false;
-        this.chargeAnchor = null;
-        this.power = 0;
-        this.fullPower = false;
-        setCharge(0);
-        this.onAim?.(0);
-        this.aimDots?.hide();
+  /**
+   * Reposo del dibujo mientras se ve la pantalla de resultado (el juego sigue vivo para el hoyo siguiente, F3).
+   * `true` para el bucle; `false` lo rearranca. Todos los load() ya rearrancan el bucle si está parado.
+   */
+  setIdle(on) {
+    if (on) {
+      if (this.running) {
+        this.running = false;
+        this.renderer.setAnimationLoop(null);
       }
-    }
+    } else if (!this.running && !this.disposed) this.#startLoop();
   }
 
-  requestPointerLock() {
+  setPaused(on) {
+    this.paused = !!on;
+    if (this.paused) this.#resetInput();
+  }
+
+  /**
+   * Oculta el ratón (Desktop). Solo con ratón de verdad y puntero fino: en móvil el click que sigue a
+   * un toque lo pedía y Chrome sacaba su aviso. Sin tipo explícito usa el del último pointerdown.
+   */
+  requestPointerLock(pointerType) {
     const el = this.renderer?.domElement;
     if (!el || typeof document === 'undefined') return;
+    const ok = shouldRequestPointerLock({
+      pointerType: pointerType || this.#lastPointerType || '',
+      finePointer: hasFinePointer(typeof window === 'undefined' ? undefined : window),
+      supported: typeof el.requestPointerLock === 'function',
+    });
+    if (!ok) return;
     if (document.pointerLockElement === el || this.isPointerLocked) return;
     if (!el.isConnected) return;
     const retry = () => {
@@ -342,6 +914,7 @@ export class GolfGame {
   /** Reinicia el hoyo actual devolviendo la bola al tee con marcador a cero. */
   restart() {
     if (!this.course) return;
+    this.#sunkTimer.cancel();
     this.ball = { x: this.course.tee[0], z: this.course.tee[1], vx: 0, vz: 0 };
     this.strokes = 0;
     this.sunk = false;
@@ -376,8 +949,10 @@ export class GolfGame {
     if (this.course && Number.isInteger(tick) && tick > 0) this.#noteSunk(tick);
   }
 
-  #cancelAim() {
-    this.drag = null;
+  /** Cancela la carga y el apuntado. `keepDrag`: deja el dedo en curso (vista completa, clic derecho, Esc). */
+  #cancelAim({ keepDrag = false } = {}) {
+    if (!keepDrag) this.drag = null;
+    this.container?.classList.remove('aim-cancel');
     this.charging = false;
     this.chargeAnchor = null;
     this.power = 0;
@@ -385,6 +960,20 @@ export class GolfGame {
     setCharge(0);
     this.onAim?.(0);
     this.aimDots?.hide();
+  }
+
+  /**
+   * Deja la entrada a limpio: sin drag, sin carga, sin órbita y sin capturas. Se llama cuando el
+   * navegador puede habernos robado el puntero sin mandar pointerup (aviso, cambio de app, pausa…).
+   * No toca paused/locked/overview: esos solo los cambia el juego, nunca el navegador.
+   */
+  #resetInput() {
+    resetInput(this, this.#touches, this.renderer?.domElement, () => this.#cancelAim());
+  }
+
+  /** Solo lo táctil (drag, dedos y sus capturas): al salir del pointer lock la carga y la órbita del ratón siguen. */
+  #resetTouch() {
+    releaseTouches(this, this.#touches, this.renderer?.domElement);
   }
 
   #timeUp() {
@@ -466,6 +1055,13 @@ export class GolfGame {
   }
 
   dispose() {
+    if (this.disposed) return; // idempotente: pausa→salir llama dos veces (game.dispose y goHome→releasePlay)
+    this.disposed = true;
+    this.#sunkTimer.cancel();
+    // hoyo siguiente en preparación: se corta (su GPU se va con el contexto, abajo)
+    if (this.#next) this.#next.sig.cancelled = true;
+    this.#next = null;
+    if (PERF) { perf.stopFrames(`hole${this.perfHole ?? 0}`); perf.mark('dispose:start'); }
     setCharge(0);
     stopAmbient();
     stopRolling();
@@ -474,33 +1070,84 @@ export class GolfGame {
     this.resizeObserver.disconnect();
     this.#unbindInput?.();
     this.#disposeFx();
+    this.env?.dispose?.(); // anillos del material de agua (compartido) y mallas del hoyo
     this.perf = null;
     this.composer.dispose();
     this.renderer.dispose();
+    // suelta ya el contexto WebGL (si no, vive hasta el GC y se acumula uno por partida; el hub crea el suyo justo después)
+    try { this.renderer.forceContextLoss?.(); } catch { /* ya perdido */ }
     this.renderer.domElement.remove();
     this.cupMarker?.remove();
+    this.holder?.remove(); // juego preparado que no llegó a mostrarse
+    this.holder = null;
+    if (PERF) perf.mark('dispose:end');
   }
 
   // ---------- escena ----------
 
+  /** El camino de siempre: escena entera (entorno y pista, bola y efectos, réplicas de los rivales). */
   #buildScene() {
+    this.#buildStatic();
+    this.#buildBall();
+    this.#buildBots();
+    if (PERF) perf.mark('ball:end'); // «ball» envuelve a «bots», como espera derive() en perfProbe
+    // compila los shaders de bola, réplicas y efectos durante la intro, para no tirar el primer golpe
+    if (!WARM_GPU) {
+      if (PERF) perf.mark('compile:start');
+      const compiling = this.renderer.compileAsync(this.scene, this.camera).catch(() => {});
+      if (PERF) compiling.then(() => perf.mark('compile:end'));
+    }
+  }
+
+  /** Entorno, pista, efectos del hoyo 15, reflejos (PMREM) y recorte de luces. Libera la escena anterior. */
+  #buildStatic() {
     this.#disposeFx();
-    // la escena del hoyo anterior: se liberan sus geometrías (three las vuelve a subir si algo las reutiliza)
-    this.scene?.traverse((o) => o.geometry?.dispose());
+    this.env?.dispose?.(); // césped del hoyo anterior (malla propia; material y atlas son compartidos)
+    // la escena del hoyo anterior (renderer reutilizado o preparación descartada): geometrías, texturas y sombras
+    // en un rato libre, sin los materiales (three vuelve a subir lo que algo reutilice)
+    this.#retireScene(this.scene, null, this.courseView);
+    const st = { course: this.course, theme: this.theme };
+    this.#stageEnv(st, PERF);
+    this.#stageCourse(st, PERF);
+    this.#stageFinish(st, PERF);
+    this.scene = st.scene;
+    this.env = st.env;
+    this.courseView = st.courseView;
+    this.cyberFx = st.cyberFx;
+    this.bounds = st.bounds;
+    this.#statics = st.statics;
+  }
+
+  /** Escena nueva y entorno del hoyo de `st` (st.course, st.theme). No toca la escena activa. */
+  #stageEnv(st, marks = false) {
     const scene = new THREE.Scene();
-    this.scene = scene;
-    let seed = [...this.course.name].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 2147483647;
+    st.scene = scene;
+    let seed = [...st.course.name].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 2147483647;
     const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    this.env = buildEnvironment(scene, this.course, this.theme, rng);
-    this.courseView = buildCourse(scene, this.course, this.theme);
-    // efectos del hoyo 15 (solo visuales: leen la bola y los eventos, no escriben la simulación)
-    this.cyberFx = this.theme.cyberCity ? createCyberFx(scene, this.course) : null;
+    if (marks) perf.mark('env:start');
+    st.env = buildEnvironment(scene, st.course, st.theme, rng);
+    if (marks) perf.mark('env:end');
+  }
+
+  /** Pista y efectos del hoyo 15 (solo visuales: leen la bola y los eventos, no escriben la simulación). */
+  #stageCourse(st, marks = false) {
+    if (marks) perf.mark('course:start');
+    st.courseView = buildCourse(st.scene, st.course, st.theme);
+    st.cyberFx = st.theme.cyberCity ? createCyberFx(st.scene, st.course) : null;
+    if (marks) perf.mark('course:end');
+  }
+
+  /** Reflejos (PMREM, uno por partida), recorte de luces, límites y lo que es del hoyo (statics). */
+  #stageFinish(st, marks = false) {
+    const scene = st.scene;
     const q = quality();
     // reflejos suaves de un estudio: los plásticos y metales dejan de verse apagados
     // (de noche y en neón no: los metales oscuros reflejarían un estudio blanco y brillarían de más)
-    const glowy = this.theme.sunIntensity < 2 || this.theme.lava || this.theme.neon;
+    const glowy = st.theme.sunIntensity < 2 || st.theme.lava || st.theme.neon;
     if (q.env && !glowy) {
+      if (marks) perf.mark('pmrem:start', { cached: !!this.envMap });
       this.envMap ??= new THREE.PMREMGenerator(this.renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+      if (marks) perf.mark('pmrem:end');
       scene.environment = this.envMap;
       scene.environmentIntensity = 0.12;
     }
@@ -509,8 +1156,16 @@ export class GolfGame {
     scene.traverse((o) => o.isPointLight && points.push(o));
     points.sort((a, b) => b.intensity * b.distance - a.intensity * a.distance);
     points.forEach((l, i) => (l.visible = i < q.maxLights));
+    st.bounds = courseBounds(st.course);
+    st.statics = new Set(scene.children);
+  }
 
+  /** Bola propia: skin, malla, sombra de contacto, halo, partículas, efectos de skin, puntos de apuntado y ondas. */
+  #buildBall() {
+    const scene = this.scene;
+    const q = quality();
     const fxLevel = getQuality();
+    if (PERF) perf.mark('ball:start');
     const skinOpts = { quality: fxLevel, instance: this.instance ?? {}, theme: this.theme };
     this.skinHandle = createSkinMaterial(this.skin, skinOpts);
     this.ballMesh = new THREE.Mesh(
@@ -518,6 +1173,7 @@ export class GolfGame {
       this.skinHandle.material,
     );
     this.ballMesh.castShadow = true;
+    attachSkinDecor(this.ballMesh, this.skinHandle, BALL_R); // pelos y otros extras de la skin
     // la bola va dentro de un grupo para poder aplastarla sin que gire el aplastamiento
     this.ballRoot = new THREE.Group();
     this.ballRoot.add(this.ballMesh);
@@ -537,29 +1193,6 @@ export class GolfGame {
     this.ballGlow.rotation.x = -Math.PI / 2;
     scene.add(this.ballGlow);
 
-    // rivales: réplicas fantasma con una skin al azar cada uno (sin repetir mientras haya skins) y su nombre encima.
-    // Solo el acabado: material 'low' por skin (mapa horneado, sin shader ni update) y sin SkinFX.
-    this.ghostGeo = new THREE.SphereGeometry(BALL_R, 20, 14);
-    this.ghostHandles = new Map();
-    const botSkins = pickRandomSkins(this.botPlayers.length);
-    this.bots = this.botPlayers.map((p, i) => {
-      const bot = p.remote ? new RemoteBall(p, this.course, this.segs, p.remote) : new Bot(p, this.course, this.segs, p.rng ?? Math.random);
-      const skin = botSkins[i];
-      if (!this.ghostHandles.has(skin.id)) {
-        const handle = createSkinMaterial(skin, { quality: 'low', instance: {}, theme: this.theme });
-        handle.material.transparent = true;
-        handle.material.opacity = 0.75;
-        this.ghostHandles.set(skin.id, handle);
-      }
-      const mesh = new THREE.Mesh(this.ghostGeo, this.ghostHandles.get(skin.id).material);
-      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(p.name, p.color), transparent: true, depthWrite: false }));
-      label.scale.set(0.9, 0.225, 1);
-      label.renderOrder = 10;
-      scene.add(mesh, label);
-      Object.assign(bot, { mesh, label, sinkT: 0 });
-      return bot;
-    });
-
     this.particles = new Particles(scene);
     // efectos de la skin: estela, impactos, aura y embocada (sustituyen al Trail genérico)
     this.skinFx = new SkinFX(scene, this.skin, { quality: fxLevel });
@@ -567,11 +1200,31 @@ export class GolfGame {
     this.matCtx = { speed: 0, impact: 0, state: 0 };
     this.aimDots = new AimDots(scene);
     this.waves = new Shockwaves(scene);
+  }
 
-    const b = courseBounds(this.course);
-    this.bounds = b;
-    // compila los shaders de bola, réplicas y efectos durante la intro, para no tirar el primer golpe
-    this.renderer.compileAsync(scene, this.camera).catch(() => {});
+  /**
+   * Rivales: réplicas fantasma con la skin de cada uno (p.skin = { id, seed }: la equipada de los humanos, la
+   * determinista de los bots; desconocida -> classic) y su nombre encima. Solo el acabado: material 'low' por
+   * skin + instancia (mapa horneado, sin shader ni update) y sin SkinFX. Si prepare()/prepareNext() ya crearon
+   * esos materiales, se reutilizan desde la caché (sus shaders ya están compilados).
+   */
+  #buildBots() {
+    const scene = this.scene;
+    this.ghostGeo ??= new THREE.SphereGeometry(BALL_R, 20, 14);
+    this.ghostHandles ??= new Map();
+    if (PERF) perf.mark('bots:start');
+    this.bots = this.botPlayers.map((p) => {
+      const bot = p.remote ? new RemoteBall(p, this.course, this.segs, p.remote) : new Bot(p, this.course, this.segs, p.rng ?? Math.random);
+      const { handle } = ghostHandleFor(this.ghostHandles, p.skin, (s, i) => this.#ghostHandle(s, i));
+      const mesh = new THREE.Mesh(this.ghostGeo, handle.material);
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(p.name, p.color), transparent: true, depthWrite: false }));
+      label.scale.set(0.9, 0.225, 1);
+      label.renderOrder = 10;
+      scene.add(mesh, label);
+      Object.assign(bot, { mesh, label, sinkT: 0 });
+      return bot;
+    });
+    if (PERF) perf.mark('bots:end');
   }
 
   /** Efectos de la skin al volver al tee: se vacían; la estela se recoge sola. */
@@ -581,22 +1234,28 @@ export class GolfGame {
     if (this.skinFx.pointTrail) this.skinFx.pointTrail.count = 0;
   }
 
-  /** Libera material, efectos y réplicas de la partida anterior (o de esta, al cerrar). */
-  #disposeFx() {
+  /** Rivales del hoyo: réplicas y nombres fuera de la escena, sus etiquetas y materiales liberados (la geometría común se queda). */
+  #disposeBots() {
     for (const b of this.bots ?? []) {
       b.mesh?.removeFromParent();
       b.label?.removeFromParent();
       b.label?.material.map?.dispose();
       b.label?.material.dispose();
     }
+    // this.bots se queda: finishBots() puede leer los golpes tras liberar el juego (vivo); #buildBots lo reemplaza
+    for (const h of this.ghostHandles?.values() ?? []) h.dispose();
+    this.ghostHandles = null;
+  }
+
+  /** Libera material, efectos y réplicas de la partida anterior (o de esta, al cerrar). */
+  #disposeFx() {
+    this.#disposeBots();
     this.ghostGeo?.dispose();
     this.ghostGeo = null;
     this.skinFx?.dispose();
     this.skinFx = null;
     this.skinHandle?.dispose();
     this.skinHandle = null;
-    for (const h of this.ghostHandles?.values() ?? []) h.dispose();
-    this.ghostHandles = null;
     this.ballMesh?.geometry.dispose();
     for (const m of [this.ballShadow, this.ballGlow]) {
       if (!m) continue;
@@ -742,6 +1401,7 @@ export class GolfGame {
   }
 
   #placeCamera(dt, snap = false) {
+    this.#stepZoom(dt, snap);
     let target;
     if (this.intro < 1) {
       const a = this.#overviewTarget(), f = this.#followTarget();
@@ -873,7 +1533,7 @@ export class GolfGame {
     this.onStroke?.(this.strokes);
   }
 
-  /** Controles elegidos en Ajustes (invertir, sensibilidad, rueda, vibración). Se leen en cada gesto. */
+  /** Controles elegidos en Ajustes (invertir, sensibilidad, vibración). Se leen en cada gesto. */
   #controls() {
     // se llama en cada movimiento del ratón: solo se recalcula cuando cambian los ajustes
     const c = settings.peek().controls;
@@ -900,7 +1560,9 @@ export class GolfGame {
 
     this.#onPointerLockChange = () => {
       const isLocked = typeof document !== 'undefined' && document.pointerLockElement === el;
+      const wasLocked = this.isPointerLocked;
       this.isPointerLocked = isLocked;
+      if (wasLocked && !isLocked) this.#resetTouch();
       if (this.container) {
         this.container.classList.toggle('pointer-locked', isLocked);
       }
@@ -913,9 +1575,10 @@ export class GolfGame {
       document.addEventListener('pointerlockerror', this.#onPointerLockError);
     }
 
-    this.#onClickCanvas = () => {
+    this.#onClickCanvas = (e) => {
+      if (this.#skipClick) { this.#skipClick = false; return; } // el toque que saltó la intro no hace nada más
       if (!this.sunk && !this.locked && this.intro >= 1) {
-        this.requestPointerLock();
+        this.requestPointerLock(e?.pointerType);
       }
     };
     el.addEventListener('click', this.#onClickCanvas);
@@ -926,13 +1589,20 @@ export class GolfGame {
         this.ambientOn = true;
         setAmbient(this.theme.sound);
       }
+      // fuera del vivo, un toque durante la intro la termina; se evalúa antes del golpe y lo consume
+      if (!this.paused && this.course && introSkipAction({ live: this.live, intro: this.intro, skipEnabled: INTRO_SKIP }) === 'skip') {
+        this.intro = 1;
+        this.#placeCamera(1, true);
+        this.#skipClick = e.pointerType === 'mouse';
+        return;
+      }
       if (this.paused || !this.course || this.sunk || this.timedOut || this.locked || this.intro < 1) return;
       if (this.course.noCup && this.strokes >= 1) return;
       if (this.overview) {
         // En la vista completa del mapa no se tira: con el dedo se gira la maqueta
-        if (e.pointerType !== 'mouse' && !this.drag) {
-          try { el.setPointerCapture?.(e.pointerId); } catch {}
-          this.drag = { id: e.pointerId, shoot: false, x: e.clientX, y: e.clientY, yaw: this.yaw, zoom: this.zoomLevel ?? 1, lastTick: this.yaw, start: this.tick, turns: 0, dir: 0 };
+        // dos dedos: pellizco (zoom de la maqueta)
+        if (e.pointerType !== 'mouse' && this.#beginTouch(e) === 'start') {
+          this.drag = { id: e.pointerId, shoot: false, x: e.clientX, y: e.clientY, yaw: this.yaw, lastTick: this.yaw, start: this.tick, turns: 0, dir: 0 };
         }
         return;
       }
@@ -940,7 +1610,7 @@ export class GolfGame {
       const isMouse = e.pointerType === 'mouse';
       if (isMouse) {
         // Bloquear puntero en pantalla para no salir de ventana ni pasar a otros monitores
-        this.requestPointerLock();
+        this.requestPointerLock(e.pointerType);
         if (e.button === 0) {
           if (isMoving(this.ball)) return;
           // NOTA: NO llamamos a setPointerCapture en ratón porque en Pointer Lock lanza InvalidStateError
@@ -961,24 +1631,19 @@ export class GolfGame {
           if (!this.aimStartTick) this.aimStartTick = this.tick;
         } else if (e.button === 2) {
           if (this.charging || this.power > 0) {
-            this.charging = false;
-            this.chargeAnchor = null;
-            this.power = 0;
-            this.fullPower = false;
-            setCharge(0);
-            this.onAim?.(0);
-            this.aimDots.hide();
+            this.#cancelAim({ keepDrag: true });
           } else {
             this.orbiting = true;
             this.orbitAnchorX = e.clientX;
           }
         }
       } else {
-        if (this.drag) return;
-        try { el.setPointerCapture?.(e.pointerId); } catch {}
+        // segundo dedo: pellizco (si se estaba cargando, la carga se cancela sin tirar)
+        if (this.#beginTouch(e) !== 'start') return;
         // solo se carga el tiro si el dedo empieza en la bola; si no, es la cámara
         const shoot = !isMoving(this.ball) && this.#touchesBall(e.clientX, e.clientY);
-        this.drag = { id: e.pointerId, shoot, x: e.clientX, y: e.clientY, yaw: this.yaw, zoom: this.zoomLevel ?? 1, lastTick: this.yaw, start: this.tick, turns: 0, dir: 0 };
+        // phase/maxDist: zona muerta y cancelar volviendo a la bola (gestureRules)
+        this.drag = { id: e.pointerId, shoot, x: e.clientX, y: e.clientY, yaw: this.yaw, lastTick: this.yaw, start: this.tick, turns: 0, dir: 0, maxDist: 0, phase: 'idle' };
         if (shoot) this.#vibrate(6);
       }
     };
@@ -1021,7 +1686,7 @@ export class GolfGame {
           if (Math.abs(isLocked ? ca.dragY : dy) > 3) {
             ca.userAdjusted = true;
             const baseP = ca.startPower || 0;
-            this.power = THREE.MathUtils.clamp(baseP + (dy * f.power) / (h * 0.32), 0, 1);
+            this.power = dragPower({ base: baseP, dy, factor: f.power, h });
           }
 
           // Ajuste simultáneo de dirección horizontal con el ratón
@@ -1065,6 +1730,12 @@ export class GolfGame {
           }
         }
       } else {
+        // pellizco: la distancia entre los dos dedos lleva el zoom (con los límites de cada vista)
+        const z = pinchMove(this, this.#touches, e.pointerId, { x: e.clientX, y: e.clientY }, this.overview);
+        if (z != null) {
+          this.#zoomTarget = z;
+          return;
+        }
         const d = this.drag;
         if (!d || e.pointerId !== d.id) return;
         const h = el.clientHeight || 1, w = el.clientWidth || 1;
@@ -1077,7 +1748,7 @@ export class GolfGame {
           return;
         }
         if (!d.shoot) {
-          // cámara: a los lados gira alrededor de la bola, arriba y abajo acerca o aleja
+          // cámara: a los lados gira alrededor de la bola (el zoom es con el pellizco)
           const dx = e.clientX - (d.px ?? d.x);
           if (dx && Math.sign(dx) !== d.dir) {
             if (d.dir) this.camTurns++;
@@ -1086,7 +1757,6 @@ export class GolfGame {
           d.yaw -= (dx * 3.2 * f.camX) / w;
           d.px = e.clientX;
           this.yaw = d.yaw;
-          this.zoomLevel = THREE.MathUtils.clamp(d.zoom - ((e.clientY - d.y) * f.camY) / (h * 0.8), 0.65, 1.55);
           if (Math.abs(this.yaw - d.lastTick) > 0.12) {
             d.lastTick = this.yaw;
             sfx.tick();
@@ -1094,7 +1764,22 @@ export class GolfGame {
           return;
         }
         const canShoot = !isMoving(this.ball);
-        this.power = canShoot ? THREE.MathUtils.clamp(((e.clientY - d.y) * f.power) / (h * 0.32), 0, 1) : 0;
+        // zona muerta y «suelta aquí para cancelar»: fuera de la fase de apuntar la fuerza es 0
+        // (el arco y la barra desaparecen) y al entrar en la de cancelar hay una vibración corta
+        const dist = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+        d.maxDist = Math.max(d.maxDist || 0, dist);
+        const phase = touchAimPhase({ dist, maxDist: d.maxDist });
+        if (phase !== d.phase) {
+          if (phase === 'cancel') {
+            this.#vibrate(8);
+            // el CSS de .aim-cancel lo pinta junto a la barra de fuerza
+            this.container?.style.setProperty('--aim-cancel-label', JSON.stringify(t('common.aimCancel')));
+          }
+          d.phase = phase;
+          this.container?.classList.toggle('aim-cancel', phase === 'cancel');
+        }
+        const raw = canShoot ? dragPower({ dy: e.clientY - d.y, factor: f.power, h }) : 0;
+        this.power = aimPower({ phase, raw });
         const dx = e.clientX - (d.px ?? d.x);
         if (dx && Math.sign(dx) !== d.dir) {
           if (d.dir) d.turns++;
@@ -1118,8 +1803,11 @@ export class GolfGame {
     };
 
     this.#onPointerUp = (e) => {
-      if (this.paused || this.overview) return;
       const isMouse = e.pointerType === 'mouse';
+      if (this.paused || this.overview) {
+        if (!isMouse) touchUp(this, this.#touches, e.pointerId, true); // sin tiro, pero sin dejarlo colgado
+        return;
+      }
       if (isMouse) {
         if (e.button === 0 && this.charging) {
           if (el.hasPointerCapture?.(e.pointerId)) {
@@ -1144,17 +1832,12 @@ export class GolfGame {
           this.orbitYaw = 0;
         }
       } else {
-        const d = this.drag;
-        if (!d || e.pointerId !== d.id) return;
-        this.drag = null;
-        if (!d.shoot) return;
+        const d = touchUp(this, this.#touches, e.pointerId, false);
+        if (!d) return;
         const power = this.power;
-        this.power = 0;
-        this.fullPower = false;
-        setCharge(0);
-        this.onAim?.(0);
-        this.aimDots.hide();
-        this.#executeShot(power, this.tick - d.start, d.turns);
+        this.#cancelAim();
+        // toque corto (zona muerta), vuelta a la bola o fuerza por debajo del mínimo táctil: no tira
+        if (touchReleaseShoots({ phase: d.phase, power })) this.#executeShot(power, this.tick - d.start, d.turns);
       }
     };
 
@@ -1163,52 +1846,16 @@ export class GolfGame {
         // Al entrar en pointer lock o cambiar captura, el navegador emite pointercancel en mouse.
         // No cancelamos el tiro en ratón por este evento de transición.
         return;
-      } else if (this.drag?.id === e.pointerId) {
-        this.drag = null;
-        this.power = 0;
-        this.fullPower = false;
-        setCharge(0);
-        this.onAim?.(0);
       }
+      if (touchGone(this, this.#touches, e.pointerId)) this.#cancelAim();
     };
 
+    // Rueda y trackpad: siempre zoom (en juego y en la vista del mapa), proporcional a deltaY y
+    // suavizado en #placeCamera. La fuerza en ordenador es con el arrastre del ratón (tarea 7).
     this.#onWheel = (e) => {
       e.preventDefault();
       if (this.paused) return;
-      if (this.overview) {
-        const delta = Math.sign(e.deltaY) * 0.08;
-        this.zoomLevel = THREE.MathUtils.clamp((this.zoomLevel ?? 1) + delta, 0.55, 1.9);
-        return;
-      }
-      const f = this.#controls();
-      // Ctrl o Alt pulsado, la bola en movimiento o la rueda puesta en «solo zoom» (Ajustes): zoom de cámara
-      if (!f.wheelPower || e.ctrlKey || e.altKey || isMoving(this.ball) || this.sunk || this.intro < 1) {
-        const delta = Math.sign(e.deltaY) * 0.08;
-        this.zoomLevel = THREE.MathUtils.clamp((this.zoomLevel ?? 1) + delta, 0.65, 1.55);
-        return;
-      }
-      // Con la bola parada, la rueda del ratón ajusta directamente la fuerza de tiro:
-      // Hacia arriba: más fuerte (+5%). Hacia abajo: más flojo (-5%).
-      const delta = -Math.sign(e.deltaY) * 0.05;
-      this.power = THREE.MathUtils.clamp(Math.round((this.power + delta) * 100) / 100, 0, 1);
-      if (this.charging && this.chargeAnchor) {
-        this.chargeAnchor.userAdjusted = true;
-        const h = el.clientHeight || 1;
-        const isLocked = typeof document !== 'undefined' && document.pointerLockElement === el;
-        const dy = isLocked ? (this.chargeAnchor.dragY || 0) : ((this.lastMouseY ?? this.chargeAnchor.y) - this.chargeAnchor.y);
-        this.chargeAnchor.startPower = THREE.MathUtils.clamp(this.power - (dy * f.power) / (h * 0.32), 0, 1);
-      }
-      setCharge(this.power);
-      this.onAim?.(this.power);
-      if (this.power >= 1 && !this.fullPower) {
-        sfx.full();
-        this.fullPower = true;
-      } else if (this.power < 1) {
-        this.fullPower = false;
-      }
-      if (this.power <= 0.02) {
-        this.aimDots.hide();
-      }
+      this.#zoomTarget = wheelZoom(this.#zoomGoal(), e, this.overview);
     };
 
     this.#onKeyDown = (e) => {
@@ -1223,15 +1870,7 @@ export class GolfGame {
           this.setOverview(false);
           return;
         }
-        if (this.charging || this.power > 0) {
-          this.charging = false;
-          this.chargeAnchor = null;
-          this.power = 0;
-          this.fullPower = false;
-          setCharge(0);
-          this.onAim?.(0);
-          this.aimDots.hide();
-        }
+        if (this.charging || this.power > 0) this.#cancelAim({ keepDrag: true });
         this.exitPointerLock();
         this.onOpenSettings?.();
       }
@@ -1239,17 +1878,17 @@ export class GolfGame {
 
     this.#onKeyUp = () => {};
 
-    this.#onBlur = () => {
-      if (this.charging || this.power > 0) {
-        this.charging = false;
-        this.chargeAnchor = null;
-        this.power = 0;
-        this.fullPower = false;
-        setCharge(0);
-        this.onAim?.(0);
-        this.aimDots.hide();
-      }
+    // Avisos del navegador (permiso, notificación, cambio de app): pueden comerse el pointerup.
+    this.#onBlur = () => this.#resetInput();
+    this.#onVisibility = () => { if (document.hidden) this.#resetInput(); };
+    this.#onPageHide = () => this.#resetInput();
+    // Captura perdida del dedo que lleva el drag sin haber llegado pointerup (el pointerup normal llega antes)
+    this.#onLostCapture = (e) => {
+      if (touchGone(this, this.#touches, e.pointerId)) this.#resetInput();
     };
+    // Tipo del último puntero en toda la página: main.js pide pointer lock en clics sin pasar el evento
+    this.#onAnyPointerDown = (e) => { this.#lastPointerType = e.pointerType || ''; };
+    window.addEventListener('pointerdown', this.#onAnyPointerDown, true);
 
     el.addEventListener('pointerdown', this.#onPointerDown);
     window.addEventListener('pointermove', this.#onPointerMove);
@@ -1259,6 +1898,35 @@ export class GolfGame {
     window.addEventListener('keydown', this.#onKeyDown);
     window.addEventListener('keyup', this.#onKeyUp);
     window.addEventListener('blur', this.#onBlur);
+    window.addEventListener('pagehide', this.#onPageHide);
+    el.addEventListener('lostpointercapture', this.#onLostCapture);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.#onVisibility);
+    }
+    // iOS Safari: sin zoom de página con dos dedos (en el canvas; detach los quita y attach los vuelve a poner)
+    this.#unblockGestures = blockPageGestures(el);
+  }
+
+  /** Toque nuevo en el canvas: descarta un gesto colgado y captura el dedo. 'start' = drag de un dedo, 'pinch' = pellizco. */
+  #beginTouch(e) {
+    return beginTouch(this, this.#touches, this.renderer.domElement, e.pointerId, { x: e.clientX, y: e.clientY }, {
+      reset: () => this.#resetInput(),
+      cancelAim: () => this.#cancelAim(),
+      zoom: this.#zoomGoal(),
+    });
+  }
+
+  /** Zoom del que parten la rueda y el pellizco: el objetivo si se está moviendo, si no el actual. */
+  #zoomGoal() {
+    return this.#zoomTarget ?? this.zoomLevel ?? 1;
+  }
+
+  /** Un fotograma del suavizado del zoom (rueda y pellizco). */
+  #stepZoom(dt, snap) {
+    if (this.#zoomTarget == null) return;
+    const goal = clampZoom(this.#zoomTarget, this.overview);
+    this.zoomLevel = snap ? goal : approachZoom(this.zoomLevel ?? 1, goal, dt);
+    if (this.zoomLevel === goal) this.#zoomTarget = null;
   }
 
   #unbindInput() {
@@ -1273,6 +1941,7 @@ export class GolfGame {
       if (this.#onContextMenu) el.removeEventListener('contextmenu', this.#onContextMenu);
       if (this.#onPointerDown) el.removeEventListener('pointerdown', this.#onPointerDown);
       if (this.#onWheel) el.removeEventListener('wheel', this.#onWheel);
+      if (this.#onLostCapture) el.removeEventListener('lostpointercapture', this.#onLostCapture);
     }
     if (this.#onPointerMove) window.removeEventListener('pointermove', this.#onPointerMove);
     if (this.#onPointerUp) window.removeEventListener('pointerup', this.#onPointerUp);
@@ -1280,6 +1949,12 @@ export class GolfGame {
     if (this.#onKeyDown) window.removeEventListener('keydown', this.#onKeyDown);
     if (this.#onKeyUp) window.removeEventListener('keyup', this.#onKeyUp);
     if (this.#onBlur) window.removeEventListener('blur', this.#onBlur);
+    if (this.#onPageHide) window.removeEventListener('pagehide', this.#onPageHide);
+    if (this.#onAnyPointerDown) window.removeEventListener('pointerdown', this.#onAnyPointerDown, true);
+    if (this.#onVisibility && typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.#onVisibility);
+    this.#unblockGestures?.();
+    this.#unblockGestures = null;
+    this.#touches.clear();
   }
 
   #predictPath() {
@@ -1356,6 +2031,11 @@ export class GolfGame {
   // ---------- bucle ----------
 
   #frame() {
+    const perfFirst = PERF && this.perfFirst;
+    if (perfFirst) {
+      this.perfFirst = false;
+      perf.mark('frame1:start', { gl: perf.gl(this.renderer, 'frame1:start') });
+    }
     const now = performance.now();
     this.perf?.tick(now);
     this.resGov.tick(now);
@@ -1476,6 +2156,7 @@ export class GolfGame {
         const wallPower = Math.min(1, r.hit / 8);
         sfx.skin(this.skin.sfx.set, 'wall', { power: wallPower });
         this.skinFx.onWall(wallPower, pos, this.#bounceNormal(vx0, vz0, this.ball) ?? this.#fxNormal.set(0, 1, 0));
+        this.courseView.hitWall?.(pos.x, pos.z, wallPower); // muro de neón (glitch) o de hielo (grietas y esquirlas)
         if (this.genericFx.wall) this.particles.puff(pos, 0xf3e3c3, 5, 0.8, 0.14);
         this.squash = Math.max(this.squash, Math.min(0.25, r.hit * 0.03));
         if (r.hit > 4) {
@@ -1527,7 +2208,7 @@ export class GolfGame {
         this.waves.emit(this.course.cup[0], this.course.cup[1], 0xffffff, 1.4, 2);
         this.#addShake(0.3);
         this.#vibrate([30, 40, 60]);
-        setTimeout(() => this.onSunk?.(this.strokes), 2200);
+        this.#sunkTimer.start(() => this.onSunk?.(this.strokes), 2200);
       } else if (wasMoving && !isMoving(this.ball)) this.onRest?.(this.strokes);
     }
 
@@ -1649,6 +2330,15 @@ export class GolfGame {
       this.renderPass.scene = this.scene;
       this.composer.render(realDt);
     } else this.renderer.render(this.scene, this.camera);
+    if (perfFirst) {
+      perf.mark('frame1:end', { gl: perf.gl(this.renderer, 'frame1:end') });
+      this.perfHole = perf.hole();
+      perf.startFrames(`hole${this.perfHole}`);
+    }
+    if (PERF && this.perfPlayable && this.intro >= 1) {
+      this.perfPlayable = false;
+      perf.mark('playable');
+    }
   }
 
   // ---------- suavidad ----------

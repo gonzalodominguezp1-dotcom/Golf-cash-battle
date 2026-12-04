@@ -25,17 +25,20 @@ test('el roble está fuera del campo, detrás de la valla', () => {
   for (const t of c.trees) assert.ok(!insidePoly(c.outline, t.x, t.z));
 });
 
-test('hoyo en uno rebotando en el roble: difícil pero posible', () => {
+test('hoyo en uno rebotando en el roble: difícil pero alcanzable', () => {
   const aces = [];
   let tries = 0;
-  for (let yaw = 1.40; yaw <= 1.58; yaw += 0.002) {
-    for (let p = 0.68; p <= 0.88; p += 0.008) {
+  for (let yaw = 1.2; yaw <= 1.95; yaw += 0.004) {
+    for (let p = 0.4; p <= 1; p += 0.01) {
       tries++;
       const r = shoot(yaw, p);
       if (r.sunk) aces.push(r);
     }
   }
-  assert.ok(aces.length >= 10, `solo ${aces.length} hoyos en uno`);
+  assert.ok(aces.length >= 100, `solo ${aces.length} hoyos en uno`);
+  // hay margen: varios grados de dirección dan hoyo en uno
+  const yaws = aces.map((a) => a.q.yaw);
+  assert.ok(Math.max(...yaws) - Math.min(...yaws) > 0.06, 'la ventana de dirección es demasiado estrecha');
   // todos pasan por el roble: sin él no se llega al rincón del hoyo
   assert.ok(aces.every((a) => a.tree));
   // pero no es regalado: la mayoría de tiros por la rampa no entran
@@ -46,8 +49,24 @@ test('hoyo en uno rebotando en el roble: difícil pero posible', () => {
   assert.ok(r.ok && r.strokes === 1, JSON.stringify(r));
 });
 
+test('la cámara sale mirando al camino largo, no a la rampa', () => {
+  assert.equal(c.aimYaw, 0);
+  assert.ok(c.tee[0] < -2, 'la salida está a la izquierda');
+});
+
 test('si la bola no da en el roble, cae fuera y vuelve a la salida', () => {
   // tiro a la rampa apuntando por delante del roble
-  const r = shoot(1.75, 0.9);
+  const r = shoot(1.48, 0.95);
   assert.ok(!r.sunk && !r.tree && r.outside);
+});
+
+test('sin el roble no hay hoyo en uno: la arena de la entrada frena los tiros de banda', () => {
+  let aces = 0;
+  for (let yaw = 0.3; yaw < 0.5; yaw += 0.004) {
+    for (const t0 of [0, 37, 211]) {
+      const ball = { x: c.tee[0], z: c.tee[1], vx: 0, vz: 0, ...shotVelocity(yaw, 1) };
+      for (let t = t0 + 1; isMoving(ball) && t < t0 + 120 * 30; t++) if (step(c, segs, ball, t * DT, DT).sunk) { aces++; break; }
+    }
+  }
+  assert.equal(aces, 0);
 });

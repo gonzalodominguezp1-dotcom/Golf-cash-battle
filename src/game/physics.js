@@ -291,6 +291,29 @@ function rampLaunch(course, ball, px, pz) {
   return null;
 }
 
+/**
+ * Cara de atrás de las rampas: el labio visto desde detrás es una pared vertical de h. La bola que llega por detrás
+ * (su centro venía del otro lado del labio) choca como contra una pared y no entra en la cuña. Solo la cara de atrás:
+ * los lados ya llevan sus paredes (courses.js, ramp) y por el pie se entra. En el aire solo choca si va más baja que
+ * la rampa (y < h); por encima la salta. El salto hacia delante (rampLaunch) no pasa por aquí.
+ */
+function rampBack(course, ball, px, pz, y = 0) {
+  let hit = 0;
+  const ramps = course.ramps ?? [];
+  for (let i = 0; i < ramps.length; i++) {
+    const r = ramps[i];
+    if (y >= r.h) continue;
+    const len = rampLen(r);
+    if (rampAlong(r, px, pz) < len) continue; // venía por la cubierta o por el pie
+    const lat = (ball.x - r.x) * r.dir[1] - (ball.z - r.z) * r.dir[0];
+    const across = r.dir[0] !== 0 ? r.d : r.w;
+    if (lat > across / 2 || lat < -across / 2) continue; // por fuera: lo cubren las paredes laterales y sus extremos
+    const pen = len + BALL_R - rampAlong(r, ball.x, ball.z);
+    if (pen > 0) hit = Math.max(hit, bounce(ball, r.dir[0], r.dir[1], pen));
+  }
+  return hit;
+}
+
 /** La bola cae en la lava: vuelve parada al sitio del golpe. */
 function burn(course, ball) {
   const at = [ball.x, ball.z];
@@ -308,10 +331,12 @@ function airStep(course, segs, ball, dt) {
   const a = ball.air;
   const vy = a.vy - GRAVITY * dt;
   const y = a.y + vy * dt;
+  const px = ball.x, pz = ball.z;
   ball.x += ball.vx * dt;
   ball.z += ball.vz * dt;
   let hit = 0;
   if (y < WALL_TOP) for (const seg of segs) hit = Math.max(hit, collideSegment(ball, seg, 0, 0, AIR_WALL_RESTITUTION));
+  if (course.ramps) hit = Math.max(hit, rampBack(course, ball, px, pz, Math.max(0, y)));
   // las setas también paran la bola que vuela más baja que su sombrero
   let bumper = -1;
   const bs = course.bumpers ?? [];
@@ -755,6 +780,9 @@ export function step(course, segs, ball, t, dt) {
     return { sunk: false, hit, bumper, portal, launch: true, ramp: air.ramp };
   }
 
+  // por detrás, la rampa es una pared (su labio): ni se atraviesa ni se entra en la cuña
+  if (course.ramps) hit = Math.max(hit, rampBack(course, ball, px, pz));
+
   const loop = course.loops ? enterLoop(course, ball, px, pz) : null;
   if (loop) {
     ball.track = loop;
@@ -812,7 +840,8 @@ export function step(course, segs, ball, t, dt) {
     if (cup) return { sunk: cup.sunk, hit, bumper, portal, lip: cup.lip };
   }
   const v = hyp(ball.vx, ball.vz);
-  const rolls = incline > ROLL_DECEL * grip(course, ball.x, ball.z);
+  // en cuesta (también la de un embudo, que tira hacia dentro: incline < 0) no se para
+  const rolls = Math.abs(incline) > ROLL_DECEL * grip(course, ball.x, ball.z);
   if (v < STOP_SPEED && !rolls) ball.vx = ball.vz = 0;
   if (ball.from && ball.vx === 0 && ball.vz === 0) ball.from = null;
   return { sunk: false, hit, bumper, portal };

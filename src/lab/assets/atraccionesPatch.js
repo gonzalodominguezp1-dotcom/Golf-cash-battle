@@ -1,0 +1,668 @@
+// «Antes» de los molinos y los loopings: copia exacta de buildLoop y buildWindmill de src/game/render/attractions.js
+// (2026-12-01), con sus texturas y su luz. Solo desarrollo: no entra en el build. oldLoop y oldWindmill devuelven
+// { group, update } en vez de añadir a la escena.
+import * as THREE from 'three';
+import { LOOP_LANE_HALF, loopTable } from '../../game/physics.js';
+import { loopPoint } from '../../game/render/terrain.js';
+
+// GLOW ajustado para que los brillos nunca excedan el 15% de bloom
+const GLOW = 0.35;
+const glowMat = (color, intensity = 1.0) =>
+  new THREE.MeshStandardMaterial({
+    color,
+    emissive: color,
+    emissiveIntensity: Math.min(0.35, intensity * GLOW),
+    roughness: 0.35,
+  });
+
+/** Textura de cheurones de avance animados en la pista del looping. */
+function loopChevronTexture(color, kind) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 64, 256);
+
+  const hex = typeof color === 'string' ? color : `#${(color || 0x00ffff).toString(16).padStart(6, '0')}`;
+  ctx.strokeStyle = hex;
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (kind !== 'day') {
+    ctx.shadowColor = hex;
+    ctx.shadowBlur = 12;
+  }
+
+  for (let y = 32; y < 256; y += 64) {
+    ctx.beginPath();
+    ctx.moveTo(14, y + 18);
+    ctx.lineTo(32, y - 6);
+    ctx.lineTo(50, y + 18);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 4);
+  return tex;
+}
+
+/** Textura antideslizante para las chapas de transición de entrada y salida. */
+function metalPlateTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1c2030';
+  ctx.fillRect(0, 0, 128, 128);
+
+  ctx.strokeStyle = '#323a54';
+  ctx.lineWidth = 2.5;
+  for (let i = -128; i < 256; i += 16) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + 128, 128);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(i, 128);
+    ctx.lineTo(i + 128, 0);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
+}
+
+/**
+ * Looping: carril en U con bordes de neón. Entra por delante a la derecha, da
+ * la vuelta al anillo y sale por detrás a la izquierda (ver loopLateral en terrain.js).
+ * opts.blocks(cam, ball) dice si el anillo tapa la bola; si se pasa, todas sus mallas
+ * se transparentan al 10% con transición suave (como el molino). Sin opts, no cambia.
+ */
+function buildLoop(scene, loop, style, i = 0, opts = {}) {
+  const g = new THREE.Group();
+  const N = 150;
+  const S = loopTable(loop).length, sA = 0, sB = S;
+  const color = style.colors[i % style.colors.length];
+  const isNeon = style.kind === 'neon';
+  const isNight = style.kind === 'night';
+
+  const curbW = 0.045; // Anchura del bordillo
+  const halfW = LOOP_LANE_HALF - curbW; // Semianchura de la pista interior (la misma que en la física)
+  const curbH = 0.075; // Altura del bordillo de seguridad
+  const thk = 0.055;   // Grosor del casco inferior
+
+  // 1. Muestreo de la trayectoria con marco ortonormal (tangente, normal y lateral)
+  const slices = [];
+  const railPtsL = [], railPtsR = [];
+
+  for (let k = 0; k <= N; k++) {
+    const p = sA + (k / N) * (sB - sA);
+    const q = loopPoint(loop, p, 0);
+    const cx = q.x, cy = q.y, cz = q.z;
+    const nx = q.dx * q.nAlong, ny = q.nY, nz = q.dz * q.nAlong;
+
+    // Tangente calculada numéricamente a lo largo de la trayectoria
+    const pNext = Math.min(sB, p + 0.04), pPrev = Math.max(sA, p - 0.04);
+    const qN = loopPoint(loop, pNext, 0), qP = loopPoint(loop, pPrev, 0);
+    let tx = qN.x - qP.x, ty = qN.y - qP.y, tz = qN.z - qP.z;
+    const tLen = Math.hypot(tx, ty, tz) || 1;
+    tx /= tLen; ty /= tLen; tz /= tLen;
+
+    // Vector lateral L = T x N
+    let lx = ty * nz - tz * ny, ly = tz * nx - tx * nz, lz = tx * ny - ty * nx;
+    const lLen = Math.hypot(lx, ly, lz) || 1;
+    lx /= lLen; ly /= lLen; lz /= lLen;
+
+    // Asegurar orientación hacia la derecha de la pista
+    const sideDirX = -loop.dir[1], sideDirZ = loop.dir[0];
+    if (lx * sideDirX + lz * sideDirZ < 0) {
+      lx = -lx; ly = -ly; lz = -lz;
+    }
+
+    // Puntos de la sección transversal
+    const bLx = cx - lx * halfW, bLy = cy - ly * halfW, bLz = cz - lz * halfW;
+    const bRx = cx + lx * halfW, bRy = cy + ly * halfW, bRz = cz + lz * halfW;
+
+    const cInLx = bLx + nx * curbH, cInLy = bLy + ny * curbH, cInLz = bLz + nz * curbH;
+    const cInRx = bRx + nx * curbH, cInRy = bRy + ny * curbH, cInRz = bRz + nz * curbH;
+
+    const cTopLx = cInLx - lx * curbW, cTopLy = cInLy - ly * curbW, cTopLz = cInLz - lz * curbW;
+    const cTopRx = cInRx + lx * curbW, cTopRy = cInRy + ly * curbW, cTopRz = cInRz + lz * curbW;
+
+    const hBotLx = cx - lx * (halfW + curbW) - nx * thk;
+    const hBotLy = cy - ly * (halfW + curbW) - ny * thk;
+    const hBotLz = cz - lz * (halfW + curbW) - nz * thk;
+
+    const hBotRx = cx + lx * (halfW + curbW) - nx * thk;
+    const hBotRy = cy + ly * (halfW + curbW) - ny * thk;
+    const hBotRz = cz + lz * (halfW + curbW) - nz * thk;
+
+    const hKeelX = cx - nx * (thk + 0.025);
+    const hKeelY = cy - ny * (thk + 0.025);
+    const hKeelZ = cz - nz * (thk + 0.025);
+
+    slices.push({
+      cx, cy, cz, nx, ny, nz, lx, ly, lz, p,
+      bL: [bLx, bLy, bLz], bR: [bRx, bRy, bRz],
+      cInL: [cInLx, cInLy, cInLz], cInR: [cInRx, cInRy, cInRz],
+      cTopL: [cTopLx, cTopLy, cTopLz], cTopR: [cTopRx, cTopRy, cTopRz],
+      hBotL: [hBotLx, hBotLy, hBotLz], hBotR: [hBotRx, hBotRy, hBotRz],
+      hKeel: [hKeelX, hKeelY, hKeelZ],
+    });
+
+    // Puntos elevados para raíles de protección
+    railPtsL.push(new THREE.Vector3(cTopLx + nx * 0.028, cTopLy + ny * 0.028, cTopLz + nz * 0.028));
+    railPtsR.push(new THREE.Vector3(cTopRx + nx * 0.028, cTopRy + ny * 0.028, cTopRz + nz * 0.028));
+  }
+
+  // Helper para construir mallas conectando quads a lo largo de las rebanadas
+  function buildStrip(getPair, nSlices) {
+    const pos = [], uvs = [], idx = [];
+    for (let k = 0; k < nSlices; k++) {
+      const [p1, p2] = getPair(k);
+      const v = k / (nSlices - 1);
+      pos.push(...p1, ...p2);
+      uvs.push(0, v, 1, v);
+      if (k < nSlices - 1) {
+        const a = k * 2, b = a + 1, c = a + 2, d = a + 3;
+        idx.push(a, b, c, b, d, c);
+      }
+    }
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geom.setIndex(idx);
+    geom.computeVertexNormals();
+    return geom;
+  }
+
+  // 2. Materiales temáticos de alta fidelidad
+  const trackBedMat = isNeon
+    ? new THREE.MeshStandardMaterial({
+        color: 0x1e2850,
+        roughness: 0.4,
+        metalness: 0.45,
+        emissive: color,
+        emissiveIntensity: 0.1,
+      })
+    : isNight
+    ? new THREE.MeshStandardMaterial({
+        color: 0x2f4a70,
+        roughness: 0.6,
+        metalness: 0.2,
+      })
+    : new THREE.MeshStandardMaterial({
+        color: 0x2262cc,
+        roughness: 0.5,
+        metalness: 0.25,
+      });
+
+  const curbMat = isNeon
+    ? new THREE.MeshStandardMaterial({
+        color: 0x2c3460,
+        roughness: 0.3,
+        metalness: 0.55,
+        emissive: color,
+        emissiveIntensity: 0.18,
+      })
+    : isNight
+    ? new THREE.MeshStandardMaterial({
+        color: 0x7a5236,
+        roughness: 0.55,
+        metalness: 0.25,
+      })
+    : new THREE.MeshStandardMaterial({
+        color: 0x184499,
+        roughness: 0.4,
+        metalness: 0.3,
+      });
+
+  const hullMat = isNeon
+    ? new THREE.MeshStandardMaterial({
+        color: 0x283058,
+        roughness: 0.35,
+        metalness: 0.55,
+      })
+    : isNight
+    ? new THREE.MeshStandardMaterial({
+        color: 0x5e3e29,
+        roughness: 0.65,
+        metalness: 0.15,
+      })
+    : new THREE.MeshStandardMaterial({
+        color: 0x15357a,
+        roughness: 0.35,
+        metalness: 0.4,
+      });
+
+  const railMat = isNeon
+    ? glowMat(color, 1.4)
+    : isNight
+    ? new THREE.MeshStandardMaterial({
+        color: 0xd4af37,
+        metalness: 0.85,
+        roughness: 0.25,
+        emissive: 0x553805,
+        emissiveIntensity: 0.3,
+      })
+    : new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        metalness: 0.85,
+        roughness: 0.2,
+      });
+
+  const frameMat = isNeon
+    ? new THREE.MeshStandardMaterial({
+        color: 0x2a3158,
+        metalness: 0.6,
+        roughness: 0.35,
+      })
+    : isNight
+    ? new THREE.MeshStandardMaterial({
+        color: 0x55555c,
+        metalness: 0.5,
+        roughness: 0.45,
+      })
+    : new THREE.MeshStandardMaterial({
+        color: 0xe6e6e8,
+        metalness: 0.5,
+        roughness: 0.35,
+      });
+
+  // A) Suelo de la pista (Track Bed)
+  const bedGeo = buildStrip((k) => [slices[k].bL, slices[k].bR], slices.length);
+  const bedMesh = new THREE.Mesh(bedGeo, trackBedMat);
+  bedMesh.receiveShadow = true;
+  g.add(bedMesh);
+
+  // B) Bordillos interiores y superiores
+  const inCurbL = buildStrip((k) => [slices[k].bL, slices[k].cInL], slices.length);
+  const inCurbR = buildStrip((k) => [slices[k].cInR, slices[k].bR], slices.length);
+  const topCurbL = buildStrip((k) => [slices[k].cInL, slices[k].cTopL], slices.length);
+  const topCurbR = buildStrip((k) => [slices[k].cTopR, slices[k].cInR], slices.length);
+  g.add(
+    new THREE.Mesh(inCurbL, curbMat),
+    new THREE.Mesh(inCurbR, curbMat),
+    new THREE.Mesh(topCurbL, curbMat),
+    new THREE.Mesh(topCurbR, curbMat)
+  );
+
+  // C) Casco exterior inferior y laterales
+  const outHullL = buildStrip((k) => [slices[k].cTopL, slices[k].hBotL], slices.length);
+  const outHullR = buildStrip((k) => [slices[k].hBotR, slices[k].cTopR], slices.length);
+  const keelL = buildStrip((k) => [slices[k].hBotL, slices[k].hKeel], slices.length);
+  const keelR = buildStrip((k) => [slices[k].hKeel, slices[k].hBotR], slices.length);
+  const hullMesh = new THREE.Mesh(outHullL, hullMat);
+  hullMesh.castShadow = true;
+  g.add(
+    hullMesh,
+    new THREE.Mesh(outHullR, hullMat),
+    new THREE.Mesh(keelL, hullMat),
+    new THREE.Mesh(keelR, hullMat)
+  );
+
+  // D) Cheurones de avance animados en el centro de la pista
+  const chevronTex = loopChevronTexture(color, style.kind);
+  // hoyo 15 (opts.plainPlate): los cheurones iban 3 mm sobre la pista y se mezclaban con ella (z-fighting).
+  // Se separan 8 mm y ganan por polygonOffset; el resto de loopings no cambia.
+  const chevronSep = opts.plainPlate ? 0.008 : 0.003;
+  const chevronMat = new THREE.MeshStandardMaterial({
+    map: chevronTex,
+    transparent: true,
+    opacity: 0.85,
+    emissive: color,
+    emissiveIntensity: isNeon ? 0.45 : (isNight ? 0.3 : 0.2),
+    roughness: 0.3,
+    depthWrite: false,
+    ...(opts.plainPlate ? { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 } : {}),
+  });
+  const chevronW = 0.12;
+  const chevronGeo = buildStrip((k) => {
+    const s = slices[k];
+    const offY = chevronSep;
+    const p1 = [s.cx - s.lx * chevronW + s.nx * offY, s.cy - s.ly * chevronW + s.ny * offY, s.cz - s.lz * chevronW + s.nz * offY];
+    const p2 = [s.cx + s.lx * chevronW + s.nx * offY, s.cy + s.ly * chevronW + s.ny * offY, s.cz + s.lz * chevronW + s.nz * offY];
+    return [p1, p2];
+  }, slices.length);
+  g.add(new THREE.Mesh(chevronGeo, chevronMat));
+
+  // E) Raíles tubulares continuos con pilaretes de sujeción
+  const railGeoL = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPtsL), 140, 0.024, 8);
+  const railGeoR = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPtsR), 140, 0.024, 8);
+  const meshRailL = new THREE.Mesh(railGeoL, railMat);
+  const meshRailR = new THREE.Mesh(railGeoR, railMat);
+  meshRailL.castShadow = meshRailR.castShadow = true;
+  g.add(meshRailL, meshRailR);
+
+  // Pilaretes metálicos que anclan los raíles al bordillo
+  const stanchionStep = 10;
+  for (let k = 4; k < slices.length - 4; k += stanchionStep) {
+    const sl = slices[k];
+    const h = 0.038;
+    for (const [pt, topPt] of [[sl.cTopL, railPtsL[k]], [sl.cTopR, railPtsR[k]]]) {
+      const stanchion = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, h, 8), frameMat);
+      stanchion.position.set((pt[0] + topPt.x) / 2, (pt[1] + topPt.y) / 2, (pt[2] + topPt.z) / 2);
+      stanchion.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(sl.nx, sl.ny, sl.nz));
+      g.add(stanchion);
+    }
+  }
+
+  // 4. Pórtico y Corona de la Cima (Apex Crown & Light)
+  const topSlice = slices[Math.floor(N / 2)];
+  const apexRib = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + curbW * 2 + 0.12, 0.07, 0.12), frameMat);
+  apexRib.position.set(topSlice.cx - topSlice.nx * (thk + 0.02), topSlice.cy - topSlice.ny * (thk + 0.02), topSlice.cz - topSlice.nz * (thk + 0.02));
+  apexRib.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(topSlice.lx, topSlice.ly, topSlice.lz));
+  g.add(apexRib);
+
+  // Iluminación ambiental y baliza superior
+  let loopLight = null;
+  const baseLightIntensity = isNeon ? 2.2 : (isNight ? 1.8 : 1.0);
+  if (style.kind !== 'day') {
+    loopLight = new THREE.PointLight(color, baseLightIntensity, 5.5, 1.4);
+    loopLight.position.set(topSlice.cx, topSlice.cy * 0.55, topSlice.cz);
+    g.add(loopLight);
+
+    // Balizas en la cima
+    for (const side of [-1, 1]) {
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), glowMat(color, 1.6));
+      beacon.position.set(
+        topSlice.cx + topSlice.lx * side * (halfW + 0.08),
+        topSlice.cy + 0.06,
+        topSlice.cz + topSlice.lz * side * (halfW + 0.08)
+      );
+      g.add(beacon);
+    }
+  }
+
+  // Guirnalda de bombillas cálidas estilo feria clásica para mapas nocturnos
+  if (isNight) {
+    const bulbMat = new THREE.MeshStandardMaterial({
+      color: 0xffe6a3,
+      emissive: 0xffa020,
+      emissiveIntensity: 0.9,
+      roughness: 0.2,
+    });
+    for (let k = 10; k <= N - 10; k += 14) {
+      const sl = slices[k];
+      for (const side of [-1, 1]) {
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), bulbMat);
+        bulb.position.set(
+          sl.cTopL[0] * (side === -1 ? 1 : 0) + sl.cTopR[0] * (side === 1 ? 1 : 0) + sl.nx * 0.07,
+          sl.cTopL[1] * (side === -1 ? 1 : 0) + sl.cTopR[1] * (side === 1 ? 1 : 0) + sl.ny * 0.07,
+          sl.cTopL[2] * (side === -1 ? 1 : 0) + sl.cTopR[2] * (side === 1 ? 1 : 0) + sl.nz * 0.07
+        );
+        g.add(bulb);
+      }
+    }
+  }
+
+  // 5. Placas metálicas de transición y embudos en Entrada y Salida
+  const plateTex = metalPlateTexture();
+  // opts.plainPlate (hoyo 15): placa lisa y oscura, sin rejilla, y desplazada por polygonOffset para no
+  // solapar la superficie del césped (la rejilla se veía como una pieza aparte junto a la base)
+  const plateMat = opts.plainPlate
+    ? new THREE.MeshStandardMaterial({
+        color: 0x161a2e,
+        roughness: 0.35,
+        metalness: 0.6,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -4,
+      })
+    : new THREE.MeshStandardMaterial({
+        map: plateTex,
+        roughness: 0.45,
+        metalness: 0.65,
+      });
+
+  const entrySlice = slices[0];
+  const exitSlice = slices[slices.length - 1];
+
+  for (const sl of [entrySlice, exitSlice]) {
+    const plateW = (halfW + curbW) * 2 + 0.16;
+    // opts.outReach: cuánto sale la placa de entrada por su lado exterior (la boca de fuera);
+    // el hoyo 15 la corta en la cara de la pared para no pisar la baldosa del acelerador
+    const sideOut = sl === entrySlice && opts.outReach !== undefined ? opts.outReach : null;
+    const plateD = sideOut === null ? 0.55 : 0.275 + sideOut;
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(plateW, 0.016, plateD), plateMat);
+    // el lado exterior queda en -dirección de la entrada: se desplaza el centro para acortarla hacia fuera
+    const shift = sideOut === null ? 0 : (sideOut - 0.275) / 2;
+    plate.position.set(sl.cx - loop.dir[0] * shift, 0.008, sl.cz - loop.dir[1] * shift);
+    plate.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(sl.lx, 0, sl.lz).normalize());
+    plate.receiveShadow = true;
+    g.add(plate);
+
+    // Bordes biselados de entrada
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(plateW + 0.06, 0.024, 0.04), frameMat);
+    lip.position.set(sl.cx, 0.012, sl.cz);
+    lip.quaternion.copy(plate.quaternion);
+    g.add(lip);
+  }
+
+  scene.add(g);
+
+  // 7. El carril es macizo: se ve por las dos caras y nunca se transparenta
+  for (const m of [trackBedMat, curbMat, hullMat]) m.side = THREE.DoubleSide;
+
+  // 8. Transparencia cuando el anillo tapa la bola: recorre todas sus mallas, como el molino
+  const fadeEntries = [];
+  if (opts.blocks) {
+    g.traverse((o) => {
+      if (!o.material) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (fadeEntries.some((e) => e.mat === m)) continue;
+        fadeEntries.push({
+          mat: m,
+          baseOpacity: m.opacity,
+          baseDepthWrite: m.depthWrite,
+          baseEmissive: m.emissiveIntensity ?? 0,
+        });
+        m.transparent = true;
+      }
+    });
+  }
+  let fade = 1;
+
+  return {
+    update(t, ball, cam) {
+      // Animación continua de los cheurones de avance a lo largo del carril
+      chevronTex.offset.y = -t * 1.6;
+      if (!opts.blocks) return;
+
+      const blocks = !!ball && !!cam && opts.blocks(cam, ball);
+      fade += ((blocks ? 0.1 : 1) - fade) * 0.2;
+      for (const e of fadeEntries) {
+        e.mat.opacity = e.baseOpacity * fade;
+        e.mat.depthWrite = fade > 0.95 ? e.baseDepthWrite : false;
+        if (e.baseEmissive > 0) e.mat.emissiveIntensity = e.baseEmissive * (0.15 + 0.85 * (fade - 0.1) / 0.9);
+      }
+      if (loopLight) loopLight.intensity = baseLightIntensity * (0.1 + 0.9 * (fade - 0.1) / 0.9);
+    },
+  };
+}
+
+const TAU = Math.PI * 2;
+
+/** Molino: torre con puerta, tejado y aspas que giran delante de la puerta. */
+function buildWindmill(scene, wm, style, lift = 0) {
+  const g = new THREE.Group();
+  const neon = style.kind === 'neon';
+  const color = style.colors[0];
+  const bodyMat = neon
+    ? new THREE.MeshStandardMaterial({ color: 0x14122a, roughness: 0.5, metalness: 0.3, transparent: true })
+    : new THREE.MeshStandardMaterial({ color: style.wood ? 0xa8713f : style.kind === 'night' ? 0xd9d2c5 : 0xf4efe6, roughness: 0.8, transparent: true });
+  const roofMat = neon
+    ? new THREE.MeshStandardMaterial({ color: 0x1d0f33, emissive: style.colors[1], emissiveIntensity: 0.35, roughness: 0.4, transparent: true })
+    : new THREE.MeshStandardMaterial({ color: style.wood ? 0x8a5a30 : 0xd8433a, roughness: 0.7, transparent: true });
+  const W = 1.9, H = 1.6, door = wm.w / 2 - 0.15;
+  const depth = wm.depth + 0.1, cz = -wm.face * (wm.depth / 2);
+  const box = (w, h, d, x, y, z, m) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = mesh.receiveShadow = true;
+    g.add(mesh);
+    return mesh;
+  };
+  const side = (W / 2 - door) / 2 + door;
+  box(W / 2 - door, H, depth, -side, H / 2, cz, bodyMat);
+  box(W / 2 - door, H, depth, side, H / 2, cz, bodyMat);
+  box(door * 2, H - 0.55, depth, 0, 0.55 + (H - 0.55) / 2, cz, bodyMat);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(W * 0.78, 1.1, 4), roofMat);
+  roof.position.set(0, H + 0.55, cz);
+  roof.rotation.y = Math.PI / 4;
+  roof.castShadow = true;
+  g.add(roof);
+  // ventanas que brillan de noche
+  const winMat = style.kind === 'day'
+    ? new THREE.MeshStandardMaterial({ color: 0x4a6fa5, roughness: 0.2, transparent: true })
+    : glowMat(neon ? style.colors[2] : 0xffc46b, 1.4);
+  winMat.transparent = true;
+  for (const wx of [-0.55, 0.55]) {
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.32), winMat);
+    win.position.set(wx, 1.15, cz + wm.face * (depth / 2 + 0.005));
+    if (wm.face < 0) win.rotation.y = Math.PI;
+    g.add(win);
+  }
+  // marco de la puerta
+  const frameMat = neon
+    ? glowMat(color, 2.2)
+    : new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.8, transparent: true });
+  frameMat.transparent = true;
+  const fz = wm.face * 0.06;
+  box(0.08, 0.6, 0.08, -door - 0.04, 0.3, fz, frameMat);
+  box(0.08, 0.6, 0.08, door + 0.04, 0.3, fz, frameMat);
+  box(door * 2 + 0.16, 0.08, 0.08, 0, 0.6, fz, frameMat);
+  if (neon) {
+    // bordes de luz en la torre
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(W, H, depth)),
+      new THREE.LineBasicMaterial({ color, transparent: true })
+    );
+    edges.position.set(0, H / 2, cz);
+    g.add(edges);
+  }
+
+  // aspas: en rotación 0 una apunta hacia abajo, igual que en la física
+  const bladeLen = 1.3, hubY = bladeLen + 0.12;
+  const hub = new THREE.Group();
+  hub.position.set(0, hubY, wm.gateZ - wm.z);
+  const bladeMat = neon
+    ? glowMat(style.colors[1], 1.4)
+    : new THREE.MeshStandardMaterial({ color: style.kind === 'night' ? 0xc9b48a : 0xfff6e0, roughness: 0.7, transparent: true });
+  bladeMat.transparent = true;
+  const armMat = neon
+    ? new THREE.MeshStandardMaterial({ color: 0x222244, transparent: true })
+    : new THREE.MeshStandardMaterial({ color: 0x7a4a24, roughness: 0.8, transparent: true });
+  armMat.transparent = true;
+  for (let k = 0; k < wm.blades; k++) {
+    const arm = new THREE.Group();
+    arm.rotation.z = (k * TAU) / wm.blades;
+    const stick = new THREE.Mesh(new THREE.BoxGeometry(0.06, bladeLen, 0.05), armMat);
+    stick.position.y = -bladeLen / 2;
+    const sail = new THREE.Mesh(new THREE.BoxGeometry(0.34, bladeLen * 0.78, 0.03), bladeMat);
+    sail.position.set(0.12, -bladeLen * 0.55, 0);
+    stick.castShadow = sail.castShadow = true;
+    arm.add(stick, sail);
+    hub.add(arm);
+  }
+  const capMat = neon
+    ? glowMat(color, 2)
+    : new THREE.MeshStandardMaterial({ color: 0x3d3d5c, transparent: true });
+  capMat.transparent = true;
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.16, 16), capMat);
+  cap.rotation.x = Math.PI / 2;
+  hub.add(cap);
+  g.add(hub);
+
+  let light = null;
+  const baseLightIntensity = 2.5;
+  if (style.kind !== 'day') {
+    light = new THREE.PointLight(neon ? color : 0xffb060, baseLightIntensity, 5, 1.5);
+    light.position.set(0, 1.2, wm.face * 0.8);
+    g.add(light);
+  }
+  g.position.set(wm.x, lift, wm.z);
+  scene.add(g);
+
+  // Recopilar todos los materiales del molino para que todas sus capas se desvanezcan al unísono
+  const fadeEntries = [];
+  g.traverse((o) => {
+    if (o.material) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (m && !fadeEntries.some((e) => e.mat === m)) {
+          m.transparent = true;
+          fadeEntries.push({
+            mat: m,
+            baseEmissive: m.emissiveIntensity != null ? m.emissiveIntensity : (m.isLineBasicMaterial ? 1 : 0),
+          });
+        }
+      }
+    }
+  });
+
+  let opacity = 1;
+  return {
+    update(t, ball, cameraPos) {
+      hub.rotation.z = wm.speed * t + wm.phase;
+      // la torre y todas sus capas se transparentan al 90% SOLO si la bola está dentro o si el molino tapa la visión de la pelota
+      const inside = Math.abs(ball.x - wm.x) < W / 2 + 0.3 && (ball.z - wm.z) * -wm.face > -0.4 && (ball.z - wm.z) * -wm.face < wm.depth + 0.4;
+      let blocksBall = false;
+      if (cameraPos && !inside) {
+        const dx = ball.x - cameraPos.x, dz = ball.z - cameraPos.z;
+        const lenSq = dx * dx + dz * dz;
+        if (lenSq > 1e-4) {
+          // Centro del molino considerando torre y aspas
+          const midZ = (wm.z + cz + wm.gateZ) / 2;
+          const tRay = ((wm.x - cameraPos.x) * dx + (midZ - cameraPos.z) * dz) / lenSq;
+          if (tRay > 0.02 && tRay < 0.98) {
+            const rx = cameraPos.x + tRay * dx, rz = cameraPos.z + tRay * dz;
+            const reach = Math.max(W * 0.75, bladeLen + 0.25);
+            if (Math.hypot(wm.x - rx, midZ - rz) < reach) {
+              const ballY = ball.y != null ? ball.y : (lift + 0.05);
+              const rayY = cameraPos.y + tRay * (ballY - cameraPos.y);
+              if (rayY >= lift - 0.1 && rayY < lift + H + 1.7) {
+                blocksBall = true;
+              }
+            }
+          }
+        }
+      }
+      const shouldFade = inside || blocksBall;
+      opacity += ((shouldFade ? 0.1 : 1) - opacity) * 0.2;
+      for (const entry of fadeEntries) {
+        const m = entry.mat;
+        m.opacity = opacity;
+        m.depthWrite = opacity > 0.95;
+        if (m.emissiveIntensity !== undefined && entry.baseEmissive > 0) {
+          m.emissiveIntensity = entry.baseEmissive * (0.15 + 0.85 * (opacity - 0.1) / 0.9);
+        }
+      }
+      if (light) {
+        light.intensity = baseLightIntensity * (0.1 + 0.9 * (opacity - 0.1) / 0.9);
+      }
+    },
+  };
+}
+
+/** Looping de antes con su luz. opts como en course.js (outReach, plainPlate, blocks). */
+export function oldLoop(loop, style, i = 0, opts = {}) {
+  const group = new THREE.Group();
+  const { update } = buildLoop(group, loop, style, i, opts);
+  return { group, update };
+}
+
+/** Molino de antes con su luz, colocado en (wm.x, lift, wm.z). */
+export function oldWindmill(wm, style, lift = 0) {
+  const group = new THREE.Group();
+  const { update } = buildWindmill(group, wm, style, lift);
+  return { group, update };
+}

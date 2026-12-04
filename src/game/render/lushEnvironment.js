@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { applyWind } from './assets/wind.js';
 
 // Decorado "suave" para los temas con lushEnv: copas redondas y abultadas con
 // sombreado liso, rocas pulidas con musgo, matas de hierba de hojas curvas y
@@ -48,7 +49,8 @@ function shadeByHeight(geo, bottom, top, y0, y1) {
 }
 
 const shaded = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.85, ...extra });
-const barkMat = shaded(0x8a5a33, { roughness: 0.95 });
+// el tronco se dobla con el viento igual que la copa (assets/wind.js): no se separan
+const barkMat = applyWind(shaded(0x8a5a33, { roughness: 0.95 }), { layer: 'trunk' });
 const rockMat = shaded(0xffffff, { roughness: 0.9 });
 
 /** Copa: varias esferas lisas fundidas, con sombra por debajo y luz por arriba. */
@@ -125,36 +127,19 @@ export function makeLushTree(kind, rng, x, y, z, leaves, detail = 2) {
 
 /**
  * Roble grande de un hoyo (course.trees): tronco ancho con el radio de la
- * física (t.r) a la altura de la bola, ramas gruesas y una copa enorme muy
- * por encima de donde vuela la bola (t.h).
+ * física (t.r) a la altura de la bola y, encima, la copa (crown: el árbol
+ * redondo del decorado nuevo, assets/roundTree.js, a lo grande), muy por
+ * encima de donde vuela la bola (t.h).
  */
-export function makeOak(t, rng, y, leaves, detail = 2) {
+export function makeOak(t, y, crown, detail = 2) {
   const g = new THREE.Group();
   const h = t.h + 0.9;
   // trunk() va de r abajo a 0,6·r arriba: a media altura de vuelo (~0,5 m) mide ~t.r
   g.add(new THREE.Mesh(trunk(h, t.r * 1.12, detail), barkMat));
-  // tres ramas gruesas que abren la copa
-  const branches = [];
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2 + rng() * 0.5;
-    const b = new THREE.CylinderGeometry(t.r * 0.22, t.r * 0.38, 1.6, TRUNK_SEG[detail], 1);
-    b.translate(0, 0.8, 0);
-    b.rotateZ(0.75);
-    b.rotateY(a);
-    b.translate(0, h - 0.35, 0);
-    branches.push(b);
-  }
-  g.add(new THREE.Mesh(shadeByHeight(mergeGeometries(branches), 0x5a5a5a, 0xffffff, h - 0.4, h + 1), barkMat));
-  const leaf = leaves[Math.floor(rng() * leaves.length)];
-  g.add(new THREE.Mesh(canopy(rng, 2.1, h + 1.1, detail), leaf));
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2 + 0.6;
-    const c = canopy(rng, 1.15, h + 0.75, detail);
-    c.translate(Math.cos(a) * 1.7, 0, Math.sin(a) * 1.7);
-    g.add(new THREE.Mesh(c, leaves[(i + 1) % leaves.length]));
-  }
+  // la copa arranca donde acaba el tronco ancho; su tronco fino queda dentro
+  crown.position.y = h - 2.4;
+  g.add(crown);
   g.position.set(t.x, y - 0.05, t.z);
-  g.rotation.y = rng() * Math.PI * 2;
   g.traverse((o) => o.isMesh && (o.castShadow = true));
   return g;
 }

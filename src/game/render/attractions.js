@@ -9,7 +9,8 @@ import { loopPoint } from './terrain.js';
 export function attractionStyle(theme) {
   if (theme.neon) return { kind: 'neon', colors: theme.neon };
   if (theme.caldera) return { kind: 'lava', colors: [0xff6a1a, 0xffa040, 0xff3d1a] };
-  if (theme.lanterns || theme.stars) return { kind: 'night', colors: [0xffc46b, 0x6bd5ff, 0xff7ad9] };
+  // theme.attractions ('day' | 'night') manda; sin él, como antes
+  if (theme.attractions ? theme.attractions === 'night' : theme.lanterns || theme.stars) return { kind: 'night', colors: [0xffc46b, 0x6bd5ff, 0xff7ad9] };
   return { kind: 'day', colors: [0xff5a4e, 0x3d8bff, 0xffc145], wood: !!theme.woodMill };
 }
 

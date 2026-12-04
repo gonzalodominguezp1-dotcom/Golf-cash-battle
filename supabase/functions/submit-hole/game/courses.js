@@ -93,9 +93,9 @@ const GLACIER_RAMP = ramp({ x: -3, z: -5.1, w: 1.6, d: 1.6 });
 // hacia un roble enorme que hay detrás de la valla (trees: solo lo toca la
 // bola que vuela). Si la bola sale de la rampa y le da al tronco por su cara
 // de delante, vuelve por encima de la valla y cae en el rincón del hoyo: el
-// hoyo en uno es posible, pero hay que medir dirección y fuerza (ver
-// tests/oak-tree.test.js). Si no le das al roble, la bola cae fuera y vuelves
-// a tirar desde la salida.
+// hoyo en uno es posible (el hoyo está en un embudo que recoge la bola),
+// pero hay que medir dirección y fuerza (ver tests/oak-tree.test.js). Si no
+// le das al roble, la bola cae fuera y vuelves a tirar desde la salida.
 const OAK_RAMP = ramp({ x: 2.6, z: 4.2, w: 1.5, d: 1.3, dir: [1, 0], lift: 0.55 });
 
 export const COURSES = [
@@ -162,7 +162,7 @@ export const COURSES = [
     name: 'El Portal',
     tip: 'Entra en el portal morado para salir al otro lado',
     par: 3,
-    theme: 'night',
+    theme: 'meadow',
     tee: [-1.6, 8.2],
     cup: [1.6, -7.4],
     outline: [[-3.2, 9.8], [3.2, 9.8], [3.2, -9.8], [-3.2, -9.8]],
@@ -368,7 +368,7 @@ export const COURSES = [
     name: 'El Abismo',
     tip: 'Salta los agujeros con las rampas: si caes, vuelves a tirar desde donde estabas',
     par: 4,
-    theme: 'canyon',
+    theme: 'volcano',
     tee: [-1.3, 11.6],
     cup: [-0.8, -15],
     outline: [[-3, 13.2], [3, 13.2], [3, -17.4], [-3, -17.4]],
@@ -412,6 +412,8 @@ export const COURSES = [
     par: 10,
     maxStrokes: 20,
     theme: 'jungle',
+    // las vallas de playa (tema beach) en vez de la piedra de la selva; el resto del mapa sigue siendo jungle
+    wallTheme: 'beach',
     tee: [-10, 12.6],
     cup: [10.6, -11.2],
     // la U: calzada izquierda (x -12..-8), templo arriba (z -14..-10) y bajada
@@ -525,8 +527,10 @@ export const COURSES = [
     par: 4,
     theme: 'meadowDay',
     grounded: true,
-    tee: [-0.6, 4.2],
-    cup: [3, -1],
+    tee: [-2.6, 4.2],
+    // la cámara sale mirando al camino largo (el hueco de arriba): para ir al roble hay que girarla
+    aimYaw: 0,
+    cup: [2.6, -1],
     outline: [[-4, 6], [-4, -7], [4, -7], [4, 6]],
     walls: [
       // la salida queda separada del resto: se sube por el hueco de la izquierda
@@ -540,12 +544,15 @@ export const COURSES = [
       { x: -2.2, z: -1.2, r: 0.38 },
       { x: -0.4, z: -4.6, r: 0.38 },
     ],
-    sand: [{ x: -2.4, z: -6.1, w: 2.4, d: 1.2 }],
+    // arena a la entrada del rincón: frena los tiros fuertes de banda (el embudo no los recoge)
+    sand: [{ x: -2.4, z: -6.1, w: 2.4, d: 1.2 }, { x: 3.3, z: -3.95, w: 1.4, d: 1.1 }],
     spinners: [],
     movers: [{ x: 0.2, z: -1, w: 0.6, d: 0.6, axis: 'z', range: 1.2, speed: 1.2 }],
     ramps: [OAK_RAMP.ramp],
     // el roble, fuera del campo, detrás de la valla de la derecha
-    trees: [{ x: 5.2, z: 4.6, r: 0.8, h: 1.6 }],
+    trees: [{ x: 5.4, z: 4.4, r: 1, h: 1.6 }],
+    // el hoyo está en un embudo (montículo hundido: accel < 0 tira hacia dentro): lo que cae cerca rueda al hoyo
+    mounds: [{ x: 2.6, z: -1, top: 0.3, base: 1.4, accel: -3.5, tint: 0xb8f09a }],
     waypoints: [[-2.4, 3.2], [-2.8, -3.2], [0.6, -5.9], [3.3, -5.2], [3.3, -2.6]],
   },
 ];
@@ -554,7 +561,7 @@ export const COURSES = [
 export const TIEBREAK_COURSE = {
   name: 'Desempate',
   par: 1,
-  theme: 'sunset',
+  theme: 'autumn',
   noCup: true,
   tee: [0, 9],
   cup: [0, -6],
