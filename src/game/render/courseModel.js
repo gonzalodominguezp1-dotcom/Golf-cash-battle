@@ -158,6 +158,19 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
       }
     }
   });
+  // estructuras (`vis_struct_*`, origen en el centro de su base): asentadas en el terreno del motor si la escena
+  // lo tiene (buildEnvironment); la vista previa del mapa no lo tiene y se quedan a la altura del glb
+  const groundAt = scene.userData?.terrainHeightAt;
+  if (typeof groundAt === 'function') {
+    const structs = [];
+    root.traverse((o) => { if (/^vis_struct_/i.test(o.name) && !structs.some((p) => isAncestor(p, o))) structs.push(o); });
+    for (const o of structs) {
+      const p = o.getWorldPosition(center);
+      const dy = groundAt(p.x, p.z) - p.y;
+      o.position.y += dy / (o.parent?.getWorldScale(new THREE.Vector3()).y || 1);
+      o.updateMatrixWorld(true);
+    }
+  }
   // balanceo de hojas: el nodo `anim_leaves*` gira un poco alrededor de su origen (la base de la planta)
   if (animate) {
     root.traverse((o) => {

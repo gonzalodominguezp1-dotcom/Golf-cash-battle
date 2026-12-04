@@ -532,7 +532,36 @@ export const COURSES = [
     par: 6,
     maxStrokes: 12,
     theme: 'jungle',
-    model: { url: '/models/selva-blender.glb', hide: ['floor', 'walls', 'sand', 'water', 'ramps', 'decor', 'terrain'] },
+    // el glb pone solo el césped del campo (capa 'floor': los laterales y orillas del agua siguen siendo del motor) y
+    // las estructuras; muros, rampa, arena, agua, terreno y decorado son los del motor. zones: huellas de las estructuras (templo, arco, columnas, cabezas, bloques) en el
+    // mismo orden que 01-TOOLS/blender/selva/zones.json, que las genera: sin decorado dentro y, con flat, terreno
+    // allanado para que asienten. Solo visual
+    model: {
+      url: '/models/selva-blender.glb',
+      hide: ['floor'],
+      zones: [
+        { poly: [[-1.55, -23.25], [8.0, -20.29], [11.25, -30.8], [1.7, -33.75]], flat: true },
+        { poly: [[-4.99, -22.01], [-0.54, -23.15], [-1.01, -24.99], [-5.46, -23.85]], flat: true },
+        { x: -6.5, z: -24.0, r: 0.95, flat: true },
+        { x: 11.0, z: -24.5, r: 0.95, flat: true },
+        { x: 11.0, z: -21.0, r: 0.95, flat: true },
+        { x: -11.5, z: -20.5, r: 0.95, flat: true },
+        { poly: [[-12.86, -2.84], [-12.86, -5.16], [-15.05, -5.16], [-15.05, -2.84]], flat: true },
+        { poly: [[11.66, 3.84], [11.66, 6.16], [13.85, 6.16], [13.85, 3.84]], flat: true },
+        { x: -16.86, z: 8.65, r: 1.06 },
+        { x: -11.09, z: 18.04, r: 0.88 },
+        { x: 12.92, z: 14.62, r: 1.06 },
+        { x: 11.09, z: -6.3, r: 0.88 },
+        { x: 8.64, z: 23.84, r: 1.1 },
+        { x: 5.38, z: 23.96, r: 0.95 },
+        { x: -10.77, z: -10.15, r: 0.89 },
+        { x: -13.54, z: -13.26, r: 1.14 },
+        { x: -12.03, z: -17.47, r: 0.84 },
+        { x: -14.73, z: -1.23, r: 0.97 },
+        { x: -7.58, z: -20.24, r: 0.92 },
+        { x: -11.5, z: -2.09, r: 0.84 },
+      ],
+    },
     tee: [-2.2, 15.2],
     cup: [-5.2, -14.2],
     outline: [[-6.6, 17], [6.6, 17], [8, 15.6], [8, -15.6], [6.6, -17], [-6.6, -17], [-8, -15.6], [-8, 15.6]],

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { roughTone, softDotTexture } from './textures.js';
 import { bakeStatic } from './batch.js';
-import { tagLayer } from './courseModelRules.js';
+import { flattenZones, inZones, modelZonesOf, tagLayer } from './courseModelRules.js';
 import { applyWind, setWindField, updateWind, windUniforms as windShared } from './assets/wind.js';
 import { quality } from './quality.js';
 import { makeRoundTree } from './assets/roundTree.js';
@@ -231,7 +231,13 @@ export function buildEnvironment(scene, course, theme, rng) {
     const ramp = THREE.MathUtils.smoothstep(d, 2, 16);
     return theme.terrainOffset * (1 - ramp * 0.3) - 0.55 + fbm(x * 0.06, z * 0.06) * 9 * ramp - 2.2 * ramp + ramp * ramp * 1.5;
   };
-  const heightAt = river ? (x, z) => river.carve(x, z, baseHeight(x, z)) : baseHeight;
+  // zonas del modelo glTF del hoyo (course.model.zones): el terreno se allana bajo sus estructuras y el decorado
+  // no sale dentro. Sin zonas (todos los demás hoyos) no cambia nada
+  const zones = modelZonesOf(course);
+  const blocked = (x, z, margin) => zones.length > 0 && inZones(zones, x, z, margin);
+  const heightAt = flattenZones(river ? (x, z) => river.carve(x, z, baseHeight(x, z)) : baseHeight, zones);
+  // el modelo glTF del hoyo asienta sus estructuras (nodos vis_struct_*) en este terreno (courseModel.js)
+  scene.userData.terrainHeightAt = heightAt;
   for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
   if (grounded && !course.noCup) {
     // sin losa debajo, el terreno se vería dentro del agujero: se hunden los
@@ -365,6 +371,7 @@ export function buildEnvironment(scene, course, theme, rng) {
       // nada bajo el agua, ni dentro o encima del volcán, ni en el cauce del río
       if (volcano ? volcano.q(x, z) < 2.9 : y < waterY + 0.25) continue;
       if (river && river.dist(x, z) < river.w + 1.1) continue;
+      if (blocked(x, z, 1.2)) continue; // dentro de una estructura del modelo (templo, ruinas...)
       const before = decor.children.length;
       fn(x, y, z, d);
       if (d > FAR) for (let k = before; k < decor.children.length; k++) decor.children[k].traverse((o) => (o.castShadow = false));
@@ -463,7 +470,7 @@ export function buildEnvironment(scene, course, theme, rng) {
         const lat = sideK * (river.w + 0.15 + rng() * 1.1);
         const [x, z] = river.along(t + (rng() - 0.5), lat);
         const d = distToBounds(bounds, x, z);
-        if (d < 1.5 || r > 0.62 * q.decor + 0.15) continue;
+        if (d < 1.5 || r > 0.62 * q.decor + 0.15 || blocked(x, z, 0.6)) continue;
         const y = heightAt(x, z);
         const before = decor.children.length;
         if (r < 0.22) decor.add(rockAt(x, Math.max(y, river.y - 0.1), z));
@@ -492,7 +499,7 @@ export function buildEnvironment(scene, course, theme, rng) {
         reach: GRASS_REACH,
         tint: grassTint,
         // fuera del agua y del cauce, y sin tapar el tee (la cámara está ahí detrás)
-        ok: (x, z, y) => y > waterY + 0.18 && (!river || river.dist(x, z) > river.w + 0.3) && Math.hypot(x - tx0, z - tz0) > 1.2,
+        ok: (x, z, y) => y > waterY + 0.18 && (!river || river.dist(x, z) > river.w + 0.3) && Math.hypot(x - tx0, z - tz0) > 1.2 && !blocked(x, z, 0.2),
       })
     : null;
 
@@ -523,7 +530,7 @@ export function buildEnvironment(scene, course, theme, rng) {
           reach: FLOWER_REACH,
           // como las flores de antes: ni bajo el agua ni en el cauce, y a ras de suelo algo más lejos de la pista
           ok: (x, z, y, d) =>
-            d >= (grounded ? 1.6 : 1.2) && y >= waterY + 0.25 && (!river || river.dist(x, z) >= river.w + 1.1) && Math.hypot(x - tx0, z - tz0) > 1.2,
+            d >= (grounded ? 1.6 : 1.2) && y >= waterY + 0.25 && (!river || river.dist(x, z) >= river.w + 1.1) && Math.hypot(x - tx0, z - tz0) > 1.2 && !blocked(x, z, 0.3),
         })
       : null;
 
@@ -624,7 +631,7 @@ export function buildEnvironment(scene, course, theme, rng) {
   if (theme.lanterns && look.lanterns) addDecor(makeLanterns({ rng, spots: lanternSpots, level: q.lod, style: look.lanterns }));
   // antorchas: sitios fijos en tierra firme (0 tiradas) y una tirada del rng; sin luces (fase F2)
   if (theme.torches && look.torches) {
-    const dry = (x, z) => heightAt(x, z) >= waterY + TORCH_DRY && (!river || river.dist(x, z) > river.w + 0.8);
+    const dry = (x, z) => heightAt(x, z) >= waterY + TORCH_DRY && (!river || river.dist(x, z) > river.w + 0.8) && !blocked(x, z, 0.8);
     const spots = torchSpots(course, look.torches, dry).map(([x, z]) => ({ x, y: heightAt(x, z), z }));
     addDecor(makeTorches({ rng, spots, level: q.lod, style: look.torches }));
   }

@@ -5,14 +5,16 @@
  * Capas procedurales que un modelo puede sustituir (course.model.hide). Cada pieza del render lleva
  * userData.gcbLayer con una de ellas; lo que no la lleva no se oculta nunca: bola, copa (cilindro y aro),
  * banderín, tee, setas, aspas, bloques móviles, molinos, loopings, portales, aceleradores, huecos, cielo y luces.
- * - floor: césped, laterales de la maqueta, zonas elevadas y aros de césped (antegreen, collar de la copa).
+ * - floor: césped de la plataforma y de las zonas elevadas, y aros de césped (antegreen, collar de la copa).
+ * - banks: laterales de la maqueta y de las zonas elevadas, que son también las orillas de los canales de agua y
+ *   del agujero de la copa (solo se separan del césped en los hoyos con modelo).
  * - walls: muros, sus esquinas y la franja de sombra al pie.
  * - sand: búnkeres. water: canales de agua del hoyo (lava con water: true; la lava de verdad no).
  * - ramps: rampas de salto. slopes: sombreado de cuestas.
  * - terrain: colinas de alrededor y lago o río del entorno. decor: árboles, rocas, hierba, flores, antorchas...
  * - backdrop: montañas lejanas.
  */
-export const MODEL_LAYERS = Object.freeze(['floor', 'walls', 'sand', 'water', 'ramps', 'slopes', 'terrain', 'decor', 'backdrop']);
+export const MODEL_LAYERS = Object.freeze(['floor', 'banks', 'walls', 'sand', 'water', 'ramps', 'slopes', 'terrain', 'decor', 'backdrop']);
 
 /** Atajos de `hide`. */
 export const LAYER_ALIASES = Object.freeze({ environment: ['terrain', 'decor'] });
@@ -27,6 +29,86 @@ export function tagLayer(scene, from, layer) {
     o.userData.gcbLayer ??= layer;
   }
   return scene.children.length;
+}
+
+/**
+ * Zonas del modelo (course.model.zones): huellas de sus estructuras (templo, ruinas...) en el plano del juego.
+ * Cada una es un polígono { poly: [[x, z], ...] }, un círculo { x, z, r } o un rectángulo { x0, z0, x1, z1 }.
+ * - flat: true (o y: número): el terreno del motor se allana dentro de la zona a su altura en el centro (o a y) y
+ *   se funde con el de alrededor en `blend` m (3 por defecto), para que la estructura asiente sin flotar;
+ * - el decorado procedural (árboles, rocas, arbustos, hierba, flores, antorchas) no sale dentro (ni a menos de
+ *   su margen). Solo visual: la física no las usa. Devuelve la lista bien formada (lo demás se ignora).
+ */
+export function modelZonesOf(course) {
+  const list = course?.model?.zones;
+  if (!Array.isArray(list)) return [];
+  const num = (v) => typeof v === 'number' && Number.isFinite(v);
+  const poly = (p) => Array.isArray(p) && p.length >= 3 && p.every((v) => Array.isArray(v) && num(v[0]) && num(v[1]));
+  // una sola forma por zona (polígono, círculo o rectángulo, en ese orden): el filtro, la distancia y el centro
+  // miran la misma, así un poly mal formado junto a x/z/r no deja la zona muerta
+  const out = [];
+  for (const z of list) {
+    if (!z) continue;
+    if (poly(z.poly)) out.push(z);
+    else if (num(z.x) && num(z.z) && num(z.r)) out.push({ ...z, poly: undefined });
+    else if (num(z.x0) && num(z.z0) && num(z.x1) && num(z.z1)) out.push({ ...z, poly: undefined, r: undefined });
+  }
+  return out;
+}
+
+/** Centro de la zona (para allanar con flat: true). */
+export function zoneCenter(zone) {
+  if (zone.poly) {
+    const n = zone.poly.length;
+    return zone.poly.reduce(([sx, sz], [x, z]) => [sx + x / n, sz + z / n], [0, 0]);
+  }
+  if (zone.r != null) return [zone.x, zone.z];
+  return [(zone.x0 + zone.x1) / 2, (zone.z0 + zone.z1) / 2];
+}
+
+/** Distancia (m) del punto a la zona: 0 dentro. */
+export function zoneDistance(zone, x, z) {
+  if (zone.poly) {
+    const p = zone.poly;
+    let inside = false, best = Infinity;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const [ax, az] = p[j], [bx, bz] = p[i];
+      if ((bz > z) !== (az > z) && x < ((ax - bx) * (z - bz)) / (az - bz) + bx) inside = !inside;
+      const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+      const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+      best = Math.min(best, Math.hypot(x - (ax + dx * t), z - (az + dz * t)));
+    }
+    return inside ? 0 : best;
+  }
+  if (zone.r != null) return Math.max(0, Math.hypot(x - zone.x, z - zone.z) - zone.r);
+  const x0 = Math.min(zone.x0, zone.x1), x1 = Math.max(zone.x0, zone.x1);
+  const z0 = Math.min(zone.z0, zone.z1), z1 = Math.max(zone.z0, zone.z1);
+  return Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
+}
+
+/** true si (x, z) cae dentro de alguna zona o a menos de `margin` m de ella. */
+export function inZones(zones, x, z, margin = 0) {
+  for (const zn of zones) if (zoneDistance(zn, x, z) <= margin) return true;
+  return false;
+}
+
+const smooth = (e0, e1, v) => { const t = Math.min(1, Math.max(0, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+
+/** Altura del terreno con las zonas que llevan `y` allanadas (dentro: y; alrededor, fundido en `blend` m). */
+export function flattenZones(heightAt, zones) {
+  // con flat: true la altura es la del terreno sin allanar en el centro de la zona
+  const pads = zones
+    .filter((zn) => typeof zn.y === 'number' || zn.flat === true)
+    .map((zn) => (typeof zn.y === 'number' ? zn : { ...zn, y: heightAt(...zoneCenter(zn)) }));
+  if (!pads.length) return heightAt;
+  return (x, z) => {
+    let h = heightAt(x, z);
+    for (const zn of pads) {
+      const w = 1 - smooth(0, Math.max(zn.blend ?? 3, 1e-6), zoneDistance(zn, x, z)); // blend 0: borde seco, sin NaN
+      if (w > 0) h += (zn.y - h) * w;
+    }
+    return h;
+  };
 }
 
 /** `hide` (lista de capas o atajos) → { layers: Set de capas válidas, unknown: [nombres que no existen] }. */

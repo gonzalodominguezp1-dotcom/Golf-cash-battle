@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { LAYER_ALIASES, MODEL_LAYERS, createModelCache, modelSpecOf, nearestSegment, nodeFlags, resolveHide, tagLayer, withTimeout } from '../src/game/render/courseModelRules.js';
+import { LAYER_ALIASES, MODEL_LAYERS, createModelCache, flattenZones, inZones, modelSpecOf, modelZonesOf, nearestSegment, nodeFlags, resolveHide, tagLayer, withTimeout, zoneDistance } from '../src/game/render/courseModelRules.js';
 
 // Modelo glTF por hoyo (course.model = { url, hide }): reglas puras (capas, nombres, caché) y montaje en la pista.
 
@@ -76,6 +76,38 @@ test('withTimeout: da el valor o el de reserva al pasarse', async () => {
   assert.equal(await withTimeout(new Promise(() => {}), 10, 'tarde'), 'tarde');
 });
 
+test('zonas del modelo: formatos válidos, distancia (polígono, círculo, rectángulo) y margen', () => {
+  const zones = modelZonesOf({ model: { zones: [
+    { poly: [[0, 0], [4, 0], [4, 2], [0, 2]] },
+    { x: 10, z: 0, r: 1 },
+    { x0: -5, z0: -5, x1: -3, z1: -3 },
+    { x: 1 }, null, { poly: [[0, 0], [1, 1]] },
+  ] } });
+  assert.equal(zones.length, 3, 'las mal formadas se ignoran');
+  assert.deepEqual(modelZonesOf({}), []);
+  assert.equal(zoneDistance(zones[0], 2, 1), 0, 'dentro del polígono');
+  assert.ok(Math.abs(zoneDistance(zones[0], 2, 3) - 1) < 1e-9);
+  assert.ok(Math.abs(zoneDistance(zones[1], 12, 0) - 1) < 1e-9);
+  assert.equal(zoneDistance(zones[2], -4, -4), 0);
+  assert.ok(Math.abs(zoneDistance(zones[2], -2, -4) - 1) < 1e-9);
+  assert.equal(inZones(zones, 2, 3, 0.5), false);
+  assert.equal(inZones(zones, 2, 3, 1), true, 'con margen');
+});
+
+test('flattenZones: allana a y (o a la altura del centro con flat) y funde alrededor; sin zonas, igual', () => {
+  const slope = (x) => x; // terreno en rampa
+  assert.equal(flattenZones(slope, []), slope);
+  assert.equal(flattenZones(slope, [{ x: 0, z: 0, r: 1 }]), slope, 'sin y ni flat no allana');
+  const h = flattenZones(slope, [{ x: 10, z: 0, r: 2, y: 3, blend: 4 }]);
+  assert.equal(h(10.5, 0), 3, 'dentro: y');
+  assert.equal(h(20, 0), 20, 'lejos: el de siempre');
+  const mid = h(14, 0); // 2 m fuera del borde, a mitad del fundido
+  assert.ok(mid > 3 && mid < 14);
+  const f = flattenZones(slope, [{ poly: [[4, -1], [6, -1], [6, 1], [4, 1]], flat: true }]);
+  assert.equal(f(4.2, 0), 5, 'flat: altura del centro');
+  assert.equal(f(5.9, 0.5), 5);
+});
+
 test('tagLayer: marca lo añadido desde `from` sin pisar capas ya puestas', () => {
   const scene = new THREE.Scene();
   scene.add(new THREE.Object3D());
@@ -142,6 +174,10 @@ test('el hoyo con modelo: monta el modelo, oculta sus capas y nunca la copa, ban
     if (l === 'water' && !(course.lava ?? []).some((w) => w.water)) continue;
     assert.ok(scene.children.some((o) => o.userData.gcbLayer === l && !o.visible), `hay piezas de ${l} ocultas`);
   }
+  // con modelo el césped y los laterales (orillas del agua) van aparte: ocultar 'floor' deja los laterales
+  const banks = scene.children.filter((o) => o.userData.gcbLayer === 'banks');
+  assert.ok(banks.length >= 1, 'laterales en su capa');
+  assert.equal(banks.every((o) => o.visible), !layers.has('banks'));
   // nunca ocultables: ni capa ni ocultos
   assert.equal(view.flag.pole.visible, true);
   assert.equal(view.flag.pole.userData.gcbLayer, undefined);
@@ -217,6 +253,27 @@ test('un fallo al montar el modelo no rompe la pista: null y aviso', () => {
   }
 });
 
+test('las estructuras vis_struct_* asientan en el terreno del motor (si la escena lo tiene)', () => {
+  const course = COURSES.find((c) => c.model);
+  const g = fakeGltf(course);
+  const temple = new THREE.Group();
+  temple.name = 'vis_struct_temple';
+  temple.position.set(5, 0, -30);
+  temple.add(new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshStandardMaterial()));
+  g.scene.add(temple);
+  primeCourseModel(course.model.url, g);
+  const scene = new THREE.Scene();
+  scene.userData.terrainHeightAt = (x, z) => 0.1 * x - 0.05 * z; // 2 en (5, -30)
+  const view = buildCourse(scene, course, THEMES[course.theme]);
+  const t = view.model.root.getObjectByName('vis_struct_temple');
+  const p = t.getWorldPosition(new THREE.Vector3());
+  assert.ok(Math.abs(p.y - 2) < 1e-9, `y=${p.y}`);
+  // sin terreno (vista previa): se queda a la altura del glb
+  const plain = new THREE.Scene();
+  const v2 = buildCourse(plain, course, THEMES[course.theme]);
+  assert.equal(v2.model.root.getObjectByName('vis_struct_temple').position.y, 0);
+});
+
 test('los hoyos sin modelo no cambian (sin capas ocultas ni modelo)', () => {
   for (const course of COURSES.filter((c) => !c.model)) {
     const scene = new THREE.Scene();
@@ -232,4 +289,14 @@ test('physics.js y replay.js no conocen el modelo; sin Draco ni meshopt (CSP sin
   }
   const src = readFileSync(new URL('../src/game/render/courseModel.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /DRACOLoader|MeshoptDecoder|setDRACOLoader|setMeshoptDecoder/);
+});
+
+test('zonas: blend 0 allana igual y un poly mal formado no deja muerta la zona círculo', async () => {
+  const { modelZonesOf, flattenZones, zoneDistance } = await import('../src/game/render/courseModelRules.js');
+  const h = flattenZones(() => 10, [{ x: 10, z: 0, r: 2, y: 3, blend: 0 }]);
+  assert.equal(h(10, 0), 3);
+  assert.equal(h(20, 0), 10);
+  const [zn] = modelZonesOf({ model: { zones: [{ poly: [], x: 0, z: 0, r: 1 }] } });
+  assert.equal(zoneDistance(zn, 0, 0), 0);
+  assert.equal(modelZonesOf({ model: { zones: [{ x: 0, z: 0, r: 0 }] } }).length, 1);
 });

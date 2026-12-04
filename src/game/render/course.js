@@ -145,9 +145,18 @@ export function buildCourse(scene, course, theme) {
     dirtM.map.repeat.set(0.5, 1 / PLATFORM_DEPTH);
     platformMat = [grassMat, new THREE.MeshStandardMaterial({ ...dirtM, roughness: 1 })];
   }
-  const platform = new THREE.Mesh(geo, platformMat);
+  // con modelo glTF el césped (capa 'floor') y los laterales (capa 'banks': borde de la maqueta y orillas de los
+  // canales de agua) van en dos mallas, para que el modelo pueda sustituir solo el césped
+  const split = !!course.model && Array.isArray(platformMat);
+  const platform = new THREE.Mesh(geo, split ? [grassMat, hiddenMat()] : platformMat);
   platform.receiveShadow = true;
   scene.add(platform);
+  if (split) {
+    const banks = new THREE.Mesh(geo, [hiddenMat(), platformMat[1]]);
+    banks.receiveShadow = true;
+    banks.userData.gcbLayer = 'banks';
+    scene.add(banks);
+  }
   // zonas elevadas: su propia plataforma, un bloque de roca que baja hasta el suelo
   for (const t of course.tiers ?? []) {
     const depth = t.h + 9;
@@ -156,9 +165,16 @@ export function buildCourse(scene, course, theme) {
     tg.translate(0, t.h - depth, 0);
     const sideM = dirtMaps(!!neon, !!theme.rockFloor);
     sideM.map.repeat.set(0.5, 1 / PLATFORM_DEPTH);
-    const tier = new THREE.Mesh(tg, [grassMat, new THREE.MeshStandardMaterial({ ...sideM, roughness: 1 })]);
+    const sideMat = new THREE.MeshStandardMaterial({ ...sideM, roughness: 1 });
+    const tier = new THREE.Mesh(tg, [grassMat, split ? hiddenMat() : sideMat]);
     tier.receiveShadow = tier.castShadow = true;
     scene.add(tier);
+    if (split) {
+      const side = new THREE.Mesh(tg, [hiddenMat(), sideMat]);
+      side.receiveShadow = side.castShadow = true;
+      side.userData.gcbLayer = 'banks';
+      scene.add(side);
+    }
   }
   if (grounded && !neon) scene.add(collarMesh(course, theme));
   if (relief) {
@@ -1275,6 +1291,10 @@ function scaleUV(geo, su, sv) {
 }
 
 let contactMat = null;
+// grupo de una malla que no se dibuja (el césped o los laterales de la plataforma partida en dos): three se salta
+// los materiales con visible = false
+let hiddenMaterial = null;
+const hiddenMat = () => (hiddenMaterial ??= new THREE.MeshBasicMaterial({ visible: false }));
 const getContactMat = () => (contactMat ??= new THREE.MeshBasicMaterial({ map: softDotTexture(), color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
 
 /** Degradado transversal: oscuro en el centro (bajo la pared) y transparente a los lados. */
