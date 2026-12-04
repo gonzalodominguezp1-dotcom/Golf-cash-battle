@@ -77,6 +77,8 @@ export function mount(root, ctx) {
     for (const c of all) previews.set(c, staticCoursePreview(c) ?? '');
     if (missing.length) {
       const mod = await timed((ctx.loadPreviews ?? defaultLoadPreviews)());
+      // hoyos con modelo glTF (course.model): se dibujan con él (espera con tope; si falla, la pista de siempre)
+      await mod.preloadCourseModels?.(missing.filter((c) => c.model)).catch(() => {});
       for (const c of missing) previews.set(c, mod.getCoursePreview(c));
     }
     return previews;

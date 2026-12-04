@@ -28,8 +28,9 @@ const roundedSd = (x, y, hw, hd, r) => {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 };
 
-test('hay 24 búnkeres en 15 temas, y todos tienen ficha', () => {
-  assert.equal(SAND.length, 24);
+test('hay 27 búnkeres en 15 temas, y todos tienen ficha', () => {
+  // 24 + los 3 de La Selva Esmeralda (tema jungle, que ya tenía ficha)
+  assert.equal(SAND.length, 27);
   assert.equal(SAND_THEMES.length, 15);
   for (const id of SAND_THEMES) assert.ok(BUNKER_FICHAS[id], `ficha de ${id}`);
   assert.deepEqual(Object.keys(BUNKER_FICHAS).sort(), [...SAND_THEMES].sort());

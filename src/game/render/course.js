@@ -29,6 +29,8 @@ import { bumperHeight, makeBumper, makeMover, makeSpinner, MOVER_TOP, SPINNER_TO
 import { treeLevel } from './assets/treeKit.js';
 import { flagWaveOffset, flagWindSpec } from './hubSceneRules.js';
 import { reducedMotion } from './skins/fxRules.js';
+import { attachCourseModel, hideLayers } from './courseModel.js';
+import { tagLayer } from './courseModelRules.js';
 
 /**
  * Familia del muro de pista de cada tema (Paso M). Copia de WALL_FAMILY del laboratorio
@@ -107,6 +109,8 @@ export function buildCourse(scene, course, theme) {
   // remates de muro: neon y neonPink de un solo color (el de su paleta); los demás, por segmento
   const wallNeonColor = (i) => fixedNeonColor(theme) ?? neonColor(i);
 
+  // capa 'floor': plataforma, zonas elevadas, antegreen y césped con relieve
+  let mark = scene.children.length;
   // plataforma con el agujero del hoyo recortado
   const shape = new THREE.Shape(course.outline.map(([x, z]) => new THREE.Vector2(x, -z)));
   if (!course.noCup) {
@@ -162,6 +166,7 @@ export function buildCourse(scene, course, theme) {
     geo.translate(0, -0.03, 0);
     scene.add(reliefSurface(course, grassMat));
   }
+  tagLayer(scene, mark, 'floor');
 
   // interior del hoyo
   const cupInside = new THREE.Mesh(
@@ -183,7 +188,7 @@ export function buildCourse(scene, course, theme) {
   // volcán: el hoyo es un cráter con lava brillante dentro, luz y halo
   const lavaCup = theme.lava && !course.noCup ? lavaCrater(scene, hx, hz, cupInside, cupBottom, theme.decor?.cupHalo) : null;
   if (lavaCup) lavaCup.group.position.y = hc;
-  else if (relief && !course.noCup) scene.add(cupCollar(hx, hz, hc, grassMat));
+  else if (relief && !course.noCup) scene.add(Object.assign(cupCollar(hx, hz, hc, grassMat), { userData: { gcbLayer: 'floor' } }));
 
   // ríos y charcos de lava que corren por los canales
   const lavaMats = (course.lava ?? []).map((l) => buildLava(scene, l));
@@ -194,7 +199,7 @@ export function buildCourse(scene, course, theme) {
   // sin borde dibujado. La zona de juego (física) es el rectángulo; el fundido
   // queda repartido a ambos lados de su borde
   // la arena va a 2 mm del green: en el hoyo 15 a 6 mm, para no parpadear con el césped a distancia
-  const bunkers = course.sand.map((s, i) => { const bk = makeBunker(s, { level: getQuality(), style: decor.bunker ?? bunkerStyleOf(theme), seed: i }); bk.mesh.position.set(s.x, lift(s.x, s.z) + (theme.cyberCity ? 0.006 : 0.002), s.z); scene.add(bk.mesh); return bk; });
+  const bunkers = course.sand.map((s, i) => { const bk = makeBunker(s, { level: getQuality(), style: decor.bunker ?? bunkerStyleOf(theme), seed: i }); bk.mesh.position.set(s.x, lift(s.x, s.z) + (theme.cyberCity ? 0.006 : 0.002), s.z); bk.mesh.userData.gcbLayer = 'sand'; scene.add(bk.mesh); return bk; });
 
   // hielo: placas azules lisas que brillan con el sol; el agua que cae dentro
   // queda recortada para que se vea debajo
@@ -223,6 +228,7 @@ export function buildCourse(scene, course, theme) {
 
   // paredes de madera (en neón: oscuras con una línea de luz arriba)
   const night = !!theme.rim && theme.sunIntensity < 2;
+  mark = scene.children.length; // capa 'walls': muros, franja de sombra y esquinas
   let segIndex = 0;
   const wood = woodMaps();
   const rockWall = theme.rockFloor ? rockFloorMaps(theme.grass) : null;
@@ -343,6 +349,7 @@ export function buildCourse(scene, course, theme) {
     corner.position.set(x, h - sink, z);
     scene.add(corner);
   }
+  tagLayer(scene, mark, 'walls');
 
   // setas rebotadoras (assets/obstaculos.js, según el tema)
   const obstacleLevel = getQuality();
@@ -384,11 +391,12 @@ export function buildCourse(scene, course, theme) {
     shade.rotation.set(-Math.PI / 2, 0, rot);
     shade.position.set(sl.x, 0.0025, sl.z);
     if (relief) drape(shade, lift);
+    shade.userData.gcbLayer = 'slopes';
     scene.add(shade);
   });
 
   // rampas de salto: cuña de hierro con flechas que suben hacia el labio
-  const ramps = (course.ramps ?? []).map((r) => { const rp = makeRamp(r, { level: getQuality(), style: rampStyleOf(theme) }); rp.group.position.set(r.x, lift(r.x, r.z), r.z); scene.add(rp.group); return rp; });
+  const ramps = (course.ramps ?? []).map((r) => { const rp = makeRamp(r, { level: getQuality(), style: rampStyleOf(theme) }); rp.group.position.set(r.x, lift(r.x, r.z), r.z); rp.group.userData.gcbLayer = 'ramps'; scene.add(rp.group); return rp; });
 
   // atracciones: molinos y loopings de assets/ (mismo sitio, misma firma update(t, ball, cam)); cada uno añade su malla
   const attach = (a) => (scene.add(a.group), a);
@@ -468,7 +476,37 @@ export function buildCourse(scene, course, theme) {
   const animatedWalls = walls.filter((w) => w.wall?.update);
   let wallT = null;
 
+  // modelo glTF del hoyo (course.model): encima de la pista, y oculta las capas que sustituye (hide). Si aún no
+  // está cargado, la pista sale como siempre y attachModel() lo pone después (GolfGame espera con tope antes).
+  // attachModel({ show: false }) lo monta sin enseñarlo (para compilar sus sombreadores) y showModel() lo enseña.
+  let model = null, shown = false;
+  const showModel = () => {
+    if (!model || shown) return model;
+    shown = true;
+    scene.add(model.root);
+    hideLayers(scene, model.layers);
+    // sus muros se transparentan como los de siempre cuando tapan la bola
+    walls.push(...model.walls);
+    return model;
+  };
+  const attachModel = ({ show = true } = {}) => {
+    if (!model && course.model) {
+      try {
+        model = attachCourseModel(scene, course, { segments: wallSegmentsOf(course), add: false });
+      } catch (err) {
+        console.warn(`modelo del hoyo «${course.name}»: no se ha podido montar.`, err?.message ?? err);
+        model = null;
+      }
+    }
+    if (!model) return null;
+    return show ? showModel() : model;
+  };
+  attachModel();
+
   return {
+    attachModel,
+    showModel,
+    get model() { return shown ? model : null; },
     spinners,
     bumpers,
     flag: { pole, cloth },
@@ -504,6 +542,9 @@ export function buildCourse(scene, course, theme) {
         walls.splice(k, 1);
       }
       animatedWalls.length = 0;
+      // modelo glTF: fuera de la escena y sus materiales propios liberados
+      model?.dispose();
+      model = null;
     },
     update(t, cameraPos, ballPos, lookPos, isOverview) {
       const cam = { x: cameraPos.x, y: cameraPos.y, z: cameraPos.z };
@@ -522,6 +563,7 @@ export function buildCourse(scene, course, theme) {
       pits.forEach((p) => p.update(t));
       bunkers.forEach((bk) => bk.update(t));
       lavaMats.forEach((m) => m.update(t));
+      if (shown) model?.update(t);
       portalTime.value = t;
       portals.forEach((p) => p.update(t));
       (course.movers ?? []).forEach((m, i) => {
@@ -828,6 +870,7 @@ function buildLava(scene, l) {
     const water = waterMaterial({ flow: l.flow });
     const mesh = new THREE.Mesh(geo, water);
     mesh.position.y = -0.12;
+    mesh.userData.gcbLayer = 'water';
     scene.add(mesh);
     return { update: (t) => (water.uniforms.uTime.value = t) };
   }

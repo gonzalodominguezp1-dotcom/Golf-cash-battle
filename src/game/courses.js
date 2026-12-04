@@ -87,6 +87,22 @@ const waterBox = (x0, x1, z0, z1, flow) => ({ poly: [[x0, z0], [x1, z0], [x1, z1
 // puente de hielo estrecho de la derecha.
 const GLACIER_RAMP = ramp({ x: -3, z: -5.1, w: 1.6, d: 1.6 });
 
+// La Selva Esmeralda: cuatro terrazas de selva en zigzag (se baja por la
+// derecha, por la izquierda y otra vez por la derecha) con el hoyo abajo a la
+// izquierda. Dos maneras de empezar:
+// - el camino seguro: por el paso de la derecha y el puente de troncos del río
+//   (x 5,2..6,8), que hay que cruzar recto;
+// - el atajo: la rampa de la liana, justo delante de la salida, salta el primer
+//   muro y el río. Floja no despega o rebota en el muro; a medias (60-75 %)
+//   cae al agua y vuelve al sitio del golpe; fuerte cruza (frena con maxV, así
+//   que nunca pasa del segundo muro).
+// En la tercera terraza unas ruinas obligan a subir antes de bajar por la
+// derecha; abajo, la charca tapa el hoyo: se entra por debajo de ella.
+// Jugando perfecto: 4 golpes por el atajo y 5 por el puente
+// (scripts/route-planner.mjs, y con --no-ramp 0). Rivales: unos 7-8.
+// El modelo de Blender (model) solo se ve: la física sigue siendo esta.
+const SELVA_LIANA = ramp({ x: -2.2, z: 11.3, w: 1.6, d: 1.5, maxV: 6.7 });
+
 export const COURSES = [
   {
     name: 'Zigzag',
@@ -509,6 +525,50 @@ export const COURSES = [
       { poly: [[-0.6, 2.4], [0.8, 2.6], [1.8, 1.6], [1.6, -0.6], [0.4, -1.3], [-0.9, -0.8], [-1.4, 0.8]], flow: [1, 0], water: true },
     ],
     waypoints: [[3, 6.4], [3, 3.6], [-2.8, 2.4], [-3, -2.6], [-3, -9.6]],
+  },
+  {
+    name: 'La Selva Esmeralda',
+    tip: 'Baja las terrazas en zigzag. Atajo: salta el muro y el río con la rampa de la liana, ¡con fuerza o al agua! Si no, cruza por el puente de la derecha',
+    par: 6,
+    maxStrokes: 12,
+    theme: 'jungle',
+    model: { url: '/models/selva-blender.glb', hide: ['floor', 'walls', 'sand', 'water', 'ramps', 'decor', 'terrain'] },
+    tee: [-2.2, 15.2],
+    cup: [-5.2, -14.2],
+    outline: [[-6.6, 17], [6.6, 17], [8, 15.6], [8, -15.6], [6.6, -17], [-6.6, -17], [-8, -15.6], [-8, 15.6]],
+    walls: [
+      // las terrazas: se baja por la derecha, por la izquierda y por la derecha
+      // (sobresalen 0,1 m del contorno: así route-planner no cuela el camino por la esquina)
+      [[-8.1, 9.4], [3.6, 9.4]],
+      [[-3.6, -0.1], [8.1, -0.1]],
+      [[-8.1, -9.1], [3.6, -9.1]],
+      // las ruinas de la tercera terraza: obligan a subir antes de bajar por la derecha
+      [[0.2, -9.1], [0.2, -3.4]],
+      ...SELVA_LIANA.walls,
+    ],
+    bumpers: [
+      { x: 0.6, z: 11, r: 0.38 },
+      { x: 2.2, z: 2.2, r: 0.36 },
+      { x: -3.4, z: -6, r: 0.36 },
+      { x: 3.4, z: -15, r: 0.34 },
+    ],
+    sand: [
+      { x: 5.9, z: 15.3, w: 2.4, d: 2.2 },
+      { x: -6.8, z: -2.7, w: 2.2, d: 1.6 },
+      { x: -7.25, z: -14.2, w: 1.3, d: 2.4 },
+    ],
+    spinners: [{ x: 5.8, z: -4.8, len: 2.4, speed: 1.3 }],
+    movers: [{ x: -1, z: 1.8, w: 0.6, d: 0.6, axis: 'x', range: 1.6, speed: 1.1 }],
+    ramps: [SELVA_LIANA.ramp],
+    lava: [
+      // el río de la segunda terraza: cruza de lado a lado bajo el primer muro;
+      // por la derecha se pasa por el puente de troncos (x 5,2..6,8)
+      { poly: [[-7.85, 9.2], [-1.6, 9.2], [-0.6, 8.3], [5.2, 8.3], [5.2, 6.8], [3.4, 6.6], [1.4, 7], [-0.6, 6.7], [-2.6, 6.5], [-5, 6.8], [-7.85, 6.5]], flow: [1, 0], water: true },
+      { poly: [[6.8, 8.3], [7.85, 8.3], [7.85, 6.8], [6.8, 6.8]], flow: [1, 0], water: true },
+      // la charca que tapa el hoyo por arriba: se llega por debajo
+      { poly: [[-3.8, -10.9], [-1.6, -10.8], [-0.8, -12], [-1.4, -13.4], [-3, -13.7], [-4, -12.4]], flow: [0, 1], water: true },
+    ],
+    waypoints: [[6, 8.9], [6, 6.2], [-5.8, -0.7], [1.6, -1.8], [5.8, -9.7], [0.6, -15.3]],
   },
 ];
 

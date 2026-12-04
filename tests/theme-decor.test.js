@@ -67,11 +67,12 @@ test('temas: ninguno comparte objetos con otro (tampoco cyber2078 con neon)', ()
 });
 
 // decisión del usuario (2026-12-01): el neón verde era agresivo para la vista, y Tubos Neón sigue con neonPink
-const SHARED = { neonPink: ['Doble Looping', 'Tubos Neón'] };
+// y La Selva Esmeralda (hoyo 18, de prueba con modelo de Blender) repite la selva del Templo
+const SHARED = { neonPink: ['Doble Looping', 'Tubos Neón'], jungle: ['El Templo de la Selva', 'La Selva Esmeralda'] };
 
 test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la pareja acordada) y no sobra ninguno', () => {
   const all = [...COURSES, TIEBREAK_COURSE];
-  assert.equal(all.length, 18);
+  assert.equal(all.length, 19);
   const byTheme = {};
   for (const c of all) {
     assert.ok(THEMES[c.theme], `${c.name}: tema ${c.theme}`);

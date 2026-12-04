@@ -166,8 +166,9 @@ test('caldera: el humo del lago solo nace sobre lava (lago o canales), con aire 
   }
 });
 
-test('juego: antorchas solo en La Herradura y El Templo, en tierra firme, lejos de la pista y del tee, y sin luces', () => {
-  assert.deepEqual(COURSES.filter((c) => THEMES[c.theme].torches).map((c) => c.name).sort(), ['El Templo de la Selva', 'La Herradura']);
+test('juego: antorchas solo en La Herradura y los hoyos de selva, en tierra firme, lejos de la pista y del tee, y sin luces', () => {
+  // La Selva Esmeralda también es jungle (su modelo de Blender oculta el decorado del tema con model.hide)
+  assert.deepEqual(COURSES.filter((c) => THEMES[c.theme].torches).map((c) => c.name).sort(), ['El Templo de la Selva', 'La Herradura', 'La Selva Esmeralda']);
   for (const id of ['beachNight', 'jungle']) {
     const course = courseOf(id), theme = THEMES[id], { near, far, gap } = theme.decor.torches;
     let ref = null;
