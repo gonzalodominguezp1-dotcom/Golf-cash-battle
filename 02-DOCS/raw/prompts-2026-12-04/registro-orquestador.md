@@ -40,9 +40,9 @@ R4 y R5 van en serie (mismo flujo de emparejamiento). Máximo 4 ejecutores a la 
 | R2 | **hecha**, fusionada en integración | 9bf9dfb, merge 1615826 | 2147 verde / build ok | rev-ganador sonnet: APROBADO |
 | R3 | **hecha**, fusionada | merge en integración | 2147 verde / build ok | rev-favicon sonnet: APROBADO (ojo: el logo de authScreen.js:191 usa el PNG 512, ahora con fondo negro) |
 | R7 | **hecha**, fusionada. Bloqueante: revisión humana antes de main (autenticación) | bc32f89, merge b315f0f | 2154 verde / build ok | seg-tutorial opus: sin riesgos; rev-tutorial opus: APROBADO en 2.ª ronda |
-| R6 | fórmula confirmada; 2.ª revisión rev-economia opus en curso (1.ª: won de 2.º/3.º contaba como victoria, corregido); seg-economia opus: sin riesgos bloqueantes (preguntas: salto n=3→4, colusión de multicuentas) | — | 2170 verde / build ok | pendiente |
-| R4 | ejecutor listo; rev-revancha + seg-revancha opus en curso | — | 2183 verde / build ok | pendiente |
-| R5 | pendiente | — | — | — |
+| R6 | **hecha**, fusionada. Fórmula confirmada. Migración sin aplicar. Bloqueante: revisión humana antes de main (dinero) | 73b9aec, merge aba8246 | 2180 verde / build ok | rev-economia + seg-economia opus: APROBADO |
+| R4 | **hecha**, fusionada. Migración sin aplicar | 1bba485, merge 61a959c | integración 2206 verde / build ok | rev-revancha + seg-revancha opus: APROBADO (2.ª ronda) |
+| R5 | en ejecución (dev-sala-grupo sonnet), `.worktrees/r5-sala-grupo`; búsqueda limitada a amigos conectados (pregunta abierta) | — | — | pendiente |
 
 ## Mensajes entre agentes
 
@@ -60,3 +60,4 @@ R4 y R5 van en serie (mismo flujo de emparejamiento). Máximo 4 ejecutores a la 
 - La persona rechazó el tutorial por pasos. Spec aprobada: `02-DOCS/wiki/sdd/specs/tutorial-guiado.md` (foco en el hub → Mapas obligatorio → tutorial de juego interactivo hasta embocar; saltar con confirmación).
 - Ejecutor `dev-tutorial-guiado` (opus) en `.worktrees/tutorial-guiado`, rama `chaqueta-tutorial-guiado`. Revisor previsto: opus.
 - Ojo al fusionar: R6 cambió textos de premios en `src/screens/texts/tutorial.js`/`tutorial-texts.test.js`; el tutorial nuevo reescribe esos ficheros.
+- 2026-12-07: tutorial guiado en corrección tras la revisión (panel sobre la pausa, salir → Mapas inmediato, Enter en pausa, cámara con teclado, tests de comportamiento). Rama del tutorial con la integración + R4 fusionadas (121931f).
