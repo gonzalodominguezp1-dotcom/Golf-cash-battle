@@ -61,3 +61,17 @@ R4 y R5 van en serie (mismo flujo de emparejamiento). Máximo 4 ejecutores a la 
 - Ejecutor `dev-tutorial-guiado` (opus) en `.worktrees/tutorial-guiado`, rama `chaqueta-tutorial-guiado`. Revisor previsto: opus.
 - Ojo al fusionar: R6 cambió textos de premios en `src/screens/texts/tutorial.js`/`tutorial-texts.test.js`; el tutorial nuevo reescribe esos ficheros.
 - 2026-12-07: tutorial guiado en corrección tras la revisión (panel sobre la pausa, salir → Mapas inmediato, Enter en pausa, cámara con teclado, tests de comportamiento). Rama del tutorial con la integración + R4 fusionadas (121931f).
+
+## RETOMAR AQUÍ (2026-12-07, antes de limpiar el contexto)
+
+Integración: `.worktrees/correcciones-r1-r7`, rama `chaqueta-correcciones-r1-r7`. Fusionadas R1, R2, R3, R4, R6, R7. `pnpm test` 2206/2206, build ok. Sin push. Migraciones escritas SIN aplicar: `20261204120000_premios_por_puesto.sql` (R6), `20261204130000_volver_a_jugar_sala.sql` (R4) — aplicar solo con permiso expreso (`pnpm dlx supabase db push --linked --yes`).
+
+En marcha (subagentes en segundo plano; sus informes llegan a esta sesión):
+1. **Tutorial guiado** — ejecutor `dev-tutorial-guiado` (opus) en `.worktrees/tutorial-guiado` (rama `chaqueta-tutorial-guiado`, último commit 121931f con integración+R4). Está aplicando 5 cambios del revisor: panel oculto en pausa; salir → Mapas al momento; Enter en pausa no avanza; «Mirar alrededor» con teclado; tests de comportamiento de guidedTour.js. Al recibir su informe: segunda revisión con un revisor opus (refuter-correctness) sobre esos 5 puntos → commit en su rama (autor Chakets, gitmoji, sin trailers) → `git merge --no-ff chaqueta-tutorial-guiado` en la integración → `pnpm test` + build → checklist manual del FTD `02-DOCS/wiki/ftd/tutorial-guiado.md` a la persona.
+2. **R5 sala en grupo** — ejecutor `dev-sala-grupo` (sonnet) en `.worktrees/r5-sala-grupo` (rama `chaqueta-r5-sala-grupo`). Pantalla «Sala» nueva, destino de `goRoom()` de R4, sondea `party_replay_status()`. Búsqueda de sala limitada a amigos conectados (`ROOM_SEARCH_SCOPE='friends'`). Al recibir su informe: revisor sonnet (código) + seguridad opus si añade migración → correcciones → commit → merge en integración → tests → checklist.
+
+Pregunta abierta a la persona: ¿«buscar sala» también con salas públicas de desconocidos? (cambiaría la spec de amigos).
+
+Al terminar todo: informe final en `02-DOCS/raw/prompts-2026-12-04/informe-final.md` con el formato del prompt (bloqueantes; tabla R1-R7 + tutorial; decisiones; pruebas solo humanas; migraciones y orden; problemas ajenos). Bloqueantes de revisión humana antes de main: R6 (dinero), R7 y tutorial (cuentas), R4 (cobro de entradas).
+
+Reglas de trabajo con la persona: verificaciones en navegador las hace ella (no abrir navegador); tras cada tarea cerrada darle su checklist.
