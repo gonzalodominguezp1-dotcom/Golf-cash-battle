@@ -37,6 +37,9 @@ import { createLiveClose } from './match/liveClose.js';
 import { notify } from './ui/notifyPopup.js';
 import { createNotifier } from './ui/notifier.js';
 import { createPartyWatch } from './match/partyWatch.js';
+import { createReplayController } from './match/replayController.js';
+import { inRoom, replayRoute } from './match/replayRules.js';
+import { mountReplayPanel } from './ui/replayPanel.js';
 import { startPresence } from './account/presence.js';
 import { createScope } from './screens/lifecycle.js';
 import { icon, iconUrl } from './ui/icons.js';
@@ -72,6 +75,7 @@ import { holePlace, livePlace, quitWarning } from './ui/pauseRules.js';
 import { createHoleEnd, createPlayLayers } from './ui/playLayers.js';
 import { overlayKey } from './ui/keys.js';
 import './screens/texts/results.js';
+import './screens/texts/replay.js';
 import { tiebreakNotice } from './ui/resultScreen.js';
 import { prestigeUnlocked, scoreLabel } from './ui/resultRules.js';
 import { peekJustVerified, takeJustVerified } from './account/verifiedChannel.js';
@@ -336,6 +340,74 @@ const goHome = (...args) => {
   if (PERF) { perf.mark('home'); perf.persist(); }
   return goHomeBase(...args);
 };
+
+
+// ---------- «Volver a jugar» en sala (votación de todos, plazo del servidor) ----------
+// Contrato para la pantalla de sala (R5): goRoom() lleva a la sala; hoy es el panel de grupo de Mesas (ruta 'tables').
+// Se llama cuando la votación caduca, alguien dice «ahora no» o no se puede entrar (saldo, torneo a medias).
+const goRoomBase = createGoHome({ leaveFinale: () => leaveFinale(), stopLive: () => stopLive(), releasePlay, go: () => go('tables') });
+const goRoom = (...args) => {
+  gamePreloader.release();
+  return goRoomBase(...args);
+};
+
+let replay = null;
+let replayPanel = null;
+
+function stopReplay() {
+  replay?.stop();
+  replay = null;
+  replayPanel?.close();
+  replayPanel = null;
+}
+
+function ensureReplay() {
+  if (replay) return replay;
+  replayPanel = mountReplayPanel(app, { tierLabel: (id) => { const x = TIERS.find((q) => q.id === id); return x ? { name: x.name, fee: x.entryFee } : null; }, onAccept: () => replay?.accept(), onDecline: () => replay?.decline() });
+  replay = createReplayController({
+    parties: backend.parties,
+    onView: (v) => replayPanel?.update(v),
+    onLaunch: (id) => launchFromReplay(id),
+    onRoom: (reason) => {
+      stopReplay();
+      notify({ kind: 'info', icon: 'users', title: t('replay.title'), text: t(`replay.reason_${reason}`) });
+      goRoom();
+    },
+  });
+  return replay;
+}
+
+/** Aceptaron todos: el servidor ya metió al grupo en un torneo; se abre por el mismo camino que «Listo» (sin abrirlo dos veces). */
+async function launchFromReplay(id) {
+  stopReplay();
+  for (let i = 0; i < 4; i++) {
+    await partyWatch?.apply(() => backend.parties.mine());
+    if (currentLive?.match.id === id) return;
+    await new Promise((r) => setTimeout(r, 800));
+  }
+  goRoom();
+}
+
+/** En el resultado final en vivo: si estoy en una sala, vigilo la votación (para ver «X quiere volver a jugar» sin pulsar nada). */
+async function watchReplay() {
+  if (replay || !backend.parties) return;
+  const state = await backend.parties.mine().catch(() => null);
+  if (replay || !inRoom(state) || !layers.resultOpen) return;
+  ensureReplay().start();
+}
+
+/** Botón «Volver a jugar». Sin sala: busca partida ya, como siempre. En sala: abre la votación de 10 s. */
+async function replayAgain(tier, matchId) {
+  const state = backend.parties ? await backend.parties.mine().catch(() => null) : null;
+  if (replayRoute(state, tier.id) !== 'vote') return startMatch(tier, matchId);
+  const r = ensureReplay();
+  r.start();
+  const s = await r.begin(tier.id);
+  if (s || r.lastCode === 'tier_changed') return; // tier_changed: el controlador ya llevó a la sala
+  // la sala ya no existe o no hay mesa de grupo: se sigue como sin sala
+  if (['no_party', 'party_alone', 'no_tier'].includes(r.lastCode)) { stopReplay(); return startMatch(tier, matchId); }
+  alertMsg(esc(r.lastError || 'No se ha podido completar. Prueba otra vez.'));
+}
 
 // cartas holográficas: se inclinan y el brillo sigue al dedo
 function bindHolo(root) {
@@ -847,6 +919,7 @@ function playHole(match, index, { prepared = null, reuse = false } = {}) {
 /** Quien llama tras una espera comprueba antes que sigue en su partida. */
 function showResultScreen(model) {
   layers.showResult(model);
+  if (model.state === 'final' && model.mode === 'live') watchReplay(); // en sala, vigila «X quiere volver a jugar»
 }
 
 /** Fila de clasificación del modelo: datos de la partida + avatar y marco del asiento. */
@@ -1061,6 +1134,7 @@ let currentLive = null;
  * Devuelve la promesa del abandono (o undefined).
  */
 function stopLive({ force = false } = {}) {
+  stopReplay(); // la votación de «Volver a jugar» solo vive mientras se ve el resultado
   const live = currentLive;
   if (!live) return;
   if (live.searching && !force) return;
@@ -1478,7 +1552,7 @@ function liveFinalModel(live, gained) {
     ...finalExtras(gained),
     hooks: finalHooks(won, position),
     actions: {
-      onAgain: () => startMatch(tier, match.id),
+      onAgain: () => replayAgain(tier, match.id),
       onExit: () => goHome(),
       onClaim: claimAndCount,
     },
@@ -1909,10 +1983,10 @@ function startNotices(b) {
 
 function startPartyWatch(b) {
   if (!b.parties) return;
-  partyWatch = createPartyWatch({ parties: b.parties, tournaments: b.tournaments, tiers: TIERS });
+  partyWatch = createPartyWatch({ parties: b.parties, tournaments: b.tournaments, tiers: TIERS, isOpen: (id) => currentLive?.match.id === id });
   // el grupo entra en un torneo: a su sala (o a seguir jugando), como antes
   partyWatch.onNewMatch(async (match) => {
-    await wallet.getBalance();
+    await wallet.getBalance().catch(() => {}); // el saldo se refresca luego: no impide abrir un torneo ya cobrado
     sfx.tick();
     enterLive(match);
   });

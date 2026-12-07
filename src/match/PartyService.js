@@ -41,4 +41,19 @@ export class PartyService {
   ready(on) {
     return this.#rpc('party_ready', { p_ready: on });
   }
+
+  /** «Volver a jugar» en sala: abre la votación de 10 s (o, si ya hay una abierta, la acepta). `tierId` = la mesa que ves: si ya no es la de la votación, error 'tier_changed'. */
+  replayStart(tierId) {
+    return this.#rpc('party_replay_start', { p_tier: tierId });
+  }
+
+  /** Acepto (true, con la mesa que veo) o «ahora no» (false) en la votación abierta. Sin votación abierta no abre otra. */
+  replayVote(accept = true, tierId = null) {
+    return this.#rpc('party_replay_vote', { p_accept: accept, p_tier: tierId });
+  }
+
+  /** Estado de la última votación del grupo: { status: none|pending|accepted|expired|rejected|failed, remaining, members… }. */
+  replayStatus() {
+    return this.#rpc('party_replay_status');
+  }
 }

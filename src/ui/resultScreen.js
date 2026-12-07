@@ -15,7 +15,7 @@ import {
   scoreboard, scrollFor, streakLine, verdict, waitingTitle, winnersFirst,
 } from './resultRules.js';
 
-const ARM_MS = 900; // los botones no responden hasta que aparecen (toque accidental sobre «Revancha»)
+const ARM_MS = 900; // los botones no responden hasta que aparecen (toque accidental sobre «Volver a jugar»)
 const ARM_REDUCED_MS = 400;
 const ENTER_MS = 1700; // vida de .rs--enter: la coreografía acaba antes (ENTER.maxMs)
 
@@ -252,7 +252,7 @@ function actionsHtml(m) {
     }
     return out.join('');
   }
-  // final: solo Revancha (icono y texto, sin precio) y Lobby
+  // final: solo Volver a jugar (icono y texto, sin precio) y Lobby
   return [
     btn('again', 'rs-again primary', `${icon('restart')}${esc(t('results.again'))}`),
     btn('exit', 'rs-exit ghost', `${icon('back')}${esc(t('results.lobby'))}`),

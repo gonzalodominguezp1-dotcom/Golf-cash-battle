@@ -531,3 +531,11 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Retomar:** solo con `gcb.tutorialProgress.<uid>` (el reclamo del servidor es de una vez). El progreso guarda ids y versión, no índices. Una partida a medias se retoma desde Mapas. Disparo: suscripción al router al llegar al hub (y al arrancar), con el hub libre (`canShowNow`). El hub ya no llamaba a `ctx.actions.reviveHubScene`, así que el reintento del popup (`welcome.start()`) tampoco saltaba al volver: ahora va en la misma suscripción.
 - **Partida en vivo:** `closeTutorial()` suspende y conserva el progreso (antes cerraba y contaba como visto). Se retoma al volver al hub.
 - **Foco:** el hueco se mueve con `transform`; su tamaño cambia con una transición de `width/height` en un solo elemento fijo. Escalar con `transform` una sombra de 200vmax obligaría a rasterizar una capa enorme. Es una capa DOM; el render 3D no cambia.
+
+## 2026-12-04 · R4 «Volver a jugar» en sala (antes «Revancha»)
+- **Plazo en el servidor:** migración `20261204130000_volver_a_jugar_sala.sql` (tablas `party_replays` y `party_replay_votes`). `expires_at = clock_timestamp() + 10 s` al abrir; «caducada» se calcula en cada llamada (`expires_at <= clock_timestamp()`), sin cron: quien consulte después la ve caducada aunque nadie más llame. Un voto tardío nunca abre una votación nueva.
+- **Tres RPC en vez de una:** `party_replay_start` (abre o acepta la abierta), `party_replay_vote(bool)` (acepta o «ahora no», solo sobre una abierta) y `party_replay_status` (solo lee). Separar «abrir» de «votar» es lo que impide que un clic a las 10,01 s cree otra votación.
+- **Al aceptar el último** el servidor llama a `_party_queue` (lo mismo que «Listo»): todos entran en el mismo torneo. Cobra la entrada de la mesa del GRUPO, así que el cliente solo vota si `party.tier_id` es la mesa que se acaba de jugar; si no, flujo directo.
+- **Jugador sin sala:** flujo de siempre (solo cambia el texto). Constante `SOLO_REPLAY_MODE = 'direct'` en `src/match/replayRules.js` (único valor implementado).
+- **Modo local:** no hay grupos, así que el botón va directo; `LocalReplay` es un doble del servidor para pruebas.
+- **Límite conocido:** quien está en la sala pero no mira la pantalla de resultado no ve la propuesta y la votación caduca (vuelven todos a la sala).
