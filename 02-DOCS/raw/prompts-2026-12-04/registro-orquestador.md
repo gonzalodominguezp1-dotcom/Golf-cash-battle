@@ -75,3 +75,8 @@ Pregunta abierta a la persona: ¿«buscar sala» también con salas públicas de
 Al terminar todo: informe final en `02-DOCS/raw/prompts-2026-12-04/informe-final.md` con el formato del prompt (bloqueantes; tabla R1-R7 + tutorial; decisiones; pruebas solo humanas; migraciones y orden; problemas ajenos). Bloqueantes de revisión humana antes de main: R6 (dinero), R7 y tutorial (cuentas), R4 (cobro de entradas).
 
 Reglas de trabajo con la persona: verificaciones en navegador las hace ella (no abrir navegador); tras cada tarea cerrada darle su checklist.
+
+## Decisiones de la persona (2026-12-07)
+- R5: el líder puede expulsar (veto 10 min); «Buscar sala» solo amigos conectados; acceso directo: con sala activa, el botón JUGAR del hub lleva recuadro y texto «Volver a sala» y lleva a `#/sala`.
+- Tutorial: botón «Continuar» tras 15 s en pasos que no se pueden cumplir con solo teclado (no en Tira ni Emboca).
+- Estado: R5 ronda 2 con `dev-sala-grupo-2` (sonnet; el primer ejecutor no se pudo reanudar). Tutorial: ejecutor añadiendo «Continuar»; revisor opus haciendo la 2.ª pasada.
