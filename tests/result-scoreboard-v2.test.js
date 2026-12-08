@@ -123,7 +123,7 @@ test('final: solo Revancha y Lobby; Revancha solo con icono y texto; no hay «Ot
   assert.ok(again && exit);
   assert.equal(again.querySelector('.gi-coin, .coin') === null, true, 'Revancha sin icono de moneda');
   assert.ok(again.querySelector('.gi-restart'), 'icono de repetir');
-  assert.equal(text(again), 'Revancha');
+  assert.equal(text(again), 'Volver a jugar');
   assert.equal(text(exit), 'Lobby');
   assert.equal(el.querySelector('.rs-tables, [data-act="tables"]') === null, true);
   assert.doesNotMatch(el.textContent, /Otra mesa/);
@@ -131,9 +131,9 @@ test('final: solo Revancha y Lobby; Revancha solo con icono y texto; no hay «Ot
 
 test('final: Revancha lleva el mismo texto con 1 moneda de entrada y en práctica', () => {
   const one = mount(finalModel({ tier: { id: 'bronze', name: 'Bronce', entryFee: 1 } }).model).el.querySelector('.rs-again');
-  assert.equal(text(one), 'Revancha');
+  assert.equal(text(one), 'Volver a jugar');
   const free = mount(finalModel({ mode: 'practice', status: 'practice', tier: PRACTICE, money: null }).model).el;
-  assert.equal(text(free.querySelector('.rs-again')), 'Revancha');
+  assert.equal(text(free.querySelector('.rs-again')), 'Volver a jugar');
   assert.equal(free.querySelector('.rs-again .gi-coin, .rs-again .coin') === null, true);
   assert.equal(free.querySelectorAll('.rs-actions button').length, 2);
 });

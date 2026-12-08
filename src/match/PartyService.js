@@ -41,4 +41,34 @@ export class PartyService {
   ready(on) {
     return this.#rpc('party_ready', { p_ready: on });
   }
+
+  /** Salas abiertas de amigos conectados con plazas: [{ party, friend, avatar, frame, tier_id, size, free, members[] }]. */
+  findRooms() {
+    return this.#rpc('party_find_rooms');
+  }
+
+  /** El líder expulsa a un miembro (por su id de usuario, que my_party solo da al líder). Veto de 10 min. */
+  kick(userId) {
+    return this.#rpc('party_kick', { p_user: userId });
+  }
+
+  /** Entra en la sala de un amigo conectado. Devuelve { party, invites } como el resto. */
+  joinFriend(partyId) {
+    return this.#rpc('party_join_friend', { p_party: partyId });
+  }
+
+  /** «Volver a jugar» en sala: abre la votación de 10 s (o, si ya hay una abierta, la acepta). `tierId` = la mesa que ves: si ya no es la de la votación, error 'tier_changed'. */
+  replayStart(tierId) {
+    return this.#rpc('party_replay_start', { p_tier: tierId });
+  }
+
+  /** Acepto (true, con la mesa que veo) o «ahora no» (false) en la votación abierta. Sin votación abierta no abre otra. */
+  replayVote(accept = true, tierId = null) {
+    return this.#rpc('party_replay_vote', { p_accept: accept, p_tier: tierId });
+  }
+
+  /** Estado de la última votación del grupo: { status: none|pending|accepted|expired|rejected|failed, remaining, members… }. */
+  replayStatus() {
+    return this.#rpc('party_replay_status');
+  }
 }

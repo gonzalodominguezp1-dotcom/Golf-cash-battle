@@ -10,6 +10,7 @@ import { t } from './texts/index.js';
 import './texts/common.js';
 import './texts/hub.js';
 import './texts/friends.js';
+import './texts/sala.js';
 
 const NET_TIMEOUT_MS = 8000; // una red que no responde no deja la pantalla colgada: error con Reintentar
 
@@ -145,6 +146,7 @@ export async function mount(root, ctx) {
 
   function paintReady(data) {
     const body = shell(`
+      ${backend?.parties ? `<button type="button" class="notice room-link" data-go="room" data-room-link="1"><b>${esc(t('room.link'))}</b><small>${esc(t('room.linkHint'))}</small>${icon('next')}</button>` : ''}
       <section class="account-card-panel friends-panel">
         <div class="panel-head">
           <h2>${esc(t('friends.friendsTitle'))}</h2>
@@ -152,6 +154,7 @@ export async function mount(root, ctx) {
         </div>
         <div class="friends-box" data-friends-box="1"></div>
       </section>`);
+    for (const btn of body.querySelectorAll('[data-go]')) sc.on(btn, 'click', () => router.push(btn.dataset.go));
     friendsPanel(body.querySelector('[data-friends-box]'), body.querySelector('[data-friends-count]'), data);
   }
 
@@ -173,9 +176,10 @@ export async function mount(root, ctx) {
     else onGroupState?.();
   }));
 
+  let watchStarted = false;
   if (locked) paintLocked();
   else {
-    ctx.partyWatch?.start(); // sondea las invitaciones de grupo mientras esta pantalla está abierta
+    ctx.partyWatch?.start(); watchStarted = true; // sondea las invitaciones de grupo mientras esta pantalla está abierta
     load(); // sin esperar: el host serializa los montajes y una red lenta no debe bloquear «Atrás»
   }
   return {
@@ -183,7 +187,7 @@ export async function mount(root, ctx) {
     destroy() {
       gone = true;
       run++;
-      ctx.partyWatch?.stop?.();
+      if (watchStarted) ctx.partyWatch?.stop?.(); // el sondeo cuenta usuarios: solo resta quien sumó
       scope.dispose();
     },
   };

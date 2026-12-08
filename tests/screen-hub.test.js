@@ -647,3 +647,35 @@ test('las cadenas se leen como cadena: muchos eslabones pequeños por diagonal',
   assert.ok(Number(m[1]) <= 5.2 && Number(m[2]) <= 3.3, `eslabón ${m[1]}×${m[2]} demasiado grande`);
   assert.match(src, /chains: \(\) => \[\.\.\.chainParts\(2, 2, 47, 47, 1\d, true\)/); // ≥ 10 eslabones por cadena
 });
+
+test('hub: con sala de 2 o más, el propio JUGAR lleva recuadro y «Volver a sala» y va a #/sala; sin sala, a Mesas', async () => {
+  const env = fakeEnv();
+  const root = fakeRoot(env);
+  const { ctx, calls, notifier } = makeCtx(env);
+  notifier.room = 0;
+  await mount(root, ctx, {});
+  const play = root.querySelector('[data-hub="play"]');
+  const label = root.querySelector('[data-hub-play-label="1"]');
+  assert.doesNotMatch(root.innerHTML, /data-hub="room"|hub-room-tab/); // ya no hay segundo botón
+  assert.ok(!play.classList.contains('hub-play--room'));
+  click(root, 'play');
+  assert.deepEqual(calls.push, ['tables']); // sin sala: Mesas como antes
+  notifier.room = 2;
+  notifier.emit(notifier.counts);
+  assert.ok(play.classList.contains('hub-play--room'));
+  assert.equal(label.textContent, 'Volver a sala'); // el indicador es texto, no solo color
+  click(root, 'play');
+  assert.deepEqual(calls.push, ['tables', 'room']);
+  notifier.room = 1; // sola en la sala: no cuenta
+  notifier.emit(notifier.counts);
+  assert.ok(!play.classList.contains('hub-play--room'));
+  assert.equal(label.textContent, 'JUGAR');
+  click(root, 'play');
+  assert.deepEqual(calls.push, ['tables', 'room', 'tables']);
+});
+
+test('hub.css: borde grueso en JUGAR y sin animación extra con movimiento reducido', () => {
+  assert.match(rule('.hub-play--room'), /outline:\s*4px solid/);
+  assert.doesNotMatch(rule('.hub-play--room'), /animation/);
+  assert.doesNotMatch(readFileSync(new URL('../src/screens/hub.css', import.meta.url), 'utf8'), /hub-room-tab/);
+});

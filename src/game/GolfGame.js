@@ -34,6 +34,7 @@ import { createHoleTimer } from './holeTimer.js';
 import { aimPower, approachZoom, clampZoom, dragPower, touchAimPhase, touchReleaseShoots, wheelZoom } from './gestureRules.js';
 import { chunk, collectTextures, keyOf, runSteps, withCap, yieldToMain } from './warmupRules.js';
 import { collectSceneResources, disposeSceneResources } from './render/sceneDisposal.js';
+import { recoverEnvironment } from './render/contextRecovery.js';
 import { setWindField } from './render/assets/wind.js';
 import { setAmbient, setCharge, setRolling, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
 
@@ -149,7 +150,8 @@ export class GolfGame {
     this.renderer.domElement.addEventListener('webglcontextlost', () => { if (!this.disposed) this.cancelNext(); });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
       if (this.disposed) return;
-      this.envMap = null;
+      // el reflejo PMREM vive en un render target: su contenido se perdió; se dibuja de nuevo y se reasigna a la escena
+      this.envMap = recoverEnvironment({ scene: this.scene, envMap: this.envMap, make: () => this.#makeEnvMap() });
       this.renderer.shadowMap.needsUpdate = true;
     });
     // indicador del hoyo: se ve a través de las paredes y, si queda fuera de pantalla, apunta hacia él
@@ -1190,6 +1192,10 @@ export class GolfGame {
     if (marks) perf.mark('course:end');
   }
 
+  #makeEnvMap() {
+    return new THREE.PMREMGenerator(this.renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  }
+
   /** Reflejos (PMREM, uno por partida), recorte de luces, límites y lo que es del hoyo (statics). */
   #stageFinish(st, marks = false) {
     const scene = st.scene;
@@ -1199,7 +1205,7 @@ export class GolfGame {
     const glowy = st.theme.sunIntensity < 2 || st.theme.lava || st.theme.neon;
     if (q.env && !glowy) {
       if (marks) perf.mark('pmrem:start', { cached: !!this.envMap });
-      this.envMap ??= new THREE.PMREMGenerator(this.renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+      this.envMap ??= this.#makeEnvMap();
       if (marks) perf.mark('pmrem:end');
       scene.environment = this.envMap;
       scene.environmentIntensity = 0.12;
