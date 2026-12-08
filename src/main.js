@@ -1939,8 +1939,12 @@ function startRouting(b) {
   startCtx = ctx;
   screenHost.attach();
   // llegar al hub: reintento del popup de bienvenida y retomar el tutorial guiado; el tutorial sigue la ruta (Mapas)
+  // el hub no tiene panel de grupo: aquí se sondea el grupo mientras es la pantalla de arriba, para abrir el torneo si la sala lo completa
+  let hubWatch = null;
   router.subscribe(() => {
     const id = router.top?.id;
+    hubWatch?.(); // un stop forzado (releasePlay) lo pudo anular: se vuelve a pedir cada vez
+    hubWatch = id === ROOT_SCREEN && b.account?.profile?.username ? partyWatch?.start() : null;
     tutorialView?.onRoute(id);
     if (id === ROOT_SCREEN) {
       welcome?.start();
@@ -1975,7 +1979,7 @@ function startNotices(b) {
       if (n.kind === 'friend') {
         notify({ kind: 'friend', icon: 'user-plus', title: 'Petición de amistad', text: `${n.from} quiere ser tu amigo`, onClick: () => go('friends') });
       } else {
-        notify({ kind: 'invite', icon: 'users', title: 'Invitación a grupo', text: `${n.from} te invita a su grupo`, onClick: () => go('lobby') });
+        notify({ kind: 'invite', icon: 'users', title: 'Invitación a grupo', text: `${n.from} te invita a su grupo`, onClick: () => go('room') });
       }
     },
   });
@@ -2016,7 +2020,7 @@ function startNotifier(b) {
             if (n.kind === 'friend') {
               notify({ kind: 'friend', icon: 'user-plus', title: 'Petición de amistad', text: `${n.from} quiere ser tu amigo`, onClick: () => go('account') });
             } else {
-              notify({ kind: 'invite', icon: 'users', title: 'Invitación a grupo', text: `${n.from} te invita a su grupo`, onClick: () => go('lobby') });
+              notify({ kind: 'invite', icon: 'users', title: 'Invitación a grupo', text: `${n.from} te invita a su grupo`, onClick: () => go('room') });
             }
           }
           first = false;

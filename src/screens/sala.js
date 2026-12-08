@@ -325,7 +325,7 @@ export async function mount(root, ctx) {
   const refresh = root.querySelector('[data-sala-refresh]');
   if (refresh) sc.on(refresh, 'click', () => searchRooms());
 
-  panel = mountPartyPanel(root.querySelector('[data-sala-party]'), null, 0, { ...ctx, scope: sc }, { keepState: true, onKick: askKick, stage: true });
+  panel = mountPartyPanel(root.querySelector('[data-sala-party]'), { ...ctx, scope: sc }, { keepState: true, onKick: askKick, stage: true });
   paintTables();
   paintRooms();
   paintFriends();

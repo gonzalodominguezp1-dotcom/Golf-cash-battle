@@ -40,7 +40,7 @@ function fakeRoot(env) {
 const settle = () => new Promise((r) => setImmediate(r));
 
 function makeCtx(env, over = {}) {
-  const calls = { push: [], back: 0, start: [], claim: 0, release: 0, enter: 0, pick: [] };
+  const calls = { push: [], back: 0, start: [], claim: 0, release: 0, enter: 0, pick: [], replace: [], watchStart: 0 };
   const store = new Map();
   const walletSubs = new Set();
   const wallet = {
@@ -48,13 +48,13 @@ function makeCtx(env, over = {}) {
     subscribe(fn) { walletSubs.add(fn); return () => walletSubs.delete(fn); },
   };
   const ctx = {
-    router: { push: (id) => { calls.push.push(id); }, back: () => { calls.back++; } },
+    router: { push: (id) => { calls.push.push(id); }, replace: (id) => { calls.replace.push(id); }, back: () => { calls.back++; } },
     scope: createScope({ win: env.win, doc: env.doc, timers: env.timers }),
     wallet,
     backend: { mode: 'remote', account: { profile: { username: 'ana' }, friends: async () => ({ friends: [], incoming: [] }) }, parties: {}, tournaments: {} },
     storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
     icon: (n) => `<svg data-icon="${n}"></svg>`,
-    partyWatch: { state: null, subscribe: () => () => {}, start() { return () => { calls.release++; }; }, pickTier: (t) => calls.pick.push(t.id), stop: () => { calls.release++; } },
+    partyWatch: { state: null, subscribe: () => () => {}, start() { calls.watchStart++; return () => { calls.release++; }; }, pickTier: (t) => calls.pick.push(t.id) },
     actions: { startMatch: (t) => calls.start.push(t.id), claimRewards: () => { calls.claim++; } },
     leavePlay: () => { calls.enter++; },
     ...over,
@@ -87,7 +87,8 @@ test('tables: cabecera con saldo, lista de mesas y textos en español', async ()
   const legal = root.innerHTML.match(/<p class="legal">([\s\S]*?)<\/p>/);
   assert.ok(legal && legal[1].trim().length > 0, 'el párrafo legal no se pinta vacío');
   assert.match(legal[1], /Comisión de la plataforma: \d+% del bote/);
-  assert.match(root.querySelector('[data-party-box]').innerHTML, /Juega con amigos/); // el panel de grupo (partyPanel.js) se monta en su caja
+  assert.equal(root.querySelector('[data-party-box]'), null); // el grupo se gestiona solo desde la Sala
+  assert.doesNotMatch(root.innerHTML, /Tu grupo|Juega con amigos/);
 });
 
 test('tables: pulsar una mesa arranca la partida, recuerda la última y volver usa el router', async () => {
@@ -101,16 +102,28 @@ test('tables: pulsar una mesa arranca la partida, recuerda la última y volver u
   assert.equal(store.get('gcb.lastTier.v1'), paidTier().id);
 });
 
-test('tables: en grupo, las mesas de pago confirman la mesa del grupo; la práctica no', async () => {
+test('tables: con sala activa, una mesa de pago lleva a la Sala (el líder elige allí); la práctica sigue siendo suelta', async () => {
   const env = fakeEnv();
   const root = fakeRoot(env);
   const { ctx, calls } = makeCtx(env);
   await mount(root, ctx, {}); await settle();
-  ctx.partyWatch.state = { party: { leader: true } }; // el panel limpia el estado al montarse; el sondeo lo rellena después
+  ctx.partyWatch.state = { party: { leader: true } };
   root.querySelector(`[data-tier="${paidTier().id}"]`).emit('click');
   root.querySelector(`[data-tier="${freeTier().id}"]`).emit('click');
-  assert.deepEqual(calls.pick, [paidTier().id]);
+  assert.deepEqual(calls.replace, ['room']);
+  assert.deepEqual(calls.pick, []);
   assert.deepEqual(calls.start, [freeTier().id]);
+});
+
+test('tables: sondea el grupo mientras se ve (para abrir un torneo del grupo) y lo suelta al salir', async () => {
+  const env = fakeEnv();
+  const root = fakeRoot(env);
+  const { ctx, calls } = makeCtx(env);
+  const screen = await mount(root, ctx, {}); await settle();
+  assert.equal(calls.watchStart, 1);
+  assert.equal(calls.release, 0);
+  screen.destroy();
+  assert.equal(calls.release, 1);
 });
 
 test('tables: la última mesa sale destacada; sin mesa previa, ninguna', async () => {

@@ -1,4 +1,4 @@
-// Panel de grupo (movido de main.js, T030): lo montan Mesas y Amigos y grupo. Hasta 4 amigos: el líder elige la mesa, cada
+// Panel de grupo (movido de main.js, T030): lo monta la Sala. Hasta 4 amigos: el líder elige la mesa, cada
 // uno pulsa «Listo» y el servidor los mete juntos en el mismo torneo. Se consulta cada pocos segundos mientras se ve.
 import { TIERS } from '../config.js';
 import { partyErrorText, readyLabel } from '../match/partyRules.js';
@@ -12,15 +12,14 @@ import './texts/sala.js';
 import { canKick, roomStatus } from './salaRules.js';
 
 /**
- * mountPartyPanel(box, tierList, balance, ctx) -> { destroy }
- * `tierList` (opcional) son los botones de mesa que cambian de texto según el grupo; sin lista, solo se pinta el panel.
+ * mountPartyPanel(box, ctx, opts) -> { destroy }
  * `onKick(member, button)`: si se da (solo la Sala), el líder ve «Expulsar» en cada otro miembro.
  * `stage`: presentación de Sala (asientos alrededor de una mesa, entrada escalonada, destello al llegar alguien, halo si todos listos).
  * `keepState`: no borra el estado del grupo al montar (lo usa la Sala).
  * `given`: lista de amigos ya leída (evita pedirla otra vez); setFriends(lista) la refresca tras cambiar los amigos.
  * ctx: { backend, partyWatch, router, scope, icon }. destroy() baja la suscripción, los clics y para el sondeo.
  */
-export function mountPartyPanel(box, tierList, balance, ctx, { friends: given, keepState = false, onKick = null, stage = false } = {}) {
+export function mountPartyPanel(box, ctx, { friends: given, keepState = false, onKick = null, stage = false } = {}) {
   const { backend, partyWatch, router } = ctx;
   const svc = backend.parties;
   const hasName = Boolean(backend.account?.profile?.username);
@@ -40,32 +39,12 @@ export function mountPartyPanel(box, tierList, balance, ctx, { friends: given, k
   const apply = (job, okMsg = '') => partyWatch.apply(job, okMsg);
   const alive = () => !gone && box.isConnected !== false;
 
-  // los botones de las mesas dicen qué pasa al pulsarlos estando en grupo
-  function paintTiers(p) {
-    for (const b of tierList?.querySelectorAll('.play') ?? []) {
-      const tier = TIERS.find((x) => x.id === b.dataset.tier);
-      if (!tier || tier.entryFee === 0 || balance < tier.entryFee) continue;
-      b.classList.toggle('party-pick', Boolean(p) && p.tier_id === tier.id);
-      if (!p) {
-        b.textContent = b.dataset.label;
-        b.disabled = false;
-      } else if (p.leader) {
-        b.textContent = t(p.tier_id === tier.id ? 'friends.partyTable' : 'friends.partyPlayWith');
-        b.disabled = false;
-      } else {
-        b.textContent = t(p.tier_id === tier.id ? 'friends.partyTableReady' : 'friends.leaderPicks');
-        b.disabled = p.tier_id !== tier.id;
-      }
-    }
-  }
-
   function paint(state) {
     if (!alive()) return;
     sc?.dispose();
     sc = scope.child();
     const p = state?.party ?? null;
     const invites = state?.invites ?? [];
-    paintTiers(p);
     const inviteRows = invites.map((i) => `<li class="friend">
         <span class="friend-name"><b>${esc(i.from)}</b><small>${esc(t('friends.invitesYou'))}</small></span>
         <span class="friend-actions"><button class="chip-btn" data-join="${esc(i.party)}">${icon('check')}${esc(t('friends.join'))}</button><button class="chip-btn" data-no="${esc(i.party)}">${icon('close')}${esc(t('friends.no'))}</button></span>
@@ -89,13 +68,9 @@ export function mountPartyPanel(box, tierList, balance, ctx, { friends: given, k
       body = `
         ${inviteRows ? `<ul class="friend-list">${inviteRows}</ul>` : ''}
         <p class="sub">${esc(t('friends.partyInvite'))}</p>
-        ${friends === null ? `<p class="sub">${esc(t('friends.loadingFriends'))}</p>` : friendRows || (tierList
-          ? (friends.length
-            ? `<p class="sub" data-no-online="1">${esc(t('friends.noOnlineFriends'))}</p>`
-            : `<p class="sub">${esc(t('friends.noFriendsParty'))}</p><button class="chip-btn" data-go="account">${icon('user-plus')}${esc(t('friends.addFriends'))}</button>`)
-          : (friends.length
-            ? `<p class="sub" data-no-online="1">${esc(t('friends.noOnlineFriends'))}</p>`
-            : `<p class="sub">${esc(t('friends.noFriendsHere'))}</p>`))}`;
+        ${friends === null ? `<p class="sub">${esc(t('friends.loadingFriends'))}</p>` : friendRows || (friends.length
+          ? `<p class="sub" data-no-online="1">${esc(t('friends.noOnlineFriends'))}</p>`
+          : `<p class="sub">${esc(t('friends.noFriendsHere'))}</p>`)}`;
     } else {
       // avatar y marco públicos; el tuyo, el equipado ahora mismo (aunque el servidor vaya por detrás)
       const memberAvatar = (m) => (m.me
@@ -165,18 +140,7 @@ export function mountPartyPanel(box, tierList, balance, ctx, { friends: given, k
       paint(partyWatch.state);
     }).catch(() => { friends = []; });
   }
-  // en Mesas, quién está conectado cambia mientras se mira: la lista de amigos se relee cada 30 s
-  if (hasName && tierList) {
-    scope.interval(() => {
-      backend.account.friends().then((d) => {
-        if (gone) return;
-        friends = d.friends;
-        paint(partyWatch.state);
-      }).catch(() => {});
-    }, 30000);
-  }
-
-  if (!keepState) partyWatch.state = null; // Mesas arranca de cero; la Sala conserva el último estado conocido (sin parpadeo)
+  if (!keepState) partyWatch.state = null; // sin keepState arranca de cero; la Sala conserva el último estado conocido (sin parpadeo)
   paint(keepState ? partyWatch.state : null);
   if (hasName) {
     scope.sub(partyWatch.subscribe((state, info) => {
