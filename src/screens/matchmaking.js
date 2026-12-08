@@ -16,7 +16,8 @@ export function defaultInfo(tier) {
   return {
     kicker: tier.entryFee ? `${esc(tier.name)} · ${esc(t('matchmaking.table'))}` : esc(t('matchmaking.practiceKicker')),
     title: esc(t('matchmaking.title')),
-    potNote: tier.entryFee ? `${esc(t('matchmaking.upTo', { n: fmt(podiumFor(tier)[0]) }))} · ${esc(t('matchmaking.prizePlaces', { second: fmt(podiumFor(tier)[1]), third: fmt(podiumFor(tier)[2]) }))}` : esc(t('matchmaking.practiceNote')),
+    // principal (lo que se gana) y secundario (los otros puestos) van en dos elementos: en móvil se apilan, en escritorio siguen en una línea
+    potNote: tier.entryFee ? `<span class="mm-pot-note-main">${esc(t('matchmaking.upTo', { n: fmt(podiumFor(tier)[0]) }))}</span><span class="mm-pot-note-sub">${esc(t('matchmaking.prizePlaces', { second: fmt(podiumFor(tier)[1]), third: fmt(podiumFor(tier)[2]) }))}</span>` : esc(t('matchmaking.practiceNote')),
     infoHtml: '',
   };
 }

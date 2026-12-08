@@ -429,3 +429,44 @@ test('sala: Buscar sala pinta solo los amigos por nombre y «+N jugadores» para
   assert.match(html, /Con Di</);
   assert.doesNotMatch(html, /\+0/);
 });
+
+test('sala: diseño de sala, entrada escalonada y corona del líder; un miembro nuevo entra con destello', async () => {
+  const env = fakeEnv(); const root = fakeNode(env);
+  const { ctx, partyWatch } = makeCtx(env);
+  partyWatch.state = IN_ROOM();
+  await mount(root, ctx); await settle();
+  const box = root.querySelector('[data-sala-party]').innerHTML;
+  assert.match(box, /sala-stage/);
+  assert.match(box, /party-seats/);
+  assert.match(box, /party-member [^"]*is-leader[^"]* is-enter/);
+  assert.match(box, /class="party-crown" aria-hidden="true"/);
+  assert.doesNotMatch(box, /is-new/); // los que ya estaban al abrir no llevan destello
+  // llega Cy: solo él entra con destello
+  await partyWatch.apply(async () => { const s = IN_ROOM(); s.party.members.push({ name: 'Cy', ready: false }); return s; });
+  const after = root.querySelector('[data-sala-party]').innerHTML;
+  assert.equal((after.match(/is-new/g) ?? []).length, 1);
+  assert.match(after, /is-new"[^>]*animation-delay/);
+});
+
+test('sala: todos listos enciende el halo; con movimiento reducido no hay clases de animación', async () => {
+  const env = fakeEnv(); const root = fakeNode(env);
+  const { ctx, partyWatch } = makeCtx(env, { reducedMotion: () => true });
+  const ready = IN_ROOM(); ready.party.members.forEach((m) => { m.ready = true; });
+  partyWatch.state = ready;
+  await mount(root, ctx); await settle();
+  assert.match(root.innerHTML, /class="screen sala is-calm"/);
+  const box = root.querySelector('[data-sala-party]').innerHTML;
+  assert.match(box, /party-seats is-go/);
+  assert.match(box, /sala-stage is-calm/);
+  assert.doesNotMatch(box, /is-enter|is-new|animation-delay/);
+});
+
+test('sala: sin movimiento reducido el halo solo sale si todos están listos', async () => {
+  const env = fakeEnv(); const root = fakeNode(env);
+  const { ctx, partyWatch } = makeCtx(env);
+  partyWatch.state = IN_ROOM();
+  await mount(root, ctx); await settle();
+  const box = root.querySelector('[data-sala-party]').innerHTML;
+  assert.doesNotMatch(box, /is-go/);
+  assert.doesNotMatch(root.innerHTML, /sala is-calm/);
+});

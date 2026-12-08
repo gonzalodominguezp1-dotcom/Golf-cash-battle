@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { fakeEnv } from './helpers/fakeEnv.js';
 import { createScope } from '../src/screens/lifecycle.js';
 import { mount } from '../src/screens/tables.js';
+import { readFileSync } from 'node:fs';
 import { TIERS } from '../src/config.js';
 
 // Raíz falsa: reconoce [data-x] y [data-x="v"] sobre el HTML pintado y devuelve elementos estables.
@@ -233,4 +234,20 @@ test('tables: la última mesa solo se recuerda si la entrada se inició sin erro
   root.querySelector(`[data-tier="${freeTier().id}"]`).emit("click");
   await settle();
   assert.equal(store.get('gcb.lastTier.v1'), freeTier().id);
+});
+
+test('tables: en cada mesa de pago el premio principal va arriba y el bote y puestos debajo (dos elementos, en ese orden)', async () => {
+  const env = fakeEnv();
+  const root = fakeRoot(env);
+  const { ctx } = makeCtx(env);
+  await mount(root, ctx, {}); await settle();
+  const mids = [...root.innerHTML.matchAll(/<div class="tier-mid">([\s\S]*?)<\/div>/g)].map((m) => m[1]);
+  const paid = mids.filter((m) => m.includes('tier-pot'));
+  assert.equal(paid.length, TIERS.filter((x) => x.entryFee > 0).length);
+  for (const m of paid) {
+    assert.ok(m.indexOf('class="tier-prize"') >= 0 && m.indexOf('class="tier-prize"') < m.indexOf('class="tier-pot"'));
+    assert.match(m, /class="tier-prize">Gana hasta [\d.,\s]+monedas</);
+  }
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+  assert.match(css, /@media \(max-width: 560px\)[^{]*\{[^@]*\.tier-mid \{[^}]*grid-template-columns:\s*1fr/);
 });

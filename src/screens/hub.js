@@ -117,7 +117,8 @@ export async function mount(root, ctx) {
     </nav>
     <footer class="hub-bottom">
       ${big('maps', 'hub-maps')}
-      <div class="hub-play-slot">
+      <div class="hub-play-slot" data-hub-slot="1">
+        <button type="button" class="hub-room-tab" data-hub="room" data-focus-key="room" hidden>${icon('users', { size: 24 })}<span class="hub-room-tab-t">${esc(t('hub.room'))}</span></button>
         <button type="button" class="hub-play" data-hub="play" data-focus-key="play"><span class="hub-shine" aria-hidden="true"></span>${icon('play', { size: 34 })}<span class="hub-play-t" data-hub-play-label="1">${esc(t('hub.play'))}</span></button>
       </div>
       ${big('practice', 'hub-practice')}
@@ -133,8 +134,8 @@ export async function mount(root, ctx) {
     face: root.querySelector('[data-hub-face="1"]'),
     pic: root.querySelector('[data-hub-pic="1"]'),
     wallet: root.querySelector('[data-hub="wallet"]'),
-    playLabel: root.querySelector('[data-hub-play-label="1"]'),
-    play: root.querySelector('[data-hub="play"]'),
+    slot: root.querySelector('[data-hub-slot="1"]'),
+    roomTab: root.querySelector('[data-hub="room"]'),
     balance: root.querySelector('[data-hub-balance="1"]'),
     nav: Object.fromEntries(Object.keys(NAV).filter((k) => root.querySelector(`[data-lock="${k}"]`)).map((k) => [k, { btn: root.querySelector(`[data-hub="${k}"]`), layer: root.querySelector(`[data-lock="${k}"]`) }])),
   };
@@ -157,13 +158,13 @@ export async function mount(root, ctx) {
     readBalance();
     try { scope.sub(ctx.wallet.subscribe((n) => { fresh = true; paintBalance(n); })); } catch { /* idem */ }
   }
-  // Acceso a la sala: con 2 o más miembros, JUGAR lleva un recuadro de borde y el texto «Volver a sala» y va a #/sala.
+  // Acceso a la sala: con 2 o más miembros, un borde dorado rodea JUGAR y encima nace la pestaña «Sala» (va a #/sala); JUGAR sigue yendo a Mesas.
   // El dato sale del notifier (que ya sondea parties.mine()) y de partyWatch: ningún sondeo nuevo.
   const roomOn = () => (ctx.notifier?.room ?? 0) >= 2;
   const paintRoom = () => {
     const on = roomOn();
-    if (refs.playLabel) refs.playLabel.textContent = t(on ? 'hub.backToRoom' : 'hub.play');
-    refs.play?.classList?.toggle?.('hub-play--room', on);
+    if (refs.roomTab) refs.roomTab.hidden = !on;
+    refs.slot?.classList?.toggle?.('hub-play-slot--room', on);
   };
   paintRoom();
   const paintBadge = (key) => {
@@ -212,7 +213,7 @@ export async function mount(root, ctx) {
   };
 
   const go = (id) => { ctx.sfx?.tap?.(); router.push(id); };
-  const ACTIONS = { play: () => go(roomOn() ? 'room' : 'tables'), account: () => go('account'), wallet: () => { ctx.sfx?.tap?.(); router.push('wallet'); }, settings: () => go('settings'), news: () => go('novedades'), fullscreen: () => ctx.actions.toggleFullscreen() };
+  const ACTIONS = { play: () => go('tables'), room: () => go('room'), account: () => go('account'), wallet: () => { ctx.sfx?.tap?.(); router.push('wallet'); }, settings: () => go('settings'), news: () => go('novedades'), fullscreen: () => ctx.actions.toggleFullscreen() };
   for (const [key, n] of Object.entries(NAV)) ACTIONS[key] = n.go ? () => go(n.go) : () => { ctx.sfx?.tap?.(); ctx.actions[n.act](); };
   // Popup con el requisito de un acceso bloqueado; solo uno a la vez y se cierra con el hub.
   let dlg = null;

@@ -648,34 +648,48 @@ test('las cadenas se leen como cadena: muchos eslabones pequeños por diagonal',
   assert.match(src, /chains: \(\) => \[\.\.\.chainParts\(2, 2, 47, 47, 1\d, true\)/); // ≥ 10 eslabones por cadena
 });
 
-test('hub: con sala de 2 o más, el propio JUGAR lleva recuadro y «Volver a sala» y va a #/sala; sin sala, a Mesas', async () => {
+test('hub: con sala de 2 o más, JUGAR sigue siendo JUGAR (a Mesas) y sale la pestaña «Sala» que va a #/sala', async () => {
   const env = fakeEnv();
   const root = fakeRoot(env);
   const { ctx, calls, notifier } = makeCtx(env);
   notifier.room = 0;
   await mount(root, ctx, {});
-  const play = root.querySelector('[data-hub="play"]');
   const label = root.querySelector('[data-hub-play-label="1"]');
-  assert.doesNotMatch(root.innerHTML, /data-hub="room"|hub-room-tab/); // ya no hay segundo botón
-  assert.ok(!play.classList.contains('hub-play--room'));
+  const tab = root.querySelector('[data-hub="room"]');
+  const slot = root.querySelector('[data-hub-slot="1"]');
+  assert.ok(tab, 'la pestaña existe en el DOM del slot de JUGAR');
+  assert.equal(tab.hidden, true); // sin sala: oculta (fuera de foco y de lectores)
+  assert.ok(!slot.classList.contains('hub-play-slot--room'));
+  assert.match(root.innerHTML, /<button[^>]*class="hub-room-tab"[^>]*data-hub="room"[^>]*hidden/);
+  assert.match(root.innerHTML, /data-icon="users"[^]*Sala/); // icono de grupo y texto, no solo color
+  assert.ok(root.innerHTML.indexOf('hub-room-tab') < root.innerHTML.indexOf('data-hub="play"')); // la pestaña va encima de JUGAR
   click(root, 'play');
-  assert.deepEqual(calls.push, ['tables']); // sin sala: Mesas como antes
+  assert.deepEqual(calls.push, ['tables']);
   notifier.room = 2;
   notifier.emit(notifier.counts);
-  assert.ok(play.classList.contains('hub-play--room'));
-  assert.equal(label.textContent, 'Volver a sala'); // el indicador es texto, no solo color
+  assert.equal(tab.hidden, false);
+  assert.ok(slot.classList.contains('hub-play-slot--room'));
+  assert.match(root.innerHTML, /data-hub-play-label="1">JUGAR</); // JUGAR no se reemplaza
+  assert.doesNotMatch(root.innerHTML, /Volver a sala/);
   click(root, 'play');
-  assert.deepEqual(calls.push, ['tables', 'room']);
+  assert.deepEqual(calls.push, ['tables', 'tables']); // y sigue yendo a Mesas
+  click(root, 'room');
+  assert.deepEqual(calls.push, ['tables', 'tables', 'room']);
   notifier.room = 1; // sola en la sala: no cuenta
   notifier.emit(notifier.counts);
-  assert.ok(!play.classList.contains('hub-play--room'));
-  assert.equal(label.textContent, 'JUGAR');
-  click(root, 'play');
-  assert.deepEqual(calls.push, ['tables', 'room', 'tables']);
+  assert.equal(tab.hidden, true);
+  assert.ok(!slot.classList.contains('hub-play-slot--room'));
+  assert.equal(label.textContent, ''); // el texto de JUGAR no se toca nunca
 });
 
-test('hub.css: borde grueso en JUGAR y sin animación extra con movimiento reducido', () => {
-  assert.match(rule('.hub-play--room'), /outline:\s*4px solid/);
-  assert.doesNotMatch(rule('.hub-play--room'), /animation/);
-  assert.doesNotMatch(readFileSync(new URL('../src/screens/hub.css', import.meta.url), 'utf8'), /hub-room-tab/);
+test('hub.css: borde dorado grueso en el slot de JUGAR, pestaña unida de ≥44 px con foco visible y sin animación extra', () => {
+  const css = readFileSync(new URL('../src/screens/hub.css', import.meta.url), 'utf8');
+  assert.match(rule('.hub-play-slot--room'), /outline:\s*4px solid #ffd34d/);
+  assert.doesNotMatch(rule('.hub-play-slot--room'), /animation/);
+  const tab = rule('.hub-room-tab');
+  assert.match(tab, /min-height:\s*(4[4-9]|[5-9]\d)px/);
+  assert.match(tab, /background:\s*#ffd34d/); // mismo oro que el borde: una sola pieza
+  assert.match(tab, /position:\s*absolute/);
+  assert.match(css, /\.hub-room-tab:focus-visible/);
+  assert.match(css, /\.hub-room-tab\[hidden\]\s*\{\s*display:\s*none/);
 });

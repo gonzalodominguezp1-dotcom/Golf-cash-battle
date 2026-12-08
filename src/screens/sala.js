@@ -47,10 +47,12 @@ export async function mount(root, ctx) {
   const state = () => watch?.state ?? null;
   const party = () => state()?.party ?? null;
 
+  const calmClass = (() => { try { return ctx.reducedMotion?.() ? ' is-calm' : ''; } catch { return ''; } })(); // movimiento reducido: sin animaciones
+
   function shell(inner) {
     sc?.dispose();
     sc = scope.child();
-    root.innerHTML = `<main class="screen sala"><div class="sala-body" data-sala-body="1">${inner}</div>${backFloatButton()}</main>`;
+    root.innerHTML = `<main class="screen sala${calmClass}"><i class="sala-glow" aria-hidden="true"></i><div class="sala-body" data-sala-body="1">${inner}</div>${backFloatButton()}</main>`;
     bindBackFloat(root, { ...ctx, scope: sc });
     return root.querySelector('[data-sala-body]');
   }
@@ -323,7 +325,7 @@ export async function mount(root, ctx) {
   const refresh = root.querySelector('[data-sala-refresh]');
   if (refresh) sc.on(refresh, 'click', () => searchRooms());
 
-  panel = mountPartyPanel(root.querySelector('[data-sala-party]'), null, 0, { ...ctx, scope: sc }, { keepState: true, onKick: askKick });
+  panel = mountPartyPanel(root.querySelector('[data-sala-party]'), null, 0, { ...ctx, scope: sc }, { keepState: true, onKick: askKick, stage: true });
   paintTables();
   paintRooms();
   paintFriends();
