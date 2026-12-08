@@ -86,3 +86,9 @@ Reglas de trabajo con la persona: verificaciones en navegador las hace ella (no 
 - R5: trabajo de `dev-sala-grupo-2` sin commitear en `.worktrees/r5-sala-grupo`, con migración nueva `20261204140000_sala_grupo.sql` (sin aplicar). Comprobado: `pnpm test` 2248/2248, build ok; las 3 decisiones del 07-12 están en el código. En revisión: revisor sonnet (código) + refuter-security opus (migración).
 - Orden de fusión previsto: tutorial → integración (tests+build) → integración → rama R5 (tests) → R5 → integración. Solapan en `src/main.js` y `decisions.md`.
 - Migraciones sin aplicar ahora son cinco: welcome_tutorial, skins_rivales, premios_por_puesto, volver_a_jugar_sala, sala_grupo (en ese orden).
+- Decisión de la persona (08-12): revisores y verificadores pasan a **haiku** para gastar menos tokens (sustituye Opus/Sonnet en revisión). Los tres revisores de hoy se pararon y se relanzaron con haiku.
+- R5 seguridad (haiku): APROBADO. R5 código (haiku): CAMBIOS — JUGAR no iba a #/sala (botón aparte), input/foco perdidos al repintar, estado vacío falso, listeners acumulados. Ejecutor sonnet corrigiendo.
+- Decisión de la persona (08-12): «Buscar sala» con **opción B** de privacidad: solo nombres de amigos + «+N jugadores». Pasado al ejecutor de R5.
+- Tutorial: revisor haiku APROBADO; commit d8bc3d0 en su rama. Decisión de la persona (08-12): el reloj de «Continuar» se pone a cero al reanudar tras la pausa → ejecutor sonnet aplicándolo (más test de inert por WAIT_MS). Fusión en integración tras ese cambio.
+- R5: correcciones de ronda 1 + privacidad B aplicadas (2254/2254, build ok, comprobado). Revisión haiku ronda 2 en curso.
+- index.lock huérfano de la sesión anterior retirado con permiso de la persona.
