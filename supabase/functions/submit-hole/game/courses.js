@@ -114,6 +114,28 @@ const OAK_RAMP = ramp({ x: 2.6, z: 4.2, w: 1.5, d: 1.3, dir: [1, 0], lift: 0.55 
 // El modelo de Blender (model) solo se ve: la física sigue siendo esta.
 const SELVA_LIANA = ramp({ x: -2.2, z: 11.3, w: 1.6, d: 1.5, maxV: 6.7 });
 
+// El Santuario Celestial: una isla de piedra que flota sobre las nubes. Se sale
+// en un islote aparte: la rampa lanza la bola por el aro de luz dorado, por
+// encima del vacío, hasta la plaza de la isla (si no llega, cae a las nubes y
+// vuelve al sitio del golpe). Desde la plaza, tres caminos al santuario del
+// hoyo (abajo a la derecha):
+// - la espiral de la izquierda: se entra por el pasillo pegado al del looping,
+//   tangente a la vuelta (de r 3,9 alrededor de (-3,1, -1,6)), y se da una
+//   vuelta entera hasta el pozo de luz del centro (embudo y portal), que deja
+//   la bola en el santuario de abajo;
+// - el looping dorado del centro, con acelerador: cae arriba del santuario;
+// - los muros estrechos de la derecha, en zigzag, también arriba del santuario.
+// Arriba del santuario, una rampa apunta fuera de la isla, al Árbol de la Vida
+// (trees): bien dada, la bola rebota en el tronco y cae en el rincón del hoyo,
+// como en El Viejo Roble. Los puntos de los arcos van redondeados a mano (sin
+// Math.sin: la física tiene que dar lo mismo en el navegador y en el servidor).
+const CIELO_ARO = ramp({ x: 0, z: 16.6, w: 1.7, d: 1.6, lift: 0.45, maxV: 6.3 });
+const CIELO_ARBOL = ramp({ x: 6.6, z: -9.8, w: 1.5, d: 1.3, dir: [1, 0], lift: 0.55 });
+const CIELO_LOOP = { x: 1.6, z: -1.6, dir: [0, -1], len: 4.4, w: 1.6, radius: 0.9 };
+// la espiral: el muro del pasillo de entrada (x -0,65) y tres cuartos de vuelta de r 2,45 a r 1,4 alrededor de (-3,1, -1,6)
+const CIELO_ESPIRAL = [[-0.65, 1.44], [-0.65, -1.6], [-0.87, -2.41], [-1.35, -3.07], [-2.0, -3.51], [-2.73, -3.7], [-3.46, -3.62], [-4.08, -3.3], [-4.54, -2.81], [-4.8, -2.22], [-4.83, -1.6], [-4.65, -1.04], [-4.3, -0.59], [-3.84, -0.32], [-3.34, -0.22]];
+const polyline = (pts) => pts.slice(1).map((p, i) => [pts[i], p]);
+
 export const COURSES = [
   {
     name: 'Zigzag',
@@ -646,6 +668,98 @@ export const COURSES = [
       { poly: [[-3.8, -10.9], [-1.6, -10.8], [-0.8, -12], [-1.4, -13.4], [-3, -13.7], [-4, -12.4]], flow: [0, 1], water: true },
     ],
     waypoints: [[6, 8.9], [6, 6.2], [-5.8, -0.7], [1.6, -1.8], [5.8, -9.7], [0.6, -15.3]],
+  },
+  {
+    name: 'El Santuario Celestial',
+    tip: 'Pasa por el aro de luz hasta la isla. Luego, la espiral, el looping dorado o los muros estrechos. Atajo: sube la rampa y rebota en el Árbol de la Vida',
+    par: 7,
+    maxStrokes: 20,
+    theme: 'heaven',
+    aimYaw: 0,
+    tee: [0, 20.2],
+    cup: [6.6, -15],
+    outline: [
+      // el islote de salida y el vacío hasta la isla (pits)
+      [-1.4, 21.2], [1.4, 21.2], [2, 20.6], [2, 12.6],
+      // la plaza
+      [3.4, 12.4], [5, 11.8], [6.4, 10.8], [7.4, 9.4], [8, 7.8],
+      // el santuario, a la derecha y abajo
+      [8, -20.4], [7.4, -21], [0.6, -21], [0, -20.4], [0, -8], [0.8, -8],
+      // la espiral (arco de r 3,9 alrededor de (-3,1, -1,6)) y su pasillo de entrada (x -0,65..0,8)
+      [0.8, -1.6], [0.56, -2.93], [-0.11, -4.11], [-1.15, -4.98], [-2.42, -5.44], [-3.78, -5.44], [-5.05, -4.98], [-6.09, -4.11],
+      [-6.76, -2.93], [-7, -1.6], [-6.76, -0.27], [-6.09, 0.91], [-5.05, 1.78], [-3.78, 2.24], [-2.42, 2.24], [-1.15, 1.78],
+      [-0.65, 1.44], [-0.65, 4.6],
+      // la plaza, por la izquierda
+      [-8, 4.6], [-8, 7.8], [-7.4, 9.4], [-6.4, 10.8], [-5, 11.8], [-3.4, 12.4], [-2, 12.6], [-2, 20.6],
+    ],
+    walls: [
+      // el islote: solo se sale por la rampa del aro
+      [[-2.1, 17.4], [-0.85, 17.4]],
+      [[0.85, 17.4], [2.1, 17.4]],
+      ...CIELO_ARO.walls,
+      // la plaza se cierra abajo: entrada de la espiral (x -0,65..0,8), looping (0,8..2,4) y zigzag (5,6..8)
+      [[2.4, 4.6], [5.6, 4.6]],
+      // la espiral
+      ...polyline(CIELO_ESPIRAL),
+      // el pasillo del looping (por debajo de z -1,6 su muro izquierdo es el contorno)
+      [[0.8, 4.6], [0.8, -1.6]],
+      [[2.4, 4.6], [2.4, -8]],
+      // muro estrecho que deja la bola en el carril de entrada del looping (hasta su bordillo, x 1,48)
+      [[1.48, 3.2], [1.48, -0.7]],
+      // los muros estrechos (zigzag): pasos de 1,2 m, alternando izquierda y derecha
+      [[3.6, 1.6], [8.1, 1.6]],
+      [[2.3, -1.6], [6.8, -1.6]],
+      [[3.6, -4.8], [8.1, -4.8]],
+      [[4.4, -8], [8.1, -8]],
+      // el santuario (El Viejo Roble a escala 1): arriba la rampa del árbol; el rincón del hoyo se abre abajo
+      [[3.2, -11.6], [8.1, -11.6]],
+      [[5.2, -11.6], [5.2, -17.4]],
+      [[5.2, -17.4], [6.6, -17.4]],
+      ...CIELO_ARBOL.walls,
+    ],
+    bumpers: [
+      // orbes de luz
+      { x: -4.2, z: 8.4, r: 0.4 },
+      { x: 4.4, z: 8.6, r: 0.4 },
+      { x: 4.6, z: 3.1, r: 0.34 },
+      { x: 7.2, z: -3.2, r: 0.34 },
+      { x: 3.4, z: -6.4, r: 0.34 },
+      { x: 1.8, z: -15.2, r: 0.38 },
+      { x: 3.6, z: -18.6, r: 0.38 },
+    ],
+    // nubes (arena): frenan
+    sand: [
+      { x: 1.6, z: -10.9, w: 2.4, d: 1.1 },
+      { x: 1.6, z: -20.1, w: 2.4, d: 1.2 },
+      { x: 7.3, z: -17.95, w: 1.4, d: 1.1 },
+    ],
+    // alas de ángel: un aspa en el tercer tramo del zigzag
+    spinners: [{ x: 5.2, z: -3.2, len: 2.2, speed: 1.2 }],
+    movers: [
+      { x: 5, z: -0, w: 0.6, d: 0.6, axis: 'x', range: 1.6, speed: 1.2 },
+      { x: 4.2, z: -15, w: 0.6, d: 0.6, axis: 'z', range: 1.2, speed: 1.2 },
+    ],
+    boosts: [
+      { x: 1.96, z: 3.4, w: 0.7, d: 1.4, dir: [0, -1], speed: 9.5 },
+      // la espiral: tres aceleradores de luz llevan la bola vuelta abajo hasta el pozo
+      { x: -3.1, z: -4.55, w: 1, d: 1.5, dir: [-1, 0], speed: 6 },
+      { x: -5.9, z: -1.6, w: 1.9, d: 1, dir: [0, 1], speed: 6 },
+      { x: -3.1, z: 1, w: 1, d: 2.1, dir: [1, 0], speed: 5 },
+    ],
+    loops: [CIELO_LOOP],
+    ramps: [CIELO_ARO.ramp, CIELO_ARBOL.ramp],
+    // el vacío entre el islote y la isla: la bola que cae vuelve al sitio del golpe
+    pits: [{ poly: [[-2, 15.8], [2, 15.8], [2, 12.6], [-2, 12.6]] }],
+    // el pozo de luz del centro de la espiral: lleva al santuario de abajo
+    portals: [{ a: [-3.1, -1.6], b: [1.6, -18.6], r: 0.42 }],
+    // el Árbol de la Vida, fuera de la isla, detrás del borde derecho
+    trees: [{ x: 8.8, z: -9.8, r: 0.5, h: 2.5 }],
+    mounds: [
+      // el pozo de luz tira hacia dentro (ningún muro a menos de 1,4 m: la bola no se queda apretada contra uno)
+      { x: -3.1, z: -1.6, top: 0.25, base: 1, accel: -2.4, tint: 0xfff1c4 },
+      { x: 6.6, z: -15, top: 0.15, base: 0.8, accel: -1.6, tint: 0xfff1c4 },
+    ],
+    waypoints: [[0, 11], [1.95, 6.2], [1.95, 2.6], [1.6, -6], [1.6, -9.8], [1, -13.5], [1, -19.4], [4.8, -19.8], [7.3, -19.4], [7.3, -16.6]],
   },
 ];
 

@@ -45,6 +45,7 @@ const THEME_FAMILY = Object.freeze({
   caldera: 'volcanic', volcano: 'volcanic',
   neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
+  heaven: 'stone',
 });
 
 /** Familia de muro del tema (o null: el tema usa el bloque genérico). */

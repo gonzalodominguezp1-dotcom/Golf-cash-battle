@@ -115,6 +115,22 @@ export const THEME_DECOR = {
     boost: { kind: 'ice', base: 0xa9d8f5, baseAlt: 0x6fb2e2, arrow: 0xffffff, arrowEdge: 0x3f9be0, frame: 0xf2f9ff, frameAlt: 0x8fb8d6, accent: 0xffffff, speed: 1.4, glow: 0.15, pulse: false },
     bunker: { snow: false, tint: 0xf2ece0, glow: 0.3, glowColor: 0xeef2ff, height: 0.035, rim: 0.8, damp: [0.05, 1.2], grain: [0.16, 90], deco: { shape: 'pebble', density: 0.05, size: 0.035, scale: 3, a: 0x9aa0aa, b: 0x767c88 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
   },
+  // cielo angelical: oro y mármol. Orbes de cristal dorado, nubes que frenan (nieve polvo blanca), aceleradores, rampas y
+  // looping de mármol con oro, y huecos que caen a las nubes (de la piedra al blanco que brilla)
+  heaven: {
+    obstacles: { kind: 'ice', colors: [0xffd66b, 0xffe9a8, 0xf5c04a], body: 0xfffaf0, trim: 0xffe08a, warn: [0xe0a92a, 0xfffaf0], glow: 0.4, warnGlow: 0.2 },
+    cupRim: { kind: 'sunburst', ring: 0xffffff, ringGlow: 0.6, a: 0xffd66b, b: 0xfff1c4, c: 0xf2b84a, tip: 0xfffbe6, glow: 0.5, pulse: 0.3 },
+    motes: { kind: 'firefly', count: 90, color: 0xfff1b0, accent: 0xffffff, size: 0.1, rise: 0.12, sway: 0.4 },
+    clouds: { top: 0xffffff, belly: 0xf3dcc4, rim: 0xffe3a8, y: [9, 14], r: [58, 72], puff: [2.6, 5.2], stretch: 1.5, height: 0.6, haze: 0.2 },
+    loop: {
+      kind: 'day', colors: [0xffc94a], bed: 0xfff4dc, line: 0xffffff, curb: 0xe0a92a, curbAlt: 0xfffaf0, hull: 0xe8dcc0,
+      rail: 0xffd66b, accentRails: true, frame: 0xfffaf0, spine: 0xd9a23a, plate: 0xe8dcc0, plateAlt: 0xcbbd9c, lip: 0xfffaf0, sign: 0xfffaf0, glow: 0.3,
+    },
+    ramp: { kind: 'ice', slab: 0.04, inset: 0.04, speed: 0.8, deck: 0xfaf4e6, edge: 0xffe08a, under: 0xb8a888, support: 0xe8dcc0, arrow: 0xd9a23a, arrowGlow: 0.5, accent: 0xfff1c4, accentGlow: 0.3, stripeA: 0xfffaf0, stripeB: 0xe0a92a, seam: 0xd8ccb0 },
+    boost: { kind: 'ice', base: 0xffe6a0, baseAlt: 0xf5c862, arrow: 0xffffff, arrowEdge: 0xd9a23a, frame: 0xfffaf0, frameAlt: 0xe8cf9a, accent: 0xffffff, speed: 1.6, glow: 0.35, pulse: false },
+    pit: { wall: [[0, 0xe8dcc4, 0.1], [0.15, 0xcdbb9a, 0.05], [0.4, 0xa89678, 0], [0.8, 0xc8d8ec, 0.15], [1.4, 0xeaf4ff, 0.4], [2.2, 0xffffff, 0.6]], shadeJitter: 0.12, floor: { color: 0xffffff, glow: 0.7 }, veins: { count: { low: 2, medium: 3, high: 4 }, len: 0.6, width: 0.025, color: 0xffe08a, glow: 0.8 }, icicles: { count: { low: 0, medium: 0, high: 0 }, len: [0.1, 0.2], radius: 0.03, color: 0xfffaf0, tip: 0xffffff, glow: 0 }, rim: { width: 0.2, edgeW: 0.03, stripe: 0.32, slant: 0.12, jag: 0.03, a: 0xfffaf0, aGlow: 0.1, b: 0xe0a92a, bGlow: 0.3, edge: 0xffe08a, edgeGlow: 0.7 }, pulse: { speed: 0.6, amount: 0.1 } },
+    bunker: { snow: true, tint: 0xffffff, glow: 0.35, glowColor: 0xfff4dc, height: 0.05, rim: 0.85, damp: [0, 1], grain: [0.06, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xffffff, b: 0xffffff }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
   glacier: {
     obstacles: { kind: 'ice', colors: [0x3fa6dc, 0x4f8fe0], body: 0xfbfdff, trim: 0x9fdcf6, warn: [0x1a5fc0, 0xf4fbff], glow: 0.05, warnGlow: 0.05 },
     cupRim: { kind: 'frost', ring: 0x1f5f94, ringGlow: 0, a: 0x3f8fc4, b: 0x5fb0dc, c: 0x2f7fb3, tip: 0x8fd0f0, glow: 0, pulse: 0 },

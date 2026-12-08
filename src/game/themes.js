@@ -387,6 +387,31 @@ export const THEMES = {
     torches: true,
     grassMix: 'beach', fishPalette: 'tropical', attractions: 'night',
   },
+  // cielo angelical (El Santuario Celestial): amanecer dorado sobre un mar de nubes. La isla flotante, el aro de luz,
+  // el Árbol de la Vida y las nubes de abajo son del modelo de Blender (course.model): el hoyo oculta el terreno, el
+  // decorado y el fondo del motor. Muros de mármol (piedra clara), nubes que frenan en lugar de arena y motas de luz.
+  heaven: {
+    sound: 'wind',
+    skyTop: 0x6fa8ec,
+    skyHorizon: 0xffe9cf,
+    sunColor: 0xfff0c8,
+    sunIntensity: 2.6,
+    sunDir: [0.5, 0.7, -0.5],
+    ambient: 1.05,
+    groundLow: 0xcbb89a,
+    groundMid: 0xe6dcc6,
+    groundHigh: 0xfff6e4,
+    grass: ['#9fd98a', '#8acb78'], // césped claro del paraíso; la bola blanca sigue viéndose
+    terrainOffset: -0.4,
+    waterLevel: -6,
+    trees: ['round'],
+    leaves: [0xfff1b8, 0xffe08a, 0xf8f4e8, 0xffd27a],
+    bark: 0xf2ead8,
+    flowers: false,
+    clouds: 0xffffff,
+    floaters: { color: 0xfff1b0, count: 90, size: 0.06, speed: 0.12, glow: true },
+    grassMix: 'lush', attractions: 'day',
+  },
   // Cyberpunk2078 (hoyo 15): ficha propia. Empezó igual que neon, pero no hereda nada: cambiar uno no toca al otro
   cyber2078: {
     rim: [0x00f0ff, 0xff007f],
