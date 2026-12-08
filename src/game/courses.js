@@ -675,6 +675,10 @@ export const COURSES = [
     par: 7,
     maxStrokes: 20,
     theme: 'heaven',
+    // la isla, el aro de luz, el Árbol de la Vida, las cascadas y el mar de nubes son del modelo de Blender
+    // (01-TOOLS/blender/cielo). Se ocultan el terreno, el decorado, el fondo y los laterales de tierra de la maqueta:
+    // la roca de la isla los sustituye. El césped, los muros y todo lo que mueve la física siguen siendo del motor
+    model: { url: '/models/cielo-blender.glb', hide: ['terrain', 'decor', 'backdrop', 'banks'] },
     aimYaw: 0,
     tee: [0, 20.2],
     cup: [6.6, -15],
@@ -697,15 +701,17 @@ export const COURSES = [
       [[-2.1, 17.4], [-0.85, 17.4]],
       [[0.85, 17.4], [2.1, 17.4]],
       ...CIELO_ARO.walls,
-      // la plaza se cierra abajo: entrada de la espiral (x -0,65..0,8), looping (0,8..2,4) y zigzag (5,6..8)
+      // la plaza se cierra abajo con tres puertas: la espiral (x -0,65..1,48, ancha), el looping (1,48..2,4, un
+      // carril estrecho que acaba justo en la boca del looping) y el zigzag (5,6..8)
       [[2.4, 4.6], [5.6, 4.6]],
       // la espiral
       ...polyline(CIELO_ESPIRAL),
-      // el pasillo del looping (por debajo de z -1,6 su muro izquierdo es el contorno)
-      [[0.8, 4.6], [0.8, -1.6]],
+      // el carril del looping: sus dos muros van de la plaza a la boca (z -0,7); allí el pasillo de la espiral se
+      // estrecha a 0,8 con un escalón y, por debajo de z -1,6, el muro izquierdo es el contorno
+      [[1.48, 4.6], [1.48, -0.7]],
+      [[0.8, -0.7], [1.48, -0.7]],
+      [[0.8, -0.7], [0.8, -1.6]],
       [[2.4, 4.6], [2.4, -8]],
-      // muro estrecho que deja la bola en el carril de entrada del looping (hasta su bordillo, x 1,48)
-      [[1.48, 3.2], [1.48, -0.7]],
       // los muros estrechos (zigzag): pasos de 1,2 m, alternando izquierda y derecha
       [[3.6, 1.6], [8.1, 1.6]],
       [[2.3, -1.6], [6.8, -1.6]],
@@ -729,6 +735,8 @@ export const COURSES = [
     ],
     // nubes (arena): frenan
     sand: [
+      // nube a la salida del looping: frena la bola para que el atajo del árbol cueste un golpe más
+      { x: 1.6, z: -6.4, w: 1.56, d: 1.6 },
       { x: 1.6, z: -10.9, w: 2.4, d: 1.1 },
       { x: 1.6, z: -20.1, w: 2.4, d: 1.2 },
       { x: 7.3, z: -17.95, w: 1.4, d: 1.1 },
@@ -749,7 +757,8 @@ export const COURSES = [
     loops: [CIELO_LOOP],
     ramps: [CIELO_ARO.ramp, CIELO_ARBOL.ramp],
     // el vacío entre el islote y la isla: la bola que cae vuelve al sitio del golpe
-    pits: [{ poly: [[-2, 15.8], [2, 15.8], [2, 12.6], [-2, 12.6]] }],
+    // (6 cm por dentro del contorno: el recorte de la plataforma no puede tocar su borde)
+    pits: [{ poly: [[-1.94, 15.8], [1.94, 15.8], [1.94, 12.6], [-1.94, 12.6]] }],
     // el pozo de luz del centro de la espiral: lleva al santuario de abajo
     portals: [{ a: [-3.1, -1.6], b: [1.6, -18.6], r: 0.42 }],
     // el Árbol de la Vida, fuera de la isla, detrás del borde derecho
