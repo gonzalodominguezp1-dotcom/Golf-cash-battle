@@ -39,7 +39,7 @@ export function mountPartyPanel(box, ctx, { friends: given, keepState = false, o
   // alegría (solo `stage`): quién acaba de ponerse «Listo» (rebote del asiento) y cuándo se completó la sala (celebración)
   const CHEER_MS = 1000, BURST_MS = 1900, BURST_N = 12;
   const wasReady = new Map(), cheerAt = new Map();
-  let wasGo = null, goAt = 0;
+  let wasGo = null, goAt = 0, cheerParty = null;
   const calm = () => { try { return !!ctx.reducedMotion?.(); } catch { return false; } };
   const apply = (job, okMsg = '') => partyWatch.apply(job, okMsg);
   const alive = () => !gone && box.isConnected !== false;
@@ -70,6 +70,7 @@ export function mountPartyPanel(box, ctx, { friends: given, keepState = false, o
     if (!hasName) {
       body = `<p class="sub">${esc(t('friends.needNameParty'))}</p><button class="chip-btn" data-go="account">${icon('user')}${esc(t('friends.goAccount'))}</button>`;
     } else if (!p) {
+      wasReady.clear(); cheerAt.clear(); cheerParty = null;
       body = `
         ${inviteRows ? `<ul class="friend-list">${inviteRows}</ul>` : ''}
         <p class="sub">${esc(t('friends.partyInvite'))}</p>
@@ -96,6 +97,7 @@ export function mountPartyPanel(box, ctx, { friends: given, keepState = false, o
         return { cls: e.join ? ' is-new' : ' is-enter', style: ` style="animation-delay:${Math.round((e.join ? 0 : e.i * 90) - el)}ms"` };
       };
       if (stage) {
+        if (p.id !== cheerParty) { wasReady.clear(); cheerAt.clear(); cheerParty = p.id; } // otra sala: el «Listo» de la anterior no cuenta
         for (const m of p.members) { if (m.ready && wasReady.get(m.name) === false) cheerAt.set(m.name, nowMs); wasReady.set(m.name, !!m.ready); }
         for (const k of [...wasReady.keys()]) if (!names.has(k)) { wasReady.delete(k); cheerAt.delete(k); }
       }

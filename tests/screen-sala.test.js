@@ -462,3 +462,16 @@ test('sala: sala.css anula las animaciones de la Sala y del diálogo de invitar 
   assert.match(blocks, /\.sala \*[^{]*\{[^}]*animation: none !important/);
   assert.match(blocks, /\.invite-overlay[^{]*\.invite-card[^{]*\{[^}]*animation: none !important/);
 });
+
+test('sala: al cambiar de sala (otro id) o salir, no se arrastra el «Listo» anterior: no hay is-cheer en falso', async () => {
+  for (const via of ['otra sala', 'sin sala']) {
+    const env = fakeEnv(); const root = fakeNode(env);
+    const { ctx, partyWatch } = makeCtx(env);
+    partyWatch.state = IN_ROOM(); // Ana no está lista
+    await mount(root, ctx); await settle();
+    const box = () => root.querySelector('[data-sala-party]').innerHTML;
+    if (via === 'sin sala') { await partyWatch.apply(async () => SOLO); await settle(); }
+    await partyWatch.apply(async () => { const s = IN_ROOM(); s.party.id = via === 'otra sala' ? 'p2' : 'p1'; s.party.members[1].ready = true; return s; });
+    assert.doesNotMatch(box(), /is-cheer/, via);
+  }
+});
