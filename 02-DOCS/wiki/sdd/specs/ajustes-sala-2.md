@@ -65,3 +65,9 @@ Como describen las FTD `02-DOCS/wiki/ftd/ajustes-sala.md` y los informes de cada
 
 ## Points to clarify
 - (review-after) Los iconos de revancha se encienden por orden (N de M), no por persona.
+
+## Pendientes tras la revisión (no bloquean)
+- Afinar `tests/party-watch.test.js:360` (acepta marcado hasta 48 s) y `tests/replay-button.test.js:114` (comprobar `nowrap` dentro de la regla de 560 px).
+- El test de foco de la Sala acepta Listo o Buscar; fijar la prioridad.
+- Sin test del cableado `hubWatch(id)` en `main.js` (el módulo sí está cubierto).
+- Endurecer `isImageUrl` (avatar) con la regex del servidor; hoy no es explotable.
