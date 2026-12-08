@@ -40,7 +40,7 @@ import { createNotifier } from './ui/notifier.js';
 import { createPartyWatch } from './match/partyWatch.js';
 import { createReplayController } from './match/replayController.js';
 import { inRoom, replayRoute } from './match/replayRules.js';
-import { mountReplayPanel } from './ui/replayPanel.js';
+import { paintReplayButton } from './ui/replayButton.js';
 import { startPresence } from './account/presence.js';
 import { createScope } from './screens/lifecycle.js';
 import { icon, iconUrl } from './ui/icons.js';
@@ -354,21 +354,27 @@ const goRoom = (...args) => {
 };
 
 let replay = null;
-let replayPanel = null;
+let replayErr = '';
+
+/** La votación vive en el propio botón «Volver a jugar» del resultado (sin popup). */
+const paintReplay = (v) => {
+  paintReplayButton(document.querySelector('.rs .rs-again'), v);
+  const err = v?.error || '';
+  if (err && err !== replayErr) notify({ kind: 'info', icon: 'users', title: t('replay.title'), text: err });
+  replayErr = err;
+};
 
 function stopReplay() {
   replay?.stop();
   replay = null;
-  replayPanel?.close();
-  replayPanel = null;
+  paintReplay(null);
 }
 
 function ensureReplay() {
   if (replay) return replay;
-  replayPanel = mountReplayPanel(app, { tierLabel: (id) => { const x = TIERS.find((q) => q.id === id); return x ? { name: x.name, fee: x.entryFee } : null; }, onAccept: () => replay?.accept(), onDecline: () => replay?.decline() });
   replay = createReplayController({
     parties: backend.parties,
-    onView: (v) => replayPanel?.update(v),
+    onView: paintReplay,
     onLaunch: (id) => launchFromReplay(id),
     onRoom: (reason) => {
       stopReplay();
@@ -398,11 +404,12 @@ async function watchReplay() {
   ensureReplay().start();
 }
 
-/** Botón «Volver a jugar». Sin sala: busca partida ya, como siempre. En sala: abre la votación de 10 s. */
+/** Botón «Volver a jugar». Sin sala: busca partida ya, como siempre. En sala: abre la votación (plazo del servidor). */
 async function replayAgain(tier, matchId) {
   const state = backend.parties ? await backend.parties.mine().catch(() => null) : null;
   if (replayRoute(state, tier.id) !== 'vote') return startMatch(tier, matchId);
   const r = ensureReplay();
+  if (r.status?.i_accepted && r.status.status === 'pending') return; // ya has aceptado: el botón solo cuenta atrás
   r.start();
   const s = await r.begin(tier.id);
   if (s || r.lastCode === 'tier_changed') return; // tier_changed: el controlador ya llevó a la sala

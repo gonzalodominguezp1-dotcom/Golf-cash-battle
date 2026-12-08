@@ -34,7 +34,7 @@ function clock() {
 
 function setup({ others, canLaunch, offline } = {}) {
   const c = clock();
-  const server = new LocalReplay({ me: 'Ana', others: others ?? [{ name: 'Leo', acceptAfterMs: 3000 }], now: c.now, canLaunch });
+  const server = new LocalReplay({ me: 'Ana', others: others ?? [{ name: 'Leo', acceptAfterMs: 3000 }], now: c.now, canLaunch, seconds: 10 });
   const parties = offline
     ? { replayStart: async () => server.replayStart(), replayVote: async (a) => server.replayVote(a), replayStatus: async () => { if (offline.on) throw new Error('red'); return server.replayStatus(); } }
     : server;
@@ -248,7 +248,7 @@ test('respuesta tardía tras salir (stop): no lanza ni manda a la sala', async (
 
 test('una petición colgada no alarga el margen sin red: a 10 s + 2,5 s vuelve a la sala', async () => {
   const c = clock();
-  const server = new LocalReplay({ me: 'Ana', others: [{ name: 'Leo' }], now: c.now });
+  const server = new LocalReplay({ me: 'Ana', others: [{ name: 'Leo' }], now: c.now, seconds: 10 });
   let hang = false;
   const parties = {
     replayStart: (t) => server.replayStart(t),

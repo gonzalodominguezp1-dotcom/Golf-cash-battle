@@ -381,3 +381,14 @@
   .rs *, .rs *::before, .rs *::after { animation: none; transition: none; }
   .rs-dot { animation: none; opacity: 1; }
 }
+
+/* ---------- «Volver a jugar» en una sola línea (también en móvil) ---------- */
+.rs-actions button { white-space: nowrap; }
+@media (max-width: 560px) {
+  .rs--final .rs-again { gap: 6px; padding: 6px 8px; font-size: 15px; min-height: 56px; }
+  .rs--final .rs-again svg { width: 18px; height: 18px; }
+}
+@media (max-width: 340px) {
+  .rs--final .rs-again { gap: 4px; padding: 6px 4px; font-size: 13px; letter-spacing: 0; }
+  .rs--final .rs-again svg { width: 16px; height: 16px; }
+}
