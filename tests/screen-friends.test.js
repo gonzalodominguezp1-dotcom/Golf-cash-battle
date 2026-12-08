@@ -60,7 +60,7 @@ function makeCtx(env, over = {}) {
   const partyWatch = {
     state: null,
     subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
-    start() { calls.start++; },
+    start() { calls.start++; return () => { calls.stop++; }; },
     stop() { calls.stop++; },
     async apply(job, ok = '') {
       this.state = await job();
@@ -272,7 +272,7 @@ test('partyPanel: grupo con miembros, listo, invitar y salir; destroy lo libera 
   const env = fakeEnv();
   const { ctx, calls, partyWatch, subs } = makeCtx(env);
   const box = fakeNode(env);
-  const panel = mountPartyPanel(box, null, 0, ctx);
+  const panel = mountPartyPanel(box, ctx);
   await settle();
   assert.match(box.innerHTML, /Juega con amigos/);
   assert.match(box.innerHTML, /data-invite="Ana"/); // amigo sin grupo
@@ -328,16 +328,13 @@ test('friends: una lectura vieja tardía no pisa a la nueva', async () => {
   assert.doesNotMatch(box.innerHTML, /Viejo/);
 });
 
-test('partyPanel: sin amigos, en Sala remite a añadir amigos y en Mesas a la cuenta', async () => {
-  for (const [tierList, re, goes] of [[null, /Añade amigos para invitarlos a tu grupo\./, false], [{ querySelectorAll: () => [] }, /Añádelos en tu cuenta\./, true]]) {
-    const env = fakeEnv();
-    const { ctx } = makeCtx(env);
-    const box = fakeNode(env);
-    const panel = mountPartyPanel(box, tierList, 0, ctx, { friends: [] });
-    assert.match(box.innerHTML, re);
-    assert.equal(box.innerHTML.includes('data-go="account"'), goes);
-    panel.destroy();
-  }
+test('partyPanel: sin amigos remite a añadir amigos', async () => {
+  const env = fakeEnv();
+  const { ctx } = makeCtx(env);
+  const box = fakeNode(env);
+  const panel = mountPartyPanel(box, ctx, { friends: [] });
+  assert.match(box.innerHTML, /Añade amigos para invitarlos a tu grupo./);
+  panel.destroy();
 });
 
 test('amigos: invitaciones de grupo con Aceptar (borde verde) y Rechazar (borde rojo); responder usa el grupo', async () => {
@@ -362,7 +359,7 @@ test('amigos: invitaciones de grupo con Aceptar (borde verde) y Rechazar (borde 
   assert.deepEqual(answers, [['p1', true], ['p2', false]]);
 });
 
-test('mesas: solo invita y forma grupo con los amigos conectados', async () => {
+test('sala: solo invita y forma grupo con los amigos conectados', async () => {
   const env = fakeEnv();
   const { ctx } = makeCtx(env);
   const box = fakeNode(env);
@@ -370,19 +367,19 @@ test('mesas: solo invita y forma grupo con los amigos conectados', async () => {
     { name: 'Ana', level: 3, frame: null, avatar: null, online: true },
     { name: 'Bo', level: 1, frame: null, avatar: null, online: false },
   ];
-  const panel = mountPartyPanel(box, fakeNode(env), 0, ctx, { friends });
+  const panel = mountPartyPanel(box, ctx, { friends });
   await settle();
   assert.match(box.innerHTML, /data-invite="Ana"/);
   assert.doesNotMatch(box.innerHTML, /data-invite="Bo"/);
   panel.destroy();
 });
 
-test('mesas: si ningún amigo está conectado lo dice y no ofrece invitar', async () => {
+test('sala: si ningún amigo está conectado lo dice y no ofrece invitar', async () => {
   const env = fakeEnv();
   const { ctx } = makeCtx(env);
   const box = fakeNode(env);
   const friends = [{ name: 'Bo', level: 1, frame: null, avatar: null, online: false }];
-  const panel = mountPartyPanel(box, fakeNode(env), 0, ctx, { friends });
+  const panel = mountPartyPanel(box, ctx, { friends });
   await settle();
   assert.match(box.innerHTML, /data-no-online="1"/);
   assert.match(box.innerHTML, /Ninguno de tus amigos está conectado ahora/);

@@ -67,7 +67,7 @@ function makeCtx(env, over = {}) {
   const partyWatch = {
     state: SOLO,
     subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
-    start() { calls.start++; },
+    start() { calls.start++; return () => { calls.stop++; }; },
     stop() { calls.stop++; },
     pickTier(tier) { calls.pick.push(tier.id); return Promise.resolve(); },
     async apply(job, ok = '') {
