@@ -114,3 +114,11 @@ test('CSS del resultado: «Volver a jugar» no se parte en dos líneas en móvil
   assert.match(css, /@media \(max-width: 560px\)[\s\S]*\.rs--final \.rs-again/);
   assert.match(css, /@media \(max-width: 340px\)[\s\S]*\.rs--final \.rs-again/);
 });
+
+test('CSS: la pastilla no parpadea a 0,6 al bloquearse, el texto nunca se recorta y a 320 px los iconos se encogen (sala de 4)', () => {
+  const css = readFileSync(new URL('../src/ui/replayButton.css', import.meta.url), 'utf8');
+  assert.match(css, /\.rs-actions \.rs-again\.is-voting:disabled \{[^}]*opacity: 1[^}]*cursor: progress/);
+  assert.match(css, /\.rp-text \{[^}]*flex: none[^}]*white-space: nowrap/);
+  assert.doesNotMatch(css.match(/\.rp-text \{[^}]*\}/)[0], /overflow: hidden/);
+  assert.match(css, /@media \(max-width: 340px\)[\s\S]*\.rp-user \{ width: 16px; height: 16px/);
+});
