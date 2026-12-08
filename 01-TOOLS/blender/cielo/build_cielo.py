@@ -1,10 +1,10 @@
 # Modelo visual del hoyo 'El Santuario Celestial' (tema heaven), hecho con bpy.
 #
 # Lee el trazado de layout.json (lo vuelca export_layout.mjs desde courses.js: la física manda) y construye lo que
-# rodea la pista: la isla flotante de piedra (y el islote de la salida), sus cascadas y lianas, el aro dorado de luz
-# sobre el vacío, el pozo de luz de la espiral, el halo del hoyo, el Árbol de la Vida (donde rebota la bola: trees de
-# courses.js), los islotes de alrededor con templo, ángel y puerta, las montañas flotantes lejanas, los haces de sol
-# y el mar de nubes. El césped, los muros, las rampas, el looping y todo lo que mueve la física los pone el motor.
+# rodea la pista: la isla flotante de piedra (y el islote de la salida), sus cascadas y lianas, el aro dorado sobre el
+# vacío, el Árbol de la Vida (donde rebota la bola: trees de courses.js), los islotes de alrededor con templete, ángeles
+# y columnas, el santuario griego del fondo, las montañas flotantes lejanas y el mar de nubes. Las piezas de mármol y
+# oro, el árbol, las islas y las nubes son mallas suaves (decor.py). Sin haces de luz ni halos transparentes: parpadeaban. El césped, los muros, las rampas, el looping y todo lo que mueve la física los pone el motor.
 #
 # Uso (dentro de Blender, sin interfaz):
 #   blender -b -P 01-TOOLS/blender/cielo/build_cielo.py -- [--layout x.json] [--glb out.glb] [--blend out.blend]
@@ -27,6 +27,9 @@ import bpy  # antes que bmesh/mathutils
 import bmesh
 from mathutils import Matrix, Vector, noise
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import decor  # noqa: E402  (decorado con mallas suaves)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 
@@ -46,6 +49,8 @@ FAR_GREEN = [0x9cc79a, 0x8fbf92]
 
 RING = {'x': 0.0, 'z': 14.6, 'y': 0.5, 'r': 0.62}  # el aro: el salto de la rampa pasa por dentro (apex ~0,65 m)
 WELL = (-3.1, -1.6)  # pozo de luz del centro de la espiral (portal)
+TEMPLE = (-4.0, 47.0, 5.0)  # santuario griego (Blender x, y, altura): detrás del hoyo, visible desde la salida
+STATS = {}
 
 
 def lin(c):
@@ -144,9 +149,10 @@ class Acc:
     def __len__(self):
         return len(self.f)
 
-    def build(self, name, mat, smooth=False):
+    def build(self, name, mat, smooth=False, origin=(0.0, 0.0, 0.0)):
+        o = Vector(origin)
         me = bpy.data.meshes.new(name)
-        me.from_pydata([tuple(v) for v in self.v], [], [list(f) for f in self.f])
+        me.from_pydata([tuple(v - o) for v in self.v], [], [list(f) for f in self.f])
         attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
         for poly, cols in zip(me.polygons, self.c):
             for li, col in zip(poly.loop_indices, cols):
@@ -164,6 +170,7 @@ class Acc:
         ob = bpy.data.objects.new(name, me)
         COLL.objects.link(ob)
         ob.parent = ROOT_OB
+        ob.location = o
         return ob
 
 
@@ -343,9 +350,6 @@ def setup_materials():
         'cloud': mat_vc('cielo_cloud', 1.0, emit=0xfff4ea, strength=0.35),
         'far': mat_vc('cielo_far', 1.0),
         'water': mat_tex('cielo_water', streak_tex('cielo_water', 0xd8f3ff, (0.55, 0.95), 3), 0.35),
-        'beam': mat_tex('cielo_beam', streak_tex('cielo_beam', 0xffe7a8, (0.18, 0.45), 7, fade=lambda v: math.sin(math.pi * v) ** 0.7), 2.2),
-        'halo': mat_tex('cielo_halo', radial_tex('cielo_halo', 0xffe39a, 0.85), 2.5),
-        'rays': mat_tex('cielo_rays', fade_tex('cielo_rays', 0xfff1cf, 0.32), 1.2),
     }
 
 
@@ -466,6 +470,7 @@ def poly_samples(poly, step, inside=-0.0, outside=0.55, jitter=0.25, rng=None):
 
 
 def island_elems(rng, poly, depth, step=0.95, rim=0.55, spires=4, extra=(), keep=None):
+    sz = max(0.95, step * 1.25)  # con pasos largos, bolas más gordas para que se fundan
     """Elipsoides de una isla: columnas que bajan más cuanto más dentro (montaña al revés) y agujas colgando."""
     el = []
     for x, y, e in poly_samples(poly, step, outside=rim, rng=rng):
@@ -473,12 +478,12 @@ def island_elems(rng, poly, depth, step=0.95, rim=0.55, spires=4, extra=(), keep
             continue
         e = max(0.0, e)
         D = 1.6 + min(e, 6.0) / 6.0 * depth + rng.random() * 1.4
-        el.append((x, y, -D / 2 + 0.35, 0.95, 0.95, D / 2 + 0.35))
+        el.append((x, y, -D / 2 + 0.35, sz, sz, D / 2 + 0.35))
     inner = [p for p in poly_samples(poly, step * 1.7, outside=-1.5, rng=rng) if not keep or keep(p[0], p[1])]
     rng.shuffle(inner)
     for x, y, e in inner[:spires]:
         L = 2.5 + rng.random() * depth * 0.6
-        el.append((x, y, -depth - L * 0.4, 0.55, 0.55, L * 0.6))
+        el.append((x, y, -depth - L * 0.4, sz * 0.58, sz * 0.58, L * 0.6))
     el.extend(extra)
     return el
 
@@ -486,9 +491,17 @@ def island_elems(rng, poly, depth, step=0.95, rim=0.55, spires=4, extra=(), keep
 def build_island(L, M, name, poly, depth, rng, clamp=None, extra=(), spires=4, step=0.95, rim=0.55, res=0.42, dec=0.5, keep=None):
     v, f = island_mesh(name, island_elems(rng, poly, depth, step=step, rim=rim, spires=spires, extra=extra, keep=keep), res=res, decimate=dec, clamp=clamp)
     strata(v, -0.03, seed=rng.random() * 10)
-    acc = Acc()
-    acc.mesh(v, f, rock_color(rng, -0.03, depth + 4))
-    return acc.build(name, M['rock'])
+    # malla suave (vértices compartidos): roca orgánica y la mitad de datos que con caras planas
+    nrm = [Vector() for _ in v]
+    for fc in f:
+        n = (v[fc[1]] - v[fc[0]]).cross(v[fc[2]] - v[fc[0]])
+        for k in fc:
+            nrm[k] += n
+    color = rock_color(rng, -0.03, depth + 4)
+    cols = [color(i, p, (n.normalized() if n.length > 1e-12 else Vector((0, 0, 1))), None) for i, (p, n) in enumerate(zip(v, nrm))]
+    S = decor.Smooth()
+    S.add(v, f, lambda p, i: cols[i])
+    return S.build(name, M['rock'], COLL, ROOT_OB)
 
 
 def circle_poly(cx, cy, r, n=14, rng=None, wob=0.18):
@@ -824,50 +837,41 @@ def small_trees(acc_trunk, acc_leaf, rng, x, y, n=3, r=1.2, top=-0.03):
 
 
 # ---------- fondo: islotes, montañas flotantes, haces de sol y nubes ----------
-def far_pillar(acc, rng, x, y, z, h, r):
-    """Montaña flotante «aleluya»: aguja de roca con cima verde y lianas."""
-    n = 9
-    rings = []
-    for k in range(8):
-        t = k / 7
-        rr = r * (0.25 + 0.95 * math.sin(math.pi * (0.15 + 0.85 * t)) ** 0.6) if t < 1 else r * 0.9
-        zz = z - h * 0.55 + h * t
-        if t < 0.2:
-            rr = r * (0.15 + 3 * t)
-        ring = []
-        for j in range(n):
-            a = 2 * math.pi * j / n + k * 0.2
-            wob = 1 + 0.18 * noise.noise(Vector((x + math.cos(a), y + math.sin(a), zz * 0.3)))
-            ring.append(Vector((x + math.cos(a) * rr * wob, y + math.sin(a) * rr * wob, zz)))
-        rings.append(ring)
-    for k in range(len(rings) - 1):
-        for j in range(n):
-            col = mix(pick(rng, FAR_ROCK), lin(ROCK_DEEP), 0.4 * (1 - k / 7))
-            acc.face([rings[k][j], rings[k][(j + 1) % n], rings[k + 1][(j + 1) % n], rings[k + 1][j]], jit(rng, col, 0.06))
-    top = rings[-1]
-    c = sum(top, Vector()) / n + Vector((0, 0, r * 0.35))
-    for j in range(n):
-        acc.face([top[j], top[(j + 1) % n], c], jit(rng, pick(rng, FAR_GREEN), 0.08))
-    tip = rings[0]
-    b = sum(tip, Vector()) / n - Vector((0, 0, h * 0.2))
-    for j in range(n):
-        acc.face([tip[(j + 1) % n], tip[j], b], pick(rng, FAR_ROCK))
+def far_pillar(S, rng, x, y, z, h, r):
+    """Montaña flotante «aleluya» (suave): aguja de roca que se afila hacia abajo, con la cima verde."""
+    rock = [lin(c) for c in FAR_ROCK]
+    deep, green = lin(ROCK_DEEP), lin(FAR_GREEN[0])
+    prof = [(0, z - h * 0.75)]
+    for k in range(1, 9):
+        t = k / 8
+        prof.append((r * (0.12 + 0.95 * t ** 0.7), z - h * 0.75 + h * 0.8 * t))
+    prof += [(r * 1.02, z + h * 0.1), (r * 0.8, z + h * 0.2), (0, z + h * 0.24)]
+    seed = rng.random() * 50
+    wave = lambda a, zz, rr: rr * (1 + 0.22 * noise.noise(Vector((math.cos(a) * 1.5 + seed, math.sin(a) * 1.5, zz * 0.12))))
+    v, f = decor.lathe([prof], 12, wave)
+    base = rng.choice(rock)
+
+    def col(p, i):
+        t = (p.z - (z - h * 0.75)) / (h * 0.99)
+        if p.z > z + h * 0.12:
+            return mix(green, lin(0xbfe0a8), noise.noise(p * 0.3) * 0.5 + 0.3)
+        c = mix(deep, base, min(1.0, t * 1.4))
+        band = noise.noise(Vector((p.x * 0.05, p.y * 0.05, p.z * 0.6)))
+        return shade(c, 0.94 + 0.08 * band)
+    S.add(v, f, col, Matrix.Translation((x, y, 0)))
 
 
-def cloud(acc, rng, x, y, z, s, flat=0.45):
-    iv, iff = ico(1)
+def cloud(S, rng, x, y, z, s, flat=0.45):
+    """Nube esponjosa: cuatro bolas suaves y abolladas; blanca arriba, melocotón en los lados y lila debajo."""
     top, belly, sh = lin(CLOUD_TOP), lin(CLOUD_BELLY), lin(CLOUD_SHADE)
     for k in range(4):
         c = Vector((x + (rng.random() - 0.5) * s * 1.6, y + (rng.random() - 0.5) * s * 1.6, z + (rng.random() - 0.3) * s * 0.4))
         r = s * (0.55 + rng.random() * 0.5)
 
-        def col(i, ctr, nrm, pts, c=c):
-            if nrm.z > 0.3:
-                return top
-            if nrm.z < -0.3:
-                return sh
-            return mix(belly, top, 0.5 + 0.5 * nrm.z)
-        acc.mesh(iv, iff, col, TRS(c, rng.random() * 6, (r * 1.3, r, r * flat)))
+        def col(p, i, c=c, r=r):
+            nz = max(-1.0, min(1.0, (p.z - c.z) / (r * flat)))
+            return mix(belly, top, (nz + 0.2) / 0.6) if nz > -0.2 else mix(belly, sh, (-nz - 0.2) / 0.6)
+        S.add(*decor.sphere(1.0, 8, 4, bump=0.14, seed=rng.random() * 9, freq=2.0), col, TRS(c, rng.random() * 6, (r * 1.3, r, r * flat)))
 
 
 def sun_rays(M, rng, center, n=6):
@@ -906,7 +910,7 @@ def build_all(L, M):
 
     tree_ledge = [(t[0], t[1], -0.6, 1.2, 1.2, 0.9) for t in L.trees] + [(t[0] - 0.6, t[1], -1.6, 1.1, 1.1, 1.6) for t in L.trees]
     build_island(L, M, 'vis_island_main', L.outline, 12.0, rng, clamp=clamp, extra=tree_ledge, spires=12, keep=keep,
-                 step=0.8, rim=0.85, res=0.3, dec=0.4)
+                 step=0.8, rim=0.85, res=0.28, dec=0.45)
 
     # ---- cascadas, lianas y flores alrededor ----
     water = Acc()
@@ -927,22 +931,26 @@ def build_all(L, M):
             flowers(plants, rng, x, y, n=4, r=0.3)
     plants.build('vis_plants', M['plants'])
 
-    # ---- el aro, el pozo de luz de la espiral y el halo del hoyo ----
-    build_ring(M)
-    wx, wy = WELL[0], -WELL[1]
-    beam(M, 'nocast_anim_water_fall_beam_well', wx, wy, 0.42, 2.5, 30)
-    halo(M, 'well_halo', wx, wy, 2.9, 0.55)
-    cx, cy = L.cup
-    beam(M, 'nocast_anim_water_fall_beam_cup', cx, cy, 0.3, 2.6, 30)
-    halo(M, 'cup_halo', cx, cy, 2.9, 0.42)
+    # ---- el aro de luz (sin haces ni halos: parpadeaban y se veían raros) ----
+    rg, rw = decor.Smooth(), decor.Smooth()
+    decor.ring(rw, rg, RING['x'], -RING['z'], RING['y'], RING['r'])
+    rg.build('vis_ring', M['gold'], COLL, ROOT_OB)
+    rw.build('vis_ring_wings', M['marble'], COLL, ROOT_OB)
+    STATS['aro'] = rg.tris() + rw.tris()
 
-    # ---- el Árbol de la Vida ----
+    # ---- el Árbol de la Vida (la copa se balancea alrededor de la base del árbol) ----
     for x, y, r, h in L.trees:
-        build_tree(M, x, y, r, rng)
+        tb, tl, tv = decor.Smooth(), decor.Smooth(), decor.Smooth()
+        decor.tree_of_life(tb, tl, tv, x, y, r, random.Random(77))
+        tb.build('vis_tree_trunk', M['marble'], COLL, ROOT_OB, origin=(x, y, 0))
+        tv.build('vis_tree_gold', M['gold'], COLL, ROOT_OB, origin=(x, y, 0))
+        tl.build('anim_leaves_tree', M['leaves'], COLL, ROOT_OB, origin=(x, y, 0))
+        STATS['árbol'] = tb.tris() + tl.tris() + tv.tris()
 
     # ---- islotes de alrededor (lejos de la pista: más de 4,5 m del contorno) ----
     marble, gold = Acc(), Acc()
-    trunks, leaves = Acc(), Acc()
+    trunks = Acc()
+    sm, sg = decor.Smooth(), decor.Smooth()  # mármol y oro suaves: templete, ángeles, columnas, santuario
     islets = [
         # (x, y Blender, altura de la cara de arriba, radio, profundidad, qué lleva)
         (-15.5, -7.0, 0.6, 3.6, 7, 'temple'),
@@ -961,17 +969,20 @@ def build_all(L, M):
         ob = build_island(L, M, f'vis_islet_{i}', poly, d, rng, spires=2, step=1.0, rim=0.3, res=0.55, dec=0.45)
         ob.location.z = z + 0.03
         top = z
+        face = math.atan2(-y, -x) + math.pi / 2  # el ángel mira hacia la isla (su frente es -y local)
         if what == 'temple':
-            temple(marble, gold, rng, (x, y, top), r=2.0, h=3.0)
+            decor.tholos(sm, sg, (x, y, top), r=2.0, n=10, h=3.0)
         elif what in ('angel', 'angel2'):
-            angel(marble, gold, rng, (x, y, top), yaw=math.atan2(-x, -y) + math.pi / 2, s=1.3 if what == 'angel' else 1.0)
+            decor.angel(sm, sg, (x, y, top), yaw=face, s=1.3 if what == 'angel' else 1.0, pose='pray' if what == 'angel' else 'trumpet')
         elif what == 'arch':
             arch(marble, gold, rng, (x, y, top), yaw=0.0, w=4.6, h=5.0)
         elif what == 'column':
-            column(marble, rng, (x, y, top), h=4.5, r=0.35)
-            column(marble, rng, (x + 1.1, y + 0.6, top), h=2.2, r=0.3, broken=True)
+            decor.fluted_column(sm, (x, y, top), 4.5, 0.35, flutes=16, gold_S=sg)
+            decor.fluted_column(sm, (x + 1.1, y + 0.6, top), 4.5, 0.3, flutes=16, broken=0.45, rng=rng)
         else:
-            small_trees(trunks, leaves, rng, x, y, n=4, r=r * 0.6, top=top)
+            lv = Acc()
+            small_trees(trunks, lv, rng, x, y, n=4, r=r * 0.6, top=top)
+            lv.build(f'anim_leaves_islet_{i}', M['leaves'], origin=(x, y, top))
         flowers(marble if False else trunks, rng, x, y, n=8, r=r * 0.8, top=top)
         if rng.random() < 0.7:
             water2 = Acc()
@@ -979,24 +990,42 @@ def build_all(L, M):
             waterfall(water2, rng, x + math.cos(a) * r * 0.95, y + math.sin(a) * r * 0.95, math.cos(a), math.sin(a), w=0.7, drop=8 + d, top=top)
             water2.build(f'nocast_anim_water_fall_islet_{i}', M['water'])
     # puerta de la salida: arco a lo lejos, detrás del islote del tee
+    # ---- el santuario griego del fondo: detrás del hoyo, en su propia isla, a 30-60 m de la pista ----
+    tx, ty, tz = TEMPLE
+    poly = circle_poly(tx, ty, 15.5, 18, rng, wob=0.08)
+    ob = build_island(L, M, 'vis_islet_sanctuary', poly, 16, rng, spires=6, step=1.5, rim=0.3, res=0.75, dec=0.5)
+    ob.location.z = tz + 0.03
+    decor.greek_temple(sm, sg, (tx, ty, tz), yaw=0.0)
+    for sx in (-1, 1):  # dos ángeles que guardan la escalinata
+        decor.angel(sm, sg, (tx + sx * 9.5, ty - 11.0, tz), yaw=0.0, s=1.25, pose='trumpet' if sx > 0 else 'pray')
+    for sx in (-1, 1):
+        decor.fluted_column(sm, (tx + sx * 13, ty - 4, tz), 6.5, 0.45, flutes=12, n=24, gold_S=sg)
+    lv = Acc()
+    small_trees(trunks, lv, rng, tx - 11, ty + 6, n=4, r=2.0, top=tz)
+    small_trees(trunks, lv, rng, tx + 11, ty + 7, n=4, r=2.0, top=tz)
+    lv.build('anim_leaves_sanctuary', M['leaves'], origin=(tx, ty, tz))
     marble.build('vis_marble', M['marble'])
     gold.build('vis_gold', M['gold'])
+    sm.build('vis_marble_smooth', M['marble'], COLL, ROOT_OB)
+    sg.build('vis_gold_smooth', M['gold'], COLL, ROOT_OB)
+    STATS['mármol y oro'] = sm.tris() + sg.tris()
     trunks.build('vis_islet_trees', M['marble'])
-    leaves.build('anim_leaves_islets', M['leaves'])
 
     # ---- montañas flotantes lejanas ----
-    far = Acc()
+    far = decor.Smooth()
     for k in range(16):
         a = 2 * math.pi * k / 16 + rng.random() * 0.25
         d = 55 + rng.random() * 55
         x, y = L.center[0] + math.cos(a) * d, L.center[1] + math.sin(a) * d
+        if math.hypot(x - TEMPLE[0], y - TEMPLE[1]) < 26:  # no tapar el santuario
+            continue
         h = 14 + rng.random() * 26
         far_pillar(far, rng, x, y, -6 + rng.random() * 14, h, 3 + rng.random() * 5)
-    far.build('nocast_far_pillars', M['far'])
+    far.build('nocast_far_pillars', M['far'], COLL, ROOT_OB)
 
     # ---- mar de nubes (abajo) y nubes sueltas ----
-    clouds = Acc()
-    for k in range(46):
+    clouds = decor.Smooth()
+    for k in range(38):
         a = rng.random() * 6.283
         d = 6 + rng.random() * 95
         x, y = L.center[0] + math.cos(a) * d, L.center[1] + math.sin(a) * d
@@ -1005,8 +1034,7 @@ def build_all(L, M):
         a = rng.random() * 6.283
         d = 25 + rng.random() * 30
         cloud(clouds, rng, L.center[0] + math.cos(a) * d, L.center[1] + math.sin(a) * d, -4 - rng.random() * 6, 2 + rng.random() * 2)
-    clouds.build('nocast_clouds', M['cloud'])
-    sun_rays(M, rng, L.center)
+    clouds.build('nocast_clouds', M['cloud'], COLL, ROOT_OB)
 
 
 # ---------- render de comprobación ----------
@@ -1093,6 +1121,10 @@ def render_checks(L, outdir, tag='cielo', only=''):
         ('side', Vector((-30, cy + 4, 4)), Vector((cx, cy, -4)), 50),
         ('tree', Vector((3.5, 6.5, 1.7)), Vector((8.8, 9.8, 1.0)), 62),
         ('below', Vector((cx - 22, cy - 18, -14)), Vector((cx, cy, -2)), 55),
+        ('ring', Vector((1.4, -17.4, 1.15)), Vector((0.0, -14.6, 0.55)), 55),
+        ('temple', Vector((6.6, 17.5, 1.8)), Vector((-4.0, 47.0, 7.0)), 50),
+        ('angel', Vector((11.0, -1.5, 2.2)), Vector((15.5, 1.5, 2.6)), 55),
+        ('treeclose', Vector((5.0, 7.5, 1.6)), Vector((8.8, 9.8, 1.6)), 65),
     ]
     out = []
     for name, pos, look, fov in shots:
@@ -1206,6 +1238,8 @@ def main():
     for ob in sorted(meshes, key=lambda o: -len(o.data.polygons))[:14]:
         print('  ', ob.name, sum(len(p.vertices) - 2 for p in ob.data.polygons))
     print(f'triangulos: {tris}  nodos: {len(meshes)}')
+    for k, n in STATS.items():
+        print(f'  {k}: {n} triángulos')
     os.makedirs(os.path.dirname(a.glb), exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=a.glb, export_format='GLB', export_yup=True, export_apply=True,

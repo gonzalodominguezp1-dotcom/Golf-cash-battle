@@ -34,6 +34,17 @@ Par 8. Media de unos 12 golpes. Perfecto en 4.
 - [ ] Prueba en el juego — la hace el usuario.
 - [ ] Activar online (migración `course_count` 20) — pide permiso aparte.
 
+## Ajustes visuales (2026-12-08, tarde)
+
+- [x] Aro sin parpadeo: sin caras duplicadas ni halo transparente; toro, filete, cuentas, corona de rayos y alas de plumas.
+- [x] Fuera los haces de luz (aro, vacío, pozo, hoyo), los halos flotantes y los rayos de sol.
+- [x] Ángeles, columnas estriadas y templete rehechos con mallas suaves (`01-TOOLS/blender/cielo/decor.py`).
+- [x] Santuario griego de mármol blanco al fondo (Blender x -4, y 47), en su propia isla, con dos ángeles y columnas.
+- [x] Árbol de la Vida: tronco de tres hebras trenzadas, vena de oro, raíces colgantes, copa grumosa y racimos de gotas.
+- [x] Las copas (`anim_leaves`) se balancean alrededor de su base (antes, del origen del mundo: oscilaban metros).
+- [x] Islas, nubes y montañas lejanas suaves: 117 314 triángulos, 2 296 076 bytes (antes 45 326 y 3 002 512).
+- [x] `pnpm test` en verde (2339/2339).
+
 ## Evidencia
 
 - Planificador: mínimo 4 golpes.
