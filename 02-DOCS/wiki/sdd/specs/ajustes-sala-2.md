@@ -59,8 +59,8 @@ Como describen las FTD `02-DOCS/wiki/ftd/ajustes-sala.md` y los informes de cada
 ## Acceptance criteria
 - [x] Tests y build en verde en la integración.
 - [x] Revisión de corrección sin bloqueantes en grupo y revancha.
-- [ ] Revisión de la sala sin bloqueantes.
-- [ ] Migración de 15 s aplicada y alineada.
+- [x] Revisión de la sala sin bloqueantes.
+- [x] Migración de 15 s aplicada y alineada (2026-12-08, valor 15 verificado).
 - [ ] Pruebas manuales de Chakets.
 
 ## Points to clarify
