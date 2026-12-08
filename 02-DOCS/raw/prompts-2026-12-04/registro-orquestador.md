@@ -80,3 +80,9 @@ Reglas de trabajo con la persona: verificaciones en navegador las hace ella (no 
 - R5: el líder puede expulsar (veto 10 min); «Buscar sala» solo amigos conectados; acceso directo: con sala activa, el botón JUGAR del hub lleva recuadro y texto «Volver a sala» y lleva a `#/sala`.
 - Tutorial: botón «Continuar» tras 15 s en pasos que no se pueden cumplir con solo teclado (no en Tira ni Emboca).
 - Estado: R5 ronda 2 con `dev-sala-grupo-2` (sonnet; el primer ejecutor no se pudo reanudar). Tutorial: ejecutor añadiendo «Continuar»; revisor opus haciendo la 2.ª pasada.
+
+## Retoma 2026-12-08
+- Tutorial guiado: los 5 cambios del revisor y «Continuar» están aplicados sin commitear en `.worktrees/tutorial-guiado`. Comprobado por el orquestador: `pnpm test` 2267/2267, build ok. En revisión: refuter-correctness opus (contexto limpio, todo el diff).
+- R5: trabajo de `dev-sala-grupo-2` sin commitear en `.worktrees/r5-sala-grupo`, con migración nueva `20261204140000_sala_grupo.sql` (sin aplicar). Comprobado: `pnpm test` 2248/2248, build ok; las 3 decisiones del 07-12 están en el código. En revisión: revisor sonnet (código) + refuter-security opus (migración).
+- Orden de fusión previsto: tutorial → integración (tests+build) → integración → rama R5 (tests) → R5 → integración. Solapan en `src/main.js` y `decisions.md`.
+- Migraciones sin aplicar ahora son cinco: welcome_tutorial, skins_rivales, premios_por_puesto, volver_a_jugar_sala, sala_grupo (en ese orden).
