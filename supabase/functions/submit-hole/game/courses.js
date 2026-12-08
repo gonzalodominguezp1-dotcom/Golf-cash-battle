@@ -671,6 +671,8 @@ export const COURSES = [
   },
   {
     name: 'El Santuario Celestial',
+    // solo en la pantalla Mapas (Modo Libre): las partidas no lo sortean hasta que se active
+    mapsOnly: true,
     tip: 'Pasa por el aro de luz hasta la isla. Luego, la espiral, el looping dorado o los muros estrechos. Atajo: sube la rampa y rebota en el Árbol de la Vida',
     par: 8,
     maxStrokes: 20,
@@ -773,6 +775,11 @@ export const COURSES = [
 ];
 
 // Desempate: sin agujero. Un tiro cada uno y gana quien pare más cerca de la diana.
+// Hoyos que sortean las partidas: los primeros, hasta el primero marcado mapsOnly (esos van al final y solo salen en
+// la pantalla Mapas)
+const firstMapsOnly = COURSES.findIndex((c) => c.mapsOnly);
+export const MATCH_COURSE_COUNT = firstMapsOnly < 0 ? COURSES.length : firstMapsOnly;
+
 export const TIEBREAK_COURSE = {
   name: 'Desempate',
   par: 1,

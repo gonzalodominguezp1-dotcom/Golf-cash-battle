@@ -16,7 +16,7 @@ import { LocalWallet } from './wallet/LocalWallet.js';
 import { InsufficientFundsError } from './wallet/WalletService.js';
 import { MatchService, leaders } from './match/MatchService.js';
 import { createBackend } from './backend/index.js';
-import { COURSES, TIEBREAK_COURSE } from './game/courses.js';
+import { COURSES, MATCH_COURSE_COUNT, TIEBREAK_COURSE } from './game/courses.js';
 import { Bot } from './game/bots.js';
 import { segmentsOf } from './game/physics.js';
 import { enterFinale, isMuted, leaveFinale, setAmbientVolume, setMuted, setVolume, sfx, unlockAudio } from './game/audio.js';
@@ -84,7 +84,7 @@ const boot = createBoot({ marginMs: 3000 });
 boot.bundle();
 let backend, wallet, matches;
 // práctica forzada con #hoyoN: siempre local, no toca el servidor
-const practice = new MatchService(new LocalWallet(), Math.random, COURSES.length);
+const practice = new MatchService(new LocalWallet(), Math.random, MATCH_COURSE_COUNT);
 const progress = new Progress();
 // miniaturas de skins guardadas (IndexedDB) a memoria cuanto antes: las <img> salen ya con su imagen
 warmThumbs();
