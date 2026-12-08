@@ -2189,7 +2189,16 @@ export class GolfGame {
         this.#vibrate([40, 30, 40]);
         this.onLava?.();
       }
-      if (r.bumper >= 0) {
+      if (r.tree >= 0) {
+        // la bola da en el tronco del roble: golpe seco y caen hojas de la copa
+        const tr = this.course.trees[r.tree];
+        sfx.wall(Math.max(4, r.hit));
+        this.particles.puff(pos, 0xc8a070, 8, 1.4, 0.12);
+        this.particles.puff(new THREE.Vector3(tr.x, tr.h + 1.4, tr.z), 0x6fbf45, 22, 2.2, 0.2);
+        this.squash = Math.max(this.squash, 0.2);
+        this.#addShake(0.2);
+        this.#vibrate(15);
+      } else if (r.bumper >= 0) {
         this.courseView.bumpers[r.bumper].userData.squash = 0.18;
         this.cyberFx?.onBumper(r.bumper);
         sfx.bumper();

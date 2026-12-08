@@ -5,6 +5,7 @@ import { flattenZones, inZones, modelZonesOf, tagLayer } from './courseModelRule
 import { applyWind, setWindField, updateWind, windUniforms as windShared } from './assets/wind.js';
 import { quality } from './quality.js';
 import { makeRoundTree } from './assets/roundTree.js';
+import { detailOak } from './assets/oakDetail.js';
 import { makePine } from './assets/pine.js';
 import { makePalm } from './assets/palm.js';
 import { makeShrub } from './assets/shrub.js';
@@ -372,6 +373,8 @@ export function buildEnvironment(scene, course, theme, rng) {
       if (volcano ? volcano.q(x, z) < 2.9 : y < waterY + 0.25) continue;
       if (river && river.dist(x, z) < river.w + 1.1) continue;
       if (blocked(x, z, 1.2)) continue; // dentro de una estructura del modelo (templo, ruinas...)
+      // claro alrededor de los árboles del hoyo (los que tocan la bola)
+      if (course.trees?.some((t) => Math.hypot(x - t.x, z - t.z) < 5)) continue;
       const before = decor.children.length;
       fn(x, y, z, d);
       if (d > FAR) for (let k = before; k < decor.children.length; k++) decor.children[k].traverse((o) => (o.castShadow = false));
@@ -459,6 +462,20 @@ export function buildEnvironment(scene, course, theme, rng) {
       });
     }
   }
+  // --- los árboles del hoyo (course.trees): fuera del campo, la bola que salta rebota en ellos ---
+  if (course.trees && !isNeon) {
+    // el árbol redondo del decorado (assets/roundTree.js), variante «ancho» (copa en paraguas) a lo grande: su tronco
+    // mide ~t.r a la altura a la que vuela la bola. Semilla fija y sin girar: el tronco queda centrado en (t.x, t.z).
+    // Con su propio rng: no gasta tiradas del decorado (lo de detrás sale igual)
+    const { leaves, bark } = roundTreePalette(theme);
+    course.trees.forEach((t, i) => {
+      // siempre en Alto (con las tarjetas de hojas que rompen la silueta): es un solo árbol y se ve de cerca
+      const oak = detailOak(makeRoundTree(mulberry32(OAK_SEED + i), 'high', bark === undefined ? { leaves, variant: 2 } : { leaves, bark, variant: 2 }));
+      oak.scale.setScalar(t.r * OAK_SCALE_PER_R);
+      oak.position.set(t.x, heightAt(t.x, t.z) - 0.05, t.z);
+      decor.add(oak);
+    });
+  }
   // --- orillas del río: piedras, juncos y nenúfares (solo cerca: de lejos no se ven) ---
   if (river) {
     const greenBank = flora.ground === 'grass';
@@ -473,7 +490,9 @@ export function buildEnvironment(scene, course, theme, rng) {
         if (d < 1.5 || r > 0.62 * q.decor + 0.15 || blocked(x, z, 0.6)) continue;
         const y = heightAt(x, z);
         const before = decor.children.length;
-        if (r < 0.22) decor.add(rockAt(x, Math.max(y, river.y - 0.1), z));
+        // a ras de suelo, las piedras de la orilla tampoco pisan el claro del tee (salida pegada al borde: El Viejo Roble)
+        const teeClear = grounded && Math.hypot(x - course.tee[0], z - course.tee[1]) < 7.5;
+        if (r < 0.22) { if (!teeClear) decor.add(rockAt(x, Math.max(y, river.y - 0.1), z)); }
         else if (greenBank && y > river.y - 0.05) decor.add(makeReeds(rng, x, y, z, { level: detail(d) }));
         if (d > FAR) for (let k = before; k < decor.children.length; k++) decor.children[k].traverse((o) => (o.castShadow = false));
       }
@@ -757,6 +776,9 @@ function shadowAll(g) {
 // ROUND_TREE_SCALE x (0,8..1,25) lo deja en ~2,2 m de alto de media (1,5-4,1 m): el mismo
 // peso visual en el paisaje, con menos dispersión (las variantes ya varían la altura).
 export const ROUND_TREE_SCALE = 0.95;
+// los robles del hoyo (course.trees): con la semilla 9173 y la escala 3,2 el tronco mide ~0,48 m de radio a 0,5 m de altura
+const OAK_SEED = 9173;
+const OAK_SCALE_PER_R = 6.4;
 const NATURE_LEAVES = [0x2f9e44, 0x3bb54a, 0x25803a, 0x4cc25a]; // hojas del decorado viejo cuando el tema no trae paleta
 
 /** Paleta del árbol redondo para un tema: sus hojas (o las verdes de siempre) y la corteza por defecto. */

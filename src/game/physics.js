@@ -83,25 +83,25 @@ function closestOnSegment(px, pz, [[ax, az], [bx, bz]]) {
   return [ax + vx * t, az + vz * t];
 }
 
-function bounce(ball, nx, nz, overlap, surfVx = 0, surfVz = 0) {
+function bounce(ball, nx, nz, overlap, surfVx = 0, surfVz = 0, rest = RESTITUTION) {
   ball.x += nx * overlap;
   ball.z += nz * overlap;
   const rvx = ball.vx - surfVx, rvz = ball.vz - surfVz;
   const vn = rvx * nx + rvz * nz;
   if (vn < 0) {
-    ball.vx -= (1 + RESTITUTION) * vn * nx;
-    ball.vz -= (1 + RESTITUTION) * vn * nz;
+    ball.vx -= (1 + rest) * vn * nx;
+    ball.vz -= (1 + rest) * vn * nz;
     return Math.abs(vn);
   }
   return 0;
 }
 
-function collideSegment(ball, seg, surfVx, surfVz) {
+function collideSegment(ball, seg, surfVx, surfVz, rest) {
   const [cx, cz] = closestOnSegment(ball.x, ball.z, seg);
   const dx = ball.x - cx, dz = ball.z - cz;
   const d = hyp(dx, dz);
   const minD = BALL_R + WALL_HALF;
-  if (d < minD && d > 1e-6) return bounce(ball, dx / d, dz / d, minD - d, surfVx, surfVz);
+  if (d < minD && d > 1e-6) return bounce(ball, dx / d, dz / d, minD - d, surfVx, surfVz, rest);
   return 0;
 }
 
@@ -197,13 +197,43 @@ export const WINDMILL_GATE_HALF = 0.08;
 // pero hacia arriba). Si la bola pasa por el labio de arriba sale volando con
 // el ángulo del labio (lift, la tangente; más empinado que la cuña):
 // ball.air = { y, vy } mientras está en el aire, sin rozamiento y por encima
-// de la lava, las setas y las aspas. Al caer bota una vez y sigue rodando.
+// de la lava y las aspas (las setas solo si va
+// más alta que su sombrero). Al caer bota una vez y sigue rodando.
 
 // altura (de la parte de abajo de la bola) a la que pasa por encima de una pared
 export const WALL_TOP = 0.36;
 const LAND_KEEP = 0.8; // velocidad que conserva al tocar el suelo tras un salto
 const HOP_KEEP = 0.3; // el bote: parte de la velocidad vertical que devuelve el suelo
 const HOP_MIN = 1.6; // por debajo de esta velocidad de caída ya no bota
+// la bola en el aire que choca con una pared baja casi no rebota: cae junto a
+// ella en vez de salir disparada hacia atrás (y volver rampa abajo)
+const AIR_WALL_RESTITUTION = 0.12;
+/** Altura del sombrero de una seta: la bola que vuela más baja choca con ella. */
+export const bumperTop = (b) => 0.3 + 0.75 * b.r;
+// Árboles (trees): troncos fuera del campo con los que choca la bola que salta
+// por encima del contorno. Paran la bola por debajo de su copa (h) y la
+// madera devuelve menos que una seta.
+const TREE_RESTITUTION = 0.6;
+
+/** Choca la bola con los troncos (solo si va más baja que h); el índice del tronco tocado o -1. */
+function collideTrees(course, ball, y) {
+  const ts = course.trees;
+  if (!ts) return { hit: 0, tree: -1 };
+  let hit = 0, tree = -1;
+  for (let i = 0; i < ts.length; i++) {
+    const t = ts[i];
+    if (y >= t.h) continue;
+    const dx = ball.x - t.x, dz = ball.z - t.z;
+    const d = hyp(dx, dz);
+    const minD = BALL_R + t.r;
+    if (d < minD && d > 1e-6) {
+      const h = bounce(ball, dx / d, dz / d, minD - d, 0, 0, TREE_RESTITUTION);
+      if (h > 0) tree = i;
+      hit = Math.max(hit, h);
+    }
+  }
+  return { hit, tree };
+}
 
 /** ¿Está (x, z) dentro del polígono? (regla par-impar, solo + - * /). */
 export function insidePoly(poly, x, z) {
@@ -305,9 +335,26 @@ function airStep(course, segs, ball, dt) {
   ball.x += ball.vx * dt;
   ball.z += ball.vz * dt;
   let hit = 0;
-  if (y < WALL_TOP) for (const seg of segs) hit = Math.max(hit, collideSegment(ball, seg, 0, 0));
+  if (y < WALL_TOP) for (const seg of segs) hit = Math.max(hit, collideSegment(ball, seg, 0, 0, AIR_WALL_RESTITUTION));
   if (course.ramps) hit = Math.max(hit, rampBack(course, ball, px, pz, Math.max(0, y)));
-  const out = { sunk: false, hit, bumper: -1, portal: -1, air: true, landed: false };
+  // las setas también paran la bola que vuela más baja que su sombrero
+  let bumper = -1;
+  const bs = course.bumpers ?? [];
+  for (let i = 0; i < bs.length; i++) {
+    const b = bs[i];
+    if (y >= bumperTop(b)) continue;
+    const dx = ball.x - b.x, dz = ball.z - b.z;
+    const d = hyp(dx, dz);
+    const minD = BALL_R + b.r;
+    if (d < minD && d > 1e-6) {
+      const h = bounce(ball, dx / d, dz / d, minD - d);
+      if (h > 0) bumper = i;
+      hit = Math.max(hit, h);
+    }
+  }
+  const tr = collideTrees(course, ball, y);
+  hit = Math.max(hit, tr.hit);
+  const out = { sunk: false, hit, bumper, portal: -1, air: true, landed: false, tree: tr.tree };
   if (y > 0) {
     ball.air = { y, vy };
     return out;
@@ -793,7 +840,8 @@ export function step(course, segs, ball, t, dt) {
     if (cup) return { sunk: cup.sunk, hit, bumper, portal, lip: cup.lip };
   }
   const v = hyp(ball.vx, ball.vz);
-  const rolls = incline > ROLL_DECEL * grip(course, ball.x, ball.z);
+  // en cuesta (también la de un embudo, que tira hacia dentro: incline < 0) no se para
+  const rolls = Math.abs(incline) > ROLL_DECEL * grip(course, ball.x, ball.z);
   if (v < STOP_SPEED && !rolls) ball.vx = ball.vz = 0;
   if (ball.from && ball.vx === 0 && ball.vz === 0) ball.from = null;
   return { sunk: false, hit, bumper, portal };

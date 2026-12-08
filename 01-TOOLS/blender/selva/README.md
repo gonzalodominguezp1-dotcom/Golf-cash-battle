@@ -30,7 +30,7 @@ Si mueves una estructura (constantes `TEMPLE`, `ARCH`, `COLUMNS`, `HEADS` del sc
 | Nodo | Qué es |
 |---|---|
 | `nocast_floor` | césped a cuadros de 1 m sobre el outline, y = 0, con huecos exactos en los polígonos `lava` (water) y en la copa (radio 0.24): el motor pone ahí su agua y sus orillas |
-| `nocast_ford` | vado de tablas plano (y = 0.012) en el paso seco entre las dos aguas del río; el motor no tiene puente propio |
+| `vis_bridge` | puente de madera arqueado sobre el paso seco del río (`model.bridges` de courses.js): el tablero sigue `y = h·sin(π·t)` al mm (el motor sube la bola con la misma función); largueros enrasados, pilotes y barandilla con pasamanos a y + 0.58 (la bola pasa por debajo). El césped lleva un hueco bajo el tablero |
 | `vis_struct_*` | templo, arco, columnas, cabezas de piedra y bloques; origen en el centro de la base (y = 0) y zócalo enterrado 1.5 m: el motor los asienta en su terreno |
 
 Reglas: ejes del juego (x, z) = Blender (x, -z); +Y arriba al exportar. Sin Draco ni meshopt (la CSP no deja wasm):

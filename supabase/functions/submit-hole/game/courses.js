@@ -87,6 +87,17 @@ const waterBox = (x0, x1, z0, z1, flow) => ({ poly: [[x0, z0], [x1, z0], [x1, z1
 // puente de hielo estrecho de la derecha.
 const GLACIER_RAMP = ramp({ x: -3, z: -5.1, w: 1.6, d: 1.6 });
 
+// El Viejo Roble: el hoyo está en un rincón cerrado a la derecha, y por el
+// campo se llega rodeando (subir por la izquierda, cruzar arriba y bajar por
+// la entrada del rincón). Junto a la salida, una rampa apunta fuera del campo,
+// hacia un roble enorme que hay detrás de la valla (trees: solo lo toca la
+// bola que vuela). Si la bola sale de la rampa y le da al tronco por su cara
+// de delante, vuelve por encima de la valla y cae en el rincón del hoyo: el
+// hoyo en uno es posible (el hoyo está en un embudo que recoge la bola),
+// pero hay que medir dirección y fuerza (ver tests/oak-tree.test.js). Si no
+// le das al roble, la bola cae fuera y vuelves a tirar desde la salida.
+const OAK_RAMP = ramp({ x: 2.6, z: 4.2, w: 1.5, d: 1.3, dir: [1, 0], lift: 0.55 });
+
 // La Selva Esmeralda: cuatro terrazas de selva en zigzag (se baja por la
 // derecha, por la izquierda y otra vez por la derecha) con el hoyo abajo a la
 // izquierda. Dos maneras de empezar:
@@ -527,6 +538,40 @@ export const COURSES = [
     waypoints: [[3, 6.4], [3, 3.6], [-2.8, 2.4], [-3, -2.6], [-3, -9.6]],
   },
   {
+    name: 'El Viejo Roble',
+    tip: 'Rodea los muros para llegar al rincón del hoyo... o sube la rampa, rebota en el roble de fuera y busca el hoyo en uno',
+    par: 4,
+    theme: 'meadowDay',
+    grounded: true,
+    tee: [-2.6, 4.2],
+    // la cámara sale mirando al camino largo (el hueco de arriba): para ir al roble hay que girarla
+    aimYaw: 0,
+    cup: [2.6, -1],
+    outline: [[-4, 6], [-4, -7], [4, -7], [4, 6]],
+    walls: [
+      // la salida queda separada del resto: se sube por el hueco de la izquierda
+      [[-0.8, 2.4], [4, 2.4]],
+      // el rincón del hoyo: solo se entra por arriba a la derecha
+      [[1.2, 2.4], [1.2, -3.4]],
+      [[1.2, -3.4], [2.6, -3.4]],
+      ...OAK_RAMP.walls,
+    ],
+    bumpers: [
+      { x: -2.2, z: -1.2, r: 0.38 },
+      { x: -0.4, z: -4.6, r: 0.38 },
+    ],
+    // arena a la entrada del rincón: frena los tiros fuertes de banda (el embudo no los recoge)
+    sand: [{ x: -2.4, z: -6.1, w: 2.4, d: 1.2 }, { x: 3.3, z: -3.95, w: 1.4, d: 1.1 }],
+    spinners: [],
+    movers: [{ x: 0.2, z: -1, w: 0.6, d: 0.6, axis: 'z', range: 1.2, speed: 1.2 }],
+    ramps: [OAK_RAMP.ramp],
+    // el roble, fuera del campo, detrás de la valla de la derecha
+    trees: [{ x: 4.8, z: 4.2, r: 0.5, h: 2.5 }],
+    // el hoyo está en un embudo (montículo hundido: accel < 0 tira hacia dentro): lo que cae cerca rueda al hoyo
+    mounds: [{ x: 2.6, z: -1, top: 0.3, base: 1.4, accel: -3.5, tint: 0xb8f09a }],
+    waypoints: [[-2.4, 3.2], [-2.8, -3.2], [0.6, -5.9], [3.3, -5.2], [3.3, -2.6]],
+  },
+  {
     name: 'La Selva Esmeralda',
     tip: 'Baja las terrazas en zigzag. Atajo: salta el muro y el río con la rampa de la liana, ¡con fuerza o al agua! Si no, cruza por el puente de la derecha',
     par: 6,
@@ -539,6 +584,9 @@ export const COURSES = [
     model: {
       url: '/models/selva-blender.glb',
       hide: ['floor'],
+      // puente de madera arqueado (nodo vis_bridge) sobre el paso seco del río: solo visual, la física sigue plana.
+      // La bola se dibuja sobre su tablero, y = h·sin(π·t) de z0 a z1 (courseModelRules.js, bridgeHeight)
+      bridges: [{ x0: 5.2, x1: 6.8, z0: 6.1, z1: 9.0, h: 0.25, axis: 'z' }],
       zones: [
         { poly: [[-1.55, -23.25], [8.0, -20.29], [11.25, -30.8], [1.7, -33.75]], flat: true },
         { poly: [[-4.99, -22.01], [-0.54, -23.15], [-1.01, -24.99], [-5.46, -23.85]], flat: true },
