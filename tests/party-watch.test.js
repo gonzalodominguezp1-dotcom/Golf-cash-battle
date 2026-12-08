@@ -309,3 +309,27 @@ test('si la primera lectura del torneo llega sin «me», se reintenta en el sigu
   await timers.fire();
   assert.deepEqual(got, ['p1']);
 });
+
+test('sin «me» se sigue reintentando hasta 45 s: si aparece a los 20 s se abre; pasado el plazo se da por visto', async () => {
+  let clock = 0;
+  let meAt = 20000;
+  const { w, timers, set } = setup({ now: () => clock, tournaments: { get: async (id) => ({ id, status: 'open', me: clock >= meAt ? { finished: false } : null }) } });
+  const got = [];
+  w.onNewMatch((m) => got.push(m.id));
+  w.start();
+  await flush();
+  set({ party: { tournament_id: 'q1', members: [], invited: [] }, invites: [] });
+  for (clock = 0; clock < 20000; clock += 3000) await timers.fire();
+  assert.deepEqual(got, []);
+  clock = 21000;
+  await timers.fire();
+  assert.deepEqual(got, ['q1']);
+  // otro torneo que nunca trae «me»: tras 45 s deja de reintentarse
+  meAt = Infinity;
+  set({ party: { tournament_id: 'q2', members: [], invited: [] }, invites: [] });
+  let reads = 0;
+  const base = clock;
+  for (; clock < base + 60000; clock += 3000) { await timers.fire(); reads++; }
+  assert.deepEqual(got, ['q1']);
+  assert.ok(reads >= 15);
+});
