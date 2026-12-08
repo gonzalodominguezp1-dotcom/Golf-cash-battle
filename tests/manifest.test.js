@@ -27,3 +27,23 @@ test('hay un icono maskable SVG que existe y los PNG normales siguen', () => {
   assert.ok(manifest.icons.some((i) => i.sizes === '192x192'));
   assert.ok(manifest.icons.some((i) => i.sizes === '512x512'));
 });
+
+test('background_color del manifest es negro (splash de Android)', () => {
+  assert.equal(manifest.background_color.toLowerCase(), '#000000');
+});
+
+test('iconos de iOS y Android: PNG opacos (RGB, sin canal alfa) y con su tamaño', () => {
+  const casos = [['apple-touch-icon.png', 180], ['android-chrome-192x192.png', 192], ['android-chrome-512x512.png', 512]];
+  for (const [nombre, lado] of casos) {
+    const png = readFileSync(new URL('../public/' + nombre, import.meta.url));
+    assert.equal(png.toString('latin1', 12, 16), 'IHDR', nombre);
+    assert.equal(png.readUInt32BE(16), lado, nombre + ' ancho');
+    assert.equal(png.readUInt32BE(20), lado, nombre + ' alto');
+    assert.equal(png[25], 2, nombre + ' debe ser color type 2 (RGB, sin alfa)');
+  }
+});
+
+test('el icono maskable tiene fondo negro que cubre todo el lienzo', () => {
+  const svg = readFileSync(new URL('../public/icon-maskable.svg', import.meta.url), 'utf8').slice(0, 600);
+  assert.match(svg, /<rect width="512" height="512" fill="#000000"\/>/);
+});

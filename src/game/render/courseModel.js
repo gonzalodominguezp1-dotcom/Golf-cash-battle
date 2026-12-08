@@ -1,0 +1,215 @@
+// Modelo glTF por hoyo (course.model = { url, hide }): carga, caché por url y montaje en la escena.
+// Solo visual: la física, las réplicas y el servidor siguen con la geometría de courses.js.
+// Sin Draco ni meshopt: la CSP de producción no deja WebAssembly (sí KHR_mesh_quantization).
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { createModelCache, modelSpecOf, nearestSegment, nodeFlags, resolveHide, withTimeout } from './courseModelRules.js';
+import { quality } from './quality.js';
+import { reducedMotion } from './skins/fxRules.js';
+
+/** Alto de los muros del modelo (WALL_TOP del contrato con el artista): para saber si tapan la bola. */
+const MODEL_WALL_H = 0.36;
+/** Un nodo de muro a más de esto de cualquier segmento de la física no se transparenta (no es un muro del hoyo). */
+const WALL_MATCH_MAX = 0.8;
+/** Tope de espera del modelo antes de dibujar el hoyo (luego, geometría procedural). */
+export const MODEL_WAIT_MS = 8000;
+
+const base = () => (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
+/** '/models/x.glb' cuelga de la base de la app (como /hub/ del banderín); una url absoluta se queda igual. */
+const resolveUrl = (url) => (/^(https?:|data:|blob:)/.test(url) ? url : base().replace(/\/$/, '') + '/' + url.replace(/^\//, ''));
+
+let loader = null;
+const cache = createModelCache(
+  async (url) => {
+    loader ??= new GLTFLoader();
+    return prepareGltf(await loader.loadAsync(resolveUrl(url)));
+  },
+  { onError: (url, err) => console.warn(`modelo del hoyo: no se ha podido cargar ${url}; se dibuja la pista de siempre.`, err?.message ?? err) },
+);
+
+const tagged = (name) => /^(vis_|anim_|nocast_)/i.test(name ?? '');
+
+/**
+ * Deja el glTF listo para clonar: sin luces ni cámaras, geometrías y texturas marcadas como compartidas (no las
+ * libera la escena del hoyo al retirarse: sceneDisposal.js) y las banderas de cada malla según su nombre.
+ */
+function prepareGltf(gltf) {
+  const root = gltf.scene;
+  const drop = [];
+  root.traverse((o) => {
+    if (o.isLight || o.isCamera) drop.push(o);
+    if (!o.isMesh) return;
+    // el nombre útil puede estar en la malla o en su nodo padre (primitivas de una misma malla)
+    o.userData.gcbFlags = nodeFlags(tagged(o.name) ? o.name : tagged(o.parent?.name) ? o.parent.name : o.name);
+    o.geometry.userData.gcbShared = true;
+    for (const m of [].concat(o.material)) {
+      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap']) {
+        const t = m[k];
+        if (!t) continue;
+        t.userData.gcbShared = true;
+        // GLTFLoader ya marca sRGB el color y el emisivo; los demás mapas son datos (lineales)
+        if (k === 'map' || k === 'emissiveMap') t.colorSpace = THREE.SRGBColorSpace;
+      }
+    }
+  });
+  drop.forEach((o) => o.removeFromParent());
+  return { scene: root, animations: gltf.animations ?? [] };
+}
+
+/** Mete en la caché un glTF ya cargado o parseado ({ scene, animations }) para `url` (pruebas y capturas). */
+export function primeCourseModel(url, gltf) {
+  cache.set(url, gltf ? prepareGltf(gltf) : null);
+}
+
+/** Empieza (o reutiliza) la descarga del modelo del hoyo. Resuelve el modelo, o null si no hay o falló. */
+export function preloadCourseModel(course) {
+  const spec = modelSpecOf(course);
+  return spec ? cache.get(spec.url) : Promise.resolve(null);
+}
+
+/** Espera el modelo del hoyo como mucho `ms` (null si no llega a tiempo, falla o el hoyo no tiene). */
+export function waitCourseModel(course, ms = MODEL_WAIT_MS) {
+  const spec = modelSpecOf(course);
+  if (!spec) return Promise.resolve(null);
+  if (cache.status(spec.url) !== 'loading' && cache.status(spec.url) !== 'none') return Promise.resolve(cache.peek(spec.url));
+  return withTimeout(cache.get(spec.url), ms, null);
+}
+
+/** Precarga de varios hoyos (vista previa de mapas): espera a todos con tope. */
+export function preloadCourseModels(courses, ms = MODEL_WAIT_MS) {
+  return Promise.all((courses ?? []).map((c) => waitCourseModel(c, ms)));
+}
+
+/** true si el hoyo tiene modelo y aún se está descargando. */
+export function courseModelPending(course) {
+  const spec = modelSpecOf(course);
+  return !!spec && cache.status(spec.url) === 'loading';
+}
+
+const isAncestor = (a, o) => { for (let p = o.parent; p; p = p.parent) if (p === a) return true; return false; };
+
+/** Oculta las piezas de la escena (primer nivel, userData.gcbLayer) de las capas dadas. Devuelve cuántas. */
+export function hideLayers(scene, layers) {
+  let n = 0;
+  for (const o of scene.children) {
+    if (o.userData?.gcbLayer && layers.has(o.userData.gcbLayer)) {
+      o.visible = false;
+      n++;
+    }
+  }
+  return n;
+}
+
+/**
+ * Monta el modelo del hoyo (si ya está cargado) en la escena (con add: false lo deja sin añadir: lo añade quien
+ * llama, p. ej. tras compilar sus sombreadores). No oculta nada: eso lo decide quien llama con `layers`.
+ * segments: segmentos de muro de la física (wallSegmentsOf) para emparejar los nodos `wall`.
+ * Devuelve { root, layers, walls: [{ a, b, mats, h }], update(t), dispose() } o null si no hay modelo listo o si
+ * montarlo falla (aviso en consola: la pista de siempre se queda).
+ */
+export function attachCourseModel(scene, course, opts = {}) {
+  try {
+    return mountModel(scene, course, opts);
+  } catch (err) {
+    console.warn(`modelo del hoyo «${course?.name}»: no se ha podido montar; se dibuja la pista de siempre.`, err?.message ?? err);
+    return null;
+  }
+}
+
+function mountModel(scene, course, { segments = [], add = true } = {}) {
+  const spec = modelSpecOf(course);
+  const loaded = spec ? cache.peek(spec.url) : null;
+  if (!loaded) return null;
+  const { layers, unknown } = resolveHide(spec.hide);
+  if (unknown.length) console.warn(`modelo del hoyo «${course.name}»: capas desconocidas en hide:`, unknown);
+  const q = quality();
+  const animate = q.lod > 0 && !reducedMotion();
+  const root = loaded.scene.clone(true); // comparte geometrías y materiales con la caché
+  root.name = 'course-model';
+  root.updateMatrixWorld(true);
+  const walls = [];
+  const leaves = [];
+  const waters = [];
+  const box = new THREE.Box3();
+  const center = new THREE.Vector3();
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const f = o.userData.gcbFlags ?? nodeFlags(o.name);
+    o.castShadow = f.cast && q.shadows;
+    o.receiveShadow = q.shadows;
+    if (f.kind === 'wall') {
+      // muro: material propio para transparentarlo cuando tapa la bola, como los procedurales
+      box.setFromObject(o).getCenter(center);
+      const { index, dist } = nearestSegment(segments, center.x, center.z);
+      if (index >= 0 && dist <= WALL_MATCH_MAX) {
+        const own = [].concat(o.material).map((m) => Object.assign(m.clone(), { transparent: true }));
+        o.material = Array.isArray(o.material) ? own : own[0];
+        const [a, b] = segments[index];
+        walls.push({ a, b, mats: own, opacity: 1, baseEmissive: null, h: MODEL_WALL_H, model: true });
+      }
+    } else if (f.anim && f.kind === 'water') {
+      const map = [].concat(o.material).find((m) => m.map)?.map;
+      if (map && !waters.some((w) => w.map === map)) {
+        map.wrapS = map.wrapT = THREE.RepeatWrapping;
+        map.needsUpdate = true;
+        // cascada (`water_fall*`): solo a lo largo de V (la caída); el resto, en diagonal despacio
+        waters.push({ map, fall: /water_?fall/i.test(o.name) });
+      }
+    }
+  });
+  // estructuras (`vis_struct_*`, origen en el centro de su base): asentadas en el terreno del motor si la escena
+  // lo tiene (buildEnvironment); la vista previa del mapa no lo tiene y se quedan a la altura del glb
+  const groundAt = scene.userData?.terrainHeightAt;
+  if (typeof groundAt === 'function') {
+    const structs = [];
+    root.traverse((o) => { if (/^vis_struct_/i.test(o.name) && !structs.some((p) => isAncestor(p, o))) structs.push(o); });
+    for (const o of structs) {
+      const p = o.getWorldPosition(center);
+      const dy = groundAt(p.x, p.z) - p.y;
+      o.position.y += dy / (o.parent?.getWorldScale(new THREE.Vector3()).y || 1);
+      o.updateMatrixWorld(true);
+    }
+  }
+  // balanceo de hojas: el nodo `anim_leaves*` gira un poco alrededor de su origen (la base de la planta)
+  if (animate) {
+    root.traverse((o) => {
+      const f = nodeFlags(o.name);
+      if (!f.anim || f.kind !== 'leaves' || leaves.some((l) => isAncestor(l.o, o))) return;
+      o.updateMatrixWorld();
+      const p = o.getWorldPosition(center);
+      leaves.push({ o, rx: o.rotation.x, rz: o.rotation.z, phase: p.x * 0.7 + p.z * 0.4, amp: 0.045 + ((Math.abs(p.x * 13.1 + p.z * 7.7) % 1) * 0.02) });
+    });
+  }
+  // lo que no se anima no recalcula su matriz local cada fotograma
+  const moving = new Set(leaves.map((l) => l.o));
+  root.traverse((o) => { if (!moving.has(o)) o.matrixAutoUpdate = false; });
+  if (add) scene.add(root);
+  // materiales propios (clonados para los muros): los de la caché no se liberan nunca
+  const own = walls.flatMap((w) => w.mats);
+  return {
+    root,
+    layers,
+    walls,
+    update(t) {
+      if (!animate) return;
+      for (const l of leaves) {
+        l.o.rotation.x = l.rx + Math.sin(t * 1.3 + l.phase) * l.amp * 0.6;
+        l.o.rotation.z = l.rz + Math.sin(t * 0.9 + l.phase * 1.7) * l.amp;
+      }
+      // agua: el mapa se desplaza despacio (sin crear objetos)
+      for (const w of waters) {
+        if (w.fall) w.map.offset.set(0, (t * 0.45) % 1);
+        else w.map.offset.set((t * 0.02) % 1, (t * 0.035) % 1);
+      }
+    },
+    /** Quita el modelo de la escena y libera sus materiales propios (geometrías y texturas son de la caché). */
+    dispose() {
+      root.removeFromParent();
+      for (const m of own) m.dispose();
+      own.length = 0;
+      leaves.length = 0;
+      waters.length = 0;
+    },
+  };
+}

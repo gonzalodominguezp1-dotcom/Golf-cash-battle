@@ -12,10 +12,10 @@ import { tierRootClass } from './matchmakingRules.js';
 import { installDocHidden } from './matchmakingView.js';
 import {
   bestHoleLine, cardStats, cardSummary, holeHero, legalLine, nearMiss, prizeLine, scoreLabel,
-  scoreboard, scrollFor, streakLine, verdict, waitingTitle,
+  scoreboard, scrollFor, streakLine, verdict, waitingTitle, winnersFirst,
 } from './resultRules.js';
 
-const ARM_MS = 900; // los botones no responden hasta que aparecen (toque accidental sobre «Revancha»)
+const ARM_MS = 900; // los botones no responden hasta que aparecen (toque accidental sobre «Volver a jugar»)
 const ARM_REDUCED_MS = 400;
 const ENTER_MS = 1700; // vida de .rs--enter: la coreografía acaba antes (ENTER.maxMs)
 
@@ -94,10 +94,11 @@ function cellHtml(c, markAt = null) {
 /** `time` (solo en el final): `{ row, flash, marks }` de enterTimeline para esta fila. */
 function rowHtml(r, withPrize, time = null) {
   const medal = r.medal !== 'none' ? ` rs-sb-pos--${r.medal}` : '';
-  const notes = r.notes.length ? `<small class="rs-sb-notes">${esc(r.notes.join(' · '))}</small>` : '';
+  const win = r.winner ? `<span class="rs-sb-win"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>${esc(t('results.winner'))}</span>` : '';
+  const notes = win || r.notes.length ? `<small class="rs-sb-notes">${win}${win && r.notes.length ? ' · ' : ''}${esc(r.notes.join(' · '))}</small>` : '';
   const prize = withPrize ? `<td class="rs-sb-prize">${r.payout ? `+${coin(r.payout)}` : ''}</td>` : '';
   const style = time ? ` style="--rs-d:${time.row}ms${time.flash != null ? `;--rs-flash:${time.flash}ms` : ''}"` : '';
-  return `<tr class="rs-sb-row rs-rank${r.me ? ' is-me' : ''}${r.isBot && r.position == null ? ' is-bot' : ''}"${style}>`
+  return `<tr class="rs-sb-row rs-rank${r.me ? ' is-me' : ''}${r.winner ? ' is-winner' : ''}${r.isBot && r.position == null ? ' is-bot' : ''}"${style}>`
     + `<td class="rs-sb-pos${medal}">${r.position ?? '–'}</td>`
     + `<th scope="row" class="rs-sb-name"><span class="rs-sb-who"><span class="rs-sb-nm">${esc(nameOf(r))}</span>`
     + `<span class="rs-sb-av" aria-hidden="true">${face(r, 'xs')}</span></span>${notes}</th>`
@@ -112,7 +113,8 @@ function boardHtml(m) {
   }
   const final = m.state === 'final';
   // los pares vienen del curso (m.pars), nunca de la tarjeta: un hoyo sin golpes propios también tiene par
-  const sb = scoreboard({ rows: boardSource(m), pars: m.pars ?? [], final });
+  const src = boardSource(m);
+  const sb = scoreboard({ rows: final ? winnersFirst(src) : src, pars: m.pars ?? [], final });
   const withPrize = final && (sb.hasPay || !!m.money);
   const current = m.state === 'hole' && m.hole.distance == null ? m.hole.index : null;
   const holes = sb.holes.map((x, i) => {
@@ -250,7 +252,7 @@ function actionsHtml(m) {
     }
     return out.join('');
   }
-  // final: solo Revancha (icono y texto, sin precio) y Lobby
+  // final: solo Volver a jugar (icono y texto, sin precio) y Lobby
   return [
     btn('again', 'rs-again primary', `${icon('restart')}${esc(t('results.again'))}`),
     btn('exit', 'rs-exit ghost', `${icon('back')}${esc(t('results.lobby'))}`),

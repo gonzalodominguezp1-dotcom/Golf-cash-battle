@@ -168,6 +168,8 @@ test('borde del hoyo: nada opaco lo tapa en ningún hoyo, y lo que se pinta enci
     const rim = scene.getObjectByName('cup-rim');
     const y = rim.getWorldPosition(new THREE.Vector3()).y;
     const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 0.3);
+    // hoyo en el fondo de un embudo (El Viejo Roble): el césped sube alrededor del borde, eso no lo tapa
+    const lift = liftOf(course);
     let ground = 0;
     for (let r = CUP_R + 0.01; r < CUP_R + 0.62; r += 0.1) {
       for (let a = 0; a < 16; a++) {
@@ -176,7 +178,7 @@ test('borde del hoyo: nada opaco lo tapa en ningún hoyo, y lo que se pinta enci
         ray.ray.origin.set(course.cup[0] + Math.cos(ang) * r, y + 0.025, course.cup[1] + Math.sin(ang) * r);
         for (const hit of ray.intersectObjects(scene.children, true)) {
           if (hit.object === rim) continue;
-          if (hit.point.y < y - 1e-4) {
+          if (hit.point.y < y - 1e-4 || Math.abs(hit.point.y - lift(hit.point.x, hit.point.z)) < 0.01) {
             ground++;
             continue;
           }

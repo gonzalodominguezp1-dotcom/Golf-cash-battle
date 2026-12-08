@@ -6,9 +6,12 @@ import { BALL_R, CUP_R } from '../physics.js';
 import { THEMES } from '../themes.js';
 import { groundHeight } from './terrain.js';
 import { STATIC_COURSE_PREVIEWS, getCourseDistance } from './coursePreviewStatic.js';
+import { preloadCourseModels } from './courseModel.js';
 
 // La parte sin three.js (catálogo de WebP y distancia) vive en coursePreviewStatic.js.
 export { STATIC_COURSE_PREVIEWS, getCourseDistance };
+// modelos glTF de los hoyos que lo tengan: hay que esperarlos antes de getCoursePreview (síncrona) para que salgan
+export { preloadCourseModels };
 
 /**
  * Caché en memoria para las imágenes de vista previa de los mapas.
@@ -241,7 +244,7 @@ export function getCoursePreview(course, { width = 1600, height = 900, format = 
     scene.add(fill);
 
     // --- Construir la pista 3D real ---
-    buildCourse(scene, course, theme);
+    const view = buildCourse(scene, course, theme);
     if (course.grounded && !isNeon) {
       // sin terreno en la tarjeta: un poco de prado bajo el antegreen para que el
       // green no parezca una lámina flotando; se deshace en el fondo
@@ -315,6 +318,8 @@ export function getCoursePreview(course, { width = 1600, height = 900, format = 
     previewCache.set(cacheKey, dataUrl);
 
     // Liberar geometrías y materiales temporales para no saturar memoria GPU
+    // (el modelo glTF del hoyo no: sus geometrías y materiales son de la caché de modelos)
+    view.model?.dispose(); // lo quita de la escena y libera solo sus materiales propios
     scene.traverse((obj) => {
       if (obj.geometry) obj.geometry.dispose();
       if (obj.material) {

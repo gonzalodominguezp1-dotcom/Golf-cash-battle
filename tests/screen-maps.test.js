@@ -51,7 +51,7 @@ function clickCardButton(root, n) {
   host(root).emit('click', { target: el });
 }
 
-test('mapas: mount devuelve al momento, pinta «Cargando» y luego los 17 hoyos y el desempate', async () => {
+test('mapas: mount devuelve al momento, pinta «Cargando» y luego los 18 hoyos y el desempate', async () => {
   const env = fakeEnv();
   const root = fakeRoot(env);
   const { ctx } = makeCtx(env);

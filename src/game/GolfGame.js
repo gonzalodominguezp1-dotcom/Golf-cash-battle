@@ -5,6 +5,7 @@ import { RemoteBall } from './remoteBall.js';
 import { THEMES } from './themes.js';
 import { buildEnvironment, courseBounds } from './render/environment.js';
 import { buildCourse } from './render/course.js';
+import { preloadCourseModel, waitCourseModel } from './render/courseModel.js';
 import { createCyberFx } from './render/cyberpunkFx.js';
 import { ballPose, groundHeight } from './render/terrain.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -33,6 +34,7 @@ import { createHoleTimer } from './holeTimer.js';
 import { aimPower, approachZoom, clampZoom, dragPower, touchAimPhase, touchReleaseShoots, wheelZoom } from './gestureRules.js';
 import { chunk, collectTextures, keyOf, runSteps, withCap, yieldToMain } from './warmupRules.js';
 import { collectSceneResources, disposeSceneResources } from './render/sceneDisposal.js';
+import { recoverEnvironment } from './render/contextRecovery.js';
 import { setWindField } from './render/assets/wind.js';
 import { setAmbient, setCharge, setRolling, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
 
@@ -148,7 +150,8 @@ export class GolfGame {
     this.renderer.domElement.addEventListener('webglcontextlost', () => { if (!this.disposed) this.cancelNext(); });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
       if (this.disposed) return;
-      this.envMap = null;
+      // el reflejo PMREM vive en un render target: su contenido se perdió; se dibuja de nuevo y se reasigna a la escena
+      this.envMap = recoverEnvironment({ scene: this.scene, envMap: this.envMap, make: () => this.#makeEnvMap() });
       this.renderer.shadowMap.needsUpdate = true;
     });
     // indicador del hoyo: se ve a través de las paredes y, si queda fuera de pantalla, apunta hacia él
@@ -230,6 +233,8 @@ export class GolfGame {
       this.intro = 0;
       this.#ensureInput();
       this.#placeCamera(1, true);
+      // modelo glTF que no llegó a tiempo a la preparación: se pone cuando baje (mismo hoyo)
+      if (this.#modelMissing(course)) this.#lateModel(course);
       if (PERF) perf.mark('load:end');
       ++this.#loadToken; // nada de una carga anterior en vuelo toca este arranque
       this.renderer.domElement.style.visibility = '';
@@ -253,6 +258,8 @@ export class GolfGame {
       this.#ensureInput();
       this.#placeCamera(1, true);
       this.renderer.shadowMap.needsUpdate = true;
+      // modelo glTF que no llegó a tiempo a prepareNext: se pone cuando baje (mismo hoyo)
+      if (this.#modelMissing(course)) this.#lateModel(course);
       ++this.#loadToken;
       this.renderer.domElement.style.visibility = '';
       this.ready = Promise.resolve();
@@ -273,6 +280,9 @@ export class GolfGame {
     this.#ensureInput();
     this.#placeCamera(1, true);
     if (PERF) perf.mark('load:end');
+    // modelo glTF del hoyo aún en camino (Modo Libre, sin preparación): la pista ya está montada con su geometría
+    // de siempre; el modelo se pone encima en cuanto llega (con tope) y antes de enseñar la canvas
+    const modelWait = this.#modelMissing(course) ? this.#lateModel(course) : null;
     if (!WARM_GPU) {
       if (!this.running) this.#startLoop();
       return;
@@ -286,7 +296,8 @@ export class GolfGame {
     const canvas = this.renderer.domElement;
     canvas.style.visibility = 'hidden';
     const sig = { cancelled: false };
-    this.ready = withCap(this.#warmGpu(token, sig), WARM_CAP_MS)
+    this.ready = (modelWait ?? Promise.resolve())
+      .then(() => withCap(this.#warmGpu(token, sig), WARM_CAP_MS))
       .then((r) => { if (!r.ok) sig.cancelled = true; })
       .catch(() => { sig.cancelled = true; })
       .finally(() => {
@@ -370,6 +381,8 @@ export class GolfGame {
     const named = (name, fn) => async () => { onStep?.(name); await fn(); };
     let probes = [];
     const steps = [
+      // modelo glTF del hoyo (course.model): descargado antes de montar la pista, con tope (si no, la de siempre)
+      named('model', () => waitCourseModel(course)),
       named('visuals', () => this.#applyCourseVisuals(course, skin, instance)),
       named('static', () => this.#buildStatic()),
       named('ball', () => {
@@ -395,6 +408,47 @@ export class GolfGame {
     this.preparedKey = keyOf(course, skin, instance, quality);
     onStep?.('ready');
     return true;
+  }
+
+  /** true si el hoyo activo tiene modelo glTF y aún no está puesto (en camino, o llegado tras montar la escena). */
+  #modelMissing(course) {
+    return !!course?.model && !!this.courseView && !this.courseView.model;
+  }
+
+  /**
+   * Pone el modelo glTF del hoyo en la escena activa: espera con tope (MODEL_WAIT_MS) y lo monta si sigue siendo el
+   * mismo hoyo. Si se pasa del tope y la descarga sigue en marcha, lo monta cuando llegue (mismo hoyo). Si falla,
+   * la pista procedural se queda (caída elegante). Resuelve al acabar el primer intento; nunca rechaza.
+   */
+  #lateModel(course) {
+    const view = this.courseView;
+    const first = waitCourseModel(course)
+      .then(() => this.#mountModel(view, course))
+      .catch((err) => { console.warn('modelo del hoyo:', err?.message ?? err); });
+    // llegada tardía (después del tope): sin esperar, en cuanto baje
+    first.then(() => {
+      if (view.model || this.disposed) return;
+      return preloadCourseModel(course).then(() => this.#mountModel(view, course));
+    }).catch((err) => { console.warn('modelo del hoyo:', err?.message ?? err); });
+    return first;
+  }
+
+  /** Monta el modelo en `view` si sigue siendo la escena activa de `course`: compila sus sombreadores y luego lo enseña. */
+  async #mountModel(view, course) {
+    const live = () => !this.disposed && this.courseView === view && this.course === course;
+    if (!live() || view.model) return;
+    const m = view.attachModel?.({ show: false });
+    if (!m) return;
+    // sombreadores compilados antes de enseñarlo: sin tirón en el móvil
+    try {
+      await withCap(this.renderer.compileAsync(m.root, this.camera, this.scene), 4000); // con tope: nunca deja la canvas oculta
+    } catch {
+      try { this.renderer.compile(m.root, this.camera, this.scene); } catch { /* se compila al dibujar */ }
+    }
+    if (!live() || view.model) return;
+    view.showModel();
+    this.#statics?.add(m.root); // es del hoyo: no pasa a la escena siguiente en un intercambio
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   /** Curso, tema, resplandor, calidad y skin propia: lo visual del hoyo, sin estado de juego. */
@@ -497,6 +551,7 @@ export class GolfGame {
     let probes = [];
     const steps = [
       () => yieldToMain(), // nada en la tarea del final del hoyo
+      () => waitCourseModel(course), // modelo glTF del hoyo siguiente (si lo tiene), con tope
       () => {
         this.#stageEnv(n);
         // buildEnvironment mueve el viento compartido al hoyo nuevo: vuelve al actual hasta el intercambio
@@ -1179,6 +1234,10 @@ export class GolfGame {
     if (marks) perf.mark('course:end');
   }
 
+  #makeEnvMap() {
+    return new THREE.PMREMGenerator(this.renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  }
+
   /** Reflejos (PMREM, uno por partida), recorte de luces, límites y lo que es del hoyo (statics). */
   #stageFinish(st, marks = false) {
     const scene = st.scene;
@@ -1188,7 +1247,7 @@ export class GolfGame {
     const glowy = st.theme.sunIntensity < 2 || st.theme.lava || st.theme.neon;
     if (q.env && !glowy) {
       if (marks) perf.mark('pmrem:start', { cached: !!this.envMap });
-      this.envMap ??= new THREE.PMREMGenerator(this.renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+      this.envMap ??= this.#makeEnvMap();
       if (marks) perf.mark('pmrem:end');
       scene.environment = this.envMap;
       scene.environmentIntensity = 0.12;
@@ -2172,7 +2231,16 @@ export class GolfGame {
         this.#vibrate([40, 30, 40]);
         this.onLava?.();
       }
-      if (r.bumper >= 0) {
+      if (r.tree >= 0) {
+        // la bola da en el tronco del roble: golpe seco y caen hojas de la copa
+        const tr = this.course.trees[r.tree];
+        sfx.wall(Math.max(4, r.hit));
+        this.particles.puff(pos, 0xc8a070, 8, 1.4, 0.12);
+        this.particles.puff(new THREE.Vector3(tr.x, tr.h + 1.4, tr.z), 0x6fbf45, 22, 2.2, 0.2);
+        this.squash = Math.max(this.squash, 0.2);
+        this.#addShake(0.2);
+        this.#vibrate(15);
+      } else if (r.bumper >= 0) {
         this.courseView.bumpers[r.bumper].userData.squash = 0.18;
         this.cyberFx?.onBumper(r.bumper);
         sfx.bumper();

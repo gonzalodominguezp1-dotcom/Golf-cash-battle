@@ -1,7 +1,7 @@
 // Mesas (T028): la lista de mesas del lobby de siempre, ahora como pantalla del router. Saldo en la cabecera, última mesa
 // destacada y acceso al grupo. El panel de grupo vive en partyPanel.js (T030).
 // El CSS (tables.css) lo importa el arranque, no este módulo, para poder probarlo en Node.
-import { PLATFORM_COMMISSION, TIERS, potFor, prizeFor } from '../config.js';
+import { PLATFORM_COMMISSION, SECOND_PLACE_BONUS, TIERS, potFor, podiumFor } from '../config.js';
 import { bindHeader, bindLobby, header, listState, lobbyButton } from './components.js';
 import { lastTier, rememberTier } from './hubRules.js';
 import { mountPartyPanel } from './partyPanel.js';
@@ -9,6 +9,7 @@ import { coin, esc, fmt } from './shared.js';
 import { t } from './texts/index.js';
 import './texts/common.js';
 import './texts/tables.js';
+import './texts/sala.js';
 
 const BALANCE_TIMEOUT_MS = 8000; // un monedero que no responde no deja la pantalla colgada: error con Reintentar
 
@@ -41,7 +42,7 @@ export async function mount(root, ctx) {
           <span class="tier-fee">${free ? esc(t('tables.free')) : `${esc(t('tables.entry'))} ${coin(tier.entryFee)}`}</span>
         </div>
         <div class="tier-mid">
-          ${free ? `<span class="tier-prize small">${esc(t('tables.practiceNote'))}</span>` : `<span class="tier-label">${esc(t('tables.guaranteed'))}</span><span class="tier-prize">${coin(prizeFor(tier))}</span><span class="tier-pot">${esc(t('tables.pot'))} ${fmt(potFor(tier))}</span>`}
+          ${free ? `<span class="tier-prize small">${esc(t('tables.practiceNote'))}</span>` : `<span class="tier-prize">${esc(t('tables.upTo', { n: fmt(podiumFor(tier)[0]) }))}</span><span class="tier-pot">${esc(t('tables.pot'))} ${fmt(potFor(tier))} · ${esc(t('tables.places', { second: fmt(podiumFor(tier)[1]), third: fmt(podiumFor(tier)[2]) }))}</span>`}
         </div>
         <button type="button" class="play" data-tier="${tier.id}" data-label="${esc(label)}" ${enough ? '' : 'disabled'}>${esc(enough ? label : t('tables.noFunds'))}</button>
       </div>`;
@@ -60,9 +61,10 @@ export async function mount(root, ctx) {
       <div class="tables-body" data-tables-body="1">${ready ? `
       ${backend?.mode === 'local' ? `<p class="offline">${esc(t('tables.offline', { device }))}</p>` : ''}
       ${paidBlock ? `<button type="button" class="notice account-hint" data-go="account">${esc(t(`tables.paid_block_${paidBlock}`))} ${icon('next')}</button>` : ''}
+      ${backend?.parties ? `<button type="button" class="notice room-link" data-go="room" data-room-link="1"><b>${esc(t('room.link'))}</b><small>${esc(t('room.linkHint'))}</small>${icon('next')}</button>` : ''}
       ${backend?.parties ? '<section class="party-box" data-party-box="1"></section>' : ''}
       <div class="tiers" data-tier-list="1">${TIERS.map((tier) => tierCard(tier, balance, last)).join('')}</div>
-      <p class="legal">${backend?.tournaments ? esc(t('tables.legalLive')) : ''}${esc(t('tables.legalRules', { pct: Math.round(PLATFORM_COMMISSION * 100) }))}</p>` : ''}</div>
+      <p class="legal">${backend?.tournaments ? esc(t('tables.legalLive')) : ''}${esc(t('tables.legalRules', { pct: Math.round(PLATFORM_COMMISSION * 100), bonus: Math.round(SECOND_PLACE_BONUS * 100) }))}</p>` : ''}</div>
       ${lobbyButton()}
     </main>`;
     bindHeader(root, { ...ctx, scope: sc });

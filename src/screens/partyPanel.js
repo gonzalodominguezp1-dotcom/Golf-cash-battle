@@ -8,14 +8,18 @@ import { fromWire } from '../progress/avatar.js';
 import { avatarHtml, coin, esc } from './shared.js';
 import { t } from './texts/index.js';
 import './texts/friends.js';
+import './texts/sala.js';
+import { canKick } from './salaRules.js';
 
 /**
  * mountPartyPanel(box, tierList, balance, ctx) -> { destroy }
  * `tierList` (opcional) son los botones de mesa que cambian de texto según el grupo; sin lista, solo se pinta el panel.
+ * `onKick(member, button)`: si se da (solo la Sala), el líder ve «Expulsar» en cada otro miembro.
+ * `keepState`: no borra el estado del grupo al montar (lo usa la Sala).
  * `given`: lista de amigos ya leída (evita pedirla otra vez); setFriends(lista) la refresca tras cambiar los amigos.
  * ctx: { backend, partyWatch, router, scope, icon }. destroy() baja la suscripción, los clics y para el sondeo.
  */
-export function mountPartyPanel(box, tierList, balance, ctx, { friends: given } = {}) {
+export function mountPartyPanel(box, tierList, balance, ctx, { friends: given, keepState = false, onKick = null } = {}) {
   const { backend, partyWatch, router } = ctx;
   const svc = backend.parties;
   const hasName = Boolean(backend.account?.profile?.username);
@@ -81,7 +85,9 @@ export function mountPartyPanel(box, tierList, balance, ctx, { friends: given } 
           ? (friends.length
             ? `<p class="sub" data-no-online="1">${esc(t('friends.noOnlineFriends'))}</p>`
             : `<p class="sub">${esc(t('friends.noFriendsParty'))}</p><button class="chip-btn" data-go="account">${icon('user-plus')}${esc(t('friends.addFriends'))}</button>`)
-          : `<p class="sub">${esc(t('friends.noFriendsHere'))}</p>`)}`;
+          : (friends.length
+            ? `<p class="sub" data-no-online="1">${esc(t('friends.noOnlineFriends'))}</p>`
+            : `<p class="sub">${esc(t('friends.noFriendsHere'))}</p>`))}`;
     } else {
       // avatar y marco públicos; el tuyo, el equipado ahora mismo (aunque el servidor vaya por detrás)
       const memberAvatar = (m) => (m.me
@@ -90,6 +96,7 @@ export function mountPartyPanel(box, tierList, balance, ctx, { friends: given } 
       const members = p.members.map((m) => `<li class="party-member ${m.ready ? 'ready' : ''}">
           ${memberAvatar(m)}
           <span><b>${m.me ? esc(t('friends.me')) : esc(m.name)}</b><small>${m.leader ? esc(t('friends.leader')) : ''}${esc(t(m.ready ? 'friends.ready' : 'friends.waiting'))}</small></span>
+          ${onKick && canKick(p, m) ? `<button type="button" class="chip-btn party-kick" data-party-kick="${esc(m.name)}" aria-label="${esc(t('room.kickLabel', { name: m.name }))}">${icon('close')}${esc(t('room.kick'))}</button>` : ''}
         </li>`).join('');
       const invitedInfo = new Map((p.invited_players ?? []).map((x) => [x.name, x]));
       const invited = p.invited.map((n) => {
@@ -120,6 +127,9 @@ export function mountPartyPanel(box, tierList, balance, ctx, { friends: given } 
     box.querySelectorAll('[data-invite]').forEach((b) => sc.on(b, 'click', () => apply(() => svc.invite(b.dataset.invite), t('friends.inviteSent', { name: b.dataset.invite }))));
     box.querySelectorAll('[data-join]').forEach((b) => sc.on(b, 'click', () => apply(() => svc.respond(b.dataset.join, true))));
     box.querySelectorAll('[data-no]').forEach((b) => sc.on(b, 'click', () => apply(() => svc.respond(b.dataset.no, false))));
+    for (const b of box.querySelectorAll('[data-party-kick]')) {
+      sc.on(b, 'click', () => { const m = p?.members.find((x) => x.name === b.dataset.partyKick); if (m) onKick?.(m, b); });
+    }
     const leave = box.querySelector('[data-party-leave]');
     if (leave) sc.on(leave, 'click', () => apply(() => svc.leave()));
     const ready = box.querySelector('[data-party-ready]');
@@ -144,8 +154,8 @@ export function mountPartyPanel(box, tierList, balance, ctx, { friends: given } 
     }, 30000);
   }
 
-  partyWatch.state = null;
-  paint(null);
+  if (!keepState) partyWatch.state = null; // Mesas arranca de cero; la Sala conserva el último estado conocido (sin parpadeo)
+  paint(keepState ? partyWatch.state : null);
   if (hasName) {
     scope.sub(partyWatch.subscribe((state, info) => {
       if (!alive()) return;
@@ -164,7 +174,7 @@ export function mountPartyPanel(box, tierList, balance, ctx, { friends: given } 
       if (gone) return;
       gone = true;
       scope.dispose(); // baja la suscripción y los clics pintados
-      partyWatch.stop?.();
+      if (hasName) partyWatch.stop?.(); // solo resta quien sumó con start()
     },
   };
 }

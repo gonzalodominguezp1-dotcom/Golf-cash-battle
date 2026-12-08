@@ -142,10 +142,12 @@ test('un torneo nuevo sin suscriptores no se marca como visto; al suscribirse se
   assert.deepEqual(got, ['x9']);
 });
 
-test('start; stop; start sin esperar deja un solo timer y start repetido no duplica', async () => {
+test('start; stop; start sin esperar deja un solo timer y start repetido no duplica el sondeo (cuenta 2 usuarios)', async () => {
   const { w, timers } = setup();
   w.start(); w.stop(); w.start(); w.start();
   await flush();
+  assert.equal(timers.live(), 1);
+  w.stop(); // quedan 1 de 2
   assert.equal(timers.live(), 1);
   w.stop();
   assert.equal(timers.live(), 0);
@@ -184,4 +186,77 @@ test('stop mientras tournaments.get está en vuelo no dispara onNewMatch', async
   release();
   await flush();
   assert.deepEqual(got, []);
+});
+
+test('si abrir el torneo falla una vez (get o aviso), no queda marcado como visto y el siguiente intento lo abre', async () => {
+  for (const failing of ['get', 'open']) {
+    let calls = 0;
+    const opened = [];
+    const { w, timers, set } = setup({
+      tournaments: { get: async (id) => { calls += 1; if (failing === 'get' && calls === 1) throw new Error('red'); return { id, status: 'open', me: { finished: false } }; } },
+    });
+    set({ party: { tournament_id: 't1' }, invites: [] });
+    let first = true;
+    w.onNewMatch(async (m) => { if (failing === 'open' && first) { first = false; throw new Error('saldo'); } opened.push(m.id); });
+    w.start();
+    await flush();
+    assert.deepEqual(opened, [], `${failing}: el primer intento falla`);
+    await timers.fire();
+    assert.deepEqual(opened, ['t1'], `${failing}: el segundo lo abre`);
+    w.stop();
+  }
+});
+
+test('si el aviso lanza pero la partida ya se abrió, no se reabre (no se abandona el torneo pagado)', async () => {
+  const opened = [];
+  let live = null;
+  const { w, timers, set } = setup({ isOpen: (id) => live === id });
+  set({ party: { tournament_id: 't1' }, invites: [] });
+  w.onNewMatch(async (m) => { opened.push(m.id); live = m.id; throw new Error('fallo dentro de beginLive'); });
+  w.start();
+  await flush();
+  await timers.fire();
+  await timers.fire();
+  assert.deepEqual(opened, ['t1'], 'enterLive se llama una sola vez');
+  w.stop();
+});
+
+test('contador de usuarios: stop solo para al llegar a 0 (Mesas <-> Amigos monta la nueva antes de destruir la vieja)', async () => {
+  const { w, timers } = setup();
+  w.start(); // pantalla vieja
+  w.start(); // pantalla nueva, montada antes de destruir la vieja
+  await flush();
+  assert.equal(w.users(), 2);
+  w.stop(); // se destruye la vieja
+  assert.equal(w.users(), 1);
+  assert.equal(timers.live(), 1); // el sondeo sigue vivo
+  w.stop();
+  assert.equal(w.users(), 0);
+  assert.equal(timers.live(), 0);
+});
+
+test('stop de más no baja de 0 ni rompe un start posterior', async () => {
+  const { w, timers } = setup();
+  w.stop();
+  w.stop();
+  assert.equal(w.users(), 0);
+  w.start();
+  await flush();
+  assert.equal(timers.live(), 1);
+  w.stop();
+  assert.equal(timers.live(), 0);
+});
+
+test('stop({ force: true }) lo para del todo aunque haya varios usuarios', async () => {
+  const { w, timers } = setup();
+  w.start(); w.start(); w.start();
+  await flush();
+  w.stop({ force: true });
+  assert.equal(w.users(), 0);
+  assert.equal(timers.live(), 0);
+  w.start(); // vuelve a arrancar limpio
+  await flush();
+  assert.equal(w.users(), 1);
+  assert.equal(timers.live(), 1);
+  w.stop();
 });

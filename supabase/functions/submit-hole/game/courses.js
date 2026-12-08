@@ -87,6 +87,33 @@ const waterBox = (x0, x1, z0, z1, flow) => ({ poly: [[x0, z0], [x1, z0], [x1, z1
 // puente de hielo estrecho de la derecha.
 const GLACIER_RAMP = ramp({ x: -3, z: -5.1, w: 1.6, d: 1.6 });
 
+// El Viejo Roble: el hoyo está en un rincón cerrado a la derecha, y por el
+// campo se llega rodeando (subir por la izquierda, cruzar arriba y bajar por
+// la entrada del rincón). Junto a la salida, una rampa apunta fuera del campo,
+// hacia un roble enorme que hay detrás de la valla (trees: solo lo toca la
+// bola que vuela). Si la bola sale de la rampa y le da al tronco por su cara
+// de delante, vuelve por encima de la valla y cae en el rincón del hoyo: el
+// hoyo en uno es posible (el hoyo está en un embudo que recoge la bola),
+// pero hay que medir dirección y fuerza (ver tests/oak-tree.test.js). Si no
+// le das al roble, la bola cae fuera y vuelves a tirar desde la salida.
+const OAK_RAMP = ramp({ x: 2.6, z: 4.2, w: 1.5, d: 1.3, dir: [1, 0], lift: 0.55 });
+
+// La Selva Esmeralda: cuatro terrazas de selva en zigzag (se baja por la
+// derecha, por la izquierda y otra vez por la derecha) con el hoyo abajo a la
+// izquierda. Dos maneras de empezar:
+// - el camino seguro: por el paso de la derecha y el puente de troncos del río
+//   (x 5,2..6,8), que hay que cruzar recto;
+// - el atajo: la rampa de la liana, justo delante de la salida, salta el primer
+//   muro y el río. Floja no despega o rebota en el muro; a medias (60-75 %)
+//   cae al agua y vuelve al sitio del golpe; fuerte cruza (frena con maxV, así
+//   que nunca pasa del segundo muro).
+// En la tercera terraza unas ruinas obligan a subir antes de bajar por la
+// derecha; abajo, la charca tapa el hoyo: se entra por debajo de ella.
+// Jugando perfecto: 4 golpes por el atajo y 5 por el puente
+// (scripts/route-planner.mjs, y con --no-ramp 0). Rivales: unos 7-8.
+// El modelo de Blender (model) solo se ve: la física sigue siendo esta.
+const SELVA_LIANA = ramp({ x: -2.2, z: 11.3, w: 1.6, d: 1.5, maxV: 6.7 });
+
 export const COURSES = [
   {
     name: 'Zigzag',
@@ -509,6 +536,116 @@ export const COURSES = [
       { poly: [[-0.6, 2.4], [0.8, 2.6], [1.8, 1.6], [1.6, -0.6], [0.4, -1.3], [-0.9, -0.8], [-1.4, 0.8]], flow: [1, 0], water: true },
     ],
     waypoints: [[3, 6.4], [3, 3.6], [-2.8, 2.4], [-3, -2.6], [-3, -9.6]],
+  },
+  {
+    name: 'El Viejo Roble',
+    tip: 'Rodea los muros para llegar al rincón del hoyo... o sube la rampa, rebota en el roble de fuera y busca el hoyo en uno',
+    par: 4,
+    theme: 'meadowDay',
+    grounded: true,
+    tee: [-2.6, 4.2],
+    // la cámara sale mirando al camino largo (el hueco de arriba): para ir al roble hay que girarla
+    aimYaw: 0,
+    cup: [2.6, -1],
+    outline: [[-4, 6], [-4, -7], [4, -7], [4, 6]],
+    walls: [
+      // la salida queda separada del resto: se sube por el hueco de la izquierda
+      [[-0.8, 2.4], [4, 2.4]],
+      // el rincón del hoyo: solo se entra por arriba a la derecha
+      [[1.2, 2.4], [1.2, -3.4]],
+      [[1.2, -3.4], [2.6, -3.4]],
+      ...OAK_RAMP.walls,
+    ],
+    bumpers: [
+      { x: -2.2, z: -1.2, r: 0.38 },
+      { x: -0.4, z: -4.6, r: 0.38 },
+    ],
+    // arena a la entrada del rincón: frena los tiros fuertes de banda (el embudo no los recoge)
+    sand: [{ x: -2.4, z: -6.1, w: 2.4, d: 1.2 }, { x: 3.3, z: -3.95, w: 1.4, d: 1.1 }],
+    spinners: [],
+    movers: [{ x: 0.2, z: -1, w: 0.6, d: 0.6, axis: 'z', range: 1.2, speed: 1.2 }],
+    ramps: [OAK_RAMP.ramp],
+    // el roble, fuera del campo, detrás de la valla de la derecha
+    trees: [{ x: 4.8, z: 4.2, r: 0.5, h: 2.5 }],
+    // el hoyo está en un embudo (montículo hundido: accel < 0 tira hacia dentro): lo que cae cerca rueda al hoyo
+    mounds: [{ x: 2.6, z: -1, top: 0.3, base: 1.4, accel: -3.5, tint: 0xb8f09a }],
+    waypoints: [[-2.4, 3.2], [-2.8, -3.2], [0.6, -5.9], [3.3, -5.2], [3.3, -2.6]],
+  },
+  {
+    name: 'La Selva Esmeralda',
+    tip: 'Baja las terrazas en zigzag. Atajo: salta el muro y el río con la rampa de la liana, ¡con fuerza o al agua! Si no, cruza por el puente de la derecha',
+    par: 6,
+    maxStrokes: 12,
+    theme: 'jungle',
+    // el glb pone solo el césped del campo (capa 'floor': los laterales y orillas del agua siguen siendo del motor) y
+    // las estructuras; muros, rampa, arena, agua, terreno y decorado son los del motor. zones: huellas de las estructuras (templo, arco, columnas, cabezas, bloques) en el
+    // mismo orden que 01-TOOLS/blender/selva/zones.json, que las genera: sin decorado dentro y, con flat, terreno
+    // allanado para que asienten. Solo visual
+    model: {
+      url: '/models/selva-blender.glb',
+      hide: ['floor'],
+      // puente de madera arqueado (nodo vis_bridge) sobre el paso seco del río: solo visual, la física sigue plana.
+      // La bola se dibuja sobre su tablero, y = h·sin(π·t) de z0 a z1 (courseModelRules.js, bridgeHeight)
+      bridges: [{ x0: 5.2, x1: 6.8, z0: 6.1, z1: 9.0, h: 0.25, axis: 'z' }],
+      zones: [
+        { poly: [[-1.55, -23.25], [8.0, -20.29], [11.25, -30.8], [1.7, -33.75]], flat: true },
+        { poly: [[-4.99, -22.01], [-0.54, -23.15], [-1.01, -24.99], [-5.46, -23.85]], flat: true },
+        { x: -6.5, z: -24.0, r: 0.95, flat: true },
+        { x: 11.0, z: -24.5, r: 0.95, flat: true },
+        { x: 11.0, z: -21.0, r: 0.95, flat: true },
+        { x: -11.5, z: -20.5, r: 0.95, flat: true },
+        { poly: [[-12.86, -2.84], [-12.86, -5.16], [-15.05, -5.16], [-15.05, -2.84]], flat: true },
+        { poly: [[11.66, 3.84], [11.66, 6.16], [13.85, 6.16], [13.85, 3.84]], flat: true },
+        { x: -16.86, z: 8.65, r: 1.06 },
+        { x: -11.09, z: 18.04, r: 0.88 },
+        { x: 12.92, z: 14.62, r: 1.06 },
+        { x: 11.09, z: -6.3, r: 0.88 },
+        { x: 8.64, z: 23.84, r: 1.1 },
+        { x: 5.38, z: 23.96, r: 0.95 },
+        { x: -10.77, z: -10.15, r: 0.89 },
+        { x: -13.54, z: -13.26, r: 1.14 },
+        { x: -12.03, z: -17.47, r: 0.84 },
+        { x: -14.73, z: -1.23, r: 0.97 },
+        { x: -7.58, z: -20.24, r: 0.92 },
+        { x: -11.5, z: -2.09, r: 0.84 },
+      ],
+    },
+    tee: [-2.2, 15.2],
+    cup: [-5.2, -14.2],
+    outline: [[-6.6, 17], [6.6, 17], [8, 15.6], [8, -15.6], [6.6, -17], [-6.6, -17], [-8, -15.6], [-8, 15.6]],
+    walls: [
+      // las terrazas: se baja por la derecha, por la izquierda y por la derecha
+      // (sobresalen 0,1 m del contorno: así route-planner no cuela el camino por la esquina)
+      [[-8.1, 9.4], [3.6, 9.4]],
+      [[-3.6, -0.1], [8.1, -0.1]],
+      [[-8.1, -9.1], [3.6, -9.1]],
+      // las ruinas de la tercera terraza: obligan a subir antes de bajar por la derecha
+      [[0.2, -9.1], [0.2, -3.4]],
+      ...SELVA_LIANA.walls,
+    ],
+    bumpers: [
+      { x: 0.6, z: 11, r: 0.38 },
+      { x: 2.2, z: 2.2, r: 0.36 },
+      { x: -3.4, z: -6, r: 0.36 },
+      { x: 3.4, z: -15, r: 0.34 },
+    ],
+    sand: [
+      { x: 5.9, z: 15.3, w: 2.4, d: 2.2 },
+      { x: -6.8, z: -2.7, w: 2.2, d: 1.6 },
+      { x: -7.25, z: -14.2, w: 1.3, d: 2.4 },
+    ],
+    spinners: [{ x: 5.8, z: -4.8, len: 2.4, speed: 1.3 }],
+    movers: [{ x: -1, z: 1.8, w: 0.6, d: 0.6, axis: 'x', range: 1.6, speed: 1.1 }],
+    ramps: [SELVA_LIANA.ramp],
+    lava: [
+      // el río de la segunda terraza: cruza de lado a lado bajo el primer muro;
+      // por la derecha se pasa por el puente de troncos (x 5,2..6,8)
+      { poly: [[-7.85, 9.2], [-1.6, 9.2], [-0.6, 8.3], [5.2, 8.3], [5.2, 6.8], [3.4, 6.6], [1.4, 7], [-0.6, 6.7], [-2.6, 6.5], [-5, 6.8], [-7.85, 6.5]], flow: [1, 0], water: true },
+      { poly: [[6.8, 8.3], [7.85, 8.3], [7.85, 6.8], [6.8, 6.8]], flow: [1, 0], water: true },
+      // la charca que tapa el hoyo por arriba: se llega por debajo
+      { poly: [[-3.8, -10.9], [-1.6, -10.8], [-0.8, -12], [-1.4, -13.4], [-3, -13.7], [-4, -12.4]], flow: [0, 1], water: true },
+    ],
+    waypoints: [[6, 8.9], [6, 6.2], [-5.8, -0.7], [1.6, -1.8], [5.8, -9.7], [0.6, -15.3]],
   },
 ];
 

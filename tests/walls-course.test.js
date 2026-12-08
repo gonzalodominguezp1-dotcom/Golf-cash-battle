@@ -95,7 +95,9 @@ test('muros: cada muro va de un extremo al otro de su segmento (WALL_HALF de má
 
 test('física: WALL_HALF y wallSegmentsOf no cambian (valores de antes)', () => {
   assert.equal(WALL_HALF, 0.15);
-  const s = JSON.stringify(ALL.map(wallSegmentsOf));
+  // los 17 hoyos de antes y el desempate (los hoyos nuevos van al final y no cuentan)
+  const before = [...COURSES.slice(0, 17), TIEBREAK_COURSE];
+  const s = JSON.stringify(before.map(wallSegmentsOf));
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
@@ -103,7 +105,7 @@ test('física: WALL_HALF y wallSegmentsOf no cambian (valores de antes)', () => 
   }
   assert.equal(s.length, 4789);
   assert.equal(h.toString(16), '8cbdd917');
-  assert.equal(ALL.reduce((a, c) => a + wallSegmentsOf(c).length, 0), 191);
+  assert.equal(before.reduce((a, c) => a + wallSegmentsOf(c).length, 0), 191);
 });
 
 test('wallBlocksBall: usa la altura nueva del muro (0,37 + 0,04 de margen)', () => {

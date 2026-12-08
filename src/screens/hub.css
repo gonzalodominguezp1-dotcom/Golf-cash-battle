@@ -195,6 +195,10 @@
   85% { transform: translateX(400%) skewX(-18deg); opacity: 1; }
   100% { transform: translateX(400%) skewX(-18deg); opacity: 0; }
 }
+/* «Volver a sala»: el propio JUGAR cambia el texto y lleva un recuadro de borde dorado grueso (el indicador no es solo color) */
+.hub-play-slot { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.hub-play--room { outline: 4px solid #ffd34d; outline-offset: 4px; }
+.hub-play--room .hub-play-t { font-size: 20px; letter-spacing: 0; line-height: 1.05; text-align: center; }
 @media (prefers-reduced-motion: reduce) {
   .hub-play { animation: none; }
   .hub-shine { animation: none; display: none; }

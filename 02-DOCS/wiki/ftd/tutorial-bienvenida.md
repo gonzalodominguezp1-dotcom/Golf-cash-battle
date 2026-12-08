@@ -4,6 +4,8 @@ branch: la-chaqueta-bionica-tarea-02-tutorial
 status: in-progress
 ---
 
+> **Sustituido** (2026-12-04) por el tutorial guiado: `02-DOCS/wiki/ftd/tutorial-guiado.md`. Sigue valiendo lo de cuándo sale el popup (`welcomeFlow`).
+
 # Popup de bienvenida y tutorial por pasos
 
 ## Intent

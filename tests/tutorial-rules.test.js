@@ -1,12 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  STEP_IDS, deviceFromPointer, otherDevice, startTour, nextStep, prevStep, toggleDevice, tourView,
-  shouldOffer, claimOutcome, canShowNow, tutorialKey, firstPaint,
-} from '../src/screens/tutorialRules.js';
+import * as rules from '../src/screens/tutorialRules.js';
 
-test('pasos: orden fijo, un solo paso de controles', () => {
-  assert.deepEqual(STEP_IDS, ['intro', 'controls', 'timer', 'tables', 'skins', 'friends', 'finish']);
+const { deviceFromPointer, otherDevice, shouldOffer, claimOutcome, canShowNow, tutorialKey, firstPaint } = rules;
+
+test('el tutorial por pasos viejo ya no existe: lo sustituye el guiado (guidedTourRules.js)', () => {
+  for (const k of ['STEP_IDS', 'startTour', 'nextStep', 'prevStep', 'toggleDevice', 'tourView']) assert.equal(rules[k], undefined, k);
 });
 
 test('dispositivo: puntero grueso = móvil, si no ordenador', () => {
@@ -15,53 +14,6 @@ test('dispositivo: puntero grueso = móvil, si no ordenador', () => {
   assert.equal(deviceFromPointer(undefined), 'desktop');
   assert.equal(otherDevice('mobile'), 'desktop');
   assert.equal(otherDevice('desktop'), 'mobile');
-});
-
-test('tour: empieza en el primer paso con el dispositivo que se usa', () => {
-  const s = startTour('mobile');
-  const v = tourView(s);
-  assert.equal(v.id, 'intro');
-  assert.equal(v.device, 'mobile');
-  assert.equal(v.first, true);
-  assert.equal(v.last, false);
-  assert.deepEqual([v.current, v.total], [1, STEP_IDS.length]);
-  assert.equal(v.pct, Math.round(100 / STEP_IDS.length));
-});
-
-test('tour: dispositivo desconocido cae a ordenador', () => {
-  assert.equal(tourView(startTour('tablet')).device, 'desktop');
-});
-
-test('tour: siguiente y atrás no se salen de los límites', () => {
-  let s = startTour('desktop');
-  s = prevStep(s);
-  assert.equal(tourView(s).current, 1);
-  for (let i = 0; i < 20; i++) s = nextStep(s);
-  const v = tourView(s);
-  assert.equal(v.id, 'finish');
-  assert.equal(v.last, true);
-  assert.equal(v.pct, 100);
-  s = prevStep(s);
-  assert.equal(tourView(s).id, 'friends');
-});
-
-test('tour: las funciones no mutan el estado', () => {
-  const s = startTour('desktop');
-  const n = nextStep(s);
-  assert.equal(tourView(s).current, 1);
-  assert.equal(tourView(n).current, 2);
-});
-
-test('controles: ver el otro dispositivo y volver; se recuerda al avanzar', () => {
-  let s = nextStep(startTour('mobile'));
-  assert.equal(tourView(s).id, 'controls');
-  assert.equal(tourView(s).device, 'mobile');
-  s = toggleDevice(s);
-  assert.equal(tourView(s).device, 'desktop');
-  s = prevStep(nextStep(s));
-  assert.equal(tourView(s).device, 'desktop');
-  s = toggleDevice(s);
-  assert.equal(tourView(s).device, 'mobile');
 });
 
 test('cuándo se ofrece: solo recién verificado y sin marca local', () => {

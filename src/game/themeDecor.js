@@ -70,6 +70,8 @@ export const THEME_DECOR = {
       rail: 0xf4f4f0, accentRails: false, frame: 0x7a4c2a, spine: 0x8a5a30, plate: 0x8f949c, plateAlt: 0x6f747e, lip: 0xe8b83c, sign: 0xfffaf0, glow: 0,
     },
     boost: { kind: 'fair', base: 0x2f86d6, baseAlt: 0x4a9fe8, arrow: 0xfffaf0, arrowEdge: 0xe8483a, frame: 0xe8483a, frameAlt: 0x9e2f24, accent: 0xfffaf0, speed: 1.4, glow: 0, pulse: false },
+    // El Viejo Roble: rampa de tablas de feria (madera clara con flechas rojas y blancas)
+    ramp: { kind: 'wood', slab: 0.05, inset: 0.04, speed: 0.6, deck: 0xb07a45, edge: 0x8a5a32, under: 0x3a2616, support: 0x7d776a, arrow: 0xfffaf0, arrowGlow: 0, accent: 0xe8483a, accentGlow: 0, stripeA: 0xe8483a, stripeB: 0xfffaf0, seam: 0x5e3b1e },
     bunker: { snow: false, tint: 0xfff6e2, glow: 0.12, glowColor: 0xffffff, height: 0.035, rim: 0.78, damp: [0.06, 1.4], grain: [0.18, 90], deco: { shape: 'pebble', density: 0.07, size: 0.035, scale: 3, a: 0xa89a84, b: 0x7a705e }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
   },
   jungle: {
