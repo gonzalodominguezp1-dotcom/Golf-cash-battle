@@ -38,6 +38,7 @@ import { createLiveClose } from './match/liveClose.js';
 import { notify } from './ui/notifyPopup.js';
 import { createNotifier } from './ui/notifier.js';
 import { createPartyWatch } from './match/partyWatch.js';
+import { createHubWatch } from './match/hubWatch.js';
 import { createReplayController } from './match/replayController.js';
 import { inRoom, replayRoute } from './match/replayRules.js';
 import { paintReplayButton } from './ui/replayButton.js';
@@ -1947,11 +1948,10 @@ function startRouting(b) {
   screenHost.attach();
   // llegar al hub: reintento del popup de bienvenida y retomar el tutorial guiado; el tutorial sigue la ruta (Mapas)
   // el hub no tiene panel de grupo: aquí se sondea el grupo mientras es la pantalla de arriba, para abrir el torneo si la sala lo completa
-  let hubWatch = null;
+  const hubWatch = createHubWatch({ getPartyWatch: () => partyWatch, rootId: ROOT_SCREEN, hasName: () => b.account?.profile?.username });
   router.subscribe(() => {
     const id = router.top?.id;
-    hubWatch?.(); // un stop forzado (releasePlay) lo pudo anular: se vuelve a pedir cada vez
-    hubWatch = id === ROOT_SCREEN && b.account?.profile?.username ? partyWatch?.start() : null;
+    hubWatch(id);
     tutorialView?.onRoute(id);
     if (id === ROOT_SCREEN) {
       welcome?.start();
