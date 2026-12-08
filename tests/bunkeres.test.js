@@ -28,11 +28,11 @@ const roundedSd = (x, y, hw, hd, r) => {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 };
 
-test('hay 33 búnkeres en 16 temas, y todos tienen ficha', () => {
+test('hay 37 búnkeres en 17 temas, y todos tienen ficha', () => {
   // 24 + los 2 de El Viejo Roble (meadowDay) + los 3 de La Selva Esmeralda (jungle)
-  // + los 4 de El Santuario Celestial (heaven)
-  assert.equal(SAND.length, 33);
-  assert.equal(SAND_THEMES.length, 16);
+  // + los 4 de El Santuario Celestial (heaven) + las 4 calvas de El Gran Estadio (stadium)
+  assert.equal(SAND.length, 37);
+  assert.equal(SAND_THEMES.length, 17);
   for (const id of SAND_THEMES) assert.ok(BUNKER_FICHAS[id], `ficha de ${id}`);
   assert.deepEqual(Object.keys(BUNKER_FICHAS).sort(), [...SAND_THEMES].sort());
 });

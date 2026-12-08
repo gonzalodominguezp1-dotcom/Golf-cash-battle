@@ -1,0 +1,46 @@
+---
+author: Chakets (compañero, rama la-chaqueta-bionica)
+branch: la-chaqueta-bionica-estadio
+status: review
+---
+
+# El Gran Estadio (hoyo 21, índice 20)
+
+## Intención
+
+Mapa dentro de un estadio de fútbol clásico de cuatro gradas, inspirado en el Bernabéu antiguo (referencias del
+usuario, 2026-12-08). Se juega sobre el césped del terreno de juego, con sus rayas y líneas. Grande y complejo:
+media de 15 a 20 golpes; perfecto en 7-8 con tiros casi siempre al 100 %.
+
+## Alcance
+
+- Física con piezas que ya existen (`courses.js`). No se toca `physics.js`.
+- Tema nuevo `stadium` (noche de partido): `themes.js`, `themeDecor.js`. Niebla lejana nueva (`fogNear`/`fogFar`).
+- Muros: los de neón del juego con paleta propia (`wallNeon`, sin el entorno neón).
+- Modelo de Blender en `01-TOOLS/blender/estadio/` → `public/models/estadio-blender.glb`. Solo césped y estructuras;
+  todo lo demás, assets del juego (petición del usuario).
+- Sin escudo ni nombre del club: letras GOLF CASH BATTLE y un emblema propio (marca registrada; juego de pago).
+- Fuera: activar el hoyo online (migración `course_count` y `course_max_strokes`) y desplegar. Se pide permiso aparte.
+
+## Trazado
+
+Tres calles en serpentina (vallas en x ±6): se sube por la banda izquierda, se baja por el centro y se sube por la
+derecha hasta el túnel que entra al círculo central (hoyo en el punto central). Atajos: gol en la portería norte
+(portal, con portero móvil) → sale en la sur; rampa sobre la ría de la banda derecha (`maxV` 8: solo a tope).
+Obstáculos: 4 aspersores (aspas), 4 calvas (arena), 4 balones (setas), 3 bloques, barrera con gancho ante el túnel.
+Par 15, máximo 30.
+
+## Checklist
+
+- [x] Trazado en `courses.js` — prueba: `route-planner` mínimo 7 (5 de 7 golpes al 100 %); 9 sin el gol; 7 sin rampa.
+- [x] Media 15-20 — prueba: bots 17,8 / 15,3 / 15,4 / 17,1 / 14,8 (habilidad .3/.5/.7/.85/.9), 11-12 de 12 acaban.
+- [x] Tema `stadium` y ficha de decorado — prueba: tests de temas en verde.
+- [x] La ría se ve — prueba: rayo vertical en (11, 13,6) da agua; sin el embudo del hoyo (el césped con relieve no recorta el agua).
+- [x] Modelo glb ≤ 3 MB — prueba: 2 877 064 bytes, ~49k triángulos; red de porterías en MASK.
+- [x] El glb en el motor real — prueba: captura sin ventana con el modelo cargado (`02-DOCS/raw/estadio/estadio_motor_vista_general.webp`): caras, texturas y capas ocultas bien.
+- [x] Vista previa `public/courses/course-21.webp` con `pnpm previews:capture`.
+- [x] Espejo del servidor sincronizado (`pnpm sync:functions`).
+- [x] `pnpm test` en verde — prueba: 2339/2339 (2026-12-08).
+- [x] Renders de Blender en `02-DOCS/raw/estadio/`.
+- [ ] Prueba en el juego — la hace el usuario.
+- [ ] Activar online — pide permiso aparte.

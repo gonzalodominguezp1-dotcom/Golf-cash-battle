@@ -44,6 +44,7 @@ export const WALL_FAMILY = Object.freeze({
   neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
   heaven: 'stone',
+  stadium: 'neon',
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.

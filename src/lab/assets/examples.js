@@ -98,6 +98,7 @@ const WALL_FAMILY = {
   neon: (t, p) => makeAsciiNeonWall(WALL_LAB_LEN, t, { level: p.level }),
   neonPink: (t, p) => makeAsciiNeonWall(WALL_LAB_LEN, t, { level: p.level }),
   cyber2078: (t, p) => makeAsciiNeonWall(WALL_LAB_LEN, t, { level: p.level }),
+  stadium: (t, p) => makeAsciiNeonWall(WALL_LAB_LEN, t, { level: p.level }),
   snow: (t, p) => makeIceWall(WALL_LAB_LEN, t, { level: p.level }),
   glacier: (t, p) => makeIceWall(WALL_LAB_LEN, t, { level: p.level }),
 };

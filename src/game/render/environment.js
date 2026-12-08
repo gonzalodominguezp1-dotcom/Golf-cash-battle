@@ -140,8 +140,9 @@ export function buildEnvironment(scene, course, theme, rng) {
     }),
   );
   scene.add(sky);
-  // hoyo 15: niebla magenta a media distancia (theme.cyberFog); el resto de temas, sin cambios
-  scene.fog = new THREE.Fog(theme.cyberFog ?? theme.skyHorizon, 40, 120);
+  // hoyo 15: niebla magenta a media distancia (theme.cyberFog); el estadio la lleva lejos (fogNear/fogFar: sus gradas
+  // están a 30-60 m); el resto de temas, sin cambios
+  scene.fog = new THREE.Fog(theme.cyberFog ?? theme.skyHorizon, theme.fogNear ?? 40, theme.fogFar ?? 120);
 
   // --- luces ---
   scene.add(new THREE.HemisphereLight(theme.skyHorizon, theme.groundMid, theme.ambient));

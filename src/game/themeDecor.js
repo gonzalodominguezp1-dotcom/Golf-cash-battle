@@ -131,6 +131,17 @@ export const THEME_DECOR = {
     pit: { wall: [[0, 0xe8dcc4, 0.1], [0.15, 0xcdbb9a, 0.05], [0.4, 0xa89678, 0], [0.8, 0xc8d8ec, 0.15], [1.4, 0xeaf4ff, 0.4], [2.2, 0xffffff, 0.6]], shadeJitter: 0.12, floor: { color: 0xffffff, glow: 0.7 }, veins: { count: { low: 0, medium: 2, high: 4 }, len: 0.6, width: 0.025, color: 0xffe08a, glow: 0.8 }, icicles: { count: { low: 0, medium: 0, high: 0 }, len: [0.1, 0.2], radius: 0.03, color: 0xfffaf0, tip: 0xffffff, glow: 0 }, rim: { width: 0.2, edgeW: 0.03, stripe: 0.32, slant: 0.12, jag: 0.03, a: 0xfffaf0, aGlow: 0.1, b: 0xe0a92a, bGlow: 0.3, edge: 0xffe08a, edgeGlow: 0.7 }, pulse: { speed: 0.6, amount: 0.1 } },
     bunker: { snow: true, tint: 0xffffff, glow: 0.35, glowColor: 0xfff4dc, height: 0.05, rim: 0.85, damp: [0, 1], grain: [0.06, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xffffff, b: 0xffffff }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
   },
+  // estadio de noche: blanco y azul del estadio con oro. Setas de cristal blanco, calvas de tierra batida que frenan,
+  // rampa y aceleradores de césped artificial con rayas blancas, y el aro del hoyo como el punto central iluminado
+  stadium: {
+    obstacles: { kind: 'ice', colors: [0x2f6fe0, 0xffffff, 0xf2c94c], body: 0xffffff, trim: 0x9fc4ff, warn: [0x1f4fb0, 0xffffff], glow: 0.35, warnGlow: 0.25 },
+    cupRim: { kind: 'sunburst', ring: 0xffffff, ringGlow: 0.7, a: 0xffffff, b: 0x9fc4ff, c: 0xf2c94c, tip: 0xffffff, glow: 0.55, pulse: 0.3 },
+    motes: { kind: 'firefly', count: 70, color: 0xffffff, accent: 0xf2c94c, size: 0.08, rise: 0.1, sway: 0.5 },
+    stars: { tints: [0xffffff, 0xcfe0ff, 0xfff0d0], band: 0.35, tilt: 0.3, size: 0.8, twinkle: 0.4 },
+    ramp: { kind: 'ice', slab: 0.04, inset: 0.04, speed: 0.8, deck: 0x2f8a33, edge: 0xffffff, under: 0x1f3a6a, support: 0xdfe6f2, arrow: 0xffffff, arrowGlow: 0.6, accent: 0x9fc4ff, accentGlow: 0.4, stripeA: 0xffffff, stripeB: 0x1f4fb0, seam: 0x256f2a },
+    boost: { kind: 'ice', base: 0x2f8a33, baseAlt: 0x256f2a, arrow: 0xffffff, arrowEdge: 0x2f6fe0, frame: 0xffffff, frameAlt: 0xc8d4e8, accent: 0xffffff, speed: 1.6, glow: 0.4, pulse: false },
+    bunker: { snow: false, tint: 0xc89a6a, glow: 0.12, glowColor: 0xffe2c0, height: 0.03, rim: 0.78, damp: [0.08, 1.3], grain: [0.2, 90], deco: { shape: 'pebble', density: 0.05, size: 0.03, scale: 3, a: 0x8a6440, b: 0x6a4a30 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
   glacier: {
     obstacles: { kind: 'ice', colors: [0x3fa6dc, 0x4f8fe0], body: 0xfbfdff, trim: 0x9fdcf6, warn: [0x1a5fc0, 0xf4fbff], glow: 0.05, warnGlow: 0.05 },
     cupRim: { kind: 'frost', ring: 0x1f5f94, ringGlow: 0, a: 0x3f8fc4, b: 0x5fb0dc, c: 0x2f7fb3, tip: 0x8fd0f0, glow: 0, pulse: 0 },
