@@ -1,7 +1,7 @@
 ---
 author: Chakets (compañero, rama la-chaqueta-bionica)
 branch: la-chaqueta-bionica-cielo
-status: in-progress
+status: review
 ---
 
 # El Santuario Celestial (hoyo 20, índice 19)
@@ -11,7 +11,7 @@ status: in-progress
 Mapa angelical hecho con Blender. Isla flotante de piedra estilo «Avatar» sobre un mar de nubes.
 El primer golpe entra por un aro dorado de luz. El resto tiene muros estrechos, formas redondas,
 espiral, looping, saltos, rebotes y un atajo con un árbol que rebota, como en El Viejo Roble.
-Media de unos 12 golpes. Perfecto en 4.
+Par 8. Media de unos 12 golpes. Perfecto en 4.
 
 ## Alcance
 
@@ -23,19 +23,24 @@ Media de unos 12 golpes. Perfecto en 4.
 
 ## Checklist
 
-- [ ] Trazado en `courses.js` — prueba: plano desde arriba revisado.
-- [ ] Perfecto = 4 — prueba: `scripts/route-planner.mjs`.
-- [ ] Media de unos 12 golpes — prueba: simulación con tiros imperfectos.
-- [ ] Tema `heaven` — prueba: tests de temas en verde.
-- [ ] Modelo glb ≤ 3 MB y ≤ 60k triángulos — prueba: salida del script de Blender.
-- [ ] Renders de Blender enviados al usuario.
-- [ ] `pnpm test` en verde.
-- [ ] Espejo del servidor sincronizado (`scripts/sync-functions.mjs`).
+- [x] Trazado en `courses.js` — prueba: plano desde arriba revisado; carril del looping rehecho (ya no hay carril muerto).
+- [x] Perfecto = 4 — prueba: `scripts/route-planner.mjs` da 4 (aro → espiral/portal → bajada → putt).
+- [x] Media de unos 12 golpes — prueba: bots 10,1 / 11,8 / 10,1 / 10,1 (habilidad .3/.5/.7/.9); test de rivales 9,6 ≤ par + 2,5.
+- [x] Tema `heaven` — prueba: tests de temas en verde.
+- [x] Modelo glb ≤ 3 MB y ≤ 60k triángulos — prueba: 45 326 triángulos, 3 002 512 bytes (2,86 MiB).
+- [x] Renders de Blender enviados al usuario (tee, lateral, vista general) y plano.
+- [x] `pnpm test` en verde — prueba: 2153/2153.
+- [x] Espejo del servidor sincronizado (`scripts/sync-functions.mjs`).
+- [ ] Prueba en el juego — la hace el usuario.
+- [ ] Activar online (migración `course_count` 20) — pide permiso aparte.
 
 ## Evidencia
 
-(pendiente)
+- Planificador: mínimo 4 golpes.
+- Simulación de bots: medias 10–12, mínimo 7.
+- `pnpm test`: 2153 pass, 0 fail (2026-12-08).
+- Modelo: `public/models/cielo-blender.glb`, generado por `01-TOOLS/blender/cielo/build_cielo.py`.
 
 ## Siguiente
 
-Validar el trazado con el planificador de rutas.
+El usuario prueba el hoyo en el juego. Luego, si quiere, migración para activarlo online.
