@@ -682,14 +682,17 @@ test('hub: con sala de 2 o más, JUGAR sigue siendo JUGAR (a Mesas) y sale la pe
   assert.equal(label.textContent, ''); // el texto de JUGAR no se toca nunca
 });
 
-test('hub.css: borde dorado grueso en el slot de JUGAR, pestaña unida de ≥44 px con foco visible y sin animación extra', () => {
+test('hub.css: borde fino verde oscuro en el slot de JUGAR, pestaña unida de ≥44 px con foco visible y sin animación extra', () => {
   const css = readFileSync(new URL('../src/screens/hub.css', import.meta.url), 'utf8');
-  assert.match(rule('.hub-play-slot--room'), /outline:\s*4px solid #ffd34d/);
+  assert.match(rule('.hub-play-slot--room'), /outline:\s*2px solid var\(--room-green\)/);
   assert.doesNotMatch(rule('.hub-play-slot--room'), /animation/);
   const tab = rule('.hub-room-tab');
   assert.match(tab, /min-height:\s*(4[4-9]|[5-9]\d)px/);
-  assert.match(tab, /background:\s*#ffd34d/); // mismo oro que el borde: una sola pieza
+  assert.match(tab, /background:\s*var\(--room-green\)/); // mismo verde que el borde: una sola pieza
   assert.match(tab, /position:\s*absolute/);
+  assert.match(tab, /left:\s*-2px/); // mismo ancho que JUGAR
+  assert.match(tab, /right:\s*-2px/);
+  assert.match(css, /--room-green:\s*#0c6139/);
   assert.match(css, /\.hub-room-tab:focus-visible/);
   assert.match(css, /\.hub-room-tab\[hidden\]\s*\{\s*display:\s*none/);
 });
