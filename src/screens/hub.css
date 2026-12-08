@@ -195,22 +195,23 @@
   85% { transform: translateX(400%) skewX(-18deg); opacity: 1; }
   100% { transform: translateX(400%) skewX(-18deg); opacity: 0; }
 }
-/* Sala activa: borde dorado grueso alrededor de JUGAR (en el slot, no en el botón: el pulso no lo descuadra) y encima la pestaña «Sala»,
-   del mismo oro y pegada al borde, como una sola pieza. El indicador es texto + icono + borde, no solo color. */
-.hub-play-slot { position: relative; display: flex; flex-direction: column; min-width: 0; }
-.hub-play-slot--room { outline: 4px solid #ffd34d; outline-offset: 4px; border-radius: 20px; margin-bottom: var(--lift); }
-.hub-play-slot--room .hub-play { margin-bottom: 0; animation: none; }
+/* Sala activa: borde fino verde oscuro alrededor de JUGAR (en el slot, no en el botón: el pulso no lo descuadra) y encima la pestaña «Sala»,
+   del mismo verde, con el ancho del botón y pegada a su borde, como una solapa de una sola pieza. El indicador es texto + icono + borde, no solo color.
+   Verde = el tramo oscuro de --m-emerald (#0c6139); texto blanco sobre él ≈ 7,6:1 (AA). */
+.hub-play-slot { position: relative; display: flex; flex-direction: column; min-width: 0; --room-green: #0c6139; }
+.hub-play-slot--room { outline: 2px solid var(--room-green); outline-offset: 0; border-radius: 0 0 20px 20px; margin-bottom: var(--lift); }
+.hub-play-slot--room .hub-play { margin-bottom: 0; animation: none; border-top-left-radius: 0; border-top-right-radius: 0; } /* sin redondeo arriba: pestaña y botón, una pieza */
 .hub-room-tab {
-  position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); z-index: 1;
-  box-sizing: border-box; min-height: 48px; min-width: 96px; max-width: 100%; padding: 0 14px 4px; /* 4 px de solape con el trazo del borde */
+  position: absolute; left: -2px; right: -2px; bottom: calc(100% + 2px); z-index: 1; /* -2 px: cubre el trazo del borde, mismo ancho exterior que JUGAR */
+  box-sizing: border-box; min-height: 48px; padding: 0 6px; overflow: hidden;
   display: flex; align-items: center; justify-content: center; gap: 6px;
-  background: #ffd34d; color: #2a1500; border: 0; border-radius: 16px 16px 0 0; /* contraste #2a1500 sobre #ffd34d ≈ 12 */
+  background: var(--room-green); color: #fff; border: 0; border-radius: 20px 20px 0 0; /* arriba redondeada como JUGAR (20 px) */
   font-family: var(--display-btn); font-weight: 800; font-size: 16px; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
 }
 .hub-room-tab[hidden] { display: none; }
 .hub-room-tab > svg { flex: none; width: 24px; height: 24px; }
-.hub-room-tab:active { transform: translateX(-50%) scale(0.97); }
-.hub-room-tab:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px #04251a; }
+.hub-room-tab:active { transform: scale(0.97); }
+.hub-room-tab:focus-visible { outline: 3px solid #fff; outline-offset: -5px; box-shadow: 0 0 0 3px #04251a; }
 @media (prefers-reduced-motion: reduce) {
   .hub-play { animation: none; }
   .hub-shine { animation: none; display: none; }
@@ -224,6 +225,8 @@
 }
 
 @media (max-width: 380px) {
+  .hub-room-tab { font-size: 14px; gap: 4px; letter-spacing: 0.02em; }
+  .hub-room-tab > svg { width: 20px; height: 20px; }
   .hub-wallet { padding: 0 10px; gap: 3px; }
   .hub-wallet-n { font-size: 14px; }
   .hub-wallet-ico > svg { width: 22px; height: 22px; }
