@@ -92,3 +92,6 @@ Reglas de trabajo con la persona: verificaciones en navegador las hace ella (no 
 - Tutorial: revisor haiku APROBADO; commit d8bc3d0 en su rama. Decisión de la persona (08-12): el reloj de «Continuar» se pone a cero al reanudar tras la pausa → ejecutor sonnet aplicándolo (más test de inert por WAIT_MS). Fusión en integración tras ese cambio.
 - R5: correcciones de ronda 1 + privacidad B aplicadas (2254/2254, build ok, comprobado). Revisión haiku ronda 2 en curso.
 - index.lock huérfano de la sesión anterior retirado con permiso de la persona.
+- R5: revisor haiku ronda 2 APROBADO. Commit eb62fbf, merge d4d5b7b en integración (2254/2254, build ok). Menor anotado: sala.js usa `watch.subscribe` sin `?.` (protegido en la práctica por `locked`).
+- Tutorial: reloj de «Continuar» commit 094ae75 (diff leído por el orquestador). Merge e82155b en integración; conflicto solo en decisions.md (se conservan ambas entradas). Integración: `pnpm test` 2317/2317, build ok.
+- En curso: revisor haiku del cruce tutorial × sala.
