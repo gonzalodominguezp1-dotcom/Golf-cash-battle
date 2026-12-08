@@ -333,3 +333,32 @@ test('sin «me» se sigue reintentando hasta 45 s: si aparece a los 20 s se abre
   assert.deepEqual(got, ['q1']);
   assert.ok(reads >= 15);
 });
+
+test('plazo de 45 s sin «me»: a los 42 s todavía se abre; si nunca llega, a partir de 45 s se marca visto y se deja de leer', async () => {
+  const run = async (meAt) => {
+    let clock = 0, reads = 0;
+    const storage = mem();
+    const { w, timers, set } = setup({ storage, now: () => clock, tournaments: { get: async (id) => { reads++; return { id, status: 'open', me: clock >= meAt ? { finished: false } : null }; } } });
+    const got = [];
+    w.onNewMatch((m) => got.push(m.id));
+    w.start();
+    await flush();
+    set({ party: { tournament_id: 'z1', members: [], invited: [] }, invites: [] });
+    const marks = [];
+    for (clock = 0; clock <= 60000; clock += 3000) {
+      await timers.fire();
+      marks.push([clock, storage.getItem('gcb.party.seen'), reads]);
+    }
+    return { got, marks };
+  };
+  const late = await run(42000);
+  assert.deepEqual(late.got, ['z1']);
+  const never = await run(Infinity);
+  assert.deepEqual(never.got, []);
+  const firstSeen = never.marks.find(([, s]) => s === 'z1');
+  assert.ok(firstSeen, 'se marca visto tras el plazo');
+  assert.ok(firstSeen[0] >= 45000 && firstSeen[0] <= 48000);
+  const at = never.marks.findIndex(([, s]) => s === 'z1');
+  const readsAtMark = never.marks[at][2];
+  assert.equal(never.marks.at(-1)[2], readsAtMark); // ya no se vuelve a leer
+});
