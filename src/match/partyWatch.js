@@ -3,6 +3,7 @@ import { newPartyMatch, partyMessage } from './partyRules.js';
 
 export const PARTY_POLL_MS = 3000;
 const PARTY_SEEN = 'gcb.party.seen';
+const NO_ME_RETRIES = 3;
 
 export function createPartyWatch({ parties, tournaments, tiers, timers = globalThis, storage, isOpen = () => false }) {
   const subs = new Set();
@@ -12,6 +13,7 @@ export function createPartyWatch({ parties, tournaments, tiers, timers = globalT
   let busy = false;
   let handle = null;
   let gen = 0;
+  const noMe = new Map(); // id de torneo -> lecturas seguidas sin mi plaza
   let opening = null; // torneo que se está abriendo ahora (evita abrirlo dos veces mientras no está marcado como visto)
 
   // el almacenamiento se resuelve al usarlo: con el acceso bloqueado, `localStorage` lanza
@@ -41,6 +43,11 @@ export function createPartyWatch({ parties, tournaments, tiers, timers = globalT
     let match;
     try { match = await tournaments.get(id, tiers); } catch { return false; } // sin marcar: se reintenta en el siguiente sondeo
     if (myGen !== gen) return false;
+    // aún sin mi plaza (lectura temprana): se reintenta unas veces antes de darlo por ajeno (un torneo viejo del grupo)
+    if (match.status === 'open' && !match.me) {
+      noMe.set(id, (noMe.get(id) ?? 0) + 1);
+      if (noMe.get(id) <= NO_ME_RETRIES) return false;
+    }
     markSeen(id); // visto desde aquí (evita abrirlo dos veces a la vez); se desmarca si abrirlo falla
     if (match.status !== 'open' || !match.me || match.me.finished) return false;
     try {
@@ -97,16 +104,28 @@ export function createPartyWatch({ parties, tournaments, tiers, timers = globalT
   // Cuenta de usuarios: start() suma y arranca con el primero; stop() resta y para al llegar a 0.
   // Así una pantalla nueva puede montarse (start) antes de que se destruya la vieja (stop) sin dejar el sondeo parado.
   // stop({ force: true }) lo para del todo (empezar partida, salir).
+  // start() devuelve su `release`: resta una sola vez y solo si no hubo un stop forzado entre medias. Sin eso, la pantalla
+  // vieja (que el host destruye DESPUÉS de montar la nueva) restaba el uso de la nueva tras el stop forzado de leavePlay.
   let users = 0;
+  let epoch = 0;
   watch.users = () => users;
   watch.start = () => {
-    if (!parties) return;
+    if (!parties) return () => {};
     users++;
-    if (running) return;
-    running = true;
-    poll(++gen);
+    const mine = epoch;
+    let released = false;
+    if (!running) {
+      running = true;
+      poll(++gen);
+    }
+    return () => {
+      if (released || mine !== epoch) return;
+      released = true;
+      watch.stop();
+    };
   };
   watch.stop = ({ force = false } = {}) => {
+    if (force) epoch++;
     users = force ? 0 : Math.max(0, users - 1);
     if (users > 0 || !running) return;
     running = false;

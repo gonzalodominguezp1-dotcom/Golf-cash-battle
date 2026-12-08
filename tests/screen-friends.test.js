@@ -60,7 +60,7 @@ function makeCtx(env, over = {}) {
   const partyWatch = {
     state: null,
     subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
-    start() { calls.start++; },
+    start() { calls.start++; return () => { calls.stop++; }; },
     stop() { calls.stop++; },
     async apply(job, ok = '') {
       this.state = await job();

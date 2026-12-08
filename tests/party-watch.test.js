@@ -260,3 +260,52 @@ test('stop({ force: true }) lo para del todo aunque haya varios usuarios', async
   assert.equal(timers.live(), 1);
   w.stop();
 });
+
+test('Mesas -> Sala: el stop forzado de leavePlay no deja que el destroy de la pantalla vieja pare el sondeo de la nueva', async () => {
+  const { w, timers, set } = setup();
+  const got = [];
+  w.onNewMatch((m) => got.push(m.id));
+  const releaseOld = w.start(); // Mesas montada
+  await flush();
+  w.stop({ force: true }); // la Sala llama a ctx.leavePlay() al montarse (releasePlay)
+  const releaseNew = w.start(); // el panel de la Sala
+  releaseOld(); // el host destruye Mesas después de montar la Sala
+  await flush();
+  assert.equal(w.users(), 1);
+  assert.equal(timers.live(), 1); // el sondeo sigue vivo con la Sala a la vista
+  set({ party: { tournament_id: 'x9', members: [], invited: [] }, invites: [] });
+  await timers.fire();
+  assert.deepEqual(got, ['x9']);
+  releaseNew();
+  assert.equal(timers.live(), 0);
+});
+
+test('un release se puede llamar dos veces sin restar de más', async () => {
+  const { w } = setup();
+  const a = w.start();
+  w.start();
+  a(); a();
+  assert.equal(w.users(), 1);
+});
+
+test('apply con el sondeo muerto abre igualmente el torneo que devuelve «Listo»', async () => {
+  const { w, set } = setup();
+  const got = [];
+  w.onNewMatch((m) => got.push(m.id));
+  set({ party: { tournament_id: 'r1', members: [], invited: [] }, invites: [] });
+  await w.apply(async () => ({ party: { tournament_id: 'r1', members: [], invited: [] }, invites: [] }));
+  assert.deepEqual(got, ['r1']);
+});
+
+test('si la primera lectura del torneo llega sin «me», se reintenta en el siguiente sondeo', async () => {
+  let n = 0;
+  const { w, timers, set } = setup({ tournaments: { get: async (id) => ({ id, status: 'open', me: ++n === 1 ? null : { finished: false } }) } });
+  const got = [];
+  w.onNewMatch((m) => got.push(m.id));
+  w.start();
+  await flush();
+  set({ party: { tournament_id: 'p1', members: [], invited: [] }, invites: [] });
+  await timers.fire();
+  await timers.fire();
+  assert.deepEqual(got, ['p1']);
+});

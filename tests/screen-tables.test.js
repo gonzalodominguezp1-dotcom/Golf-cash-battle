@@ -54,7 +54,7 @@ function makeCtx(env, over = {}) {
     backend: { mode: 'remote', account: { profile: { username: 'ana' }, friends: async () => ({ friends: [], incoming: [] }) }, parties: {}, tournaments: {} },
     storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
     icon: (n) => `<svg data-icon="${n}"></svg>`,
-    partyWatch: { state: null, subscribe: () => () => {}, start() {}, pickTier: (t) => calls.pick.push(t.id), stop: () => { calls.release++; } },
+    partyWatch: { state: null, subscribe: () => () => {}, start() { return () => { calls.release++; }; }, pickTier: (t) => calls.pick.push(t.id), stop: () => { calls.release++; } },
     actions: { startMatch: (t) => calls.start.push(t.id), claimRewards: () => { calls.claim++; } },
     leavePlay: () => { calls.enter++; },
     ...over,

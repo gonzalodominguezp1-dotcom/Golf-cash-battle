@@ -29,6 +29,7 @@ export function mountPartyPanel(box, tierList, balance, ctx, { friends: given, k
   let friends = Array.isArray(given) ? given : null;
   let msg = '';
   let sc = null; // scope de lo pintado: se libera en cada repintado
+  let release = null; // baja el uso del sondeo que sumó start()
   let gone = false;
   // entrada de miembros (solo `stage`): cuándo vi a cada uno por primera vez. El repintado reconstruye el HTML, así que la
   // animación se reanuda con un retardo negativo (tiempo ya transcurrido) y no se repite en cada sondeo.
@@ -183,7 +184,7 @@ export function mountPartyPanel(box, tierList, balance, ctx, { friends: given, k
       msg = info.msg;
       paint(state);
     }));
-    partyWatch.start();
+    release = partyWatch.start();
   }
   return {
     setFriends(list) {
@@ -195,7 +196,7 @@ export function mountPartyPanel(box, tierList, balance, ctx, { friends: given, k
       if (gone) return;
       gone = true;
       scope.dispose(); // baja la suscripción y los clics pintados
-      if (hasName) partyWatch.stop?.(); // solo resta quien sumó con start()
+      release?.(); // solo resta quien sumó con start(), y no si un stop forzado lo anuló
     },
   };
 }
