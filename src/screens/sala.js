@@ -220,7 +220,8 @@ export async function mount(root, ctx) {
   // el «+» de los asientos: diálogo con los amigos conectados (la lista se pide al abrir). El foco vuelve al «+» vigente
   // (el panel repinta y el botón de origen puede ser otro nodo)
   function openInvite() {
-    const back = { focus: () => root.querySelector('[data-party-add]')?.focus?.({ preventScroll: true }) };
+    // si la invitación llena la sala el «+» ya no existe: el foco va a «Listo» o, sin mesa, a «Buscar», nunca al body
+    const back = { focus: () => (root.querySelector('[data-party-add]') ?? root.querySelector('[data-party-ready]') ?? root.querySelector('[data-sala-refresh]'))?.focus?.({ preventScroll: true }) };
     invite = (ctx.openInviteDialog ?? openInviteDialog)({
       scope: sc, doc: scope.doc, returnTo: back, icon,
       loadFriends: async () => (await timed(account.friends())).friends,

@@ -435,3 +435,30 @@ test('sala: el escenario lleva los tokens de degradado de la mesa elegida', asyn
   await mount(root, ctx); await settle();
   assert.match(root.querySelector('[data-sala-party]').innerHTML, /party-card sala-stage tier--diamond/);
 });
+
+test('sala: si la invitación llena la sala y el «+» desaparece, el foco vuelve a un elemento estable (Listo o Buscar), no al body', async () => {
+  for (const tier of [null, 'gold']) {
+    const env = fakeEnv(); const root = fakeNode(env);
+    const { ctx, calls, partyWatch } = makeCtx(env);
+    const p = IN_ROOM(); p.party.tier_id = tier;
+    partyWatch.state = p;
+    await mount(root, ctx); await settle();
+    root.querySelector('[data-sala-party]').querySelector('[data-party-add]').emit('click'); await settle();
+    env.doc.activeElement = null;
+    await partyWatch.apply(async () => { const s = IN_ROOM(); s.party.tier_id = tier; s.party.invited = ['X', 'Y']; return s; });
+    assert.doesNotMatch(root.querySelector('[data-sala-party]').innerHTML, /data-party-add/);
+    calls.dialogs[0].returnTo.focus();
+    const a = env.doc.activeElement;
+    assert.ok(a, 'el foco no cae en body');
+    assert.ok(a.dataset.partyReady || a.dataset.salaRefresh, 'foco en Listo o en Buscar');
+  }
+});
+
+test('sala: sala.css anula las animaciones de la Sala y del diálogo de invitar con prefers-reduced-motion', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../src/screens/sala.css', import.meta.url), 'utf8');
+  const blocks = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?\n\})/g)].map((m) => m[1]).join('\n');
+  assert.ok(blocks, 'hay bloque de movimiento reducido');
+  assert.match(blocks, /\.sala \*[^{]*\{[^}]*animation: none !important/);
+  assert.match(blocks, /\.invite-overlay[^{]*\.invite-card[^{]*\{[^}]*animation: none !important/);
+});
