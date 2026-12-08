@@ -1,6 +1,6 @@
 // Controlador de «Volver a jugar» en sala: sondea el estado al servidor, lleva la cuenta atrás con los segundos que
 // devuelve el servidor y avisa de a dónde ir. No pinta nada (lo hace src/ui/replayPanel.js) y no decide plazos.
-import { FRESH_RESOLVED_MS, REPLAY_GRACE_MS, REPLAY_POLL_MS, nextStep, remainingMs, replayMessage, replayPhase, roomReason, secondsLeft, whoAccepted } from './replayRules.js';
+import { FRESH_RESOLVED_MS, REPLAY_GRACE_MS, REPLAY_SECONDS, REPLAY_POLL_MS, nextStep, remainingMs, replayMessage, replayPhase, roomReason, secondsLeft, whoAccepted } from './replayRules.js';
 
 const TICK_MS = 250;
 
@@ -40,7 +40,7 @@ export function createReplayController({ parties, timers = globalThis, now = Dat
       phase: 'pending',
       ms,
       seconds: secondsLeft(ms),
-      total: Number(status.duration) || 10,
+      total: Number(status.duration) || REPLAY_SECONDS,
       tierId: status.tier_id ?? null,
       proposer: status.proposed_by,
       proposedByMe: !!status.proposed_by_me,

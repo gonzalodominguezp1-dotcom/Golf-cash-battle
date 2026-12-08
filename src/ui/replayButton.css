@@ -1,0 +1,35 @@
+/* «Volver a jugar» en sala dentro del botón del resultado (src/ui/replayButton.js). Pastilla con el mismo radio que
+   los botones JUGAR/Sala del hub (20 px). El estado no depende solo del color: texto con los segundos y texto «N de M listos». */
+.rs-again.is-voting {
+  border-radius: 20px; white-space: nowrap; gap: 10px; grid-column: 1 / -1; min-height: 60px;
+  animation: rp-morph 320ms var(--ease-out) 1;
+}
+/* la cuenta atrás se vacía por la base del botón (transform, no width) */
+.rs-again.is-voting::before {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; z-index: -1; pointer-events: none;
+  background: rgba(0, 0, 0, 0.35); transform-origin: left center; transform: scaleX(var(--rp, 1));
+}
+.rs-again.is-voting[aria-disabled='true'] { cursor: default; }
+.rp-users { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.rp-user {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; flex: none; box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.22); border: 2px dashed rgba(0, 0, 0, 0.45); opacity: 0.6;
+  animation: rp-pop 360ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms);
+}
+.rp-user svg { width: 18px; height: 18px; filter: grayscale(1) opacity(0.65); }
+.rp-user.is-on { opacity: 1; border-style: solid; border-color: var(--rs-ink, #03210e); background: rgba(255, 255, 255, 0.55); }
+.rp-user.is-on svg { filter: none; }
+.rp-text { min-width: 0; overflow: hidden; text-overflow: clip; font-variant-numeric: tabular-nums; }
+.rs-again.is-invite .rp-text { animation: rp-nudge 1.6s ease-in-out 3; }
+.rp-sr, .rp-live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@keyframes rp-morph { 0% { transform: scale(0.94); } 60% { transform: scale(1.03); } 100% { transform: scale(1); } }
+@keyframes rp-pop { 0% { transform: scale(0.3); opacity: 0; } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes rp-nudge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@media (max-width: 560px) {
+  .rs-again.is-voting { gap: 8px; }
+  .rp-user { width: 22px; height: 22px; }
+  .rp-user svg { width: 15px; height: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-again.is-voting, .rp-user, .rs-again.is-invite .rp-text { animation: none; }
+}

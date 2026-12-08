@@ -2,7 +2,7 @@
 // (supabase/migrations/20261204130000_volver_a_jugar_sala.sql): aquí solo se interpreta lo que devuelve.
 
 /** Segundos de plazo (el servidor devuelve el suyo en `duration`; este solo vale de respaldo). */
-export const REPLAY_SECONDS = 10;
+export const REPLAY_SECONDS = 15;
 export const REPLAY_POLL_MS = 1500;
 /** Margen tras llegar la cuenta a 0 sin respuesta del servidor (sin red) antes de volver a la sala por cuenta propia. */
 export const REPLAY_GRACE_MS = 2500;
