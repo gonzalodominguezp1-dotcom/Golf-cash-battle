@@ -103,7 +103,7 @@ test('pintar sin botón no falla', () => {
 test('CSS: pastilla como los botones del hub, una sola línea, animación solo con transform/opacity y sin ella con movimiento reducido', () => {
   const css = readFileSync(new URL('../src/ui/replayButton.css', import.meta.url), 'utf8');
   assert.match(css, /\.rs-again\.is-voting[^{]*\{[^}]*border-radius: 20px/);
-  assert.match(css, /white-space: nowrap/);
+  assert.match(css, /\.rs-again\.is-voting[^{]*\{[^}]*white-space: nowrap/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assertAnimationRules(`${css}\n.doc-hidden .x { animation-play-state: paused; }`);
 });
@@ -111,8 +111,8 @@ test('CSS: pastilla como los botones del hub, una sola línea, animación solo c
 test('CSS del resultado: «Volver a jugar» no se parte en dos líneas en móvil', () => {
   const css = readFileSync(new URL('../src/ui/resultScreen.css', import.meta.url), 'utf8');
   assert.match(css, /\.rs-actions button \{[^}]*white-space: nowrap/);
-  assert.match(css, /@media \(max-width: 560px\)[\s\S]*\.rs--final \.rs-again/);
-  assert.match(css, /@media \(max-width: 340px\)[\s\S]*\.rs--final \.rs-again/);
+  assert.match(css, /@media \(max-width: 560px\) \{[^@]*?\.rs--final \.rs-again \{[^}]*\}/);
+  assert.match(css, /@media \(max-width: 340px\) \{[^@]*?\.rs--final \.rs-again \{[^}]*\}/);
 });
 
 test('CSS: la pastilla no parpadea a 0,6 al bloquearse, el texto nunca se recorta y a 320 px los iconos se encogen (sala de 4)', () => {
