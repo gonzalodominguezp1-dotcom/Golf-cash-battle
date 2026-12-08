@@ -8,6 +8,21 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 /** Cuándo se anuncia la cuenta atrás con lector de pantalla (cada segundo sería ruido). */
 export const ANNOUNCE_AT = [10, 5, 3, 1];
 
+/** Últimos segundos en los que el anillo pasa a color de aviso (el número sigue visible). */
+export const WARN_SECONDS = 3;
+
+/** Estado del anillo de cuenta atrás: `offset` 0 = lleno, 1 = vacío (pathLength 1); `warn` en los últimos segundos. */
+export function ringState(v) {
+  const total = Number(v?.total) > 0 ? Number(v.total) * 1000 : 1;
+  const left = Math.max(0, Math.min(1, (Number(v?.ms) || 0) / total));
+  return { offset: Number((1 - left).toFixed(4)), warn: Number(v?.seconds) <= WARN_SECONDS };
+}
+
+/** Marcado del anillo: círculo de fondo, círculo que se vacía y el número de segundos en el centro. */
+export function ringHtml() {
+  return '<div class="replay-ring" aria-hidden="true"><svg viewBox="0 0 100 100" focusable="false"><circle class="replay-ring-bg" cx="50" cy="50" r="44" pathLength="1"></circle><circle class="replay-ring-fg" cx="50" cy="50" r="44" pathLength="1" stroke-dasharray="1" stroke-dashoffset="0"></circle></svg><span class="replay-secs"></span></div>';
+}
+
 /**
  * mountReplayPanel(root, { onAccept, onDecline }) -> { update(view|null), close() }
  * update(view) pinta o actualiza (sin reconstruir mientras la estructura es la misma); update(null) lo quita.
@@ -32,8 +47,7 @@ export function mountReplayPanel(root, { onAccept, onDecline, tierLabel = () => 
       <h2 id="replay-title">${esc(t('replay.title'))}</h2>
       <p class="replay-ask">${ask}</p>
       ${tier ? `<p class="replay-table"><b>${esc(t('replay.table', { name: tier.name, fee: tier.fee }))}</b> ${esc(t('replay.feeNote'))}</p>` : ''}
-      <div class="replay-count" aria-hidden="true"><span class="replay-secs"></span><span class="replay-prog"></span></div>
-      <div class="replay-bar" aria-hidden="true"><i></i></div>
+      <div class="replay-count" aria-hidden="true">${ringHtml()}<span class="replay-prog"></span></div>
       <ul class="replay-members">${rows}</ul>
       ${actions}
       <p class="replay-msg" role="status"></p>
@@ -60,7 +74,9 @@ export function mountReplayPanel(root, { onAccept, onDecline, tierLabel = () => 
       }
       el.querySelector('.replay-secs').textContent = t('replay.secondsLeft', { n: v.seconds });
       el.querySelector('.replay-prog').textContent = t('replay.progress', { a: v.accepted.length, b: v.accepted.length + v.waiting.length });
-      el.querySelector('.replay-bar > i').style.transform = `scaleX(${Math.max(0, Math.min(1, v.ms / (v.total * 1000)))})`;
+      const ring = ringState(v);
+      el.querySelector('.replay-ring-fg').setAttribute('stroke-dashoffset', String(ring.offset));
+      el.querySelector('.replay-ring').classList.toggle('is-warn', ring.warn);
       el.querySelector('.replay-msg').textContent = v.error || '';
       if (ANNOUNCE_AT.includes(v.seconds) && lastAnnounced !== v.seconds) {
         lastAnnounced = v.seconds;

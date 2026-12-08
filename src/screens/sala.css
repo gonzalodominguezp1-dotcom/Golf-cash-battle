@@ -22,3 +22,41 @@
   .sala .sala-notice { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { .sala * { transition: none !important; animation: none !important; } }
+
+/* ---------- Sala espectacular: fondo vivo, asientos en torno a una mesa, entrada escalonada, destello, corona y halo ---------- */
+/* Todo lo que se mueve usa solo transform/opacity. Movimiento reducido (sistema o .is-calm del ajuste del juego): sin animación. */
+.sala { position: relative; isolation: isolate; overflow: hidden; background: radial-gradient(120% 80% at 50% 0%, #10261f 0%, var(--bg, #0b0f15) 60%); }
+.sala .sala-glow { position: absolute; z-index: -1; left: 50%; top: -20%; width: 90vmax; height: 90vmax; margin-left: -45vmax; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(16, 185, 129, 0.22), rgba(56, 189, 248, 0.08) 55%, transparent 75%); animation: sala-drift 18s ease-in-out infinite alternate; will-change: transform; }
+@keyframes sala-drift { from { transform: translate3d(-12%, 0, 0) scale(1); } to { transform: translate3d(12%, 8%, 0) scale(1.12); } }
+.sala .sala-stage { position: relative; overflow: hidden; background: linear-gradient(180deg, rgba(16, 185, 129, 0.10), rgba(8, 16, 30, 0.72)); border-color: rgba(16, 185, 129, 0.35); }
+.sala .party-seats { position: relative; z-index: 0; padding: 14px 4px 10px; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+/* la mesa: un green ovalado bajo los asientos */
+.sala .party-seats::before { content: ""; position: absolute; z-index: -1; inset: 18% 2% 6%; border-radius: 50%; background: radial-gradient(closest-side, rgba(16, 185, 129, 0.40), rgba(16, 185, 129, 0.10) 70%, transparent); border: 1px solid rgba(16, 185, 129, 0.25); }
+/* halo de «lista para jugar»: un anillo de luz que respira */
+.sala .party-seats.is-go::after { content: ""; position: absolute; z-index: -1; inset: 8% 0 0; border-radius: 50%; border: 2px solid var(--gold, #d4af37); box-shadow: 0 0 24px var(--gold-glow, rgba(212, 175, 55, 0.3)); pointer-events: none; animation: sala-halo 1.8s ease-out infinite; }
+@keyframes sala-halo { from { transform: scale(0.92); opacity: 0.9; } to { transform: scale(1.06); opacity: 0; } }
+.sala .party-seats .party-member { position: relative; flex-direction: column; justify-content: center; text-align: center; min-height: 96px; padding: 14px 8px 10px; background: rgba(8, 16, 30, 0.82); }
+.sala .party-seats .party-member > span:last-child { justify-items: center; max-width: 100%; }
+.sala .party-seats .party-member .avatar { width: 44px; height: 44px; }
+.sala .party-seats .party-member.ready { box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.45) inset, 0 0 16px rgba(16, 185, 129, 0.25); }
+.sala .party-seats .party-member.ready small { color: #6ee7b7; }
+.sala .party-seats .party-member.ready small::before { content: "✓ "; }
+.sala .party-seats .party-member.invited small::before { content: "… "; }
+.sala .party-kick { min-height: 44px; }
+/* corona del líder */
+.sala .party-crown { position: absolute; top: -10px; left: 50%; margin-left: -12px; width: 24px; text-align: center; font-style: normal; font-size: 20px; line-height: 1; color: var(--gold, #d4af37); text-shadow: 0 0 8px var(--gold-glow, rgba(212, 175, 55, 0.5)); animation: sala-crown 2.6s ease-in-out infinite; }
+@keyframes sala-crown { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-3px) rotate(4deg); } }
+/* entrada escalonada de la sala al abrir */
+.sala .party-member.is-enter { animation: sala-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+@keyframes sala-in { from { transform: translate3d(0, 18px, 0) scale(0.9); opacity: 0; } to { transform: none; opacity: 1; } }
+/* alguien se une: la tarjeta entra con rebote y una onda de luz */
+.sala .party-member.is-new { animation: sala-pop 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+.sala .party-member.is-new::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--cyan, #38bdf8); pointer-events: none; animation: sala-wave 1.1s ease-out both; animation-delay: inherit; }
+@keyframes sala-pop { from { transform: scale(0.6); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes sala-wave { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.35); opacity: 0; } }
+@media (max-width: 480px) { .sala .party-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* movimiento reducido: sin nada que se mueva (la información sigue: ✓, corona y textos) */
+@media (prefers-reduced-motion: reduce) {
+  .sala .sala-glow, .sala .party-crown, .sala .party-member, .sala .party-member::after, .sala .party-seats::after { animation: none !important; }
+}
+.sala.is-calm .sala-glow, .sala.is-calm .party-crown, .sala.is-calm .party-member, .sala.is-calm .party-member::after, .sala.is-calm .party-seats::after, .sala-stage.is-calm * { animation: none !important; }

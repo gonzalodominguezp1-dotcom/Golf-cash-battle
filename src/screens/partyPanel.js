@@ -9,17 +9,18 @@ import { avatarHtml, coin, esc } from './shared.js';
 import { t } from './texts/index.js';
 import './texts/friends.js';
 import './texts/sala.js';
-import { canKick } from './salaRules.js';
+import { canKick, roomStatus } from './salaRules.js';
 
 /**
  * mountPartyPanel(box, tierList, balance, ctx) -> { destroy }
  * `tierList` (opcional) son los botones de mesa que cambian de texto según el grupo; sin lista, solo se pinta el panel.
  * `onKick(member, button)`: si se da (solo la Sala), el líder ve «Expulsar» en cada otro miembro.
+ * `stage`: presentación de Sala (asientos alrededor de una mesa, entrada escalonada, destello al llegar alguien, halo si todos listos).
  * `keepState`: no borra el estado del grupo al montar (lo usa la Sala).
  * `given`: lista de amigos ya leída (evita pedirla otra vez); setFriends(lista) la refresca tras cambiar los amigos.
  * ctx: { backend, partyWatch, router, scope, icon }. destroy() baja la suscripción, los clics y para el sondeo.
  */
-export function mountPartyPanel(box, tierList, balance, ctx, { friends: given, keepState = false, onKick = null } = {}) {
+export function mountPartyPanel(box, tierList, balance, ctx, { friends: given, keepState = false, onKick = null, stage = false } = {}) {
   const { backend, partyWatch, router } = ctx;
   const svc = backend.parties;
   const hasName = Boolean(backend.account?.profile?.username);
@@ -29,6 +30,12 @@ export function mountPartyPanel(box, tierList, balance, ctx, { friends: given, k
   let msg = '';
   let sc = null; // scope de lo pintado: se libera en cada repintado
   let gone = false;
+  // entrada de miembros (solo `stage`): cuándo vi a cada uno por primera vez. El repintado reconstruye el HTML, así que la
+  // animación se reanuda con un retardo negativo (tiempo ya transcurrido) y no se repite en cada sondeo.
+  const ENTER_MS = 1400;
+  const seen = new Map();
+  let firstStage = true;
+  const calm = () => { try { return !!ctx.reducedMotion?.(); } catch { return false; } };
   const apply = (job, okMsg = '') => partyWatch.apply(job, okMsg);
   const alive = () => !gone && box.isConnected !== false;
 
@@ -93,11 +100,24 @@ export function mountPartyPanel(box, tierList, balance, ctx, { friends: given, k
       const memberAvatar = (m) => (m.me
         ? avatarHtml({ size: 'sm', frame: ctx.progress?.prestige?.frame ?? null, av: ctx.avatar?.get?.() ?? null, initial: m.name })
         : avatarHtml({ size: 'sm', frame: frameById(m.frame), av: fromWire(m.avatar), initial: m.name }));
-      const members = p.members.map((m) => `<li class="party-member ${m.ready ? 'ready' : ''}">
+      const nowMs = Date.now();
+      const names = new Set(p.members.map((m) => m.name));
+      for (const k of [...seen.keys()]) if (!names.has(k)) seen.delete(k);
+      const enterOf = (m, i) => {
+        if (!stage) return { cls: '', style: '' };
+        if (!seen.has(m.name)) seen.set(m.name, { at: nowMs, join: !firstStage, i });
+        const e = seen.get(m.name);
+        const el = nowMs - e.at;
+        if (calm() || el >= ENTER_MS) return { cls: '', style: '' };
+        return { cls: e.join ? ' is-new' : ' is-enter', style: ` style="animation-delay:${Math.round((e.join ? 0 : e.i * 90) - el)}ms"` };
+      };
+      const members = p.members.map((m, i) => { const en = enterOf(m, i); return `<li class="party-member ${m.ready ? 'ready' : ''}${m.leader ? ' is-leader' : ''}${en.cls}"${en.style}>
+          ${m.leader && stage ? `<i class="party-crown" aria-hidden="true">♛</i>` : ''}
           ${memberAvatar(m)}
           <span><b>${m.me ? esc(t('friends.me')) : esc(m.name)}</b><small>${m.leader ? esc(t('friends.leader')) : ''}${esc(t(m.ready ? 'friends.ready' : 'friends.waiting'))}</small></span>
           ${onKick && canKick(p, m) ? `<button type="button" class="chip-btn party-kick" data-party-kick="${esc(m.name)}" aria-label="${esc(t('room.kickLabel', { name: m.name }))}">${icon('close')}${esc(t('room.kick'))}</button>` : ''}
-        </li>`).join('');
+        </li>`; }).join('');
+      if (stage) firstStage = false;
       const invitedInfo = new Map((p.invited_players ?? []).map((x) => [x.name, x]));
       const invited = p.invited.map((n) => {
         const info = invitedInfo.get(n);
@@ -105,8 +125,9 @@ export function mountPartyPanel(box, tierList, balance, ctx, { friends: given, k
       }).join('');
       const me = p.members.find((m) => m.me);
       const alone = p.members.length < 2;
+      const go = stage && !alone && roomStatus(p) === 'ready';
       body = `
-        <ul class="party-members">${members}${invited}</ul>
+        <ul class="party-members${stage ? ' party-seats' : ''}${go ? ' is-go' : ''}">${members}${invited}</ul>
         <p class="sub">${tier ? t('friends.tableOf', { name: tier.name, fee: coin(tier.entryFee) }) : esc(t(p.leader ? 'friends.leaderChoose' : 'friends.leaderChoosing'))}</p>
         ${p.last_error ? `<p class="party-err">${esc(partyErrorText(p.last_error))}</p>` : ''}
         ${tier ? `<button class="primary party-ready" data-party-ready="1" ${alone && !me?.ready ? 'disabled' : ''}>${alone ? esc(t('friends.waitFriend')) : icon('check') + esc(readyLabel(p))}</button>` : ''}
@@ -115,7 +136,7 @@ export function mountPartyPanel(box, tierList, balance, ctx, { friends: given, k
         ${friendRows ? `<h3 class="friends-sub">${esc(t('friends.inviteMore'))}</h3>${friendRows}` : ''}`;
     }
     box.innerHTML = `
-      <div class="party-card">
+      <div class="party-card${stage ? ' sala-stage' : ''}${stage && calm() ? ' is-calm' : ''}">
         <div class="section-head party-head">
           <h2>${esc(p ? t('friends.yourParty', { n: p.members.length, size: p.size }) : t('friends.playWithFriends'))}</h2>
           ${p ? `<button class="chip-btn party-leave" data-party-leave="1">${icon('logout')}${esc(t('friends.leave'))}</button>` : ''}
