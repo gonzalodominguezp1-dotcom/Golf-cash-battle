@@ -101,6 +101,7 @@ Sustituir el tutorial de tarjetas por dos tutoriales encadenados. Parte 1: focos
 - Revisión 2, final: `pnpm test` `ℹ tests 2262 · pass 2262 · fail 0` (incluye R4); `pnpm run build` `✓ built in 2.11s`.
 - «Continuar», reglas: RED `does not provide an export named 'CONTINUE_MS'`, GREEN `ℹ pass 46 · fail 0`. Vista: RED `pass 11 · fail 1` (el botón no salía), GREEN `ℹ pass 12 · fail 0`.
 - «Continuar», final: `pnpm test` `ℹ tests 2267 · pass 2267 · fail 0`; `pnpm run build` `✓ built in 2.21s`.
+- «Continuar» y pausa: RED `tests/guided-tour-view.test.js` `ℹ pass 13 · fail 1` (tras una pausa de 20 s el botón salía al reanudar), GREEN `ℹ pass 14 · fail 0`. Test nuevo de `inert` liberado cuando Mapas no llega en `WAIT_MS` (con `setInterval` manual en el mock). JSDoc duplicado de `playKey` quitado.
 - `pnpm run build` final: `✓ built in 2.15s`. Chunks del tutorial bajo demanda: `tutorial-*.css` 15,2 kB y `tutorial-*.js` 27,4 kB + 6,2 kB.
 - Base antes del cambio: `pnpm test` `ℹ pass 2164 · fail 0`; `pnpm run build` en verde.
 

@@ -407,7 +407,6 @@ export function tourKey({ key, shiftKey = false, focus = -1, count = 0, first = 
   return r;
 }
 
-/** Parte 2: las teclas del juego siguen; Enter pulsa el botón del panel si el paso lo tiene. */
 /** Parte 2: Enter pulsa el botón del panel, salvo con el juego en pausa o con la tecla dentro del menú de pausa. */
 export const playKey = ({ key, hasAction = false, paused = false, inPause = false } = {}) =>
   (key === 'Enter' && hasAction && !paused && !inPause ? 'action' : 'pass');

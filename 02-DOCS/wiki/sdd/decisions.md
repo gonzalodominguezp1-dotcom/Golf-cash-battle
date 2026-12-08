@@ -547,3 +547,4 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Límite conocido:** quien está en la sala pero no mira la pantalla de resultado no ve la propuesta y la votación caduca (vuelven todos a la sala).
 
 - 2026-12-07 · tutorial guiado · «Continuar» a los 15 s en los pasos que no se hacen solo con teclado (decisión de la persona). Se aplica a Mira, Zoom, Apunta e Intensidad. No a Vista general: Espacio la abre y la cierra. Tira y Emboca nunca se saltan, por mandato. El plazo cuenta desde que se ve el paso y no se para con la pausa.
+- 2026-12-08 · tutorial guiado · el plazo de «Continuar» se pone a cero al salir de la pausa (decisión de la persona), salvo que ya se estuviera ofreciendo antes de pausar; sustituye el «no se para con la pausa» del 2026-12-07.

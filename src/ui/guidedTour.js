@@ -585,7 +585,12 @@ export function createGuidedTour({ uid = 'local', storage = null, name = '', dev
       if (!pauseHidden) hideForPause();
       return;
     }
-    if (pauseHidden) renderGame(); // se reanudó: vuelve el panel (y el bocadillo del HUD)
+    if (pauseHidden) {
+      // se reanudó: vuelve el panel (y el bocadillo del HUD). El plazo de «Continuar» cuenta de nuevo desde aquí,
+      // salvo que ya se estuviera ofreciendo.
+      if (!continueShown) stepSince = now();
+      renderGame();
+    }
     if (++frames % 30 === 0) panel?.place(play.view.querySelector('.hud')); // el HUD cambia de filas al girar
     if (!continueShown && continueDue({ step: state.game, since: stepSince, now: now() })) {
       g?.exitPointerLock?.(); // para poder pulsar «Continuar»

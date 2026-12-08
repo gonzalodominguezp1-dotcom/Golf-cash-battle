@@ -15,6 +15,8 @@ Node_.prototype.getClientRects = function getClientRects() { return [{}]; };
 globalThis.getComputedStyle = () => ({ visibility: 'visible', display: 'block' });
 let frames = new Map();
 let nextId = 1;
+const intervals = new Map(); // setInterval a mano: se dispara con runIntervals()
+const runIntervals = () => { for (const fn of [...intervals.values()]) fn(); };
 const raf = (fn) => { const id = nextId++; frames.set(id, fn); return id; };
 const caf = (id) => { frames.delete(id); };
 const flush = (n = 1) => {
@@ -25,9 +27,12 @@ const flush = (n = 1) => {
   }
 };
 Object.assign(globalThis, { requestAnimationFrame: raf, cancelAnimationFrame: caf });
+const fakeInterval = (fn) => { const id = nextId++; intervals.set(id, fn); return id; };
+const fakeClear = (id) => { intervals.delete(id); };
+Object.assign(globalThis, { setInterval: fakeInterval, clearInterval: fakeClear });
 Object.assign(dom.win, {
   innerWidth: 375, innerHeight: 812, requestAnimationFrame: raf, cancelAnimationFrame: caf,
-  setInterval: () => 0, clearInterval: () => {},
+  setInterval: fakeInterval, clearInterval: fakeClear,
 });
 
 const { createGuidedTour } = await import('../src/ui/guidedTour.js');
@@ -319,4 +324,57 @@ test('«Continuar» nunca sale en Tira ni en Emboca, aunque pase el tiempo', () 
     assert.equal(ev.defaultPrevented, false, step);
     tour.close('skip');
   }
+});
+
+test('«Continuar»: tras una pausa larga el reloj vuelve a cero al reanudar', () => {
+  const ctx = setup({ phase: 'game', game: 'look' });
+  const clock = { t: 1000 };
+  const tour = ctx.open({ now: () => clock.t });
+  const { game } = startPlay(ctx, tour);
+  flush();
+  const actions = () => panelEl().querySelector('[data-gp="actions"]');
+  clock.t += 5000;
+  game.paused = true;
+  flush();
+  clock.t += 20000; // pausa de más de 15 s
+  flush();
+  game.paused = false;
+  flush();
+  assert.equal(panelEl().hidden, false, 'el panel vuelve');
+  assert.equal(actions().hidden, true, 'al reanudar no sale «Continuar» de golpe');
+  clock.t += 14999;
+  flush();
+  assert.equal(actions().hidden, true, 'faltan milisegundos');
+  clock.t += 1;
+  flush();
+  assert.equal(actions().hidden, false, 'sale 15 s después de reanudar');
+  // si ya se mostraba antes de pausar, sigue visible al reanudar
+  game.paused = true;
+  flush();
+  clock.t += 20000;
+  game.paused = false;
+  flush();
+  assert.equal(actions().hidden, false, 'ya se había ofrecido: no se esconde');
+  tour.close('skip');
+});
+
+test('Mapas: si no llega en WAIT_MS, se suspende y #app deja de estar inert', () => {
+  const ctx = setup({ phase: 'maps', route: 'hub' });
+  ctx.app.inert = false;
+  const real = Date.now;
+  let t = 5000;
+  Date.now = () => t;
+  try {
+    const tour = ctx.open();
+    flush();
+    assert.equal(ctx.app.inert, true, 'inert mientras Mapas no llega');
+    t += 14000;
+    runIntervals();
+    assert.equal(ctx.app.inert, true, 'aún dentro del plazo');
+    t += 2000; // pasa WAIT_MS (15 s)
+    runIntervals();
+    assert.equal(ctx.app.inert, false, 'plazo vencido: libera el inert');
+    assert.equal(tour.phase(), 'maps');
+    assert.ok(saved(ctx.storage), 'se suspende guardando el progreso');
+  } finally { Date.now = real; }
 });
