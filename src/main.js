@@ -38,9 +38,10 @@ import { createLiveClose } from './match/liveClose.js';
 import { notify } from './ui/notifyPopup.js';
 import { createNotifier } from './ui/notifier.js';
 import { createPartyWatch } from './match/partyWatch.js';
+import { createHubWatch } from './match/hubWatch.js';
 import { createReplayController } from './match/replayController.js';
 import { inRoom, replayRoute } from './match/replayRules.js';
-import { mountReplayPanel } from './ui/replayPanel.js';
+import { paintReplayButton } from './ui/replayButton.js';
 import { startPresence } from './account/presence.js';
 import { createScope } from './screens/lifecycle.js';
 import { icon, iconUrl } from './ui/icons.js';
@@ -354,21 +355,27 @@ const goRoom = (...args) => {
 };
 
 let replay = null;
-let replayPanel = null;
+let replayErr = '';
+
+/** La votación vive en el propio botón «Volver a jugar» del resultado (sin popup). */
+const paintReplay = (v) => {
+  paintReplayButton(document.querySelector('.rs .rs-again'), v);
+  const err = v?.error || '';
+  if (err && err !== replayErr) notify({ kind: 'info', icon: 'users', title: t('replay.title'), text: err });
+  replayErr = err;
+};
 
 function stopReplay() {
   replay?.stop();
   replay = null;
-  replayPanel?.close();
-  replayPanel = null;
+  paintReplay(null);
 }
 
 function ensureReplay() {
   if (replay) return replay;
-  replayPanel = mountReplayPanel(app, { tierLabel: (id) => { const x = TIERS.find((q) => q.id === id); return x ? { name: x.name, fee: x.entryFee } : null; }, onAccept: () => replay?.accept(), onDecline: () => replay?.decline() });
   replay = createReplayController({
     parties: backend.parties,
-    onView: (v) => replayPanel?.update(v),
+    onView: paintReplay,
     onLaunch: (id) => launchFromReplay(id),
     onRoom: (reason) => {
       stopReplay();
@@ -398,11 +405,12 @@ async function watchReplay() {
   ensureReplay().start();
 }
 
-/** Botón «Volver a jugar». Sin sala: busca partida ya, como siempre. En sala: abre la votación de 10 s. */
+/** Botón «Volver a jugar». Sin sala: busca partida ya, como siempre. En sala: abre la votación (plazo del servidor). */
 async function replayAgain(tier, matchId) {
   const state = backend.parties ? await backend.parties.mine().catch(() => null) : null;
   if (replayRoute(state, tier.id) !== 'vote') return startMatch(tier, matchId);
   const r = ensureReplay();
+  if (r.status?.i_accepted && r.status.status === 'pending') return; // ya has aceptado: el botón solo cuenta atrás
   r.start();
   const s = await r.begin(tier.id);
   if (s || r.lastCode === 'tier_changed') return; // tier_changed: el controlador ya llevó a la sala
@@ -1939,8 +1947,11 @@ function startRouting(b) {
   startCtx = ctx;
   screenHost.attach();
   // llegar al hub: reintento del popup de bienvenida y retomar el tutorial guiado; el tutorial sigue la ruta (Mapas)
+  // el hub no tiene panel de grupo: aquí se sondea el grupo mientras es la pantalla de arriba, para abrir el torneo si la sala lo completa
+  const hubWatch = createHubWatch({ getPartyWatch: () => partyWatch, rootId: ROOT_SCREEN, hasName: () => b.account?.profile?.username });
   router.subscribe(() => {
     const id = router.top?.id;
+    hubWatch(id);
     tutorialView?.onRoute(id);
     if (id === ROOT_SCREEN) {
       welcome?.start();
@@ -1975,7 +1986,7 @@ function startNotices(b) {
       if (n.kind === 'friend') {
         notify({ kind: 'friend', icon: 'user-plus', title: 'Petición de amistad', text: `${n.from} quiere ser tu amigo`, onClick: () => go('friends') });
       } else {
-        notify({ kind: 'invite', icon: 'users', title: 'Invitación a grupo', text: `${n.from} te invita a su grupo`, onClick: () => go('lobby') });
+        notify({ kind: 'invite', icon: 'users', title: 'Invitación a grupo', text: `${n.from} te invita a su grupo`, onClick: () => go('room') });
       }
     },
   });
@@ -2016,7 +2027,7 @@ function startNotifier(b) {
             if (n.kind === 'friend') {
               notify({ kind: 'friend', icon: 'user-plus', title: 'Petición de amistad', text: `${n.from} quiere ser tu amigo`, onClick: () => go('account') });
             } else {
-              notify({ kind: 'invite', icon: 'users', title: 'Invitación a grupo', text: `${n.from} te invita a su grupo`, onClick: () => go('lobby') });
+              notify({ kind: 'invite', icon: 'users', title: 'Invitación a grupo', text: `${n.from} te invita a su grupo`, onClick: () => go('room') });
             }
           }
           first = false;

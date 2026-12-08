@@ -1,4 +1,5 @@
 :root {
+  --screen-wide: 760px; /* ancho de escritorio de las pantallas «de sala»: matchmaking y Sala */
   --bg: #0b0f15;
   --bg-2: #111722;
   --panel: rgba(18, 25, 36, 0.82);
@@ -887,7 +888,7 @@ body.sk-noscroll { overflow: hidden; } /* lo usa skinReveal.js: no borrar */
   --mm-glass: rgba(10, 12, 20, 0.9);
   --mm-gap: clamp(16px, 2.6vh, 24px);
   --mm-radar-gap: clamp(30px, 4.8vh, 46px);
-  max-width: 760px;
+  max-width: var(--screen-wide);
   min-height: 100dvh;
   box-sizing: border-box;
   display: flex;

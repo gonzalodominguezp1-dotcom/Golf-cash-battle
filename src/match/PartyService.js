@@ -57,7 +57,7 @@ export class PartyService {
     return this.#rpc('party_join_friend', { p_party: partyId });
   }
 
-  /** «Volver a jugar» en sala: abre la votación de 10 s (o, si ya hay una abierta, la acepta). `tierId` = la mesa que ves: si ya no es la de la votación, error 'tier_changed'. */
+  /** «Volver a jugar» en sala: abre la votación (plazo del servidor) (o, si ya hay una abierta, la acepta). `tierId` = la mesa que ves: si ya no es la de la votación, error 'tier_changed'. */
   replayStart(tierId) {
     return this.#rpc('party_replay_start', { p_tier: tierId });
   }
