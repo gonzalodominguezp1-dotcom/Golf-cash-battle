@@ -1,18 +1,17 @@
-// Sala (R5): la pantalla del grupo. Tu sala (miembros, Listo, Salir, invitar a amigos conectados), la mesa del grupo,
-// buscar sala entre amigos conectados y añadir o quitar amigos. Destino de goRoom() cuando «Volver a jugar» no sale.
+// Sala (R5): la pantalla del grupo. Tu sala (asientos, Listo, Salir, el «+» que invita a amigos conectados), la mesa del grupo
+// y buscar sala entre amigos conectados. Añadir y quitar amigos vive en Amigos, no aquí. Destino de goRoom() cuando «Volver a jugar» no sale.
 // El CSS (sala.css) lo importa el arranque, no este módulo, para poder probarlo en Node.
 import { TIERS } from '../config.js';
-import { addedMessage, cleanFriendName, friendMessage, sortOnlineFirst } from '../account/friendRules.js';
 import { createReplayController } from '../match/replayController.js';
 import { inRoom } from '../match/replayRules.js';
-import { mountReplayPanel } from '../ui/replayPanel.js';
 import { avatarHtml, coin, esc } from './shared.js';
 import { frameById } from '../progress/prestige.js';
 import { fromWire } from '../progress/avatar.js';
 import { backFloatButton, bindBackFloat, reasonDialog } from './components.js';
 import { computeLocks } from './hubRules.js';
+import { openInviteDialog } from './inviteDialog.js';
 import { mountPartyPanel } from './partyPanel.js';
-import { ROOM_SEARCH_POLL_MS, ROOM_SEARCH_SCOPE, joinableRooms, memberByName, newKick, removeFriendPlan, roomStatus, tableMode } from './salaRules.js';
+import { ROOM_SEARCH_POLL_MS, ROOM_SEARCH_SCOPE, joinableRooms, newKick, roomStatus, tableMode } from './salaRules.js';
 import { t } from './texts/index.js';
 import './texts/common.js';
 import './texts/hub.js';
@@ -21,7 +20,6 @@ import './texts/replay.js';
 import './texts/sala.js';
 
 const NET_TIMEOUT_MS = 8000;
-const FRIENDS_POLL_MS = 30000;
 let lastKickSeen = null; // instante de la última expulsión ya avisada (entre montajes: no repetir el aviso)
 
 export async function mount(root, ctx) {
@@ -32,8 +30,8 @@ export async function mount(root, ctx) {
   const parties = backend?.parties;
   const watch = ctx.partyWatch;
   const hasName = Boolean(account?.profile?.username);
-  let gone = false, sc = null, panel = null, replay = null, replayUi = null;
-  let friendsData = null, friendsFailed = false, friendMsg = '', friendErr = false, rooms = null, roomsState = 'loading', roomsRun = 0, notice = '', sawPending = false;
+  let gone = false, sc = null, panel = null, replay = null;
+  let invite = null, rooms = null, roomsState = 'loading', roomsRun = 0, notice = '', sawPending = false;
 
   ctx.leavePlay?.(); // al entrar: cerrar final y sala en vivo, liberar la partida (como Mesas)
 
@@ -103,8 +101,8 @@ export async function mount(root, ctx) {
     const chosen = TIERS.find((x) => x.id === p.tier_id);
     const chips = mode === 'view'
       ? ''
-      : `<div class="sala-tiers" role="group" aria-label="${esc(t('room.tablesTitle'))}">${TIERS.filter((x) => x.entryFee > 0).map((x) => `<button type="button" class="chip-btn sala-tier${p.tier_id === x.id ? ' on' : ''}" data-sala-tier="${x.id}" aria-pressed="${p.tier_id === x.id}">${esc(x.name)} · ${coin(x.entryFee)}</button>`).join('')}</div>`;
-    return section('tables', t('room.tablesTitle'), `<p class="sub" data-sala-table-note="1">${esc(t(`room.table${mode === 'set' ? 'Set' : mode === 'pick' ? 'Pick' : 'View'}`))}</p>${chosen ? `<p class="sub"><b>${esc(t('room.tableChosen'))}:</b> ${esc(t('room.tableFee', { name: chosen.name, fee: chosen.entryFee }))}</p>` : ''}${chips}`);
+      : `<div class="sala-tiers" role="group" aria-label="${esc(t('room.tablesTitle'))}">${TIERS.filter((x) => x.entryFee > 0).map((x) => `<button type="button" class="chip-btn sala-tier tier--${esc(x.id)}${p.tier_id === x.id ? ' on' : ''}" data-sala-tier="${x.id}" aria-pressed="${p.tier_id === x.id}"><b>${esc(x.name)}</b><span>${coin(x.entryFee)}</span></button>`).join('')}</div>`;
+    return section('tables', t('room.tablesTitle'), `<p class="sub" data-sala-table-note="1">${esc(t(`room.table${mode === 'set' ? 'Set' : mode === 'pick' ? 'Pick' : 'View'}`))}</p>${chosen ? `<p class="sala-chosen tier--${esc(chosen.id)}" data-sala-chosen="1"><small>${esc(t('room.tableChosen'))}</small><b>${esc(t('room.tableFee', { name: chosen.name, fee: chosen.entryFee }))}</b></p>` : ''}${chips}`);
   }
 
   function statusText() {
@@ -189,81 +187,6 @@ export async function mount(root, ctx) {
     paintRooms();
   }
 
-  function friendsHtml() {
-    const d = friendsData;
-    if (!d && friendsFailed) return `<div class="scr-state scr-state-error" role="alert"><p>${esc(t('room.loadError'))}</p><button type="button" class="chip-btn" data-sala-retry="1">${icon('restart')}${esc(t('common.retry'))}</button></div>`;
-    if (!d) return `<p class="sub" role="status">${esc(t('common.loading'))}</p>`;
-    const n = d.incoming?.length ?? 0;
-    const row = (f) => `<li class="friend">
-      ${avatarHtml({ size: 'sm', frame: frameById(f.frame), av: fromWire(f.avatar), initial: f.name })}
-      <span class="friend-name"><span class="friend-who">${f.online === true ? `<i class="online-dot" role="img" aria-label="${esc(t('friends.online'))}" title="${esc(t('friends.online'))}"></i>` : ''}<b>${esc(f.name)}</b></span><small>${esc(t('friends.level', { n: f.level }))}</small></span>
-      <button type="button" class="chip-btn" data-sala-remove="${esc(f.name)}">${icon('trash')}${esc(t('friends.remove'))}</button>
-    </li>`;
-    return `<p class="sub">${esc(t('room.friendsHint'))}</p>
-      <form class="friend-add form" data-sala-form="1"><div class="row"><input name="name" data-sala-input="1" maxlength="17" placeholder="${esc(t('friends.namePlaceholder'))}" aria-label="${esc(t('friends.namePlaceholder'))}" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="primary" data-sala-submit="1">${icon('plus')}${esc(t('friends.add'))}</button></div>
-      <p class="friend-msg ${friendErr ? 'err' : 'ok'}" role="status" data-sala-msg="1">${esc(friendMsg)}</p></form>
-      ${n ? `<button type="button" class="chip-btn" data-go="friends">${esc(t(n === 1 ? 'room.requestsOne' : 'room.requests', { n }))} ${esc(t('room.seeRequests'))}</button>` : ''}
-      ${d.friends.length ? `<ul class="friend-list">${sortOnlineFirst(d.friends).map(row).join('')}</ul>` : `<p class="sub">${esc(t('friends.none'))}</p>`}`;
-  }
-
-  function paintFriends() {
-    const box = root.querySelector('[data-sala-friends]');
-    if (!box || gone) return;
-    repaint('friends', box, friendsHtml(), bindFriends);
-  }
-
-  function bindFriends(box, bsc) {
-    const input = box.querySelector('[data-sala-input]');
-    for (const b of box.querySelectorAll('[data-go]')) bsc.on(b, 'click', () => router.push(b.dataset.go));
-    const retry = box.querySelector('[data-sala-retry]');
-    if (retry) bsc.on(retry, 'click', () => { friendsFailed = false; paintFriends(); loadFriends(); });
-    const form = box.querySelector('[data-sala-form]');
-    if (form) {
-      bsc.on(form, 'submit', async (e) => {
-        e.preventDefault?.();
-        const name = cleanFriendName(input.value);
-        if (!name) { friendMsg = friendMessage('invalid_username'); friendErr = true; return paintFriends(); }
-        box.querySelector('[data-sala-submit]').disabled = true;
-        try {
-          friendMsg = addedMessage(await timed(account.addFriend(name)), name);
-          friendErr = false;
-          input.value = ''; // añadido: el campo queda vacío
-          await reloadFriends();
-        } catch (err) {
-          friendMsg = friendMessage(err.code);
-          friendErr = true;
-          painted.friends.sig = null; // el botón quedó desactivado: se reconstruye aunque el HTML sea el mismo
-          paintFriends();
-        }
-      });
-    }
-    for (const b of box.querySelectorAll('[data-sala-remove]')) {
-      bsc.on(b, 'click', () => {
-        const name = b.dataset.salaRemove;
-        const removeIt = async () => {
-          try {
-            await timed(account.removeFriend(name));
-            friendMsg = t('room.removed', { name });
-            friendErr = false;
-            await reloadFriends();
-          } catch (err) { friendMsg = friendMessage(err.code); friendErr = true; paintFriends(); }
-        };
-        const plan = removeFriendPlan(party(), name);
-        const base = { closeLabel: t('room.removeKeep'), returnTo: b, scope: sc };
-        if (plan === 'kick') {
-          // soy líder y está en mi sala: puedo quitarlo y expulsarlo, o solo quitarlo
-          const kickIt = () => { const m = memberByName(party(), name); if (m?.user) kickMember(m); };
-          dialog({ ...base, title: t('room.removeKickTitle'), body: t('room.removeKickBody', { name }),
-            actions: [{ label: t('room.removeKickBoth'), onClick: async () => { await removeIt(); kickIt(); } }, { label: t('room.removeOnly'), onClick: removeIt }] });
-        } else if (plan === 'warn') {
-          dialog({ ...base, title: t('room.removeTitle'), body: t('room.removeWarnBody', { name }), actions: [{ label: t('room.removeConfirm'), onClick: removeIt }] });
-        } else {
-          dialog({ ...base, title: t('room.removeTitle'), body: t('room.removeBody', { name }), actions: [{ label: t('room.removeConfirm'), onClick: removeIt }] });
-        }
-      });
-    }
-  }
-
   // el líder expulsa a un miembro: lo aplica el servidor (veto de 10 min) y partyWatch repinta
   function kickMember(m) {
     watch?.apply(() => parties.kick(m.user), t('room.kicked', { name: m.name }));
@@ -275,36 +198,15 @@ export async function mount(root, ctx) {
     });
   }
 
-  async function reloadFriends() {
-    const d = await timed(account.friends());
-    if (gone) return;
-    friendsData = d;
-    friendsFailed = false;
-    panel?.setFriends(d.friends);
-    paintFriends();
-  }
-  // carga de amigos: si falla y aún no hay datos se pinta el error con reintento; con datos previos se queda lo que había
-  function loadFriends() {
-    return reloadFriends().catch(() => {
-      if (gone || friendsData) return;
-      friendsFailed = true;
-      paintFriends();
-    });
-  }
-
-  // ---------- votación de «Volver a jugar» ----------
+  // ---------- «Volver a jugar» ----------
+  // La votación se ve y se responde en el resultado final (replayButton). Aquí solo se sigue su desenlace en segundo plano:
+  // si sale adelante se abre el torneo, y si ya estás en la sala solo se avisa de por qué no.
   function ensureReplay() {
     if (replay || !parties) return;
-    const mountUi = ctx.mountReplayPanel ?? mountReplayPanel;
-    replayUi = mountUi(scope.doc?.body ?? root, {
-      tierLabel: (id) => { const x = TIERS.find((q) => q.id === id); return x ? { name: x.name, fee: x.entryFee } : null; },
-      onAccept: () => replay?.accept(),
-      onDecline: () => replay?.decline(),
-    });
     replay = createReplayController({
       parties,
       timers: ctx.timers ?? globalThis,
-      onView: (v) => { if (v) sawPending = true; replayUi?.update(v); },
+      onView: (v) => { if (v) sawPending = true; },
       onLaunch: () => { watch?.apply(() => parties.mine()); }, // el torneo ya existe: partyWatch lo abre como con «Listo»
       // ya estás en la sala: solo aviso, y solo de una votación que esta pantalla vio abierta (una ya resuelta al llegar desde el resultado no se repite)
       onRoom: (reason) => { if (sawPending) setNotice(t(`replay.reason_${reason}`)); },
@@ -315,20 +217,31 @@ export async function mount(root, ctx) {
     if (inRoom(state())) { ensureReplay(); replay?.start(); } else replay?.stop();
   }
 
+  // el «+» de los asientos: diálogo con los amigos conectados (la lista se pide al abrir). El foco vuelve al «+» vigente
+  // (el panel repinta y el botón de origen puede ser otro nodo)
+  function openInvite() {
+    const back = { focus: () => root.querySelector('[data-party-add]')?.focus?.({ preventScroll: true }) };
+    invite = (ctx.openInviteDialog ?? openInviteDialog)({
+      scope: sc, doc: scope.doc, returnTo: back, icon,
+      loadFriends: async () => (await timed(account.friends())).friends,
+      getParty: party,
+      invite: (name) => watch.apply(() => parties.invite(name), t('friends.inviteSent', { name })),
+    });
+  }
+
   // ---------- pintado inicial ----------
   const body = shell(`
     <p class="sala-notice" role="status" data-sala-notice="1"></p>
     ${section('room', t('room.title'), '<div class="party-box" data-sala-party="1"></div><p class="sub" role="status" data-sala-status="1"></p>')}
     <div data-sala-tables="1"></div>
     ${section('search', t('room.searchTitle'), `<p class="sub">${esc(t('room.searchHint'))}</p><div data-sala-rooms="1"></div>`, `<button type="button" class="chip-btn" data-sala-refresh="1">${icon('restart')}${esc(t('room.searchRefresh'))}</button>`)}
-    ${section('friends', t('room.friendsTitle'), '<div class="friends-box" data-sala-friends="1"></div>')}`);
+`);
   const refresh = root.querySelector('[data-sala-refresh]');
   if (refresh) sc.on(refresh, 'click', () => searchRooms());
 
-  panel = mountPartyPanel(root.querySelector('[data-sala-party]'), { ...ctx, scope: sc }, { keepState: true, onKick: askKick, stage: true });
+  panel = mountPartyPanel(root.querySelector('[data-sala-party]'), { ...ctx, scope: sc }, { keepState: true, onKick: askKick, onAdd: openInvite, stage: true });
   paintTables();
   paintRooms();
-  paintFriends();
 
   scope.sub(watch.subscribe((_, info) => {
     if (gone) return;
@@ -343,9 +256,7 @@ export async function mount(root, ctx) {
 
   // el sondeo del grupo lo cuenta partyWatch (start/stop por usuario): el panel de arriba suma y su destroy resta
   scope.interval(() => { searchRooms(); }, ROOM_SEARCH_POLL_MS);
-  scope.interval(() => { loadFriends(); }, FRIENDS_POLL_MS);
   searchRooms();
-  loadFriends();
 
   return {
     title: t('room.title'),
@@ -353,8 +264,9 @@ export async function mount(root, ctx) {
       gone = true;
       roomsRun++;
       replay?.stop();
-      replayUi?.close();
+      invite?.close({ restoreFocus: false });
       replay = null;
+      invite = null;
       panel?.destroy(); // resta un usuario del sondeo del grupo (para solo si no queda ninguno)
       panel = null;
       scope.dispose();

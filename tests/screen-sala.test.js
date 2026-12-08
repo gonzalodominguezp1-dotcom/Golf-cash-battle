@@ -8,7 +8,7 @@ const { mount } = await import('../src/screens/sala.js');
 const { createRoutes } = await import('../src/screens/routes.js');
 const { GO_ROUTES } = await import('../src/screens/navigate.js');
 
-const BOXES = new Set(['data-sala-body', 'data-sala-party', 'data-sala-tables', 'data-sala-rooms', 'data-sala-friends']);
+const BOXES = new Set(['data-sala-body', 'data-sala-party', 'data-sala-tables', 'data-sala-rooms']);
 function fakeNode(env, parent = null) {
   const stubs = new Map(), kids = new Map();
   let html = '';
@@ -55,7 +55,7 @@ const IN_ROOM = () => ({
 });
 
 function makeCtx(env, over = {}) {
-  const calls = { push: [], back: 0, join: [], invite: [], setTier: [], pick: [], remove: [], add: [], start: 0, stop: 0, leave: 0, find: 0, replay: [] };
+  const calls = { push: [], back: 0, join: [], invite: [], setTier: [], pick: [], remove: [], add: [], start: 0, stop: 0, leave: 0, find: 0, dialogs: [] };
   const state = { rooms: ROOMS(), findFails: false, dialogs: [], friends: FRIENDS() };
   const account = {
     profile: { username: 'yo' },
@@ -95,7 +95,7 @@ function makeCtx(env, over = {}) {
     partyWatch,
     timers: env.timers,
     icon: (n) => `<svg data-icon="${n}"></svg>`,
-    mountReplayPanel: () => ({ update: (v) => calls.replay.push(v), close() {} }),
+    openInviteDialog: (o) => { calls.dialogs.push(o); return { close() {} }; },
     reasonDialog: (o) => { state.dialogs.push(o); return { close() {} }; },
     ...over,
   };
@@ -111,7 +111,7 @@ test('sala: ruta propia #/sala, destino de goRoom y registrada en el navegador',
   assert.deepEqual(GO_ROUTES.room, ['room']);
 });
 
-test('sala: monta tu sala, buscar sala de amigos y amigos, con volver y sin título duplicado', async () => {
+test('sala: monta tu sala y buscar sala de amigos, sin sección de Amigos, con volver y sin título duplicado', async () => {
   const env = fakeEnv(); const root = fakeNode(env);
   const { ctx, calls, subs } = makeCtx(env);
   await mount(root, ctx); await settle();
@@ -119,34 +119,38 @@ test('sala: monta tu sala, buscar sala de amigos y amigos, con volver y sin tít
   assert.match(root.innerHTML, /Buscar sala/);
   assert.match(root.querySelector('[data-sala-rooms]').innerHTML, /Sala de Ana/);
   assert.match(root.querySelector('[data-sala-rooms]').innerHTML, /data-sala-join="room-1"/);
-  const friends = root.querySelector('[data-sala-friends]').innerHTML;
-  assert.match(friends, /data-sala-remove="Ana"/);
-  assert.match(friends, /1 petición de amistad/);
+  assert.doesNotMatch(root.innerHTML, /data-sala-friends|data-sala-remove|data-sala-form/); // sin sección de Amigos
   assert.ok(calls.find >= 1);
   assert.ok(subs.size >= 1);
 });
 
-test('sala: invitar solo a amigos conectados (Ana sí, Bo desconectado no)', async () => {
+test('sala: el «+» solo aparece con plazas libres y abre el diálogo de invitar (lista de conectados, invitar por RPC)', async () => {
   const env = fakeEnv(); const root = fakeNode(env);
-  const { ctx, calls } = makeCtx(env);
+  const { ctx, calls, partyWatch, state } = makeCtx(env);
+  partyWatch.state = IN_ROOM();
   await mount(root, ctx); await settle();
-  const party = root.querySelector('[data-sala-party]').innerHTML;
-  assert.match(party, /data-invite="Ana"/);
-  assert.doesNotMatch(party, /data-invite="Bo"/);
-  root.querySelector('[data-sala-party]').querySelector('[data-invite="Ana"]').emit('click'); await settle();
+  const party = root.querySelector('[data-sala-party]');
+  assert.match(party.innerHTML, /data-party-add="1"/);
+  assert.doesNotMatch(party.innerHTML, /data-invite=/); // la lista de amigos ya no está en la sala
+  party.querySelector('[data-party-add]').emit('click'); await settle();
+  assert.equal(calls.dialogs.length, 1);
+  const d = calls.dialogs[0];
+  assert.equal(typeof d.returnTo.focus, 'function');
+  assert.deepEqual((await d.loadFriends()).map((f) => f.name), state.friends.friends.map((f) => f.name)); // la lista se pide al abrir
+  await d.invite('Ana'); await settle();
   assert.deepEqual(calls.invite, ['Ana']);
 });
 
-test('sala: ningún amigo conectado -> mensaje y ningún botón de invitar', async () => {
+test('sala: sala llena (miembros + invitados = plazas) o sin sala: no hay «+»', async () => {
   const env = fakeEnv(); const root = fakeNode(env);
-  const { ctx, state } = makeCtx(env);
-  state.friends = { friends: [{ name: 'Bo', level: 1, online: false }], incoming: [], outgoing: [] };
+  const { ctx, partyWatch } = makeCtx(env);
+  const full = IN_ROOM(); full.party.invited = ['X', 'Y'];
+  partyWatch.state = full;
   await mount(root, ctx); await settle();
-  const party = root.querySelector('[data-sala-party]').innerHTML;
-  assert.match(party, /Ninguno de tus amigos está conectado ahora/);
-  assert.doesNotMatch(party, /data-invite=/);
+  assert.doesNotMatch(root.querySelector('[data-sala-party]').innerHTML, /data-party-add/);
+  await partyWatch.apply(async () => SOLO); await settle();
+  assert.doesNotMatch(root.querySelector('[data-sala-party]').innerHTML, /data-party-add/);
 });
-
 test('sala: unirse a la sala de un amigo conectado usa party_join_friend', async () => {
   const env = fakeEnv(); const root = fakeNode(env);
   const { ctx, calls } = makeCtx(env);
@@ -173,24 +177,7 @@ test('sala: si falla la búsqueda (RPC sin migrar) se avisa sin romper el resto 
   state.findFails = true;
   await mount(root, ctx); await settle();
   assert.match(root.querySelector('[data-sala-rooms]').innerHTML, /No se pudieron buscar salas/);
-  assert.match(root.querySelector('[data-sala-friends]').innerHTML, /data-sala-remove="Ana"/);
-});
-
-test('sala: añadir amigo por nombre; quitar pide confirmación y solo entonces actúa', async () => {
-  const env = fakeEnv(); const root = fakeNode(env);
-  const { ctx, calls, state } = makeCtx(env);
-  await mount(root, ctx); await settle();
-  const box = () => root.querySelector('[data-sala-friends]');
-  box().querySelector('[data-sala-input]').value = 'Lola_9';
-  box().querySelector('[data-sala-form]').emit('submit', { preventDefault() {} }); await settle();
-  assert.deepEqual(calls.add, ['Lola_9']);
-  assert.match(box().innerHTML, /Petición enviada a Lola_9/);
-  box().querySelector('[data-sala-remove="Ana"]').emit('click'); await settle();
-  assert.deepEqual(calls.remove, []); // aún no: falta confirmar
-  assert.equal(state.dialogs.length, 1);
-  assert.match(state.dialogs[0].body, /Ana/);
-  await state.dialogs[0].actions[0].onClick(); await settle();
-  assert.deepEqual(calls.remove, ['Ana']);
+  assert.match(root.querySelector('[data-sala-party]').innerHTML, /party-card/); // lo demás sigue pintado
 });
 
 test('sala: el líder elige mesa; sola la fija, con gente queda lista (pickTier)', async () => {
@@ -273,40 +260,6 @@ test('sala: un miembro que no es líder no ve «Expulsar»', async () => {
   assert.doesNotMatch(root.querySelector('[data-sala-party]').innerHTML, /data-party-kick/);
 });
 
-test('sala: quitar de amigos a alguien de mi sala: líder puede expulsarlo también; miembro recibe aviso', async () => {
-  const env = fakeEnv(); const root = fakeNode(env);
-  const { ctx, state, calls, partyWatch } = makeCtx(env);
-  const kicks = [];
-  ctx.backend.parties.kick = async (id) => { kicks.push(id); return SOLO; };
-  partyWatch.state = IN_ROOM();
-  partyWatch.state.party.members[1].user = 'u-ana';
-  await mount(root, ctx); await settle();
-  root.querySelector('[data-sala-friends]').querySelector('[data-sala-remove="Ana"]').emit('click');
-  const d = state.dialogs.at(-1);
-  assert.match(d.body, /Puedes expulsarlo también/);
-  assert.equal(d.actions.length, 2);
-  // solo quitar: no expulsa
-  await d.actions[1].onClick(); await settle();
-  assert.deepEqual(calls.remove, ['Ana']);
-  assert.deepEqual(kicks, []);
-  // quitar y expulsar
-  root.querySelector('[data-sala-friends]').querySelector('[data-sala-remove="Ana"]').emit('click');
-  await state.dialogs.at(-1).actions[0].onClick(); await settle();
-  assert.deepEqual(calls.remove, ['Ana', 'Ana']);
-  assert.deepEqual(kicks, ['u-ana']);
-});
-
-test('sala: si no soy líder, quitar de amigos a un miembro avisa de que seguirá en la sala', async () => {
-  const env = fakeEnv(); const root = fakeNode(env);
-  const { ctx, state, partyWatch } = makeCtx(env);
-  partyWatch.state = IN_ROOM();
-  partyWatch.state.party.leader = false;
-  await mount(root, ctx); await settle();
-  root.querySelector('[data-sala-friends]').querySelector('[data-sala-remove="Ana"]').emit('click');
-  assert.match(state.dialogs.at(-1).body, /seguirá en ella/);
-  assert.equal(state.dialogs.at(-1).actions.length, 1);
-});
-
 test('sala: el expulsado ve el aviso una sola vez (estado kicked de my_party)', async () => {
   const env = fakeEnv(); const root = fakeNode(env);
   const { ctx, partyWatch, subs } = makeCtx(env);
@@ -339,24 +292,6 @@ test('sala: sin cuenta con nombre de usuario muestra el bloqueo y no sondea nada
 });
 
 // ---------- correcciones de revisión: repintado sin pérdidas, error de carga, listeners, privacidad ----------
-test('sala: el sondeo de amigos (30 s) no borra lo escrito en el input de añadir amigo', async () => {
-  const env = fakeEnv(); const root = fakeNode(env);
-  const { ctx, state } = makeCtx(env);
-  await mount(root, ctx); await settle();
-  const box = () => root.querySelector('[data-sala-friends]');
-  const input = box().querySelector('[data-sala-input]');
-  input.value = 'Lol'; env.doc.activeElement = input;
-  env.timers.advance(30000); await settle();
-  assert.equal(box().querySelector('[data-sala-input]').value, 'Lol'); // contenido igual: no se reconstruye
-  // con datos nuevos sí se reconstruye, pero el valor y el foco se conservan
-  state.friends = { ...FRIENDS(), friends: [{ name: 'Ana', level: 3, online: true }, { name: 'Bo', level: 1, online: true }] };
-  env.timers.advance(30000); await settle();
-  const again = box().querySelector('[data-sala-input]');
-  assert.match(box().innerHTML, /data-sala-remove="Bo"/);
-  assert.equal(again.value, 'Lol');
-  assert.equal(env.doc.activeElement, again);
-});
-
 test('sala: repintar salas y mesa no pierde el foco del teclado (igual: no se toca; distinto: se devuelve)', async () => {
   const env = fakeEnv(); const root = fakeNode(env);
   const { ctx, state, partyWatch } = makeCtx(env);
@@ -383,29 +318,12 @@ test('sala: repintar salas y mesa no pierde el foco del teclado (igual: no se to
   assert.equal(env.doc.activeElement, tier);
 });
 
-test('sala: si falla la primera carga de amigos se pinta el error con reintento, no «Aún no tienes amigos»', async () => {
-  const env = fakeEnv(); const root = fakeNode(env);
-  const { ctx, account } = makeCtx(env);
-  let fail = true;
-  account.friends = async () => { if (fail) throw new Error('net'); return FRIENDS(); };
-  await mount(root, ctx); await settle();
-  const box = () => root.querySelector('[data-sala-friends]');
-  assert.match(box().innerHTML, /No se pudo cargar la sala/);
-  assert.match(box().innerHTML, /data-sala-retry/);
-  assert.doesNotMatch(box().innerHTML, /Aún no tienes amigos|no tienes amigos/i);
-  fail = false;
-  box().querySelector('[data-sala-retry]').emit('click'); await settle();
-  assert.match(box().innerHTML, /data-sala-remove="Ana"/);
-  assert.doesNotMatch(box().innerHTML, /data-sala-retry/);
-});
-
 test('sala: los listeners no se acumulan con los repintados', async () => {
   const env = fakeEnv(); const root = fakeNode(env);
   const { ctx, state } = makeCtx(env);
   await mount(root, ctx); await settle();
   const cycle = async (i) => {
     state.rooms = [{ ...ROOMS()[0], free: 1 + (i % 2) }];
-    state.friends = { ...FRIENDS(), friends: [{ name: 'Ana', level: 3 + i, online: true }] };
     env.timers.advance(30000); await settle();
   };
   await cycle(1);
@@ -469,4 +387,51 @@ test('sala: sin movimiento reducido el halo solo sale si todos están listos', a
   const box = root.querySelector('[data-sala-party]').innerHTML;
   assert.doesNotMatch(box, /is-go/);
   assert.doesNotMatch(root.innerHTML, /sala is-calm/);
+});
+
+test('sala: cada mesa del selector y la elegida llevan los tokens de degradado de su tier (.tier--<id>, como Mesas)', async () => {
+  const env = fakeEnv(); const root = fakeNode(env);
+  const { ctx, partyWatch } = makeCtx(env);
+  const p = IN_ROOM(); p.party.tier_id = 'gold';
+  partyWatch.state = p;
+  await mount(root, ctx); await settle();
+  const html = root.querySelector('[data-sala-tables]').innerHTML;
+  for (const id of ['bronze', 'silver', 'gold', 'diamond', 'emerald']) assert.match(html, new RegExp(`sala-tier tier--${id}`));
+  assert.match(html, /sala-chosen tier--gold/);
+});
+
+test('sala: quien se pone «Listo» rebota (is-cheer) una vez; el que ya estaba listo al abrir no', async () => {
+  const env = fakeEnv(); const root = fakeNode(env);
+  const { ctx, partyWatch } = makeCtx(env);
+  const start = IN_ROOM(); start.party.members[1].ready = true; // Ana ya estaba lista al abrir
+  partyWatch.state = start;
+  await mount(root, ctx); await settle();
+  const box = () => root.querySelector('[data-sala-party]').innerHTML;
+  assert.doesNotMatch(box(), /is-cheer/);
+  await partyWatch.apply(async () => { const s = IN_ROOM(); s.party.members[1].ready = true; s.party.members[0].ready = true; return s; });
+  assert.equal((box().match(/is-cheer/g) ?? []).length, 1); // solo yo, que acabo de pasar a listo
+  assert.match(box(), /party-member ready[^"]*is-cheer"[^>]*animation-delay:-?\d+ms/);
+});
+
+test('sala: al completarse todos listos hay celebración (sala-burst) y el asiento «+» sigue; con movimiento reducido no', async () => {
+  for (const calm of [false, true]) {
+    const env = fakeEnv(); const root = fakeNode(env);
+    const { ctx, partyWatch } = makeCtx(env, { reducedMotion: () => calm });
+    partyWatch.state = IN_ROOM();
+    await mount(root, ctx); await settle();
+    const box = () => root.querySelector('[data-sala-party]').innerHTML;
+    assert.doesNotMatch(box(), /sala-burst/);
+    await partyWatch.apply(async () => { const s = IN_ROOM(); s.party.members.forEach((m) => { m.ready = true; }); return s; });
+    assert.match(box(), /party-seats is-go/);
+    assert.equal(/sala-burst/.test(box()), !calm);
+  }
+});
+
+test('sala: el escenario lleva los tokens de degradado de la mesa elegida', async () => {
+  const env = fakeEnv(); const root = fakeNode(env);
+  const { ctx, partyWatch } = makeCtx(env);
+  const p = IN_ROOM(); p.party.tier_id = 'diamond';
+  partyWatch.state = p;
+  await mount(root, ctx); await settle();
+  assert.match(root.querySelector('[data-sala-party]').innerHTML, /party-card sala-stage tier--diamond/);
 });

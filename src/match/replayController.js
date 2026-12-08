@@ -1,5 +1,5 @@
 // Controlador de «Volver a jugar» en sala: sondea el estado al servidor, lleva la cuenta atrás con los segundos que
-// devuelve el servidor y avisa de a dónde ir. No pinta nada (lo hace src/ui/replayPanel.js) y no decide plazos.
+// devuelve el servidor y avisa de a dónde ir. No pinta nada (lo hace src/ui/replayButton.js) y no decide plazos.
 import { FRESH_RESOLVED_MS, REPLAY_GRACE_MS, REPLAY_SECONDS, REPLAY_POLL_MS, nextStep, remainingMs, replayMessage, replayPhase, roomReason, secondsLeft, whoAccepted } from './replayRules.js';
 
 const TICK_MS = 250;
