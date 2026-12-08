@@ -3,9 +3,9 @@ import { newPartyMatch, partyMessage } from './partyRules.js';
 
 export const PARTY_POLL_MS = 3000;
 const PARTY_SEEN = 'gcb.party.seen';
-const NO_ME_RETRIES = 3;
+const NO_ME_WAIT_MS = 45000; // plazo para que aparezca mi plaza en un torneo abierto antes de darlo por ajeno
 
-export function createPartyWatch({ parties, tournaments, tiers, timers = globalThis, storage, isOpen = () => false }) {
+export function createPartyWatch({ parties, tournaments, tiers, timers = globalThis, storage, isOpen = () => false, now = Date.now }) {
   const subs = new Set();
   const matchSubs = new Set();
   const watch = { state: null };
@@ -13,7 +13,7 @@ export function createPartyWatch({ parties, tournaments, tiers, timers = globalT
   let busy = false;
   let handle = null;
   let gen = 0;
-  const noMe = new Map(); // id de torneo -> lecturas seguidas sin mi plaza
+  const noMe = new Map(); // id de torneo -> instante en que se vio por primera vez sin mi plaza
   let opening = null; // torneo que se está abriendo ahora (evita abrirlo dos veces mientras no está marcado como visto)
 
   // el almacenamiento se resuelve al usarlo: con el acceso bloqueado, `localStorage` lanza
@@ -45,8 +45,8 @@ export function createPartyWatch({ parties, tournaments, tiers, timers = globalT
     if (myGen !== gen) return false;
     // aún sin mi plaza (lectura temprana): se reintenta unas veces antes de darlo por ajeno (un torneo viejo del grupo)
     if (match.status === 'open' && !match.me) {
-      noMe.set(id, (noMe.get(id) ?? 0) + 1);
-      if (noMe.get(id) <= NO_ME_RETRIES) return false;
+      if (!noMe.has(id)) noMe.set(id, now());
+      if (now() - noMe.get(id) < NO_ME_WAIT_MS) return false;
     }
     markSeen(id); // visto desde aquí (evita abrirlo dos veces a la vez); se desmarca si abrirlo falla
     if (match.status !== 'open' || !match.me || match.me.finished) return false;
