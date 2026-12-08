@@ -103,6 +103,7 @@ Sustituir el tutorial de tarjetas por dos tutoriales encadenados. Parte 1: focos
 - «Continuar», final: `pnpm test` `ℹ tests 2267 · pass 2267 · fail 0`; `pnpm run build` `✓ built in 2.21s`.
 - «Continuar» y pausa: RED `tests/guided-tour-view.test.js` `ℹ pass 13 · fail 1` (tras una pausa de 20 s el botón salía al reanudar), GREEN `ℹ pass 14 · fail 0`. Test nuevo de `inert` liberado cuando Mapas no llega en `WAIT_MS` (con `setInterval` manual en el mock). JSDoc duplicado de `playKey` quitado.
 - `pnpm run build` final: `✓ built in 2.15s`. Chunks del tutorial bajo demanda: `tutorial-*.css` 15,2 kB y `tutorial-*.js` 27,4 kB + 6,2 kB.
+- Ruta ajena en fases ui/maps (la sala del grupo tras «Volver a jugar»): RED `tests/guided-tour-view.test.js` `ℹ pass 14 · fail 3` (2 nuevos: `room` en ui y en maps no suspendía, #app seguía inert; el tercero, arrastre de la torre sin cerrar). Arreglo: `isForeignRoute(phase, id)` en `guidedTourRules.js` + `onRoute` suspende. GREEN: vista + reglas `ℹ pass 64 · fail 0` (test de reglas `isForeignRoute` y test de que `hub`/`maps` esperados no suspenden); `pnpm test` `ℹ tests 2321 · pass 2321 · fail 0`; `pnpm run build` `✓ built in 2.45s`.
 - Base antes del cambio: `pnpm test` `ℹ pass 2164 · fail 0`; `pnpm run build` en verde.
 
 ## Next

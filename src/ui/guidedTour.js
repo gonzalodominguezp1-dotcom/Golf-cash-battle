@@ -16,6 +16,7 @@ import {
   startGuided, planUi, uiView, uiNext, uiPrev, chooseMap, leavePlay, gameEvent, gameView, skipTour,
   serialize, progressKey, blocksNav as rulesBlockNav, canChooseMap, unionRect, tourKey, playKey,
   sampleEvents, gameSnapshot, tapHandlers, playGone, continueDue, holeElements, nearestElement, touchesElement, projectPoint, hudPlan,
+  isForeignRoute,
 } from '../screens/guidedTourRules.js';
 import { createSpotlight } from './spotlight.js';
 import { mountPlayPanel } from './guidedPlay.js';
@@ -778,7 +779,8 @@ export function createGuidedTour({ uid = 'local', storage = null, name = '', dev
       if (state.phase === 'game' && id !== playRoute) {
         if (id === 'hub') leave();
         else close('suspend');
-      } else if (state.phase === 'maps' && id === 'maps') render();
+      } else if (isForeignRoute(state.phase, id)) close('suspend'); // sala del grupo, etc.: se retoma en el hub
+      else if (state.phase === 'maps' && id === 'maps') render();
       else if (state.phase === 'ui' && id === 'hub' && !waitTimer) render();
     },
   };

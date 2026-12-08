@@ -6,7 +6,7 @@ import {
   skipTour, finishTour, serialize, restore, resumeRoute, blocksNav, canChooseMap,
   sampleEvents, holeElements, nearestElement, touchesElement, projectPoint, hudPlan,
   spotHole, placeBubble, unionRect, tourKey, playKey, gameSnapshot, tapHandlers, playGone, REATTACH_MS,
-  CONTINUE_MS, CONTINUE_STEPS, canContinue, continueDue,
+  CONTINUE_MS, CONTINUE_STEPS, canContinue, continueDue, isForeignRoute,
 } from '../src/screens/guidedTourRules.js';
 
 // ---------- fases y pasos ----------
@@ -572,4 +572,13 @@ test('evento continue: da el paso por hecho y pasa al siguiente; en Tira y Emboc
   }
   const maps = { phase: 'maps', ui: null, game: 'look', acc: {} };
   assert.equal(gameEvent(maps, { type: 'continue' }).state, maps);
+});
+
+test('isForeignRoute: en ui solo vale el hub; en maps, hub y maps; otra ruta (sala) es ajena; fuera de ellas no aplica', () => {
+  assert.equal(isForeignRoute('ui', 'hub'), false);
+  assert.equal(isForeignRoute('ui', 'room'), true);
+  assert.equal(isForeignRoute('maps', 'maps'), false);
+  assert.equal(isForeignRoute('maps', 'hub'), false);
+  assert.equal(isForeignRoute('maps', 'room'), true);
+  for (const phase of ['welcome', 'game', 'done']) assert.equal(isForeignRoute(phase, 'room'), false);
 });

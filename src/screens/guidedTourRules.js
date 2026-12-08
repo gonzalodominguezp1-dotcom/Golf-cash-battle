@@ -109,7 +109,15 @@ export const leavePlay = (state) => (state?.phase === 'game' ? freeze({ ...state
 /** Mientras dura la Parte 1 y en Mapas, el Lobby, los atajos y «atrás» no navegan. En partida, el HUD sí. */
 export const blocksNav = (state) => !!state && ['welcome', 'ui', 'maps'].includes(state.phase);
 
-export const skipTour = (state) => freeze({ ...state, phase: 'done', acc: {} });
+/**
+ * ¿La ruta que llega es ajena al recorrido del tutorial? En 'ui' el tutorial solo provoca el hub; en 'maps', el hub
+ * (camino al salir de la partida) y Mapas. Cualquier otra (p. ej. la sala del grupo) lo suspende. En otras fases: false
+ * (la partida se rige por su propia ruta en la vista).
+ */
+export const isForeignRoute = (phase, id) =>
+  (phase === 'ui' && id !== 'hub') || (phase === 'maps' && id !== 'hub' && id !== 'maps');
+
+export const skipTour =(state) => freeze({ ...state, phase: 'done', acc: {} });
 export const finishTour = skipTour;
 
 // ---------- Parte 2 ----------

@@ -212,6 +212,41 @@ test('otra ruta que no es salir al inicio (el grupo entra en una sala): el tutor
   assert.equal(await tour.promise, 'suspend');
 });
 
+for (const phase of ['ui', 'maps']) {
+  test(`fase ${phase}: llega 'room' (el grupo entra en la sala) -> se suspende, #app sin inert, sin panel`, async () => {
+    const ctx = setup({ phase, route: phase === 'ui' ? 'hub' : 'maps' });
+    const tour = ctx.open();
+    flush();
+    assert.equal(ctx.app.inert, phase === 'ui', 'antes de llegar la sala');
+    ctx.env.route = 'room';
+    tour.onRoute('room');
+    assert.equal(ctx.app.inert, false);
+    assert.equal(tour.blocksNav(), false);
+    assert.equal(await tour.promise, 'suspend');
+    await tick(); // la capa del tutorial se quita en un setTimeout(0) (movimiento reducido)
+    assert.equal(dom.body.querySelector('.gt-bubble'), null, 'sin bocadillo');
+    assert.equal(saved(ctx.storage).phase, phase, 'el progreso queda para retomarlo en el hub');
+  });
+}
+
+test("fases ui y maps: las rutas que el propio tutorial espera ('hub', 'maps') no lo suspenden", () => {
+  const ui = setup({ phase: 'ui', route: 'hub' });
+  const t1 = ui.open();
+  t1.onRoute('hub');
+  assert.equal(ui.app.inert, true);
+  assert.equal(t1.phase(), 'ui');
+  t1.close('skip');
+  const mp = setup({ phase: 'maps', route: 'maps' });
+  const t2 = mp.open();
+  flush();
+  t2.onRoute('hub'); // camino de Mapas tras salir de la partida
+  t2.onRoute('maps');
+  assert.equal(t2.phase(), 'maps');
+  assert.equal(mp.app.inert, false);
+  assert.equal(t2.blocksNav(), true);
+  t2.close('skip');
+});
+
 test('salir con «Mapas» del HUD: la pantalla se va y en el siguiente fotograma ya está en Mapas', async () => {
   const ctx = setup();
   const tour = ctx.open();
