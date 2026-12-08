@@ -686,6 +686,8 @@ test('hub.css: borde fino verde oscuro en el slot de JUGAR, pesta√±a unida de ‚â
   const css = readFileSync(new URL('../src/screens/hub.css', import.meta.url), 'utf8');
   assert.match(rule('.hub-play-slot--room'), /outline:\s*2px solid var\(--room-green\)/);
   assert.doesNotMatch(rule('.hub-play-slot--room'), /animation/);
+  assert.match(rule('.hub-play-slot--room'), /border-radius:\s*0 0 20px 20px/);
+  assert.match(rule('.hub-play-slot--room .hub-play'), /border-top-left-radius:\s*0/);
   const tab = rule('.hub-room-tab');
   assert.match(tab, /min-height:\s*(4[4-9]|[5-9]\d)px/);
   assert.match(tab, /background:\s*var\(--room-green\)/); // mismo verde que el borde: una sola pieza

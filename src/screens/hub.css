@@ -199,8 +199,8 @@
    del mismo verde, con el ancho del botón y pegada a su borde, como una solapa de una sola pieza. El indicador es texto + icono + borde, no solo color.
    Verde = el tramo oscuro de --m-emerald (#0c6139); texto blanco sobre él ≈ 7,6:1 (AA). */
 .hub-play-slot { position: relative; display: flex; flex-direction: column; min-width: 0; --room-green: #0c6139; }
-.hub-play-slot--room { outline: 2px solid var(--room-green); outline-offset: 0; border-radius: 20px; margin-bottom: var(--lift); }
-.hub-play-slot--room .hub-play { margin-bottom: 0; animation: none; }
+.hub-play-slot--room { outline: 2px solid var(--room-green); outline-offset: 0; border-radius: 0 0 20px 20px; margin-bottom: var(--lift); }
+.hub-play-slot--room .hub-play { margin-bottom: 0; animation: none; border-top-left-radius: 0; border-top-right-radius: 0; } /* sin redondeo arriba: pestaña y botón, una pieza */
 .hub-room-tab {
   position: absolute; left: -2px; right: -2px; bottom: calc(100% + 2px); z-index: 1; /* -2 px: cubre el trazo del borde, mismo ancho exterior que JUGAR */
   box-sizing: border-box; min-height: 48px; padding: 0 6px; overflow: hidden;
