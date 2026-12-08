@@ -90,13 +90,13 @@ function boostPrint(id, level) {
   return createHash('sha256').update(txt).digest('hex').slice(0, 16);
 }
 
-test('hay 6 aceleradores, en los temas del inventario', () => {
-  assert.equal(BOOSTS.length, 6);
-  assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'meadowDay', 'neonPink', 'snow'].sort());
+test('hay 10 aceleradores, en los temas del inventario', () => {
+  assert.equal(BOOSTS.length, 10); // 6 + los 4 de El Santuario Celestial (heaven)
+  assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'heaven', 'meadowDay', 'neonPink', 'snow'].sort());
 });
 
 test('fichas completas, una por tema, sin objetos compartidos', () => {
-  for (const id of ['snow', 'beachNight', 'meadowDay', 'neonPink', 'neon', 'cyber2078']) {
+  for (const id of ['snow', 'beachNight', 'meadowDay', 'neonPink', 'neon', 'cyber2078', 'heaven']) {
     const f = BOOST_FICHAS[id];
     assert.ok(f, id);
     assert.deepEqual(Object.keys(f).sort(), [...FICHA_KEYS].sort(), `${id}: campos`);

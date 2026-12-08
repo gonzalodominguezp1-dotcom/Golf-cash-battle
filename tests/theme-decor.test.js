@@ -27,6 +27,7 @@ const BEFORE = {
   gardenNight: ['meadow', 'night', 'koi', 'night'],
   beachNight: ['beach', null, 'tropical', 'night'],
   cyber2078: [null, null, null, 'neon'],
+  heaven: ['lush', null, 'temperate', 'day'],
 };
 
 const pick = (theme) => {
@@ -73,7 +74,7 @@ const SHARED = { neonPink: ['Doble Looping', 'Tubos Neón'], meadowDay: ['El Mol
 
 test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la pareja acordada) y no sobra ninguno', () => {
   const all = [...COURSES, TIEBREAK_COURSE];
-  assert.equal(all.length, 20);
+  assert.equal(all.length, 21);
   const byTheme = {};
   for (const c of all) {
     assert.ok(THEMES[c.theme], `${c.name}: tema ${c.theme}`);

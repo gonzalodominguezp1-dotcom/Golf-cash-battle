@@ -672,7 +672,7 @@ export const COURSES = [
   {
     name: 'El Santuario Celestial',
     tip: 'Pasa por el aro de luz hasta la isla. Luego, la espiral, el looping dorado o los muros estrechos. Atajo: sube la rampa y rebota en el Árbol de la Vida',
-    par: 7,
+    par: 8,
     maxStrokes: 20,
     theme: 'heaven',
     // la isla, el aro de luz, el Árbol de la Vida, las cascadas y el mar de nubes son del modelo de Blender

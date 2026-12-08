@@ -28,10 +28,11 @@ const roundedSd = (x, y, hw, hd, r) => {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 };
 
-test('hay 29 búnkeres en 15 temas, y todos tienen ficha', () => {
+test('hay 33 búnkeres en 16 temas, y todos tienen ficha', () => {
   // 24 + los 2 de El Viejo Roble (meadowDay) + los 3 de La Selva Esmeralda (jungle)
-  assert.equal(SAND.length, 29);
-  assert.equal(SAND_THEMES.length, 15);
+  // + los 4 de El Santuario Celestial (heaven)
+  assert.equal(SAND.length, 33);
+  assert.equal(SAND_THEMES.length, 16);
   for (const id of SAND_THEMES) assert.ok(BUNKER_FICHAS[id], `ficha de ${id}`);
   assert.deepEqual(Object.keys(BUNKER_FICHAS).sort(), [...SAND_THEMES].sort());
 });
@@ -53,7 +54,8 @@ test('fichas completas, con las mismas claves y sin objetos compartidos', () => 
     assert.ok(['none', 'pebble', 'shell', 'leaf'].includes(f.deco.shape), `${id}: forma`);
   }
   // nieve polvo solo donde el juego la tiene hoy (theme.snowSand: glacier); Turbo (snow) es arena
-  for (const id of SAND_THEMES) assert.equal(BUNKER_FICHAS[id].snow, !!THEMES[id].snowSand, `${id}: nieve`);
+  // heaven: las nubes que frenan usan la textura de polvo (ficha snow), pero el tema no es nevado (sin snowSand)
+  for (const id of SAND_THEMES) assert.equal(BUNKER_FICHAS[id].snow, id === 'heaven' ? true : !!THEMES[id].snowSand, `${id}: nieve`);
   assert.equal(BUNKER_FICHAS.glacier.snow, true);
   assert.equal(BUNKER_FICHAS.snow.snow, false);
   // la ficha del decorado manda; un tema sin ficha usa la de la pradera
