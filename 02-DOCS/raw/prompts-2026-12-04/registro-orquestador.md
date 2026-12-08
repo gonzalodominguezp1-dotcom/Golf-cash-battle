@@ -95,3 +95,8 @@ Reglas de trabajo con la persona: verificaciones en navegador las hace ella (no 
 - R5: revisor haiku ronda 2 APROBADO. Commit eb62fbf, merge d4d5b7b en integración (2254/2254, build ok). Menor anotado: sala.js usa `watch.subscribe` sin `?.` (protegido en la práctica por `locked`).
 - Tutorial: reloj de «Continuar» commit 094ae75 (diff leído por el orquestador). Merge e82155b en integración; conflicto solo en decisions.md (se conservan ambas entradas). Integración: `pnpm test` 2317/2317, build ok.
 - En curso: revisor haiku del cruce tutorial × sala.
+- Cruce tutorial × sala (haiku): ruta 'room' en fase ui/maps no suspendía el tutorial → arreglado (isForeignRoute), commit 5af4c4d.
+- Producción: auditoría auth ok (solo _legacy_free_only, función trigger no invocable, y log_client_error de telemetría). Tres migraciones de Gonzalo aplicadas en remoto sin estar en el repo → traídas con su versión (f173031), sin solapes con las nuestras. Respaldo de 7 funciones en supabase/audit/respaldo-funciones-2026-12-08.sql.
+- origin/main fusionado (a235e99): 2330/2330, build ok.
+- **Migraciones APLICADAS en producción (08-12, permiso de la persona)**: welcome_tutorial, skins_rivales, premios_por_puesto, volver_a_jugar_sala, sala_grupo. migration list alineada (39), db lint sin errores, auditoría igual.
+- Push a origin/main BLOQUEADO por el gate ASDD de rsc (rama tier 2 sin spec enlazada). Pendiente de decisión de la persona.
