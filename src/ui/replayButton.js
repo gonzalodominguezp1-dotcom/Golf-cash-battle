@@ -17,7 +17,8 @@ export function replayButtonState(v) {
     total,
     secs: v.seconds,
     ratio: Number(Math.max(0, Math.min(1, (Number(v.ms) || 0) / totalMs)).toFixed(3)),
-    text: v.iAccepted ? t('replay.btnSearching', { n: v.seconds }) : t('replay.btnJoin', { n: v.seconds }),
+    text: t('replay.btnSearching', { n: v.seconds }),
+    hint: v.iAccepted ? '' : t('replay.btnJoinHint'),
     status: t('replay.btnReady', { a: ready, b: total }),
   };
 }
@@ -68,7 +69,7 @@ export function paintReplayButton(btn, v) {
   if (v.iAccepted) btn.setAttribute('aria-disabled', 'true'); else btn.removeAttribute('aria-disabled');
   btn.style.setProperty('--rp', String(s.ratio));
   btn.querySelectorAll('.rp-user').forEach((u, i) => u.classList.toggle('is-on', i < s.ready));
-  btn.querySelector('.rp-sr').textContent = s.status;
+  btn.querySelector('.rp-sr').textContent = [s.text, s.hint, s.status].filter(Boolean).join(' ');
   btn.querySelector('.rp-text').textContent = s.text;
   const live = liveRegion(btn);
   if (live && live.textContent !== s.status) live.textContent = s.status;

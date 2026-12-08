@@ -33,9 +33,16 @@ test('el plazo sale del servidor: con 10 s o con 15 s el texto y la proporción 
   assert.equal(replayButtonState(view({ ms: 99000, total: 10 })).ratio, 1); // nunca pasa de 1
 });
 
-test('quien aún no ha aceptado ve una invitación con los segundos, no «Buscando»', () => {
+test('quien aún no ha aceptado ve el mismo «Buscando en X...» y una pista accesible para unirse', () => {
   const s = replayButtonState(view({ iAccepted: false, proposedByMe: false, seconds: 7, ms: 7000 }));
-  assert.equal(s.text, 'Unirme (7 s)');
+  assert.equal(s.text, 'Buscando en 7...');
+  assert.equal(s.hint, 'Pulsa para unirte.');
+  assert.equal(replayButtonState(view()).hint, '');
+  const { btn } = mount();
+  paintReplayButton(btn, view({ iAccepted: false, seconds: 7, ms: 7000 }));
+  assert.ok(btn.classList.contains('is-invite'));
+  assert.equal(btn.querySelector('.rp-text').textContent, 'Buscando en 7...');
+  assert.match(btn.querySelector('.rp-sr').textContent, /Buscando en 7... Pulsa para unirte. 1 de 3 listos/);
 });
 
 test('sin votación no hay estado', () => {

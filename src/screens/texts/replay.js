@@ -25,6 +25,6 @@ register('replay', {
   reason_failed: 'No se pudo buscar partida. Volvéis a la sala.',
   launching: 'Todos han aceptado. Buscando partida…',
   btnSearching: 'Buscando en {n}...',
-  btnJoin: 'Unirme ({n} s)',
+  btnJoinHint: 'Pulsa para unirte.',
   btnReady: '{a} de {b} listos',
 });
