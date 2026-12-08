@@ -21,6 +21,7 @@ register('hub', {
   maps: 'Mapas',
   practice: 'Práctica',
   play: 'JUGAR',
+  backToRoom: 'Volver a sala',
   wallet: 'Monedero',
   walletLabel: 'Monedero: {n} monedas',
   walletLabelOne: 'Monedero: 1 moneda',

@@ -328,8 +328,8 @@ test('friends: una lectura vieja tardía no pisa a la nueva', async () => {
   assert.doesNotMatch(box.innerHTML, /Viejo/);
 });
 
-test('partyPanel: sin amigos, en Amigos remite al formulario de arriba y en Mesas a la cuenta', async () => {
-  for (const [tierList, re, goes] of [[null, /Añade amigos arriba para invitarlos a tu grupo\./, false], [{ querySelectorAll: () => [] }, /Añádelos en tu cuenta\./, true]]) {
+test('partyPanel: sin amigos, en Sala remite a añadir amigos y en Mesas a la cuenta', async () => {
+  for (const [tierList, re, goes] of [[null, /Añade amigos para invitarlos a tu grupo\./, false], [{ querySelectorAll: () => [] }, /Añádelos en tu cuenta\./, true]]) {
     const env = fakeEnv();
     const { ctx } = makeCtx(env);
     const box = fakeNode(env);

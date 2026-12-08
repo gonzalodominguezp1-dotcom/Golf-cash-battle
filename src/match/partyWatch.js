@@ -94,12 +94,21 @@ export function createPartyWatch({ parties, tournaments, tiers, timers = globalT
     if (myGen === gen && running) handle = timers.setTimeout(() => poll(myGen), PARTY_POLL_MS);
   }
 
+  // Cuenta de usuarios: start() suma y arranca con el primero; stop() resta y para al llegar a 0.
+  // Así una pantalla nueva puede montarse (start) antes de que se destruya la vieja (stop) sin dejar el sondeo parado.
+  // stop({ force: true }) lo para del todo (empezar partida, salir).
+  let users = 0;
+  watch.users = () => users;
   watch.start = () => {
-    if (running || !parties) return;
+    if (!parties) return;
+    users++;
+    if (running) return;
     running = true;
     poll(++gen);
   };
-  watch.stop = () => {
+  watch.stop = ({ force = false } = {}) => {
+    users = force ? 0 : Math.max(0, users - 1);
+    if (users > 0 || !running) return;
     running = false;
     gen++;
     if (handle != null) timers.clearTimeout(handle);

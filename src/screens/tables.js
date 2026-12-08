@@ -9,6 +9,7 @@ import { coin, esc, fmt } from './shared.js';
 import { t } from './texts/index.js';
 import './texts/common.js';
 import './texts/tables.js';
+import './texts/sala.js';
 
 const BALANCE_TIMEOUT_MS = 8000; // un monedero que no responde no deja la pantalla colgada: error con Reintentar
 
@@ -60,6 +61,7 @@ export async function mount(root, ctx) {
       <div class="tables-body" data-tables-body="1">${ready ? `
       ${backend?.mode === 'local' ? `<p class="offline">${esc(t('tables.offline', { device }))}</p>` : ''}
       ${paidBlock ? `<button type="button" class="notice account-hint" data-go="account">${esc(t(`tables.paid_block_${paidBlock}`))} ${icon('next')}</button>` : ''}
+      ${backend?.parties ? `<button type="button" class="notice room-link" data-go="room" data-room-link="1"><b>${esc(t('room.link'))}</b><small>${esc(t('room.linkHint'))}</small>${icon('next')}</button>` : ''}
       ${backend?.parties ? '<section class="party-box" data-party-box="1"></section>' : ''}
       <div class="tiers" data-tier-list="1">${TIERS.map((tier) => tierCard(tier, balance, last)).join('')}</div>
       <p class="legal">${backend?.tournaments ? esc(t('tables.legalLive')) : ''}${esc(t('tables.legalRules', { pct: Math.round(PLATFORM_COMMISSION * 100), bonus: Math.round(SECOND_PLACE_BONUS * 100) }))}</p>` : ''}</div>

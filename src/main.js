@@ -3,6 +3,7 @@ import './screens/screens.css';
 import './screens/hub.css';
 import './screens/tables.css';
 import './screens/friends.css';
+import './screens/sala.css';
 import './screens/ranking.css';
 import './screens/novedades.css';
 import './screens/skins.css';
@@ -76,6 +77,7 @@ import { createHoleEnd, createPlayLayers } from './ui/playLayers.js';
 import { overlayKey } from './ui/keys.js';
 import './screens/texts/results.js';
 import './screens/texts/replay.js';
+import './screens/texts/sala.js';
 import { tiebreakNotice } from './ui/resultScreen.js';
 import { prestigeUnlocked, scoreLabel } from './ui/resultRules.js';
 import { peekJustVerified, takeJustVerified } from './account/verifiedChannel.js';
@@ -237,7 +239,7 @@ function releasePlay() {
   playScope?.dispose();
   playScope = null;
   gameGuard = null;
-  partyWatch?.stop();
+  partyWatch?.stop({ force: true });
 }
 
 // F3: entre hoyos de la misma partida la canvas se suelta de la pantalla pero el juego (y su contexto WebGL) sigue
@@ -248,7 +250,7 @@ function keepPlay() {
   playScope?.dispose();
   playScope = null;
   gameGuard = null;
-  partyWatch?.stop();
+  partyWatch?.stop({ force: true });
 }
 
 // F3: renderer persistente (PERSISTENT_RENDERER; `?persist=0` vuelve al camino de F2) y hoyo siguiente preparado
@@ -341,9 +343,9 @@ const goHome = (...args) => {
 
 
 // ---------- «Volver a jugar» en sala (votación de todos, plazo del servidor) ----------
-// Contrato para la pantalla de sala (R5): goRoom() lleva a la sala; hoy es el panel de grupo de Mesas (ruta 'tables').
+// Contrato para la pantalla de sala (R5): goRoom() lleva a la sala; es la pantalla de sala (ruta 'room', src/screens/sala.js).
 // Se llama cuando la votación caduca, alguien dice «ahora no» o no se puede entrar (saldo, torneo a medias).
-const goRoomBase = createGoHome({ leaveFinale: () => leaveFinale(), stopLive: () => stopLive(), releasePlay, go: () => go('tables') });
+const goRoomBase = createGoHome({ leaveFinale: () => leaveFinale(), stopLive: () => stopLive(), releasePlay, go: () => go('room') });
 const goRoom = (...args) => {
   gamePreloader.release();
   return goRoomBase(...args);
@@ -1898,6 +1900,7 @@ function startRouting(b) {
   ctx.testHole = testHole;
   ctx.notifier = notifier;
   ctx.partyWatch = partyWatch;
+  partyWatch?.subscribe((st) => notifier?.noteRoom?.(st)); // el hub sabe si hay sala sin sondear más
   router.setBackGuard(backGuard);
   // aviso flotante de la búsqueda en segundo plano: tocarlo vuelve a la sala; su X cancela (como en la sala)
   installDocHidden();

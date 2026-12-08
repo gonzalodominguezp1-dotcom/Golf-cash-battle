@@ -117,7 +117,9 @@ export async function mount(root, ctx) {
     </nav>
     <footer class="hub-bottom">
       ${big('maps', 'hub-maps')}
-      <button type="button" class="hub-play" data-hub="play" data-focus-key="play"><span class="hub-shine" aria-hidden="true"></span>${icon('play', { size: 34 })}<span class="hub-play-t">${esc(t('hub.play'))}</span></button>
+      <div class="hub-play-slot">
+        <button type="button" class="hub-play" data-hub="play" data-focus-key="play"><span class="hub-shine" aria-hidden="true"></span>${icon('play', { size: 34 })}<span class="hub-play-t" data-hub-play-label="1">${esc(t('hub.play'))}</span></button>
+      </div>
       ${big('practice', 'hub-practice')}
     </footer>
   </main>`;
@@ -131,6 +133,8 @@ export async function mount(root, ctx) {
     face: root.querySelector('[data-hub-face="1"]'),
     pic: root.querySelector('[data-hub-pic="1"]'),
     wallet: root.querySelector('[data-hub="wallet"]'),
+    playLabel: root.querySelector('[data-hub-play-label="1"]'),
+    play: root.querySelector('[data-hub="play"]'),
     balance: root.querySelector('[data-hub-balance="1"]'),
     nav: Object.fromEntries(Object.keys(NAV).filter((k) => root.querySelector(`[data-lock="${k}"]`)).map((k) => [k, { btn: root.querySelector(`[data-hub="${k}"]`), layer: root.querySelector(`[data-lock="${k}"]`) }])),
   };
@@ -153,6 +157,15 @@ export async function mount(root, ctx) {
     readBalance();
     try { scope.sub(ctx.wallet.subscribe((n) => { fresh = true; paintBalance(n); })); } catch { /* idem */ }
   }
+  // Acceso a la sala: con 2 o más miembros, JUGAR lleva un recuadro de borde y el texto «Volver a sala» y va a #/sala.
+  // El dato sale del notifier (que ya sondea parties.mine()) y de partyWatch: ningún sondeo nuevo.
+  const roomOn = () => (ctx.notifier?.room ?? 0) >= 2;
+  const paintRoom = () => {
+    const on = roomOn();
+    if (refs.playLabel) refs.playLabel.textContent = t(on ? 'hub.backToRoom' : 'hub.play');
+    refs.play?.classList?.toggle?.('hub-play--room', on);
+  };
+  paintRoom();
   const paintBadge = (key) => {
     const el = refs[key];
     if (el) el.innerHTML = badges[key] ? badge(badges[key]) : '';
@@ -185,6 +198,7 @@ export async function mount(root, ctx) {
     badges.achievements = achievementsNow();
     paintBadge('friends');
     paintBadge('achievements');
+    paintRoom();
     paintLocks();
     if (refs.user) {
       refs.user.style?.setProperty?.('--pct', String(r.pct));
@@ -198,7 +212,7 @@ export async function mount(root, ctx) {
   };
 
   const go = (id) => { ctx.sfx?.tap?.(); router.push(id); };
-  const ACTIONS = { play: () => go('tables'), account: () => go('account'), wallet: () => { ctx.sfx?.tap?.(); router.push('wallet'); }, settings: () => go('settings'), news: () => go('novedades'), fullscreen: () => ctx.actions.toggleFullscreen() };
+  const ACTIONS = { play: () => go(roomOn() ? 'room' : 'tables'), account: () => go('account'), wallet: () => { ctx.sfx?.tap?.(); router.push('wallet'); }, settings: () => go('settings'), news: () => go('novedades'), fullscreen: () => ctx.actions.toggleFullscreen() };
   for (const [key, n] of Object.entries(NAV)) ACTIONS[key] = n.go ? () => go(n.go) : () => { ctx.sfx?.tap?.(); ctx.actions[n.act](); };
   // Popup con el requisito de un acceso bloqueado; solo uno a la vez y se cierra con el hub.
   let dlg = null;
@@ -220,7 +234,7 @@ export async function mount(root, ctx) {
   }
 
   if (notifier) {
-    scope.sub(notifier.subscribe((c) => { badges.friends = friendsNow(c); paintBadge('friends'); }));
+    scope.sub(notifier.subscribe((c) => { badges.friends = friendsNow(c); paintBadge('friends'); paintRoom(); }));
   }
   // Vídeo de fondo: se reproduce solo con el hub visible (ni tapado ni pestaña oculta) y sin movimiento reducido.
   const video = root.querySelector('[data-hub-video="1"]');
