@@ -82,7 +82,8 @@ import { tiebreakNotice } from './ui/resultScreen.js';
 import { prestigeUnlocked, scoreLabel } from './ui/resultRules.js';
 import { peekJustVerified, takeJustVerified } from './account/verifiedChannel.js';
 import { createWelcome } from './ui/welcomeFlow.js';
-import { deviceFromPointer } from './screens/tutorialRules.js';
+import { deviceFromPointer, canShowNow } from './screens/tutorialRules.js';
+import { progressKey } from './screens/guidedTourRules.js';
 
 // hitos del arranque hacia el splash (no-op si no hay #splash: ?skinlab=1)
 // margen de 3 s: la portada no espera más que eso al motor de partida (la descarga sigue en segundo plano)
@@ -217,6 +218,7 @@ const liveQuitText = ({ match, hole, tying }) => quitWarning({ mode: 'live', ent
 const askLiveQuit = (onQuit) => layers.askQuit({ text: liveQuitText(currentLive), tier: currentLive.match.tier, onQuit });
 
 function backGuard() {
+  if (tutorialView?.blocksNav()) return true; // tutorial guiado en el hub o en Mapas: «atrás» no navega hasta elegir mapa
   if (layers.confirmOpen) return true; // ya está preguntando
   if (layers.resultOpen) { layers.back(); return true; } // «atrás» sobre un resultado = su salida
   if (gameGuard) return gameGuard();
@@ -562,7 +564,7 @@ async function startMatch(tier, rematchOf = null) {
  * Pantalla de juego. mode 'hole' es un hoyo normal; 'tiebreak' es el hoyo
  * sin agujero del desempate (un tiro, gana el más cercano).
  */
-function playScreen(match, { course, title, subtitle, players, onDone, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, freePlay = false, onRestartHole = null, onSelectMap = null, rivals = null, live = false, onGame = null, onShots = null, prepared = null, reuse = false, courseNumber = null, place = () => ({}) }) {
+function playScreen(match, { course, title, subtitle, players, onDone, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, freePlay = false, onRestartHole = null, onSelectMap = null, rivals = null, live = false, onGame = null, onShots = null, prepared = null, reuse = false, courseNumber = null, place = () => ({}), tutorial = null }) {
   const tiebreak = !!course.noCup;
   // F3: hoyo siguiente de la misma partida (o Modo Libre siguiente/repetir): mismo juego, mismo renderer
   const keep = reusableGame({ reuse, live, prepared });
@@ -808,17 +810,20 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
         } else if (!freePlay && n >= maxStrokesOf(course)) finish(n);
       },
     };
+    // tutorial guiado (Parte 2): escucha los avisos del juego; puede retener el final del hoyo (src/ui/guidedTour.js)
+    const gameHandlers = tutorial ? tutorial.wrap(handlers) : handlers;
     // hoyo preparado en la sala: se le dan los avisos y su canvas pasa a la pantalla (load toma el camino rápido).
     // F3: con el juego de la partida en curso, igual: sus avisos y su canvas a esta pantalla; load intercambia la escena
     const kept = keep && game && !game.disposed ? game : null;
-    holeGame = game = prepared ?? kept ?? new GolfGame(stageEl, handlers);
+    holeGame = game = prepared ?? kept ?? new GolfGame(stageEl, gameHandlers);
     if (prepared || kept) {
-      game.setHandlers(handlers);
+      game.setHandlers(gameHandlers);
       game.attach(stageEl);
     }
     game.load(course, { bots: freePlay ? [] : withBotSkins(match.id, rivals ?? players.filter((p) => p.isBot)), skin: progress.skin, instance: progress.instance(progress.skin.id), firstSunkTick, timeLimit: freePlay ? null : timeLimit, live });
     paintStrokes(0); // hoyo nuevo (también el preparado en la sala): el marcador empieza en 0
     onGame?.(game, { toast, view });
+    tutorial?.started({ view, course, getGame: () => holeGame, restart: restartHole });
     showDistance();
     if (freePlay) {
       view.querySelector('.restart-btn')?.addEventListener('click', (e) => {
@@ -1669,6 +1674,10 @@ function alertMsg(text) {
 // «Reiniciar» (botón, R y Ajustes) sigue igual que antes: juego nuevo.
 export function playFreePlay(courseIndex, { reuse = false } = {}) {
   importGolfGame().catch(() => {});
+  // tutorial guiado: elegir un hoyo en Mapas (o reiniciarlo) empieza o sigue la Parte 2. Sin tiempo ni penalización:
+  // el Modo Libre ya va sin cuenta atrás (timeLimit: null) y sin límite de golpes.
+  const tutorial = tutorialView?.playHooks(courseIndex) ?? null;
+  if (!tutorial && tutorialView?.blocksNav()) return; // en Mapas del tutorial solo valen los hoyos con hoyo (no el desempate)
   const isTiebreak = courseIndex === 'tiebreak';
   const course = isTiebreak ? TIEBREAK_COURSE : COURSES[courseIndex];
   const holeNum = isTiebreak ? 'Extra' : courseIndex + 1;
@@ -1682,6 +1691,7 @@ export function playFreePlay(courseIndex, { reuse = false } = {}) {
     subtitle: isTiebreak ? 'Práctica de Precisión' : `Modo Libre · Hoyo ${holeNum}`,
     players: [{ id: 'me', name: 'Tú', color: '#00f076', isBot: false }],
     timeLimit: null,
+    tutorial,
     onRestartHole: () => playFreePlay(courseIndex),
     onSelectMap: () => go('freeplay'),
     courseNumber: isTiebreak ? null : holeNum,
@@ -1783,6 +1793,7 @@ if (skinLab) {
       open: (view) => showTutorial(view, true),
     });
     welcome?.start();
+    resumeTutorialSoon(); // tutorial guiado a medias (p. ej. tras recargar)
     hubScene.then((scene) => { if (scene && hubPreloader.current() === scene) startCtx.setHubScene(scene); });
     // `hub` espera al lobby pintado y a que la escena llegue o se omita (margen de 8 s)
     const maxMs = Number(document.getElementById('splash')?.dataset.maxMs) || 15000;
@@ -1842,18 +1853,49 @@ const safeStore = (name) => { try { return globalThis[name] ?? null; } catch { r
 let tutorialView = null; // módulo src/ui/tutorial.js, una vez cargado
 // la vista se descarga al abrirla: el arranque no la paga
 const loadTutorial = () => import('./ui/tutorial.js').then((m) => (tutorialView = m));
-function showTutorial(view, isWelcome) {
+const tutorialUid = () => backend?.user?.id ?? 'local';
+// lo que el tutorial guiado necesita de main.js: ruta, navegar y la cuenta (progreso por uid)
+function tutorialOpts(isWelcome) {
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  return view.openTutorial({
+  return {
     welcome: isWelcome,
     name: backend?.account?.profile?.username ?? '',
     device: deviceFromPointer(coarse),
-    go: (to) => go(to),
     vibrate: coarse && settings.peek().controls.vibration,
-  });
+    uid: tutorialUid(),
+    storage: safeStore('localStorage'),
+    env: {
+      app,
+      routeId: () => router?.top?.id,
+      goHub: () => router?.reset(ROOT_SCREEN),
+      goMaps: () => go('freeplay'),
+      goHome: () => goHome(),
+    },
+  };
 }
-// «Ver tutorial» de Ajustes
+function showTutorial(view, isWelcome) {
+  return view.openTutorial(tutorialOpts(isWelcome));
+}
+// «Ver tutorial» de Ajustes: lo repite entero (bienvenida, botones del hub, Mapas y un hoyo)
 const openTutorialNow = () => loadTutorial().then((m) => showTutorial(m, false)).catch((err) => console.error('[gcb] tutorial:', err));
+
+// Retomar el tutorial guiado a medias (recarga, salida, partida en vivo): al llegar al hub con progreso guardado,
+// en cuanto el hub está libre (sin splash, partida, búsqueda ni otra ventana). Solo mira gcb.tutorialProgress.<uid>.
+let resumeTimer = 0;
+function hasTutorialProgress() {
+  try { return !!safeStore('localStorage')?.getItem(progressKey(tutorialUid())); } catch { return false; }
+}
+function resumeTutorialSoon() {
+  if (resumeTimer || tutorialView?.tutorialActive() || !hasTutorialProgress()) return;
+  const since = Date.now();
+  resumeTimer = setInterval(() => {
+    const stop = () => { clearInterval(resumeTimer); resumeTimer = 0; };
+    if (Date.now() - since > 20000 || tutorialView?.tutorialActive() || !hasTutorialProgress()) return stop();
+    if (!canShowNow(tutorialState())) return;
+    stop();
+    loadTutorial().then((m) => m.resumeTutorial(tutorialOpts(false))).catch((err) => console.error('[gcb] tutorial:', err));
+  }, 400);
+}
 
 // ---------- navegación ----------
 // El router y el host llevan la pila de pantallas; las pantallas aún no migradas se pintan con sus show* de siempre.
@@ -1896,6 +1938,15 @@ function startRouting(b) {
   go = (to) => navigate(to === 'lobby' ? 'tables' : to); // «lobby» (Jugar, tecla 1) = Mesas
   startCtx = ctx;
   screenHost.attach();
+  // llegar al hub: reintento del popup de bienvenida y retomar el tutorial guiado; el tutorial sigue la ruta (Mapas)
+  router.subscribe(() => {
+    const id = router.top?.id;
+    tutorialView?.onRoute(id);
+    if (id === ROOT_SCREEN) {
+      welcome?.start();
+      resumeTutorialSoon();
+    }
+  });
   testHole = router.start().testHole;
   ctx.testHole = testHole;
   ctx.notifier = notifier;

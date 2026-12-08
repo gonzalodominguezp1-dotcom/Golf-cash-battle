@@ -1,36 +1,9 @@
-// Reglas puras del popup de bienvenida y del tutorial por pasos (sin DOM). La vista está en src/ui/tutorial.js.
-
-/** Pasos en orden. `controls` enseña el dispositivo que se usa, con opción de ver el otro. */
-export const STEP_IDS = Object.freeze(['intro', 'controls', 'timer', 'tables', 'skins', 'friends', 'finish']);
+// Reglas puras de cuándo sale el popup de bienvenida y de su teclado (sin DOM). Los pasos del tutorial guiado
+// están en guidedTourRules.js; la vista, en src/ui/tutorial.js y guidedTour.js.
 
 /** `matchMedia('(pointer: coarse)').matches` -> dispositivo. */
 export const deviceFromPointer = (coarse) => (coarse === true ? 'mobile' : 'desktop');
 export const otherDevice = (d) => (d === 'mobile' ? 'desktop' : 'mobile');
-
-const norm = (d) => (d === 'mobile' ? 'mobile' : 'desktop');
-
-/** Estado del tour: paso actual y dispositivo que se enseña en el paso de controles (empieza en el propio). */
-export const startTour = (device) => Object.freeze({ index: 0, shown: norm(device) });
-
-const at = (s, index) => Object.freeze({ ...s, index: Math.max(0, Math.min(STEP_IDS.length - 1, index)) });
-export const nextStep = (s) => at(s, s.index + 1);
-export const prevStep = (s) => at(s, s.index - 1);
-export const toggleDevice = (s) => Object.freeze({ ...s, shown: otherDevice(s.shown) });
-
-/** Lo que pinta la vista: id, posición, barra de progreso y dispositivo de los controles. */
-export function tourView(s) {
-  const total = STEP_IDS.length;
-  const current = s.index + 1;
-  return {
-    id: STEP_IDS[s.index],
-    current,
-    total,
-    pct: Math.round((current / total) * 100),
-    first: s.index === 0,
-    last: s.index === total - 1,
-    device: s.shown,
-  };
-}
 
 /**
  * Se ofrece solo en la primera entrada tras verificar el email en esta pestaña (peekJustVerified)
