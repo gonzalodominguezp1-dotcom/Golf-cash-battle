@@ -16,6 +16,8 @@ register('tutorial', {
   next: 'Siguiente',
   back: 'Atrás',
   understood: 'Entendido',
+  continue: 'Continuar',
+  continueHint: 'Si este paso no te sale, pulsa «Continuar» y pasamos al siguiente.',
   progress: 'Paso {current} de {total}',
   progressShort: '{current}/{total}',
   partUi: 'Parte 1 · El inicio',

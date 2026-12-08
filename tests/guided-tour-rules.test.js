@@ -5,7 +5,8 @@ import {
   progressKey, startGuided, planUi, uiView, uiNext, uiPrev, chooseMap, leavePlay, gameView, gameEvent,
   skipTour, finishTour, serialize, restore, resumeRoute, blocksNav, canChooseMap,
   sampleEvents, holeElements, nearestElement, touchesElement, projectPoint, hudPlan,
-  spotHole, placeBubble, unionRect, tourKey, playKey, gameSnapshot, tapHandlers,
+  spotHole, placeBubble, unionRect, tourKey, playKey, gameSnapshot, tapHandlers, playGone, REATTACH_MS,
+  CONTINUE_MS, CONTINUE_STEPS, canContinue, continueDue,
 } from '../src/screens/guidedTourRules.js';
 
 // ---------- fases y pasos ----------
@@ -318,7 +319,7 @@ test('retomar: bienvenida e interfaz en el hub; Mapas y juego en Mapas', () => {
 
 // ---------- muestras de la cámara -> eventos ----------
 
-const snap = (o = {}) => ({ ready: true, overview: false, orbiting: false, orbitYaw: 0, yaw: 0, drag: null, charging: false, zoom: 1, ...o });
+const snap = (o = {}) => ({ ready: true, overview: false, orbiting: false, orbitYaw: 0, overviewYaw: 0, yaw: 0, drag: null, charging: false, zoom: 1, ...o });
 
 test('cámara: girar con clic derecho (orbitYaw) o con un dedo fuera de la bola (yaw) cuenta como mirar', () => {
   assert.deepEqual(sampleEvents(snap({ orbiting: true, orbitYaw: 0.1 }), snap({ orbiting: true, orbitYaw: 0.4 })), [{ type: 'look', d: 0.30000000000000004 }]);
@@ -465,7 +466,9 @@ test('teclado Parte 2: las teclas del juego pasan; Enter pulsa el botón del pan
 
 test('muestra del juego: lee los campos públicos de GolfGame', () => {
   const g = { intro: 1, ball: { vx: 0, vz: 0 }, sunk: false, paused: false, overview: false, orbiting: true, orbitYaw: 0.3, yaw: 1, drag: null, charging: false, zoomLevel: 1.2 };
-  assert.deepEqual(gameSnapshot(g), { ready: true, overview: false, orbiting: true, orbitYaw: 0.3, yaw: 1, drag: null, charging: false, zoom: 1.2 });
+  assert.deepEqual(gameSnapshot(g), { ready: true, paused: false, overview: false, orbiting: true, orbitYaw: 0.3, overviewYaw: 0, yaw: 1, drag: null, charging: false, zoom: 1.2 });
+  assert.equal(gameSnapshot({ ...g, overviewYaw: 0.7 }).overviewYaw, 0.7);
+  assert.equal(gameSnapshot({ ...g, paused: true }).paused, true);
   assert.equal(gameSnapshot({ ...g, intro: 0.5 }).ready, false);
   assert.equal(gameSnapshot({ ...g, ball: { vx: 2, vz: 0 } }).ready, false);
   assert.equal(gameSnapshot({ ...g, paused: true }).ready, false);
@@ -505,4 +508,68 @@ test('bienvenida sobre otra pantalla (Ajustes): sin botones a la vista empieza i
   assert.equal(s.phase, 'ui');
   assert.equal(s.ui, 'play');
   assert.equal(uiView(s, planUi({ present: ALL })).id, 'play'); // ya en el hub
+});
+
+// ---------- revisión: pausa, salir, mirar con la vista general ----------
+
+test('cámara: girar la vista general (overviewYaw) también cuenta como mirar; el juego no tiene teclas de cámara', () => {
+  const ov = (o) => snap({ overview: true, ...o });
+  assert.deepEqual(sampleEvents(ov({ overviewYaw: 0.2 }), ov({ overviewYaw: 0.5 })).map((e) => e.type), ['look']);
+  // abrir o cerrar la vista general (overviewYaw vuelve a 0) no cuenta
+  assert.deepEqual(sampleEvents(snap({ overviewYaw: 0 }), ov({ overviewYaw: 0.6 })), []);
+  assert.deepEqual(sampleEvents(ov({ overviewYaw: 0.6 }), snap({ overviewYaw: 0 })), []);
+  // con la bola en marcha no cuenta
+  assert.deepEqual(sampleEvents(ov({ overviewYaw: 0, ready: false }), ov({ overviewYaw: 1, ready: false })), []);
+  // basta con girar la vista general 90° para cumplir el paso
+  let st = { phase: 'game', game: 'look', ui: null, acc: {} };
+  st = gameEvent(st, { type: 'look', d: LOOK_RAD }).state;
+  assert.equal(st.game, 'zoom');
+});
+
+test('teclado Parte 2: con el juego en pausa o el foco en el menú de pausa, Enter no pulsa el panel', () => {
+  assert.equal(playKey({ key: 'Enter', hasAction: true, paused: true }), 'pass');
+  assert.equal(playKey({ key: 'Enter', hasAction: true, inPause: true }), 'pass');
+  assert.equal(playKey({ key: 'Enter', hasAction: true, paused: false, inPause: false }), 'action');
+});
+
+test('salir de la partida: se va a Mapas al momento; solo espera al reiniciar (pantalla nueva en camino)', () => {
+  assert.equal(playGone({ connected: true }), 'stay');
+  assert.equal(playGone({ connected: false }), 'leave');
+  assert.equal(playGone({ connected: false, reattachSince: 1000, now: 1500 }), 'wait');
+  assert.equal(playGone({ connected: false, reattachSince: 1000, now: 1001 + REATTACH_MS }), 'leave');
+});
+
+// ---------- red de seguridad «Continuar» (pasos que no se pueden hacer solo con teclado) ----------
+
+
+test('«Continuar»: solo en mirar, zoom, apuntar y potencia; nunca en Tira, Emboca, HUD, elemento ni vista general (Espacio)', () => {
+  assert.equal(CONTINUE_MS, 15000);
+  assert.deepEqual([...CONTINUE_STEPS], ['look', 'zoom', 'aim', 'power']);
+  for (const s of ['look', 'zoom', 'aim', 'power']) assert.equal(canContinue(s), true, s);
+  for (const s of ['shoot', 'sink', 'hud', 'element', 'overview', null, 'x']) assert.equal(canContinue(s), false, String(s));
+});
+
+test('«Continuar» aparece a los 15 s del paso (reloj inyectado), no antes ni sin hora de entrada', () => {
+  assert.equal(continueDue({ step: 'look', since: 1000, now: 1000 + CONTINUE_MS - 1 }), false);
+  assert.equal(continueDue({ step: 'look', since: 1000, now: 1000 + CONTINUE_MS }), true);
+  assert.equal(continueDue({ step: 'zoom', since: 5, now: 5 + CONTINUE_MS + 900 }), true);
+  assert.equal(continueDue({ step: 'shoot', since: 1, now: 1 + CONTINUE_MS * 4 }), false);
+  assert.equal(continueDue({ step: 'sink', since: 1, now: 1 + CONTINUE_MS * 4 }), false);
+  assert.equal(continueDue({ step: 'look', since: 0, now: CONTINUE_MS * 4 }), false);
+  assert.equal(continueDue({ step: 'look', since: 1000, now: 0 }), false);
+});
+
+test('evento continue: da el paso por hecho y pasa al siguiente; en Tira y Emboca no hace nada', () => {
+  for (const s of CONTINUE_STEPS) {
+    const r = gameEvent({ ...at(s), acc: { turn: 0.1 } }, { type: 'continue' });
+    assert.equal(r.state.game, GAME_STEPS[GAME_STEPS.indexOf(s) + 1], s);
+    assert.deepEqual(r.done, [s]);
+    assert.deepEqual(r.state.acc, {});
+  }
+  for (const s of ['shoot', 'sink', 'hud', 'element', 'overview']) {
+    const st = at(s);
+    assert.equal(gameEvent(st, { type: 'continue' }).state, st, s);
+  }
+  const maps = { phase: 'maps', ui: null, game: 'look', acc: {} };
+  assert.equal(gameEvent(maps, { type: 'continue' }).state, maps);
 });

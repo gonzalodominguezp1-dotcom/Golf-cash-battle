@@ -63,9 +63,9 @@ test('partida en vivo: el tutorial se suspende (conserva el progreso) como antes
   assert.match(inner(tour, 'close').replace(/\n/g, ' '), /if \(result === 'suspend'\) save\(\);\s*else \{\s*state = skipTour\(state\);/);
 });
 
-test('#app inert en la Parte 1 y libre en Mapas y en partida; se restaura al cerrar', () => {
+test('#app inert en la Parte 1 y en el camino a Mapas; libre en Mapas y en partida; se restaura al cerrar', () => {
   assert.match(tour, /if \(state\.phase === 'ui'\) \{\s*setInert\(true\);/);
-  assert.match(tour, /if \(state\.phase === 'maps'\) \{\s*setInert\(false\);/);
+  assert.match(tour, /const there = env\.routeId\(\) === 'maps';\s*setInert\(!there\);/);
   assert.match(inner(tour, 'close'), /setInert\(false\);/);
   assert.match(tour, /if \(app\) app\.inert = on \? true : appWasInert;/);
 });

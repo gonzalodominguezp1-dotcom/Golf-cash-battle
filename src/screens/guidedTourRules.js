@@ -119,6 +119,18 @@ export function gameView(state) {
   return { id: state.game, index: i, current: i + 1, total: GAME_STEPS.length, hud: state.acc?.hud ?? 0 };
 }
 
+/**
+ * Red de seguridad: pasos que no se pueden cumplir solo con teclado (el juego no tiene teclas de cámara, zoom ni
+ * apuntado). Si en CONTINUE_MS no se han cumplido, el panel ofrece «Continuar», que los da por hechos.
+ * La vista general sí se hace con Espacio; Tira y Emboca nunca se saltan.
+ */
+export const CONTINUE_MS = 15000;
+export const CONTINUE_STEPS = Object.freeze(['look', 'zoom', 'aim', 'power']);
+export const canContinue = (step) => CONTINUE_STEPS.includes(step);
+/** ¿Toca ofrecer «Continuar»? since = cuándo empezó el paso; now = reloj (inyectable). */
+export const continueDue = ({ step, since = 0, now = 0 } = {}) =>
+  canContinue(step) && since > 0 && now - since >= CONTINUE_MS;
+
 const NOTICES = new Set(['water', 'out', 'lava', 'fall']);
 const SHOOT_AT = GAME_STEPS.indexOf('shoot');
 
@@ -126,7 +138,8 @@ const SHOOT_AT = GAME_STEPS.indexOf('shoot');
  * Un evento del juego. Devuelve { state, done: [ids cumplidos], effect, notice }.
  *   effect: 'finish' (embocó: celebración) | 'retee' (embocó antes de tirar como se enseña: vuelve al tee) | null.
  *   notice: 'water' | 'out' | 'lava' | 'fall' (aviso breve; el paso sigue).
- * Eventos: look {d}, zoom {d}, overview {on}, aim {p}, aimTurn {d}, stroke, touch, ack {hudCount}, sunk, y los avisos.
+ * Eventos: look {d}, zoom {d}, overview {on}, aim {p}, aimTurn {d}, stroke, touch, ack {hudCount}, continue, sunk,
+ *   y los avisos.
  */
 export function gameEvent(state, ev) {
   const res = { state, done: [], effect: null, notice: null };
@@ -143,6 +156,7 @@ export function gameEvent(state, ev) {
     const i = GAME_STEPS.indexOf(step);
     return { ...res, state: freeze({ ...state, game: GAME_STEPS[i + 1], acc: {} }), done: [step] };
   };
+  if (ev.type === 'continue') return canContinue(step) ? advance() : res;
   switch (step) {
     case 'look': {
       if (ev.type !== 'look') return res;
@@ -234,6 +248,11 @@ const wrap = (a) => {
 export function sampleEvents(prev, cur) {
   if (!prev || !cur) return [];
   const out = [];
+  // la vista general (Espacio) se gira arrastrando: también es mirar alrededor. El juego no tiene teclas de cámara.
+  if (cur.ready && prev.ready && cur.overview && prev.overview) {
+    const d = (cur.overviewYaw || 0) - (prev.overviewYaw || 0);
+    if (d) out.push({ type: 'look', d });
+  }
   if (cur.ready && prev.ready && !cur.overview && !prev.overview) {
     if (cur.orbiting && prev.orbiting) {
       const d = cur.orbitYaw - prev.orbitYaw;
@@ -389,7 +408,21 @@ export function tourKey({ key, shiftKey = false, focus = -1, count = 0, first = 
 }
 
 /** Parte 2: las teclas del juego siguen; Enter pulsa el botón del panel si el paso lo tiene. */
-export const playKey = ({ key, hasAction = false } = {}) => (key === 'Enter' && hasAction ? 'action' : 'pass');
+/** Parte 2: Enter pulsa el botón del panel, salvo con el juego en pausa o con la tecla dentro del menú de pausa. */
+export const playKey = ({ key, hasAction = false, paused = false, inPause = false } = {}) =>
+  (key === 'Enter' && hasAction && !paused && !inPause ? 'action' : 'pass');
+
+/** Plazo máximo para que llegue la pantalla nueva al reiniciar el hoyo (el motor se carga de forma asíncrona). */
+export const REATTACH_MS = 3000;
+/**
+ * ¿Se fue la pantalla de partida? 'leave' = volver a Mapas ya; 'wait' = reinicio en camino; 'stay' = sigue.
+ * La pantalla desconectada solo espera si hay un reinicio pedido, y como mucho REATTACH_MS.
+ * (Los cambios de ruta los atiende la vista en onRoute: al inicio -> Mapas; a otra pantalla -> suspender.)
+ */
+export function playGone({ connected = true, reattachSince = 0, now = 0 } = {}) {
+  if (reattachSince) return now - reattachSince > REATTACH_MS ? 'leave' : 'wait';
+  return connected ? 'stay' : 'leave';
+}
 
 // ---------- enganche con el juego ----------
 
@@ -399,9 +432,11 @@ export function gameSnapshot(g) {
   const moving = Math.hypot(g.ball?.vx ?? 0, g.ball?.vz ?? 0) > 0.05;
   return {
     ready: (g.intro ?? 1) >= 1 && !moving && !g.sunk && !g.paused,
+    paused: !!g.paused,
     overview: !!g.overview,
     orbiting: !!g.orbiting,
     orbitYaw: g.orbitYaw || 0,
+    overviewYaw: g.overviewYaw || 0,
     yaw: g.yaw ?? 0,
     drag: g.drag ? (g.drag.shoot ? 'shoot' : 'cam') : null,
     charging: !!g.charging,

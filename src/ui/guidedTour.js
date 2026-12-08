@@ -15,7 +15,7 @@ import '../screens/texts/tutorial.js';
 import {
   startGuided, planUi, uiView, uiNext, uiPrev, chooseMap, leavePlay, gameEvent, gameView, skipTour,
   serialize, progressKey, blocksNav as rulesBlockNav, canChooseMap, unionRect, tourKey, playKey,
-  sampleEvents, gameSnapshot, tapHandlers, holeElements, nearestElement, touchesElement, projectPoint, hudPlan,
+  sampleEvents, gameSnapshot, tapHandlers, playGone, continueDue, holeElements, nearestElement, touchesElement, projectPoint, hudPlan,
 } from '../screens/guidedTourRules.js';
 import { createSpotlight } from './spotlight.js';
 import { mountPlayPanel } from './guidedPlay.js';
@@ -24,7 +24,6 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const reduced = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 const WAIT_MS = 15000; // espera máxima a que aparezca el hub o la rejilla de Mapas
-const LEAVE_MS = 900; // la pantalla de partida se fue y no vuelve otra (reiniciar la pinta de nuevo al momento)
 const COINS = 14;
 const GESTURES = ['pointerdown', 'touchend'];
 
@@ -58,7 +57,7 @@ function coinsHtml() {
  * env: { routeId(), goHub(), goMaps(), goHome(), app (#app) }.
  * Devuelve { promise, close(result), blocksNav(), playHooks(courseIndex), onRoute(id), phase() }.
  */
-export function createGuidedTour({ uid = 'local', storage = null, name = '', device = 'desktop', vibrate = false, welcome = false, initial = null, env }) {
+export function createGuidedTour({ uid = 'local', storage = null, name = '', device = 'desktop', vibrate = false, welcome = false, initial = null, env, now = () => Date.now() }) {
   let resolve;
   const promise = new Promise((r) => { resolve = r; });
   const calm = reduced();
@@ -72,7 +71,11 @@ export function createGuidedTour({ uid = 'local', storage = null, name = '', dev
   let play = null; // { view, course, getGame, restart, held }
   let playLoop = 0;
   let frames = 0;
-  let leftAt = 0;
+  let reattachSince = 0; // reinicio del hoyo pedido: la pantalla nueva llega cuando carga el motor
+  let playRoute = null; // ruta en la que se juega (Mapas): otra ruta = salió de la partida
+  let stepSince = 0; // cuándo empezó el paso de juego actual (para ofrecer «Continuar»)
+  let continueShown = false;
+  let pauseHidden = false; // el panel y el foco se quitan mientras el menú de pausa está abierto
   let prevSnap = null;
   let element = null; // elemento del paso 'element'
   let lockedGame = null; // juego al que el tutorial puso `locked` (paso de botones del HUD y final)
@@ -108,10 +111,14 @@ export function createGuidedTour({ uid = 'local', storage = null, name = '', dev
     const modal = modalScope();
     if (state.phase === 'game' && !modal) {
       // Parte 2: las teclas del juego siguen; Enter pulsa el botón del panel o del bocadillo si lo hay
+      // con el menú de pausa abierto las teclas son suyas (Enter en sus ajustes no pulsa «Entendido»)
+      const paused = !!play?.getGame()?.paused;
+      const inPause = !!e.target?.closest?.('.pause, .sp');
+      if (paused || inPause) return;
       const btn = bubble?.querySelector('[data-gt="next"]') ?? panel?.actionButton();
       // en el paso del HUD el juego está quieto: Espacio también es «Siguiente» (y no abre la vista general debajo)
       const key = state.game === 'hud' && e.key === ' ' ? 'Enter' : e.key;
-      if (playKey({ key, hasAction: !!btn }) === 'action') {
+      if (playKey({ key, hasAction: !!btn, paused, inPause }) === 'action') {
         e.preventDefault();
         e.stopPropagation();
         btn.click();
@@ -217,9 +224,13 @@ export function createGuidedTour({ uid = 'local', storage = null, name = '', dev
       return waitFor(() => env.routeId() === 'hub' && !!app?.querySelector('[data-hub="play"]'), paintUi);
     }
     if (state.phase === 'maps') {
-      setInert(false);
       if (env.routeId() !== 'maps') env.goMaps();
-      stopWait();
+      // camino de Mapas (p. ej. tras salir de la partida al hub): lo de debajo no se pulsa hasta llegar.
+      // Si Mapas no llega en WAIT_MS, se suspende (y se quita el inert)
+      const there = env.routeId() === 'maps';
+      setInert(!there);
+      if (there) stopWait();
+      else waitFor(() => env.routeId() === 'maps', () => setInert(false));
       // sin espera con plazo: la rejilla llega tarde (vistas previas) o se repinta al reintentar; el foco la busca
       // en cada recolocación y bloquea el Lobby en cuanto existe
       return paintMaps();
@@ -441,13 +452,17 @@ export function createGuidedTour({ uid = 'local', storage = null, name = '', dev
     panel = mountPlayPanel(root, {
       device, calm,
       onSkip: () => askSkip(),
-      onAction: () => dispatch({ type: 'ack', hudCount: hudList.length }),
+      // «Entendido» (elemento) o «Continuar» (red de seguridad de los pasos que no se hacen con teclado)
+      onAction: () => dispatch(continueShown ? { type: 'continue' } : { type: 'ack', hudCount: hudList.length }),
     });
     return panel;
   }
 
   function renderGame() {
     if (!play || state.phase !== 'game') return;
+    if (play.getGame()?.paused) return hideForPause(); // al reanudar, el bucle lo vuelve a pintar
+    pauseHidden = false;
+    continueShown = false; // solo los pasos de cámara y apuntado lo vuelven a calcular abajo
     const v = gameView(state);
     const p = ensurePanel();
     p.show(true);
@@ -471,7 +486,8 @@ export function createGuidedTour({ uid = 'local', storage = null, name = '', dev
     }
     element = null;
     p.mark(null);
-    p.render({ step: v, action: null });
+    continueShown = continueDue({ step: v.id, since: stepSince, now: now() });
+    p.render({ step: v, action: continueShown ? t('tutorial.continue') : null });
   }
 
   function paintHudBubble(v) {
@@ -521,7 +537,10 @@ export function createGuidedTour({ uid = 'local', storage = null, name = '', dev
       showFinish();
       return r;
     }
-    if (state.game !== before) save(); // solo al cambiar de paso: onAim llega en cada fotograma
+    if (state.game !== before) {
+      save(); // solo al cambiar de paso: onAim llega en cada fotograma
+      stepSince = now();
+    }
     if (state.game !== before || before === 'hud') renderGame();
     return r;
   }
@@ -545,18 +564,34 @@ export function createGuidedTour({ uid = 'local', storage = null, name = '', dev
     close('finish');
   }
 
+  /** Menú de pausa abierto: fuera el panel, el bocadillo y el foco (el panel quedaría encima de la hoja de pausa). */
+  function hideForPause() {
+    pauseHidden = true;
+    panel?.show(false);
+    panel?.mark(null);
+    clearBubble();
+    root.classList.remove('gt-hudstep');
+  }
+
   // muestra la cámara y la bola en cada fotograma mientras dura la Parte 2
   function loop() {
     playLoop = requestAnimationFrame(loop);
     if (!play) return;
-    if (!play.view.isConnected) {
-      leftAt ||= performance.now();
-      if (performance.now() - leftAt > LEAVE_MS) leave();
+    const gone = playGone({ connected: play.view.isConnected, reattachSince, now: Date.now() });
+    if (gone === 'leave') return leave();
+    if (gone === 'wait') return;
+    const g = play.getGame();
+    if (g?.paused) {
+      if (!pauseHidden) hideForPause();
       return;
     }
-    leftAt = 0;
+    if (pauseHidden) renderGame(); // se reanudó: vuelve el panel (y el bocadillo del HUD)
     if (++frames % 30 === 0) panel?.place(play.view.querySelector('.hud')); // el HUD cambia de filas al girar
-    const g = play.getGame();
+    if (!continueShown && continueDue({ step: state.game, since: stepSince, now: now() })) {
+      g?.exitPointerLock?.(); // para poder pulsar «Continuar»
+      renderGame();
+      panel?.notice(t('tutorial.continueHint')); // región viva del panel (role=status)
+    }
     const snap = gameSnapshot(g);
     if (!snap) return;
     for (const ev of sampleEvents(prevSnap, snap)) {
@@ -579,8 +614,13 @@ export function createGuidedTour({ uid = 'local', storage = null, name = '', dev
     playLoop = 0;
   }
 
-  /** La pantalla de partida se fue (Mapas del HUD, salir desde la pausa): vuelve a Mapas recordando el paso. */
+  /**
+   * La pantalla de partida se fue (Mapas del HUD, salir desde la pausa): vuelve a Mapas recordando el paso.
+   * El estado cambia al momento (navegación y teclas bloqueadas desde ya); ir a Mapas se hace en una microtarea
+   * para no navegar dentro del aviso del router.
+   */
   function leave() {
+    if (state.phase !== 'game') return;
     stopLoop();
     unlockGame();
     play = null;
@@ -589,10 +629,13 @@ export function createGuidedTour({ uid = 'local', storage = null, name = '', dev
     panel?.show(false);
     panel?.mark(null);
     clearBubble();
+    reattachSince = 0;
+    pauseHidden = false;
+    root.classList.remove('gt-hudstep');
     state = leavePlay(state);
     save();
     // vuelve a Mapas (también si salió al inicio desde la pausa: el tutorial sigue donde estaba, o se salta)
-    render();
+    queueMicrotask(() => render());
   }
 
   /**
@@ -608,10 +651,16 @@ export function createGuidedTour({ uid = 'local', storage = null, name = '', dev
       unlockLobby();
       render();
     } else if (state.phase !== 'game') return null;
+    else reattachSince = Date.now(); // reiniciar: la pantalla vieja se va y la nueva llega al cargar el motor
+    playRoute = env.routeId();
     return {
       started({ view, course, getGame, restart }) {
+        if (closed || state.phase !== 'game') return; // salió mientras cargaba el motor
         play = { view, course, getGame, restart, held: null };
-        leftAt = 0;
+        reattachSince = 0;
+        pauseHidden = false;
+        stepSince = now(); // el plazo de «Continuar» cuenta desde que se ve el paso
+        continueShown = false;
         prevSnap = null;
         element = null;
         root.classList.add('gt-free');
@@ -719,7 +768,12 @@ export function createGuidedTour({ uid = 'local', storage = null, name = '', dev
     playHooks,
     onRoute(id) {
       if (closed) return;
-      if (state.phase === 'maps' && id === 'maps') render();
+      // salir de la partida al inicio (pausa -> salir): a Mapas al momento, sin dejar el hub libre.
+      // Otra ruta (el grupo entra en una sala, etc.): no se arrastra al jugador; se suspende y se retoma en el hub
+      if (state.phase === 'game' && id !== playRoute) {
+        if (id === 'hub') leave();
+        else close('suspend');
+      } else if (state.phase === 'maps' && id === 'maps') render();
       else if (state.phase === 'ui' && id === 'hub' && !waitTimer) render();
     },
   };

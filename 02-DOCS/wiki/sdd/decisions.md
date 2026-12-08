@@ -532,6 +532,12 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Partida en vivo:** `closeTutorial()` suspende y conserva el progreso (antes cerraba y contaba como visto). Se retoma al volver al hub.
 - **Foco:** el hueco se mueve con `transform`; su tamaño cambia con una transición de `width/height` en un solo elemento fijo. Escalar con `transform` una sombra de 200vmax obligaría a rasterizar una capa enorme. Es una capa DOM; el render 3D no cambia.
 
+## 2026-12-07 · Tutorial guiado: revisión 2 (pausa, salir, «Mira»)
+- **Salir al inicio = a Mapas al momento.** El tutorial guarda la ruta en la que se juega (`playRoute`). `onRoute('hub')` en la fase de juego pasa a Mapas al momento (estado síncrono; navegación en una microtarea para no navegar dentro del aviso del router) y deja `#app` inert hasta que la ruta es Mapas (si no llega en 15 s, se suspende). Otra ruta (p. ej. `matchmaking` cuando el grupo entra en un torneo) suspende el tutorial en vez de arrastrar al jugador a Mapas. La pantalla desconectada sin ruta nueva (Mapas del HUD) sale en el siguiente fotograma. Regla pura `playGone`.
+- **Reiniciar no es salir:** `playHooks` en fase de juego marca un reinicio pendiente; se espera la pantalla nueva como mucho `REATTACH_MS` = 3 s (el motor carga de forma asíncrona). Sustituye a la ventana fija de 900 ms.
+- **Pausa:** con `game.paused` se ocultan panel, bocadillo, foco y diana; al reanudar se repinta el paso. Las teclas con el juego en pausa o con destino dentro de `.pause`/`.sp` son del menú de pausa.
+- **«Mira» sin teclas de cámara:** GolfGame solo atiende Espacio y Esc. Se acepta también girar la vista general (`overviewYaw`, arrastrando); con solo teclado el paso no se cumple (se salta con «Saltar tutorial»).
+
 ## 2026-12-04 · R4 «Volver a jugar» en sala (antes «Revancha»)
 - **Plazo en el servidor:** migración `20261204130000_volver_a_jugar_sala.sql` (tablas `party_replays` y `party_replay_votes`). `expires_at = clock_timestamp() + 10 s` al abrir; «caducada» se calcula en cada llamada (`expires_at <= clock_timestamp()`), sin cron: quien consulte después la ve caducada aunque nadie más llame. Un voto tardío nunca abre una votación nueva.
 - **Tres RPC en vez de una:** `party_replay_start` (abre o acepta la abierta), `party_replay_vote(bool)` (acepta o «ahora no», solo sobre una abierta) y `party_replay_status` (solo lee). Separar «abrir» de «votar» es lo que impide que un clic a las 10,01 s cree otra votación.
@@ -539,3 +545,5 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Jugador sin sala:** flujo de siempre (solo cambia el texto). Constante `SOLO_REPLAY_MODE = 'direct'` en `src/match/replayRules.js` (único valor implementado).
 - **Modo local:** no hay grupos, así que el botón va directo; `LocalReplay` es un doble del servidor para pruebas.
 - **Límite conocido:** quien está en la sala pero no mira la pantalla de resultado no ve la propuesta y la votación caduca (vuelven todos a la sala).
+
+- 2026-12-07 · tutorial guiado · «Continuar» a los 15 s en los pasos que no se hacen solo con teclado (decisión de la persona). Se aplica a Mira, Zoom, Apunta e Intensidad. No a Vista general: Espacio la abre y la cierra. Tira y Emboca nunca se saltan, por mandato. El plazo cuenta desde que se ve el paso y no se para con la pausa.
