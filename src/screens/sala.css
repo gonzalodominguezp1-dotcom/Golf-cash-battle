@@ -1,0 +1,24 @@
+/* Sala (R5). Las clases .friend*, .party-*, .chip-btn y .account-card-panel vienen de style.css; aquí solo lo propio de la pantalla. */
+.sala .sala-body { display: grid; gap: 14px; align-content: start; padding: 8px calc(env(safe-area-inset-right, 0px) + 12px) calc(env(safe-area-inset-bottom, 0px) + 72px) calc(env(safe-area-inset-left, 0px) + 12px); box-sizing: border-box; min-height: 100%; }
+.sala .sala-card { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: rgba(8, 16, 30, 0.72); border: 1px solid rgba(255, 255, 255, 0.12); min-width: 0; box-sizing: border-box; }
+.sala .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.sala .section-head h2 { margin: 0; font-size: 17px; }
+.sala .chip-btn, .sala .friend-add button, .sala .friend-add input { min-height: 44px; }
+.sala .sala-notice:empty { display: none; }
+.sala .sala-notice { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(0, 229, 255, 0.12); border: 1px solid rgba(0, 229, 255, 0.3); color: #c4f7ff; font-weight: 700; }
+.sala .sala-tiers { display: flex; flex-wrap: wrap; gap: 8px; }
+.sala .sala-tier.on { box-shadow: 0 0 0 2px var(--gold, #ffd34d) inset; }
+.sala .sala-room .friend-name small { display: block; overflow-wrap: anywhere; }
+.sala .party-box { min-width: 0; }
+.sala .friend-add .row { display: flex; gap: 8px; }
+.sala .friend-add input { flex: 1; min-width: 0; }
+.room-link { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; text-align: left; min-height: 44px; }
+.room-link small { grid-column: 1; font-weight: 600; opacity: 0.85; }
+.room-link svg { grid-column: 2; grid-row: 1 / span 2; width: 22px; height: 22px; }
+/* horizontal: dos columnas (tu sala a la izquierda; buscar y amigos a la derecha), sin scroll horizontal */
+@media (orientation: landscape) and (min-width: 700px) {
+  .sala .sala-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .sala .sala-notice, .sala [data-sala-friends] { grid-column: auto; }
+  .sala .sala-notice { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .sala * { transition: none !important; animation: none !important; } }

@@ -4,7 +4,8 @@ import { NOTIFY_POLL_MS, newNotices } from './notifyRules.js';
 export function createNotifier({ account, parties, timers = globalThis, isHidden = () => false, onNotice = () => {} }) {
   const subs = new Set();
   const seen = new Set();
-  const notifier = { counts: { friendRequests: 0, partyInvites: 0 } };
+  // room: cuántos miembros tiene mi sala (0 = sin sala); lo usa el hub para el acceso «Volver a sala». No va en counts.
+  const notifier = { counts: { friendRequests: 0, partyInvites: 0 }, room: 0 };
   let running = false;
   let first = true;
   let handle = null;
@@ -22,6 +23,15 @@ export function createNotifier({ account, parties, timers = globalThis, isHidden
     for (const fn of [...subs]) fn(next);
   }
 
+  // se publica sin sondeo propio: sale del mismo parties.mine() de tick() o del que ya hace partyWatch
+  notifier.noteRoom = (state) => {
+    if (!state || !('party' in state)) return;
+    const n = state.party?.members?.length ?? 0;
+    if (n === notifier.room) return;
+    notifier.room = n;
+    for (const fn of [...subs]) fn(notifier.counts);
+  };
+
   async function tick(myGen) {
     try {
       if (!isHidden() && account?.profile?.username) {
@@ -34,6 +44,7 @@ export function createNotifier({ account, parties, timers = globalThis, isHidden
           for (const n of newNotices(seen, friends, party, { seed: first })) onNotice(n);
           first = false;
           setCounts(friends, party);
+          notifier.noteRoom(party);
         }
       }
     } catch { }

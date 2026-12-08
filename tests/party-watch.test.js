@@ -142,10 +142,12 @@ test('un torneo nuevo sin suscriptores no se marca como visto; al suscribirse se
   assert.deepEqual(got, ['x9']);
 });
 
-test('start; stop; start sin esperar deja un solo timer y start repetido no duplica', async () => {
+test('start; stop; start sin esperar deja un solo timer y start repetido no duplica el sondeo (cuenta 2 usuarios)', async () => {
   const { w, timers } = setup();
   w.start(); w.stop(); w.start(); w.start();
   await flush();
+  assert.equal(timers.live(), 1);
+  w.stop(); // quedan 1 de 2
   assert.equal(timers.live(), 1);
   w.stop();
   assert.equal(timers.live(), 0);
@@ -216,5 +218,45 @@ test('si el aviso lanza pero la partida ya se abrió, no se reabre (no se abando
   await timers.fire();
   await timers.fire();
   assert.deepEqual(opened, ['t1'], 'enterLive se llama una sola vez');
+  w.stop();
+});
+
+test('contador de usuarios: stop solo para al llegar a 0 (Mesas <-> Amigos monta la nueva antes de destruir la vieja)', async () => {
+  const { w, timers } = setup();
+  w.start(); // pantalla vieja
+  w.start(); // pantalla nueva, montada antes de destruir la vieja
+  await flush();
+  assert.equal(w.users(), 2);
+  w.stop(); // se destruye la vieja
+  assert.equal(w.users(), 1);
+  assert.equal(timers.live(), 1); // el sondeo sigue vivo
+  w.stop();
+  assert.equal(w.users(), 0);
+  assert.equal(timers.live(), 0);
+});
+
+test('stop de más no baja de 0 ni rompe un start posterior', async () => {
+  const { w, timers } = setup();
+  w.stop();
+  w.stop();
+  assert.equal(w.users(), 0);
+  w.start();
+  await flush();
+  assert.equal(timers.live(), 1);
+  w.stop();
+  assert.equal(timers.live(), 0);
+});
+
+test('stop({ force: true }) lo para del todo aunque haya varios usuarios', async () => {
+  const { w, timers } = setup();
+  w.start(); w.start(); w.start();
+  await flush();
+  w.stop({ force: true });
+  assert.equal(w.users(), 0);
+  assert.equal(timers.live(), 0);
+  w.start(); // vuelve a arrancar limpio
+  await flush();
+  assert.equal(w.users(), 1);
+  assert.equal(timers.live(), 1);
   w.stop();
 });

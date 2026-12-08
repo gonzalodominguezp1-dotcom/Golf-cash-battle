@@ -524,3 +524,20 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Jugador sin sala:** flujo de siempre (solo cambia el texto). Constante `SOLO_REPLAY_MODE = 'direct'` en `src/match/replayRules.js` (único valor implementado).
 - **Modo local:** no hay grupos, así que el botón va directo; `LocalReplay` es un doble del servidor para pruebas.
 - **Límite conocido:** quien está en la sala pero no mira la pantalla de resultado no ve la propuesta y la votación caduca (vuelven todos a la sala).
+
+## 2026-12-07 · R5 Pantalla de sala en grupo (ruta `#/sala`, id `room`)
+- **Sin spec propia:** se trabajó desde el encargo del orquestador y la spec `amigos-mesas-grupo-conectados` (invitar y formar grupo solo con amigos conectados; no se contradice).
+- **Pantalla propia (U6.3):** Mesas es la lista de mesas; la sala suma buscar sala, mesa del grupo, votación de «Volver a jugar» y gestión de amigos, y es el destino de `goRoom()` cuando la votación falla. Mesas y Amigos solo enseñan un enlace. Hub → Mesas → Sala → elegir mesa = 3 toques.
+- **Buscar sala = solo amigos conectados:** constante `ROOM_SEARCH_SCOPE = 'friends'` (`src/screens/salaRules.js`). Salas públicas de desconocidos: decisión abierta, no implementada.
+- **Visible/unible si AL MENOS UN miembro es amigo mío y está conectado (latido de 90 s)**, no solo el líder: coherente con `party_invite`, que deja invitar a cualquier miembro. Migración `20261204140000_sala_grupo.sql` (`party_find_rooms`, `party_join_friend`), sin tablas nuevas (sin RLS que añadir), sin aplicar.
+- **Unirse** sigue las reglas de aceptar invitación (sale de mi grupo, todos vuelven a «Listo»); con sala de 2 o más pide confirmación en cliente.
+- **Sondeo del grupo:** el host monta la pantalla nueva antes de destruir la vieja, y `partyWatch.stop()` de la vieja mata el sondeo que arrancó la nueva. La Sala lo reengancha cada 1,5 s y, al destruirse, lo reanuda si la siguiente pantalla lo usa (`keepsPartyWatch`). El mismo riesgo existe entre Mesas y Amigos (no tocado).
+- **«Volver a jugar» en Sala:** controlador propio (`createReplayController`); `onRoom` solo avisa (no navega) para no hacer bucle de remontaje. Solo sondea con sala de 2 o más.
+
+### R5 · ronda de revisión (decisiones de la persona)
+- **Expulsar (A):** el líder expulsa con `party_kick(p_user)`; veto de 10 min (`app_config.party_kick_minutes`) en la tabla nueva `party_kicks` (RLS activado, sin políticas) que bloquean `party_join_friend`, `party_respond`, `party_invite` y `party_find_rooms`. El expulsado se entera por `my_party().kicked` (2 min). `my_party` da el id de cada miembro solo al líder.
+- **`_party_leave` redefinida:** copia literal de la anterior + borrado de los votos de «volver a jugar» pendientes del que sale. Aplica a salir, unirse a otra sala, aceptar invitación y expulsar.
+- **Buscar sala (B):** se mantiene solo amigos conectados.
+- **Hub (C):** con sala de 2 o más, el propio botón JUGAR lleva borde dorado y el texto «Volver a sala» (no solo color) y va a `#/sala`; sin sala, JUGAR va a Mesas como antes. Ya no hay botón aparte (decisión de la persona, 08-12). El dato lo publica el notifier (`notifier.room`, del `parties.mine()` que ya hace + partyWatch): sin sondeos nuevos.
+- **Privacidad de Buscar sala (opción B, 08-12):** `party_find_rooms` devuelve en `members` solo los miembros que son amigos de quien busca y en `others` (int) el número del resto; el cliente pinta «Bea, Luis +2 jugadores» (sin «+0»). Se cambió la migración `20261204140000_sala_grupo.sql` directamente porque aún no está aplicada.
+- **Sondeo del grupo:** `partyWatch` cuenta usuarios (`start` suma, `stop` resta, `stop({force:true})` en main al empezar partida/salir). Se quita el reenganche periódico y `keepsPartyWatch`. Arregla también Mesas↔Amigos.

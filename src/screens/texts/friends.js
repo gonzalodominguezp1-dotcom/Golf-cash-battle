@@ -41,7 +41,7 @@ register('friends', {
   partyInvite: 'Invita a tus amigos y entraréis juntos en el mismo torneo.',
   loadingFriends: 'Cargando amigos…',
   noFriendsParty: 'Aún no tienes amigos. Añádelos en tu cuenta.',
-  noFriendsHere: 'Añade amigos arriba para invitarlos a tu grupo.',
+  noFriendsHere: 'Añade amigos para invitarlos a tu grupo.',
   addFriends: 'Añadir amigos',
   me: 'Tú',
   leader: 'Líder · ',
