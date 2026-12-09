@@ -44,3 +44,25 @@ Par 15, máximo 30.
 - [x] Renders de Blender en `02-DOCS/raw/estadio/`.
 - [ ] Prueba en el juego — la hace el usuario.
 - [ ] Activar online — pide permiso aparte.
+
+## Segunda vuelta (2026-12-09): más pequeño, vista general, letras, público y sonido
+
+Petición del usuario tras probarlo: las gradas se veían raras en juego, la vista general no encuadraba el estadio,
+campo y estadio más pequeños, mejores letras, ambiente (gente saltando, sonido de estadio) sin castigar el rendimiento.
+Trabajo repartido: capturas en vivo revisadas por agentes Haiku, revisión mía, cambios de código por agentes Sonnet.
+
+- [x] Capturas del juego real sin cuenta: `scripts/estadio-lab.html` + `scripts/hole-shots.mjs "<hoyo>" <carpeta>`
+      (Vite + Chrome sin ventana): intro, vista general, salida y la cámara de juego en cada punto de paso.
+- [x] Campo a escala 0,4 (26,8 x 41,6 m entre líneas; contorno 28,6 x 45,6): trazado reescalado 0,77 con zigzag
+      en la banda izquierda, gancho largo en la barrera y cajón ante la portería sur. Par 18, máximo 30.
+      Prueba: `route-planner` mínimo 7 (casi todo al 94-100 %), 8 sin el gol; rivales 18,5-20,3, 10-12 de 12 acaban.
+- [x] Vista general: `course.view` (nuevo, solo cámara) encuadra el estadio entero y algo de ciudad
+      (`GolfGame.#viewBounds`). Prueba: captura `overview.png`.
+- [x] Estadio compacto: dos anfiteatros (14 + 16 filas), fachada de 16 m, torres y marcadores a escala.
+- [x] Gradas legibles desde la bola: contrahuellas con butaca azul (respaldos), tesela más suave, algo de brillo; sin
+      vomitorios (salían como manchas negras flotantes).
+- [x] Letras de grada con fuente real rasterizada (`letters.mjs` → `letters.json`, Arial Black, celdas de 0,45 m).
+- [x] Público: 850 aficionados (cuerpo + cabeza, 10 triángulos) en 20 nodos `anim_crowd_NN`; el motor los hace saltar
+      por turnos (`crowdHop`, ola que recorre el estadio); quietos en calidad baja o con movimiento reducido.
+- [x] `pnpm test` en verde (2373/2373, 2026-12-09).
+- [x] Sonido: ambiente `stadium` (murmullo de grada con vaivenes y cánticos lejanos) y rugido al embocar (`crowdCheer`).

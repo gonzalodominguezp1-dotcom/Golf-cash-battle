@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Laboratorio de hoyo</title>
+  <style>html,body{margin:0;height:100%;background:#000}#stage{position:fixed;inset:0}</style>
+</head>
+<body>
+  <!-- Laboratorio para revisar un hoyo con el juego real (sin cuenta ni partida). Uso con el servidor de Vite:
+       /scripts/estadio-lab.html?course=El%20Gran%20Estadio
+       En la consola: lab.overview(true|false), lab.shoot(yaw, power), lab.ball(x, z) para mover la bola. -->
+  <div id="stage"></div>
+  <script type="module">
+    import { COURSES } from '/src/game/courses.js';
+    import { GolfGame } from '/src/game/GolfGame.js';
+    import { preloadCourseModels } from '/src/game/render/coursePreview.js';
+
+    const name = new URLSearchParams(location.search).get('course') ?? 'El Gran Estadio';
+    const course = COURSES.find((c) => c.name === name);
+    await preloadCourseModels([course], 60000);
+    const game = new GolfGame(document.getElementById('stage'), {});
+    game.load(course, { timeLimit: null });
+    window.lab = {
+      game,
+      overview: (on) => game.setOverview(on),
+      ball: (x, z) => { const b = game.ball ?? game.balls?.[0]; if (b) Object.assign(b, { x, z, vx: 0, vz: 0 }); },
+    };
+    document.title = 'listo';
+  </script>
+</body>
+</html>
