@@ -581,6 +581,29 @@ def mat_tex(name, img, rough=0.8, emit_img=None, strength=0.0, emit_self=False, 
     return m
 
 
+def load_logo():
+    """Logo del juego (logo.png: public/icon-maskable.svg recortado y a 256 px, con alfa) empaquetado en el glb."""
+    img = bpy.data.images.load(os.path.join(HERE, 'logo.png'))
+    img.name = 'estadio_logo'
+    img.alpha_mode = 'STRAIGHT'
+    img.pack()
+    return img
+
+
+LOGO_ASPECT = 256 / 220  # ancho / alto del logo.png
+
+
+def logo_quad(acc, centre, right, height, normal, lift):
+    """Logo en un plano que mira hacia `normal`, separado `lift` m de la pared (nunca coplanar: no parpadea).
+    right: hacia donde va el ancho visto desde delante (unitario)."""
+    w = height * LOGO_ASPECT
+    n = Vector(normal).normalized()
+    c = Vector(centre) + n * lift
+    r = Vector(right).normalized() * (w / 2)
+    u = Vector((0, 0, height / 2))
+    oface(acc, [c - r - u, c + r - u, c + r + u, c - r + u], WHITE_C, n, [(0, 0), (1, 0), (1, 1), (0, 1)])
+
+
 def setup_materials():
     win, win_emit = window_tile()
     return {
@@ -591,6 +614,7 @@ def setup_materials():
         'steel': mat_vc('estadio_steel', 0.4, metal=0.7),
         'seats': mat_tex('estadio_seats', seat_tile(), 0.6, emit_base=0.12),
         'led': mat_tex('estadio_led', led_atlas(), 0.4, emit_self=True, strength=2.2),
+        'logo': mat_tex('estadio_logo', load_logo(), 0.6, emit_self=True, strength=0.7, alpha_clip=True),
         'glass': mat_vc('estadio_glass', 0.15, emit=GLASS_WARM, strength=1.2),
         'glass_cool': mat_vc('estadio_glass_cool', 0.1, metal=0.3, emit=GLASS_COOL, strength=0.6),
         'light': mat_vc('estadio_light', 0.3, emit=0xffffff, strength=6.0),
@@ -1371,20 +1395,25 @@ def build_scoreboards(M):
     acc = Acc()
     frame = Acc()
     for s, row in ((1, 0), (-1, 14)):
-        y = s * (SY + 12.0)
-        z = TOP_H + 0.5
+        y = s * (SY + 11.0)
+        z = TOP_H - 2.3  # colgado bajo la panza de la cubierta (antes quedaba dentro de ella: no se veía)
         w, h = 9.0, 2.6
         v0 = 1 - (row + 1) / LED_ROWS + 0.05 / LED_ROWS
         v1 = 1 - row / LED_ROWS - 0.05 / LED_ROWS
         # pantalla mirando al campo (normal -s en y)
         # mira al campo (-s en y); el texto, a la derecha de quien mira: +x en el fondo norte, -x en el sur
         a, b = Vector((-s * w / 2, y, z)), Vector((s * w / 2, y, z))
-        oface(acc, [a, b, b + Vector((0, 0, h)), a + Vector((0, 0, h))], WHITE_C, (0, -s, 0), [(0, v0), (1, v0), (1, v1), (0, v1)])
+        oface(acc, [a, b, b + Vector((0, 0, h)), a + Vector((0, 0, h))], lin(0x0a2a8a), (0, -s, 0))
         frame.mesh(*box(-w / 2 - 0.3, w / 2 + 0.3, y + s * 0.05, y + s * 0.9, z - 0.3, z + h + 0.3), lambda i, c, n, p: lit(n, lin(0x1a1d22)))
         for x in (-w / 3, w / 3):
-            frame.mesh(*box(x - 0.08, x + 0.08, y + s * 0.3, y + s * 0.5, z + h + 0.3, TOP_H + 3.6), lambda i, c, n, p: lin(0x30343a))
-    acc.build('nocast_scoreboard', M['led'])
+            frame.mesh(*box(x - 0.08, x + 0.08, y + s * 0.3, y + s * 0.5, z + h + 0.3, TOP_H + 1.2), lambda i, c, n, p: lin(0x30343a))
+    acc.build('nocast_scoreboard', M['blue_glow'])  # pantalla azul encendida: el logo ocupa el sitio del texto
     frame.build('nocast_scoreboard_frame', M['steel'])
+    # el logo del juego, grande, en la pantalla de cada marcador (mirando al campo, 8 cm por delante)
+    logo = Acc()
+    for s, row in ((1, 0), (-1, 14)):
+        logo_quad(logo, (0, s * (SY + 11.0), TOP_H - 2.3 + 1.3), (s, 0, 0), 2.4, (0, -s, 0), 0.08)
+    logo.build('nocast_scoreboard_logo', M['logo'])
 
 
 def build_dugouts(M):
@@ -1399,7 +1428,7 @@ def build_dugouts(M):
 
 
 def build_facade_sign(M):
-    """Rótulo de la fachada este (la principal): letras blancas encendidas y un emblema de balón de golf con corona."""
+    """Rótulo de la fachada este (la principal): letras blancas encendidas y el logo del juego debajo."""
     P0, P1, nrm = side_line('E')
     axis = (P1 - P0)
     Ls = axis.length
@@ -1430,26 +1459,12 @@ def build_facade_sign(M):
             oface(acc, [a + Vector((0, 0, z - px * 0.92)), b + Vector((0, 0, z - px * 0.92)), b + Vector((0, 0, z)), a + Vector((0, 0, z))], WHITE_C, nrm)
             c = c1
     acc.build('nocast_facade_letters', M['light'])
-    # emblema: disco dorado con hoyuelos, corona y estrellas (en el centro de la fachada este, bajo el rótulo)
-    mid = (P0 + P1) / 2 + nrm * (FACADE_D + 1.9)
-    em = Acc()
-    gold = lin(0xf2c94c)
-    zc = TOP_H - 4.6
-    M_ = Matrix.Translation((mid.x, mid.y, zc)) @ Matrix.Rotation(math.pi / 2, 4, 'Y')
-    em.mesh(*prism(40, 2.4, 2.4, 0.35, z0=-0.2), lambda i, c, n, p: lit(n, gold), M_)
-    em.mesh(*prism(40, 2.0, 2.0, 0.2, z0=0.12), lambda i, c, n, p: lin(0xf6f7f9), M_)
-    v, f = ico(0)
-    rng = random.Random(5)
-    for k in range(26):
-        a = rng.random() * 2 * math.pi
-        rr = 1.75 * math.sqrt(rng.random())
-        em.mesh(v, f, lambda i, c, n, p: lin(0xc9ced6), Matrix.Translation((mid.x + 0.32, mid.y + rr * math.cos(a), zc + rr * math.sin(a))) @ Matrix.Diagonal((0.05, 0.16, 0.16, 1)))
-    # corona: aro y cinco puntas
-    em.mesh(*box(-0.2, 0.2, -1.6, 1.6, 2.5, 2.95), lambda i, c, n, p: lit(n, gold), Matrix.Translation((mid.x, mid.y, zc)))
-    for k in range(5):
-        yy = -1.4 + k * 0.7
-        em.mesh(*prism(4, 0.28, 0.02, 0.9, z0=2.95, rot=math.pi / 4), lambda i, c, n, p: lit(n, gold), Matrix.Translation((mid.x, mid.y + yy, zc)))
-    em.build('nocast_facade_emblem', M['steel'])
+    # el logo del juego sobre la entrada principal (fachada este), por fuera, 40 cm por delante de los pilares
+    # (desde la calle, mirando la fachada, el ancho avanza hacia +axis)
+    mid = (P0 + P1) / 2 + nrm * (FACADE_D + 2.0)
+    lg = Acc()
+    logo_quad(lg, (mid.x, mid.y, TOP_H - 6.2), axis, 8.4, nrm, 0.0)
+    lg.build('nocast_facade_logo', M['logo'])
 
 
 # =====================================================================================================================
@@ -1660,6 +1675,7 @@ def render_checks(L, outdir, only='', gpu=False):
         ('tee', Vector((tx, ty - 3.5, 1.6)), Vector((tx, ty + 6, 0.4)), 62),
         ('interior', Vector((30, -6, 16)), Vector((-12, 6, 6)), 70),
         ('goal', Vector((0, 15, 1.5)), Vector((0, 28, 0.8)), 60),
+        ('scoreboard', Vector((0, -6, 1.7)), Vector((0, SY + 11, TOP_H - 1.0)), 30),
         ('tunnel', Vector((12, 3.5, 1.6)), Vector((3, 0, 0.4)), 62),
         ('facade', Vector((SX + FACADE_D + 52, -48, 32)), Vector((SX + FACADE_D, 0, 15)), 50),
         ('street', Vector((SX + FACADE_D + 12, -SY - 30, 1.8)), Vector((SX + FACADE_D - 4, 0, 14)), 70),
@@ -1748,6 +1764,8 @@ def pack_glb(path):
         if m.get('name') == 'estadio_net':
             m['alphaMode'] = 'MASK'
             m['alphaCutoff'] = 0.5
+        elif m.get('name') == 'estadio_logo':
+            m['alphaMode'] = 'BLEND'  # bordes suaves; el logo va suelto delante de la pared
     for key in ('extensionsUsed', 'extensionsRequired'):
         j[key] = sorted(set(j.get(key, [])) | {'KHR_mesh_quantization'})
     js = json.dumps(j, separators=(',', ':')).encode()
