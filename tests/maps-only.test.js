@@ -8,5 +8,5 @@ test('mapsOnly: los hoyos solo de Mapas van al final y las partidas no los cuent
   assert.equal(MATCH_COURSE_COUNT, first);
   assert.ok(COURSES.slice(first).every((c) => c.mapsOnly), 'tras el primero mapsOnly, todos lo son');
   assert.ok(COURSES.slice(0, first).every((c) => !c.mapsOnly));
-  assert.equal(COURSES[first].name, 'El Santuario Celestial');
+  assert.equal(COURSES[first].name, 'El Gran Estadio');
 });

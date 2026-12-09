@@ -684,8 +684,6 @@ export const COURSES = [
   },
   {
     name: 'El Santuario Celestial',
-    // solo en la pantalla Mapas (Modo Libre): las partidas no lo sortean hasta que se active
-    mapsOnly: true,
     tip: 'Pasa por el aro de luz hasta la isla. Luego, la espiral, el looping dorado o los muros estrechos. Atajo: sube la rampa y rebota en el Árbol de la Vida',
     par: 8,
     maxStrokes: 20,
