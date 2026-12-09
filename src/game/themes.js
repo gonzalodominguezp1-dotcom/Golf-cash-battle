@@ -410,6 +410,8 @@ export const THEMES = {
     flowers: false,
     clouds: 0xffffff,
     floaters: { color: 0xfff1b0, count: 90, size: 0.06, speed: 0.12, glow: true },
+    // la isla mide 42 m y en horizontal la cámara queda lejos: con la niebla por defecto (40-120 m) el hoyo se lava
+    fogNear: 70, fogFar: 190,
     grassMix: 'lush', attractions: 'day',
   },
   // noche de partido (El Gran Estadio): cielo azul marino con el último naranja del ocaso sobre la cubierta, focos
