@@ -1,6 +1,6 @@
 ---
 title: Ajustes de sala 2 — pestaña Sala, sala con «+», «Volver a jugar» por pasos y fallo de «Listo»
-status: approved
+status: implemented
 date: 2026-12-08
 approved_by: Chakets (en el chat, 2026-12-08: «Si, tienes permiso» para migración de 15 s y subida a main)
 author: la-chaqueta-bionica
@@ -61,7 +61,13 @@ Como describen las FTD `02-DOCS/wiki/ftd/ajustes-sala.md` y los informes de cada
 - [x] Revisión de corrección sin bloqueantes en grupo y revancha.
 - [x] Revisión de la sala sin bloqueantes.
 - [x] Migración de 15 s aplicada y alineada (2026-12-08, valor 15 verificado).
-- [ ] Pruebas manuales de Chakets.
+- [x] Pruebas manuales de Chakets (2026-12-09: «todo funciona okey»). Implementada en main 50f298c.
 
 ## Points to clarify
 - (review-after) Los iconos de revancha se encienden por orden (N de M), no por persona.
+
+## Pendientes tras la revisión (no bloquean)
+- Afinar `tests/party-watch.test.js:360` (acepta marcado hasta 48 s) y `tests/replay-button.test.js:114` (comprobar `nowrap` dentro de la regla de 560 px).
+- El test de foco de la Sala acepta Listo o Buscar; fijar la prioridad.
+- Sin test del cableado `hubWatch(id)` en `main.js` (el módulo sí está cubierto).
+- Endurecer `isImageUrl` (avatar) con la regex del servidor; hoy no es explotable.
