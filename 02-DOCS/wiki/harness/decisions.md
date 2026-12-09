@@ -16,3 +16,8 @@
 - Decisión del usuario (2026-12-01): acepta los obstáculos y los bordes del hoyo por tema y pide integrarlos. Lo siguiente, por el orden que
   ya había aprobado, son las montañas lejanas.
 - Detalle, medidas y pendientes: [Rediseño 1 a 1 de los assets de entorno](../ftd/assets-entorno-1a1.md), «Tercer bloque».
+
+## 2026-12-08 — Sala de grupo, ajustes 2
+- Sin «Ahora no» en «Volver a jugar»: se rechaza dejando caducar (15 s) o yendo al Lobby.
+- La Sala ya no gestiona amistades; solo invita a conectados desde el «+». Añadir/quitar amigos, en Amigos.
+- La partida del grupo se abre también desde el hub (sondeo `hubWatch`).
