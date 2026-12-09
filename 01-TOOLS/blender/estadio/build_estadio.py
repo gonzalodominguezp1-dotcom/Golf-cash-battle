@@ -38,11 +38,11 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 STATS = {}
 
 # ---------- medidas (m; el campo a escala 1:2) ----------
-PITCH = (17.0, 27.0)  # media anchura y medio largo entre líneas
-SX, SY, RC = 23.2, 34.2, 9.0  # borde interior de la grada (rectángulo redondeado): semiejes y radio de esquina
-FACADE_D = 35.5  # fachada, medida desde el borde interior
-TOP_H = 27.0  # alto de la fachada
-ROOF_IN = 19.0  # vuelo de la cubierta: su borde interior, desde el borde interior de la grada
+PITCH = (13.4, 20.8)  # media anchura y medio largo entre líneas
+SX, SY, RC = 18.9, 27.4, 7.0  # borde interior de la grada (rectángulo redondeado): semiejes y radio de esquina
+FACADE_D = 20.5  # fachada, medida desde el borde interior
+TOP_H = 16.0  # alto de la fachada
+ROOF_IN = 10.5  # vuelo de la cubierta: su borde interior, desde el borde interior de la grada
 ARC_N = 10  # tramos por esquina
 
 # ---------- paleta (sRGB) ----------
@@ -747,22 +747,23 @@ def build_lines(M):
     seg((-hx, -hy), (-hx, hy))
     seg((hx, -hy), (hx, hy))
     seg((-hx, 0), (hx, 0))  # medio campo
-    arc(0, 0, 4.575, 0, 360, 72)
+    K = 0.396  # escala de las marcas (el campo real mide 105 x 68)
+    arc(0, 0, 9.15 * K, 0, 360, 72)
     for s in (-1, 1):
         y0 = s * hy
         # área grande (16,5 x 40,3) y área pequeña (5,5 x 18,3), a escala 1:2
-        for dep, half in ((8.25, 10.08), (2.75, 4.58)):
+        for dep, half in ((16.5 * K, 20.16 * K), (5.5 * K, 9.16 * K)):
             y1 = y0 - s * dep
             seg((-half, y0), (-half, y1))
             seg((half, y0), (half, y1))
             seg((-half - w / 2, y1), (half + w / 2, y1))
-        spot(0, y0 - s * 5.5)
+        spot(0, y0 - s * 11 * K)
         # media luna: el trozo del arco de r 4,575 del punto de penalti que queda fuera del área
-        cy = y0 - s * 5.5
-        dy = 8.25 - 5.5
-        a = math.degrees(math.acos(dy / 4.575))
+        cy = y0 - s * 11 * K
+        dy = (16.5 - 11) * K
+        a = math.degrees(math.acos(dy / (9.15 * K)))
         mid = -90 if s > 0 else 90
-        arc(0, cy, 4.575, mid - a, mid + a, 24)
+        arc(0, cy, 9.15 * K, mid - a, mid + a, 24)
         # córners
         for sx in (-1, 1):
             ca = {(1, 1): 180, (-1, 1): 270, (-1, -1): 0, (1, -1): 90}[(sx, s)]
@@ -772,38 +773,38 @@ def build_lines(M):
 
 def build_goals(M):
     """Porterías: palos y larguero blancos, red y soportes. La física es la caja de muros de goalWalls."""
-    hx = 1.9
+    hx = 1.5
     for s, tag in ((1, 'n'), (-1, 's')):
         y0 = s * PITCH[1]
-        y1 = y0 + s * 1.3
+        y1 = y0 + s * 1.0
         acc = Acc()
         white = lin(WHITE)
         r = 0.05
-        v, f = prism(10, r, r, 1.22)
+        v, f = prism(10, r, r, 0.97)
         for x in (-hx, hx):
             acc.mesh(v, f, lambda i, c, n, p: lit(n, white), TRS((x, y0, 0)))
-        bar = Matrix.Translation((0, y0, 1.22)) @ Matrix.Rotation(math.pi / 2, 4, 'Y') @ Matrix.Translation((0, 0, -hx - r))
+        bar = Matrix.Translation((0, y0, 0.97)) @ Matrix.Rotation(math.pi / 2, 4, 'Y') @ Matrix.Translation((0, 0, -hx - r))
         acc.mesh(*prism(10, r, r, 2 * hx + 2 * r), lambda i, c, n, p: lit(n, white), bar)
         # soportes de la red (tubos finos hacia atrás)
         steel = lin(0xe8ebef)
         for x in (-hx, hx):
-            a, b = Vector((x, y0, 1.22)), Vector((x, y1, 0.9))
+            a, b = Vector((x, y0, 0.97)), Vector((x, y1, 0.72))
             d = b - a
             M_ = Matrix.Translation(a) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4()
             acc.mesh(*prism(6, 0.025, 0.025, d.length), lambda i, c, n, p: lit(n, steel), M_)
-            acc.mesh(*prism(6, 0.025, 0.025, 0.9), lambda i, c, n, p: lit(n, steel), TRS((x, y1, 0)))
+            acc.mesh(*prism(6, 0.025, 0.025, 0.72), lambda i, c, n, p: lit(n, steel), TRS((x, y1, 0)))
         acc.build(f'vis_goal_{tag}', M['white'])
         # la red: techo inclinado, fondo y laterales (textura recortada)
         net = Acc()
         nc = WHITE_C
         k = 2.2  # repeticiones de la malla por metro
-        top = [(-hx, y0, 1.22), (hx, y0, 1.22), (hx, y1, 0.9), (-hx, y1, 0.9)]
-        net.face(top, nc, [(0, 0), (2 * hx * k, 0), (2 * hx * k, 1.3 * k), (0, 1.3 * k)])
-        back = [(-hx, y1, 0.0), (hx, y1, 0.0), (hx, y1, 0.9), (-hx, y1, 0.9)]
-        net.face(back, nc, [(0, 0), (2 * hx * k, 0), (2 * hx * k, 0.9 * k), (0, 0.9 * k)])
+        top = [(-hx, y0, 0.97), (hx, y0, 0.97), (hx, y1, 0.72), (-hx, y1, 0.72)]
+        net.face(top, nc, [(0, 0), (2 * hx * k, 0), (2 * hx * k, 1.0 * k), (0, 1.0 * k)])
+        back = [(-hx, y1, 0.0), (hx, y1, 0.0), (hx, y1, 0.72), (-hx, y1, 0.72)]
+        net.face(back, nc, [(0, 0), (2 * hx * k, 0), (2 * hx * k, 0.72 * k), (0, 0.72 * k)])
         for x in (-hx, hx):
-            side = [(x, y0, 0.0), (x, y1, 0.0), (x, y1, 0.9), (x, y0, 1.22)]
-            net.face(side, nc, [(0, 0), (1.3 * k, 0), (1.3 * k, 0.9 * k), (0, 1.22 * k)])
+            side = [(x, y0, 0.0), (x, y1, 0.0), (x, y1, 0.72), (x, y0, 0.97)]
+            net.face(side, nc, [(0, 0), (1.0 * k, 0), (1.0 * k, 0.72 * k), (0, 0.97 * k)])
         net.build(f'nocast_goalnet_{tag}', M['net'])
 
 
@@ -874,29 +875,23 @@ def build_walls(L, M):
 # El estadio
 # =====================================================================================================================
 def stand_profile():
-    """Perfil de la grada: filas (d0, d1, h) de los tres anfiteatros y las bandas entre ellos."""
+    """Perfil de la grada: filas (d0, d1, h, anfiteatro) de los dos anfiteatros y la banda de palcos entre ellos."""
     rows = []
     bands = []
     d, h = 0.45, 0.55
-    # primer anfiteatro: 24 filas
-    for _ in range(18):
-        rows.append((d, d + 0.58, h + 0.27, 0))
-        d += 0.58
-        h += 0.27
-    bands.append(('palcos', d, h, h + 2.6))
-    h += 2.6
+    # primer anfiteatro: 14 filas
+    for _ in range(14):
+        rows.append((d, d + 0.55, h + 0.3, 0))
+        d += 0.55
+        h += 0.3
+    bands.append(('palcos', d, h, h + 2.2))
+    h += 2.2
     d += 0.5
+    # segundo anfiteatro: 16 filas, más empinado
     for _ in range(16):
-        rows.append((d, d + 0.6, h + 0.36, 1))
+        rows.append((d, d + 0.6, h + 0.42, 1))
         d += 0.6
-        h += 0.36
-    bands.append(('cinta', d, h, h + 2.0))
-    h += 2.0
-    d += 0.4
-    for _ in range(19):
-        rows.append((d, d + 0.6, h + 0.43, 2))
-        d += 0.6
-        h += 0.43
+        h += 0.42
     return rows, bands, d, h
 
 
@@ -950,7 +945,6 @@ def build_stands(M):
     glass.build('nocast_stand_boxes', M['glass'])
     build_aisles(M, rows)
     build_seat_letters(M, rows)
-    build_vomitories(M, rows)
 
 
 def aisle_indices():
@@ -1026,7 +1020,7 @@ def build_seat_letters(M, rows):
                     oface(acc, [a, b, cc, e], white, (0, 0, 1), [(s0 / 1.0, 0), (s1 / 1.0, 0), (s1 / 1.0, 1), (s0 / 1.0, 1)])
                 c = c1
 
-    low = [r for r in rows if r[3] == 0][2:16]  # 14 filas: 2 por píxel
+    low = [r for r in rows if r[3] == 0][0:14]  # 14 filas: 2 por píxel
     mid = [r for r in rows if r[3] == 1][1:15]
     put('E', 'GOLF CASH BATTLE', low, 0.62)
     put('W', 'GOLF CASH BATTLE', mid, 0.62)
@@ -1065,8 +1059,8 @@ def build_roof(M):
     under = lin(0x7d848e)
     west = lambda i: side_of(i) == 'W' and side_of(i + 1) == 'W'
     d_out, d_in = FACADE_D + 0.8, ROOF_IN
-    z_eave, z_ridge, z_in = TOP_H + 2.4, TOP_H + 4.4, TOP_H + 3.2
-    d_ridge = d_out - 6.0
+    z_eave, z_ridge, z_in = TOP_H + 1.8, TOP_H + 3.2, TOP_H + 2.4
+    d_ridge = d_out - 4.0
     sweep(acc, d_out, TOP_H - 0.6, d_out, z_eave, lambda i, n: lit(n, white), skip=west, facing='out')
     sweep(acc, d_out, z_eave, d_ridge, z_ridge, lambda i, n: lit(n, white), skip=west)
     sweep(acc, d_ridge, z_ridge, d_in, z_in, lambda i, n: lit(n, shade(white, 0.97)), skip=west)
@@ -1133,8 +1127,8 @@ def build_roof_letters(M):
     acc = Acc()
     blue = lin(0x1a3f9e)
     d_out = FACADE_D + 0.8
-    d_ridge = d_out - 6.0
-    z_out, z_ridge = TOP_H + 2.4, TOP_H + 4.4
+    d_ridge = d_out - 4.0
+    z_out, z_ridge = TOP_H + 1.8, TOP_H + 3.2
     hz = lambda dd: z_out + (z_ridge - z_out) * (d_out - dd) / (d_out - d_ridge) + 0.06
 
     def put(side, text, px):
@@ -1164,9 +1158,9 @@ def build_roof_letters(M):
                 oface(acc, q, blue, (0, 0, 1))
                 c = c1
 
-    put('E', 'GOLF CASH BATTLE', 0.7)
-    put('N', 'GOLF CASH', 0.7)
-    put('S', 'GOLF CASH', 0.7)
+    put('E', 'GOLF CASH BATTLE', 0.5)
+    put('N', 'GOLF CASH', 0.5)
+    put('S', 'GOLF CASH', 0.5)
     acc.build('nocast_roof_letters', M['white'])
 
 
@@ -1178,7 +1172,7 @@ def build_facade(M):
     glow = Acc()
     D = FACADE_D
     sweep(wall, D, 0.0, D, TOP_H, lambda i, n: lit(n, lin(CONCRETE[1])), facing='out')
-    for z0 in (3.0, 7.6, 12.2, 16.8, 21.4):
+    for z0 in (2.4, 6.3, 10.2):
         sweep(glass, D + 0.05, z0, D + 0.05, z0 + 2.2, lambda i, n: lin(0xffffff), facing='out')
         sweep(wall, D + 0.05, z0 - 0.35, D + 0.55, z0 - 0.35, lambda i, n: lit(n, lin(CONCRETE[2])))
         sweep(wall, D + 0.55, z0 - 0.35, D + 0.55, z0 - 0.1, lambda i, n: lit(n, lin(WHITE)), facing='out')
@@ -1214,14 +1208,14 @@ def build_towers(M):
     for k, (sx, sy, a0) in enumerate(CORNERS):
         cx, cy = sx * (SX - RC), sy * (SY - RC)
         a = math.radians(a0 + 45)
-        R = RC + FACADE_D + 6.2
+        R = RC + FACADE_D + 4.6
         ox, oy = cx + R * math.cos(a), cy + R * math.sin(a)
         acc = Acc()
-        core, r0, r1 = 3.0, 3.0, 5.6
+        core, r0, r1 = 2.3, 2.3, 4.2
         H = TOP_H + 3.5
         conc = lin(CONCRETE[0])
         acc.mesh(*prism(28, core, core, H), lambda i, c, n, p: lit(n, shade(conc, 0.9)), TRS((ox, oy, 0)))
-        turns, pitch = 3.4, (H - 2.0) / 3.4
+        turns, pitch = 2.4, (H - 2.0) / 2.4
         seg = 30
         N = int(turns * seg)
         spin = 1 if k % 2 == 0 else -1
@@ -1254,9 +1248,9 @@ def build_scoreboards(M):
     acc = Acc()
     frame = Acc()
     for s, row in ((1, 0), (-1, 14)):
-        y = s * (SY + 21.5)
+        y = s * (SY + 12.0)
         z = TOP_H + 0.5
-        w, h = 13.0, 3.6
+        w, h = 9.0, 2.6
         v0 = 1 - (row + 1) / LED_ROWS + 0.05 / LED_ROWS
         v1 = 1 - row / LED_ROWS - 0.05 / LED_ROWS
         # pantalla mirando al campo (normal -s en y)
@@ -1291,7 +1285,7 @@ def build_facade_sign(M):
     text = 'GRAN ESTADIO GOLF CASH BATTLE'
     bits = text_bits(text)
     tw = len(bits[0])
-    px = 0.3
+    px = 0.2
     start = (Ls - tw * px) / 2
     D = FACADE_D + 1.75
     z_top = TOP_H - 0.3
@@ -1317,7 +1311,7 @@ def build_facade_sign(M):
     mid = (P0 + P1) / 2 + nrm * (FACADE_D + 1.9)
     em = Acc()
     gold = lin(0xf2c94c)
-    zc = TOP_H - 6.0
+    zc = TOP_H - 4.6
     M_ = Matrix.Translation((mid.x, mid.y, zc)) @ Matrix.Rotation(math.pi / 2, 4, 'Y')
     em.mesh(*prism(40, 2.4, 2.4, 0.35, z0=-0.2), lambda i, c, n, p: lit(n, gold), M_)
     em.mesh(*prism(40, 2.0, 2.0, 0.2, z0=0.12), lambda i, c, n, p: lin(0xf6f7f9), M_)
