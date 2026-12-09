@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { createModelCache, modelSpecOf, nearestSegment, nodeFlags, resolveHide, withTimeout } from './courseModelRules.js';
+import { createModelCache, crowdHop, modelSpecOf, nearestSegment, nodeFlags, resolveHide, withTimeout } from './courseModelRules.js';
 import { quality } from './quality.js';
 import { reducedMotion } from './skins/fxRules.js';
 
@@ -131,6 +131,7 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
   const walls = [];
   const leaves = [];
   const waters = [];
+  const crowds = [];
   const box = new THREE.Box3();
   const center = new THREE.Vector3();
   root.traverse((o) => {
@@ -180,9 +181,17 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
       const p = o.getWorldPosition(center);
       leaves.push({ o, rx: o.rotation.x, rz: o.rotation.z, phase: p.x * 0.7 + p.z * 0.4, amp: 0.045 + ((Math.abs(p.x * 13.1 + p.z * 7.7) % 1) * 0.02) });
     });
+    // público que salta: sube y baja en y; la fase sale del ángulo alrededor del origen (la ola recorre el estadio)
+    root.traverse((o) => {
+      const f = nodeFlags(o.name);
+      if (!f.anim || f.kind !== 'crowd' || crowds.some((c) => isAncestor(c.o, o))) return;
+      o.updateMatrixWorld();
+      const p = o.getWorldPosition(center);
+      crowds.push({ o, y: o.position.y, phase: Math.atan2(p.z, p.x) * 3 });
+    });
   }
   // lo que no se anima no recalcula su matriz local cada fotograma
-  const moving = new Set(leaves.map((l) => l.o));
+  const moving = new Set([...leaves, ...crowds].map((l) => l.o));
   root.traverse((o) => { if (!moving.has(o)) o.matrixAutoUpdate = false; });
   if (add) scene.add(root);
   // materiales propios (clonados para los muros): los de la caché no se liberan nunca
@@ -197,6 +206,7 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
         l.o.rotation.x = l.rx + Math.sin(t * 1.3 + l.phase) * l.amp * 0.6;
         l.o.rotation.z = l.rz + Math.sin(t * 0.9 + l.phase * 1.7) * l.amp;
       }
+      for (const c of crowds) c.o.position.y = c.y + crowdHop(t, c.phase);
       // agua: el mapa se desplaza despacio (sin crear objetos)
       for (const w of waters) {
         if (w.fall) w.map.offset.set(0, (t * 0.45) % 1);
@@ -209,6 +219,7 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
       for (const m of own) m.dispose();
       own.length = 0;
       leaves.length = 0;
+      crowds.length = 0;
       waters.length = 0;
     },
   };

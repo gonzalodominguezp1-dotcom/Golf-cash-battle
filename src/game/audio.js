@@ -907,7 +907,7 @@ export function setCharge(power) {
   }
 }
 
-/** Sonido ambiente según el hoyo: pájaros, olas o grillos. */
+/** Sonido ambiente según el hoyo: pájaros, olas, viento, grillos o grada de estadio. */
 export function setAmbient(kind) {
   stopAmbient();
   if (!ctx || !kind || finale) return;
@@ -934,7 +934,62 @@ export function setAmbient(kind) {
     o.stop(t + notes * 0.09 + 0.1);
   };
   let src = null;
-  if (kind === 'birds') {
+  const lfos = [];
+  if (kind === 'stadium') {
+    // murmullo de grada: ruido paso banda con dos vaivenes lentos (sin azar en el volumen), y de vez en cuando
+    // un canto lejano que sube y baja
+    const n = SR * 8;
+    const b = ctx.createBuffer(1, n, SR);
+    const d = b.getChannelData(0);
+    let lp = 0;
+    for (let i = 0; i < n; i++) {
+      lp += 0.25 * (Math.random() * 2 - 1 - lp);
+      d[i] = lp * 1.6;
+    }
+    src = ctx.createBufferSource();
+    src.buffer = b;
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 650;
+    f.Q.value = 0.5;
+    const bed = ctx.createGain();
+    bed.gain.value = 0.7;
+    src.connect(f).connect(bed).connect(g);
+    src.start();
+    const lfo = (rate, depth, param) => {
+      const o = ctx.createOscillator(), a = ctx.createGain();
+      o.frequency.value = rate;
+      a.gain.value = depth;
+      o.connect(a).connect(param);
+      o.start();
+      lfos.push(o);
+    };
+    lfo(0.13, 0.25, bed.gain);
+    lfo(0.07, 180, f.frequency);
+    const chant = () => {
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      const s = ctx.createBufferSource();
+      s.buffer = b;
+      s.loop = true;
+      const cf = ctx.createBiquadFilter();
+      cf.type = 'bandpass';
+      cf.Q.value = 1.2;
+      cf.frequency.setValueAtTime(500, t);
+      cf.frequency.linearRampToValueAtTime(900, t + 1.6);
+      cf.frequency.linearRampToValueAtTime(600, t + 3.4);
+      const e = ctx.createGain();
+      e.gain.setValueAtTime(0, t);
+      e.gain.linearRampToValueAtTime(0.9, t + 1.4);
+      e.gain.linearRampToValueAtTime(0, t + 3.6);
+      s.connect(cf).connect(e).connect(g);
+      s.start(t, Math.random() * 6);
+      s.stop(t + 3.8);
+      timers.push(setTimeout(chant, 9000 + Math.random() * 8000));
+    };
+    timers.push(setTimeout(chant, 4000));
+  } else if (kind === 'birds') {
     const loop = () => {
       chirp();
       timers.push(setTimeout(loop, 1800 + Math.random() * 4000));
@@ -985,7 +1040,36 @@ export function setAmbient(kind) {
     };
     timers.push(setTimeout(loop, 500));
   }
-  ambient = { g, src, timers };
+  ambient = { g, src, timers, lfos };
+}
+
+/** Rugido corto de la grada (~2 s): ruido que sube y baja con un barrido de filtro. Respeta silencio y volumen. */
+export function crowdCheer() {
+  if (!ctx || !master || muted || finale) return;
+  const t = ctx.currentTime;
+  const n = Math.floor(SR * 2.4);
+  const b = ctx.createBuffer(1, n, SR);
+  const d = b.getChannelData(0);
+  let lp = 0;
+  for (let i = 0; i < n; i++) {
+    lp += 0.3 * (Math.random() * 2 - 1 - lp);
+    d[i] = lp * 1.8;
+  }
+  const s = ctx.createBufferSource();
+  s.buffer = b;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 0.8;
+  f.frequency.setValueAtTime(500, t);
+  f.frequency.exponentialRampToValueAtTime(1500, t + 0.5);
+  f.frequency.exponentialRampToValueAtTime(700, t + 2.2);
+  const e = ctx.createGain();
+  e.gain.setValueAtTime(0, t);
+  e.gain.linearRampToValueAtTime(0.55, t + 0.35);
+  e.gain.setTargetAtTime(0, t + 0.9, 0.45);
+  s.connect(f).connect(e).connect(master);
+  s.start(t);
+  s.stop(t + 2.4);
 }
 
 export function stopAmbient() {
@@ -994,6 +1078,11 @@ export function stopAmbient() {
   try {
     ambient.src?.stop();
   } catch {}
+  for (const o of ambient.lfos ?? []) {
+    try {
+      o.stop();
+    } catch {}
+  }
   ambient.g.disconnect();
   ambient = null;
 }

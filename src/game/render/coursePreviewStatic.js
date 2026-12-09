@@ -26,6 +26,7 @@ export const STATIC_COURSE_PREVIEWS = {
   'El Viejo Roble': '/courses/course-18.webp',
   'La Selva Esmeralda': '/courses/course-19.webp',
   'El Santuario Celestial': '/courses/course-20.webp',
+  'El Gran Estadio': '/courses/course-21.webp',
   'Desempate': '/courses/tiebreak.webp',
 };
 

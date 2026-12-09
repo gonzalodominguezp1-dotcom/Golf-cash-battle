@@ -44,6 +44,7 @@ export const WALL_FAMILY = Object.freeze({
   neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
   heaven: 'stone',
+  stadium: 'neon',
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
@@ -98,6 +99,8 @@ function loadFlagTextures() {
 /** Construye la pista: plataforma de césped, hoyo real, paredes de madera, obstáculos y bandera. */
 export function buildCourse(scene, course, theme) {
   const [hx, hz] = course.cup;
+  // modo carrera (course.race): sin hoyo ni banderín (se acaba en la meta), y sin la diana del desempate
+  const cupless = course.noCup || !!course.race;
   const relief = hasRelief(course);
   // sin cuestas solo suben las zonas elevadas (tiers), que son llanas
   const lift = relief ? (x, z) => groundHeight(course, x, z) : course.tiers ? (x, z) => tierHeight(course, x, z) : () => 0;
@@ -114,7 +117,7 @@ export function buildCourse(scene, course, theme) {
   let mark = scene.children.length;
   // plataforma con el agujero del hoyo recortado
   const shape = new THREE.Shape(course.outline.map(([x, z]) => new THREE.Vector2(x, -z)));
-  if (!course.noCup) {
+  if (!cupless) {
     const hole = new THREE.Path();
     hole.absarc(hx, -hz, CUP_R, 0, Math.PI * 2, true);
     shape.holes.push(hole);
@@ -198,16 +201,16 @@ export function buildCourse(scene, course, theme) {
   cupBottom.position.set(hx, hc - 0.38, hz);
   // aro y dibujo del tema alrededor del hoyo (assets/bordeHoyo.js). Hoyo 15: a 6 mm (no 3) para separarse de la lámina
   // del green en lejanía (ver cyberpunk2078). Se pinta antes que la sombra y el brillo de la bola
-  const cupRim = course.noCup ? null : makeCupRim({ level: getQuality(), style: decor.cupRim });
+  const cupRim = cupless ? null : makeCupRim({ level: getQuality(), style: decor.cupRim });
   if (cupRim) {
     cupRim.group.position.set(hx, hc + (theme.cyberCity ? 0.006 : 0.003), hz);
     cupRim.group.traverse((o) => (o.renderOrder = -1));
     scene.add(cupInside, cupBottom, cupRim.group);
-  } else scene.add(bullseye(hx, hz));
+  } else if (course.noCup) scene.add(bullseye(hx, hz));
   // volcán: el hoyo es un cráter con lava brillante dentro, luz y halo
-  const lavaCup = theme.lava && !course.noCup ? lavaCrater(scene, hx, hz, cupInside, cupBottom, theme.decor?.cupHalo) : null;
+  const lavaCup = theme.lava && !cupless ? lavaCrater(scene, hx, hz, cupInside, cupBottom, theme.decor?.cupHalo) : null;
   if (lavaCup) lavaCup.group.position.y = hc;
-  else if (relief && !course.noCup) scene.add(Object.assign(cupCollar(hx, hz, hc, grassMat), { userData: { gcbLayer: 'floor' } }));
+  else if (relief && !cupless) scene.add(Object.assign(cupCollar(hx, hz, hc, grassMat), { userData: { gcbLayer: 'floor' } }));
 
   // ríos y charcos de lava que corren por los canales
   const lavaMats = (course.lava ?? []).map((l) => buildLava(scene, l));
@@ -474,6 +477,7 @@ export function buildCourse(scene, course, theme) {
   cloth.position.set(hx, hc + 1.51, hz);
   cloth.add(clothFront, clothBack);
   scene.add(pole, cloth);
+  if (course.race) pole.visible = cloth.visible = false;
   // logo del hub: textura cargada en segundo plano; mientras tanto, tela roja lisa (sin error visible)
   loadFlagTextures().then((tex) => {
     if (!tex) return;
@@ -489,6 +493,7 @@ export function buildCourse(scene, course, theme) {
   tee.rotation.x = -Math.PI / 2;
   tee.position.set(course.tee[0], lift(...course.tee) + (theme.cyberCity ? 0.006 : 0.003), course.tee[1]);
   tee.receiveShadow = true;
+  tee.visible = !course.race; // modo carrera: se sale de la parrilla pintada en el asfalto
   scene.add(tee);
 
   // muros nuevos con golpe y animación (neón, hielo); el resto no tiene nada por fotograma

@@ -412,6 +412,36 @@ export const THEMES = {
     floaters: { color: 0xfff1b0, count: 90, size: 0.06, speed: 0.12, glow: true },
     grassMix: 'lush', attractions: 'day',
   },
+  // noche de partido (El Gran Estadio): cielo azul marino con el último naranja del ocaso sobre la cubierta, focos
+  // blancos y frescos desde lo alto de la cubierta. El estadio, las gradas y el césped del campo son del modelo de
+  // Blender (course.model): el hoyo oculta el césped, el terreno, el decorado y el fondo del motor. La niebla empieza
+  // lejos (fogNear/fogFar): las gradas están a 30-60 m y tienen que verse nítidas. Confeti blanco y dorado.
+  stadium: {
+    sound: 'stadium',
+    skyTop: 0x0b1a3c,
+    skyHorizon: 0xf09a5a,
+    sunColor: 0xf4f6ff,
+    sunIntensity: 2.4,
+    sunDir: [-0.35, 0.85, 0.3],
+    ambient: 0.95,
+    groundLow: 0x1f5a2a,
+    groundMid: 0x2e7a36,
+    groundHigh: 0x3f9444,
+    grass: ['#3f9a3c', '#2f8a33'],
+    terrainOffset: -0.4,
+    waterLevel: -6,
+    water: 0x3fa9e0,
+    trees: ['round'],
+    flowers: false,
+    stars: true,
+    floaters: { color: 0xffffff, count: 70, size: 0.06, speed: 0.1, glow: true },
+    // las vallas de publicidad son los muros de neón del juego (WALL_FAMILY) en azul, blanco y oro. wallNeon y no
+    // neon: neon enciende todo el entorno neón (ciudad, pilones, atracciones)
+    wallNeon: [0x3d8bff, 0xffffff, 0xf2c94c],
+    fogNear: 150,
+    fogFar: 420,
+    grassMix: 'meadow', attractions: 'night',
+  },
   // Cyberpunk2078 (hoyo 15): ficha propia. Empezó igual que neon, pero no hereda nada: cambiar uno no toca al otro
   cyber2078: {
     rim: [0x00f0ff, 0xff007f],

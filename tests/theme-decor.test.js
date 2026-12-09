@@ -28,6 +28,7 @@ const BEFORE = {
   beachNight: ['beach', null, 'tropical', 'night'],
   cyber2078: [null, null, null, 'neon'],
   heaven: ['lush', null, 'temperate', 'day'],
+  stadium: ['meadow', null, 'temperate', 'night'],
 };
 
 const pick = (theme) => {
@@ -74,7 +75,7 @@ const SHARED = { neonPink: ['Doble Looping', 'Tubos Neón'], meadowDay: ['El Mol
 
 test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la pareja acordada) y no sobra ninguno', () => {
   const all = [...COURSES, TIEBREAK_COURSE];
-  assert.equal(all.length, 21);
+  assert.equal(all.length, 22);
   const byTheme = {};
   for (const c of all) {
     assert.ok(THEMES[c.theme], `${c.name}: tema ${c.theme}`);
@@ -98,7 +99,8 @@ test('temas: la ficha tiene justo los elementos que el tema dibuja', () => {
     assert.equal(!!d.torches, !!theme.torches, `${id}: antorchas`);
     assert.equal(!!d.stars, !!theme.stars, `${id}: estrellas`);
     assert.equal(!!d.motes, !!theme.floaters, `${id}: motas`);
-    assert.equal(!!d.clouds, !theme.neon && !theme.lushEnv, `${id}: nubes`);
+    // el estadio no tiene nubes (theme.clouds): las gradas taparían su anillo
+    assert.equal(!!d.clouds, !!theme.clouds && !theme.neon && !theme.lushEnv, `${id}: nubes`);
   }
 });
 
