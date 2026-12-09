@@ -1473,12 +1473,17 @@ def build_facade_sign(M):
 def build_surroundings(M):
     rng = random.Random(21)
     ground = Acc()
-    # suelo general (asfalto) y la plaza que rodea el estadio
+    # suelo general (asfalto) y la plaza que rodea el estadio. Las capas van a 2-3 cm unas de otras (antes 1 cm: en la
+    # vista general, de lejos, parpadeaban). El asfalto deja un hueco bajo el campo: el césped del modelo lo tapa y así
+    # no cubre el agua del motor en la ría (a -0,12 m), que se veía como un rectángulo negro
     E = 420.0
-    ground.face([(-E, -E, -0.06), (E, -E, -0.06), (E, E, -0.06), (-E, E, -0.06)], lin(ASPHALT))
-    sweep(ground, FACADE_D, -0.03, FACADE_D + 16.0, -0.03, lambda i, n: lin(PAVING))
+    hx, hy = SX, SY  # el césped (nocast_floor) cubre todo este rectángulo
+    for q in ([(-E, -E), (E, -E), (E, -hy), (-E, -hy)], [(-E, hy), (E, hy), (E, E), (-E, E)],
+              [(-E, -hy), (-hx, -hy), (-hx, hy), (-E, hy)], [(hx, -hy), (E, -hy), (E, hy), (hx, hy)]):
+        ground.face([(x, y, -0.10) for x, y in q], lin(ASPHALT))
+    sweep(ground, FACADE_D, -0.05, FACADE_D + 16.0, -0.05, lambda i, n: lin(PAVING))
     # bajo la grada: suelo neutro hasta la fachada (por si se ve entre torres)
-    sweep(ground, 0.0, -0.04, FACADE_D, -0.04, lambda i, n: lin(0x3a3d42))
+    sweep(ground, 0.0, -0.075, FACADE_D, -0.075, lambda i, n: lin(0x3a3d42))
     # avenidas: líneas discontinuas y aceras de las manzanas
     blocks = []
     BW, BH, ST = 42.0, 36.0, 14.0  # manzana y calle
@@ -1493,7 +1498,7 @@ def build_surroundings(M):
             blocks.append((x0, x1, y0, y1))
     walk = lin(0x9a968f)
     for x0, x1, y0, y1 in blocks:
-        ground.face([(x0 - 2, y0 - 2, -0.02), (x1 + 2, y0 - 2, -0.02), (x1 + 2, y1 + 2, -0.02), (x0 - 2, y1 + 2, -0.02)], walk)
+        ground.face([(x0 - 2, y0 - 2, -0.03), (x1 + 2, y0 - 2, -0.03), (x1 + 2, y1 + 2, -0.03), (x0 - 2, y1 + 2, -0.03)], walk)
     dash = lin(0xd8d6cf)
     inside = lambda px, py: abs(px) < clear_x and abs(py) < clear_y  # el estadio y su plaza: sin calle
     for x in xs:
@@ -1501,13 +1506,13 @@ def build_surroundings(M):
         for y in np.arange(-200, 200, 8):
             if inside(xc, y):
                 continue
-            ground.face([(xc - 0.1, y, -0.015), (xc + 0.1, y, -0.015), (xc + 0.1, y + 3, -0.015), (xc - 0.1, y + 3, -0.015)], dash)
+            ground.face([(xc - 0.1, y, -0.07), (xc + 0.1, y, -0.07), (xc + 0.1, y + 3, -0.07), (xc - 0.1, y + 3, -0.07)], dash)
     for y in ys:
         yc = y - ST / 2
         for x in np.arange(-200, 200, 8):
             if inside(x, yc):
                 continue
-            ground.face([(x, yc - 0.1, -0.015), (x + 3, yc - 0.1, -0.015), (x + 3, yc + 0.1, -0.015), (x, yc + 0.1, -0.015)], dash)
+            ground.face([(x, yc - 0.1, -0.07), (x + 3, yc - 0.1, -0.07), (x + 3, yc + 0.1, -0.07), (x, yc + 0.1, -0.07)], dash)
     ground.build('nocast_ground', M['ground'])
     # edificios: varios por manzana, alturas a lo Madrid (ladrillo y crema), con ventanas encendidas
     city = Acc()

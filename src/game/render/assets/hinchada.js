@@ -22,7 +22,7 @@ export const OUTFITS = [
   { name: 'visitante', shirt: 0xe3b230, pants: 0x2e3340, accent: 0x15161c, long: 0, stripe: 1 }, // rayas amarillas y negras
 ];
 /** Personas dibujadas por calidad (se toma un prefijo del JSON, que está barajado). */
-export const CROWD_COUNT = { low: 250, medium: 560, high: 1400 };
+export const CROWD_COUNT = { low: 200, medium: 420, high: 1000 };
 
 const PART = { skin: 0, hair: 1, shirt: 2, pants: 3, accent: 4, shoe: 5, fore: 6 };
 

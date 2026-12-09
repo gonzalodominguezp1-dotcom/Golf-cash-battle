@@ -81,6 +81,8 @@ try {
   await sleep(4000);
   await shot('overview.png');
   console.log('overview', JSON.stringify(await evaluate('lab.stats()')));
+  // EVAL='expresión': la evalúa en la página tras la vista general y la imprime (depurar)
+  if (process.env.EVAL) console.log('eval', JSON.stringify(await evaluate(process.env.EVAL)));
   // capturas de cerca (NEAR='x,y,z,lx,ly,lz;x,y,z,lx,ly,lz;...' en coordenadas del juego): near-<n>.png
   for (const [i, spec] of (process.env.NEAR ?? '').split(';').filter(Boolean).entries()) {
     const v = spec.split(',').map(Number);
