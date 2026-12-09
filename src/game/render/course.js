@@ -395,7 +395,7 @@ export function buildCourse(scene, course, theme) {
 
   // aspas giratorias: GolfGame gira el grupo
   const spinners = course.spinners.map((sp, i) => {
-    const g = makeSpinner({ len: sp.len, level: obstacleLevel, style: decor.obstacles, index: i });
+    const g = makeSpinner({ len: sp.len, level: obstacleLevel, style: decor.obstacles, index: i, half: sp.half });
     const y = lift(sp.x, sp.z);
     g.position.set(sp.x, y, sp.z);
     scene.add(g);

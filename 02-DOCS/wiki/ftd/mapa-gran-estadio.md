@@ -78,3 +78,26 @@ Trabajo repartido: capturas en vivo revisadas por agentes Haiku, revisión mía,
 - Online: spec [gran-estadio-mesas](../sdd/specs/gran-estadio-mesas.md) aprobada, panel de 3 revisores PASS, `submit-hole` desplegada y migración `20261209200000_gran_estadio_online.sql` aplicada en producción (verificado con `supabase migration list`).
 
 Pendiente conocido: la fachada con el logo queda de canto en la vista general por defecto; el revisor de la hinchada pide más diferencia hombre/mujer y brazos menos rígidos.
+
+## Cuarta vuelta (2026-12-09): futbolistas del Madrid, barras de futbolín y más aceleradores
+
+Petición del usuario sobre el mapa:
+
+- **Cajas móviles = filas de jugadores** con la equipación blanca del Madrid y el escudo del juego (negro y oro del logo,
+  no el del club) en el pecho y la espalda. Familia `stadium` de `obstaculos.js` (`footballRow`, `footballer`): 3 o 4 de
+  0,33 m en hombro con hombro, sin brazos, como los muñecos de un futbolín. Medias y botas llenan la planta de choque.
+  Heatbox nueva: portero 1 x 0,3 (3 jugadores, recorrido ±1 → cubre de palo a palo), centro 1,4 x 0,3 (4 jugadores,
+  recorrido 1,6, mismo barrido que antes) y la orilla de la ría 0,3 x 1 (columna de tres que sube y baja por la orilla).
+  Altura de la figura 0,5 m (`MOVER_TOP` 0,52).
+- **Aspas = barras de futbolín**: el eje (cabezal) queda como estaba; a cada lado, barra a franjas azul y blanco con
+  empuñaduras negras y un jugador de pie encima. Heatbox nueva: la barra mide 0,24 de ancho (`half: 0,12` en cada
+  aspa; antes 0,3 por el grueso de las paredes). Es un campo opcional de `spinners[i]`: sin él, se usa `WALL_HALF`
+  (`physics.js`, `collideSegment`), así que el resto de hoyos no cambian.
+- **Aceleradores**: de 2 a 6, todos a favor del recorrido. Se quita el de (-0,6, -3,2), que estaba a 3 m del hoyo y
+  empujaba la bola contra el círculo central.
+- Efecto en el equilibrio: `route-planner` baja de 7 a 6 golpes como mínimo (los aceleradores nuevos alargan los tiros
+  de las calles izquierda y centro). Par 18 sin tocar; si se quiere volver a 7, bajar `speed` de los nuevos.
+- Tests: `obstaculos-borde.test.js` prueba las nuevas medidas (barra con `half` propio y filas de 0,3 de fondo solo para
+  la familia `stadium`).
+- **Servidor**: `physics.js` y `courses.js` cambian, así que `submit-hole` hay que **desplegarla de nuevo** (el espejo ya
+  está sincronizado con `pnpm sync:functions`). Hasta entonces, los hoyos 21 online no validarían con la física nueva.
