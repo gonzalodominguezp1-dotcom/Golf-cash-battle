@@ -606,8 +606,6 @@ export const COURSES = [
     ramps: [OAK_RAMP.ramp],
     // el roble, fuera del campo, detrás de la valla de la derecha
     trees: [{ x: 4.8, z: 4.2, r: 0.5, h: 2.5 }],
-    // el hoyo está en un embudo (montículo hundido: accel < 0 tira hacia dentro): lo que cae cerca rueda al hoyo
-    mounds: [{ x: 2.6, z: -1, top: 0.3, base: 1.4, accel: -3.5, tint: 0xb8f09a }],
     waypoints: [[-2.4, 3.2], [-2.8, -3.2], [0.6, -5.9], [3.3, -5.2], [3.3, -2.6]],
   },
   {
@@ -688,8 +686,6 @@ export const COURSES = [
   },
   {
     name: 'El Santuario Celestial',
-    // solo en la pantalla Mapas (Modo Libre): las partidas no lo sortean hasta que se active
-    mapsOnly: true,
     tip: 'Pasa por el aro de luz hasta la isla. Luego, la espiral, el looping dorado o los muros estrechos. Atajo: sube la rampa y rebota en el Árbol de la Vida',
     par: 8,
     maxStrokes: 20,
@@ -785,7 +781,6 @@ export const COURSES = [
     mounds: [
       // el pozo de luz tira hacia dentro (ningún muro a menos de 1,4 m: la bola no se queda apretada contra uno)
       { x: -3.1, z: -1.6, top: 0.25, base: 1, accel: -2.4, tint: 0xfff1c4 },
-      { x: 6.6, z: -15, top: 0.15, base: 0.8, accel: -1.6, tint: 0xfff1c4 },
     ],
     waypoints: [[0, 11], [1.95, 6.2], [1.95, 2.6], [1.6, -6], [1.6, -9.8], [1, -13.5], [1, -19.4], [4.8, -19.8], [7.3, -19.4], [7.3, -16.6]],
   },

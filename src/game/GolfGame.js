@@ -2481,7 +2481,8 @@ export class GolfGame {
     sun.position.set(at.x, 0, at.z).addScaledVector(this.env.sunDir, 30);
     sun.target.position.set(at.x, 0, at.z);
 
-    this.env.update(this.t, dt);
+    // con la bola dibujada: la copa del roble se recorta donde la tapa (assets/oakSight.js)
+    this.env.update(this.t, dt, this.ballRoot.position);
     this.#placeCamera(realDt);
     this.env.lod?.(this.camera.position);
     this.courseView.update(this.t, this.camera.position, this.ball, this.camLook, this.overview);

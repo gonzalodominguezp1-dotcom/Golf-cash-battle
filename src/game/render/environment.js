@@ -5,7 +5,8 @@ import { flattenZones, inZones, modelZonesOf, tagLayer } from './courseModelRule
 import { applyWind, setWindField, updateWind, windUniforms as windShared } from './assets/wind.js';
 import { quality } from './quality.js';
 import { makeRoundTree } from './assets/roundTree.js';
-import { detailOak } from './assets/oakDetail.js';
+import { detailOak, setOakSight } from './assets/oakDetail.js';
+import { oakSightFocus } from './assets/oakSight.js';
 import { makePine } from './assets/pine.js';
 import { makePalm } from './assets/palm.js';
 import { makeShrub } from './assets/shrub.js';
@@ -477,6 +478,10 @@ export function buildEnvironment(scene, course, theme, rng) {
       oak.position.set(t.x, heightAt(t.x, t.z) - 0.05, t.z);
       decor.add(oak);
     });
+    // la copa no tapa el rincón del hoyo ni la bola (assets/oakSight.js): el foco se pone en cada frame, así manda
+    // el hoyo que se juega aunque haya otro montado (los materiales del roble son compartidos)
+    const sight = oakSightFocus(course, bounds, heightAt);
+    animated.push((t, dt, ball) => setOakSight(sight, ball));
   }
   // --- orillas del río: piedras, juncos y nenúfares (solo cerca: de lejos no se ven) ---
   if (river) {
@@ -674,7 +679,8 @@ export function buildEnvironment(scene, course, theme, rng) {
     river,
     // altura del terreno dibujado (solo dibujo y decorado; la física no la usa)
     heightAt,
-    update: (t, dt) => animated.forEach((f) => f(t, dt)),
+    // ball: posición dibujada de la bola (la usa el recorte de la copa del roble; sin ella, solo el rincón)
+    update: (t, dt, ball) => animated.forEach((f) => f(t, dt, ball)),
     // trozos de hierba y de flores lejanos: fuera
     lod: (cam) => {
       grassField?.update(cam);
