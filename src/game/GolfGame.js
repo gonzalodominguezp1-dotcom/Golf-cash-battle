@@ -32,7 +32,7 @@ import { t } from '../screens/texts/index.js';
 import '../screens/texts/common.js';
 import { beginTouch, blockPageGestures, hasFinePointer, pinchMove, releaseTouches, resetInput, shouldRequestPointerLock, touchGone, touchUp } from './pointerRules.js';
 import { createHoleTimer } from './holeTimer.js';
-import { aimPower, approachZoom, clampZoom, dragPower, touchAimPhase, touchReleaseShoots, wheelZoom } from './gestureRules.js';
+import { aimPower, approachZoom, cameraNear, clampZoom, dragPower, touchAimPhase, touchReleaseShoots, wheelZoom } from './gestureRules.js';
 import { chunk, collectTextures, keyOf, runSteps, withCap, yieldToMain } from './warmupRules.js';
 import { collectSceneResources, disposeSceneResources } from './render/sceneDisposal.js';
 import { recoverEnvironment } from './render/contextRecovery.js';
@@ -1574,6 +1574,12 @@ export class GolfGame {
     }
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
+    // plano cercano según la distancia: en la vista general (lejos) evita el parpadeo de caras casi juntas
+    const near = cameraNear(this.camPos.distanceTo(this.camLook));
+    if (Math.abs(this.camera.near - near) > near * 0.05) {
+      this.camera.near = near;
+      this.camera.updateProjectionMatrix();
+    }
     if (this.trauma > 0.01) {
       const s = this.trauma * this.trauma * 0.09;
       this.camera.position.x += (Math.random() - 0.5) * s;

@@ -147,6 +147,8 @@ const polyline = (pts) => pts.slice(1).map((p, i) => [pts[i], p]);
 // Jugando perfecto y a tope de fuerza sale en 7-8 (scripts/route-planner.mjs); la media ronda 15-20.
 // Los arcos van redondeados a mano (sin Math.sin: la física tiene que dar lo mismo en el navegador y en el servidor).
 const ESTADIO_RAMPA = ramp({ x: 9.2, z: 14, w: 1.8, d: 1.5, maxV: 8 });
+// el salto de la banda izquierda: salta la valla de la calle del centro y se ahorra subir hasta el fondo
+const ESTADIO_SALTO = ramp({ x: -7.2, z: -12.6, w: 1.6, d: 1.6, dir: [1, 0], lift: 0.5, maxV: 7 });
 // el círculo central: muro de r 2,5 alrededor del punto central, abierto al este (±24°), donde empieza el túnel
 const ESTADIO_CIRCULO = [[2.28, 1.02], [1.67, 1.86], [0.77, 2.38], [-0.26, 2.49], [-1.25, 2.17], [-2.02, 1.47], [-2.45, 0.52], [-2.45, -0.52], [-2.02, -1.47], [-1.25, -2.17], [-0.26, -2.49], [0.77, -2.38], [1.67, -1.86], [2.28, -1.02]];
 const goalWalls = (z, s) => [[[-1.5, z], [-1.5, z + s * 1]], [[-1.5, z + s * 1], [1.5, z + s * 1]], [[1.5, z + s * 1], [1.5, z]]];
@@ -798,7 +800,7 @@ export const COURSES = [
     // el estadio, las gradas, la cubierta, las torres y el césped del campo (con sus rayas y líneas) son del modelo de
     // Blender (01-TOOLS/blender/estadio). Se ocultan el césped, el terreno, el decorado y el fondo del motor; los muros,
     // la rampa, la ría, las calvas, los aspersores, el portero y el hoyo son los assets del juego
-    model: { url: '/models/estadio-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop'] },
+    model: { url: '/models/estadio-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop'], crowd: '/models/estadio-crowd.json' },
     // la vista general encuadra el estadio entero (con su cubierta), no solo el campo
     view: { minX: -44, maxX: 44, minZ: -52, maxZ: 52, maxY: 12 },
     aimYaw: 0,
@@ -827,6 +829,7 @@ export const COURSES = [
       [[-1.8, 19.5], [2.2, 19.5]],
       [[2.2, 19.5], [2.2, 22.9]],
       ...ESTADIO_RAMPA.walls,
+      ...ESTADIO_SALTO.walls,
     ],
     // balones: rebotan
     bumpers: [
@@ -856,7 +859,12 @@ export const COURSES = [
       { x: 13.4, z: 10.5, w: 0.6, d: 0.6, axis: 'z', range: 1.3, speed: 1.2 },
       { x: -1.5, z: 6.2, w: 0.6, d: 0.6, axis: 'x', range: 2, speed: 1.1 },
     ],
-    ramps: [ESTADIO_RAMPA.ramp],
+    ramps: [ESTADIO_RAMPA.ramp, ESTADIO_SALTO.ramp],
+    // aceleradores: empujan como en el resto de hoyos
+    boosts: [
+      { x: -0.6, z: -3.2, w: 1.2, d: 1.8, dir: [0, 1], speed: 10 },
+      { x: 13.4, z: 5.6, w: 1, d: 1.8, dir: [0, -1], speed: 10 },
+    ],
     // la ría de la banda derecha: de la valla a 1,7 m de la línea de banda
     lava: [{ poly: [[4.75, 12], [12.6, 12], [12.6, 8.9], [4.75, 8.9]], flow: [1, 0], water: true }],
     // gol en la portería norte: sale en la sur
