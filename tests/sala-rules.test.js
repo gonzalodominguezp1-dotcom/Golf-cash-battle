@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ROOM_SEARCH_SCOPE, canKick, joinableRooms, memberByName, newKick, removeFriendPlan, roomStatus, tableMode,
+  ROOM_SEARCH_SCOPE, canKick, invitableFriends, joinableRooms, newKick, openSeats, roomStatus, tableMode,
 } from '../src/screens/salaRules.js';
 import * as rules from '../src/screens/salaRules.js';
 
@@ -47,7 +47,7 @@ test('tableMode: solo el líder elige mesa; con 2 o más es «Listo» incluido',
 });
 
 test('lo no usado se ha quitado de salaRules', () => {
-  for (const k of ['invitableFriends', 'memberOnline', 'roomErrorText', 'keepsPartyWatch', 'freeSeats']) assert.equal(k in rules, false, k);
+  for (const k of ['memberOnline', 'roomErrorText', 'keepsPartyWatch', 'freeSeats']) assert.equal(k in rules, false, k);
 });
 
 test('canKick: solo el líder, a otro miembro y con su id', () => {
@@ -59,19 +59,27 @@ test('canKick: solo el líder, a otro miembro y con su id', () => {
   assert.equal(canKick(null, p.members[1]), false);
 });
 
-test('removeFriendPlan: líder puede expulsar, miembro solo se avisa, fuera de la sala nada', () => {
-  assert.equal(removeFriendPlan(two(), 'ana'), 'kick');
-  assert.equal(removeFriendPlan(two({ leader: false }), 'Ana'), 'warn');
-  assert.equal(removeFriendPlan(two(), 'Zed'), 'plain');
-  assert.equal(removeFriendPlan(null, 'Ana'), 'plain');
-  assert.equal(removeFriendPlan(two(), 'yo'), 'plain');
-  assert.equal(memberByName(two(), 'ANA').name, 'Ana');
-});
-
 test('newKick: avisa una vez por expulsión', () => {
   const st = { kicked: { by: 'Lia', at: '2026-12-07T10:00:00Z' } };
   assert.equal(newKick(st, null).by, 'Lia');
   assert.equal(newKick(st, '2026-12-07T10:00:00Z'), null);
   assert.equal(newKick({ kicked: null }, null), null);
   assert.equal(newKick(null, null), null);
+});
+
+test('openSeats: plazas libres de la sala (miembros e invitados ocupan sitio); sin sala 0', () => {
+  assert.equal(openSeats(party()), 3);
+  assert.equal(openSeats(two({ invited: ['Bo'] })), 1);
+  assert.equal(openSeats(two({ invited: ['Bo', 'Cy'] })), 0);
+  assert.equal(openSeats(null), 0);
+});
+
+test('invitableFriends: solo conectados (online === true), sin los que ya están o están invitados, sin mayúsculas', () => {
+  const friends = [
+    { name: 'Ana', online: true }, { name: 'Bo', online: false }, { name: 'Cy' }, { name: 'Di', online: true }, { name: 'ZED', online: true },
+  ];
+  assert.deepEqual(invitableFriends(friends, two()).map((f) => f.name), ['Di', 'ZED']);
+  assert.deepEqual(invitableFriends(friends, two({ invited: ['di'] })).map((f) => f.name), ['ZED']);
+  assert.deepEqual(invitableFriends(friends, null).map((f) => f.name), ['Ana', 'Di', 'ZED']);
+  assert.deepEqual(invitableFriends(null, two()), []);
 });

@@ -176,10 +176,10 @@ export async function mount(root, ctx) {
     else onGroupState?.();
   }));
 
-  let watchStarted = false;
+  let watchStarted = false, releaseWatch = null;
   if (locked) paintLocked();
   else {
-    ctx.partyWatch?.start(); watchStarted = true; // sondea las invitaciones de grupo mientras esta pantalla está abierta
+    releaseWatch = ctx.partyWatch?.start?.(); watchStarted = true; // sondea las invitaciones de grupo mientras esta pantalla está abierta
     load(); // sin esperar: el host serializa los montajes y una red lenta no debe bloquear «Atrás»
   }
   return {
@@ -187,7 +187,7 @@ export async function mount(root, ctx) {
     destroy() {
       gone = true;
       run++;
-      if (watchStarted) ctx.partyWatch?.stop?.(); // el sondeo cuenta usuarios: solo resta quien sumó
+      if (watchStarted) releaseWatch?.(); // el sondeo cuenta usuarios: solo resta quien sumó (y no tras un stop forzado)
       scope.dispose();
     },
   };

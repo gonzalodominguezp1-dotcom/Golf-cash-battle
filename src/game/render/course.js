@@ -18,6 +18,7 @@ import { makeFenceWall } from './assets/fenceWall.js';
 import { makeVolcanicWall } from './assets/volcanicWall.js';
 import { fixedNeonColor, makeAsciiNeonWall } from './assets/neonWalls.js';
 import { makeIceWall } from './assets/iceWalls.js';
+import { makeStadiumWall } from './assets/stadiumWalls.js';
 import { makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
 import { makeCupRim } from './assets/bordeHoyo.js';
@@ -44,6 +45,7 @@ export const WALL_FAMILY = Object.freeze({
   neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
   heaven: 'stone',
+  stadium: 'stadium',
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
@@ -56,6 +58,8 @@ const WALL_MAKERS = {
   volcanic: (len, theme) => makeVolcanicWall(len, theme),
   neon: (len, theme, i, level) => makeAsciiNeonWall(len, theme, { level, colorIndex: i, seed: i }),
   ice: (len, theme, i, level) => makeIceWall(len, theme, { level, seed: i }),
+  // vallas LED de estadio: semilla = índice del segmento (solo desplaza el texto)
+  stadium: (len, theme, i, level) => makeStadiumWall(len, theme, { level, seed: i }),
 };
 
 /** Familia del muro nuevo del tema (por identidad en THEMES, como el laboratorio) o null. */
@@ -98,6 +102,8 @@ function loadFlagTextures() {
 /** Construye la pista: plataforma de césped, hoyo real, paredes de madera, obstáculos y bandera. */
 export function buildCourse(scene, course, theme) {
   const [hx, hz] = course.cup;
+  // modo carrera (course.race): sin hoyo ni banderín (se acaba en la meta), y sin la diana del desempate
+  const cupless = course.noCup || !!course.race;
   const relief = hasRelief(course);
   // sin cuestas solo suben las zonas elevadas (tiers), que son llanas
   const lift = relief ? (x, z) => groundHeight(course, x, z) : course.tiers ? (x, z) => tierHeight(course, x, z) : () => 0;
@@ -114,7 +120,7 @@ export function buildCourse(scene, course, theme) {
   let mark = scene.children.length;
   // plataforma con el agujero del hoyo recortado
   const shape = new THREE.Shape(course.outline.map(([x, z]) => new THREE.Vector2(x, -z)));
-  if (!course.noCup) {
+  if (!cupless) {
     const hole = new THREE.Path();
     hole.absarc(hx, -hz, CUP_R, 0, Math.PI * 2, true);
     shape.holes.push(hole);
@@ -198,16 +204,16 @@ export function buildCourse(scene, course, theme) {
   cupBottom.position.set(hx, hc - 0.38, hz);
   // aro y dibujo del tema alrededor del hoyo (assets/bordeHoyo.js). Hoyo 15: a 6 mm (no 3) para separarse de la lámina
   // del green en lejanía (ver cyberpunk2078). Se pinta antes que la sombra y el brillo de la bola
-  const cupRim = course.noCup ? null : makeCupRim({ level: getQuality(), style: decor.cupRim });
+  const cupRim = cupless ? null : makeCupRim({ level: getQuality(), style: decor.cupRim });
   if (cupRim) {
     cupRim.group.position.set(hx, hc + (theme.cyberCity ? 0.006 : 0.003), hz);
     cupRim.group.traverse((o) => (o.renderOrder = -1));
     scene.add(cupInside, cupBottom, cupRim.group);
-  } else scene.add(bullseye(hx, hz));
+  } else if (course.noCup) scene.add(bullseye(hx, hz));
   // volcán: el hoyo es un cráter con lava brillante dentro, luz y halo
-  const lavaCup = theme.lava && !course.noCup ? lavaCrater(scene, hx, hz, cupInside, cupBottom, theme.decor?.cupHalo) : null;
+  const lavaCup = theme.lava && !cupless ? lavaCrater(scene, hx, hz, cupInside, cupBottom, theme.decor?.cupHalo) : null;
   if (lavaCup) lavaCup.group.position.y = hc;
-  else if (relief && !course.noCup) scene.add(Object.assign(cupCollar(hx, hz, hc, grassMat), { userData: { gcbLayer: 'floor' } }));
+  else if (relief && !cupless) scene.add(Object.assign(cupCollar(hx, hz, hc, grassMat), { userData: { gcbLayer: 'floor' } }));
 
   // ríos y charcos de lava que corren por los canales
   const lavaMats = (course.lava ?? []).map((l) => buildLava(scene, l));
@@ -436,13 +442,15 @@ export function buildCourse(scene, course, theme) {
   ];
   const tubes = (course.portals ?? []).map((p, i) => (p.drop ? buildChute(scene, p, lift(...p.a)) : p.tube ? buildTube(scene, p, style, i, lift(...p.a)) : null));
 
-  // portales: entrada morada y salida naranja, con espiral de plasma y luz que tiembla
+  // portales: entrada morada y salida naranja, con espiral de plasma y luz que tiembla (o los colores del tema:
+  // decor.portal, p. ej. el gol del estadio en azul y oro)
   const portalTime = { value: 0 };
+  const portalIn = decor.portal?.in ?? 0xb46cff, portalOut = decor.portal?.out ?? 0xffb020;
   const portals = (course.portals ?? [])
     .filter((p) => !p.tube)
     .flatMap((p, i) => [
-      buildPortal(scene, p.a, p.r, 0xb46cff, lift(...p.a), portalTime, i * 2),
-      buildPortal(scene, p.b, p.r * 0.8, 0xffb020, lift(...p.b), portalTime, i * 2 + 1),
+      buildPortal(scene, p.a, p.r, portalIn, lift(...p.a), portalTime, i * 2),
+      buildPortal(scene, p.b, p.r * 0.8, portalOut, lift(...p.b), portalTime, i * 2 + 1),
     ]);
 
   // bloques que se mueven
@@ -474,6 +482,7 @@ export function buildCourse(scene, course, theme) {
   cloth.position.set(hx, hc + 1.51, hz);
   cloth.add(clothFront, clothBack);
   scene.add(pole, cloth);
+  if (course.race) pole.visible = cloth.visible = false;
   // logo del hub: textura cargada en segundo plano; mientras tanto, tela roja lisa (sin error visible)
   loadFlagTextures().then((tex) => {
     if (!tex) return;
@@ -489,6 +498,7 @@ export function buildCourse(scene, course, theme) {
   tee.rotation.x = -Math.PI / 2;
   tee.position.set(course.tee[0], lift(...course.tee) + (theme.cyberCity ? 0.006 : 0.003), course.tee[1]);
   tee.receiveShadow = true;
+  tee.visible = !course.race; // modo carrera: se sale de la parrilla pintada en el asfalto
   scene.add(tee);
 
   // muros nuevos con golpe y animación (neón, hielo); el resto no tiene nada por fotograma
@@ -692,7 +702,8 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
   const H = WALL_BODY_H_NEW;
   const k = (H + sink) / H;
   const crackMat = wall.crack?.material;
-  const perWall = new Set([...(family === 'neon' ? wall.mats : []), crackMat].filter(Boolean));
+  // neón y estadio: su material ya es de un solo tramo (uniformes propios del golpe), no se clona
+  const perWall = new Set([...(family === 'neon' || family === 'stadium' ? wall.mats : []), crackMat].filter(Boolean));
   const clones = new Map();
   const own = new Set(perWall);
   const mine = (m) => {

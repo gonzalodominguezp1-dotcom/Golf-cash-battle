@@ -31,21 +31,18 @@ export function tableMode(party) {
   return members(party).length >= 2 ? 'pick' : 'set';
 }
 
-/** Miembro de la sala con ese nombre (sin mayúsculas), o null. */
-export const memberByName = (party, name) => members(party).find((m) => lower(m.name) === lower(name)) ?? null;
+/** Plazas libres de la sala: los miembros y los invitados pendientes ocupan sitio. Sin sala, 0. */
+export const openSeats = (party) => (party ? Math.max(0, (party.size ?? 0) - members(party).length - (party.invited ?? []).length) : 0);
+
+/** Amigos a los que se puede invitar ahora: solo conectados (latido de presencia, online === true) y que no estén ya dentro ni invitados. */
+export function invitableFriends(friends, party) {
+  if (!Array.isArray(friends)) return [];
+  const taken = new Set([...members(party).map((m) => lower(m.name)), ...(party?.invited ?? []).map(lower)]);
+  return friends.filter((f) => f.online === true && !taken.has(lower(f.name)));
+}
 
 /** ¿Puedo expulsar a este miembro? Solo el líder, a otro, y solo si el servidor me dio su id (solo se lo da al líder). */
 export const canKick = (party, member) => Boolean(party?.leader && member && !member.me && member.user);
-
-/**
- * Qué pasa al quitar de amigos a este nombre: 'plain' (no está en mi sala), 'kick' (soy líder: puedo expulsarlo también)
- * o 'warn' (no soy líder: seguirá en la sala).
- */
-export function removeFriendPlan(party, name) {
-  const m = memberByName(party, name);
-  if (!m || m.me) return 'plain';
-  return party.leader ? 'kick' : 'warn';
-}
 
 /** Aviso de expulsión que aún no se ha enseñado (mismo instante = ya visto), o null. */
 export const newKick = (state, seenAt) => (state?.kicked?.at && state.kicked.at !== seenAt ? state.kicked : null);

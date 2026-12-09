@@ -90,13 +90,13 @@ function boostPrint(id, level) {
   return createHash('sha256').update(txt).digest('hex').slice(0, 16);
 }
 
-test('hay 10 aceleradores, en los temas del inventario', () => {
-  assert.equal(BOOSTS.length, 10); // 6 + los 4 de El Santuario Celestial (heaven)
-  assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'heaven', 'meadowDay', 'neonPink', 'snow'].sort());
+test('hay 12 aceleradores, en los temas del inventario', () => {
+  assert.equal(BOOSTS.length, 12); // 6 + los 4 de El Santuario Celestial (heaven) + los 2 de El Gran Estadio (stadium)
+  assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'heaven', 'meadowDay', 'neonPink', 'snow', 'stadium'].sort());
 });
 
 test('fichas completas, una por tema, sin objetos compartidos', () => {
-  for (const id of ['snow', 'beachNight', 'meadowDay', 'neonPink', 'neon', 'cyber2078', 'heaven']) {
+  for (const id of ['snow', 'beachNight', 'meadowDay', 'neonPink', 'neon', 'cyber2078', 'heaven', 'stadium']) {
     const f = BOOST_FICHAS[id];
     assert.ok(f, id);
     assert.deepEqual(Object.keys(f).sort(), [...FICHA_KEYS].sort(), `${id}: campos`);
@@ -249,8 +249,8 @@ test('sombreador: un programa por tipo y calidad, con #if cerrados', () => {
   assert.equal(depth, 0);
   const keys = new Set();
   for (const y of BOOSTS) for (const level of LEVELS) keys.add(JSON.stringify(build(y, level).mesh.material.defines));
-  // 5 tipos en los 6 aceleradores (Turbo repite) por 3 calidades
-  assert.equal(keys.size, 15);
+  // 6 tipos (Turbo repite; el estadio con el suyo) por 3 calidades
+  assert.equal(keys.size, 18);
 });
 
 test('determinismo y rng: el mismo acelerador sale igual y no gasta tiradas (30 semillas)', () => {

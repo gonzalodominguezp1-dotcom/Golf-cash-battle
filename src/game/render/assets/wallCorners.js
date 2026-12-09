@@ -27,13 +27,14 @@ import { makeStoneWall } from './stoneWall.js';
 import { makeVolcanicWall } from './volcanicWall.js';
 import { makeIceWall } from './iceWalls.js';
 import { fixedNeonColor } from './neonWalls.js';
+import { stadiumWallStyleOf } from './stadiumWalls.js';
 
 /** Lado de la esquina (= grosor del muro). */
 export const CORNER_SIZE = WALL_HALF * 2;
 /** Alto de la esquina: 0,5 m (antes WALL_H + 0,05 = 0,37; el usuario pidió más altura el 2026-11-28). */
 export const CORNER_H = 0.5;
 /** Familias con esquina propia, más el bloque genérico. Las vallas de playa y otoño no llevan esquina (se conectan a seco). */
-export const CORNER_FAMILIES = Object.freeze(['wood', 'stone', 'volcanic', 'neon', 'ice', 'generic']);
+export const CORNER_FAMILIES = Object.freeze(['wood', 'stone', 'volcanic', 'neon', 'ice', 'stadium', 'generic']);
 /** Familias sin esquina: makeWallCorner devuelve un grupo vacío para ellas. */
 export const NO_CORNER_FAMILIES = Object.freeze(['fence-beach', 'fence-autumn']);
 
@@ -46,6 +47,7 @@ const THEME_FAMILY = Object.freeze({
   neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
   heaven: 'stone',
+  stadium: 'stadium',
 });
 
 /** Familia de muro del tema (o null: el tema usa el bloque genérico). */
@@ -295,6 +297,24 @@ function iceCorner(theme, level, seed) {
   return [mesh(geo, iceMat(theme, level), 'wall-corner-ice')];
 }
 
+// estadio: poste de la valla LED. Carcasa oscura (la de la valla), un anillo de LED azul, otro oro más arriba y una
+// tapa blanca, todo apilado en la planta del muro (sin redondeo). Colores de la ficha walls del tema.
+const STADIUM_POST = { blue: [0.3, 0.335], gold: [0.42, 0.44], cap: 0.475, glow: 0.9 };
+function stadiumCorner(theme) {
+  const s = stadiumWallStyleOf(theme);
+  const body = ownMat(`stadium-body|${s.housing}`, () => own({ color: s.housing, roughness: 0.55, metalness: 0.35, vertexColors: true, name: 'wall-corner-stadium-body' }));
+  const glow = (c) => ownMat(`stadium-glow|${c}`, () => own({ color: new THREE.Color(c).multiplyScalar(0.25), emissive: c, emissiveIntensity: STADIUM_POST.glow, roughness: 0.35, name: 'wall-corner-stadium-glow' }));
+  const cap = ownMat(`stadium-cap|${s.trim}`, () => own({ color: s.trim, roughness: 0.4, name: 'wall-corner-stadium-cap' }));
+  const { blue, gold } = STADIUM_POST;
+  const shell = finish([prism(0, blue[0]), prism(blue[1], gold[0]), prism(gold[1], STADIUM_POST.cap)], { color: ao(0.55, 0.12) });
+  return [
+    mesh(shell, body, 'wall-corner-stadium-body'),
+    mesh(finish([prism(blue[0], blue[1])]), glow(s.stripe), 'wall-corner-stadium-blue'),
+    mesh(finish([prism(gold[0], gold[1])]), glow(s.lane), 'wall-corner-stadium-gold'),
+    mesh(finish([prism(STADIUM_POST.cap, H)]), cap, 'wall-corner-stadium-cap'),
+  ];
+}
+
 // genérico: el bloque de hoy de course.js (RoundedBox de canto 3 cm, el muro de hoy también lo lleva)
 function genericCorner() {
   const geo = new RoundedBoxGeometry(W * 2, H, W * 2, 2, 0.03).translate(0, H / 2, 0);
@@ -307,6 +327,7 @@ const MAKERS = {
   volcanic: (t, l, o) => volcanicCorner(t, l, o.seed),
   neon: (t, l, o) => neonCorner(t, o.colorIndex),
   ice: (t, l, o) => iceCorner(t, l, o.seed),
+  stadium: (t) => stadiumCorner(t),
 };
 
 /**

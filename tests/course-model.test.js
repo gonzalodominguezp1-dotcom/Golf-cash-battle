@@ -23,6 +23,8 @@ test('modelSpecOf: solo con url; hide por defecto vacío', () => {
   assert.equal(modelSpecOf({}), null);
   assert.equal(modelSpecOf({ model: { hide: ['floor'] } }), null);
   assert.deepEqual(modelSpecOf({ model: { url: '/m.glb' } }), { url: '/m.glb', hide: [] });
+  assert.deepEqual(modelSpecOf({ model: { url: '/m.glb', crowd: '/c.json' } }), { url: '/m.glb', hide: [], crowd: '/c.json' });
+  assert.equal(modelSpecOf({ model: { url: '/m.glb', crowd: 5 } }).crowd, undefined);
 });
 
 test('nodeFlags: prefijos encadenados y tipos', () => {

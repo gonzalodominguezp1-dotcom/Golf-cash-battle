@@ -873,7 +873,8 @@ export function step(course, segs, ball, t, dt) {
   if (course.pits && inPit(course, ball.x, ball.z)) return { sunk: false, hit, bumper, portal, pit: true, lava: burn(course, ball) };
 
   // el hoyo tiene boca y canto: la bola cae al pasar por encima y, si va rápida, choca con el borde
-  if (!course.noCup) {
+  // (el modo carrera no tiene hoyo: se acaba al cruzar la meta, src/game/race/raceRules.js)
+  if (!course.noCup && !course.race) {
     const cup = cupStep(course, ball, dt);
     if (cup) return { sunk: cup.sunk, hit, bumper, portal, lip: cup.lip };
   }

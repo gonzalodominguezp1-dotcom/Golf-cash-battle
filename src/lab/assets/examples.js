@@ -13,6 +13,7 @@ import { makeStoneWall } from '../../game/render/assets/stoneWall.js';
 import { makeFenceWall } from '../../game/render/assets/fenceWall.js';
 import { makeVolcanicWall } from '../../game/render/assets/volcanicWall.js';
 import { makeAsciiNeonWall } from '../../game/render/assets/neonWalls.js';
+import { makeStadiumWall } from '../../game/render/assets/stadiumWalls.js';
 import { makeIceWall } from '../../game/render/assets/iceWalls.js';
 import { makeWallCorner } from '../../game/render/assets/wallCorners.js';
 import { oldAshPatch, newAshPatch } from './grassPatch.js';
@@ -98,6 +99,8 @@ const WALL_FAMILY = {
   neon: (t, p) => makeAsciiNeonWall(WALL_LAB_LEN, t, { level: p.level }),
   neonPink: (t, p) => makeAsciiNeonWall(WALL_LAB_LEN, t, { level: p.level }),
   cyber2078: (t, p) => makeAsciiNeonWall(WALL_LAB_LEN, t, { level: p.level }),
+  // vallas LED de estadio (familia propia del tema)
+  stadium: (t, p) => makeStadiumWall(WALL_LAB_LEN, t, { level: p.level }),
   snow: (t, p) => makeIceWall(WALL_LAB_LEN, t, { level: p.level }),
   glacier: (t, p) => makeIceWall(WALL_LAB_LEN, t, { level: p.level }),
 };
