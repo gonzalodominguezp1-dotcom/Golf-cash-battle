@@ -183,8 +183,8 @@ test('sombreador: los puntos de enganche existen y cada tipo y calidad tiene su 
     assert.equal(mat.defines.RAMP_Q, { low: 0, medium: 1, high: 2 }[level]);
     keys.add(mat.customProgramCacheKey());
   }
-  // basalto (caldera y volcano), madera e hielo, por 3 calidades
-  assert.equal(keys.size, 9);
+  // basalto (caldera y volcano), madera, hielo y estadio, por 3 calidades
+  assert.equal(keys.size, 12);
 });
 
 test('update(t) solo mueve el tiempo del sombreador', () => {

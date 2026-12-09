@@ -34,6 +34,10 @@ blender -b -P 01-TOOLS/blender/estadio/build_estadio.py -- --render <carpeta> --
 | `nocast_scoreboard*` | dos videomarcadores en los fondos |
 | `nocast_city*`, `nocast_ground`, `nocast_traffic` | manzanas con ventanas encendidas, tres rascacielos, avenidas y estelas de coches |
 
+| `nocast_scoreboard_logo`, `nocast_facade_logo` | el logo del juego (`logo.png`, sacado de `public/icon-maskable.svg`), solo en los dos marcadores y sobre la entrada de la fachada este; plano con alfa (BLEND) y emisión suave, separado de la pared |
+
+La hinchada ya no va en el glb: `build_crowd` escribe `public/models/estadio-crowd.json` (1400 personas con posición, orientación, sexo, ropa, piel y fase) y el motor las dibuja instanciadas (`src/game/render/assets/hinchada.js`).
+
 Reglas: ejes del juego (x, z) = Blender (x, -z); +Y arriba al exportar. Sin Draco ni meshopt (la CSP no deja wasm):
 normales a BYTE y colores a UNSIGNED_BYTE (`pack_glb`). Cada cara mira hacia donde se ve (`oface`/`sweep(facing)`):
 el motor descarta las caras de espaldas. A menos de 4,5 m del contorno nada pasa de ~0,6 m: la grada empieza a 4,6 m

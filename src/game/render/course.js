@@ -18,6 +18,7 @@ import { makeFenceWall } from './assets/fenceWall.js';
 import { makeVolcanicWall } from './assets/volcanicWall.js';
 import { fixedNeonColor, makeAsciiNeonWall } from './assets/neonWalls.js';
 import { makeIceWall } from './assets/iceWalls.js';
+import { makeStadiumWall } from './assets/stadiumWalls.js';
 import { makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
 import { makeCupRim } from './assets/bordeHoyo.js';
@@ -44,7 +45,7 @@ export const WALL_FAMILY = Object.freeze({
   neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
   heaven: 'stone',
-  stadium: 'neon',
+  stadium: 'stadium',
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
@@ -57,6 +58,8 @@ const WALL_MAKERS = {
   volcanic: (len, theme) => makeVolcanicWall(len, theme),
   neon: (len, theme, i, level) => makeAsciiNeonWall(len, theme, { level, colorIndex: i, seed: i }),
   ice: (len, theme, i, level) => makeIceWall(len, theme, { level, seed: i }),
+  // vallas LED de estadio: semilla = índice del segmento (solo desplaza el texto)
+  stadium: (len, theme, i, level) => makeStadiumWall(len, theme, { level, seed: i }),
 };
 
 /** Familia del muro nuevo del tema (por identidad en THEMES, como el laboratorio) o null. */
@@ -439,13 +442,15 @@ export function buildCourse(scene, course, theme) {
   ];
   const tubes = (course.portals ?? []).map((p, i) => (p.drop ? buildChute(scene, p, lift(...p.a)) : p.tube ? buildTube(scene, p, style, i, lift(...p.a)) : null));
 
-  // portales: entrada morada y salida naranja, con espiral de plasma y luz que tiembla
+  // portales: entrada morada y salida naranja, con espiral de plasma y luz que tiembla (o los colores del tema:
+  // decor.portal, p. ej. el gol del estadio en azul y oro)
   const portalTime = { value: 0 };
+  const portalIn = decor.portal?.in ?? 0xb46cff, portalOut = decor.portal?.out ?? 0xffb020;
   const portals = (course.portals ?? [])
     .filter((p) => !p.tube)
     .flatMap((p, i) => [
-      buildPortal(scene, p.a, p.r, 0xb46cff, lift(...p.a), portalTime, i * 2),
-      buildPortal(scene, p.b, p.r * 0.8, 0xffb020, lift(...p.b), portalTime, i * 2 + 1),
+      buildPortal(scene, p.a, p.r, portalIn, lift(...p.a), portalTime, i * 2),
+      buildPortal(scene, p.b, p.r * 0.8, portalOut, lift(...p.b), portalTime, i * 2 + 1),
     ]);
 
   // bloques que se mueven
@@ -697,7 +702,8 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
   const H = WALL_BODY_H_NEW;
   const k = (H + sink) / H;
   const crackMat = wall.crack?.material;
-  const perWall = new Set([...(family === 'neon' ? wall.mats : []), crackMat].filter(Boolean));
+  // neón y estadio: su material ya es de un solo tramo (uniformes propios del golpe), no se clona
+  const perWall = new Set([...(family === 'neon' || family === 'stadium' ? wall.mats : []), crackMat].filter(Boolean));
   const clones = new Map();
   const own = new Set(perWall);
   const mine = (m) => {

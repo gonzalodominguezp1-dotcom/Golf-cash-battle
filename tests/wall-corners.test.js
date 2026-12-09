@@ -15,7 +15,7 @@ const corners = await import('../src/game/render/assets/wallCorners.js');
 const { makeWallCorner, cornerFamilyOf, CORNER_FAMILIES, NO_CORNER_FAMILIES, CORNER_H, CORNER_SIZE } = corners;
 
 const EPS = 1e-6;
-const FAMILIES = ['wood', 'stone', 'volcanic', 'neon', 'ice'];
+const FAMILIES = ['wood', 'stone', 'volcanic', 'neon', 'ice', 'stadium'];
 const LEVELS = ['low', 'medium', 'high'];
 
 const meshesOf = (root) => {

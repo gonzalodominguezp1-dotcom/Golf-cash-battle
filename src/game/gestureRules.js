@@ -100,3 +100,13 @@ export function aimPower({ phase, raw }) {
 export function touchReleaseShoots({ phase, power }) {
   return phase === 'aim' && power >= TOUCH_MIN_POWER;
 }
+
+/**
+ * Plano cercano de la cámara según lo lejos que mira. Con near fijo en 0,05 y la vista general a más de 100 m (el
+ * estadio), el búfer de profundidad no distingue caras a pocos centímetros (líneas del campo, aceras, butacas) y
+ * parpadean al mover la cámara. Se sube near con la distancia (un 2 %), sin bajar de 0,05 (vista de la bola) ni pasar
+ * de 2 m.
+ */
+export function cameraNear(dist) {
+  return Math.min(2, Math.max(0.05, dist * 0.02));
+}

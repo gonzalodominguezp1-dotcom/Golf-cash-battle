@@ -112,6 +112,8 @@ export const GRASS_MIXES = {
   beach: { weights: { dry: 0.55, fine: 0.2, seed: 0.15, broad: 0.1 }, tall: 'dry', muted: 0.1 },
   desert: { weights: { dry: 0.6, seed: 0.25, fine: 0.15 }, tall: 'dry', muted: 0.2 },
   snow: { weights: { fine: 0.45, dry: 0.35, seed: 0.2 }, tall: 'dry', muted: 0.55 },
+  // césped de estadio: hierba fina y segada, casi sin otras especies (tema stadium)
+  stadium: { weights: { fine: 0.72, broad: 0.18, clover: 0.1 }, tall: 'fine', muted: 0 },
 };
 for (const [name, m] of Object.entries(GRASS_MIXES)) {
   m.name = name;

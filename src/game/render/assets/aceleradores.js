@@ -18,6 +18,8 @@ import { THEME_DECOR } from '../../themeDecor.js';
 //   su tema: `ascii` (neon: matriz de LED como los caracteres de sus muros), `sign` (neonPink: rótulo de tubos de neón
 //   sobre un circuito) y `fair` (meadowDay: pista de feria como su looping, con bordillo rojo y blanco). snow (`ice`),
 //   beachNight (`planks`) y cyber2078 (`cyber`) se quedan como estaban (lo fija el test con su huella).
+// - `stadium` (tema estadio, 2026-12-09): césped artificial con franjas de segado, flechas de cal blanca con el filo oro
+//   encendido y marco de LED azul con puntos oro que corren hacia `dir`, como las vallas del estadio.
 // - Sin rng. La calidad cambia solo el detalle del sombreador (Bajo: sin ruido ni destellos), no las flechas.
 // - El tiempo va en fases calculadas en la CPU (módulo 1 o 2π): sin saltos aunque la partida dure horas.
 
@@ -37,14 +39,14 @@ export const BOOST_BEVEL = 0.01;
 /** Detalle del sombreador por calidad: 0 = Bajo (sin ruido ni destellos), 1 = Medio (ruido), 2 = Alto (ruido y destellos). */
 const DETAIL = { low: 0, medium: 1, high: 2 };
 // 3 y 4 eran meadow y neon (primera vuelta, sustituidos por fair y ascii): no se reutilizan esos números
-const KINDS = { plain: 0, ice: 1, planks: 2, cyber: 5, ascii: 6, sign: 7, fair: 8 };
+const KINDS = { plain: 0, ice: 1, planks: 2, cyber: 5, ascii: 6, sign: 7, fair: 8, stadium: 9 };
 export const BOOST_KINDS = Object.keys(KINDS);
 const TWINKLE_PERIOD = 60;
 
 /**
  * Fichas por tema (temas con acelerador y neon, por coherencia con neonPink). Una ficha completa por tema, sin
  * herencia ni objetos compartidos: se pasan a themeDecor.js como theme.decor.boost.
- * - kind: estilo (ice, planks, cyber, ascii, sign, fair; plain sin adornos).
+ * - kind: estilo (ice, planks, cyber, ascii, sign, fair, stadium; plain sin adornos).
  * - base / baseAlt: suelo (en ascii, panel y celda apagada; en sign, panel y relleno de la flecha; en fair, pista y su centro).
  * - arrow / arrowEdge: flecha y su canto (en ascii, celda encendida y cabeza; en sign, tubo y su núcleo; en fair, pintura y
  *   su borde). frame / frameAlt: marco y canto (en sign, el tubo del borde; en fair, el bordillo rojo y su bisel).
@@ -198,6 +200,23 @@ const FRAGMENT = [
   '    float stripe = smoothstep(0.25 - aw, 0.25 + aw, abs(fract(coord / 0.24) - 0.5));',
   '    frameCol = mix(uFrameC, uAccent, stripe);',
   '    frameCol *= mix(0.72, 1.0, smoothstep(0.0, uFrame * 0.35, inner));',
+  '  #elif KIND == 9',
+  // estadio: césped artificial segado a franjas, líneas de cal a los lados y flechas de cal con el filo oro encendido
+  '    float mow = smoothstep(0.5 - aa * 4.0, 0.5 + aa * 4.0, abs(fract(vAt.y / 0.6) - 0.5) * 2.0);',
+  '    col = mix(uBase, uBaseAlt, mow);',
+  '    float lane = 1.0 - smoothstep(0.014, 0.014 + aa, abs(abs(vAt.x) - uHalf.x * 0.9));',
+  '    col = mix(col, vec3(0.93), lane);',
+  '    float d = chevD(vAt, 0.72);',
+  '    float rimC = 1.0 - smoothstep(0.012, 0.012 + aa, abs(d));',
+  '    col = mix(col, uArrow, 1.0 - smoothstep(-aa, aa, d));',
+  '    col = mix(col, uArrowEdge * (1.0 + uGlow * 0.8), rimC * (1.0 - smoothstep(-0.03, 0.0, -d)));',
+  // marco: tira de LED azul (puntos) con puntos oro que corren hacia dir
+  '    vec2 q = abs(vAt) - uHalf;',
+  '    float coord = q.x > q.y ? vAt.y : vAt.x;',
+  '    float cellF = fract(coord / 0.05) - 0.5;',
+  '    float ledM = 1.0 - smoothstep(0.28, 0.28 + aa / 0.05, abs(cellF));',
+  '    float runner = step(0.8, fract(floor(coord / 0.05) / 6.0 - uPhase * 2.0));',
+  '    frameCol = mix(uFrameAlt, mix(uFrameC, uAccent, runner) * (1.0 + uGlow * 0.5), ledM);',
   '  #endif',
   '  col = mix(frameCol, col, pad);',
   '  col = mix(col, uFrameAlt * 0.6, step(0.5, vSide));', // bisel: el canto del marco, más oscuro

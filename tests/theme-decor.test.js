@@ -28,7 +28,8 @@ const BEFORE = {
   beachNight: ['beach', null, 'tropical', 'night'],
   cyber2078: [null, null, null, 'neon'],
   heaven: ['lush', null, 'temperate', 'day'],
-  stadium: ['meadow', null, 'temperate', 'night'],
+  // 2026-12-09: el estadio pasa a su propio césped (GRASS_MIXES.stadium), sin el de la pradera
+  stadium: ['stadium', null, 'temperate', 'night'],
 };
 
 const pick = (theme) => {

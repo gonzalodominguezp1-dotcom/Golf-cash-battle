@@ -581,6 +581,29 @@ def mat_tex(name, img, rough=0.8, emit_img=None, strength=0.0, emit_self=False, 
     return m
 
 
+def load_logo():
+    """Logo del juego (logo.png: public/icon-maskable.svg recortado y a 256 px, con alfa) empaquetado en el glb."""
+    img = bpy.data.images.load(os.path.join(HERE, 'logo.png'))
+    img.name = 'estadio_logo'
+    img.alpha_mode = 'STRAIGHT'
+    img.pack()
+    return img
+
+
+LOGO_ASPECT = 256 / 220  # ancho / alto del logo.png
+
+
+def logo_quad(acc, centre, right, height, normal, lift):
+    """Logo en un plano que mira hacia `normal`, separado `lift` m de la pared (nunca coplanar: no parpadea).
+    right: hacia donde va el ancho visto desde delante (unitario)."""
+    w = height * LOGO_ASPECT
+    n = Vector(normal).normalized()
+    c = Vector(centre) + n * lift
+    r = Vector(right).normalized() * (w / 2)
+    u = Vector((0, 0, height / 2))
+    oface(acc, [c - r - u, c + r - u, c + r + u, c - r + u], WHITE_C, n, [(0, 0), (1, 0), (1, 1), (0, 1)])
+
+
 def setup_materials():
     win, win_emit = window_tile()
     return {
@@ -590,8 +613,8 @@ def setup_materials():
         'white': mat_vc('estadio_white', 0.55),
         'steel': mat_vc('estadio_steel', 0.4, metal=0.7),
         'seats': mat_tex('estadio_seats', seat_tile(), 0.6, emit_base=0.12),
-        'crowd': mat_vc('estadio_crowd', 0.9, emit='vc', strength=0.3),
         'led': mat_tex('estadio_led', led_atlas(), 0.4, emit_self=True, strength=2.2),
+        'logo': mat_tex('estadio_logo', load_logo(), 0.6, emit_self=True, strength=0.7, alpha_clip=True),
         'glass': mat_vc('estadio_glass', 0.15, emit=GLASS_WARM, strength=1.2),
         'glass_cool': mat_vc('estadio_glass_cool', 0.1, metal=0.3, emit=GLASS_COOL, strength=0.6),
         'light': mat_vc('estadio_light', 0.3, emit=0xffffff, strength=6.0),
@@ -1084,22 +1107,28 @@ def crowd_blocked(side, rd0, pos, P0, axis, Ls):
     return 0.3 if c0 <= c <= c1 else 1.0
 
 
-def build_crowd(M, rows, nsec=20, slot=0.9, prob=0.30, max_fans=850):
-    """Hinchada: personas de poco polígono (cuerpo y cabeza, 10 triángulos) sentadas en las huellas, en nodos anim_crowd_NN
-    por sector del anillo (el motor los hace botar; el origen de cada uno, en el centro del sector a la altura de la grada)."""
+CROWD_PATH = os.path.join(ROOT, 'public', 'models', 'estadio-crowd.json')
+
+
+def build_crowd(M, rows, slot=0.8, prob=0.55, max_fans=1400):
+    """Hinchada: ya no va en el glb. Escribe estadio-crowd.json con una persona por butaca ocupada y el motor las dibuja
+    instanciadas (src/game/render/assets/hinchada.js: hombres y mujeres de ~200 triangulos, 4 ropas, brazos y piernas).
+
+    Formato: {"v": 1, "stride": 9, "d": [...]} con 9 numeros por persona, en coordenadas del JUEGO (Blender (x, y, z) ->
+    juego (x, z, -y)): x, y (altura de la huella), z, yaw (rad, mirando al campo), sexo (0 hombre, 1 mujer), ropa (0..3),
+    piel (0..5), semilla (0..255: pelo y matices) y fase (rad, para la ola). El orden esta barajado: un prefijo es una
+    muestra uniforme (calidad baja = menos personas) y sexo/ropa se reparten por turnos, asi que salen intercalados por
+    igual (cada 8 personas, las 8 combinaciones)."""
     rng = random.Random(23)
     aisles = set(aisle_indices())
     vomit = set(aisle_indices()[1::4])
     low = [r for r in rows if r[3] == 0]
     skip_rows = {id(r) for r in low[8:12]}
-    shirts = [(0xf2f4f8, 40), (0x2a5fd0, 30), (0x1d3f94, 8), (0xc23535, 6), (0xe3b230, 5), (0x2e3340, 5), (0x3d9a5a, 3), (0xe07a2a, 3)]
-    pool = [c for c, w in shirts for _ in range(w)]
-    skins = [0xe8b896, 0xd9a47a, 0xc68c64, 0x8d5a3b, 0xf1c9a5, 0x6b4430]
     sides = {s: side_line(s) for s in 'ENWS'}
-    fans = []  # (xy sector, pos, rn, t, h)
+    fans = []  # (pos, normal hacia fuera, tangente, altura)
     for ri, row in enumerate(rows):
         d0, d1, h, tier = row
-        dm = d0 + (d1 - d0) * 0.62
+        dm = d0 + (d1 - d0) * 0.5  # sentados a mitad de la huella: las espinillas cuelgan por delante de la contrahuella
         for i in range(len(RING)):
             a, b = ring_pt(i, dm, h), ring_pt(i + 1, dm, h)
             seg = (b - a).length
@@ -1126,60 +1155,22 @@ def build_crowd(M, rows, nsec=20, slot=0.9, prob=0.30, max_fans=850):
                 rn = (ring_nrm(i) + ring_nrm(i + 1)).normalized()
                 fans.append((pos, rn, (b - a).normalized(), h))
     rng.shuffle(fans)
+    cand = len(fans)
     fans = fans[:max_fans]
-    # sectores por ángulo alrededor del centro del estadio
-    secs = [[] for _ in range(nsec)]
-    for fan in fans:
-        ang = math.atan2(fan[0].y, fan[0].x) % (2 * math.pi)
-        secs[int(ang / (2 * math.pi) * nsec) % nsec].append(fan)
-    up = Vector((0, 0, 1))
-
-    def cube(acc, c, t, rn, hw, hd, z0, z1, col, faces):
-        """Caja con caras sueltas hacia fuera (solo las pedidas: front, left, right, top, back)."""
-        corner = lambda sx, sd, z: c + t * (hw * sx) + rn * (hd * sd) + Vector((0, 0, z))
-        v = {}
-        for sx in (-1, 1):
-            for sd in (-1, 1):
-                for z in (z0, z1):
-                    v[(sx, sd, z)] = corner(sx, sd, z)
-        spec = {
-            'front': ([(-1, -1, z0), (1, -1, z0), (1, -1, z1), (-1, -1, z1)], -rn),
-            'back': ([(-1, 1, z0), (1, 1, z0), (1, 1, z1), (-1, 1, z1)], rn),
-            'left': ([(-1, -1, z0), (-1, 1, z0), (-1, 1, z1), (-1, -1, z1)], -t),
-            'right': ([(1, -1, z0), (1, 1, z0), (1, 1, z1), (1, -1, z1)], t),
-            'top': ([(-1, -1, z1), (1, -1, z1), (1, 1, z1), (-1, 1, z1)], up),
-        }
-        base = len(acc.v)
-        idx = {}
-        for name in faces:
-            keys, want = spec[name]
-            for kx in keys:
-                if kx not in idx:
-                    idx[kx] = base + len(idx)
-                    acc.v.append(v[kx])
-            pts = [acc.v[idx[kx]] for kx in keys]
-            nrm = (pts[1] - pts[0]).cross(pts[-1] - pts[0])
-            fi = tuple(idx[kx] for kx in keys)
-            acc.f.append(fi[::-1] if nrm.dot(want) < 0 else fi)
-            acc.c.append([col] * 4)
-            acc.uv.append(None)
-
-    total = 0
-    for si_, group in enumerate(secs):
-        if not group:
-            continue
-        acc = Acc()
-        for pos, rn, t, h in group:
-            shirt = jit(rng, lin(rng.choice(pool)), 0.1)
-            skin = jit(rng, lin(rng.choice(skins)), 0.06)
-            c = Vector((pos.x, pos.y, 0.0)) + t * (rng.random() - 0.5) * 0.12
-            sz = 0.9 + rng.random() * 0.2
-            cube(acc, c, t, rn, 0.17, 0.12, h + 0.12, h + 0.12 + 0.5 * sz, shirt, ('front', 'left', 'right'))
-            cube(acc, c, t, rn, 0.1, 0.1, h + 0.64 * sz, h + 0.64 * sz + 0.2, skin, ('front', 'top'))
-        ctr = sum((v for v in acc.v), Vector()) / len(acc.v)
-        acc.build(f'anim_crowd_{si_:02d}', M['crowd'], origin=(ctr.x, ctr.y, min(v.z for v in acc.v)))
-        total += len(group)
-    print(f'hinchada: {total} personas en {sum(1 for g in secs if g)} nodos')
+    skins = [0, 0, 1, 1, 2, 3, 3, 4, 5]  # indices de la paleta de piel del motor (hinchada.js), con mas de las claras
+    out = []
+    for i, (pos, rn, t, h) in enumerate(fans):
+        combo = i % 8
+        p = pos + t * (rng.random() - 0.5) * 0.1
+        gx, gz = p.x, -p.y
+        yaw = math.atan2(-rn.x, rn.y) + (rng.random() - 0.5) * 0.3  # mira al campo, con la cabeza algo girada
+        phase = math.atan2(gz, gx) * 3 + rng.random() * 0.7
+        out.extend([round(gx, 2), round(h, 2), round(gz, 2), round(yaw, 2), combo // 4, combo % 4,
+                    rng.choice(skins), rng.randrange(256), round(phase, 2)])
+    os.makedirs(os.path.dirname(CROWD_PATH), exist_ok=True)
+    with open(CROWD_PATH, 'w', encoding='utf-8') as fh:
+        json.dump({'v': 1, 'stride': 9, 'd': out}, fh, separators=(',', ':'))
+    print(f'hinchada: {len(fans)} personas (de {cand} butacas posibles) -> {CROWD_PATH} {os.path.getsize(CROWD_PATH)} B')
 
 
 def build_vomitories(M, rows):
@@ -1404,20 +1395,25 @@ def build_scoreboards(M):
     acc = Acc()
     frame = Acc()
     for s, row in ((1, 0), (-1, 14)):
-        y = s * (SY + 12.0)
-        z = TOP_H + 0.5
+        y = s * (SY + 11.0)
+        z = TOP_H - 2.3  # colgado bajo la panza de la cubierta (antes quedaba dentro de ella: no se veía)
         w, h = 9.0, 2.6
         v0 = 1 - (row + 1) / LED_ROWS + 0.05 / LED_ROWS
         v1 = 1 - row / LED_ROWS - 0.05 / LED_ROWS
         # pantalla mirando al campo (normal -s en y)
         # mira al campo (-s en y); el texto, a la derecha de quien mira: +x en el fondo norte, -x en el sur
         a, b = Vector((-s * w / 2, y, z)), Vector((s * w / 2, y, z))
-        oface(acc, [a, b, b + Vector((0, 0, h)), a + Vector((0, 0, h))], WHITE_C, (0, -s, 0), [(0, v0), (1, v0), (1, v1), (0, v1)])
+        oface(acc, [a, b, b + Vector((0, 0, h)), a + Vector((0, 0, h))], lin(0x0a2a8a), (0, -s, 0))
         frame.mesh(*box(-w / 2 - 0.3, w / 2 + 0.3, y + s * 0.05, y + s * 0.9, z - 0.3, z + h + 0.3), lambda i, c, n, p: lit(n, lin(0x1a1d22)))
         for x in (-w / 3, w / 3):
-            frame.mesh(*box(x - 0.08, x + 0.08, y + s * 0.3, y + s * 0.5, z + h + 0.3, TOP_H + 3.6), lambda i, c, n, p: lin(0x30343a))
-    acc.build('nocast_scoreboard', M['led'])
+            frame.mesh(*box(x - 0.08, x + 0.08, y + s * 0.3, y + s * 0.5, z + h + 0.3, TOP_H + 1.2), lambda i, c, n, p: lin(0x30343a))
+    acc.build('nocast_scoreboard', M['blue_glow'])  # pantalla azul encendida: el logo ocupa el sitio del texto
     frame.build('nocast_scoreboard_frame', M['steel'])
+    # el logo del juego, grande, en la pantalla de cada marcador (mirando al campo, 8 cm por delante)
+    logo = Acc()
+    for s, row in ((1, 0), (-1, 14)):
+        logo_quad(logo, (0, s * (SY + 11.0), TOP_H - 2.3 + 1.3), (s, 0, 0), 2.4, (0, -s, 0), 0.08)
+    logo.build('nocast_scoreboard_logo', M['logo'])
 
 
 def build_dugouts(M):
@@ -1432,7 +1428,7 @@ def build_dugouts(M):
 
 
 def build_facade_sign(M):
-    """Rótulo de la fachada este (la principal): letras blancas encendidas y un emblema de balón de golf con corona."""
+    """Rótulo de la fachada este (la principal): letras blancas encendidas y el logo del juego debajo."""
     P0, P1, nrm = side_line('E')
     axis = (P1 - P0)
     Ls = axis.length
@@ -1463,26 +1459,12 @@ def build_facade_sign(M):
             oface(acc, [a + Vector((0, 0, z - px * 0.92)), b + Vector((0, 0, z - px * 0.92)), b + Vector((0, 0, z)), a + Vector((0, 0, z))], WHITE_C, nrm)
             c = c1
     acc.build('nocast_facade_letters', M['light'])
-    # emblema: disco dorado con hoyuelos, corona y estrellas (en el centro de la fachada este, bajo el rótulo)
-    mid = (P0 + P1) / 2 + nrm * (FACADE_D + 1.9)
-    em = Acc()
-    gold = lin(0xf2c94c)
-    zc = TOP_H - 4.6
-    M_ = Matrix.Translation((mid.x, mid.y, zc)) @ Matrix.Rotation(math.pi / 2, 4, 'Y')
-    em.mesh(*prism(40, 2.4, 2.4, 0.35, z0=-0.2), lambda i, c, n, p: lit(n, gold), M_)
-    em.mesh(*prism(40, 2.0, 2.0, 0.2, z0=0.12), lambda i, c, n, p: lin(0xf6f7f9), M_)
-    v, f = ico(0)
-    rng = random.Random(5)
-    for k in range(26):
-        a = rng.random() * 2 * math.pi
-        rr = 1.75 * math.sqrt(rng.random())
-        em.mesh(v, f, lambda i, c, n, p: lin(0xc9ced6), Matrix.Translation((mid.x + 0.32, mid.y + rr * math.cos(a), zc + rr * math.sin(a))) @ Matrix.Diagonal((0.05, 0.16, 0.16, 1)))
-    # corona: aro y cinco puntas
-    em.mesh(*box(-0.2, 0.2, -1.6, 1.6, 2.5, 2.95), lambda i, c, n, p: lit(n, gold), Matrix.Translation((mid.x, mid.y, zc)))
-    for k in range(5):
-        yy = -1.4 + k * 0.7
-        em.mesh(*prism(4, 0.28, 0.02, 0.9, z0=2.95, rot=math.pi / 4), lambda i, c, n, p: lit(n, gold), Matrix.Translation((mid.x, mid.y + yy, zc)))
-    em.build('nocast_facade_emblem', M['steel'])
+    # el logo del juego sobre la entrada principal (fachada este), por fuera, 40 cm por delante de los pilares
+    # (desde la calle, mirando la fachada, el ancho avanza hacia +axis)
+    mid = (P0 + P1) / 2 + nrm * (FACADE_D + 2.0)
+    lg = Acc()
+    logo_quad(lg, (mid.x, mid.y, TOP_H - 6.2), axis, 8.4, nrm, 0.0)
+    lg.build('nocast_facade_logo', M['logo'])
 
 
 # =====================================================================================================================
@@ -1491,12 +1473,17 @@ def build_facade_sign(M):
 def build_surroundings(M):
     rng = random.Random(21)
     ground = Acc()
-    # suelo general (asfalto) y la plaza que rodea el estadio
+    # suelo general (asfalto) y la plaza que rodea el estadio. Las capas van a 2-3 cm unas de otras (antes 1 cm: en la
+    # vista general, de lejos, parpadeaban). El asfalto deja un hueco bajo el campo: el césped del modelo lo tapa y así
+    # no cubre el agua del motor en la ría (a -0,12 m), que se veía como un rectángulo negro
     E = 420.0
-    ground.face([(-E, -E, -0.06), (E, -E, -0.06), (E, E, -0.06), (-E, E, -0.06)], lin(ASPHALT))
-    sweep(ground, FACADE_D, -0.03, FACADE_D + 16.0, -0.03, lambda i, n: lin(PAVING))
+    hx, hy = SX, SY  # el césped (nocast_floor) cubre todo este rectángulo
+    for q in ([(-E, -E), (E, -E), (E, -hy), (-E, -hy)], [(-E, hy), (E, hy), (E, E), (-E, E)],
+              [(-E, -hy), (-hx, -hy), (-hx, hy), (-E, hy)], [(hx, -hy), (E, -hy), (E, hy), (hx, hy)]):
+        ground.face([(x, y, -0.10) for x, y in q], lin(ASPHALT))
+    sweep(ground, FACADE_D, -0.05, FACADE_D + 16.0, -0.05, lambda i, n: lin(PAVING))
     # bajo la grada: suelo neutro hasta la fachada (por si se ve entre torres)
-    sweep(ground, 0.0, -0.04, FACADE_D, -0.04, lambda i, n: lin(0x3a3d42))
+    sweep(ground, 0.0, -0.075, FACADE_D, -0.075, lambda i, n: lin(0x3a3d42))
     # avenidas: líneas discontinuas y aceras de las manzanas
     blocks = []
     BW, BH, ST = 42.0, 36.0, 14.0  # manzana y calle
@@ -1511,7 +1498,7 @@ def build_surroundings(M):
             blocks.append((x0, x1, y0, y1))
     walk = lin(0x9a968f)
     for x0, x1, y0, y1 in blocks:
-        ground.face([(x0 - 2, y0 - 2, -0.02), (x1 + 2, y0 - 2, -0.02), (x1 + 2, y1 + 2, -0.02), (x0 - 2, y1 + 2, -0.02)], walk)
+        ground.face([(x0 - 2, y0 - 2, -0.03), (x1 + 2, y0 - 2, -0.03), (x1 + 2, y1 + 2, -0.03), (x0 - 2, y1 + 2, -0.03)], walk)
     dash = lin(0xd8d6cf)
     inside = lambda px, py: abs(px) < clear_x and abs(py) < clear_y  # el estadio y su plaza: sin calle
     for x in xs:
@@ -1519,13 +1506,13 @@ def build_surroundings(M):
         for y in np.arange(-200, 200, 8):
             if inside(xc, y):
                 continue
-            ground.face([(xc - 0.1, y, -0.015), (xc + 0.1, y, -0.015), (xc + 0.1, y + 3, -0.015), (xc - 0.1, y + 3, -0.015)], dash)
+            ground.face([(xc - 0.1, y, -0.07), (xc + 0.1, y, -0.07), (xc + 0.1, y + 3, -0.07), (xc - 0.1, y + 3, -0.07)], dash)
     for y in ys:
         yc = y - ST / 2
         for x in np.arange(-200, 200, 8):
             if inside(x, yc):
                 continue
-            ground.face([(x, yc - 0.1, -0.015), (x + 3, yc - 0.1, -0.015), (x + 3, yc + 0.1, -0.015), (x, yc + 0.1, -0.015)], dash)
+            ground.face([(x, yc - 0.1, -0.07), (x + 3, yc - 0.1, -0.07), (x + 3, yc + 0.1, -0.07), (x, yc + 0.1, -0.07)], dash)
     ground.build('nocast_ground', M['ground'])
     # edificios: varios por manzana, alturas a lo Madrid (ladrillo y crema), con ventanas encendidas
     city = Acc()
@@ -1693,6 +1680,7 @@ def render_checks(L, outdir, only='', gpu=False):
         ('tee', Vector((tx, ty - 3.5, 1.6)), Vector((tx, ty + 6, 0.4)), 62),
         ('interior', Vector((30, -6, 16)), Vector((-12, 6, 6)), 70),
         ('goal', Vector((0, 15, 1.5)), Vector((0, 28, 0.8)), 60),
+        ('scoreboard', Vector((0, -6, 1.7)), Vector((0, SY + 11, TOP_H - 1.0)), 30),
         ('tunnel', Vector((12, 3.5, 1.6)), Vector((3, 0, 0.4)), 62),
         ('facade', Vector((SX + FACADE_D + 52, -48, 32)), Vector((SX + FACADE_D, 0, 15)), 50),
         ('street', Vector((SX + FACADE_D + 12, -SY - 30, 1.8)), Vector((SX + FACADE_D - 4, 0, 14)), 70),
@@ -1781,6 +1769,8 @@ def pack_glb(path):
         if m.get('name') == 'estadio_net':
             m['alphaMode'] = 'MASK'
             m['alphaCutoff'] = 0.5
+        elif m.get('name') == 'estadio_logo':
+            m['alphaMode'] = 'BLEND'  # bordes suaves; el logo va suelto delante de la pared
     for key in ('extensionsUsed', 'extensionsRequired'):
         j[key] = sorted(set(j.get(key, [])) | {'KHR_mesh_quantization'})
     js = json.dumps(j, separators=(',', ':')).encode()
@@ -1793,18 +1783,20 @@ def pack_glb(path):
 
 
 def main():
+    global TMP, CROWD_PATH
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
     ap = argparse.ArgumentParser()
     ap.add_argument('--layout', default=os.path.join(HERE, 'layout.json'))
     ap.add_argument('--glb', default=os.path.join(ROOT, 'public', 'models', 'estadio-blender.glb'))
     ap.add_argument('--blend', default=os.path.join(HERE, 'estadio.blend'))
+    ap.add_argument('--crowd', default=CROWD_PATH)
     ap.add_argument('--render', default='')
     ap.add_argument('--only-render', default='')
     ap.add_argument('--gpu', action='store_true')
     ap.add_argument('--tmp', default=os.path.join(HERE, '.tmp'))
     a = ap.parse_args(argv)
-    global TMP
     TMP = a.tmp
+    CROWD_PATH = a.crowd
     os.makedirs(TMP, exist_ok=True)
     with open(a.layout, encoding='utf-8') as fh:
         L = Layout(json.load(fh))

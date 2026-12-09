@@ -13,6 +13,7 @@ import { DecorBuilder, decorLevel, glowLambert } from './decorKit.js';
 //   cactus    cactus con brazos y flores / eje con estrella / vagoneta de oro
 //   basalt    corona de obsidiana con el núcleo encendido / cuchillas con vetas de lava / gólem de magma
 //   neon      reactor con anillo y cristal / barra de energía / cubo con circuitos
+//   stadium   balón de fútbol (pentágonos y hexágonos) / aspersor de riego con chorros / peto acolchado del portero
 // - Lo que se ve es lo que choca: a la altura de la bola la seta mide su radio (como mucho, 4 cm de hueco); el aspa, su
 //   largo y 2 · WALL_HALF de grueso (como mucho, 1,2 cm de hueco a cada lado); y el bloque, su planta (la barca lleva
 //   las esquinas achaflanadas 4,5 cm). Lo que sobresale va por encima de la bola.
@@ -23,7 +24,7 @@ import { DecorBuilder, decorLevel, glowLambert } from './decorKit.js';
 // - El aspa lleva siempre dos colores de aviso (`warn`) a tramos simétricos, para leer el giro en todos los temas.
 // - Sin rng: las irregularidades salen del índice. La calidad solo cambia las caras.
 
-export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon'];
+export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium'];
 export const OBSTACLE_CALLS = 1;
 /**
  * Tope de triángulos por pieza. Antes, en todas las calidades: seta 2.740 (2.540 con lava), aspa 364 y bloque 24, en
@@ -279,6 +280,72 @@ function warnBar(b, len, s, { ch = 0.05, band = null, inset = 0 } = {}) {
   }
 }
 
+// ---------- balón de fútbol (familia stadium) ----------
+
+/** Icosaedro unidad: 12 vértices y 20 caras (cada vértice será un pentágono del balón). */
+const ICO = (() => {
+  const t = (1 + Math.sqrt(5)) / 2;
+  const v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(unit);
+  const faces = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  return { v, faces };
+})();
+
+/**
+ * Balón de fútbol de radio R con el centro en (0, cy, 0), recortado en y = 0 (apoya en el césped). Cada cara del
+ * icosaedro se parte en N x N (N múltiplo de 3): los triángulos del tercio de cada vértice forman los 12 pentágonos
+ * (color `patch`) y el resto los 20 hexágonos (color `leather`): un balón clásico exacto. `turn` gira el balón.
+ */
+function football(b, R, cy, N, turn, leather, patch, seam) {
+  const ct = Math.cos(turn), st = Math.sin(turn), ct2 = Math.cos(turn * 0.7 + 0.4), st2 = Math.sin(turn * 0.7 + 0.4);
+  const rot = ([x, y, z]) => {
+    const x1 = x * ct - z * st, z1 = x * st + z * ct;
+    return [x1, y * ct2 - z1 * st2, y * st2 + z1 * ct2];
+  };
+  const v = ICO.v.map(rot);
+  const at = (p) => [p[0] * R, p[1] * R + cy, p[2] * R];
+  const put = (poly, c) => {
+    // recorte con el plano y = 0 (Sutherland-Hodgman) y abanico; se saltan las astillas sin área
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length];
+      if (p[1] >= 0) out.push(p);
+      if ((p[1] >= 0) !== (q[1] >= 0)) {
+        const k = p[1] / (p[1] - q[1]);
+        out.push([p[0] + (q[0] - p[0]) * k, 0, p[2] + (q[2] - p[2]) * k]);
+      }
+    }
+    for (let i = 1; i + 1 < out.length; i++) {
+      const [p, q, r] = [out[0], out[i], out[i + 1]];
+      const n = cross(sub(q, p), sub(r, p));
+      if (Math.hypot(...n) < 1e-7) continue;
+      const nrm = (w) => unit([w[0], w[1] - cy, w[2]]);
+      b.vertex(p, nrm(p), c.color, c.glow);
+      b.vertex(q, nrm(q), c.color, c.glow);
+      b.vertex(r, nrm(r), c.color, c.glow);
+    }
+  };
+  for (const [ia, ib, ic] of ICO.faces) {
+    const A = v[ia], B = v[ib], C = v[ic];
+    const pt = (i, j) => {
+      const k = N - i - j;
+      return at(unit([(A[0] * k + B[0] * i + C[0] * j) / N, (A[1] * k + B[1] * i + C[1] * j) / N, (A[2] * k + B[2] * i + C[2] * j) / N]));
+    };
+    // color por el centro del triángulo en baricéntricas: cerca de un vértice (más de 2/3), pentágono
+    const color = (bi, bj) => {
+      const bk = 1 - bi - bj, top = Math.max(bi, bj, bk);
+      if (top > 2 / 3) return patch;
+      return top > 2 / 3 - 0.75 / N && seam ? seam : leather;
+    };
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j + i < N; j++) {
+        put([pt(i, j), pt(i + 1, j), pt(i, j + 1)], color((i + 1 / 3) / N, (j + 1 / 3) / N));
+        if (i + j + 1 < N) put([pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)], color((i + 2 / 3) / N, (j + 2 / 3) / N));
+      }
+    }
+  }
+}
+const BALL_N = { low: 3, medium: 6, high: 6 };
+
 // ---------- setas (una función por familia) ----------
 // r = radio de choque; H = alto total. Por debajo de BUMPER_BASE_H nada pasa de 1,06 r; por encima, de 1,26 r.
 
@@ -473,6 +540,11 @@ const BUMPERS = {
     gem(b, [0, mid, 0], r * 0.26, H - mid, mid - 0.365, 6, paint(0xffffff, s.glow), light);
     torus(b, r * 0.5, 0.014, mid, n, 4, (j) => (Math.floor((j / n) * 8) % 2 ? other : light));
   },
+  // balón de fútbol apoyado en el césped: radio de choque y el mismo alto que las setas (como mucho 1,5 cm más)
+  stadium(b, r, H, s, main, L, index) {
+    const R = r, cy = H + 0.015 - R;
+    football(b, R, cy, BALL_N[L], 0.9 * index + 0.3, paint(s.body), paint(main, s.glow), L === 'high' ? shade(s.body, 0.82) : null);
+  },
 };
 
 // ---------- aspas ----------
@@ -637,6 +709,36 @@ const SPINNERS = {
     ]);
     gem(b, [0, 0.7, 0], 0.09, 0.14, 0.14, 6, paint(0xffffff, s.glow), light);
     torus(b, 0.17, 0.016, 0.7, HUB_SIDES[L] * 2, 4, (j) => (j % 4 < 2 ? light : other));
+  },
+  // aspersor de riego: tubo a franjas de aviso (azul y blanco), boquillas con chorros de agua que suben y se abren
+  // hacia las puntas, y el cabezal del aspersor en el eje con su tapa del color del obstáculo
+  stadium(b, len, s, main, L) {
+    warnBar(b, len, s, { ch: 0.06 });
+    const y = SPINNER_LIFT + SPINNER_H, water = paint(0xbfe6ff, 0.35 + s.glow), mist = paint(0xffffff, 0.5 + s.glow);
+    const nozzle = shade(s.trim, 0.55);
+    const count = Math.max(1, Math.round((len / 2 - HUB_R) / 0.45));
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < count; k++) {
+        const x = side * (HUB_R + 0.12 + ((len / 2 - HUB_R - 0.2) * (k + 0.5)) / count);
+        // boquilla: dado pequeño sobre el tubo
+        box(b, [x - 0.025, x + 0.025], [y - 0.01, y + 0.03], [-0.025, 0.025], nozzle, shade(s.trim, 0.8));
+        // tres chorros en abanico, cada vez más abiertos hacia la punta
+        const reach = 0.12 + 0.05 * k;
+        for (const [dx, hh] of [[-0.06, 0.2], [0.04, 0.28], [0.14, 0.22]]) {
+          const tx = side * Math.min(len / 2 - 0.03, Math.abs(x + side * (dx + reach * 0.4)));
+          spike(b, [x, y + 0.02, 0], [tx, y + hh + 0.04 * fixed(k, side + 2), 0], 0.014, 4, water, mist);
+        }
+      }
+    }
+    // cabezal: base ancha, cuerpo gris, anillo del color del obstáculo y tapa giratoria con su boquilla
+    hub(b, L, 0.6, [
+      [1, 0, 0.96, 0.12, shade(s.trim, 0.45), shade(s.trim, 0.7)],
+      [0.72, 0.14, 0.68, 0.62, shade(s.trim, 0.75), paint(s.trim)],
+      [0.86, 0.64, 0.86, 0.76, paint(main, s.glow)],
+      [0.7, 0.78, 0.5, 0.94, paint(s.body), shade(s.body, 0.85)],
+      [0.5, 0.94, 0, 1, shade(s.trim, 0.6)],
+    ]);
+    gem(b, [0, 0.62, 0], 0.05, 0.12, 0.03, 6, mist, water);
   },
 };
 
@@ -840,6 +942,27 @@ const MOVERS = {
       strip(b, [g * x, h + 0.004, -z], [g * x, h + 0.004, z], up, 0.012, other);
     }
     gem(b, [0, h + 0.02, 0], Math.min(0.1, z * 0.7), MOVER_TOP - h - 0.02, 0.06, 6, paint(0xffffff, s.glow), warn);
+  },
+  // peto acolchado del portero: bloque blando con dos franjas blancas, el número 1 en los lados largos, el canto de
+  // arriba en blanco y dos guantes de portero encima (oro, con la palma blanca)
+  stadium(b, w, d, s, main) {
+    const h = MOVER_H - 0.012, ch = 0.05, white = paint(s.body), pad = paint(main, s.glow * 0.5), sides = faces(w, d);
+    block(b, w, h, d, ch, shade(main, 0.55), pad, paint(s.trim));
+    for (const f of sides) {
+      for (const yy of [0.09, 0.27]) strip(b, onFace(f, 0.01, yy), onFace(f, f.len - 0.01, yy), f.n, 0.022, white);
+    }
+    // número 1 en el centro de los lados largos
+    for (const f of [sides[0], sides[2]]) {
+      const c = f.len / 2;
+      strip(b, onFace(f, c + 0.01, 0.13, 0.003), onFace(f, c + 0.01, 0.23, 0.003), f.n, 0.014, paint(s.colors[2] ?? 0xf2c94c, s.glow));
+      strip(b, onFace(f, c + 0.01, 0.23, 0.004), onFace(f, c - 0.025, 0.205, 0.004), f.n, 0.011, paint(s.colors[2] ?? 0xf2c94c, s.glow));
+    }
+    // guantes: palma blanca, dorso oro, apoyados en la tapa
+    const gx = Math.max(0.06, w / 2 - 0.12), gz = Math.min(0.06, d / 2 - 0.06);
+    for (const g of [-1, 1]) {
+      box(b, [g * gx - 0.055, g * gx + 0.055], [h - 0.004, MOVER_TOP - 0.03], [-gz - 0.035, -gz + 0.035], paint(0xf2c94c, s.glow), white);
+      box(b, [g * gx - 0.045, g * gx + 0.045], [MOVER_TOP - 0.03, MOVER_TOP], [-gz - 0.03, -gz + 0.03], white);
+    }
   },
 };
 

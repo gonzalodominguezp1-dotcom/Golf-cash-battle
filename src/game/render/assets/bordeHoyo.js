@@ -7,13 +7,13 @@ import { DecorBuilder, decorLevel, disposeDecor, glowLambert } from './decorKit.
 //
 // - UNA malla plana (1 llamada), pegada al green: la bola rueda por encima sin hundirse y no puede tapar el hoyo.
 // - Siempre empieza con un aro claro (`ring`) del ancho de siempre: el hoyo se distingue igual en todos los temas.
-// - Dibujos (theme.decor.cupRim.kind): petals, shells, glyphs, frost, sunburst, leaves, stars, magma y tech.
+// - Dibujos (theme.decor.cupRim.kind): petals, shells, glyphs, frost, sunburst, leaves, stars, magma, tech y stadium.
 // - Las piezas que se solapan se pintan por orden de triángulos: no escribe profundidad y va desplazada hacia la
 //   cámara (polygonOffset), para no parpadear ni con el césped ni entre piezas.
 // - Lo que brilla (aGlow) puede latir (`pulse`): en JS solo cambia un uniforme. Sin luces.
 // - Sin rng: las irregularidades son fijas. La calidad solo cambia en cuántos tramos se parten los arcos.
 
-export const CUP_RIM_KINDS = ['petals', 'shells', 'glyphs', 'frost', 'sunburst', 'leaves', 'stars', 'magma', 'tech'];
+export const CUP_RIM_KINDS = ['petals', 'shells', 'glyphs', 'frost', 'sunburst', 'leaves', 'stars', 'magma', 'tech', 'stadium'];
 export const CUP_RIM_CALLS = 1;
 /** Tope de triángulos. Antes: aro de 80; con lava, además, 194 entre roca, anillo y grietas (11 llamadas más). */
 export const CUP_RIM_BUDGET = { low: 195, medium: 260, high: 340 };
@@ -156,6 +156,15 @@ const DRAW = {
     for (let k = 0; k < 3; k++) arc(b, R0 + 0.14, R0 + 0.17, (k / 3) * TAU + 0.2, ((k + 1) / 3) * TAU - 0.2, 4 + 2 * ARC_SEGS[L], paint(s.b, s.glow));
     for (let k = 0; k < 24; k++) arc(b, R0 + 0.24, R0 + (k % 6 ? 0.27 : 0.36), (k / 24) * TAU - 0.02, (k / 24) * TAU + 0.02, 1, paint(k % 6 ? s.a : s.c, s.glow));
     for (let k = 0; k < 4; k++) leaf(b, ((k + 0.5) / 4) * TAU, R0 + 0.42, -0.1, 0.11, paint(s.c, s.glow), paint(s.c, s.glow), 0, 0.02);
+  },
+  // estadio: punto de cal del centro del campo. Aro de cal ancho, corona de pentágonos de balón (azul y oro),
+  // círculo de cal a trazos y cuatro flechas de oro hacia fuera
+  stadium(b, s, L) {
+    const chalk = paint(s.a, s.glow * 0.5);
+    arc(b, R0, R0 + 0.06, 0, TAU, RING_SEGS[L] / 2, chalk, paint(s.tip, s.glow * 0.3));
+    for (let k = 0; k < 10; k++) disc(b, polar(R0 + 0.16, ((k + 0.5) / 10) * TAU), 0.045, 5, paint(k % 2 ? s.c : s.b, s.glow), ((k + 0.5) / 10) * TAU);
+    for (let k = 0; k < 20; k++) arc(b, R0 + 0.3, R0 + 0.33, (k / 20) * TAU + 0.05, ((k + 1) / 20) * TAU - 0.05, ARC_SEGS[L], chalk);
+    for (let k = 0; k < 4; k++) leaf(b, (k / 4) * TAU, R0 + 0.4, 0.12, 0.1, paint(s.c, s.glow), paint(s.tip, s.glow), 0, 0.05);
   },
 };
 

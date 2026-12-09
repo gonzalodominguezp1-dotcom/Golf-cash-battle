@@ -155,11 +155,16 @@ export function resolveHide(hide) {
   return { layers, unknown };
 }
 
-/** El modelo del hoyo bien formado ({ url, hide }) o null. */
+/**
+ * El modelo del hoyo bien formado ({ url, hide }) o null. Si trae `crowd` (url de un JSON con la hinchada instanciada:
+ * assets/hinchada.js) sale también en la especificación; sin él, no hay clave.
+ */
 export function modelSpecOf(course) {
   const m = course?.model;
   if (!m || typeof m.url !== 'string' || !m.url) return null;
-  return { url: m.url, hide: Array.isArray(m.hide) ? m.hide : [] };
+  const spec = { url: m.url, hide: Array.isArray(m.hide) ? m.hide : [] };
+  if (typeof m.crowd === 'string' && m.crowd) spec.crowd = m.crowd;
+  return spec;
 }
 
 /**
@@ -185,16 +190,25 @@ export function nodeFlags(name = '') {
   return flags;
 }
 
+/** Ritmo del público: amplitud del salto (m) y saltos por segundo. La hinchada del vertex shader usa estos mismos valores. */
+export const CROWD_HOP = Object.freeze({ amp: 0.12, rate: 2.2, wave: 0.8 });
+
 /**
- * Salto de un bloque de público (`anim_crowd*`): desplazamiento vertical (m, de 0 a amp) en el tiempo t.
+ * Ánimo del público en el tiempo t, de 0 (quieto) a 1: lo que mueve el salto (crowdHop) y sube los brazos de la
+ * hinchada instanciada (assets/hinchada.js, que repite esta misma fórmula en GLSL).
  * Saltan a ráfagas (seno al cuadrado, solo la parte positiva) y una onda lenta con la fase hace que las secciones
  * se turnen (ola mexicana). Determinista, sin azar.
  */
-export function crowdHop(t, phase, amp = 0.12, rate = 2.2) {
+export function crowdCheer(t, phase, rate = CROWD_HOP.rate) {
   const hop = Math.sin(t * rate * 2 * Math.PI + phase);
   const burst = hop > 0 ? hop * hop : 0;
-  const wave = 0.5 + 0.5 * Math.sin(t * 0.8 - phase); // la ola recorre la grada
-  return amp * burst * (0.25 + 0.75 * wave * wave);
+  const wave = 0.5 + 0.5 * Math.sin(t * CROWD_HOP.wave - phase); // la ola recorre la grada
+  return burst * (0.25 + 0.75 * wave * wave);
+}
+
+/** Salto del público (`anim_crowd*` o la hinchada): desplazamiento vertical (m, de 0 a amp) en el tiempo t. */
+export function crowdHop(t, phase, amp = CROWD_HOP.amp, rate = CROWD_HOP.rate) {
+  return amp * crowdCheer(t, phase, rate);
 }
 
 /** Índice del segmento [[ax, az], [bx, bz]] más cercano al punto (x, z), y su distancia. -1 sin segmentos. */
