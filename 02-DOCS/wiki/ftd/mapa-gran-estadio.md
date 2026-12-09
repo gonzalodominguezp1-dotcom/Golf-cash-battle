@@ -1,7 +1,7 @@
 ---
 author: Chakets (compañero, rama la-chaqueta-bionica)
 branch: la-chaqueta-bionica-estadio
-status: review
+status: done
 ---
 
 # El Gran Estadio (hoyo 21, índice 20)
@@ -66,3 +66,15 @@ Trabajo repartido: capturas en vivo revisadas por agentes Haiku, revisión mía,
       por turnos (`crowdHop`, ola que recorre el estadio); quietos en calidad baja o con movimiento reducido.
 - [x] `pnpm test` en verde (2373/2373, 2026-12-09).
 - [x] Sonido: ambiente `stadium` (murmullo de grada con vaivenes y cánticos lejanos) y rugido al embocar (`crowdCheer`).
+
+## Tercera vuelta y cierre (2026-12-09)
+
+- Vista general sin parpadeo: plano cercano de la cámara según la distancia (`cameraNear`, gestureRules.js) y capas del suelo de la ciudad separadas 2-3 cm.
+- Dos aceleradores y un salto nuevo en la banda izquierda (`ESTADIO_SALTO`); perfecto sigue en 7.
+- Tema `stadium` con assets propios (vallas LED, postes, balones, peto del portero, aspersores, punto de cal, rampa, aceleradores, calvas, confeti, portal, césped): commit d2843b3.
+- Hinchada instanciada: hombres y mujeres con brazos y piernas, 4 ropas, ola en el shader (`assets/hinchada.js`, `estadio-crowd.json`); 200/420/1000 personas por calidad.
+- Logo del juego (de `public/icon-maskable.svg`) en los dos marcadores y en la fachada este.
+- Ría con el agua del juego: el asfalto de la ciudad deja hueco bajo el campo.
+- Online: spec [gran-estadio-mesas](../sdd/specs/gran-estadio-mesas.md) aprobada, panel de 3 revisores PASS, `submit-hole` desplegada y migración `20261209200000_gran_estadio_online.sql` aplicada en producción (verificado con `supabase migration list`).
+
+Pendiente conocido: la fachada con el logo queda de canto en la vista general por defecto; el revisor de la hinchada pide más diferencia hombre/mujer y brazos menos rígidos.
