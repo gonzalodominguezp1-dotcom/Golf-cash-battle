@@ -14,6 +14,7 @@ import { DecorBuilder, decorLevel, glowLambert } from './decorKit.js';
 //   basalt    corona de obsidiana con el núcleo encendido / cuchillas con vetas de lava / gólem de magma
 //   neon      reactor con anillo y cristal / barra de energía / cubo con circuitos
 //   stadium   balón de fútbol (pentágonos y hexágonos) / aspersor de riego con chorros / peto acolchado del portero
+//   casino    pila de fichas de póker / rastrillo de crupier / dado (o fila de dados) de casino
 // - Lo que se ve es lo que choca: a la altura de la bola la seta mide su radio (como mucho, 4 cm de hueco); el aspa, su
 //   largo y 2 · WALL_HALF de grueso (como mucho, 1,2 cm de hueco a cada lado); y el bloque, su planta (la barca lleva
 //   las esquinas achaflanadas 4,5 cm). Lo que sobresale va por encima de la bola.
@@ -24,7 +25,7 @@ import { DecorBuilder, decorLevel, glowLambert } from './decorKit.js';
 // - El aspa lleva siempre dos colores de aviso (`warn`) a tramos simétricos, para leer el giro en todos los temas.
 // - Sin rng: las irregularidades salen del índice. La calidad solo cambia las caras.
 
-export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium'];
+export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino'];
 export const OBSTACLE_CALLS = 1;
 /**
  * Tope de triángulos por pieza. Antes, en todas las calidades: seta 2.740 (2.540 con lava), aspa 364 y bloque 24, en
@@ -346,6 +347,172 @@ function football(b, R, cy, N, turn, leather, patch, seam) {
 }
 const BALL_N = { low: 3, medium: 6, high: 6 };
 
+// ---------- casino: fichas de póker, rastrillo de crupier y dados ----------
+
+/**
+ * Polígono convexo (en orden) con una normal por vértice; se parte en abanico y cada triángulo se da la vuelta si hace
+ * falta para mirar hacia `out`. Los triángulos sin área (puntos que coinciden) se saltan.
+ */
+function facet(b, pts, nrm, cols, out) {
+  for (let i = 1; i + 1 < pts.length; i++) {
+    let o = [0, i, i + 1];
+    const f = cross(sub(pts[o[1]], pts[o[0]]), sub(pts[o[2]], pts[o[0]]));
+    if (Math.hypot(...f) < 1e-9) continue;
+    if (f[0] * out[0] + f[1] * out[1] + f[2] * out[2] < 0) o = [0, i + 1, i];
+    for (const k of o) b.vertex(pts[k], nrm[k], cols[k].color, cols[k].glow);
+  }
+}
+const same = (v, n = 4) => Array.from({ length: n }, () => v);
+
+/** Lados de una ficha según la calidad: caras, si lleva muescas (el canto de las rayas, metido) y su bisel arriba (m). */
+const CHIP = { low: { sides: 18, notch: false }, medium: { sides: 18, notch: true }, high: { sides: 24, notch: true } };
+const CHIP_BEVEL = 0.012;
+const CHIP_NOTCH = 0.975; // radio del canto en las rayas (muescas)
+const CHIP_TOP = 0.965; // radio del borde de arriba (bisel)
+
+/**
+ * Ficha de póker de radio R, de y0 a y1, centrada en (cx, cz) y girada `rot`. Canto con rayas (una de cada tres caras,
+ * metidas como muescas en Medio y Alto) y cara de arriba: corona con las rayas y, si `full`, filete a trazos y centro
+ * algo más claro (las de abajo, tapadas por la de encima, solo llevan la corona: el resto no se ve).
+ */
+function chip(b, { cx, cz, y0, y1, R, rot, L, color, stripe, label, full }) {
+  const { sides: n, notch } = CHIP[L];
+  const spot = (j) => j % 3 === 0;
+  const rad = (j) => R * (notch && spot(j) ? CHIP_NOTCH : 1);
+  const ang = (j) => rot + (j / n) * TAU;
+  const at = (r, a, y) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
+  const yb = y1 - CHIP_BEVEL;
+  const body = (j) => (spot(j) ? stripe : color);
+  const low = (c) => ({ color: c.color.clone().multiplyScalar(0.72), glow: c.glow });
+  for (let j = 0; j < n; j++) {
+    const a = ang(j), d = ang(j + 1), r = rad(j), m = (a + d) / 2, c = body(j);
+    const na = [Math.cos(a), 0, Math.sin(a)], nd = [Math.cos(d), 0, Math.sin(d)], out = [Math.cos(m), 0, Math.sin(m)];
+    // canto (recto) y bisel de arriba
+    facet(b, [at(r, a, y0), at(r, d, y0), at(r, d, yb), at(r, a, yb)], [na, nd, nd, na], [low(c), low(c), c, c], out);
+    const ua = unit([Math.cos(a), 1.4, Math.sin(a)]), ud = unit([Math.cos(d), 1.4, Math.sin(d)]);
+    facet(b, [at(r, a, yb), at(r, d, yb), at(r * CHIP_TOP, d, y1), at(r * CHIP_TOP, a, y1)], [na, nd, ud, ua], same(c), unit([out[0], 1.4, out[2]]));
+    // corona de arriba (con las rayas)
+    const up = [0, 1, 0];
+    facet(b, [at(r * CHIP_TOP, a, y1), at(r * CHIP_TOP, d, y1), at(R * 0.74, d, y1), at(R * 0.74, a, y1)], same(up), same(c), up);
+    if (full) {
+      // filete a trazos y centro (la etiqueta de la ficha)
+      const dash = j % 2 ? stripe : label;
+      facet(b, [at(R * 0.74, a, y1), at(R * 0.74, d, y1), at(R * 0.68, d, y1), at(R * 0.68, a, y1)], same(up), same(dash), up);
+      facet(b, [at(R * 0.68, a, y1), at(R * 0.68, d, y1), [cx, y1, cz]], same(up, 3), same(label, 3), up);
+    }
+    // muesca: pared entre una cara metida y su vecina (de abajo al borde de arriba)
+    const r2 = rad(j + 1);
+    if (Math.abs(r - r2) > 1e-9) {
+      const tan = [-Math.sin(d), 0, Math.cos(d)], dir = r2 < r ? tan : tan.map((v) => -v);
+      const wall = shade(stripe.color.getHex(), 0.6, stripe.glow);
+      facet(b, [at(r, d, y0), at(r2, d, y0), at(r2, d, yb), at(r, d, yb)], same(dir), same(wall), dir);
+      facet(b, [at(r, d, yb), at(r2, d, yb), at(r2 * CHIP_TOP, d, y1), at(r * CHIP_TOP, d, y1)], same(dir), same(wall), dir);
+    }
+  }
+}
+
+/** Fichas de la pila. */
+const CHIP_COUNT = 5;
+
+/** Raya y centro de una ficha de color `hex`: rayas marfil (en la blanca, del primer color), centro algo más claro. */
+function chipPaint(s, hex) {
+  const light = new THREE.Color(hex);
+  const pale = 0.2126 * light.r + 0.7152 * light.g + 0.0722 * light.b > 0.5;
+  const stripeHex = pale ? s.colors[0] : s.body;
+  return {
+    color: paint(hex, s.glow * 0.3),
+    stripe: paint(stripeHex, s.glow * 0.6),
+    label: pale ? blend(hex, 0xffffff, 0.35, s.glow * 0.3) : blend(hex, s.body, 0.22, s.glow * 0.3),
+  };
+}
+
+/**
+ * Dado de casino: caja de esquinas redondeadas (cada vértice de una rejilla en la caja se lleva a la caja interior más
+ * `rad` en la dirección que sale de ella: radio por eje, rx = rz en los cantos verticales y ry en los de arriba). Sin
+ * cara de abajo. Puntos blancos en la cara de arriba y los lados (`faces`: [cara, valor], hasta que no quepan).
+ */
+const PIPS = {
+  1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+  5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]],
+};
+function die(b, { cx, cz, ex, ez, h, rh, rv, body, edge, side, pip, faces, pipSides }) {
+  const lo = [cx - ex + rh, 0, cz - ez + rh], hi = [cx + ex - rh, h - rv, cz + ez - rh], rr = [rh, rv, rh];
+  const map = (v) => {
+    const inner = v.map((x, k) => Math.min(hi[k], Math.max(lo[k], x)));
+    const e = v.map((x, k) => (x - inner[k]) / rr[k]);
+    const l = Math.hypot(...e);
+    if (l < 1e-9) return { p: v, n: null, round: 0 };
+    const n = e.map((x) => x / l);
+    // normal de la superficie del elipsoide de la esquina
+    const nn = unit(n.map((x, k) => x / rr[k]));
+    const axis = Math.max(...nn.map(Math.abs));
+    return { p: inner.map((x, k) => x + n[k] * rr[k]), n: nn, round: 1 - axis };
+  };
+  const xs = [cx - ex, cx - ex + rh, cx + ex - rh, cx + ex], zs = [cz - ez, cz - ez + rh, cz + ez - rh, cz + ez], ys = [0, h - rv, h];
+  const color = (m, fallback) => (m.round > 0.05 ? edge : fallback);
+  const grid = (us, vs, put, out, fallback) => {
+    for (let i = 0; i + 1 < us.length; i++) {
+      for (let j = 0; j + 1 < vs.length; j++) {
+        const q = [put(us[i], vs[j]), put(us[i + 1], vs[j]), put(us[i + 1], vs[j + 1]), put(us[i], vs[j + 1])].map(map);
+        facet(b, q.map((m) => m.p), q.map((m) => m.n ?? out), q.map((m) => color(m, fallback)), out);
+      }
+    }
+  };
+  grid(xs, zs, (x, z) => [x, h, z], [0, 1, 0], body);
+  grid(xs, ys, (x, y) => [x, y, cz + ez], [0, 0, 1], side);
+  grid(xs, ys, (x, y) => [x, y, cz - ez], [0, 0, -1], side);
+  grid(zs, ys, (z, y) => [cx + ex, y, z], [1, 0, 0], side);
+  grid(zs, ys, (z, y) => [cx - ex, y, z], [-1, 0, 0], side);
+  // puntos: en la parte plana de cada cara
+  const lift = 0.0025;
+  for (const [face, value] of faces) {
+    const flatU = (face === 'x+' || face === 'x-' ? ez : ex) - rh, flatV = face === 'top' ? ez - rh : (h - rv) / 2;
+    const g = Math.min(flatU, flatV) * 0.62, pr = Math.min(flatU, flatV) * 0.24;
+    for (const [u, v] of PIPS[value]) {
+      let c, n;
+      if (face === 'top') (c = [cx + u * g, h, cz + v * g]), (n = [0, 1, 0]);
+      else if (face === 'z+') (c = [cx + u * g, (h - rv) / 2 + v * g, cz + ez]), (n = [0, 0, 1]);
+      else if (face === 'z-') (c = [cx - u * g, (h - rv) / 2 + v * g, cz - ez]), (n = [0, 0, -1]);
+      else if (face === 'x+') (c = [cx + ex, (h - rv) / 2 + v * g, cz - u * g]), (n = [1, 0, 0]);
+      else (c = [cx - ex, (h - rv) / 2 + v * g, cz + u * g]), (n = [-1, 0, 0]);
+      dot(b, c, n, pr, pipSides, pip, lift, 0);
+    }
+  }
+}
+/** Caras de un dado: [arriba, delante (+z), derecha (+x)] con caras opuestas que suman 7. */
+const DIE_SETS = [[5, 3, 1], [6, 2, 4], [3, 1, 5], [4, 5, 6], [2, 6, 3], [1, 2, 3]];
+const MOVER_DIE = { single: { rh: 0.055, rv: 0.06, pipSides: 8 }, row: { rh: 0.016, rv: 0.032, pipSides: 6 } };
+
+/** Punta redondeada del rastrillo: de x0 a la punta x1, esquinas en planta de radio c y canto de arriba en chaflán ch. */
+function rakeTip(b, x0, x1, c, ch, steps, side, top, sign) {
+  const y0 = SPINNER_LIFT, y1 = SPINNER_LIFT + SPINNER_H, w = WALL_HALF;
+  // contorno en planta (x, z) con su normal hacia fuera, de z = +w a z = -w por la punta
+  const outline = [[x0, w, 0, 1]];
+  for (let k = 0; k <= steps; k++) {
+    const a = Math.PI / 2 - ((Math.PI / 2) * k) / steps;
+    outline.push([x1 - c + Math.cos(a) * c, w - c + Math.sin(a) * c, Math.cos(a), Math.sin(a)]);
+  }
+  for (let k = 0; k <= steps; k++) {
+    const a = -((Math.PI / 2) * k) / steps;
+    outline.push([x1 - c + Math.cos(a) * c, -w + c + Math.sin(a) * c, Math.cos(a), Math.sin(a)]);
+  }
+  outline.push([x0, -w, 0, -1]);
+  const X = (x) => sign * x;
+  const P = (o, y, inset = 0) => [X(o[0] - o[2] * inset), y, o[1] - o[3] * inset];
+  for (let i = 0; i + 1 < outline.length; i++) {
+    const p = outline[i], q = outline[i + 1];
+    const out = [X((p[2] + q[2]) / 2), 0, (p[3] + q[3]) / 2];
+    const np = [X(p[2]), 0, p[3]], nq = [X(q[2]), 0, q[3]];
+    facet(b, [P(p, y0), P(q, y0), P(q, y1 - ch), P(p, y1 - ch)], [np, nq, nq, np], [shade(side, 0.8), shade(side, 0.8), paint(side), paint(side)], out);
+    const up = (n) => unit([n[0], 1, n[2]]);
+    facet(b, [P(p, y1 - ch), P(q, y1 - ch), P(q, y1, ch), P(p, y1, ch)], [up(np), up(nq), up(nq), up(np)], same(paint(top)), up(out));
+  }
+  const ring = outline.map((o) => P(o, y1, ch));
+  const mid = [ring.reduce((s, p) => s + p[0], 0) / ring.length, y1, 0];
+  for (let i = 0; i + 1 < ring.length; i++) facet(b, [mid, ring[i], ring[i + 1]], same([0, 1, 0], 3), same(paint(top), 3), [0, 1, 0]);
+  facet(b, [mid, ring[ring.length - 1], ring[0]], same([0, 1, 0], 3), same(paint(top), 3), [0, 1, 0]);
+}
+
 // ---------- setas (una función por familia) ----------
 // r = radio de choque; H = alto total. Por debajo de BUMPER_BASE_H nada pasa de 1,06 r; por encima, de 1,26 r.
 
@@ -540,6 +707,19 @@ const BUMPERS = {
     gem(b, [0, mid, 0], r * 0.26, H - mid, mid - 0.365, 6, paint(0xffffff, s.glow), light);
     torus(b, r * 0.5, 0.014, mid, n, 4, (j) => (Math.floor((j / n) * 8) % 2 ? other : light));
   },
+  // pila de fichas de póker: cinco fichas de radio r con rayas y muescas en el canto, algo desalineadas (las de abajo
+  // casi nada: lo que se ve a la altura de la bola es lo que choca) y de colores de la lista
+  casino(b, r, H, s, main, L, index) {
+    const t = H / CHIP_COUNT;
+    for (let k = 0; k < CHIP_COUNT; k++) {
+      const y0 = t * k, y1 = k === CHIP_COUNT - 1 ? H : t * (k + 1);
+      // desalineo: nada en la de abajo, poco mientras la ficha baja de BUMPER_BASE_H y algo más arriba
+      const mag = k === 0 ? 0 : y0 < BUMPER_BASE_H ? 0.04 * r : (0.07 + 0.05 * fixed(index, k + 20)) * r;
+      const phi = fixed(index, k) * TAU;
+      const hex = s.colors[(index * 2 + k) % s.colors.length];
+      chip(b, { cx: Math.cos(phi) * mag, cz: Math.sin(phi) * mag, y0, y1, R: r, rot: fixed(index, k + 9) * TAU, L, ...chipPaint(s, hex), full: k === CHIP_COUNT - 1 });
+    }
+  },
   // balón de fútbol apoyado en el césped: radio de choque y el mismo alto que las setas (como mucho 1,5 cm más)
   stadium(b, r, H, s, main, L, index) {
     const R = r, cy = H + 0.015 - R;
@@ -709,6 +889,42 @@ const SPINNERS = {
     ]);
     gem(b, [0, 0.7, 0], 0.09, 0.14, 0.14, 6, paint(0xffffff, s.glow), light);
     torus(b, 0.17, 0.016, 0.7, HUB_SIDES[L] * 2, 4, (j) => (j % 4 < 2 ? light : other));
+  },
+  // rastrillo de crupier: brazo de caoba con virolas de latón (los dos colores de aviso, en tramos simétricos), puntas
+  // de latón redondeadas con la pala del rastrillo de pie, vetas a lo largo y el eje de latón torneado con su bola
+  casino(b, len, s, main, L) {
+    const ch = 0.03, half = len / 2, brass = s.warn[0], wood = s.warn[1], tipLen = 0.07;
+    const ferrule = [HUB_R + 0.02, HUB_R + 0.075], far = [Math.max(HUB_R + 0.1, half - 0.24), Math.max(HUB_R + 0.15, half - 0.19)];
+    const cuts = [0, ferrule[0], ferrule[1], far[0], far[1], half - tipLen];
+    const col = [wood, brass, wood, brass, wood];
+    for (const side of [-1, 1]) {
+      for (let i = 0; i + 1 < cuts.length; i++) {
+        const a = side * cuts[i], c = side * cuts[i + 1];
+        log(b, Math.min(a, c), Math.max(a, c), { ch, caps: [false, false] }, shade(col[i], col[i] === wood ? 0.75 : 0.8, col[i] === brass ? s.warnGlow : 0), paint(col[i], col[i] === brass ? s.warnGlow : 0));
+      }
+      rakeTip(b, half - tipLen, half, 0.03, ch, L === 'low' ? 2 : 3, brass, s.trim, side);
+      // vetas de la caoba por arriba
+      const y = SPINNER_LIFT + SPINNER_H + 0.0015;
+      for (const [x0, x1] of [[ferrule[1], far[0]], [far[1], half - tipLen]]) {
+        if (x1 - x0 < 0.04) continue;
+        for (const [z, k] of [[-0.06, 0.55], [0.015, 0.62], [0.07, 0.5]]) strip(b, [side * (x0 + 0.01), y, z], [side * (x1 - 0.01), y, z + 0.012 * Math.sin(x1 * 9 + k * 5)], [0, 1, 0], 0.0035, shade(s.wood, k));
+      }
+      // pala del rastrillo: hoja de latón de pie junto a la punta, con el canto de arriba más claro
+      const px = side * (half - tipLen - 0.035), yy = SPINNER_LIFT + SPINNER_H;
+      box(b, [px - 0.014, px + 0.014], [yy - 0.002, yy + 0.12], [-WALL_HALF + 0.012, WALL_HALF - 0.012], shade(s.trim, 0.85, s.warnGlow), paint(s.warn[0], s.warnGlow));
+    }
+    // eje: base ancha de latón, fuste, collar de caoba y bola de latón pulido
+    hub(b, L, 0.7, [
+      [1, 0, 0.94, 0.08, shade(s.trim, 0.55), shade(s.trim, 0.85)],
+      [0.6, 0.1, 0.5, 0.78, shade(s.trim, 0.85), paint(s.trim)],
+      [0.72, 0.8, 0.72, 0.9, paint(s.wood), shade(s.wood, 0.8)],
+      [0.72, 0.9, 0.3, 1, paint(s.warn[0])],
+    ]);
+    const R = 0.085, cy = SPINNER_TOP - R - 0.002, steps = L === 'high' ? 8 : 6;
+    smooth(b, HUB_SIDES[L], Array.from({ length: steps + 1 }, (_, i) => {
+      const e = -Math.PI / 2 + (i / steps) * Math.PI;
+      return [i === 0 || i === steps ? 0 : R * Math.cos(e), cy + R * Math.sin(e)];
+    }), (j, k) => (k > steps / 2 ? paint(s.warn[0], s.warnGlow + 0.1) : paint(s.trim, s.warnGlow)));
   },
   // aspersor de riego: tubo a franjas de aviso (azul y blanco), boquillas con chorros de agua que suben y se abren
   // hacia las puntas, y el cabezal del aspersor en el eje con su tapa del color del obstáculo
@@ -943,6 +1159,37 @@ const MOVERS = {
     }
     gem(b, [0, h + 0.02, 0], Math.min(0.1, z * 0.7), MOVER_TOP - h - 0.02, 0.06, 6, paint(0xffffff, s.glow), warn);
   },
+  // dados de casino: rojos translúcidos (cantos más claros, como la luz que los atraviesa) con puntos blancos. Un dado
+  // si la planta es casi cuadrada; si es alargada, una fila de dados que la llenan. El alto, el de un cubo, entre MOVER_H
+  // y MOVER_TOP
+  casino(b, w, d, s, main, L, index) {
+    const alongX = w >= d, long = alongX ? w : d, short = alongX ? d : w;
+    const n = Math.max(1, Math.round(long / short));
+    const cell = long / n, h = Math.min(MOVER_TOP - 0.004, Math.max(MOVER_H, Math.min(cell, short)));
+    const kind = n === 1 ? MOVER_DIE.single : MOVER_DIE.row;
+    const red = s.die ?? main;
+    const body = paint(red, s.glow), side = shade(red, 0.82, s.glow * 0.6), edge = blend(red, 0xffb0a0, 0.4, s.glow + 0.3), pip = paint(s.body, s.glow * 0.5);
+    // presupuesto: el cuerpo (66 triángulos) y los puntos que quepan
+    const per = Math.floor(MOVER_BUDGET.low / n) - 66;
+    for (let k = 0; k < n; k++) {
+      const off = -long / 2 + cell * (k + 0.5);
+      const cx = alongX ? off : 0, cz = alongX ? 0 : off, ex = alongX ? cell / 2 : w / 2, ez = alongX ? d / 2 : cell / 2;
+      // caras con puntos: arriba y los lados que se ven, mientras quepan (las de una fila, solo arriba)
+      const cost = (v) => v * kind.pipSides;
+      const fits = DIE_SETS.filter((x) => cost(x[0]) <= per);
+      const set = fits.length ? fits[(index * 3 + k) % fits.length] : [1, 2, 3];
+      const faces = [], wish = [['top', set[0]], ['z+', set[1]], ['x+', set[2]], ['z-', 7 - set[1]], ['x-', 7 - set[2]]];
+      // caras que tocan al dado vecino: no se ven
+      const inner = (face) => n > 1 && ((face === (alongX ? 'x+' : 'z+') && k < n - 1) || (face === (alongX ? 'x-' : 'z-') && k > 0));
+      let used = 0;
+      for (const [face, v] of wish) {
+        if (inner(face) || used + cost(v) > per) continue;
+        faces.push([face, v]);
+        used += cost(v);
+      }
+      die(b, { cx, cz, ex, ez, h, rh: kind.rh, rv: kind.rv, body, edge, side, pip, faces, pipSides: kind.pipSides });
+    }
+  },
   // peto acolchado del portero: bloque blando con dos franjas blancas, el número 1 en los lados largos, el canto de
   // arriba en blanco y dos guantes de portero encima (oro, con la palma blanca)
   stadium(b, w, d, s, main) {
@@ -999,6 +1246,6 @@ export function makeSpinner({ len, level, style, index = 0 }) {
 /** Bloque móvil con la base en el origen, de planta w x d (la de choque). Igual en las tres calidades. */
 export function makeMover({ w, d, style, index = 0 }) {
   const b = new DecorBuilder();
-  MOVERS[familyOf(style)](b, w, d, style, mainOf(style, index));
+  MOVERS[familyOf(style)](b, w, d, style, mainOf(style, index), 'low', index);
   return finish(b, 'obstacle-mover');
 }

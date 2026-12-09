@@ -907,7 +907,7 @@ export function setCharge(power) {
   }
 }
 
-/** Sonido ambiente según el hoyo: pájaros, olas, viento, grillos o grada de estadio. */
+/** Sonido ambiente según el hoyo: pájaros, olas, viento, grillos, grada de estadio o sala de casino. */
 export function setAmbient(kind) {
   stopAmbient();
   if (!ctx || !kind || finale) return;
@@ -989,6 +989,88 @@ export function setAmbient(kind) {
       timers.push(setTimeout(chant, 9000 + Math.random() * 8000));
     };
     timers.push(setTimeout(chant, 4000));
+  } else if (kind === 'casino') {
+    // sala de casino: murmullo de gente (ruido paso banda, más grave y recogido que la grada) con dos vaivenes lentos;
+    // de vez en cuando, lejos, el tintineo de una máquina (campanitas que suben) y el clac de unas fichas en la mesa
+    const n = SR * 8;
+    const b = ctx.createBuffer(1, n, SR);
+    const d = b.getChannelData(0);
+    let lp = 0;
+    for (let i = 0; i < n; i++) {
+      lp += 0.18 * (Math.random() * 2 - 1 - lp);
+      d[i] = lp * 1.8;
+    }
+    src = ctx.createBufferSource();
+    src.buffer = b;
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 420;
+    f.Q.value = 0.7;
+    const bed = ctx.createGain();
+    bed.gain.value = 0.6;
+    src.connect(f).connect(bed).connect(g);
+    src.start();
+    const lfo = (rate, depth, param) => {
+      const o = ctx.createOscillator(), a = ctx.createGain();
+      o.frequency.value = rate;
+      a.gain.value = depth;
+      o.connect(a).connect(param);
+      o.start();
+      lfos.push(o);
+    };
+    lfo(0.11, 0.18, bed.gain);
+    lfo(0.05, 90, f.frequency);
+    // máquina lejana: 4-7 campanitas en escala mayor, amortiguadas (paso bajo) y con su eco corto
+    const far = ctx.createBiquadFilter();
+    far.type = 'lowpass';
+    far.frequency.value = 2600;
+    far.connect(g);
+    const chime = () => {
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      const base = 880 * Math.pow(2, Math.floor(Math.random() * 3) / 12);
+      const steps = [0, 4, 7, 12, 16, 19, 24];
+      const notes = 4 + Math.floor(Math.random() * 4);
+      for (let i = 0; i < notes; i++) {
+        const o = ctx.createOscillator(), e = ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.value = base * Math.pow(2, steps[i % steps.length] / 12);
+        const at = t + i * 0.085;
+        e.gain.setValueAtTime(0, at);
+        e.gain.linearRampToValueAtTime(0.05, at + 0.005);
+        e.gain.exponentialRampToValueAtTime(0.0008, at + 0.45);
+        o.connect(e).connect(far);
+        o.start(at);
+        o.stop(at + 0.5);
+      }
+      timers.push(setTimeout(chime, 6000 + Math.random() * 9000));
+    };
+    timers.push(setTimeout(chime, 2500));
+    // fichas: dos o tres clacs secos (ruido corto paso banda agudo) muy seguidos
+    const clack = () => {
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      const hits = 2 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < hits; i++) {
+        const s = ctx.createBufferSource();
+        s.buffer = b;
+        const cf = ctx.createBiquadFilter();
+        cf.type = 'bandpass';
+        cf.frequency.value = 2800 + Math.random() * 1400;
+        cf.Q.value = 4;
+        const e = ctx.createGain();
+        const at = t + i * (0.05 + Math.random() * 0.04);
+        e.gain.setValueAtTime(0, at);
+        e.gain.linearRampToValueAtTime(0.5, at + 0.002);
+        e.gain.exponentialRampToValueAtTime(0.001, at + 0.04);
+        s.connect(cf).connect(e).connect(g);
+        s.start(at, Math.random() * 6);
+        s.stop(at + 0.05);
+      }
+      timers.push(setTimeout(clack, 3000 + Math.random() * 6000));
+    };
+    timers.push(setTimeout(clack, 1500));
   } else if (kind === 'birds') {
     const loop = () => {
       chirp();

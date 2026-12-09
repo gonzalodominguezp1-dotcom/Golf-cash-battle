@@ -108,7 +108,8 @@ export function buildEnvironment(scene, course, theme, rng) {
   });
   // modo carrera: el circuito de Blender sustituye terreno y decorado (course.model.hide); no se gasta en construirlos
   // (ni se actualizan) más que lo imprescindible: la capa de fondo (montañas y nubes) y el cielo siguen
-  const q = course.race ? { ...quality(), decor: 0, grass: 0, terrainSeg: 0.25 } : quality();
+  // interior (theme.indoor, el casino): la sala es del modelo; fuera de la pista no se planta decorado ni hierba
+  const q = course.race ? { ...quality(), decor: 0, grass: 0, terrainSeg: 0.25 } : theme.indoor ? { ...quality(), decor: 0, grass: 0 } : quality();
   // todo lo que no se mueve va aquí y al final se junta en pocas mallas
   const decor = new THREE.Group();
   const isNeon = !!theme.neon;
@@ -233,7 +234,7 @@ export function buildEnvironment(scene, course, theme, rng) {
     }
   }
   // río que cruza el paisaje (solo en los temas donde pega): se excava en el terreno
-  const river = makeRiver(bounds, theme, rng, { grounded, enabled: flora.river && !volcano && !theme.lava });
+  const river = makeRiver(bounds, theme, rng, { grounded, enabled: flora.river && !volcano && !theme.lava && !theme.indoor });
   const waterY = river?.grounded ? river.y : theme.waterLevel;
   // neón (N4, assets/neonTerrain.js): la misma forma de crestas, con los cerros bajo la línea de vista de la ciudad
   const relief = isNeon ? neonRelief(bounds, theme) : null;

@@ -481,6 +481,37 @@ export const THEMES = {
     fogFar: 420,
     grassMix: 'stadium', attractions: 'night',
   },
+  // casino cerrado (La Ruleta, src/game/roulette/rouletteCourse.js): el campo es el paño de una mesa de ruleta. La sala,
+  // el techo, las lámparas y los dibujos del paño son del modelo de Blender (course.model): el hoyo oculta el terreno, el
+  // decorado y el fondo del motor. Luz principal cenital (las lámparas del techo), blanca y cálida, con la sombra corta;
+  // relleno cálido sin sombras y hemisférica de sala (techo crema, moqueta burdeos). Niebla propia, lejos: la sala mide
+  // ~35 x 70 m y no se puede lavar. Interior: sin estrellas, nubes, árboles, flores ni montañas (indoor: el entorno no
+  // planta decorado). Los assets del juego (barandillas, fichas, rastrillos, dados, terciopelo, hoyo) son los del
+  // tema: ficha casino de themeDecor.js; el paño (fieltro) es GRASS_MIXES.casino.felt.
+  casino: {
+    sound: 'casino',
+    skyTop: 0x120a07,
+    skyHorizon: 0x3a2216,
+    sunColor: 0xfff0d6,
+    sunIntensity: 2.2,
+    sunDir: [0.12, 1, 0.18],
+    ambient: 0.7,
+    hemiSky: 0xffe2bc,
+    hemiGround: 0x4a1418,
+    fill: { color: 0xffc98a, intensity: 0.35, dir: [-8, 5, 10] },
+    groundLow: 0x2a0c10,
+    groundMid: 0x3a1218,
+    groundHigh: 0x4a1a1e,
+    grass: ['#0d7442', '#0a6238'], // paño de ruleta (fieltro verde casino)
+    terrainOffset: -0.4,
+    waterLevel: -6,
+    trees: ['round'],
+    flowers: false,
+    indoor: true,
+    fogNear: 14,
+    fogFar: 60,
+    grassMix: 'casino', attractions: 'night',
+  },
   // Cyberpunk2078 (hoyo 15): ficha propia. Empezó igual que neon, pero no hereda nada: cambiar uno no toca al otro
   cyber2078: {
     rim: [0x00f0ff, 0xff007f],

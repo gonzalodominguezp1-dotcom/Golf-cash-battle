@@ -26,6 +26,8 @@ const EXPECTED = {
   heaven: 'stone',
   // 2026-12-09: el estadio pasa de los muros de neón a sus vallas LED propias
   stadium: 'stadium',
+  // 2026-12-09: el casino (La Ruleta) estrena su barandilla de caoba, latón y cuero
+  casino: 'casino',
 };
 // material del cuerpo que pone cada módulo (nombre o rasgo)
 const BODY = {
@@ -36,6 +38,7 @@ const BODY = {
   neon: (m) => m.name === 'neon-wall',
   ice: (m) => m.name === 'ice-wall',
   stadium: (m) => m.name === 'stadium-wall',
+  casino: (m) => m.name === 'casino-wall',
 };
 
 const view = (course) => {
