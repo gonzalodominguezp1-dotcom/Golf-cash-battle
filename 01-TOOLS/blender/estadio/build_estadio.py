@@ -460,21 +460,21 @@ def led_atlas(w=1024, row_h=64):
     return make_image('estadio_led', arr)
 
 
-def seat_tile(w=256, h=64):
-    """Cuatro butacas de una fila (u: a lo largo, v: del pasillo al respaldo). Gris: el color lo pone el vértice."""
+def seat_tile(w=128, h=64):
+    """Dos butacas de una fila (u: a lo largo, v: del pasillo al respaldo). Gris suave: el color lo pone el vértice.
+    Poco contraste para que no haga ruido de lejos."""
     arr = np.ones((h, w, 4), np.float32)
     v = (np.arange(h) + 0.5) / h
     u = (np.arange(w) + 0.5) / w
     V, U = np.meshgrid(v, u, indexing='ij')
-    su = (U * 4) % 1.0
-    val = np.full((h, w), 0.32, np.float32)  # el pasillo de la fila, oscuro
-    seat = (V > 0.34) & (su > 0.08) & (su < 0.92)
-    val[seat] = 0.78 + 0.14 * (V[seat] - 0.34) / 0.66  # asiento
-    back = (V > 0.78) & (su > 0.1) & (su < 0.9)
+    su = (U * 2) % 1.0
+    val = np.full((h, w), 0.62, np.float32)  # el suelo de la fila
+    seat = (V > 0.34) & (su > 0.06) & (su < 0.94)
+    val[seat] = 0.84 + 0.08 * (V[seat] - 0.34) / 0.66  # asiento
+    back = (V > 0.78) & (su > 0.08) & (su < 0.92)
     val[back] = 1.0  # respaldo (lo que más se ve)
-    edge = seat & ((su < 0.12) | (su > 0.88))
-    val[edge] *= 0.7
-    val[(V > 0.34) & (V < 0.4) & seat] *= 0.75  # canto delantero
+    edge = seat & ((su < 0.1) | (su > 0.9))
+    val[edge] *= 0.88
     arr[..., 0] = arr[..., 1] = arr[..., 2] = val
     return make_image('estadio_seats', arr)
 
@@ -525,10 +525,14 @@ def mat_vc(name, rough=0.85, metal=0.0, double=False, emit=None, strength=0.0):
     m.use_nodes = True
     nt = m.node_tree
     bsdf = nt.nodes.get('Principled BSDF')
-    nt.links.new(_vc(nt).outputs['Color'], bsdf.inputs['Base Color'])
+    vcn = _vc(nt)
+    nt.links.new(vcn.outputs['Color'], bsdf.inputs['Base Color'])
     bsdf.inputs['Roughness'].default_value = rough
     bsdf.inputs['Metallic'].default_value = metal
-    if emit is not None:
+    if emit == 'vc':  # brilla con su propio color de vértice
+        nt.links.new(vcn.outputs['Color'], bsdf.inputs['Emission Color'])
+        bsdf.inputs['Emission Strength'].default_value = strength
+    elif emit is not None:
         bsdf.inputs['Emission Color'].default_value = lin(emit)
         bsdf.inputs['Emission Strength'].default_value = strength
     m.use_backface_culling = not double
@@ -536,7 +540,7 @@ def mat_vc(name, rough=0.85, metal=0.0, double=False, emit=None, strength=0.0):
 
 
 def mat_tex(name, img, rough=0.8, emit_img=None, strength=0.0, emit_self=False, alpha_clip=False, double=False,
-            interp='Linear'):
+            interp='Linear', emit_base=0.0):
     """Textura (por el color del vértice, como en three: map x color). emit_self: la misma textura brilla."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -553,7 +557,10 @@ def mat_tex(name, img, rough=0.8, emit_img=None, strength=0.0, emit_self=False, 
     nt.links.new(_vc(nt).outputs['Color'], mul.inputs['B'])
     nt.links.new(mul.outputs['Result'], bsdf.inputs['Base Color'])
     bsdf.inputs['Roughness'].default_value = rough
-    if emit_self:
+    if emit_base > 0:  # brillo suave con su propio color (textura x vértice): luz de focos de noche
+        nt.links.new(mul.outputs['Result'], bsdf.inputs['Emission Color'])
+        bsdf.inputs['Emission Strength'].default_value = emit_base
+    elif emit_self:
         nt.links.new(tex.outputs['Color'], bsdf.inputs['Emission Color'])
         bsdf.inputs['Emission Strength'].default_value = strength
     elif emit_img is not None:
@@ -582,7 +589,8 @@ def setup_materials():
         'concrete': mat_vc('estadio_concrete', 0.9),
         'white': mat_vc('estadio_white', 0.55),
         'steel': mat_vc('estadio_steel', 0.4, metal=0.7),
-        'seats': mat_tex('estadio_seats', seat_tile(), 0.6),
+        'seats': mat_tex('estadio_seats', seat_tile(), 0.6, emit_base=0.3),
+        'crowd': mat_vc('estadio_crowd', 0.9, emit='vc', strength=0.3),
         'led': mat_tex('estadio_led', led_atlas(), 0.4, emit_self=True, strength=2.2),
         'glass': mat_vc('estadio_glass', 0.15, emit=GLASS_WARM, strength=1.2),
         'glass_cool': mat_vc('estadio_glass_cool', 0.1, metal=0.3, emit=GLASS_COOL, strength=0.6),
@@ -911,9 +919,12 @@ def build_stands(M):
     tier_cols = [SEAT_BLUE[0], SEAT_BLUE[1], SEAT_BLUE[2]]
     for ri, (d0, d1, h, tier) in enumerate(rows):
         # contrahuella (de hormigón) y huella (butacas)
-        sweep(conc, d0, prev_h, d0, h, lambda i, n: lit(n, lin(CONCRETE_DARK)))
+        # contrahuella: una franja fina de hormigón abajo y, encima, el respaldo de la butaca (azul más oscuro)
         base = lin(tier_cols[tier])
-        uvf = lambda i, j, d, hh, d0=d0, d1=d1: (arc_u(i, d0) / 1.0, 1.0 if j else 0.0)
+        sweep(conc, d0, prev_h, d0, prev_h + 0.1, lambda i, n: lit(n, lin(CONCRETE_DARK)))
+        sweep(seats, d0, prev_h + 0.1, d0, h, lambda i, n, base=base: lit(n, shade(base, 0.72)),
+              uv=lambda i, j, d, hh, d0=d0: (arc_u(i, d0) / 0.9, 0.86 + 0.1 * j))
+        uvf = lambda i, j, d, hh, d0=d0, d1=d1: (arc_u(i, d0) / 0.9, 1.0 if j else 0.0)
         sweep(seats, d0, h, d1, h, lambda i, n, base=base: jit(rng, base, 0.05), uv=uvf)
         prev_h = h
     # bandas entre anfiteatros
@@ -945,6 +956,7 @@ def build_stands(M):
     glass.build('nocast_stand_boxes', M['glass'])
     build_aisles(M, rows)
     build_seat_letters(M, rows)
+    build_crowd(M, rows)
 
 
 def aisle_indices():
@@ -983,50 +995,191 @@ def side_line(side):
     }[side]
 
 
+CELL = 0.45  # una butaca, a lo largo de la grada (m)
+LETTER_MASK = {}  # (lado, d0) -> (columna mín, columna máx, celdas llenas): las butacas con letra
+
+
+def load_letters():
+    """letters.json (lo escribe letters.mjs) o, si falta, la fuente de 5x7 con 2 filas por píxel."""
+    path = os.path.join(HERE, 'letters.json')
+    if os.path.exists(path):
+        with open(path, encoding='utf8') as fh:
+            return json.load(fh), CELL
+    return None, CELL
+
+
 def build_seat_letters(M, rows):
     """Letras de butacas blancas en las gradas: GOLF CASH BATTLE en las laterales y GCB en los fondos. Se leen desde
-    el campo. Un píxel de la fuente = 2 filas de butacas."""
+    el campo. Una celda = una butaca por una fila; la letra va en la huella y en la contrahuella de cada fila."""
     acc = Acc()
     white = lin(0xf4f6fa)
+    data, _ = load_letters()
 
-    def put(side, text, tier_rows, px_w):
+    def bitmap(text):
+        if data and text in data:
+            return [[ch == '1' for ch in line] for line in data[text]['bits']], CELL
+        bits = text_bits(text)  # respaldo: 7 filas de 2 filas de butacas
+        return [r for r in bits for _ in (0, 1)], (0.62 if len(text) > 3 else 1.1)
+
+    def put(side, text, tier_rows):
         P0, P1, nrm = side_line(side)
         axis = P1 - P0
         Ls = axis.length
         axis.normalize()
-        bits = text_bits(text)
+        bits, cw = bitmap(text)
         tw = len(bits[0])
-        start = (Ls - tw * px_w) / 2
-        rpp = len(tier_rows) // 7
-        for r in range(7):
-            rr = tier_rows[(6 - r) * rpp:(6 - r) * rpp + rpp]
+        nr = len(bits)
+        tier_rows = tier_rows[:nr]
+        start = (Ls - tw * cw) / 2
+        for r in range(nr):
+            d0, d1, h, tier = tier_rows[nr - 1 - r]  # la fila de arriba del texto, en la fila más alta
+            rise = 0.3 if tier == 0 else 0.42
+            filled = {c for c in range(tw) if bits[r][c]}
+            LETTER_MASK[(side, round(d0, 3))] = (0, tw - 1, filled, start, cw)
             c = 0
             while c < tw:
-                if not bits[r][c]:
+                if c not in filled:
                     c += 1
                     continue
                 c1 = c
-                while c1 < tw and bits[r][c1]:
+                while c1 < tw and c1 in filled:
                     c1 += 1
                 # visto desde el campo el texto avanza hacia -axis: la columna 0 queda en el extremo P1
-                s1 = Ls - (start + c * px_w)
-                s0 = Ls - (start + c1 * px_w)
-                for d0, d1, h, tier in rr:
-                    z = Vector((0, 0, h + 0.008))
-                    a = P0 + axis * s0 + nrm * d0 + z
-                    b = P0 + axis * s1 + nrm * d0 + z
-                    cc = P0 + axis * s1 + nrm * d1 + z
-                    e = P0 + axis * s0 + nrm * d1 + z
-                    oface(acc, [a, b, cc, e], white, (0, 0, 1), [(s0 / 1.0, 0), (s1 / 1.0, 0), (s1 / 1.0, 1), (s0 / 1.0, 1)])
+                s1 = Ls - (start + c * cw)
+                s0 = Ls - (start + c1 * cw)
+                z = Vector((0, 0, h + 0.008))
+                a = P0 + axis * s0 + nrm * d0 + z
+                b = P0 + axis * s1 + nrm * d0 + z
+                cc = P0 + axis * s1 + nrm * d1 + z
+                e = P0 + axis * s0 + nrm * d1 + z
+                oface(acc, [a, b, cc, e], white, (0, 0, 1), [(s0 / 0.9, 0), (s1 / 0.9, 0), (s1 / 0.9, 1), (s0 / 0.9, 1)])
+                # y en la contrahuella de la fila, justo delante
+                n0 = nrm * (d0 - 0.008)
+                zb, zt = Vector((0, 0, h - rise + 0.1)), Vector((0, 0, h))
+                oface(acc, [P0 + axis * s0 + n0 + zb, P0 + axis * s1 + n0 + zb, P0 + axis * s1 + n0 + zt,
+                            P0 + axis * s0 + n0 + zt], white, -nrm,
+                      [(s0 / 0.9, 0.86), (s1 / 0.9, 0.86), (s1 / 0.9, 0.96), (s0 / 0.9, 0.96)])
                 c = c1
 
-    low = [r for r in rows if r[3] == 0][0:14]  # 14 filas: 2 por píxel
-    mid = [r for r in rows if r[3] == 1][1:15]
-    put('E', 'GOLF CASH BATTLE', low, 0.62)
-    put('W', 'GOLF CASH BATTLE', mid, 0.62)
-    put('N', 'GCB', low, 1.1)
-    put('S', 'GCB', low, 1.1)
+    n = 12 if data else 14
+    low = [r for r in rows if r[3] == 0][1:1 + n]
+    mid = [r for r in rows if r[3] == 1][1:1 + n]
+    put('E', 'GOLF CASH BATTLE', low)
+    put('W', 'GOLF CASH BATTLE', mid)
+    put('N', 'GCB', low)
+    put('S', 'GCB', low)
     acc.build('nocast_stand_letters', M['seats'])
+
+
+def crowd_blocked(side, rd0, pos, P0, axis, Ls):
+    """Probabilidad de ocupar una butaca según las letras: 0 si es una celda de letra, baja si cae dentro del texto."""
+    m = LETTER_MASK.get((side, rd0))
+    if not m:
+        return 1.0
+    c0, c1, filled, start, cw = m
+    tp = Ls - (pos - P0).dot(axis)
+    c = int(math.floor((tp - start) / cw))
+    if c in filled or (c - 1) in filled or (c + 1) in filled:
+        return 0.0
+    return 0.3 if c0 <= c <= c1 else 1.0
+
+
+def build_crowd(M, rows, nsec=20, slot=0.9, prob=0.30, max_fans=850):
+    """Hinchada: personas de poco polígono (cuerpo y cabeza, 10 triángulos) sentadas en las huellas, en nodos anim_crowd_NN
+    por sector del anillo (el motor los hace botar; el origen de cada uno, en el centro del sector a la altura de la grada)."""
+    rng = random.Random(23)
+    aisles = set(aisle_indices())
+    vomit = set(aisle_indices()[1::4])
+    low = [r for r in rows if r[3] == 0]
+    skip_rows = {id(r) for r in low[8:12]}
+    shirts = [(0xf2f4f8, 40), (0x2a5fd0, 30), (0x1d3f94, 8), (0xc23535, 6), (0xe3b230, 5), (0x2e3340, 5), (0x3d9a5a, 3), (0xe07a2a, 3)]
+    pool = [c for c, w in shirts for _ in range(w)]
+    skins = [0xe8b896, 0xd9a47a, 0xc68c64, 0x8d5a3b, 0xf1c9a5, 0x6b4430]
+    sides = {s: side_line(s) for s in 'ENWS'}
+    fans = []  # (xy sector, pos, rn, t, h)
+    for ri, row in enumerate(rows):
+        d0, d1, h, tier = row
+        dm = d0 + (d1 - d0) * 0.62
+        for i in range(len(RING)):
+            a, b = ring_pt(i, dm, h), ring_pt(i + 1, dm, h)
+            seg = (b - a).length
+            if seg < 0.3:
+                continue
+            if id(row) in skip_rows and (i in vomit or (i + 1) in vomit):
+                continue
+            si, sj = side_of(i), side_of(i + 1)
+            side = si if si == sj and si != 'C' else None
+            n = max(1, int(seg / slot))
+            for k in range(n):
+                f = (k + 0.5) / n
+                pos = a + (b - a) * f
+                # no sobre las escaleras
+                if (i in aisles and f * seg < 0.6) or ((i + 1) in aisles and (1 - f) * seg < 0.6):
+                    continue
+                p = prob
+                if side:
+                    P0, P1, _ = sides[side]
+                    ax = (P1 - P0).normalized()
+                    p *= crowd_blocked(side, round(d0, 3), pos, P0, ax, (P1 - P0).length)
+                if rng.random() >= p:
+                    continue
+                rn = (ring_nrm(i) + ring_nrm(i + 1)).normalized()
+                fans.append((pos, rn, (b - a).normalized(), h))
+    rng.shuffle(fans)
+    fans = fans[:max_fans]
+    # sectores por ángulo alrededor del centro del estadio
+    secs = [[] for _ in range(nsec)]
+    for fan in fans:
+        ang = math.atan2(fan[0].y, fan[0].x) % (2 * math.pi)
+        secs[int(ang / (2 * math.pi) * nsec) % nsec].append(fan)
+    up = Vector((0, 0, 1))
+
+    def cube(acc, c, t, rn, hw, hd, z0, z1, col, faces):
+        """Caja con caras sueltas hacia fuera (solo las pedidas: front, left, right, top, back)."""
+        corner = lambda sx, sd, z: c + t * (hw * sx) + rn * (hd * sd) + Vector((0, 0, z))
+        v = {}
+        for sx in (-1, 1):
+            for sd in (-1, 1):
+                for z in (z0, z1):
+                    v[(sx, sd, z)] = corner(sx, sd, z)
+        spec = {
+            'front': ([(-1, -1, z0), (1, -1, z0), (1, -1, z1), (-1, -1, z1)], -rn),
+            'back': ([(-1, 1, z0), (1, 1, z0), (1, 1, z1), (-1, 1, z1)], rn),
+            'left': ([(-1, -1, z0), (-1, 1, z0), (-1, 1, z1), (-1, -1, z1)], -t),
+            'right': ([(1, -1, z0), (1, 1, z0), (1, 1, z1), (1, -1, z1)], t),
+            'top': ([(-1, -1, z1), (1, -1, z1), (1, 1, z1), (-1, 1, z1)], up),
+        }
+        base = len(acc.v)
+        idx = {}
+        for name in faces:
+            keys, want = spec[name]
+            for kx in keys:
+                if kx not in idx:
+                    idx[kx] = base + len(idx)
+                    acc.v.append(v[kx])
+            pts = [acc.v[idx[kx]] for kx in keys]
+            nrm = (pts[1] - pts[0]).cross(pts[-1] - pts[0])
+            fi = tuple(idx[kx] for kx in keys)
+            acc.f.append(fi[::-1] if nrm.dot(want) < 0 else fi)
+            acc.c.append([col] * 4)
+            acc.uv.append(None)
+
+    total = 0
+    for si_, group in enumerate(secs):
+        if not group:
+            continue
+        acc = Acc()
+        for pos, rn, t, h in group:
+            shirt = jit(rng, lin(rng.choice(pool)), 0.1)
+            skin = jit(rng, lin(rng.choice(skins)), 0.06)
+            c = Vector((pos.x, pos.y, 0.0)) + t * (rng.random() - 0.5) * 0.12
+            sz = 0.9 + rng.random() * 0.2
+            cube(acc, c, t, rn, 0.17, 0.12, h + 0.12, h + 0.12 + 0.5 * sz, shirt, ('front', 'left', 'right'))
+            cube(acc, c, t, rn, 0.1, 0.1, h + 0.64 * sz, h + 0.64 * sz + 0.2, skin, ('front', 'top'))
+        ctr = sum((v for v in acc.v), Vector()) / len(acc.v)
+        acc.build(f'anim_crowd_{si_:02d}', M['crowd'], origin=(ctr.x, ctr.y, min(v.z for v in acc.v)))
+        total += len(group)
+    print(f'hinchada: {total} personas en {sum(1 for g in secs if g)} nodos')
 
 
 def build_vomitories(M, rows):

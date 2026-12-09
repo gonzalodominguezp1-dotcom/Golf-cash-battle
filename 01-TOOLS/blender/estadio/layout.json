@@ -2,7 +2,7 @@
  "name": "El Gran Estadio",
  "mapsOnly": true,
  "tip": "Sube por la banda, baja por el centro y sube por la otra banda hasta el círculo central. Atajo: ¡marca gol en la portería norte y sales en la sur!",
- "par": 15,
+ "par": 18,
  "maxStrokes": 30,
  "theme": "stadium",
  "model": {
@@ -282,7 +282,7 @@
    ],
    [
     11.9,
-    1.7
+    -1.6
    ]
   ],
   [
@@ -343,6 +343,26 @@
    [
     1.5,
     20.8
+   ]
+  ],
+  [
+   [
+    -1.8,
+    19.5
+   ],
+   [
+    2.2,
+    19.5
+   ]
+  ],
+  [
+   [
+    2.2,
+    19.5
+   ],
+   [
+    2.2,
+    22.9
    ]
   ],
   [
@@ -575,11 +595,11 @@
   ],
   [
    13.1,
-   0.9
+   -2.8
   ],
   [
    9.2,
-   0
+   -0.4
   ],
   [
    3.1,
@@ -885,7 +905,7 @@
    ],
    [
     11.9,
-    1.7
+    -1.6
    ]
   ],
   [
@@ -946,6 +966,26 @@
    [
     1.5,
     20.8
+   ]
+  ],
+  [
+   [
+    -1.8,
+    19.5
+   ],
+   [
+    2.2,
+    19.5
+   ]
+  ],
+  [
+   [
+    2.2,
+    19.5
+   ],
+   [
+    2.2,
+    22.9
    ]
   ],
   [

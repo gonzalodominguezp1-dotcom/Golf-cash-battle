@@ -16,17 +16,35 @@ const TEXTS = {
 async function raster(text, cols, rows) {
   const w = cols * K
   const h = rows * K
-  const pad = Math.round(h * 0.06)
+  const pad = K // margen de una celda a los lados; en vertical el texto ocupa todas las filas
   // se dibuja con tamaño natural, se recorta y se estira (letra condensada) a todo el ancho y alto
   const fs = 200
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${fs * 14}" height="${fs * 2}">
     <rect width="100%" height="100%" fill="black"/>
     <text x="20" y="${fs * 1.4}" fill="white" stroke="white" stroke-width="6" font-family="Arial Black, Arial, Helvetica, sans-serif"
       font-weight="900" font-size="${fs}">${text}</text></svg>`
-  const trimmed = await sharp(Buffer.from(svg)).greyscale().trim({ background: '#000000', threshold: 20 }).png().toBuffer()
+  // caja del texto, medida a mano sobre el canal rojo
+  const full = await sharp(Buffer.from(svg)).extractChannel(0).raw().toBuffer({ resolveWithObject: true })
+  const W = full.info.width
+  const H = full.info.height
+  let x0 = W, x1 = 0, y0 = H, y1 = 0
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++)
+      if (full.data[y * W + x] > 128) {
+        if (x < x0) x0 = x
+        if (x > x1) x1 = x
+        if (y < y0) y0 = y
+        if (y > y1) y1 = y
+      }
+  const trimmed = await sharp(Buffer.from(svg))
+    .extractChannel(0)
+    .extract({ left: x0, top: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 })
+    .png()
+    .toBuffer()
   const { data } = await sharp(trimmed)
-    .resize(w - 2 * pad, h - 2 * pad, { fit: 'fill' })
-    .extend({ top: pad, bottom: pad, left: pad, right: pad, background: '#000000' })
+    .resize(w - 2 * pad, h, { fit: 'fill' })
+    .extend({ top: 0, bottom: 0, left: pad, right: pad, background: '#000000' })
+    .toColourspace('b-w')
     .raw()
     .toBuffer({ resolveWithObject: true })
   const bits = []
