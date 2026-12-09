@@ -6,25 +6,31 @@
 # - src/game/race/kartCircuit.js (física y bots): lo genera este mismo script (--js).
 #
 # Uso: python3 01-TOOLS/blender/karting/trace.py [--png overlay.png foto.jpg]   (necesita numpy y shapely)
+# (con Pillow para --png). Todo el suelo plano (asfalto, goma, pintura, meta, placas de turbo, campo) sale ya partido en
+# polígonos que NO se solapan (shapely), para que no haya z-fighting: Blender solo los triangula.
 import argparse
 import json
 import math
 import os
 
 import numpy as np
-from shapely.geometry import LineString, Polygon
+from shapely.affinity import rotate, translate
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 
-SCALE = 0.065  # m por píxel de la foto
-WIDTH = 2.1  # ancho de la pista (m)
+SCALE = 0.072  # m por píxel de la foto (0,065 antes del ancho nuevo: los giros cerrados necesitan algo más de radio)
+WIDTH = 3.2  # ancho de la pista (m)
 ORIGIN = (520.0, 300.0)  # píxel que va al (0, 0) del juego
+R_MIN = 2.0  # radio mínimo de la línea central (m): con WIDTH/2 = 1,6 el borde interior de las horquillas queda en ~0,4 m
 
-# Línea central en el sentido de carrera, empezando en la línea de meta (recta principal, hacia la derecha).
-# Píxeles de la foto: x a la derecha, y hacia abajo (= +z del juego).
-CENTER_PX = [
+# Línea central tal como salen las flechas de la foto, empezando en la línea de meta (recta principal).
+# Píxeles de la foto: x a la derecha, y hacia abajo (= +z del juego). Se recorre AL REVÉS (REVERSED): el sentido de
+# carrera es el contrario al de las flechas de la foto, y la meta (muestra 0) sigue siendo el mismo punto.
+REVERSED = True
+CENTER_PHOTO = [
     (560, 437), (620, 449), (700, 463), (780, 477), (840, 484), (875, 481),
     # curva a la derecha y subida por el lateral derecho
     (900, 464), (928, 425), (958, 378), (982, 333), (990, 295),
@@ -40,8 +46,8 @@ CENTER_PX = [
     (786, 76), (768, 102), (744, 116), (712, 121), (682, 115), (655, 104), (632, 102),
     # horquilla de arriba a la izquierda
     (616, 116), (613, 142), (624, 172), (642, 205), (656, 240), (661, 272), (652, 300), (632, 322),
-    # recta de atrás, hacia la izquierda
-    (602, 340), (565, 352), (525, 357), (485, 356), (445, 348), (400, 334), (350, 318), (300, 298),
+    # recta de atrás, hacia la izquierda (subida unos px: más hueco con la S de vuelta a la recta, ahora más ancha)
+    (602, 340), (565, 348), (525, 349), (485, 346), (445, 338), (400, 325), (350, 311), (300, 296),
     (248, 276), (200, 256), (158, 243), (118, 241), (84, 251),
     # horquilla de la izquierda
     (58, 272), (42, 303), (37, 340), (43, 378), (58, 411), (82, 440),
@@ -52,17 +58,25 @@ CENTER_PX = [
     # S de vuelta a la recta
     (234, 371), (258, 367), (292, 375), (332, 388), (382, 402), (432, 414), (480, 424), (522, 431),
 ]
+CENTER_PX = ([CENTER_PHOTO[0]] + CENTER_PHOTO[:0:-1]) if REVERSED else CENTER_PHOTO
 
 # Calle de boxes (solo decorado: la entrada está cerrada y la salida sin conexión con la pista en la física)
-PIT_PX = [(372, 470), (420, 478), (480, 487), (560, 500), (650, 514), (740, 526), (820, 532), (872, 522), (902, 500)]
+PIT_PX = [(372, 482), (420, 490), (480, 499), (560, 512), (650, 526), (740, 538), (820, 544), (872, 536), (905, 518)]
 
-# Edificios (píxeles): casa del parque interior (tejado rojo a cuatro aguas), boxes y torre de control (abajo)
-BUILDINGS_PX = {
-    'house': {'center': (362, 240), 'size': (110, 80), 'angle': -28},
-    'pits': {'center': (655, 648), 'size': (190, 95), 'angle': -9},
-    'garages': {'center': (500, 520), 'size': (130, 34), 'angle': -9},
+# Casa del parque interior (la coloca main() en el rincón de la isla con más hueco) y edificios de arriba,
+# junto a la carretera (metros del juego: x a la derecha, z hacia abajo; el norte de la foto es -z)
+HOUSE = {'size': (5.4, 3.8)}
+EXTERNAL = {
+    'main': {'center': [9.0, -45.0], 'size': [18.0, 9.0], 'angle': 0},  # edificio principal, tejado rojo
+    'hall': {'center': [-17.0, -45.0], 'size': [22.0, 10.0], 'angle': 0},  # nave gris con marquesina hacia el parking
 }
-LIGHTS_PX = [(205, 178), (100, 320), (578, 287), (722, 207), (740, 193), (850, 86), (922, 318), (500, 420), (300, 450)]
+LOT = {'center': [8.0, -34.0], 'size': [26.0, 7.0]}  # aparcamiento
+ROAD_Z = -62.0  # eje de la carretera / autovía (horizontal)
+FENCE_OFF = 5.0  # valla perimetral a esta distancia del borde de la pista
+LIGHT_OFF = 2.0  # torres de focos a esta distancia del borde de la pista
+BOOST_SIZE = 2.6  # placa de turbo cuadrada (m); BOOST_AT = fracciones de vuelta donde buscarle sitio
+BOOST_AT = (0.265, 0.43, 0.73, 0.945)
+FINISH_W = 0.6  # ancho de la franja de meta a cuadros
 
 
 def to_m(p):
@@ -117,6 +131,87 @@ def signed_area(c):
     return a / 2
 
 
+
+def curvature(c, step=0.25):
+    """Curvatura con signo (1/m) de una polilínea cerrada muestreada cada `step` m, suavizada."""
+    t = np.roll(c, -1, axis=0) - np.roll(c, 1, axis=0)
+    t /= np.linalg.norm(t, axis=1)[:, None]
+    ang = np.unwrap(np.arctan2(t[:, 1], t[:, 0]))
+    k = np.gradient(ang) / step
+    return np.convolve(np.r_[k[-4:], k, k[:4]], np.ones(9) / 9, 'valid')
+
+
+def relax(c, r_min):
+    """Abre las curvas más cerradas que r_min suavizando solo ahí (Laplaciano local)."""
+    for _ in range(3000):
+        k = curvature(c)
+        mask = (np.abs(k) > 1 / r_min).astype(float)
+        if not mask.any():
+            break
+        w = np.clip(np.convolve(np.r_[mask[-8:], mask, mask[:8]], np.ones(17) / 17, 'valid') * 3, 0, 1)
+        avg = (np.roll(c, 1, axis=0) + np.roll(c, -1, axis=0)) / 2
+        c = c + 0.4 * w[:, None] * (avg - c)
+    return resample(np.vstack([c, c[:1]]), 0.25)
+
+
+def rect(center, size, angle_deg):
+    """Rectángulo size = (largo x, largo z) girado angle_deg (en el plano del juego) alrededor de su centro."""
+    r = box(center[0] - size[0] / 2, center[1] - size[1] / 2, center[0] + size[0] / 2, center[1] + size[1] / 2)
+    return rotate(r, angle_deg, origin=tuple(center))
+
+
+def poly_rings(g, tol=0.0):
+    if g.is_empty:
+        return []
+    polys = [g] if g.geom_type == 'Polygon' else [p for p in g.geoms if p.geom_type == 'Polygon']
+    out = []
+    for pp in polys:
+        if tol:
+            pp = pp.simplify(tol)
+        if pp.is_empty or pp.area < 1e-4:
+            continue
+        out.append([[[round(x, 3), round(z, 3)] for x, z in list(r.coords)[:-1]] for r in [pp.exterior, *pp.interiors]])
+    return out
+
+
+def signed_area(c):
+    a = 0
+    for i in range(len(c)):
+        x0, z0 = c[i]
+        x1, z1 = c[(i + 1) % len(c)]
+        a += x0 * z1 - x1 * z0
+    return a / 2
+
+
+def pick_boosts(center, tang, curv, track, size):
+    """Una placa de turbo cuadrada por fracción de vuelta: en tramo recto, lo más alineada con los ejes que se pueda
+    (physics.js comprueba el acelerador como rectángulo alineado con los ejes) y con las cuatro esquinas dentro."""
+    n = len(center)
+    inner = track.buffer(-0.05)
+    out = []
+    for f in BOOST_AT:
+        best = None
+        for di in range(-45, 46):
+            i = (int(f * n) + di) % n
+            window = [(i + k) % n for k in range(-8, 9)]
+            if np.abs(curv[window]).max() > 0.2:
+                continue
+            ang = math.degrees(math.atan2(tang[i][1], tang[i][0]))
+            off = abs(((ang + 45) % 90) - 45)  # grados respecto al eje más cercano
+            sq = rect(center[i], (size, size), ang)
+            aabb = box(center[i][0] - size / 2, center[i][1] - size / 2, center[i][0] + size / 2, center[i][1] + size / 2)
+            if not (inner.contains(sq) and inner.contains(aabb)):
+                continue
+            score = off + abs(di) * 0.02
+            if best is None or score < best[0]:
+                best = (score, i, off)
+        assert best, f'no hay sitio para el turbo cerca de {f}'
+        i = best[1]
+        out.append({'i': i, 'x': round(float(center[i][0]), 3), 'z': round(float(center[i][1]), 3), 'w': size, 'd': size,
+                    'dir': [round(float(tang[i][0]), 3), round(float(tang[i][1]), 3)], 'off': round(best[2], 1)})
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--png', nargs=2, metavar=('OUT', 'PHOTO'))
@@ -126,84 +221,166 @@ def main():
     m = (px - np.array(ORIGIN)) * SCALE
     closed = np.vstack([m, m[:1]])
     center, length = resample(closed, 0.25)
+    center, length = relax(center, R_MIN + 0.25)
+    n = len(center)
     ring = LineString(np.vstack([center, center[:1]]))
-    track = ring.buffer(WIDTH / 2, quad_segs=6, join_style='round')
-    assert track.geom_type == 'Polygon', track.geom_type
+    track_raw = ring.buffer(WIDTH / 2, quad_segs=6, join_style='round')
+    # el ensanchado no puede pellizcar las horquillas ni juntar tramos: una sola isla, área = largo x ancho
+    assert track_raw.geom_type == 'Polygon', track_raw.geom_type
+    assert len(track_raw.interiors) == 1, f'{len(track_raw.interiors)} islas'
+    assert abs(track_raw.area - length * WIDTH) / (length * WIDTH) < 0.02, (track_raw.area, length * WIDTH)
+    k0 = curvature(center)
+    r_min = 1 / float(np.abs(k0).max())
+    assert r_min >= WIDTH / 2 + 0.3, f'radio mínimo {r_min:.2f} m: abre CENTER_PX'
+    trk = track_raw.simplify(0.01)
+    track = trk
     outline = ring_coords(track.exterior, 0.02)
     holes = [ring_coords(h, 0.02) for h in track.interiors]
-    # paredes interiores: cada isla cerrada
     walls = []
     for h in holes:
         for i in range(len(h)):
             walls.append([h[i], h[(i + 1) % len(h)]])
 
-    # tangente y normal por muestra (para pianos, puertas y parrilla)
+    # tangente y normal por muestra
     tang = np.roll(center, -1, axis=0) - np.roll(center, 1, axis=0)
     tang /= np.linalg.norm(tang, axis=1)[:, None]
     normal = np.c_[-tang[:, 1], tang[:, 0]]
-    # curvatura con signo (1/m) suavizada
-    ang = np.unwrap(np.arctan2(tang[:, 1], tang[:, 0]))
-    curv = np.gradient(ang) / 0.25
-    k = np.ones(9) / 9
-    curv = np.convolve(np.r_[curv[-4:], curv, curv[:4]], k, 'valid')
+    curv = curvature(center)
 
-    # parrilla: 4 filas x 2 columnas justo pasada la meta (la meta es la muestra 0)
-    grid = []
+    # parrilla: 4 filas x 2 columnas justo pasada la meta (la meta es la muestra 0). La pole (casilla 0) es la de
+    # delante: la que menos vuelta tiene que dar para cruzar la meta, o sea la de mayor índice
+    ROW0, ROW_STEP, COL_OFF, STAGGER = 2.0, 1.4, 0.8, 0.7
+    cells = []
     for row in range(4):
-        i = int((1.2 + row * 0.9) / 0.25)
         for col in (-1, 1):
-            off = col * 0.45 + (0.0 if col < 0 else 0)
-            back = 0.0 if col < 0 else -0.45
-            j = i + int(back / 0.25)
-            p = center[j] + normal[j] * off
-            grid.append([round(p[0], 3), round(p[1], 3)])
+            i = int((ROW0 + row * ROW_STEP - (STAGGER if col > 0 else 0.0)) / 0.25)
+            p = center[i] + normal[i] * col * COL_OFF
+            cells.append((row, col, [round(float(p[0]), 3), round(float(p[1]), 3)]))
+    cells.sort(key=lambda c: (-c[0], c[1]))
+    grid = [c[2] for c in cells]
 
     pit = catmull_open(PIT_PX, 8)
     pit_m, _ = resample((pit - np.array(ORIGIN)) * SCALE, 0.25)
-    pit_poly = LineString(pit_m).buffer(1.0, quad_segs=4, cap_style='flat').difference(track.buffer(0.6))
+    pit_line = LineString(pit_m)
+    pit_poly = pit_line.buffer(1.0, quad_segs=4, cap_style='flat').difference(track.buffer(0.6))
+    pit_white = pit_line.buffer(0.9, quad_segs=4, cap_style='flat').difference(pit_line.buffer(0.84, quad_segs=4, cap_style='flat'))
+    pit_white = pit_white.intersection(pit_poly)
+    pit_asphalt = pit_poly.difference(pit_white)
 
-    # para Blender: anillos de borde densos (barreras y pianos) con su normal hacia dentro de la pista y si llevan
-    # piano (curva cerrada cerca) y de qué color; la línea blanca del borde como polígono con agujeros
-    def dense_ring(ring, step=0.25):
-        c = np.array(ring.coords)
-        pts, _ = resample(c, step)
+    # casa del parque en la isla: donde más hueco hay hasta la pista (la isla es una serpiente fina salvo en la horquilla
+    # de la izquierda)
+    island = Polygon(track.interiors[0])
+    best = None
+    x0, z0, x1, z1 = island.bounds
+    for cx in np.arange(x0, x1, 0.5):
+        for cz in np.arange(z0, z1, 0.5):
+            if not island.contains(Point(cx, cz)):
+                continue
+            for ang in range(0, 180, 15):
+                r = rect([cx, cz], HOUSE['size'], ang)
+                if not island.contains(r):
+                    continue
+                gap = r.distance(track)
+                if best is None or gap > best[0]:
+                    best = (gap, [float(cx), float(cz)], ang)
+    assert best, 'la casa no cabe en la isla'
+    buildings = {'house': {'center': [round(best[1][0], 3), round(best[1][1], 3)], 'size': list(HOUSE['size']), 'angle': best[2]}}
+    buildings.update(EXTERNAL)
+    foot = {k: rect(v['center'], v['size'], v['angle']) for k, v in buildings.items()}
+
+    # focos: torres a LIGHT_OFF m del borde de la pista (fuera, y algunas en la isla), repartidas, mirando a la pista
+    keepout = unary_union([pit_poly.buffer(4.8), *[f.buffer(3.5) for f in foot.values()]])
+    cand = []
+    for i in range(0, n, 2):
+        for sgn in (1, -1):
+            p = center[i] + normal[i] * sgn * (WIDTH / 2 + LIGHT_OFF)
+            pt = Point(p)
+            d = track.distance(pt)
+            if abs(d - LIGHT_OFF) > 0.25 or keepout.contains(pt) or keepout.distance(pt) < 0.3:
+                continue
+            cand.append((i, p, island.contains(pt)))
+    lights = []
+    print('candidatos focos:', sum(1 for c in cand if not c[2]), 'fuera', sum(1 for c in cand if c[2]), 'isla')
+
+    def far_enough(p, gap):
+        return all(math.hypot(p[0] - q['x'], p[1] - q['z']) >= gap for q in lights)
+
+    def add_light(i, p):
+        j = int(np.argmin(np.hypot(center[:, 0] - p[0], center[:, 1] - p[1])))
+        aim = center[j] - p
+        aim /= np.linalg.norm(aim)
+        lights.append({'x': round(float(p[0]), 3), 'z': round(float(p[1]), 3), 'aim': [round(float(aim[0]), 3), round(float(aim[1]), 3)]})
+
+    # exteriores: de la meta hacia delante, la siguiente torre en cuanto haya sitio a 26 m de las demás; en la isla, las
+    # que quepan a 20 m y lejos de la casa
+    for i, p, inside in cand:
+        if not inside and far_enough(p, 19):
+            add_light(i, p)
+    hcen = np.array(buildings['house']['center'])
+    for i, p, inside in cand:
+        if inside and far_enough(p, 16) and np.hypot(*(p - hcen)) > 6:
+            add_light(i, p)
+
+    # turbos
+    boosts = pick_boosts(center, tang, curv, track, BOOST_SIZE)
+    # la placa pintada es algo mayor que la del motor (que se dibuja encima), sin pisar la línea blanca de borde
+    boost_polys = unary_union([rect([b['x'], b['z']], (b['d'] + 0.9, b['w'] + 0.3), math.degrees(math.atan2(b['dir'][1], b['dir'][0]))) for b in boosts]).intersection(track.buffer(-0.23))
+
+    # pintura plana (sin solapes con el asfalto: se resta de él)
+    edge_line = track.buffer(-0.17).difference(track.buffer(-0.23))
+    finish_white, finish_black = [], []
+    cols_n, rows_n = 12, 3
+    c0, n0, t0 = center[0], normal[0], tang[0]
+    for ai in range(cols_n):
+        for bi in range(rows_n):
+            o0, o1 = -WIDTH / 2 + WIDTH * ai / cols_n, -WIDTH / 2 + WIDTH * (ai + 1) / cols_n
+            s0, s1 = -FINISH_W / 2 + FINISH_W * bi / rows_n, -FINISH_W / 2 + FINISH_W * (bi + 1) / rows_n
+            q = Polygon([c0 + n0 * o + t0 * s for o, s in ((o0, s0), (o1, s0), (o1, s1), (o0, s1))])
+            (finish_black if (ai + bi) % 2 else finish_white).append(q)
+    marks = []
+    for gp in grid:
+        j = int(np.argmin(np.hypot(center[:, 0] - gp[0], center[:, 1] - gp[1])))
+        t, nv, g = tang[j], normal[j], np.array(gp)
+        for (o0, o1, s0, s1) in [(-0.4, 0.4, -0.45, -0.39), (-0.4, -0.34, -0.45, 0.06), (0.34, 0.4, -0.45, 0.06)]:
+            marks.append(Polygon([g + nv * o + t * s for o, s in ((o0, s0), (o1, s0), (o1, s1), (o0, s1))]))
+    white = unary_union([edge_line, *finish_white, *marks])
+    black = unary_union(finish_black)
+    paint_all = unary_union([white, black, boost_polys])
+    # goma en la trazada: banda más oscura que se va hacia el vértice de cada curva
+    shift = np.clip(curv * 2.6, -0.6, 0.6)
+    rpts = center + normal * shift[:, None]
+    rubber = LineString(np.vstack([rpts, rpts[:1]])).buffer(0.5, quad_segs=3).intersection(track.buffer(-0.23)).difference(paint_all)
+    asphalt = track.difference(paint_all).difference(rubber)
+    white = white.difference(boost_polys)
+    # campo: todo el suelo menos pista y calle de boxes (carretera y aparcamiento van encima, a +3 cm)
+    R = 170.0
+    field = box(-R, -R, R, R).difference(track).difference(pit_poly)
+
+    # anillos de borde densos (barreras y pianos) con su normal hacia dentro de la pista y si llevan piano (curva
+    # cerrada cerca). Los pianos son siempre azul/blanco.
+    def dense_ring(r, step=0.25):
+        pts, _ = resample(np.array(r.coords), step)
         return pts
 
-    def poly_rings(g):
-        polys = [g] if g.geom_type == 'Polygon' else list(g.geoms)
-        return [[[[round(x, 3), round(z, 3)] for x, z in list(r.coords)[:-1]] for r in [pp.exterior, *pp.interiors]] for pp in polys]
-
-    edge_line = track.buffer(-0.17).difference(track.buffer(-0.23))
     rings = []
-    for ring in [track.exterior, *track.interiors]:
-        pts = dense_ring(ring)
+    for r_ in [track.exterior, *track.interiors]:
+        pts = dense_ring(r_)
         t = np.roll(pts, -1, axis=0) - np.roll(pts, 1, axis=0)
         t /= np.linalg.norm(t, axis=1)[:, None]
         nrm = np.c_[-t[:, 1], t[:, 0]]
-        # hacia dentro de la pista: el punto desplazado 0,3 m tiene que caer en la pista
-        from shapely.geometry import Point
         probe = pts + nrm * 0.3
         inside = np.array([track.contains(Point(*q)) for q in probe])
         nrm[~inside] *= -1
-        kerb, col = [], []
+        kerb = []
         for q in pts:
             d = np.hypot(center[:, 0] - q[0], center[:, 1] - q[1])
-            i = int(np.argmin(d))
-            k = abs(curv[i])
-            kerb.append(1 if k > 0.22 else 0)
-            x, z = q
-            blue = (x < -9 and z > 3) or (x > 14 and z > 0 and z < 7) or (-1 < x < 8 and z < 4 and z > -1)
-            col.append(1 if blue else 0)
-        # sin pianos sueltos de menos de 1 m
+            kerb.append(1 if abs(curv[int(np.argmin(d))]) > 0.22 else 0)
         kerb = np.array(kerb)
-        for _ in range(2):
+        for _ in range(2):  # sin pianos sueltos de menos de 1 m
             kerb = np.maximum(kerb, np.maximum(np.roll(kerb, 1), np.roll(kerb, -1)))
-        rings.append({
-            'pts': [[round(x, 3), round(z, 3)] for x, z in pts],
-            'nrm': [[round(x, 3), round(z, 3)] for x, z in nrm],
-            'kerb': kerb.tolist(), 'blue': col,
-        })
+        rings.append({'pts': [[round(x, 3), round(z, 3)] for x, z in pts], 'nrm': [[round(x, 3), round(z, 3)] for x, z in nrm], 'kerb': kerb.tolist()})
 
+    fence = track.buffer(FENCE_OFF, quad_segs=4).simplify(0.05)
     data = {
         'name': 'Circuito Ángel Burgueño',
         'scale': SCALE,
@@ -217,30 +394,39 @@ def main():
         'curv': [round(float(c), 4) for c in curv],
         'grid': grid,
         'pit': [[round(x, 3), round(z, 3)] for x, z in pit_m],
-        'pit_poly': poly_rings(pit_poly),
-        'track_poly': poly_rings(track.simplify(0.01)),
-        'edge_line': poly_rings(edge_line.simplify(0.01)),
+        'floor': {
+            'field': poly_rings(field, 0.01), 'asphalt': poly_rings(asphalt, 0.01), 'rubber': poly_rings(rubber, 0.01),
+            'white': poly_rings(white, 0.005), 'black': poly_rings(black), 'pads': poly_rings(boost_polys),
+            'pit': poly_rings(pit_asphalt, 0.01), 'pit_white': poly_rings(pit_white, 0.005),
+        },
         'rings': rings,
-        'buildings': {k: {**v, 'center': to_m(v['center']), 'size': [v['size'][0] * SCALE, v['size'][1] * SCALE]} for k, v in BUILDINGS_PX.items()},
-        'lights': [to_m(p) for p in LIGHTS_PX],
+        'boosts': boosts,
+        'buildings': buildings,
+        'lot': LOT,
+        'road_z': ROAD_Z,
+        'fence': [[round(x, 3), round(z, 3)] for x, z in list(fence.exterior.coords)[:-1]],
+        'lights': lights,
         'area': round(track.area, 1),
     }
-    with open(os.path.join(HERE, 'layout.json'), 'w') as f:
+    with open(os.path.join(HERE, 'layout.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(data, f)
     # datos para el juego (física, bots y vueltas): la línea central cada 0,5 m
     game = {
         'length': data['length'], 'width': WIDTH, 'outline': outline, 'islands': holes,
         'center': data['center'][::2], 'grid': grid,
+        'boosts': [{k: b[k] for k in ('x', 'z', 'w', 'd', 'dir')} for b in boosts],
     }
     js = ('// GENERADO por 01-TOOLS/blender/karting/trace.py desde la foto del circuito: no lo edites a mano.\n'
           '// Circuito de karting Ángel Burgueño (modo carrera). Metros del juego: x a la derecha, z hacia abajo de la foto.\n'
           f'export const KART_TRACK = {json.dumps(game, separators=(",", ":"))};\n')
-    with open(os.path.join(ROOT, 'src', 'game', 'race', 'kartTrack.data.js'), 'w') as f:
+    with open(os.path.join(ROOT, 'src', 'game', 'race', 'kartTrack.data.js'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(js)
     xs = np.array(outline)
-    print(f'longitud {length:.1f} m, contorno {len(outline)} puntos, islas {[len(h) for h in holes]}, '
-          f'caja x {xs[:,0].min():.1f}..{xs[:,0].max():.1f} z {xs[:,1].min():.1f}..{xs[:,1].max():.1f}, '
+    print(f'longitud {length:.1f} m, ancho {WIDTH} m, radio mínimo {r_min:.2f} m, contorno {len(outline)} puntos, '
+          f'islas {[len(h) for h in holes]}, caja x {xs[:,0].min():.1f}..{xs[:,0].max():.1f} z {xs[:,1].min():.1f}..{xs[:,1].max():.1f}, '
           f'área {track.area:.0f} m2, giro {"horario" if signed_area(center.tolist()) > 0 else "antihorario"}')
+    print('turbos:', [(b['i'], b['x'], b['z'], f"{b['off']} grados") for b in boosts])
+    print('focos:', len(lights), 'casa:', buildings['house'])
 
     if a.png:
         from PIL import Image, ImageDraw

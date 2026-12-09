@@ -56,6 +56,42 @@ export const THEMES = {
     lushEnv: true, // árboles, rocas y montañas lisos (ver lushEnvironment.js)
     grassMix: 'lush', flowerPalette: 'day', fishPalette: 'temperate', attractions: 'day',
   },
+  // hora dorada (modo carrera, el motor la usa siempre que course.race existe): sol bajo y naranja dorado que da
+  // sombras largas, cielo y niebla anaranjados con el horizonte azul-violeta del lado opuesto, hemisférica cálida
+  // y un relleno violeta sin sombras. sunIntensity >= 2: sin resplandor (bloom) ni imagen intermedia (noBloom).
+  goldenHour: {
+    sound: 'birds',
+    skyTop: 0x3b4f9c,
+    skyHorizon: 0xffa65c,
+    skyAway: 0x6f6fc4, // horizonte del lado opuesto al sol
+    fogColor: 0xf0a87a,
+    sunColor: 0xffa24a,
+    sunIntensity: 3.1,
+    sunGlow: 3.2, // halo ancho del sol en el cielo
+    sunDir: [-0.74, 0.3, 0.6], // ~17 grados sobre el horizonte
+    ambient: 0.8,
+    hemiSky: 0xffc89a,
+    hemiGround: 0x7a4f3c,
+    fill: { color: 0x7d7bff, intensity: 0.45, dir: [14, 6, -9] },
+    exposure: 1,
+    noBloom: true,
+    groundLow: 0x6b5a2e,
+    groundMid: 0x8a7a3c,
+    groundHigh: 0xa89048,
+    grass: ['#8a8a3a', '#6f7a34'],
+    terrainOffset: -0.4,
+    waterLevel: -1.6,
+    trees: ['round', 'pine', 'round'],
+    leaves: [0xb8a23a, 0x8f9a3a, 0xd0a040, 0x6f8a3a],
+    flowers: false,
+    clouds: 0xffc79a,
+    lowClouds: true,
+    terraces: true,
+    mountains: 0x6a5a9a,
+    woodMill: true,
+    lushEnv: true,
+    grassMix: 'lush', flowerPalette: 'day', fishPalette: 'temperate', attractions: 'day',
+  },
   // selva: cielo verdoso de mediodía, césped a cuadros y muros de piedra arenisca
   jungle: {
     sound: 'birds',
@@ -472,6 +508,9 @@ export const THEMES = {
     cyberFog: 0x6a1758,
   },
 };
+
+/** Tema de un hoyo: el modo carrera (course.race) usa siempre la hora dorada, sea cual sea su course.theme. */
+export const themeOf = (course) => (course?.race ? THEMES.goldenHour : THEMES[course?.theme]) ?? THEMES.meadow;
 
 // Aspecto del decorado (farolillos, guirnalda, estrellas, motas y nubes): una ficha por tema en themeDecor.js
 for (const [id, theme] of Object.entries(THEMES)) theme.decor = THEME_DECOR[id] ?? null;

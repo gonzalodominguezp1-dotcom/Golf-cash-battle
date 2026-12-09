@@ -9,7 +9,7 @@ import { nearestSample } from './raceRules.js';
 export const RACE_TRACK_ID = 'angel-burgueno';
 export const RACE_LAPS = 1;
 /** Sin acabar en este tiempo (s), fuera de carrera. */
-export const RACE_TIME_LIMIT = 8 * 60;
+export const RACE_TIME_LIMIT = 7 * 60; // los bots tardan ~2:30; con 3,2 m de ancho un humano torpe tarda bastante más
 /** Cuenta atrás del semáforo antes de la salida (s). */
 export const RACE_COUNTDOWN = 3;
 /** Rivales en pista (bots). */
@@ -25,12 +25,13 @@ function tangent(i) {
   return [dx / l, dz / l];
 }
 
-/** Placa de turbo sobre la pista en la muestra i (cuadrada, empuja en el sentido de carrera). */
-function boostAt(i, size = 1.2, speed = 10) {
-  const [x, z] = at(i);
-  const d = tangent(i);
-  return { x, z, w: size, d: size, dir: d.map((v) => Math.round(v * 1000) / 1000), speed };
-}
+/**
+ * Placas de turbo: las elige y dibuja 01-TOOLS/blender/karting/trace.py (kartTrack.data.js: x, z, w, d, dir) en
+ * rectas y salidas de curva repartidas por la vuelta. Cuadradas (~0,8 del ancho de pista) y empujan en el sentido de
+ * carrera. speed: velocidad a la que el turbo deja de empujar (m/s).
+ */
+export const BOOST_SPEED = 18;
+const boosts = () => T.boosts.map((b) => ({ ...b, speed: BOOST_SPEED }));
 
 const islands = T.islands.flatMap((h) => h.map((p, i) => [p, h[(i + 1) % h.length]]));
 
@@ -70,7 +71,7 @@ export function raceCourse({ slot = 0 } = {}) {
     sand: [],
     spinners: [],
     movers: [],
-    boosts: [boostAt(26), boostAt(276), boostAt(146)],
+    boosts: boosts(),
     waypoints,
   };
 }
