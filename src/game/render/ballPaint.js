@@ -2,6 +2,8 @@
 // imagen sombreada `ballPreview` que usa la interfaz como marcador de posición. Vive aparte
 // de ballSkins.js para que lobby, logros y pantalla de skins no carguen three.js.
 
+import { ART_PATTERNS, paintSkinArt } from './skinArt.js';
+
 // Colores como THREE.Color: el hex (sRGB) pasa a lineal; `mix` mezcla en lineal y vuelve a sRGB.
 const s2l = (c) => (c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4));
 const l2s = (c) => (c < 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 0.41666) - 0.055);
@@ -21,6 +23,11 @@ export function paintBall(g, n, skin, opts = {}) {
 
   if (['damascus', 'kintsugi', 'feather_aero', 'solar_supernova', 'dragon_scales'].includes(pattern)) {
     paintSphericalProcedural(g, w, h, skin);
+    return;
+  }
+  // dibujos píxel a píxel (ojo, camuflaje, illuminati, culo): sin hoyuelos pintados encima
+  if (ART_PATTERNS.includes(pattern)) {
+    paintSkinArt(g, w, h, skin);
     return;
   }
 
@@ -840,9 +847,11 @@ export function skinCanvas(skin, dimples = true) {
   const key = dimples ? skin.id : `${skin.id}#flat`;
   if (!cache.has(key)) {
     const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 256;
-    paintBall(c.getContext('2d'), 256, skin, { dimples });
+    // `texRes` (opcional): altura de la textura para skins con mucho detalle (por defecto 256)
+    const n = skin.texRes ?? 256;
+    c.width = n * 2;
+    c.height = n;
+    paintBall(c.getContext('2d'), n, skin, { dimples });
     cache.set(key, c);
   }
   return cache.get(key);
@@ -860,7 +869,8 @@ export function ballPreview(skin, size = 160) {
   g.beginPath();
   g.arc(r, r, r * 0.96, 0, Math.PI * 2);
   g.clip();
-  g.drawImage(skinCanvas(skin), 128, 0, 256, 256, 0, 0, size, size);
+  const tex = skinCanvas(skin);
+  g.drawImage(tex, tex.width / 4, 0, tex.width / 2, tex.height, 0, 0, size, size);
   const shade = g.createRadialGradient(r * 0.7, r * 0.6, r * 0.1, r, r, r);
   shade.addColorStop(0, 'rgba(255,255,255,0.55)');
   shade.addColorStop(0.35, 'rgba(255,255,255,0)');

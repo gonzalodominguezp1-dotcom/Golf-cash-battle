@@ -4,6 +4,7 @@
 
 export const CODES = {
   RDR: 'huevo_mio',
+  CHILENO: 'culo_chileno',
 };
 
 /** «  rdr » -> «RDR». Siempre devuelve un string (nunca lanza). */
