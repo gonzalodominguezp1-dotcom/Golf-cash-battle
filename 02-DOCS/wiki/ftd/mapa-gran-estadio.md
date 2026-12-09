@@ -93,6 +93,7 @@ Petición del usuario sobre el mapa:
   empuñaduras negras y un jugador de pie encima. Heatbox nueva: la barra mide 0,24 de ancho (`half: 0,12` en cada
   aspa; antes 0,3 por el grueso de las paredes). Es un campo opcional de `spinners[i]`: sin él, se usa `WALL_HALF`
   (`physics.js`, `collideSegment`), así que el resto de hoyos no cambian.
+- **Porterías**: se quitan los muros de palos y red de fondo de las dos (`goalWalls`); queda el área de la portería sur.
 - **Aceleradores**: de 2 a 6, todos a favor del recorrido. Se quita el de (-0,6, -3,2), que estaba a 3 m del hoyo y
   empujaba la bola contra el círculo central.
 - Efecto en el equilibrio: `route-planner` baja de 7 a 6 golpes como mínimo (los aceleradores nuevos alargan los tiros

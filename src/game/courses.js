@@ -173,7 +173,6 @@ const ESTADIO_RAMPA = ramp({ x: 9.2, z: 14, w: 1.8, d: 1.5, maxV: 8 });
 const ESTADIO_SALTO = ramp({ x: -7.2, z: -12.6, w: 1.6, d: 1.6, dir: [1, 0], lift: 0.5, maxV: 7 });
 // el círculo central: muro de r 2,5 alrededor del punto central, abierto al este (±24°), donde empieza el túnel
 const ESTADIO_CIRCULO = [[2.28, 1.02], [1.67, 1.86], [0.77, 2.38], [-0.26, 2.49], [-1.25, 2.17], [-2.02, 1.47], [-2.45, 0.52], [-2.45, -0.52], [-2.02, -1.47], [-1.25, -2.17], [-0.26, -2.49], [0.77, -2.38], [1.67, -1.86], [2.28, -1.02]];
-const goalWalls = (z, s) => [[[-1.5, z], [-1.5, z + s * 1]], [[-1.5, z + s * 1], [1.5, z + s * 1]], [[1.5, z + s * 1], [1.5, z]]];
 
 export const COURSES = [
   {
@@ -838,9 +837,6 @@ export const COURSES = [
       // la barrera de la banda derecha: tapa la boca del túnel por abajo, se rodea por la orilla de banda
       [[4.6, 3.5], [11.9, 3.5]],
       [[11.9, 3.5], [11.9, -1.6]],
-      // las porterías: palos y red de fondo
-      ...goalWalls(-20.8, -1),
-      ...goalWalls(20.8, 1),
       // el área de la portería sur: quien sale del gol queda encerrado y solo sale por la izquierda
       [[-1.8, 19.5], [2.2, 19.5]],
       [[2.2, 19.5], [2.2, 22.9]],
