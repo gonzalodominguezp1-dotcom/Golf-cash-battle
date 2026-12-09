@@ -9,6 +9,7 @@ import { t } from './texts/index.js';
 import './texts/common.js';
 import './texts/maps.js';
 
+const RACE_PREVIEW = `${import.meta.env?.BASE_URL ?? '/'}courses/carrera-karting.webp`;
 const NET_TIMEOUT_MS = 8000; // las vistas previas sin WebP se descargan (three.js): si la red no responde, error con Reintentar
 
 const defaultLoadPreviews = () => import('../game/render/coursePreview.js');
@@ -53,6 +54,13 @@ export function mount(root, ctx) {
     const list = courses.map((course, idx) => card({
       name: course.name, previewSrc: previews.get(course) ?? '', alt: t('maps.previewAlt', { name: course.name }), play: String(idx),
     }));
+    // modo carrera (circuito de karting): primera tarjeta, con su portada
+    list.unshift(`<article class="map-card map-card--race">
+        <h2 class="map-name"><span class="map-new">${esc(t('maps.raceNew'))}</span> ${esc(t('maps.raceName'))}</h2>
+        <div class="map-preview"><img class="map-img" src="${esc(RACE_PREVIEW)}" alt="${esc(t('maps.raceAlt'))}" loading="lazy" /></div>
+        <p class="map-race-sub">${esc(t('maps.raceSub'))}</p>
+        <button type="button" class="primary map-play" data-play="race">${esc(t('maps.racePlay'))}</button>
+      </article>`);
     list.push(card({ name: t('maps.tbName'), previewSrc: previews.get(tiebreak) ?? '', alt: t('maps.tbAlt'), play: 'tiebreak' }));
     return list.join('');
   };
@@ -65,6 +73,7 @@ export function mount(root, ctx) {
       const el = ev.target?.closest?.('[data-play]');
       if (!el || gone) return;
       const v = el.dataset.play;
+      if (v === 'race') return ctx.actions.playRace?.();
       ctx.actions.playFreePlay(v === 'tiebreak' ? 'tiebreak' : Number(v));
     });
   }

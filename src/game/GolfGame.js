@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BALL_R, CUP_R, DT, MAX_SHOT_SPEED, inSand, isMoving, onBoost, quantizeShot, segmentsOf, shotVelocity, spinnerSegment, step, tubeTable } from './physics.js';
 import { Bot } from './bots.js';
+import { createLapTracker, raceOrder } from './race/raceRules.js';
 import { RemoteBall } from './remoteBall.js';
 import { THEMES } from './themes.js';
 import { buildEnvironment, courseBounds } from './render/environment.js';
@@ -308,7 +309,8 @@ export class GolfGame {
   }
 
   /** Asigna los avisos a la interfaz (on*). Un juego preparado se crea sin ellos y los recibe al mostrarse. */
-  setHandlers({ onStroke, onSunk, onAim, onRest, onCup, onRival, onLip, onLava, onWater, onOut, onFall, onOpenSettings, onOverviewChange, onTimer, onTimeUp } = {}) {
+  setHandlers({ onStroke, onSunk, onAim, onRest, onCup, onRival, onLip, onLava, onWater, onOut, onFall, onOpenSettings, onOverviewChange, onTimer, onTimeUp, onRace } = {}) {
+    this.onRace = onRace; // modo carrera: semáforo, crono y posición (#updateRace)
     this.onLava = onLava;
     this.onFall = onFall;
     this.onTimer = onTimer;
@@ -792,6 +794,71 @@ export class GolfGame {
     this.yaw = Math.atan2(course.cup[0] - course.tee[0], -(course.cup[1] - course.tee[1]));
     if (course.aimYaw !== undefined) this.yaw = course.aimYaw;
     this.camYaw = this.yaw;
+    // modo carrera (course.race): vuelta de tu bola, salida tras el semáforo y llegada (src/game/race/raceRules.js)
+    this.race = course.race
+      ? { goTick: null, finishTick: null, shown: '', lap: createLapTracker(course.race.center, { x: course.tee[0], z: course.tee[1], laps: course.race.laps }) }
+      : null;
+  }
+
+  /** Modo carrera: ¿ya se ha dado la salida? */
+  #raceGo() {
+    return !this.race || (this.race.goTick != null && this.tick >= this.race.goTick);
+  }
+
+  /** Segundos de carrera de un paso (desde la salida). */
+  raceSeconds(tick = this.tick) {
+    return this.race?.goTick == null ? 0 : Math.max(0, (tick - this.race.goTick) * DT);
+  }
+
+  /** Clasificación en vivo: tú y los bots, por llegada y luego por lo recorrido. */
+  raceStandings() {
+    if (!this.race) return [];
+    const me = { id: 'me', me: true, finishTick: this.race.finishTick, progress: this.race.lap.progress, strokes: this.strokes, dnf: this.timedOut };
+    const bots = (this.bots ?? []).map((b) => ({ id: b.player.id, player: b.player, finishTick: b.finishTick ?? null, progress: b.lap?.progress ?? 0, strokes: b.strokes, dnf: !!b.dnf }));
+    return raceOrder([me, ...bots]);
+  }
+
+  /**
+   * Final de la carrera: los bots que aún corren terminan su vuelta al instante, a su ritmo (con sus esperas entre
+   * golpes), hasta el tiempo límite. Devuelve la clasificación con el tiempo (s) de cada uno (null = sin acabar).
+   */
+  raceResults() {
+    if (!this.race) return [];
+    const r = this.race;
+    const go = r.goTick ?? this.tick;
+    const end = go + Math.round((this.course.race.timeLimit ?? 480) / DT);
+    const left = (this.bots ?? []).filter((b) => b.finishTick == null && !b.dnf);
+    for (let tick = this.tick; left.some((b) => b.finishTick == null) && tick < end; ) {
+      tick++;
+      for (const b of left) {
+        if (b.finishTick != null) continue;
+        b.tick(tick * DT, DT);
+        if (b.lap.update(b.ball.x, b.ball.z)) Object.assign(b, { finishTick: tick, done: true });
+      }
+    }
+    for (const b of left) if (b.finishTick == null) Object.assign(b, { dnf: true, done: true });
+    return this.raceStandings().map((x) => ({ ...x, time: x.finishTick != null && !x.dnf ? (x.finishTick - go) * DT : null }));
+  }
+
+  /** Avisa a la interfaz del semáforo, el crono y tu posición (unas 10 veces por segundo como mucho). */
+  #updateRace() {
+    const r = this.race;
+    if (!r || !this.onRace) return;
+    if (r.goTick == null && this.intro >= 1 && !this.locked) {
+      r.goTick = this.tick + Math.round((this.course.race.countdown ?? 3) / DT);
+    }
+    if (r.goTick == null) return;
+    const before = (r.goTick - this.tick) * DT;
+    const countdown = before > 0 ? Math.ceil(before) : 0;
+    const elapsed = r.finishTick != null ? (r.finishTick - r.goTick) * DT : this.raceSeconds();
+    const order = this.raceStandings();
+    const position = order.findIndex((x) => x.me) + 1;
+    const key = `${countdown}|${Math.floor(elapsed * 10)}|${position}`;
+    if (key === r.shown) return;
+    if (countdown && !r.shown.startsWith(`${countdown}|`)) sfx.tick();
+    if (!countdown && /^[1-9]/.test(r.shown)) sfx.boost(); // ¡ya!
+    r.shown = key;
+    this.onRace({ countdown, elapsed, position, total: order.length, lap: r.lap.progress, finished: r.finishTick != null, order });
   }
 
   #startLoop() {
@@ -1283,6 +1350,17 @@ export class GolfGame {
       Object.assign(bot, { mesh, label, sinkT: 0 });
       return bot;
     });
+    // modo carrera: cada bot a su casilla de la parrilla, con su contador de vueltas
+    const race = this.course?.race;
+    if (race) {
+      this.bots.forEach((b, i) => {
+        const [x, z] = race.grid[i % race.grid.length];
+        Object.assign(b.ball, { x, z, vx: 0, vz: 0 });
+        b.lap = createLapTracker(race.center, { x, z, laps: race.laps });
+        b.finishTick = null;
+        b.dnf = false;
+      });
+    }
     if (PERF) perf.mark('bots:end');
   }
 
@@ -1538,7 +1616,7 @@ export class GolfGame {
     const el = this.cupMarker;
     if (!el) return;
     const c = this.course;
-    const show = !c.noCup && !this.sunk && !this.timedOut && !this.paused && this.intro >= 1 && !this.overview
+    const show = !c.noCup && !c.race && !this.sunk && !this.timedOut && !this.paused && this.intro >= 1 && !this.overview
       && !isMoving(this.ball) && this.distanceToCup() > 2.5;
     if (!show) {
       if (!el.hidden) el.hidden = true;
@@ -1570,6 +1648,7 @@ export class GolfGame {
   #executeShot(power, dragTicks = 16, turns = 1) {
     if (power < 0.05 || isMoving(this.ball) || this.sunk || this.timedOut) return;
     if (this.course.noCup && this.strokes >= 1) return;
+    if (!this.#raceGo()) return; // modo carrera: nadie tira antes del semáforo
     const shot = quantizeShot(this.yaw, power);
     const v = shotVelocity(shot.yaw, shot.power);
     this.ball.vx = v.vx;
@@ -2051,8 +2130,15 @@ export class GolfGame {
       b.prevPose.x = p.x;
       b.prevPose.y = p.y;
       b.prevPose.z = p.z;
+      // modo carrera: el que ya ha llegado sigue rodando hasta pararse
+      if (this.race && b.finishTick != null && isMoving(b.ball)) step(this.course, this.segs, b.ball, this.t, DT);
       const r = b.tick(this.t, DT);
       if (!r) continue;
+      if (this.race && b.lap && b.finishTick == null && b.lap.update(b.ball.x, b.ball.z)) {
+        // cruza la meta: se acaba su carrera
+        Object.assign(b, { finishTick: this.tick, done: true });
+        this.onRival?.(b.player, { strokes: b.strokes, sunk: true, done: true, dq: false, raceTime: this.raceSeconds() });
+      }
       const dx = b.ball.x - this.ball.x, dz = b.ball.z - this.ball.z;
       const dist = Math.hypot(dx, dz);
       const right = forwardOf(this.camYaw + Math.PI / 2);
@@ -2105,13 +2191,21 @@ export class GolfGame {
     const dt = realDt * this.timeScale;
     this.acc += dt;
     while (this.acc >= DT) {
+      // modo carrera: en pausa se para todo (crono y rivales)
+      if (this.race && this.paused) {
+        this.acc = 0;
+        break;
+      }
       this.acc -= DT;
       this.tick++;
       this.t = this.tick * DT;
-      if (this.live ? this.tick >= this.botStartTick : this.intro >= 1 && !this.locked) this.#tickBots();
+      if (this.live ? this.tick >= this.botStartTick : this.intro >= 1 && !this.locked && this.#raceGo()) this.#tickBots();
+      if (this.race && !this.sunk && !this.timedOut && this.race.goTick != null && this.raceSeconds() > (this.course.race.timeLimit ?? 480)) this.#timeUp();
       // se acabó el tiempo: lo que entre en el paso del límite aún vale
       if (!this.sunk && !this.timedOut && this.deadlineTick != null && this.tick > this.deadlineTick) this.#timeUp();
       this.#keepPrevPose();
+      // modo carrera: pasada la meta la bola sigue rodando hasta pararse (no cae en ningún hoyo)
+      if (this.race && this.sunk && isMoving(this.ball)) step(this.course, this.segs, this.ball, this.t, DT);
       if (this.sunk || this.paused || this.timedOut) continue;
       const wasMoving = isMoving(this.ball);
       const vx0 = this.ball.vx, vz0 = this.ball.vz;
@@ -2251,7 +2345,10 @@ export class GolfGame {
         this.particles.puff(pos, 0x5fd0ff, 10, 1.4, 0.2);
       }
       this.wasOnBoost = boost;
-      if (r.sunk) {
+      // modo carrera: cruzar la meta con la vuelta hecha es «embocar»
+      const raceDone = !!this.race && this.race.finishTick == null && this.race.lap.update(this.ball.x, this.ball.z);
+      if (raceDone) this.race.finishTick = this.tick;
+      if (r.sunk || raceDone) {
         this.sunk = true;
         this.sunkAt = this.t;
         this.sunkTick = this.tick;
@@ -2259,12 +2356,12 @@ export class GolfGame {
         this.exitPointerLock();
         sfx.cup();
         sfx.skin(this.skin.sfx.set, 'sink', { power: 1 });
-        const cupPos = this.#fxCup.set(this.course.cup[0], groundHeight(this.course, ...this.course.cup), this.course.cup[1]);
+        const cupPos = raceDone ? this.#fxCup.set(this.ball.x, BALL_R, this.ball.z) : this.#fxCup.set(this.course.cup[0], groundHeight(this.course, ...this.course.cup), this.course.cup[1]);
         this.skinFx.onSink(cupPos);
         this.onCup?.(this.strokes);
         if (this.genericFx.sink) this.particles.confetti(new THREE.Vector3().copy(cupPos));
-        this.waves.emit(this.course.cup[0], this.course.cup[1], 0xffe066, 2.4, 1.4);
-        this.waves.emit(this.course.cup[0], this.course.cup[1], 0xffffff, 1.4, 2);
+        this.waves.emit(cupPos.x, cupPos.z, 0xffe066, 2.4, 1.4);
+        this.waves.emit(cupPos.x, cupPos.z, 0xffffff, 1.4, 2);
         this.#addShake(0.3);
         this.#vibrate([30, 40, 60]);
         this.#sunkTimer.start(() => this.onSunk?.(this.strokes), 2200);
@@ -2272,6 +2369,7 @@ export class GolfGame {
     }
 
     this.#updateTimer();
+    this.#updateRace();
 
     // control de carga de tiro con ratón
     if (!isMoving(this.ball) && !this.sunk && !this.timedOut && this.intro >= 1 && !this.locked && !this.overview) {
@@ -2309,7 +2407,7 @@ export class GolfGame {
     }
 
     // bola: rodar y caer en el hoyo
-    const sinkT = this.sunk ? Math.min(1, (this.t - this.sunkAt) * 4) : 0;
+    const sinkT = this.sunk && !this.race ? Math.min(1, (this.t - this.sunkAt) * 4) : 0;
     const pose = this.#renderPose();
     this.ballRoot.position.set(pose.x, pose.y - sinkT * 0.3, pose.z);
     if (speed > 0) {
