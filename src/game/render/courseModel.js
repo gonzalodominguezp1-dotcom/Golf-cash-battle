@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createModelCache, crowdHop, modelSpecOf, nearestSegment, nodeFlags, resolveHide, withTimeout } from './courseModelRules.js';
+import { createHinchada, parseCrowd } from './assets/hinchada.js';
 import { quality } from './quality.js';
 import { reducedMotion } from './skins/fxRules.js';
 
@@ -27,6 +28,22 @@ const cache = createModelCache(
   },
   { onError: (url, err) => console.warn(`modelo del hoyo: no se ha podido cargar ${url}; se dibuja la pista de siempre.`, err?.message ?? err) },
 );
+
+// hinchada instanciada (spec.crowd): JSON aparte del glb, con su propia caché; si falla, el estadio va sin público
+const crowdCache = createModelCache(
+  async (url) => {
+    const res = await fetch(resolveUrl(url));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const parsed = parseCrowd(await res.json());
+    if (!parsed?.count) throw new Error('hinchada vacía o mal formada');
+    return parsed;
+  },
+  { onError: (url, err) => console.warn(`hinchada del hoyo: no se ha podido cargar ${url}; el estadio va sin público.`, err?.message ?? err) },
+);
+/** Mete en la caché una hinchada ya parseada (parseCrowd) para `url` (pruebas y capturas). */
+export function primeCrowd(url, parsed) {
+  crowdCache.set(url, parsed ?? null);
+}
 
 const tagged = (name) => /^(vis_|anim_|nocast_)/i.test(name ?? '');
 
@@ -65,15 +82,18 @@ export function primeCourseModel(url, gltf) {
 /** Empieza (o reutiliza) la descarga del modelo del hoyo. Resuelve el modelo, o null si no hay o falló. */
 export function preloadCourseModel(course) {
   const spec = modelSpecOf(course);
-  return spec ? cache.get(spec.url) : Promise.resolve(null);
+  if (!spec) return Promise.resolve(null);
+  if (spec.crowd) crowdCache.get(spec.crowd);
+  return cache.get(spec.url);
 }
 
 /** Espera el modelo del hoyo como mucho `ms` (null si no llega a tiempo, falla o el hoyo no tiene). */
 export function waitCourseModel(course, ms = MODEL_WAIT_MS) {
   const spec = modelSpecOf(course);
   if (!spec) return Promise.resolve(null);
-  if (cache.status(spec.url) !== 'loading' && cache.status(spec.url) !== 'none') return Promise.resolve(cache.peek(spec.url));
-  return withTimeout(cache.get(spec.url), ms, null);
+  const crowd = spec.crowd ? crowdCache.get(spec.crowd) : Promise.resolve(null); // el público llega con el modelo (o falla sin estorbar)
+  if (cache.status(spec.url) !== 'loading' && cache.status(spec.url) !== 'none' && (!spec.crowd || crowdCache.status(spec.crowd) !== 'loading')) return Promise.resolve(cache.peek(spec.url));
+  return withTimeout(Promise.all([cache.get(spec.url), crowd]).then(([m]) => m), ms, null).then((m) => m ?? cache.peek(spec.url)); // si solo se retrasa el público, el modelo ya cargado vale
 }
 
 /** Precarga de varios hoyos (vista previa de mapas): espera a todos con tope. */
@@ -84,7 +104,7 @@ export function preloadCourseModels(courses, ms = MODEL_WAIT_MS) {
 /** true si el hoyo tiene modelo y aún se está descargando. */
 export function courseModelPending(course) {
   const spec = modelSpecOf(course);
-  return !!spec && cache.status(spec.url) === 'loading';
+  return !!spec && (cache.status(spec.url) === 'loading' || (!!spec.crowd && crowdCache.status(spec.crowd) === 'loading'));
 }
 
 const isAncestor = (a, o) => { for (let p = o.parent; p; p = p.parent) if (p === a) return true; return false; };
@@ -190,6 +210,14 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
       crowds.push({ o, y: o.position.y, phase: Math.atan2(p.z, p.x) * 3 });
     });
   }
+  // hinchada instanciada: dos llamadas de dibujo, animada en la GPU (estática en calidad baja); sin sombras
+  let crowd = null;
+  const parsed = spec.crowd ? crowdCache.peek(spec.crowd) : null;
+  if (parsed) {
+    crowd = createHinchada(parsed.people, { level: q.lod >= 2 ? 'high' : q.lod === 1 ? 'medium' : 'low', animate });
+    root.add(crowd.group);
+    crowd.group.updateMatrixWorld(true);
+  }
   // lo que no se anima no recalcula su matriz local cada fotograma
   const moving = new Set([...leaves, ...crowds].map((l) => l.o));
   root.traverse((o) => { if (!moving.has(o)) o.matrixAutoUpdate = false; });
@@ -201,6 +229,7 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
     layers,
     walls,
     update(t) {
+      crowd?.update(t);
       if (!animate) return;
       for (const l of leaves) {
         l.o.rotation.x = l.rx + Math.sin(t * 1.3 + l.phase) * l.amp * 0.6;
@@ -215,6 +244,8 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
     },
     /** Quita el modelo de la escena y libera sus materiales propios (geometrías y texturas son de la caché). */
     dispose() {
+      crowd?.dispose();
+      crowd = null;
       root.removeFromParent();
       for (const m of own) m.dispose();
       own.length = 0;

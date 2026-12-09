@@ -590,7 +590,6 @@ def setup_materials():
         'white': mat_vc('estadio_white', 0.55),
         'steel': mat_vc('estadio_steel', 0.4, metal=0.7),
         'seats': mat_tex('estadio_seats', seat_tile(), 0.6, emit_base=0.12),
-        'crowd': mat_vc('estadio_crowd', 0.9, emit='vc', strength=0.3),
         'led': mat_tex('estadio_led', led_atlas(), 0.4, emit_self=True, strength=2.2),
         'glass': mat_vc('estadio_glass', 0.15, emit=GLASS_WARM, strength=1.2),
         'glass_cool': mat_vc('estadio_glass_cool', 0.1, metal=0.3, emit=GLASS_COOL, strength=0.6),
@@ -1084,22 +1083,28 @@ def crowd_blocked(side, rd0, pos, P0, axis, Ls):
     return 0.3 if c0 <= c <= c1 else 1.0
 
 
-def build_crowd(M, rows, nsec=20, slot=0.9, prob=0.30, max_fans=850):
-    """Hinchada: personas de poco polígono (cuerpo y cabeza, 10 triángulos) sentadas en las huellas, en nodos anim_crowd_NN
-    por sector del anillo (el motor los hace botar; el origen de cada uno, en el centro del sector a la altura de la grada)."""
+CROWD_PATH = os.path.join(ROOT, 'public', 'models', 'estadio-crowd.json')
+
+
+def build_crowd(M, rows, slot=0.8, prob=0.55, max_fans=1400):
+    """Hinchada: ya no va en el glb. Escribe estadio-crowd.json con una persona por butaca ocupada y el motor las dibuja
+    instanciadas (src/game/render/assets/hinchada.js: hombres y mujeres de ~200 triangulos, 4 ropas, brazos y piernas).
+
+    Formato: {"v": 1, "stride": 9, "d": [...]} con 9 numeros por persona, en coordenadas del JUEGO (Blender (x, y, z) ->
+    juego (x, z, -y)): x, y (altura de la huella), z, yaw (rad, mirando al campo), sexo (0 hombre, 1 mujer), ropa (0..3),
+    piel (0..5), semilla (0..255: pelo y matices) y fase (rad, para la ola). El orden esta barajado: un prefijo es una
+    muestra uniforme (calidad baja = menos personas) y sexo/ropa se reparten por turnos, asi que salen intercalados por
+    igual (cada 8 personas, las 8 combinaciones)."""
     rng = random.Random(23)
     aisles = set(aisle_indices())
     vomit = set(aisle_indices()[1::4])
     low = [r for r in rows if r[3] == 0]
     skip_rows = {id(r) for r in low[8:12]}
-    shirts = [(0xf2f4f8, 40), (0x2a5fd0, 30), (0x1d3f94, 8), (0xc23535, 6), (0xe3b230, 5), (0x2e3340, 5), (0x3d9a5a, 3), (0xe07a2a, 3)]
-    pool = [c for c, w in shirts for _ in range(w)]
-    skins = [0xe8b896, 0xd9a47a, 0xc68c64, 0x8d5a3b, 0xf1c9a5, 0x6b4430]
     sides = {s: side_line(s) for s in 'ENWS'}
-    fans = []  # (xy sector, pos, rn, t, h)
+    fans = []  # (pos, normal hacia fuera, tangente, altura)
     for ri, row in enumerate(rows):
         d0, d1, h, tier = row
-        dm = d0 + (d1 - d0) * 0.62
+        dm = d0 + (d1 - d0) * 0.5  # sentados a mitad de la huella: las espinillas cuelgan por delante de la contrahuella
         for i in range(len(RING)):
             a, b = ring_pt(i, dm, h), ring_pt(i + 1, dm, h)
             seg = (b - a).length
@@ -1126,60 +1131,22 @@ def build_crowd(M, rows, nsec=20, slot=0.9, prob=0.30, max_fans=850):
                 rn = (ring_nrm(i) + ring_nrm(i + 1)).normalized()
                 fans.append((pos, rn, (b - a).normalized(), h))
     rng.shuffle(fans)
+    cand = len(fans)
     fans = fans[:max_fans]
-    # sectores por ángulo alrededor del centro del estadio
-    secs = [[] for _ in range(nsec)]
-    for fan in fans:
-        ang = math.atan2(fan[0].y, fan[0].x) % (2 * math.pi)
-        secs[int(ang / (2 * math.pi) * nsec) % nsec].append(fan)
-    up = Vector((0, 0, 1))
-
-    def cube(acc, c, t, rn, hw, hd, z0, z1, col, faces):
-        """Caja con caras sueltas hacia fuera (solo las pedidas: front, left, right, top, back)."""
-        corner = lambda sx, sd, z: c + t * (hw * sx) + rn * (hd * sd) + Vector((0, 0, z))
-        v = {}
-        for sx in (-1, 1):
-            for sd in (-1, 1):
-                for z in (z0, z1):
-                    v[(sx, sd, z)] = corner(sx, sd, z)
-        spec = {
-            'front': ([(-1, -1, z0), (1, -1, z0), (1, -1, z1), (-1, -1, z1)], -rn),
-            'back': ([(-1, 1, z0), (1, 1, z0), (1, 1, z1), (-1, 1, z1)], rn),
-            'left': ([(-1, -1, z0), (-1, 1, z0), (-1, 1, z1), (-1, -1, z1)], -t),
-            'right': ([(1, -1, z0), (1, 1, z0), (1, 1, z1), (1, -1, z1)], t),
-            'top': ([(-1, -1, z1), (1, -1, z1), (1, 1, z1), (-1, 1, z1)], up),
-        }
-        base = len(acc.v)
-        idx = {}
-        for name in faces:
-            keys, want = spec[name]
-            for kx in keys:
-                if kx not in idx:
-                    idx[kx] = base + len(idx)
-                    acc.v.append(v[kx])
-            pts = [acc.v[idx[kx]] for kx in keys]
-            nrm = (pts[1] - pts[0]).cross(pts[-1] - pts[0])
-            fi = tuple(idx[kx] for kx in keys)
-            acc.f.append(fi[::-1] if nrm.dot(want) < 0 else fi)
-            acc.c.append([col] * 4)
-            acc.uv.append(None)
-
-    total = 0
-    for si_, group in enumerate(secs):
-        if not group:
-            continue
-        acc = Acc()
-        for pos, rn, t, h in group:
-            shirt = jit(rng, lin(rng.choice(pool)), 0.1)
-            skin = jit(rng, lin(rng.choice(skins)), 0.06)
-            c = Vector((pos.x, pos.y, 0.0)) + t * (rng.random() - 0.5) * 0.12
-            sz = 0.9 + rng.random() * 0.2
-            cube(acc, c, t, rn, 0.17, 0.12, h + 0.12, h + 0.12 + 0.5 * sz, shirt, ('front', 'left', 'right'))
-            cube(acc, c, t, rn, 0.1, 0.1, h + 0.64 * sz, h + 0.64 * sz + 0.2, skin, ('front', 'top'))
-        ctr = sum((v for v in acc.v), Vector()) / len(acc.v)
-        acc.build(f'anim_crowd_{si_:02d}', M['crowd'], origin=(ctr.x, ctr.y, min(v.z for v in acc.v)))
-        total += len(group)
-    print(f'hinchada: {total} personas en {sum(1 for g in secs if g)} nodos')
+    skins = [0, 0, 1, 1, 2, 3, 3, 4, 5]  # indices de la paleta de piel del motor (hinchada.js), con mas de las claras
+    out = []
+    for i, (pos, rn, t, h) in enumerate(fans):
+        combo = i % 8
+        p = pos + t * (rng.random() - 0.5) * 0.1
+        gx, gz = p.x, -p.y
+        yaw = math.atan2(-rn.x, rn.y) + (rng.random() - 0.5) * 0.3  # mira al campo, con la cabeza algo girada
+        phase = math.atan2(gz, gx) * 3 + rng.random() * 0.7
+        out.extend([round(gx, 2), round(h, 2), round(gz, 2), round(yaw, 2), combo // 4, combo % 4,
+                    rng.choice(skins), rng.randrange(256), round(phase, 2)])
+    os.makedirs(os.path.dirname(CROWD_PATH), exist_ok=True)
+    with open(CROWD_PATH, 'w', encoding='utf-8') as fh:
+        json.dump({'v': 1, 'stride': 9, 'd': out}, fh, separators=(',', ':'))
+    print(f'hinchada: {len(fans)} personas (de {cand} butacas posibles) -> {CROWD_PATH} {os.path.getsize(CROWD_PATH)} B')
 
 
 def build_vomitories(M, rows):
@@ -1793,18 +1760,20 @@ def pack_glb(path):
 
 
 def main():
+    global TMP, CROWD_PATH
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
     ap = argparse.ArgumentParser()
     ap.add_argument('--layout', default=os.path.join(HERE, 'layout.json'))
     ap.add_argument('--glb', default=os.path.join(ROOT, 'public', 'models', 'estadio-blender.glb'))
     ap.add_argument('--blend', default=os.path.join(HERE, 'estadio.blend'))
+    ap.add_argument('--crowd', default=CROWD_PATH)
     ap.add_argument('--render', default='')
     ap.add_argument('--only-render', default='')
     ap.add_argument('--gpu', action='store_true')
     ap.add_argument('--tmp', default=os.path.join(HERE, '.tmp'))
     a = ap.parse_args(argv)
-    global TMP
     TMP = a.tmp
+    CROWD_PATH = a.crowd
     os.makedirs(TMP, exist_ok=True)
     with open(a.layout, encoding='utf-8') as fh:
         L = Layout(json.load(fh))

@@ -3,7 +3,8 @@
 //
 // Uso: node scripts/hole-shots.mjs "<hoyo>" <carpeta> [ancho alto]
 // Deja en la carpeta: overview.png, intro.png, tee.png y play-<n>.png (la bola en los puntos de paso del hoyo,
-// mirando hacia el siguiente).
+// mirando hacia el siguiente). Con NEAR (ver abajo) saca además near-<n>.png con la cámara fija; en overview imprime
+// calls y triángulos por fotograma.
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -79,6 +80,15 @@ try {
   await evaluate('lab.overview(true)');
   await sleep(4000);
   await shot('overview.png');
+  console.log('overview', JSON.stringify(await evaluate('lab.stats()')));
+  // capturas de cerca (NEAR='x,y,z,lx,ly,lz;x,y,z,lx,ly,lz;...' en coordenadas del juego): near-<n>.png
+  for (const [i, spec] of (process.env.NEAR ?? '').split(';').filter(Boolean).entries()) {
+    const v = spec.split(',').map(Number);
+    await evaluate(`lab.cam([${v.slice(0, 3)}], [${v.slice(3, 6)}])`);
+    await sleep(1500);
+    await shot(`near-${i}.png`);
+  }
+  await evaluate('lab.cam(null)');
   await evaluate('lab.overview(false)');
   const pts = [...(course.waypoints ?? []), course.cup];
   for (let i = 0; i < pts.length - 1; i++) {
