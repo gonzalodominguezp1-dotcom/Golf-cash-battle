@@ -417,7 +417,7 @@ export const THEMES = {
   // Blender (course.model): el hoyo oculta el césped, el terreno, el decorado y el fondo del motor. La niebla empieza
   // lejos (fogNear/fogFar): las gradas están a 30-60 m y tienen que verse nítidas. Confeti blanco y dorado.
   stadium: {
-    sound: 'wind',
+    sound: 'stadium',
     skyTop: 0x0b1a3c,
     skyHorizon: 0xf09a5a,
     sunColor: 0xf4f6ff,

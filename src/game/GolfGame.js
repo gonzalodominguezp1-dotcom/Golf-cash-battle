@@ -36,7 +36,7 @@ import { chunk, collectTextures, keyOf, runSteps, withCap, yieldToMain } from '.
 import { collectSceneResources, disposeSceneResources } from './render/sceneDisposal.js';
 import { recoverEnvironment } from './render/contextRecovery.js';
 import { setWindField } from './render/assets/wind.js';
-import { setAmbient, setCharge, setRolling, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
+import { crowdCheer, setAmbient, setCharge, setRolling, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
 
 // Interruptor de rollback: false devuelve la carga anterior (compileAsync sin esperar y bucle directo).
 export const WARM_GPU = true;
@@ -1410,8 +1410,14 @@ export class GolfGame {
     return { pos, look };
   }
 
+  /** Lo que encuadra la vista general: course.view (p. ej. el estadio entero, con su altura en maxY) o el hoyo. */
+  #viewBounds() {
+    const v = this.course?.view;
+    return v ? { maxY: 0, ...v } : this.bounds;
+  }
+
   #overviewTarget() {
-    const b = this.bounds;
+    const b = this.#viewBounds();
     const cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
     const aspect = (this.container.clientWidth || 1) / (this.container.clientHeight || 1);
     const yaw = this.overviewYaw || 0;
@@ -1428,9 +1434,10 @@ export class GolfGame {
    * hoyos en L y los largos se ven completos en vertical y en horizontal.
    */
   #fitDistance(look, dir, aspect) {
-    const key = `${look.x},${look.z},${dir.x.toFixed(3)},${dir.y.toFixed(3)},${dir.z.toFixed(3)},${aspect.toFixed(3)},${this.baseFov}`;
+    const vb = this.#viewBounds();
+    const key = `${look.x},${look.z},${dir.x.toFixed(3)},${dir.y.toFixed(3)},${dir.z.toFixed(3)},${aspect.toFixed(3)},${this.baseFov},${vb.minX},${vb.maxX},${vb.minZ},${vb.maxZ},${vb.maxY}`;
     if (this.fitCache?.key === key) return this.fitCache.dist;
-    const b = this.bounds;
+    const b = this.#viewBounds();
     const cam = new THREE.PerspectiveCamera(this.baseFov ?? 55, aspect, 0.1, 500);
     const corners = [];
     for (const x of [b.minX - 0.4, b.maxX + 0.4]) for (const z of [b.minZ - 0.4, b.maxZ + 0.4]) for (const y of [0, 1.8 + (b.maxY ?? 0)]) corners.push(new THREE.Vector3(x, y, z));
@@ -2259,6 +2266,7 @@ export class GolfGame {
         this.exitPointerLock();
         sfx.cup();
         sfx.skin(this.skin.sfx.set, 'sink', { power: 1 });
+        if (this.theme?.sound === 'stadium') crowdCheer(); // la grada del estadio ruge
         const cupPos = this.#fxCup.set(this.course.cup[0], groundHeight(this.course, ...this.course.cup), this.course.cup[1]);
         this.skinFx.onSink(cupPos);
         this.onCup?.(this.strokes);

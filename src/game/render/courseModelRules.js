@@ -178,10 +178,23 @@ export function nodeFlags(name = '') {
   }
   if (rest.startsWith('water')) { flags.kind = 'water'; flags.cast = false; }
   else if (rest.startsWith('leaves') || rest.startsWith('leaf')) flags.kind = 'leaves';
+  else if (rest.startsWith('crowd')) flags.kind = 'crowd';
   // muro: `wall_07` o `wall07` (uno por segmento); `wall_ao`, `wallcorner_*`... son otra cosa
   else if (/^wall_?\d/.test(rest) || rest === 'wall') flags.kind = 'wall';
   else if (rest.startsWith('floor') || rest.startsWith('sand')) flags.cast = false; // el suelo solo recibe
   return flags;
+}
+
+/**
+ * Salto de un bloque de público (`anim_crowd*`): desplazamiento vertical (m, de 0 a amp) en el tiempo t.
+ * Saltan a ráfagas (seno al cuadrado, solo la parte positiva) y una onda lenta con la fase hace que las secciones
+ * se turnen (ola mexicana). Determinista, sin azar.
+ */
+export function crowdHop(t, phase, amp = 0.12, rate = 2.2) {
+  const hop = Math.sin(t * rate * 2 * Math.PI + phase);
+  const burst = hop > 0 ? hop * hop : 0;
+  const wave = 0.5 + 0.5 * Math.sin(t * 0.8 - phase); // la ola recorre la grada
+  return amp * burst * (0.25 + 0.75 * wave * wave);
 }
 
 /** Índice del segmento [[ax, az], [bx, bz]] más cercano al punto (x, z), y su distancia. -1 sin segmentos. */

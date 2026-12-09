@@ -1,0 +1,94 @@
+// Capturas de un hoyo con el juego real (vista general, intro y cámara de juego en varios puntos), sin cuenta ni
+// partida: Vite de este proyecto + Chrome sin ventana (WebGL por SwiftShader) + scripts/estadio-lab.html.
+//
+// Uso: node scripts/hole-shots.mjs "<hoyo>" <carpeta> [ancho alto]
+// Deja en la carpeta: overview.png, intro.png, tee.png y play-<n>.png (la bola en los puntos de paso del hoyo,
+// mirando hacia el siguiente).
+import { spawn } from 'node:child_process';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+import { COURSES } from '../src/game/courses.js';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const [name = 'El Gran Estadio', out = join(tmpdir(), 'hole-shots'), W = '1280', H = '800'] = process.argv.slice(2);
+const course = COURSES.find((c) => c.name === name);
+if (!course) throw new Error(`no existe el hoyo ${name}`);
+const chrome = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const port = Number(process.env.CHROME_DEBUG_PORT ?? 9334);
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+const vite = await createServer({ root, logLevel: 'silent', server: { port: 0, strictPort: false } });
+await vite.listen();
+const base = vite.resolvedUrls.local[0].replace(/\/$/, '');
+const profile = await mkdtemp(join(tmpdir(), 'hole-shots-'));
+const browser = spawn(chrome, [
+  '--headless=new', '--no-sandbox', '--disable-gpu-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+  `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, `--window-size=${W},${H}`, 'about:blank',
+], { stdio: 'ignore' });
+const debugUrl = `http://127.0.0.1:${port}`;
+
+let ws, nextId = 1;
+const pending = new Map();
+const send = (method, params = {}) => new Promise((ok, fail) => {
+  const id = nextId++;
+  pending.set(id, { ok, fail });
+  ws.send(JSON.stringify({ id, method, params }));
+});
+const evaluate = async (expression) => {
+  const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
+  return r.result.value;
+};
+const shot = async (file) => {
+  const { data } = await send('Page.captureScreenshot', { format: 'png' });
+  await writeFile(join(out, file), Buffer.from(data, 'base64'));
+  console.log(file);
+};
+
+try {
+  for (let i = 0; i < 100; i++) {
+    if (await fetch(`${debugUrl}/json/version`).then(() => true, () => false)) break;
+    await sleep(200);
+  }
+  await mkdir(out, { recursive: true });
+  const url = `${base}/scripts/estadio-lab.html?course=${encodeURIComponent(name)}`;
+  const target = await fetch(`${debugUrl}/json/new?${encodeURIComponent(url)}`, { method: 'PUT' }).then((r) => r.json());
+  ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((ok) => (ws.onopen = ok));
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    const p = pending.get(m.id);
+    if (!p) return;
+    pending.delete(m.id);
+    if (m.error) p.fail(new Error(JSON.stringify(m.error)));
+    else p.ok(m.result);
+  };
+  await send('Emulation.setDeviceMetricsOverride', { width: Number(W), height: Number(H), deviceScaleFactor: 1, mobile: false });
+  for (let i = 0; i < 300; i++) {
+    const t = await evaluate('document.title').catch(() => '');
+    if (t === 'listo') break;
+    await sleep(300);
+  }
+  await sleep(600);
+  await shot('intro.png');
+  await sleep(9000);
+  await shot('tee.png');
+  await evaluate('lab.overview(true)');
+  await sleep(4000);
+  await shot('overview.png');
+  await evaluate('lab.overview(false)');
+  const pts = [...(course.waypoints ?? []), course.cup];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x, z] = pts[i], [nx, nz] = pts[i + 1];
+    await evaluate(`(() => { const g = lab.game; Object.assign(g.ball, { x: ${x}, z: ${z}, vx: 0, vz: 0 }); g.yaw = Math.atan2(${nx - x}, -(${nz - z})); return 1; })()`);
+    await sleep(2500);
+    await shot(`play-${i}.png`);
+  }
+} finally {
+  ws?.close();
+  browser.kill();
+  await vite.close();
+}
