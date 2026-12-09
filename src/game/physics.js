@@ -16,6 +16,11 @@ const ICE_FACTOR = 0.3;
 const RESTITUTION = 0.72;
 const STOP_SPEED = 0.06;
 const BOOST_ACCEL = 40;
+// modo carrera (course.race): el turbo es un empujón de verdad. Fija la velocidad al menos a RACE_BOOST_SPEED
+// (por encima del golpe máximo, MAX_SHOT_SPEED) casi de golpe. 20 m/s son 0,17 m por paso, menos que el grosor
+// de pared + bola (0,28 m): no atraviesa muros.
+const RACE_BOOST_SPEED = 20;
+const RACE_BOOST_ACCEL = 500;
 // en una pendiente más fuerte que el rozamiento la bola nunca se queda quieta:
 // rueda hasta llano (las pendientes siempre acaban en llano, nunca en pared)
 export const MIN_SLOPE_ACCEL = 1.5;
@@ -127,20 +132,35 @@ function collideBox(ball, cx, cz, hw, hd, svx, svz) {
 }
 
 const inRect = (r, x, z) => Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2;
-export const onBoost = (course, x, z) => (course.boosts ?? []).find((b) => inRect(b, x, z));
+// (bucles simples en lugar de find/some: se llaman en cada paso de cada bola y no deben crear cierres)
+export function onBoost(course, x, z) {
+  const list = course.boosts;
+  if (list) for (let i = 0; i < list.length; i++) if (inRect(list[i], x, z)) return list[i];
+  return undefined;
+}
 
 export function inSand(course, x, z) {
-  return course.sand.some((s) => inRect(s, x, z));
+  const list = course.sand;
+  for (let i = 0; i < list.length; i++) if (inRect(list[i], x, z)) return true;
+  return false;
 }
 
 /** Placas de hielo: rectángulos como la arena, pero casi sin rozamiento. */
-export const onIce = (course, x, z) => (course.ice ?? []).some((r) => inRect(r, x, z));
+export function onIce(course, x, z) {
+  const list = course.ice;
+  if (list) for (let i = 0; i < list.length; i++) if (inRect(list[i], x, z)) return true;
+  return false;
+}
 
 // cuánto frena el suelo: la arena mucho, el hielo casi nada
 const grip = (course, x, z) => (inSand(course, x, z) ? SAND_FACTOR : course.ice && onIce(course, x, z) ? ICE_FACTOR : 1);
 
 /** Pendientes: rectángulos que empujan la bola cuesta abajo (dir) con aceleración accel. */
-export const onSlope = (course, x, z) => (course.slopes ?? []).find((s) => inRect(s, x, z));
+export function onSlope(course, x, z) {
+  const list = course.slopes;
+  if (list) for (let i = 0; i < list.length; i++) if (inRect(list[i], x, z)) return list[i];
+  return undefined;
+}
 
 // Las cuestas no empiezan de golpe: en los bordes (EASE metros) la inclinación
 // sube suave, como un césped de verdad. smooth es el smoothstep de 0 a 1.
@@ -215,6 +235,39 @@ export const bumperTop = (b) => 0.3 + 0.75 * b.r;
 // madera devuelve menos que una seta.
 const TREE_RESTITUTION = 0.6;
 
+// Tubos 3D (rods): el aro de luz y sus alas del Santuario Celestial. { a: [x, z, h], b: [x, z, h], r }.
+// La bola los choca con su esfera (BALL_R + r): rebota en el tubo con su vector completo, no solo en el plano.
+const RODS_RESTITUTION = 0.55;
+
+/** Choca la bola en el aire con los tubos (rods): devuelve la altura y la velocidad vertical corregidas. */
+function collideRods(course, ball, y, vy) {
+  let hit = 0;
+  for (const rd of course.rods ?? []) {
+    const [ax, az, ay] = rd.a, [bx, bz, by] = rd.b;
+    const ex = bx - ax, ez = bz - az, ey = by - ay;
+    const L2 = ex * ex + ez * ez + ey * ey;
+    const t = L2 ? Math.max(0, Math.min(1, ((ball.x - ax) * ex + (ball.z - az) * ez + (y - ay) * ey) / L2)) : 0;
+    const dx = ball.x - (ax + ex * t), dz = ball.z - (az + ez * t), dy = y - (ay + ey * t);
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const minD = BALL_R + rd.r;
+    if (d >= minD || d < 1e-6) continue;
+    const nx = dx / d, ny = dy / d, nz = dz / d;
+    const pen = minD - d;
+    ball.x += nx * pen;
+    ball.z += nz * pen;
+    y += ny * pen;
+    const vn = ball.vx * nx + vy * ny + ball.vz * nz;
+    if (vn < 0) {
+      const k = (1 + RODS_RESTITUTION) * vn;
+      ball.vx -= k * nx;
+      vy -= k * ny;
+      ball.vz -= k * nz;
+      hit = Math.max(hit, -vn);
+    }
+  }
+  return { hit, y, vy };
+}
+
 /** Choca la bola con los troncos (solo si va más baja que h); el índice del tronco tocado o -1. */
 function collideTrees(course, ball, y) {
   const ts = course.trees;
@@ -254,7 +307,11 @@ export const inLava = (course, x, z) => (course.lava ?? []).find((l) => insidePo
 export const inPit = (course, x, z) => (course.pits ?? []).find((p) => insidePoly(p.poly, x, z));
 const hasHazards = (course) => !!(course.lava || course.pits);
 
-export const onRamp = (course, x, z) => (course.ramps ?? []).find((r) => inRect(r, x, z));
+export function onRamp(course, x, z) {
+  const list = course.ramps;
+  if (list) for (let i = 0; i < list.length; i++) if (inRect(list[i], x, z)) return list[i];
+  return undefined;
+}
 const rampLen = (r) => (r.dir[0] !== 0 ? r.w : r.d);
 /** Lo recorrido desde el pie de la rampa (0) hasta el labio (su largo). */
 export const rampAlong = (r, x, z) => (x - r.x) * r.dir[0] + (z - r.z) * r.dir[1] + rampLen(r) / 2;
@@ -329,8 +386,8 @@ function burn(course, ball) {
  */
 function airStep(course, segs, ball, dt) {
   const a = ball.air;
-  const vy = a.vy - GRAVITY * dt;
-  const y = a.y + vy * dt;
+  let vy = a.vy - GRAVITY * dt;
+  let y = a.y + vy * dt;
   const px = ball.x, pz = ball.z;
   ball.x += ball.vx * dt;
   ball.z += ball.vz * dt;
@@ -354,6 +411,11 @@ function airStep(course, segs, ball, dt) {
   }
   const tr = collideTrees(course, ball, y);
   hit = Math.max(hit, tr.hit);
+  // aros y alas (rods): tubos en 3D; la bola que los toca en el aire rebota en cualquier dirección
+  const rd = collideRods(course, ball, y, vy);
+  y = rd.y;
+  vy = rd.vy;
+  hit = Math.max(hit, rd.hit);
   const out = { sunk: false, hit, bumper, portal: -1, air: true, landed: false, tree: tr.tree };
   if (y > 0) {
     ball.air = { y, vy };
@@ -742,8 +804,9 @@ export function step(course, segs, ball, t, dt) {
   if (boost) {
     // los aceleradores empujan la bola hasta su velocidad en su dirección
     const along = ball.vx * boost.dir[0] + ball.vz * boost.dir[1];
-    if (along < boost.speed) {
-      const a = Math.min(BOOST_ACCEL * dt, boost.speed - along);
+    const target = course.race ? Math.max(boost.speed, RACE_BOOST_SPEED) : boost.speed;
+    if (along < target) {
+      const a = Math.min((course.race ? RACE_BOOST_ACCEL : BOOST_ACCEL) * dt, target - along);
       ball.vx += boost.dir[0] * a;
       ball.vz += boost.dir[1] * a;
     }

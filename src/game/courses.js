@@ -129,7 +129,29 @@ const SELVA_LIANA = ramp({ x: -2.2, z: 11.3, w: 1.6, d: 1.5, maxV: 6.7 });
 // (trees): bien dada, la bola rebota en el tronco y cae en el rincón del hoyo,
 // como en El Viejo Roble. Los puntos de los arcos van redondeados a mano (sin
 // Math.sin: la física tiene que dar lo mismo en el navegador y en el servidor).
-const CIELO_ARO = ramp({ x: 0, z: 16.6, w: 1.7, d: 1.6, lift: 0.45, maxV: 6.3 });
+// el labio del aro usa el mismo salto que El Abismo (lift por defecto, sin tope de velocidad)
+const CIELO_ARO = ramp({ x: 0, z: 16.6, w: 1.7, d: 1.6 });
+// el aro de luz: a z 14,6, centro (0; 0,95) y radio 0,74. Lo sostienen dos alas que bajan hacia fuera. Son tubos en 3D
+// (rods) que la bola choca en el aire. Los puntos van a mano (sin Math.sin): la física tiene que dar lo mismo en el
+// navegador y en el servidor.
+const CIELO_RING_Z = 14.6;
+const CIELO_RING_PTS = [[0.74, 0.95], [0.7, 1.18], [0.6, 1.38], [0.43, 1.55], [0.23, 1.65], [0, 1.69], [-0.23, 1.65], [-0.43, 1.55], [-0.6, 1.38], [-0.7, 1.18], [-0.74, 0.95], [-0.7, 0.72], [-0.6, 0.52], [-0.43, 0.35], [-0.23, 0.25], [0, 0.21], [0.23, 0.25], [0.43, 0.35], [0.6, 0.52], [0.7, 0.72]];
+const CIELO_WING = [[0.64, 0.58], [1.2, 0.36], [1.7, 0.12]];
+const cieloRods = () => {
+  const at = (p) => [p[0], CIELO_RING_Z, p[1]];
+  const rods = [];
+  for (let i = 0; i < CIELO_RING_PTS.length; i++) {
+    rods.push({ a: at(CIELO_RING_PTS[i]), b: at(CIELO_RING_PTS[(i + 1) % CIELO_RING_PTS.length]), r: 0.07 });
+  }
+  for (const sx of [1, -1]) {
+    for (let i = 0; i + 1 < CIELO_WING.length; i++) {
+      const f = (p) => [sx * p[0], p[1]];
+      rods.push({ a: at(f(CIELO_WING[i])), b: at(f(CIELO_WING[i + 1])), r: 0.08 });
+    }
+  }
+  return rods;
+};
+const CIELO_RODS = cieloRods();
 const CIELO_ARBOL = ramp({ x: 6.6, z: -9.8, w: 1.5, d: 1.3, dir: [1, 0], lift: 0.55 });
 const CIELO_LOOP = { x: 1.6, z: -1.6, dir: [0, -1], len: 4.4, w: 1.6, radius: 0.9 };
 // la espiral: el muro del pasillo de entrada (x -0,65) y tres cuartos de vuelta de r 2,45 a r 1,4 alrededor de (-3,1, -1,6)
@@ -687,7 +709,7 @@ export const COURSES = [
   {
     name: 'El Santuario Celestial',
     tip: 'Pasa por el aro de luz hasta la isla. Luego, la espiral, el looping dorado o los muros estrechos. Atajo: sube la rampa y rebota en el Árbol de la Vida',
-    par: 8,
+    par: 9,
     maxStrokes: 20,
     theme: 'heaven',
     // la isla, el aro de luz, el Árbol de la Vida, las cascadas y el mar de nubes son del modelo de Blender
@@ -771,6 +793,7 @@ export const COURSES = [
     ],
     loops: [CIELO_LOOP],
     ramps: [CIELO_ARO.ramp, CIELO_ARBOL.ramp],
+    rods: CIELO_RODS,
     // el vacío entre el islote y la isla: la bola que cae vuelve al sitio del golpe
     // (6 cm por dentro del contorno: el recorte de la plataforma no puede tocar su borde)
     pits: [{ poly: [[-1.94, 15.8], [1.94, 15.8], [1.94, 12.6], [-1.94, 12.6]] }],

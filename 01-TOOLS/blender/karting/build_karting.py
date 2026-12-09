@@ -146,12 +146,14 @@ class Acc:
             self.face(pts, col)
 
     def shared(self, verts, faces, col, M):
-        """Malla con vértices compartidos (para suavizar: árboles). col: un color para todos."""
+        """Malla con vértices compartidos (para suavizar y ahorrar vértices: árboles, neumáticos). col: un color para
+        todos, o una función (vértice local, vértice ya transformado) -> color."""
         base = len(self.v)
-        self.v.extend(M @ Vector(v) for v in verts)
+        W = [M @ Vector(v) for v in verts]
+        self.v.extend(W)
         for f in faces:
             self.f.append(tuple(base + k for k in f))
-            self.c.append([col] * len(f))
+            self.c.append([col(Vector(verts[k]), W[k]) if callable(col) else col for k in f])
             self.uv.append(None)
 
     def __len__(self):
@@ -407,22 +409,28 @@ def pack_glb(path):
 # Circuito
 # =====================================================================================================================
 # ---------- paleta (sRGB) ----------
-ASPHALT_TINT = 0xffffff
-KERB_RED, KERB_WHITE, KERB_BLUE = 0xd8261c, 0xf4f4f0, 0x1f6fd6
+KERB_WHITE, KERB_BLUE = 0xf4f4f0, 0x1f6fd6  # los pianos son SIEMPRE azul y blanco
 BARRIER_RED, BARRIER_WHITE = 0xc8201a, 0xf0efe8
 TIRE = 0x1b1c1f
 CONCRETE = 0xc9c4b8
-WALL_CREAM = 0xe9dcc0
+WALL_CREAM = 0xeadfc6
+WALL_WHITE = 0xf1ece2
 ROOF_RED = [0xb5452c, 0xa63d27, 0xc04e33]
 STEEL = 0x8e969f
 DARK = 0x23262b
 GLASS = 0x5d7f9a
-LEAF = [0x3f6b2e, 0x4b7a34, 0x587f3a, 0x35602b]
+PAD_BLUE = 0x1456c8
 CAR = [0xd8261c, 0x1f6fd6, 0xf4f4f0, 0x2b2f36, 0xf2c94c, 0x9aa3ae, 0x3ecf6e]
 
-FINISH_W = 0.6  # ancho de la franja de meta a cuadros
 BARRIER_HALF = 0.15  # = WALL_HALF de la física
 BARRIER_H = 0.34
+
+# alturas (m) de las capas planas: el suelo va todo a 0 sin solapes (trace.py lo parte con shapely); lo demás se
+# separa por encima con holgura de sobra para el z-buffer del juego (near 0,05 / far 400)
+H_KERB = 0.014
+H_CHEVRON = 0.02
+H_ROAD = 0.03
+H_ROADPAINT = 0.06
 
 
 def B(p, h=0.0):
@@ -439,6 +447,7 @@ class Layout:
         self.width = d['width']
         self.rings = d['rings']
         self.n = len(self.center)
+        self.pit = np.array(d['pit'], float)
 
     def tangent(self, i):
         a, b = self.center[(i + 2) % self.n], self.center[(i - 2) % self.n]
@@ -451,6 +460,15 @@ class Layout:
     def off_track(self, x, z, margin):
         return self.dist_to_center(x, z) > self.width / 2 + margin
 
+    def in_building(self, x, z, margin):
+        for b in self.d['buildings'].values():
+            a = math.radians(b['angle'])
+            dx, dz = x - b['center'][0], z - b['center'][1]
+            u, v = dx * math.cos(a) + dz * math.sin(a), -dx * math.sin(a) + dz * math.cos(a)
+            if abs(u) < b['size'][0] / 2 + margin and abs(v) < b['size'][1] / 2 + margin:
+                return True
+        return False
+
 
 def poly_faces(acc, rings, h, col, uv_scale=None):
     """Polígono (con agujeros) del juego, triangulado y mirando arriba."""
@@ -462,33 +480,30 @@ def poly_faces(acc, rings, h, col, uv_scale=None):
         oface(acc, pts, col, (0, 0, 1), uvs)
 
 
-def strip(acc, pts, off0, off1, h, col_fn, normals=None, closed=False, uv_len=None):
-    """Banda a lo largo de una polilínea del juego entre dos desplazamientos laterales (m)."""
-    P = np.array(pts, float)
-    n = len(P)
-    if normals is None:
-        t = np.roll(P, -1, axis=0) - np.roll(P, 1, axis=0)
-        if not closed:
-            t[0], t[-1] = P[1] - P[0], P[-1] - P[-2]
-        t /= np.linalg.norm(t, axis=1)[:, None]
-        normals = np.c_[-t[:, 1], t[:, 0]]
-    N = np.array(normals, float)
-    along = 0.0
-    for i in range(n if closed else n - 1):
-        j = (i + 1) % n
-        a0, a1 = P[i] + N[i] * off0, P[i] + N[i] * off1
-        b0, b1 = P[j] + N[j] * off0, P[j] + N[j] * off1
-        seg = float(np.hypot(*(P[j] - P[i])))
-        col = col_fn(i)
-        if col is None:
-            along += seg
-            continue
-        uvs = None
-        if uv_len:
-            u0, u1 = along / uv_len, (along + seg) / uv_len
-            uvs = [(u0, 0), (u0, 1), (u1, 1), (u1, 0)]
-        oface(acc, [B(a0, h), B(a1, h), B(b1, h), B(b0, h)], col, (0, 0, 1), uvs)
-        along += seg
+def polys_faces(acc, polys, h, col, uv_scale=None):
+    for rings in polys:
+        poly_faces(acc, rings, h, col, uv_scale)
+
+
+def rect_poly(x0, z0, x1, z1):
+    return [[[x0, z0], [x1, z0], [x1, z1], [x0, z1]]]
+
+
+def beam(acc, a, b, r, col, sides=3):
+    """Viga delgada (prisma sin tapas) entre dos puntos de Blender."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    if d.length < 1e-6:
+        return
+    up = 'Y' if abs(d.normalized().y) < 0.9 else 'X'
+    q = d.to_track_quat('Z', up).to_matrix().to_4x4()
+    v, f = prism(sides, r, r, d.length, 0, False)
+    acc.mesh(v, f, lambda i, ctr, nrm, pts: lit(nrm, col), Matrix.Translation(a) @ q)
+
+
+def ao(z, k=0.45, span=1.2):
+    """Oclusión horneada: más oscuro al pie de lo alto (z en m)."""
+    return 1.0 - k * max(0.0, 1.0 - z / span)
 
 
 # ---------- texturas ----------
@@ -530,19 +545,23 @@ def asphalt_tile(n=512):
 
 
 def field_tile(n=512):
-    """Campo seco de la meseta: hierba agostada ocre con calvas de tierra y matas algo más verdes."""
-    big = noise2(n, n, 3, 21)
-    mid = noise2(n, n, 10, 22)
+    """Campo seco de la meseta: hierba agostada ocre con calvas de tierra, parches pajizos y matas algo más verdes."""
+    big = noise2(n, n, 2, 21, 3)
+    mid = noise2(n, n, 7, 22)
+    fine = noise2(n, n, 24, 23, 2)
     rng = np.random.default_rng(5)
     grain = rng.random((n, n)).astype(np.float32)
-    straw = np.array(srgb_rgb(0xb79a5e), np.float32)
-    dirt = np.array(srgb_rgb(0x9a7a52), np.float32)
-    green = np.array(srgb_rgb(0x7f8545), np.float32)
-    t_dirt = np.clip((mid - 0.55) * 4, 0, 1)[..., None]
-    t_green = np.clip((0.42 - big) * 4, 0, 1)[..., None]
-    c = straw * (1 - t_dirt) + dirt * t_dirt
-    c = c * (1 - t_green * 0.6) + green * t_green * 0.6
-    c = c * (0.86 + grain[..., None] * 0.22)
+    straw = np.array(srgb_rgb(0xc2a15f), np.float32)
+    pale = np.array(srgb_rgb(0xd0b476), np.float32)
+    dirt = np.array(srgb_rgb(0x9a7752), np.float32)
+    green = np.array(srgb_rgb(0x84884a), np.float32)
+    t_dirt = np.clip((mid - 0.56) * 5, 0, 1)[..., None]
+    t_green = np.clip((0.40 - big) * 5, 0, 1)[..., None]
+    t_pale = np.clip((big - 0.55) * 4, 0, 1)[..., None]
+    c = straw * (1 - t_pale) + pale * t_pale
+    c = c * (1 - t_dirt) + dirt * t_dirt
+    c = c * (1 - t_green * 0.65) + green * t_green * 0.65
+    c = c * (0.84 + fine[..., None] * 0.2 + grain[..., None] * 0.1)
     arr = np.ones((n, n, 4), np.float32)
     arr[..., :3] = np.clip(c, 0, 1)
     return make_image('karting_field', arr)
@@ -571,174 +590,139 @@ def setup_materials():
         'roof': mat_tex('karting_roof', roof_tile(), 0.8),
         'steel': mat_vc('karting_steel', 0.45, metal=0.6),
         'glass': mat_vc('karting_glass', 0.12, metal=0.4),
-        'lamp': mat_vc('karting_lamp', 0.3, emit=0xfff6dc, strength=1.4),
+        'lamp': mat_vc('karting_lamp', 0.3, emit=0xfff6dc, strength=2.0),
         'red_lamp': mat_vc('karting_redlamp', 0.3, emit=0xff2a14, strength=2.5),
+        'boost': mat_vc('karting_boost', 0.3, emit=0x9fe4ff, strength=2.2),
         'leaves': mat_vc('karting_leaves', 0.9),
         'car': mat_vc('karting_car', 0.35, metal=0.3),
     }
 
 
-# ---------- suelo, asfalto y pintura ----------
-def build_ground(L, M):
+# ---------- suelo, asfalto y pintura (polígonos que no se solapan, todos a z = 0) ----------
+def build_floor(L, M):
+    F = L.d['floor']
     acc = Acc()
-    R = 140.0
-    n = 28
-    rng = random.Random(4)
-    for i in range(n):
-        for j in range(n):
-            x0, x1 = -R + 2 * R * i / n, -R + 2 * R * (i + 1) / n
-            y0, y1 = -R + 2 * R * j / n, -R + 2 * R * (j + 1) / n
-            pts = [Vector((x0, y0, -0.09)), Vector((x1, y0, -0.09)), Vector((x1, y1, -0.09)), Vector((x0, y1, -0.09))]
-            col = jit(rng, lin(0xffffff), 0.05)
-            oface(acc, pts, col, (0, 0, 1), [(p.x / 9, p.y / 9) for p in pts])
+    polys_faces(acc, F['field'], 0.0, lin(0xffffff), uv_scale=14.0)
     acc.build('nocast_floor_field', M['field'])
 
-
-def build_asphalt(L, M):
     acc = Acc()
-    for poly in L.d['track_poly']:
-        poly_faces(acc, poly, 0.0, lin(ASPHALT_TINT), uv_scale=4.0)
-    # calle de boxes
-    for poly in L.d['pit_poly']:
-        poly_faces(acc, poly, 0.0, lin(0xe4e4e4), uv_scale=4.0)
+    polys_faces(acc, F['asphalt'], 0.0, lin(0xffffff), uv_scale=4.0)
+    polys_faces(acc, F['rubber'], 0.0, lin(0xa8a8a8), uv_scale=4.0)  # goma en la trazada
+    polys_faces(acc, F['pit'], 0.0, lin(0xe4e4e4), uv_scale=4.0)
     acc.build('nocast_floor_asphalt', M['asphalt'])
 
-    # goma en la trazada: banda algo más oscura que se va hacia el vértice de cada curva
     acc = Acc()
-    curv = L.curv
-    shift = np.clip(curv * 2.2, -0.45, 0.45)
-    pts = L.center + L.normal * shift[:, None]
-    strip(acc, pts.tolist(), -0.32, 0.32, 0.002, lambda i: lin(0xb8b8b8), closed=True, uv_len=None)
-    for f in range(len(acc.uv)):
-        acc.uv[f] = [(p.x / 4.0, p.y / 4.0) for p in acc.v[acc.f[f][0]:acc.f[f][-1] + 1]]
-    acc.build('nocast_floor_rubber', M['asphalt'])
-
-    # líneas blancas de borde
-    acc = Acc()
-    for poly in L.d['edge_line']:
-        poly_faces(acc, poly, 0.003, lin(0xeeeeea))
-    acc.build('nocast_floor_lines', M['paint'])
+    polys_faces(acc, F['white'], 0.0, lin(0xeeeeea))
+    polys_faces(acc, F['pit_white'], 0.0, lin(0xf0f0ea))
+    polys_faces(acc, F['black'], 0.0, lin(0x141414))
+    polys_faces(acc, F['pads'], 0.0, lin(PAD_BLUE))
+    acc.build('nocast_floor_paint', M['paint'])
 
 
 def build_kerbs(L, M):
+    """Pianos azul y blanco (siempre) en las curvas cerradas, sobre el borde interior de la pista."""
     acc = Acc()
     for ring in L.rings:
-        pts, nrm, kerb, blue = ring['pts'], ring['nrm'], ring['kerb'], ring['blue']
+        pts, nrm, kerb = np.array(ring['pts']), np.array(ring['nrm']), ring['kerb']
         n = len(pts)
-
-        def col(i):
-            if not (kerb[i] and kerb[(i + 1) % n]):
-                return None
-            stripe = (i // 2) % 2
-            return lin(KERB_WHITE if stripe else (KERB_BLUE if blue[i] else KERB_RED))
-        strip(acc, pts, BARRIER_HALF - 0.01, BARRIER_HALF + 0.34, 0.006, col, normals=nrm, closed=True)
+        for i in range(0, n - 1, 2):
+            j = (i + 2) % n
+            if not (kerb[i] and kerb[(i + 1) % n] and kerb[j]):
+                continue
+            colr = lin(KERB_WHITE if (i // 2) % 2 else KERB_BLUE)
+            q = [B(pts[i] + nrm[i] * (BARRIER_HALF - 0.01), H_KERB), B(pts[i] + nrm[i] * (BARRIER_HALF + 0.34), H_KERB),
+                 B(pts[j] + nrm[j] * (BARRIER_HALF + 0.34), H_KERB), B(pts[j] + nrm[j] * (BARRIER_HALF - 0.01), H_KERB)]
+            oface(acc, q, colr, (0, 0, 1))
     acc.build('nocast_floor_kerbs', M['paint'])
 
 
-def build_finish(L, M):
-    """Meta a cuadros, parrilla y pórtico con el semáforo y el cartel."""
+def build_boosts(L, M):
+    """Chevrones luminosos delante y detrás de cada placa de turbo (la placa del motor va en el centro)."""
     acc = Acc()
-    c, nv = L.center[0], L.normal[0]
-    t = L.tangent(0)
-    half = L.width / 2
-    cols, rows = 12, 3
-    for a in range(cols):
-        for b in range(rows):
-            o0 = -half + 2 * half * a / cols
-            o1 = -half + 2 * half * (a + 1) / cols
-            s0 = -FINISH_W / 2 + FINISH_W * b / rows
-            s1 = -FINISH_W / 2 + FINISH_W * (b + 1) / rows
-            p = lambda o, s_: c + nv * o + t * s_
-            colr = lin(0x111111 if (a + b) % 2 else 0xf6f6f6)
-            oface(acc, [B(p(o0, s0), 0.004), B(p(o1, s0), 0.004), B(p(o1, s1), 0.004), B(p(o0, s1), 0.004)], colr, (0, 0, 1))
-    # casillas de la parrilla: corchete blanco detrás de cada bola
-    for g in L.d['grid']:
-        i = int(np.argmin(np.hypot(L.center[:, 0] - g[0], L.center[:, 1] - g[1])))
-        t = L.tangent(i)
+    for b in L.d['boosts']:
+        t = np.array(b['dir'], float)
         nv = np.array([-t[1], t[0]])
-        g = np.array(g)
-        for (o0, o1, s0, s1) in [(-0.3, 0.3, -0.32, -0.27), (-0.3, -0.25, -0.32, 0.05), (0.25, 0.3, -0.32, 0.05)]:
-            p = lambda o, s_: g + nv * o + t * s_
-            oface(acc, [B(p(o0, s0), 0.004), B(p(o1, s0), 0.004), B(p(o1, s1), 0.004), B(p(o0, s1), 0.004)], lin(0xf2f2ee), (0, 0, 1))
-    acc.build('nocast_floor_finish', M['paint'])
+        c = np.array([b['x'], b['z']])
+        wv, th, hh = 1.05, 0.2, 0.42  # medio ancho, grosor y avance de la punta del chevrón
+        for sgn in (1, -1):
+            for k in range(2):
+                u = sgn * (b['d'] / 2 + 0.12 + k * 0.5) if sgn > 0 else sgn * (b['d'] / 2 + 0.12 + hh + th + k * 0.5)
+                P = lambda uu, vv: B(c + t * (u + uu) + nv * vv, H_CHEVRON)
+                oface(acc, [P(0, -wv), P(th, -wv), P(th + hh, 0), P(hh, 0)], lin(0xe8f8ff), (0, 0, 1))
+                oface(acc, [P(hh, 0), P(th + hh, 0), P(th, wv), P(0, wv)], lin(0xe8f8ff), (0, 0, 1))
+    acc.build('nocast_boost_chevrons', M['boost'])
 
-    # pórtico: dos postes fuera de las barreras y una viga en celosía con el cartel META y el semáforo
+
+def build_gantry(L, M):
+    """Pórtico de meta: postes fuera de las barreras y una viga en celosía con el cartel META y el semáforo, que mira a
+    la parrilla (el sentido de carrera, +x local)."""
     st, pl, rl = Acc(), Acc(), Acc()
     c, nv, t = L.center[0], L.normal[0], L.tangent(0)
+    half = L.width / 2
     ang = math.atan2(-t[1], t[0])  # dirección de carrera en Blender
-    span = half + 0.55
+    span = half + 0.6
+    top = 3.4
     for sgn in (-1, 1):
         p = c + nv * span * sgn
-        v, f = box(-0.09, 0.09, -0.09, 0.09, 0, 3.1)
+        v, f = box(-0.1, 0.1, -0.1, 0.1, 0, top)
         st.mesh(v, f, lambda i, ctr, nrm, pts: lit(nrm, lin(STEEL)), TRS(B(p), ang))
-        v, f = box(-0.25, 0.25, -0.25, 0.25, 0, 0.12)
+        v, f = box(-0.3, 0.3, -0.3, 0.3, 0, 0.14)
         st.mesh(v, f, lambda i, ctr, nrm, pts: lit(nrm, lin(CONCRETE)), TRS(B(p), ang))
-    mid = B(c, 0)
-    rot = Matrix.Translation(mid) @ Matrix.Rotation(ang, 4, 'Z')
-    # viga: dos cordones y diagonales
-    for zc in (2.75, 3.05):
-        v, f = box(-0.06, 0.06, -span, span, zc - 0.05, zc + 0.05)
+    rot = Matrix.Translation(B(c, 0)) @ Matrix.Rotation(ang, 4, 'Z')
+    z_lo, z_hi = top - 0.4, top
+    for zc in (z_lo, z_hi):
+        v, f = box(-0.07, 0.07, -span - 0.1, span + 0.1, zc - 0.05, zc + 0.05)
         st.mesh(v, f, lambda i, ctr, nrm, pts: lit(nrm, lin(STEEL)), rot)
-    k = 10
+    k = 12
     for i in range(k):
         y0 = -span + 2 * span * i / k
         y1 = -span + 2 * span * (i + 1) / k
-        a, b = Vector((0, y0, 2.75)), Vector((0, y1, 3.05)) if i % 2 == 0 else Vector((0, y1, 2.75))
-        if i % 2:
-            a, b = Vector((0, y0, 3.05)), Vector((0, y1, 2.75))
-        d = (b - a)
-        L_ = d.length
-        q = d.to_track_quat('Z', 'X').to_matrix().to_4x4()
-        v, f = box(-0.025, 0.025, -0.025, 0.025, 0, L_)
-        st.mesh(v, f, lambda i_, ctr, nrm, pts: lit(nrm, lin(STEEL)), rot @ Matrix.Translation(a) @ q)
-    # cartel: banda a cuadros con META en las dos caras
+        a_, b_ = (Vector((0, y0, z_lo)), Vector((0, y1, z_hi))) if i % 2 == 0 else (Vector((0, y0, z_hi)), Vector((0, y1, z_lo)))
+        beam(st, rot @ a_, rot @ b_, 0.03, lin(STEEL), 3)
+    # cartel: banda azul con cuadros arriba y abajo y META en las dos caras
     bits = text_bits('META', 1)
     H, W = len(bits), len(bits[0])
-    px = 0.07
+    px = 0.085
     tw = W * px
+    zb0, zb1 = 2.3, 3.0
     for face in (1, -1):
-        x = 0.07 * face
-        # fondo
-        oface(pl, [rot @ Vector((x, -span + 0.1, 2.1)), rot @ Vector((x, span - 0.1, 2.1)), rot @ Vector((x, span - 0.1, 2.7)), rot @ Vector((x, -span + 0.1, 2.7))],
-              lin(0x0f1b4a), (rot.to_3x3() @ Vector((face, 0, 0))))
-        # cuadros arriba y abajo
-        nq = 22
+        x = 0.08 * face
+        wantv = rot.to_3x3() @ Vector((face, 0, 0))
+        oface(pl, [rot @ Vector((x, -span + 0.1, zb0)), rot @ Vector((x, span - 0.1, zb0)), rot @ Vector((x, span - 0.1, zb1)), rot @ Vector((x, -span + 0.1, zb1))], lin(0x0f1b4a), wantv)
+        nq = 24
         for a in range(nq):
-            for zc in (2.1, 2.62):
+            for zc in (zb0, zb1 - 0.1):
                 y0 = -span + 0.1 + (2 * span - 0.2) * a / nq
                 y1 = -span + 0.1 + (2 * span - 0.2) * (a + 1) / nq
                 for b in range(2):
-                    z0, z1 = zc + 0.04 * b, zc + 0.04 * (b + 1)
-                    colr = lin(0x111111 if (a + b) % 2 else 0xffffff)
-                    oface(pl, [rot @ Vector((x * 1.05, y0, z0)), rot @ Vector((x * 1.05, y1, z0)), rot @ Vector((x * 1.05, y1, z1)), rot @ Vector((x * 1.05, y0, z1))], colr,
-                          (rot.to_3x3() @ Vector((face, 0, 0))))
+                    z0, z1 = zc + 0.05 * b, zc + 0.05 * (b + 1)
+                    oface(pl, [rot @ Vector((x * 1.04, y0, z0)), rot @ Vector((x * 1.04, y1, z0)), rot @ Vector((x * 1.04, y1, z1)), rot @ Vector((x * 1.04, y0, z1))],
+                          lin(0x111111 if (a + b) % 2 else 0xffffff), wantv)
         for r in range(H):
             for cc in range(W):
                 if not bits[r][cc]:
                     continue
                 y0 = -tw / 2 + cc * px
                 y1 = y0 + px
-                z1 = 2.18 + (H - r) * px * 0.88 + 0.02
-                z0 = z1 - px * 0.88
+                z1 = zb0 + 0.12 + (H - r) * px * 0.9 + 0.02
+                z0 = z1 - px * 0.9
                 if face < 0:
                     y0, y1 = -y1, -y0
-                oface(pl, [rot @ Vector((x * 1.1, y0, z0)), rot @ Vector((x * 1.1, y1, z0)), rot @ Vector((x * 1.1, y1, z1)), rot @ Vector((x * 1.1, y0, z1))], lin(0xffffff),
-                      (rot.to_3x3() @ Vector((face, 0, 0))))
-    # semáforo: caja negra con 5 luces rojas mirando a la parrilla (en el sentido de carrera, +x local)
-    v, f = box(0.08, 0.22, -0.55, 0.55, 3.12, 3.4)
+                oface(pl, [rot @ Vector((x * 1.08, y0, z0)), rot @ Vector((x * 1.08, y1, z0)), rot @ Vector((x * 1.08, y1, z1)), rot @ Vector((x * 1.08, y0, z1))], lin(0xffffff), wantv)
+    # semáforo: caja negra con 5 luces rojas mirando a la parrilla
+    v, f = box(0.08, 0.24, -0.6, 0.6, top + 0.02, top + 0.34)
     st.mesh(v, f, lambda i, ctr, nrm, pts: lit(nrm, lin(DARK)), rot)
     for k5 in range(5):
-        y = -0.44 + k5 * 0.22
-        v, f = prism(10, 0.07, 0.07, 0.03, 0, True)
-        M_ = rot @ Matrix.Translation(Vector((0.22, y, 3.26))) @ Matrix.Rotation(math.pi / 2, 4, 'Y')
-        rl.mesh(v, f, lin(0xff3020), M_)
+        y = -0.48 + k5 * 0.24
+        v, f = prism(10, 0.08, 0.08, 0.03, 0, True)
+        rl.mesh(v, f, lin(0xff3020), rot @ Matrix.Translation(Vector((0.24, y, top + 0.18))) @ Matrix.Rotation(math.pi / 2, 4, 'Y'))
     st.build('vis_gantry', M['steel'])
     pl.build('nocast_gantry_banner', M['paint'])
     rl.build('nocast_start_lights', M['red_lamp'])
 
 
 def build_barriers(L, M):
-    """Barreras de plástico rojas y blancas sobre cada muro de la física (anillos del borde), en tramos de ~0,75 m."""
+    """Barreras de plástico rojas y blancas sobre cada muro de la física (anillos del borde), en tramos de 0,75 m."""
     acc = Acc()
     for ring in L.rings:
         pts = np.array(ring['pts'])
@@ -750,78 +734,63 @@ def build_barriers(L, M):
             j = (i + step) % n
             a, b = pts[i], pts[j]
             d = b - a
-            ln = float(np.hypot(*d))
-            if ln < 1e-3:
+            if float(np.hypot(*d)) < 1e-3:
                 continue
-            tdir = d / ln
             side = (nrm[i] + nrm[j]) / 2
             side /= np.linalg.norm(side)
-            gap = 0.025
-            a2, b2 = a + tdir * gap, b - tdir * gap
             colr = lin(BARRIER_RED if k % 2 == 0 else BARRIER_WHITE)
             k += 1
-            # sección trapezoidal: abajo 0,3 de ancho, arriba 0,18; mira hacia la pista y hacia fuera
+            # sección trapezoidal: abajo 0,3 de ancho, arriba 0,18; sin tapas (los tramos van seguidos)
             hb, ht = BARRIER_HALF, 0.09
-            prof = [(-hb, 0.0), (hb, 0.0), (ht, BARRIER_H), (-ht, BARRIER_H)]
             P = lambda base, o, h: B(base + side * o, h)
-            # caras: dentro (hacia la pista, +side), arriba, fuera
-            inner = [P(a2, hb, 0), P(b2, hb, 0), P(b2, ht, BARRIER_H), P(a2, ht, BARRIER_H)]
-            outer = [P(a2, -hb, 0), P(b2, -hb, 0), P(b2, -ht, BARRIER_H), P(a2, -ht, BARRIER_H)]
-            top = [P(a2, ht, BARRIER_H), P(b2, ht, BARRIER_H), P(b2, -ht, BARRIER_H), P(a2, -ht, BARRIER_H)]
+            inner = [P(a, hb, 0), P(b, hb, 0), P(b, ht, BARRIER_H), P(a, ht, BARRIER_H)]
+            outer = [P(a, -hb, 0), P(b, -hb, 0), P(b, -ht, BARRIER_H), P(a, -ht, BARRIER_H)]
+            top = [P(a, ht, BARRIER_H), P(b, ht, BARRIER_H), P(b, -ht, BARRIER_H), P(a, -ht, BARRIER_H)]
             sv = Vector((side[0], -side[1], 0))
             oface(acc, inner, lit(sv, colr), sv + Vector((0, 0, 0.3)))
             oface(acc, outer, lit(-sv, colr), -sv + Vector((0, 0, 0.3)))
             oface(acc, top, shade(colr, 1.05), (0, 0, 1))
-            for base, w in ((a2, -1), (b2, 1)):
-                cap = [P(base, -hb, 0), P(base, hb, 0), P(base, ht, BARRIER_H), P(base, -ht, BARRIER_H)]
-                tv = Vector((tdir[0], -tdir[1], 0)) * w
-                oface(acc, cap, shade(colr, 0.8), tv)
-            # franja de la marca: banda oscura en la cara de la pista
     acc.build('vis_barriers', M['plastic'])
 
 
 def build_tires(L, M):
     """Muros de neumáticos detrás de las barreras en las curvas cerradas (hacia fuera de la pista)."""
     acc = Acc()
-    v, f = prism(8, 0.27, 0.27, 0.2, 0, True)
+    v, f = prism(6, 0.27, 0.27, 0.2, 0, True)
     f = f[:-1]  # sin la tapa de abajo (no se ve)
     rng = random.Random(9)
     for ring in L.rings:
         pts, nrm, kerb = np.array(ring['pts']), np.array(ring['nrm']), ring['kerb']
         n = len(pts)
-        for i in range(0, n, 3):
+        for i in range(0, n, 4):
             if not kerb[i]:
                 continue
             p = pts[i] - nrm[i] * (BARRIER_HALF + 0.32)
-            if not L.off_track(p[0], p[1], 0.4):
+            if not L.off_track(p[0], p[1], 0.4) or L.in_building(p[0], p[1], 1.0):
                 continue
-            stack = 2 + (i // 3) % 2
+            stack = 2 + (i // 4) % 2
             for s_ in range(stack):
-                band = (s_ == stack - 1) and ((i // 3) % 4 == 0)
+                band = (s_ == stack - 1) and ((i // 4) % 4 == 0)
                 colr = lin(0xf4f4f0 if band else TIRE)
-                acc.mesh(v, f, lambda k, ctr, nn, pp: lit(nn, jit(rng, colr, 0.05)), TRS(B(p, s_ * 0.2), 0.0))
-    acc.build('vis_tires', M['rubber'])
+                tc = jit(rng, colr, 0.05)
+                acc.shared(v, f, lambda lv, wv: shade(lit(Vector((lv.x, lv.y, 0.35 if lv.z > 0.1 else 0.0)).normalized(), tc), 1.0 if s_ else 0.7), TRS(B(p, s_ * 0.2), rng.random() * 3))
+    acc.build('vis_tires', M['rubber'], smooth=True)
 
 
 def build_pit(L, M):
-    """Calle de boxes: líneas, muro del lado de la pista y los garajes del otro lado."""
-    pit = np.array(L.d['pit'])
+    """Calle de boxes: muro del lado de la pista y los garajes del otro lado."""
+    pit = L.pit
     t = np.roll(pit, -1, axis=0) - np.roll(pit, 1, axis=0)
     t[0], t[-1] = pit[1] - pit[0], pit[-1] - pit[-2]
     t /= np.linalg.norm(t, axis=1)[:, None]
     nrm = np.c_[-t[:, 1], t[:, 0]]
-    # qué lado mira a la pista
     mid = len(pit) // 2
     side = 1 if L.dist_to_center(*(pit[mid] + nrm[mid] * 1.5)) < L.dist_to_center(*(pit[mid] - nrm[mid] * 1.5)) else -1
-    lines = Acc()
-    strip(lines, pit.tolist(), -0.9, -0.84, 0.003, lambda i: lin(0xf0f0ea))
-    strip(lines, pit.tolist(), 0.84, 0.9, 0.003, lambda i: lin(0xf0f0ea))
-    # rayas de los boxes en el suelo
-    lines.build('nocast_floor_pitlines', M['paint'])
     wall = Acc()
-    for i in range(len(pit) - 1):
+    for i in range(4, len(pit) - 8, 4):
+        i1 = i + 4
         a = pit[i] + nrm[i] * side * 1.05
-        b = pit[i + 1] + nrm[i + 1] * side * 1.05
+        b = pit[i1] + nrm[i1] * side * 1.05
         o = nrm[i] * side
         for (h0, h1, colr) in ((0, 0.62, CONCRETE), (0.62, 0.72, KERB_BLUE)):
             for sgn in (1, -1):
@@ -829,29 +798,24 @@ def build_pit(L, M):
                 q = [B(a + o * off, h0), B(b + o * off, h0), B(b + o * off, h1), B(a + o * off, h1)]
                 nv = Vector((o[0], -o[1], 0)) * sgn
                 oface(wall, q, lit(nv, lin(colr)), nv)
-            oface(wall, [B(a + o * 0.1, 0.72), B(b + o * 0.1, 0.72), B(b - o * 0.1, 0.72), B(a - o * 0.1, 0.72)], lin(0xdedad0), (0, 0, 1))
+        oface(wall, [B(a + o * 0.1, 0.72), B(b + o * 0.1, 0.72), B(b - o * 0.1, 0.72), B(a - o * 0.1, 0.72)], lin(0xdedad0), (0, 0, 1))
     wall.build('vis_pitwall', M['concrete'])
-    # garajes: un bloque de boxes con persianas, en el lado de fuera
-    gar, glass = Acc(), Acc()
-    idx = list(range(10, len(pit) - 12, 9))
+    gar = Acc()
+    idx = list(range(12, len(pit) - 14, 9))
     for k, i in enumerate(idx):
         p = pit[i] - nrm[i] * side * (1.0 + 1.7)
         ang = math.atan2(-t[i][1], t[i][0])
         R = TRS(B(p), ang)
         v, f = box(-1.1, 1.1, -1.7, 1.7, 0, 2.4)
-        gar.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(0xf2f0ea)), R)
-        # persiana (hacia la calle de boxes)
+        gar.mesh(v, f, lambda j, ctr, nn, pp: shade(lit(nn, lin(0xf2f0ea)), ao(ctr.z)), R)
         face_y = 1.7 * side
-        door = [Vector((-0.9, face_y * 1.01, 0.02)), Vector((0.9, face_y * 1.01, 0.02)), Vector((0.9, face_y * 1.01, 1.95)), Vector((-0.9, face_y * 1.01, 1.95))]
         nv = R.to_3x3() @ Vector((0, side, 0))
-        for sl in range(8):
-            z0, z1 = 0.02 + sl * 0.24, 0.02 + (sl + 1) * 0.24
+        for sl in range(6):
+            z0, z1 = 0.02 + sl * 0.32, 0.02 + (sl + 1) * 0.32
             q = [R @ Vector((-0.9, face_y * 1.01, z0)), R @ Vector((0.9, face_y * 1.01, z0)), R @ Vector((0.9, face_y * 1.01, z1)), R @ Vector((-0.9, face_y * 1.01, z1))]
             oface(gar, q, lin(0x9aa1a8 if sl % 2 else 0x8b9299), nv)
-        # rótulo con el número del box encima de la puerta
         sign = [R @ Vector((-0.5, face_y * 1.02, 2.0)), R @ Vector((0.5, face_y * 1.02, 2.0)), R @ Vector((0.5, face_y * 1.02, 2.3)), R @ Vector((-0.5, face_y * 1.02, 2.3))]
-        oface(gar, sign, lin(KERB_RED if k % 2 else KERB_BLUE), nv)
-        # tejadillo blanco
+        oface(gar, sign, lin(KERB_BLUE if k % 2 else BARRIER_RED), nv)
         v, f = box(-1.15, 1.15, -1.75, 1.75 + 0.6 * side, 2.4, 2.5)
         gar.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(0xffffff)), R if side > 0 else R @ Matrix.Diagonal((1, -1, 1, 1)))
     gar.build('vis_garages', M['concrete'])
@@ -867,177 +831,391 @@ def hip_roof(acc, R, w, d, h0, rise, over, colr):
     for pts, want in faces:
         P = [R @ p for p in pts]
         nv = (R.to_3x3() @ Vector(want)).normalized()
-        uvs = [(p.x * 1.2 + p.y * 0.0, p.z * 3.0 + (p.y if abs(want[1]) else p.x) * 0.0) for p in pts]
-        # teja: u a lo largo del alero, v hacia la cumbrera
         if abs(want[1]) > 0:
             uvs = [(p.x * 1.5, (abs(p.y)) * -2.2) for p in pts]
         else:
             uvs = [(p.y * 1.5, (abs(p.x)) * -2.2) for p in pts]
         oface(acc, P, lit(nv, colr), nv, uvs)
-    # bajo el alero
     oface(acc, [R @ a, R @ b, R @ c, R @ dd], shade(colr, 0.5), R.to_3x3() @ Vector((0, 0, -1)), [(0, 0)] * 4)
 
 
-def house(walls, roofs, glass, M_, w, d, h, rise, wall_col, roof_col, windows=True, door_side=-1):
-    v, f = box(-w / 2, w / 2, -d / 2, d / 2, 0, h)
-    walls.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(wall_col)), M_)
-    hip_roof(roofs, M_, w, d, h, rise, 0.35, lin(roof_col))
-    if not windows:
-        return
-    # ventanas en las cuatro fachadas
+def windows(glass, M_, w, d, floors, skip=()):
     for axis, half, length in (('y', d / 2, w), ('x', w / 2, d)):
-        nwin = max(1, int(length / 1.6))
+        nwin = max(1, int(length / 1.8))
         for sgn in (-1, 1):
+            if (axis, sgn) in skip:
+                continue
             for k in range(nwin):
                 u = -length / 2 + (k + 0.5) * length / nwin
-                for z0, z1 in ((0.9, 1.9),) if h < 4 else ((0.9, 1.9), (3.3, 4.3)):
+                for z0, z1 in floors:
                     if axis == 'y':
-                        q = [Vector((u - 0.4, sgn * (half + 0.01), z0)), Vector((u + 0.4, sgn * (half + 0.01), z0)), Vector((u + 0.4, sgn * (half + 0.01), z1)), Vector((u - 0.4, sgn * (half + 0.01), z1))]
+                        q = [Vector((u - 0.5, sgn * (half + 0.01), z0)), Vector((u + 0.5, sgn * (half + 0.01), z0)), Vector((u + 0.5, sgn * (half + 0.01), z1)), Vector((u - 0.5, sgn * (half + 0.01), z1))]
                         want = (0, sgn, 0)
                     else:
-                        q = [Vector((sgn * (half + 0.01), u - 0.4, z0)), Vector((sgn * (half + 0.01), u + 0.4, z0)), Vector((sgn * (half + 0.01), u + 0.4, z1)), Vector((sgn * (half + 0.01), u - 0.4, z1))]
+                        q = [Vector((sgn * (half + 0.01), u - 0.5, z0)), Vector((sgn * (half + 0.01), u + 0.5, z0)), Vector((sgn * (half + 0.01), u + 0.5, z1)), Vector((sgn * (half + 0.01), u - 0.5, z1))]
                         want = (sgn, 0, 0)
-                    nv = M_.to_3x3() @ Vector(want)
-                    oface(glass, [M_ @ p for p in q], lin(GLASS), nv)
+                    oface(glass, [M_ @ p for p in q], lin(GLASS), M_.to_3x3() @ Vector(want))
+
+
+def wall_box(walls, M_, w, d, h, col):
+    v, f = box(-w / 2, w / 2, -d / 2, d / 2, 0, h)
+    walls.mesh(v, f, lambda j, ctr, nn, pp: shade(lit(nn, lin(col)), ao(ctr.z)), M_)
 
 
 def build_buildings(L, M):
-    walls, roofs, glass, steel = Acc(), Acc(), Acc(), Acc()
+    walls, roofs, glass, steel, deco = Acc(), Acc(), Acc(), Acc(), Acc()
     bd = L.d['buildings']
-    # casa del parque interior, de tejado rojo a cuatro aguas
+    # casa del parque (en la isla): blanca, tejado rojo a cuatro aguas, puerta y ventanas
     hb = bd['house']
-    c = hb['center']
-    house(walls, roofs, glass, TRS(B(c), math.radians(hb['angle'])), 6.2, 4.4, 3.0, 1.7, WALL_CREAM, ROOF_RED[0])
-    # edificio de boxes / cronometraje (abajo) con torre de control acristalada
-    pb = bd['pits']
-    c = pb['center']
-    R = TRS(B(c), math.radians(pb['angle']))
-    house(walls, roofs, glass, R, 11.0, 5.4, 5.6, 2.2, 0xf1ece2, ROOF_RED[1])
-    tw = R @ Matrix.Translation(Vector((-3.2, 0.6, 5.6)))
-    v, f = box(-1.3, 1.3, -1.3, 1.3, 0, 2.2)
-    glass.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(0x7fa6c4)), tw)
-    v, f = box(-1.5, 1.5, -1.5, 1.5, 2.2, 2.45)
-    steel.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(0xf4f4f4)), tw)
+    R = TRS(B(hb['center']), -math.radians(hb['angle']))
+    w, d, h = hb['size'][0], hb['size'][1], 2.8
+    wall_box(walls, R, w, d, h, WALL_WHITE)
+    hip_roof(roofs, R, w, d, h, 1.5, 0.35, lin(ROOF_RED[0]))
+    windows(glass, R, w, d, ((0.9, 1.9),))
+    # edificio principal: cuerpo crema de dos plantas, tejado rojo, porche y cartel KARTING
+    mb = bd['main']
+    R = TRS(B(mb['center']), 0)
+    w, d, h = mb['size'][0], mb['size'][1], 5.6
+    wall_box(walls, R, w, d, h, WALL_CREAM)
+    hip_roof(roofs, R, w, d, h, 2.6, 0.5, lin(ROOF_RED[1]))
+    windows(glass, R, w, d, ((0.9, 2.1), (3.2, 4.5)), skip=(('y', -1),))
+    fy = -(d / 2)  # fachada de pista (+z del juego = -y de Blender)
+    south = R.to_3x3() @ Vector((0, -1, 0))
+    oface(glass, [R @ Vector((-1.0, fy - 0.02, 0.05)), R @ Vector((1.0, fy - 0.02, 0.05)), R @ Vector((1.0, fy - 0.02, 2.4)), R @ Vector((-1.0, fy - 0.02, 2.4))], lin(0x41596e), south)
+    v, f = box(-3.2, 3.2, fy - 1.7, fy, 2.7, 2.85)
+    steel.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(0xf4f4f4)), R)
+    for sx in (-3.0, 3.0):
+        v, f = box(sx - 0.08, sx + 0.08, fy - 1.65, fy - 1.5, 0, 2.7)
+        steel.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(0xf4f4f4)), R)
+    for wx0, wx1 in ((-8.2, -4.2), (4.2, 8.2)):
+        for z0, z1 in ((0.9, 2.1), (3.2, 4.5)):
+            oface(glass, [R @ Vector((wx0, fy - 0.02, z0)), R @ Vector((wx1, fy - 0.02, z0)), R @ Vector((wx1, fy - 0.02, z1)), R @ Vector((wx0, fy - 0.02, z1))], lin(GLASS), south)
+    bits = text_bits('KARTING', 1)
+    H, W = len(bits), len(bits[0])
+    px = 0.14
+    oface(deco, [R @ Vector((-W * px / 2 - 0.3, fy - 0.04, 5.0 - H * px - 0.3)), R @ Vector((W * px / 2 + 0.3, fy - 0.04, 5.0 - H * px - 0.3)), R @ Vector((W * px / 2 + 0.3, fy - 0.04, 5.2)), R @ Vector((-W * px / 2 - 0.3, fy - 0.04, 5.2))], lin(0xa8231a), south)
+    for r in range(H):
+        for cc in range(W):
+            if bits[r][cc]:
+                x0 = -W * px / 2 + cc * px
+                z1 = 5.0 - r * px
+                oface(deco, [R @ Vector((x0, fy - 0.06, z1 - px)), R @ Vector((x0 + px, fy - 0.06, z1 - px)), R @ Vector((x0 + px, fy - 0.06, z1)), R @ Vector((x0, fy - 0.06, z1))], lin(0xfff2c4), south)
+    # nave gris con marquesina hacia el aparcamiento
+    hl = bd['hall']
+    R = TRS(B(hl['center']), 0)
+    w, d, h = hl['size'][0], hl['size'][1], 5.0
+    wall_box(walls, R, w, d, h, 0x9ea4aa)
+    rz = 1.2  # cubierta a dos aguas de chapa (cumbrera a lo largo de x)
+    gcol = lin(0x7e868e)
+    for sy in (-1, 1):
+        q = [R @ Vector((-w / 2 - 0.3, sy * (d / 2 + 0.3), h)), R @ Vector((w / 2 + 0.3, sy * (d / 2 + 0.3), h)), R @ Vector((w / 2 + 0.3, 0, h + rz)), R @ Vector((-w / 2 - 0.3, 0, h + rz))]
+        nv = R.to_3x3() @ Vector((0, sy * 0.45, 1)).normalized()
+        oface(deco, q, lit(nv, gcol), nv)
+    for sx in (-1, 1):
+        q = [R @ Vector((sx * (w / 2 + 0.3), -d / 2 - 0.3, h)), R @ Vector((sx * (w / 2 + 0.3), d / 2 + 0.3, h)), R @ Vector((sx * (w / 2 + 0.3), 0, h + rz))]
+        nv = R.to_3x3() @ Vector((sx, 0, 0))
+        oface(deco, q, lit(nv, gcol), nv)
+    fy = -(d / 2)
+    south = R.to_3x3() @ Vector((0, -1, 0))
+    for k in range(3):  # portones
+        x0 = -w / 2 + 2.5 + k * 6.5
+        oface(glass, [R @ Vector((x0, fy - 0.03, 0.05)), R @ Vector((x0 + 4.0, fy - 0.03, 0.05)), R @ Vector((x0 + 4.0, fy - 0.03, 3.4)), R @ Vector((x0, fy - 0.03, 3.4))], lin(0x6c747c), south)
+    # marquesina: losa plana sobre postes, con canto rojo
+    v, f = box(-w / 2, w / 2, fy - 3.4, fy, 3.9, 4.05)
+    steel.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(0xd9dde0)) if abs(nn.z) > 0.5 else lit(nn, lin(BARRIER_RED)), R)
+    for k in range(5):
+        sx = -w / 2 + 0.5 + k * (w - 1.0) / 4
+        v, f = box(sx - 0.07, sx + 0.07, fy - 3.3, fy - 3.15, 0, 3.9)
+        steel.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(STEEL)), R)
+    # terraza: mesas con sombrillas delante del edificio principal, a los lados del porche
+    for k, off in enumerate((-7.8, -5.2, 5.2, 7.8)):
+        tx, tz = mb['center'][0] + off, mb['center'][1] + mb['size'][1] / 2 + 2.0
+        T_ = TRS(B((tx, tz)), 0)
+        v, f = prism(8, 0.45, 0.45, 0.05, 0.74, True)
+        deco.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(0xe8e2d4)), T_)
+        v, f = prism(4, 0.05, 0.05, 0.74, 0, False)
+        steel.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(STEEL)), T_)
+        v, f = prism(4, 0.03, 0.03, 2.1, 0, False)
+        steel.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(STEEL)), T_)
+        ucol = lin([0xd8261c, 0xf4f4f0, 0x1f6fd6, 0xf2c94c][k])
+        v, f = prism(8, 1.25, 0.05, 0.45, 2.0, True)
+        deco.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, ucol), T_)
+        for s_ in range(4):
+            a_ = s_ * math.pi / 2 + 0.4
+            v, f = box(-0.17, 0.17, -0.17, 0.17, 0.0, 0.42)
+            deco.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(0x3a3f46)), TRS(B((tx + 0.95 * math.cos(a_), tz + 0.95 * math.sin(a_))), a_))
     walls.build('vis_buildings', M['concrete'])
     roofs.build('vis_roofs', M['roof'])
     glass.build('nocast_windows', M['glass'])
-    steel.build('vis_tower_roof', M['steel'])
+    steel.build('vis_building_steel', M['steel'])
+    deco.build('vis_building_deco', M['paint'])
 
 
 def build_lights(L, M):
+    """Torres de focos de celosía de acero: tres patas con travesaños y diagonales, plataforma con barandilla y un
+    banco de 6 proyectores con cristal emisivo, mirando a la pista."""
     poles, lamps = Acc(), Acc()
-    for p in L.d['lights']:
-        if not L.off_track(p[0], p[1], 1.4):
-            print('  foco fuera (pisa la pista):', p)
-            continue
-        v, f = prism(8, 0.13, 0.07, 8.5, 0, True)
-        poles.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(STEEL)), TRS(B(p)))
-        v, f = box(-0.06, 0.06, -0.9, 0.9, 8.3, 8.42)
-        ang = math.atan2(-p[0], p[1]) if abs(p[0]) + abs(p[1]) > 1 else 0
-        poles.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(STEEL)), TRS(B(p), ang))
-        for k in range(4):
-            y = -0.75 + k * 0.5
-            R = TRS(B(p), ang) @ Matrix.Translation(Vector((0.12, y, 8.55))) @ Matrix.Rotation(-0.5, 4, 'Y')
-            v, f = box(-0.05, 0.05, -0.2, 0.2, -0.14, 0.14)
-            poles.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(DARK)), R)
-            q = [R @ Vector((0.051, -0.17, -0.11)), R @ Vector((0.051, 0.17, -0.11)), R @ Vector((0.051, 0.17, 0.11)), R @ Vector((0.051, -0.17, 0.11))]
-            oface(lamps, q, lin(0xfff6dc), R.to_3x3() @ Vector((1, 0, 0)))
+    H = 9.6
+    steel_c, dark_c = lin(STEEL), lin(DARK)
+    for lt in L.d['lights']:
+        p = (lt['x'], lt['z'])
+        aim = Vector((lt['aim'][0], -lt['aim'][1], 0))  # hacia la pista (Blender)
+        ang = math.atan2(aim.y, aim.x)
+        R = TRS(B(p), ang)
+        r0, r1 = 0.7, 0.28
+        levels = [0.0, 3.2, 6.4, H]
+        rad = lambda z: r0 + (r1 - r0) * z / H
+        corner = lambda k, z: Vector((rad(z) * math.cos(math.radians(90 + 120 * k)), rad(z) * math.sin(math.radians(90 + 120 * k)), z))
+        for k in range(3):
+            beam(poles, R @ corner(k, 0), R @ corner(k, H), 0.05, steel_c, 4)
+        for z in levels:
+            for k in range(3):
+                beam(poles, R @ corner(k, z), R @ corner((k + 1) % 3, z), 0.03, steel_c, 3)
+        for s_ in range(3):
+            for k in range(3):
+                if (s_ + k) % 2 == 0:
+                    a_, b_ = corner(k, levels[s_]), corner((k + 1) % 3, levels[s_ + 1])
+                else:
+                    a_, b_ = corner((k + 1) % 3, levels[s_]), corner(k, levels[s_ + 1])
+                beam(poles, R @ a_, R @ b_, 0.025, steel_c, 3)
+        # plataforma y barandilla
+        v, f = prism(6, 0.62, 0.62, 0.08, H, True)
+        poles.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(0x6d747c)), R)
+        for k in range(3):
+            a_ = Vector((0.62 * math.cos(math.radians(90 + 120 * k)), 0.62 * math.sin(math.radians(90 + 120 * k)), H + 0.08))
+            b_ = Vector((0.62 * math.cos(math.radians(90 + 120 * (k + 1))), 0.62 * math.sin(math.radians(90 + 120 * (k + 1))), H + 0.08))
+            up = Vector((0, 0, 0.9))
+            beam(poles, R @ (a_ + up), R @ (b_ + up), 0.02, steel_c, 3)
+            beam(poles, R @ a_, R @ (a_ + up), 0.02, steel_c, 3)
+        v, f = box(-0.5, 0.5, -0.5, 0.5, 0, 0.15)
+        poles.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(CONCRETE)), R @ Matrix.Rotation(math.radians(30), 4, 'Z'))
+        # banco de proyectores: bastidor y 2 filas x 3, inclinados hacia abajo, delante de la plataforma (+x local)
+        v, f = box(-0.06, 0.06, -0.85, 0.85, H + 0.2, H + 1.5)
+        poles.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, steel_c), R @ Matrix.Translation(Vector((0.42, 0, 0))))
+        for row in range(2):
+            for col in range(3):
+                y, z = -0.55 + col * 0.55, H + 0.45 + row * 0.55
+                RP = R @ Matrix.Translation(Vector((0.55, y, z))) @ Matrix.Rotation(0.45, 4, 'Y')
+                v, f = box(-0.1, 0.1, -0.22, 0.22, -0.2, 0.2)
+                poles.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, dark_c), RP)
+                q = [RP @ Vector((0.101, -0.19, -0.17)), RP @ Vector((0.101, 0.19, -0.17)), RP @ Vector((0.101, 0.19, 0.17)), RP @ Vector((0.101, -0.19, 0.17))]
+                oface(lamps, q, lin(0xfff2cf), RP.to_3x3() @ Vector((1, 0, 0)))
     poles.build('vis_light_poles', M['steel'])
     lamps.build('nocast_lamps', M['lamp'])
 
 
-def build_surroundings(L, M):
+# ---------- el entorno ----------
+def build_environment(L, M):
+    d = L.d
     rng = random.Random(17)
-    # carretera de arriba a la izquierda (diagonal de la foto) con su raya discontinua
-    road, paint, cars, trees, trunks = Acc(), Acc(), Acc(), Acc(), Acc()
-    a = np.array([-40.0, -0.5])
-    b = np.array([-6.0, -26.0])
-    d = (b - a) / np.linalg.norm(b - a)
-    a, b = a - d * 60, b + d * 60
-    pts = [a + (b - a) * k / 40 for k in range(41)]
-    strip(road, [p.tolist() for p in pts], -3.4, 3.4, -0.02, lambda i: lin(0xd0d0d0), uv_len=None)
-    for f in range(len(road.uv)):
-        road.uv[f] = [(p.x / 4.0, p.y / 4.0) for p in road.v[road.f[f][0]:road.f[f][-1] + 1]]
-    strip(paint, [p.tolist() for p in pts], -0.06, 0.06, -0.012, lambda i: lin(0xf0f0ea) if i % 2 == 0 else None)
-    strip(paint, [p.tolist() for p in pts], 3.0, 3.1, -0.012, lambda i: lin(0xf0f0ea))
-    strip(paint, [p.tolist() for p in pts], -3.1, -3.0, -0.012, lambda i: lin(0xf0f0ea))
-    # aparcamiento junto al edificio de boxes, con coches
-    pb = L.d['buildings']['pits']['center']
-    lot_c = np.array([pb[0] - 11.5, pb[1] + 1.5])
-    lot = [[lot_c[0] - 6, lot_c[1] - 4], [lot_c[0] + 6, lot_c[1] - 4], [lot_c[0] + 6, lot_c[1] + 4], [lot_c[0] - 6, lot_c[1] + 4]]
-    poly_faces(road, [lot], -0.02, lin(0xd8d8d8), uv_scale=4.0)
-    for k in range(9):
-        x = lot_c[0] - 5.4 + k * 1.35
-        for zz in (lot_c[1] - 3.6, lot_c[1] + 1.0):
-            strip(paint, [[x, zz], [x, zz + 2.6]], -0.04, 0.04, -0.012, lambda i: lin(0xf0f0ea))
-            if k < 8 and rng.random() < 0.7:
-                cx, cz = x + 0.67, zz + 1.3
+    road, paint, cars, guard = Acc(), Acc(), Acc(), Acc()
+    RZ = d['road_z']
+    RX = 110.0
+    # carretera / autovía de arriba: dos carriles con raya central discontinua, líneas de borde y quitamiedos
+    polys_faces(road, [rect_poly(-RX, RZ - 4.2, RX, RZ + 4.2)], H_ROAD, lin(0xcfcfcf), uv_scale=4.0)
+    lot = d['lot']
+    lx0, lx1 = lot['center'][0] - lot['size'][0] / 2, lot['center'][0] + lot['size'][0] / 2
+    lz0, lz1 = lot['center'][1] - lot['size'][1] / 2, lot['center'][1] + lot['size'][1] / 2
+    polys_faces(road, [rect_poly(lx0, lz0, lx1, lz1)], H_ROAD, lin(0xd8d8d8), uv_scale=4.0)
+    cx0, cx1 = lx1, lx1 + 4.0  # acceso del aparcamiento a la carretera
+    polys_faces(road, [rect_poly(cx0, RZ + 4.2, cx1, lz1)], H_ROAD, lin(0xcfcfcf), uv_scale=4.0)
+    for k in range(int(2 * RX / 6)):
+        x0 = -RX + k * 6.0
+        polys_faces(paint, [rect_poly(x0, RZ - 0.07, x0 + 3.0, RZ + 0.07)], H_ROADPAINT, lin(0xf0f0ea))
+    for zz in (RZ - 3.7, RZ + 3.7):
+        polys_faces(paint, [rect_poly(-RX, zz - 0.07, RX, zz + 0.07)], H_ROADPAINT, lin(0xf0f0ea))
+    # plazas del aparcamiento y coches
+    for k in range(10):
+        x = lx0 + 0.9 + k * 2.4
+        for zz in (lz0 + 0.4, lz1 - 3.0):
+            polys_faces(paint, [rect_poly(x - 0.05, zz, x + 0.05, zz + 2.6)], H_ROADPAINT, lin(0xf0f0ea))
+            if k < 9 and rng.random() < 0.7:
+                cx, cz = x + 1.2, zz + 1.3
                 colr = lin(rng.choice(CAR))
                 R = TRS(B((cx, cz)), math.pi / 2 + (rng.random() - 0.5) * 0.06)
-                v, f = box(-1.05, 1.05, -0.45, 0.45, 0.12, 0.62)
+                zb = H_ROAD
+                v, f = box(-1.05, 1.05, -0.45, 0.45, zb + 0.12, zb + 0.62)
                 cars.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, colr), R)
-                v, f = box(-0.55, 0.45, -0.4, 0.4, 0.62, 0.98)
-                cars.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(0x2a3440) if abs(nn.z) < 0.5 else colr), R)
+                v, f = box(-0.55, 0.45, -0.4, 0.4, zb + 0.62, zb + 0.98)
+                cars.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(0x2a3440)) if abs(nn.z) < 0.5 else lit(nn, colr), R)
+                v, f = box(-0.85, 0.85, -0.5, 0.5, zb, zb + 0.14)
+                cars.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(0x16181b)), R)
     road.build('nocast_floor_road', M['asphalt'])
     paint.build('nocast_floor_roadpaint', M['paint'])
     cars.build('vis_cars', M['car'])
-    # árboles: chopos y pinos alrededor del recinto, nunca cerca de la pista ni de la carretera
+    # quitamiedos a los dos lados de la carretera: cinta de acero sobre postes cada 5 m
+    for zz in (RZ - 4.9, RZ + 4.9):
+        for k in range(int(2 * RX / 5)):
+            x0 = -RX + k * 5.0
+            if zz > RZ and cx0 - 0.5 < x0 + 2.5 < cx1 + 0.5:
+                continue  # el acceso al aparcamiento
+            v, f = box(-0.05, 0.05, -0.05, 0.05, 0, 0.7)
+            guard.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(STEEL)), TRS(B((x0, zz))))
+            for sg in (1, -1):
+                zs = zz + 0.06 * sg
+                oface(guard, [B((x0, zs), 0.45), B((x0 + 5.0, zs), 0.45), B((x0 + 5.0, zs), 0.75), B((x0, zs), 0.75)], lin(0xb8bec4), (0, -sg, 0))
+    guard.build('vis_guardrail', M['steel'])
+
+    # valla perimetral: postes cada ~4 m y cuerdas; vallas publicitarias hacia la pista
+    fence = np.array(d['fence'], float)
+    fpost, frail, ads = Acc(), Acc(), Acc()
+    n = len(fence)
+    ad_cols = [0xd8261c, 0x1f6fd6, 0xf2c94c, 0x2f8f4e, 0xf4f4f0, 0xe0702a]
+    ad_k = 0
+    walked = 0.0
+    nxt = 0.0
+    in_gate = lambda q: cx0 - 1.5 < q[0] < cx1 + 1.5 and q[1] < lz1 + 1
+    for i in range(n):
+        a, b = fence[i], fence[(i + 1) % n]
+        seg = b - a
+        ln = float(np.hypot(*seg))
+        if ln < 1e-6:
+            continue
+        tdir = seg / ln
+        pos = nxt
+        while pos < ln:
+            q = a + tdir * pos
+            if not in_gate(q):
+                v, f = prism(4, 0.04, 0.04, 1.7, 0, True)
+                fpost.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(0x6b7078)), TRS(B(q)))
+            pos += 4.0
+        nxt = pos - ln
+        if not in_gate(a):
+            for zc in (0.6, 1.5):
+                for sgn in (1, -1):
+                    nrm = np.array([-tdir[1], tdir[0]]) * sgn * 0.01
+                    oface(frail, [B(a + nrm, zc), B(b + nrm, zc), B(b + nrm, zc + 0.04), B(a + nrm, zc + 0.04)], lin(0x8a9097), (nrm[0], -nrm[1], 0))
+        walked += ln
+        if walked > 26 and ln > 3.2 and not in_gate(a):
+            walked = 0.0
+            m = (a + b) / 2
+            j = int(np.argmin(np.hypot(L.center[:, 0] - m[0], L.center[:, 1] - m[1])))
+            nin = np.array([-tdir[1], tdir[0]])
+            if np.dot(L.center[j] - m, nin) < 0:
+                nin = -nin
+            colr = lin(ad_cols[ad_k % len(ad_cols)])
+            ad_k += 1
+            w = 1.5
+            for sgn, cc in ((1, colr), (-1, lin(0x3a3f46))):
+                off = nin * 0.06 * sgn
+                A_, B_ = m - tdir * w + off, m + tdir * w + off
+                oface(ads, [B(A_, 0.5), B(B_, 0.5), B(B_, 1.45), B(A_, 1.45)], cc, (nin[0] * sgn, -nin[1] * sgn, 0))
+            A_, B_ = m - tdir * w + nin * 0.07, m + tdir * w + nin * 0.07
+            oface(ads, [B(A_, 0.95), B(B_, 0.95), B(B_, 1.05), B(A_, 1.05)], lin(0xffffff), (nin[0], -nin[1], 0))
+    fpost.build('vis_fence_posts', M['steel'])
+    frail.build('nocast_fence_rails', M['steel'])
+    ads.build('vis_adboards', M['paint'])
+
+    # árboles en rodales y sueltos: chopos, pinos piñoneros, encinas y arbustos, más densos hacia el borde
     cv, cf = ico(1)
+    trees, trunks = Acc(), Acc()
+    lights = [(q['x'], q['z']) for q in d['lights']]
+
+    def ok(x, z, margin=0.0):
+        if not L.off_track(x, z, 7.2 + margin):
+            return False
+        if abs(z - RZ) < 8.5 + margin or L.in_building(x, z, 3.5 + margin):
+            return False
+        if lx0 - 3 - margin < x < cx1 + 3 + margin and RZ < z < lz1 + 3:
+            return False
+        if any(math.hypot(x - q[0], z - q[1]) < 5.0 for q in lights):
+            return False
+        return abs(x) < 112 and abs(z) < 112
+
+    def blob(center, sx, sy, sz, colr, base_z, height, amb=0.55):
+        M_ = TRS(center, rng.random() * 6, (sx, sy, sz))
+        tint = 1 + (rng.random() - 0.5) * 0.2
+        trees.shared(cv, cf, lambda lv, wv: lit(lv.normalized(), shade(colr, tint * (0.62 + 0.5 * min(1.0, max(0.0, (wv.z - base_z) / height)))), amb=amb), M_)
+
+    def trunk(x, z, h, r, colr=0x6b4f35):
+        v, f = prism(6, r, r * 0.65, h, 0, False)
+        trunks.shared(v, f, lambda lv, wv: shade(lit(Vector((lv.x, lv.y, 0.0)).normalized(), lin(colr)), 0.7 + 0.3 * min(1.0, wv.z / max(h, 0.1))), TRS(B((x, z))))
+
+    def plant(x, z, kind):
+        if kind == 'chopo':
+            h = rng.uniform(6.5, 9.5)
+            trunk(x, z, h * 0.4, 0.13)
+            colr = lin(rng.choice([0x6c8d34, 0x7f9a3b, 0x93a03c, 0x5f7f30]))
+            blob(B((x, z), h * 0.62), 1.0, 1.0, h * 0.4, colr, h * 0.2, h * 0.8)
+        elif kind == 'pino':
+            h = rng.uniform(5.5, 8.0)
+            trunk(x, z, h * 0.8, 0.17, 0x7a5638)
+            colr = lin(rng.choice([0x3c6030, 0x45683a, 0x37552b]))
+            blob(B((x, z), h * 0.86), 2.6, 2.6, 1.0, colr, h * 0.7, 2.0)
+            blob(B((x + rng.uniform(-0.8, 0.8), z + rng.uniform(-0.8, 0.8)), h * 0.98), 1.7, 1.7, 0.7, colr, h * 0.7, 2.0)
+        elif kind == 'encina':
+            h = rng.uniform(3.2, 4.6)
+            trunk(x, z, h * 0.45, 0.2)
+            colr = lin(rng.choice([0x4b6335, 0x56703a, 0x435a2f]))
+            for _ in range(3):
+                blob(B((x + rng.uniform(-0.9, 0.9), z + rng.uniform(-0.9, 0.9)), h * rng.uniform(0.62, 0.85)), 1.55, 1.55, 1.15, colr, h * 0.3, h * 0.7)
+        else:  # arbusto
+            colr = lin(rng.choice([0x7a7f3f, 0x8b8a46, 0x5f7236, 0xa08a4c]))
+            blob(B((x, z), 0.4), rng.uniform(0.6, 1.0), rng.uniform(0.6, 1.0), rng.uniform(0.45, 0.7), colr, 0.0, 1.0)
+
+    kinds = ['chopo'] * 3 + ['pino'] * 3 + ['encina'] * 4 + ['arbusto'] * 4
     placed = 0
+    clusters = 0
     tries = 0
-    while placed < 70 and tries < 5000:
+    while clusters < 34 and tries < 6000:  # rodales: más probables cuanto más lejos del recinto
         tries += 1
-        x, z = rng.uniform(-75, 75), rng.uniform(-55, 55)
-        if abs(x) < 42 and abs(z) < 30 and rng.random() < 0.85:
-            continue  # pocos dentro del recinto
-        if not L.off_track(x, z, 5.0):
+        x, z = rng.uniform(-105, 105), rng.uniform(-105, 105)
+        dist = L.dist_to_center(x, z)
+        if dist < 11 or dist > 85 or rng.random() > min(1.0, dist / 40):
             continue
-        dl = abs((np.array([x, z]) - a) @ np.array([-d[1], d[0]]))
-        if dl < 6.5:
+        if not ok(x, z, 2.0):
             continue
-        if any(math.hypot(x - q[0], z - q[1]) < 9 for q in L.d['lights'] + [L.d['buildings'][k]['center'] for k in L.d['buildings']]):
-            continue
-        kind = rng.random()
-        hgt = rng.uniform(4.5, 8.0)
-        v, f = prism(6, 0.16, 0.1, hgt * 0.45, 0, False)
-        trunks.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(0x6b4f35)), TRS(B((x, z))))
-        leaf = lin(rng.choice(LEAF))
-        if kind < 0.5:  # chopo: copa alta y estrecha
-            S = (1.1, 1.1, hgt * 0.42)
-            M_ = TRS(B((x, z), hgt * 0.55), rng.random() * 6, S)
-        else:  # pino piñonero: copa ancha y plana
-            S = (2.4, 2.4, 1.2)
-            M_ = TRS(B((x, z), hgt * 0.62), rng.random() * 6, S)
-        trees.mesh(cv, cf, lambda j, ctr, nn, pp: lit(nn, jit(rng, leaf, 0.12), amb=0.55), M_)
-        placed += 1
-    trees.build('vis_leaves_trees', M['leaves'])
-    trunks.build('vis_trunks', M['concrete'])
-    # banderas de colores junto a la meta
+        clusters += 1
+        main_kind = rng.choice(['chopo', 'pino', 'encina'])
+        for _ in range(rng.randint(6, 11)):
+            xx, zz = x + rng.gauss(0, 4.2), z + rng.gauss(0, 4.2)
+            if ok(xx, zz):
+                plant(xx, zz, main_kind if rng.random() < 0.65 else rng.choice(kinds))
+                placed += 1
+    tries = 0
+    singles = 0
+    while singles < 60 and tries < 6000:  # sueltos y matas
+        tries += 1
+        x, z = rng.uniform(-100, 100), rng.uniform(-100, 100)
+        if ok(x, z):
+            plant(x, z, rng.choice(kinds))
+            singles += 1
+    print(f'  arboles: {placed} en rodales + {singles} sueltos')
+    trees.build('vis_leaves_trees', M['leaves'], smooth=True)
+    trunks.build('vis_trunks', M['concrete'], smooth=True)
+
+    # banderas de colores junto a la meta, en el lado de la isla (lejos de los boxes)
     fl = Acc()
-    c, nv = L.center[6], L.normal[6]
-    for k, colr in enumerate([0xd8261c, 0xf4f4f0, 0x1f6fd6, 0xf2c94c]):
-        p = c - nv * (L.width / 2 + 0.6 + 0.0) + L.tangent(6) * (k * 1.4 + 1.0)
+    c, nv = L.center[10], L.normal[10]
+    dp = lambda q: float(np.min(np.hypot(L.pit[:, 0] - q[0], L.pit[:, 1] - q[1])))
+    sgn = 1 if dp(c + nv * 3) > dp(c - nv * 3) else -1
+    for k, colr in enumerate([0xd8261c, 0xf4f4f0, 0x1f6fd6, 0xf2c94c, 0xd8261c, 0xf4f4f0]):
+        idx = (10 + k * 7) % L.n
+        c, nv, t = L.center[idx], L.normal[idx], L.tangent(idx)
+        p = c + nv * sgn * (L.width / 2 + 0.7)
         if not L.off_track(p[0], p[1], 0.4):
             continue
         v, f = prism(6, 0.03, 0.03, 3.2, 0, True)
         fl.mesh(v, f, lambda j, ctr, nn, pp: lit(nn, lin(STEEL)), TRS(B(p)))
-        q = [B(p, 2.4) + Vector((0.02, 0, 0)), B(p, 2.4) + Vector((0.02, 0.9, 0)), B(p, 3.15) + Vector((0.02, 0.9, 0)), B(p, 3.15) + Vector((0.02, 0, 0))]
-        oface(fl, q, lin(colr), (1, 0, 0))
-        oface(fl, [x + Vector((-0.04, 0, 0)) for x in q], lin(colr), (-1, 0, 0))
+        tb = Vector((t[0], -t[1], 0))
+        q = [B(p, 2.4), B(p, 2.4) + tb * 0.95, B(p, 3.15) + tb * 0.95, B(p, 3.15)]
+        nrmv = tb.cross(Vector((0, 0, 1)))
+        oface(fl, q, lin(colr), nrmv)
+        oface(fl, q, lin(colr), -nrmv)
     fl.build('vis_flags', M['paint'])
 
 
 def build_all(L, M):
-    build_ground(L, M)
-    build_asphalt(L, M)
+    build_floor(L, M)
     build_kerbs(L, M)
-    build_finish(L, M)
+    build_boosts(L, M)
+    build_gantry(L, M)
     build_barriers(L, M)
     build_tires(L, M)
     build_pit(L, M)
     build_buildings(L, M)
     build_lights(L, M)
-    build_surroundings(L, M)
+    build_environment(L, M)
 
 
 # ---------- escena ----------
@@ -1050,8 +1228,8 @@ def reset():
     COLL.objects.link(ROOT_OB)
 
 
-def render_aerial(path, size=(1600, 1000), samples=32):
-    """Imagen de comprobación (Cycles, CPU): el circuito desde arriba en diagonal con sol de tarde."""
+def render_views(outdir, L, size=(1400, 880), samples=24):
+    """Imágenes de comprobación (Cycles, CPU) con sol bajo anaranjado: vista aérea, vista cenital y la salida."""
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
     sc.cycles.samples = samples
@@ -1060,22 +1238,34 @@ def render_aerial(path, size=(1600, 1000), samples=32):
     world = bpy.data.worlds.new('w')
     world.use_nodes = True
     bg = world.node_tree.nodes['Background']
-    bg.inputs['Color'].default_value = (0.55, 0.72, 0.95, 1)
-    bg.inputs['Strength'].default_value = 0.9
+    bg.inputs['Color'].default_value = (0.62, 0.74, 0.95, 1)
+    bg.inputs['Strength'].default_value = 0.8
     sc.world = world
     sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
-    sun.data.energy = 4.0
-    sun.rotation_euler = (math.radians(40), 0, math.radians(-35))
+    sun.data.energy = 4.5
+    sun.data.color = (1.0, 0.78, 0.55)
+    sun.rotation_euler = (math.radians(68), 0, math.radians(-40))
     sc.collection.objects.link(sun)
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
-    cam.data.lens = 28
     cam.data.clip_end = 1000
-    cam.location = (6, -50, 40)
-    cam.rotation_euler = (math.radians(50), 0, math.radians(5))
     sc.collection.objects.link(cam)
     sc.camera = cam
-    sc.render.filepath = path
-    bpy.ops.render.render(write_still=True)
+    c0, t0 = L.center[0], L.tangent(0)
+    views = {
+        'aerial': ((4, -58, 50), (math.radians(52), 0, math.radians(2)), 26),
+        'top': ((0, -1, 95), (0, 0, 0), 28),
+        'start': ((c0[0] - t0[0] * 7 + 2, -(c0[1] - t0[1] * 7) - 3, 3.2), None, 30),
+    }
+    for name, (loc, rot, lens) in views.items():
+        cam.data.lens = lens
+        cam.location = loc
+        if rot is None:  # mira a la parrilla, en el sentido de carrera
+            tgt = Vector((c0[0] + t0[0] * 8, -(c0[1] + t0[1] * 8), 0.5))
+            cam.rotation_euler = (tgt - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+        else:
+            cam.rotation_euler = rot
+        sc.render.filepath = os.path.join(outdir, f'karting_{name}.png')
+        bpy.ops.render.render(write_still=True)
 
 
 def main():
@@ -1085,7 +1275,7 @@ def main():
     ap.add_argument('--glb', default=os.path.join(ROOT, 'public', 'models', 'karting-blender.glb'))
     ap.add_argument('--blend', default=os.path.join(HERE, 'karting.blend'))
     ap.add_argument('--render', default='')
-    ap.add_argument('--tmp', default=os.path.join(HERE, '.tmp'))
+    ap.add_argument('--tmp', default=os.path.join(HERE, '.tmp'))  # PNG intermedios de las texturas (en .gitignore)
     a = ap.parse_args(argv)
     global TMP
     TMP = a.tmp
@@ -1114,7 +1304,7 @@ def main():
     print('glb', a.glb, os.path.getsize(a.glb))
     if a.render:
         os.makedirs(a.render, exist_ok=True)
-        render_aerial(os.path.join(a.render, 'karting_aerial.png'))
+        render_views(a.render, L)
 
 
 if __name__ == '__main__':

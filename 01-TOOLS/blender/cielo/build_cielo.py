@@ -47,7 +47,7 @@ CLOUD_TOP, CLOUD_BELLY, CLOUD_SHADE = 0xffffff, 0xffe6d2, 0xdcd6ee
 FAR_ROCK = [0xb9b2c8, 0xc9bfd0, 0xa9a6c2]
 FAR_GREEN = [0x9cc79a, 0x8fbf92]
 
-RING = {'x': 0.0, 'z': 14.6, 'y': 0.5, 'r': 0.62}  # el aro: el salto de la rampa pasa por dentro (apex ~0,65 m)
+RING = {'x': 0.0, 'z': 14.6, 'y': 0.95, 'r': 0.74}  # el aro (courses.js: CIELO_RING_PTS): la bola pasa por dentro hacia 0,7 m
 WELL = (-3.1, -1.6)  # pozo de luz del centro de la espiral (portal)
 TEMPLE = (-4.0, 47.0, 5.0)  # santuario griego (Blender x, y, altura): detrás del hoyo, visible desde la salida
 STATS = {}
@@ -933,8 +933,10 @@ def build_all(L, M):
 
     # ---- el aro de luz (sin haces ni halos: parpadeaban y se veían raros) ----
     rg, rw = decor.Smooth(), decor.Smooth()
-    decor.ring(rw, rg, RING['x'], -RING['z'], RING['y'], RING['r'])
-    rg.build('vis_ring', M['gold'], COLL, ROOT_OB)
+    # las alas de la física: mismos puntos (x, altura) que CIELO_WING en courses.js
+    decor.ring(rw, rg, RING['x'], -RING['z'], RING['y'], RING['r'], [(0.64, 0.58), (1.2, 0.36), (1.7, 0.12)], wing_r=0.08)
+    # el oro gira sobre su eje: el origen del nodo es el centro del aro (anim_spin_* en el motor)
+    rg.build('anim_spin_ring', M['gold'], COLL, ROOT_OB, origin=(RING['x'], -RING['z'], RING['y']))
     rw.build('vis_ring_wings', M['marble'], COLL, ROOT_OB)
     STATS['aro'] = rg.tris() + rw.tris()
 

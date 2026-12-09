@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { courseBounds } from './environment.js';
 import { buildCourse } from './course.js';
 import { BALL_R, CUP_R } from '../physics.js';
-import { THEMES } from '../themes.js';
+import { THEMES, themeOf } from '../themes.js';
 import { groundHeight } from './terrain.js';
 import { STATIC_COURSE_PREVIEWS, getCourseDistance } from './coursePreviewStatic.js';
 import { preloadCourseModels } from './courseModel.js';
@@ -216,7 +216,7 @@ export function getCoursePreview(course, { width = 1600, height = 900, format = 
     renderer.setSize(width, height, false);
 
     const scene = new THREE.Scene();
-    const theme = THEMES[course.theme] ?? THEMES.meadow;
+    const theme = themeOf(course);
     const isNeon = !!theme.neon;
 
     // --- Iluminación adaptada al tema ---

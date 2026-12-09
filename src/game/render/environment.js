@@ -106,7 +106,9 @@ export function buildEnvironment(scene, course, theme, rng) {
     z: (bounds.minZ + bounds.maxZ) / 2,
     radius: Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) / 2 + 40,
   });
-  const q = quality();
+  // modo carrera: el circuito de Blender sustituye terreno y decorado (course.model.hide); no se gasta en construirlos
+  // (ni se actualizan) más que lo imprescindible: la capa de fondo (montañas y nubes) y el cielo siguen
+  const q = course.race ? { ...quality(), decor: 0, grass: 0, terrainSeg: 0.25 } : quality();
   // todo lo que no se mueve va aquí y al final se junta en pocas mallas
   const decor = new THREE.Group();
   const isNeon = !!theme.neon;
@@ -128,14 +130,21 @@ export function buildEnvironment(scene, course, theme, rng) {
         horizon: { value: new THREE.Color(theme.skyHorizon) },
         sunColor: { value: new THREE.Color(theme.sunColor) },
         sunDir: { value: sunDir },
+        away: { value: new THREE.Color(theme.skyAway ?? theme.skyHorizon) },
+        glow: { value: theme.sunGlow ?? 1 },
       },
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunColor; uniform vec3 sunDir; varying vec3 vDir;
+      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunColor; uniform vec3 sunDir; uniform vec3 away; uniform float glow; varying vec3 vDir;
         void main(){
-          float h = clamp(vDir.y, 0.0, 1.0);
-          vec3 col = mix(horizon, top, pow(h, 0.55));
-          float s = max(dot(normalize(vDir), sunDir), 0.0);
-          col += sunColor * (pow(s, 600.0) * 1.5 + pow(s, 12.0) * 0.25);
+          vec3 d = normalize(vDir);
+          float h = clamp(d.y, 0.0, 1.0);
+          // el horizonte vira de cálido (lado del sol) a azul-violeta (el opuesto): away = horizon no cambia nada
+          vec2 sh = normalize(sunDir.xz + 1e-5);
+          float side = 0.5 - 0.5 * dot(normalize(d.xz + 1e-5), sh);
+          vec3 hor = mix(horizon, away, smoothstep(0.15, 0.95, side));
+          vec3 col = mix(hor, top, pow(h, 0.55));
+          float s = max(dot(d, sunDir), 0.0);
+          col += sunColor * (pow(s, 600.0) * 1.5 + pow(s, 12.0) * 0.25 * glow + pow(s, 3.0) * 0.12 * (glow - 1.0));
           gl_FragColor = vec4(col, 1.0);
         }`,
     }),
@@ -144,23 +153,50 @@ export function buildEnvironment(scene, course, theme, rng) {
   // hoyo 15: niebla magenta a media distancia (theme.cyberFog); el estadio la lleva lejos (fogNear/fogFar: sus gradas
   // están a 30-60 m); el resto de temas, sin cambios
   // course.fog { near, far }: el circuito de karting (modo carrera) mide 65 m y la vista del mapa se aleja mucho
-  scene.fog = new THREE.Fog(theme.cyberFog ?? theme.skyHorizon, course.fog?.near ?? theme.fogNear ?? 40, course.fog?.far ?? theme.fogFar ?? 120);
+  scene.fog = new THREE.Fog(theme.cyberFog ?? theme.fogColor ?? theme.skyHorizon, course.fog?.near ?? theme.fogNear ?? 40, course.fog?.far ?? theme.fogFar ?? 120);
 
   // --- luces ---
-  scene.add(new THREE.HemisphereLight(theme.skyHorizon, theme.groundMid, theme.ambient));
+  scene.add(new THREE.HemisphereLight(theme.hemiSky ?? theme.skyHorizon, theme.hemiGround ?? theme.groundMid, theme.ambient));
   const sun = new THREE.DirectionalLight(theme.sunColor, theme.sunIntensity);
   sun.castShadow = q.shadows;
-  sun.shadow.mapSize.set(q.shadowRes, q.shadowRes);
-  sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.02;
+  // carrera: el mapa de sombras cubre solo el circuito (~65x40 m) y no pasa de 2048: más nítido y mucho más barato
+  const shadowRes = course.race ? Math.min(q.shadowRes, 2048) : q.shadowRes;
+  sun.shadow.mapSize.set(shadowRes, shadowRes);
+  // con el sol bajo las sombras rozan el suelo: más sesgo normal contra el acné
+  sun.shadow.bias = course.race ? -0.0003 : -0.0005;
+  sun.shadow.normalBias = course.race ? 0.05 : 0.02;
   // la sombra cubre el hoyo entero (y no más: cuanto más ajustada, más nítida)
   const span = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
   // a ras de suelo la sombra se queda fija sobre el centro de la pista (shadowAnchor):
   // con una pista larga, centrada en la bola dejaba sin sombras el otro extremo
   const half = grounded ? Math.max(8, span * 0.5 + 2.5) : Math.max(8, span * 0.6 + 2);
-  const shadowAnchor = grounded ? { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2 } : null;
-  Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 80 });
+  const shadowAnchor = grounded || course.race ? { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2 } : null;
+  let sunDist = 30; // a qué distancia de su objetivo se coloca el sol (GolfGame)
+  if (course.race) {
+    // caja de la cámara de sombras ajustada al circuito: se proyectan las 8 esquinas de su caja (0..4 m de alto)
+    // sobre los ejes de la luz. Con el sol bajo hay que dejar mucho margen hacia el sol (sombras largas de lo alto)
+    sunDist = 100;
+    const cx = (bounds.minX + bounds.maxX) / 2, cz = (bounds.minZ + bounds.maxZ) / 2;
+    const f = sunDir.clone().negate();
+    const right = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize();
+    const up = new THREE.Vector3().crossVectors(right, f);
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity, d0 = Infinity, d1 = -Infinity;
+    const p = new THREE.Vector3();
+    for (const x of [bounds.minX, bounds.maxX]) for (const z of [bounds.minZ, bounds.maxZ]) for (const y of [0, 4]) {
+      p.set(x - cx, y, z - cz);
+      const u = p.dot(right), v = p.dot(up), d = sunDist - p.dot(sunDir);
+      u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); d0 = Math.min(d0, d); d1 = Math.max(d1, d);
+    }
+    const m = 2;
+    Object.assign(sun.shadow.camera, { left: u0 - m, right: u1 + m, bottom: v0 - m, top: v1 + m, near: Math.max(1, d0 - 40), far: d1 + 10 });
+  } else Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 80 });
   scene.add(sun, sun.target);
+  // luz de relleno del lado opuesto al sol (azul-violeta en la hora dorada): sin sombras
+  if (theme.fill) {
+    const fill = new THREE.DirectionalLight(theme.fill.color, theme.fill.intensity);
+    fill.position.set(...theme.fill.dir);
+    scene.add(fill);
+  }
   // contraluces de color a ambos lados: dan los bordes rosa/cian que hacen vibrar la escena
   if (theme.rim) {
     const night = theme.sunIntensity < 2;
@@ -675,6 +711,7 @@ export function buildEnvironment(scene, course, theme, rng) {
   return {
     sun,
     sunDir,
+    sunDist,
     shadowAnchor,
     river,
     // altura del terreno dibujado (solo dibujo y decorado; la física no la usa)

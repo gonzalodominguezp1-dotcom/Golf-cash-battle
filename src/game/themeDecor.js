@@ -287,3 +287,7 @@ export const THEME_DECOR = {
     bunker: { snow: false, tint: 0xc6d0e8, glow: 0.34, glowColor: 0xb8d0ff, height: 0.03, rim: 0.76, damp: [0.08, 1.2], grain: [0.18, 100], deco: { shape: 'shell', density: 0.09, size: 0.04, scale: 3, a: 0xe4e0f0, b: 0xb8a8c8 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
   },
 };
+
+// goldenHour (modo carrera) lleva las mismas fichas que meadowDay (copia: ningun tema comparte objetos con otro)
+THEME_DECOR.goldenHour = structuredClone(THEME_DECOR.meadowDay);
+delete THEME_DECOR.goldenHour.bunker; // la carrera no tiene búnkeres (las fichas de búnker son solo de temas con arena)
