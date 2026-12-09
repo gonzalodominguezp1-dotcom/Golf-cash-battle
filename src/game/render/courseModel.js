@@ -8,6 +8,9 @@ import { createModelCache, modelSpecOf, nearestSegment, nodeFlags, resolveHide, 
 import { quality } from './quality.js';
 import { reducedMotion } from './skins/fxRules.js';
 
+/** Vueltas del aro de luz (rad/s): gira sobre su propio eje, así solo se mueven sus cuentas y sus rayos. */
+const SPIN_SPEED = 0.9;
+
 /** Alto de los muros del modelo (WALL_TOP del contrato con el artista): para saber si tapan la bola. */
 const MODEL_WALL_H = 0.36;
 /** Un nodo de muro a más de esto de cualquier segmento de la física no se transparenta (no es un muro del hoyo). */
@@ -181,8 +184,17 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
       leaves.push({ o, rx: o.rotation.x, rz: o.rotation.z, phase: p.x * 0.7 + p.z * 0.4, amp: 0.045 + ((Math.abs(p.x * 13.1 + p.z * 7.7) % 1) * 0.02) });
     });
   }
+  // giro: `anim_spin*` gira sobre su eje local Z alrededor de su origen (el aro de luz gira sobre sí mismo)
+  const spins = [];
+  if (animate) {
+    root.traverse((o) => {
+      const f = nodeFlags(o.name);
+      if (!f.anim || f.kind !== 'spin' || spins.some((s) => isAncestor(s.o, o))) return;
+      spins.push({ o, rz: o.rotation.z });
+    });
+  }
   // lo que no se anima no recalcula su matriz local cada fotograma
-  const moving = new Set(leaves.map((l) => l.o));
+  const moving = new Set([...leaves.map((l) => l.o), ...spins.map((s) => s.o)]);
   root.traverse((o) => { if (!moving.has(o)) o.matrixAutoUpdate = false; });
   if (add) scene.add(root);
   // materiales propios (clonados para los muros): los de la caché no se liberan nunca
@@ -197,6 +209,7 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
         l.o.rotation.x = l.rx + Math.sin(t * 1.3 + l.phase) * l.amp * 0.6;
         l.o.rotation.z = l.rz + Math.sin(t * 0.9 + l.phase * 1.7) * l.amp;
       }
+      for (const s of spins) s.o.rotation.z = s.rz + t * SPIN_SPEED;
       // agua: el mapa se desplaza despacio (sin crear objetos)
       for (const w of waters) {
         if (w.fall) w.map.offset.set(0, (t * 0.45) % 1);

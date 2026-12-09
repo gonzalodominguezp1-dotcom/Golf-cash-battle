@@ -414,24 +414,39 @@ def angel(S, G, loc, yaw=0.0, s=1.0, pose='pray'):
 
 
 # ---------- el aro de luz ----------
-def ring(S, G, cx, cy, cz, R):
-    """El aro dorado del primer golpe: toro grueso, filete interior, cuentas, corona de rayos y alas pequeñas.
-    Mira hacia la salida (su eje es y). Sin halos transparentes."""
+def ring(S, G, cx, cy, cz, R, wing_pts, wing_r=0.08):
+    """El aro dorado del primer golpe: toro grueso, filete interior, cuentas y corona de rayos (G, el oro que gira sobre
+    su eje) y las alas que lo sostienen (S, blanco, fijo). wing_pts: [(x, h), ...] del ala derecha, desde el borde del
+    aro hacia fuera y abajo; la izquierda es su espejo. Los mismos puntos son los tubos de la física (courses.js)."""
     M = Matrix.Translation((cx, cy, cz)) @ Matrix.Rotation(math.pi / 2, 4, 'X')
     G.add(*torus(R, 0.062, 64, 10), gold, M)
-    G.add(*torus(R - 0.1, 0.02, 64, 6), lambda p, i: GOLD_LIGHT, M @ Matrix.Translation((0, 0, 0.0)))
-    for k in range(24):
-        a = 2 * math.pi * k / 24
+    G.add(*torus(R - 0.1, 0.02, 56, 6), lambda p, i: GOLD_LIGHT, M)
+    for k in range(20):
+        a = 2 * math.pi * k / 20
         G.add(*sphere(0.035, 6, 4), GOLD_LIGHT, M @ Matrix.Translation((math.cos(a) * (R - 0.1), math.sin(a) * (R - 0.1), 0.035 if k % 2 else -0.035)))
     for k in range(16):
         a = 2 * math.pi * k / 16 + math.pi / 16
-        L = 0.26 if k % 2 else 0.17
+        L = 0.24 if k % 2 else 0.16
         d = Vector((math.cos(a), math.sin(a), 0))
         G.add(*spindle(6), gold, M @ aim(d * (R + 0.04), d, (0.035, 0.012, L)))
-    # alas: a los lados del aro, bajas (no pasan de 1,1 m)
-    for side in (-1, 1):
-        W = Matrix.Translation((cx + side * (R + 0.04), cy + 0.02, cz - 0.02)) @ Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Diagonal((0.32, 0.32, 0.32, 1))
-        wing(S, W @ Matrix.Rotation(math.radians(-30) * side, 4, 'Y'), -side, span=1.6, rows=(9, 11, 10), tint=lambda p, i: WHITE, fn=5)
+    # alas: cada una es un tubo que sigue los puntos de la física, con plumas en su plano (el del aro)
+    for sx in (1, -1):
+        P = [Vector((sx * x, cy, h)) for x, h in wing_pts]
+        bone = []
+        for i in range(len(P) - 1):
+            for k in range(6):
+                t = k / 6
+                bone.append(P[i].lerp(P[i + 1], t))
+        bone.append(P[-1])
+        S.add(*tube([tuple(p) for p in bone], [wing_r * (1.0 - 0.45 * i / (len(bone) - 1)) for i in range(len(bone))], 6, start_cap=True), lambda p, i: WHITE)
+        for i in range(len(bone) - 1):
+            if i % 2:
+                continue
+            p = bone[i]
+            t = i / (len(bone) - 1)
+            for row, (ang, ln) in enumerate(((0.9, 0.42 - 0.12 * t), (0.45, 0.36 - 0.1 * t), (0.1, 0.26 - 0.08 * t))):
+                dirv = Vector((sx * math.cos(ang), 0, math.sin(ang) + 0.1)).normalized()
+                S.add(*spindle(4), lambda q, j: mix(WHITE, lin(0xf4e9cf), 0.4 * row / 2), aim(p + Vector((0, 0, 0.0)), dirv, (0.09, 0.025, ln)))
 
 
 # ---------- el Árbol de la Vida ----------

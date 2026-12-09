@@ -34,6 +34,15 @@ Par 8. Media de unos 12 golpes. Perfecto en 4.
 - [ ] Prueba en el juego — la hace el usuario.
 - [ ] Activar online (migración `course_count` 20) — pide permiso aparte.
 
+## Ajustes del aro (2026-12-09)
+
+- [x] El aro sube a 0,95 m con radio 0,74 y lo sostienen dos alas (`CIELO_WING`).
+- [x] La bola choca con el aro y las alas: tubos 3D (`rods`) en la física, solo en el aire.
+- [x] El oro del aro gira sobre su eje (`anim_spin_ring`); las alas quedan fijas.
+- [x] El labio del aro usa el salto de El Abismo (sin `maxV`).
+- [ ] Perfecto = 4 con el aro nuevo: el planificador no lo confirma todavía.
+- [x] Tests del aro: `tests/santuario-aro.test.js`.
+
 ## Ajustes visuales (2026-12-08, tarde)
 
 - [x] Aro sin parpadeo: sin caras duplicadas ni halo transparente; toro, filete, cuentas, corona de rayos y alas de plumas.

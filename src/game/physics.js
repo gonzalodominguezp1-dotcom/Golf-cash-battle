@@ -215,6 +215,39 @@ export const bumperTop = (b) => 0.3 + 0.75 * b.r;
 // madera devuelve menos que una seta.
 const TREE_RESTITUTION = 0.6;
 
+// Tubos 3D (rods): el aro de luz y sus alas del Santuario Celestial. { a: [x, z, h], b: [x, z, h], r }.
+// La bola los choca con su esfera (BALL_R + r): rebota en el tubo con su vector completo, no solo en el plano.
+const RODS_RESTITUTION = 0.55;
+
+/** Choca la bola en el aire con los tubos (rods): devuelve la altura y la velocidad vertical corregidas. */
+function collideRods(course, ball, y, vy) {
+  let hit = 0;
+  for (const rd of course.rods ?? []) {
+    const [ax, az, ay] = rd.a, [bx, bz, by] = rd.b;
+    const ex = bx - ax, ez = bz - az, ey = by - ay;
+    const L2 = ex * ex + ez * ez + ey * ey;
+    const t = L2 ? Math.max(0, Math.min(1, ((ball.x - ax) * ex + (ball.z - az) * ez + (y - ay) * ey) / L2)) : 0;
+    const dx = ball.x - (ax + ex * t), dz = ball.z - (az + ez * t), dy = y - (ay + ey * t);
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const minD = BALL_R + rd.r;
+    if (d >= minD || d < 1e-6) continue;
+    const nx = dx / d, ny = dy / d, nz = dz / d;
+    const pen = minD - d;
+    ball.x += nx * pen;
+    ball.z += nz * pen;
+    y += ny * pen;
+    const vn = ball.vx * nx + vy * ny + ball.vz * nz;
+    if (vn < 0) {
+      const k = (1 + RODS_RESTITUTION) * vn;
+      ball.vx -= k * nx;
+      vy -= k * ny;
+      ball.vz -= k * nz;
+      hit = Math.max(hit, -vn);
+    }
+  }
+  return { hit, y, vy };
+}
+
 /** Choca la bola con los troncos (solo si va más baja que h); el índice del tronco tocado o -1. */
 function collideTrees(course, ball, y) {
   const ts = course.trees;
@@ -329,8 +362,8 @@ function burn(course, ball) {
  */
 function airStep(course, segs, ball, dt) {
   const a = ball.air;
-  const vy = a.vy - GRAVITY * dt;
-  const y = a.y + vy * dt;
+  let vy = a.vy - GRAVITY * dt;
+  let y = a.y + vy * dt;
   const px = ball.x, pz = ball.z;
   ball.x += ball.vx * dt;
   ball.z += ball.vz * dt;
@@ -354,6 +387,11 @@ function airStep(course, segs, ball, dt) {
   }
   const tr = collideTrees(course, ball, y);
   hit = Math.max(hit, tr.hit);
+  // aros y alas (rods): tubos en 3D; la bola que los toca en el aire rebota en cualquier dirección
+  const rd = collideRods(course, ball, y, vy);
+  y = rd.y;
+  vy = rd.vy;
+  hit = Math.max(hit, rd.hit);
   const out = { sunk: false, hit, bumper, portal: -1, air: true, landed: false, tree: tr.tree };
   if (y > 0) {
     ball.air = { y, vy };

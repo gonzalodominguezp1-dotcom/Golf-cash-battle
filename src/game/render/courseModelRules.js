@@ -178,6 +178,8 @@ export function nodeFlags(name = '') {
   }
   if (rest.startsWith('water')) { flags.kind = 'water'; flags.cast = false; }
   else if (rest.startsWith('leaves') || rest.startsWith('leaf')) flags.kind = 'leaves';
+  // giro: el nodo `anim_spin*` gira sobre su eje local Z alrededor de su origen (el aro de luz)
+  else if (rest.startsWith('spin')) flags.kind = 'spin';
   // muro: `wall_07` o `wall07` (uno por segmento); `wall_ao`, `wallcorner_*`... son otra cosa
   else if (/^wall_?\d/.test(rest) || rest === 'wall') flags.kind = 'wall';
   else if (rest.startsWith('floor') || rest.startsWith('sand')) flags.cast = false; // el suelo solo recibe
