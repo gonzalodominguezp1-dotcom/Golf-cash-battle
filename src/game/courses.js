@@ -809,8 +809,6 @@ export const COURSES = [
   },
   {
     name: 'El Gran Estadio',
-    // solo en la pantalla Mapas (Modo Libre): las partidas no lo sortean hasta que se active
-    mapsOnly: true,
     tip: 'Sube por la banda, baja por el centro y sube por la otra banda hasta el círculo central. Atajo: ¡marca gol en la portería norte y sales en la sur!',
     par: 18,
     maxStrokes: 30,

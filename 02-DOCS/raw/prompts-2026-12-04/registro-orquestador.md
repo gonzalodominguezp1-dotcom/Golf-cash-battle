@@ -100,3 +100,7 @@ Reglas de trabajo con la persona: verificaciones en navegador las hace ella (no 
 - origin/main fusionado (a235e99): 2330/2330, build ok.
 - **Migraciones APLICADAS en producción (08-12, permiso de la persona)**: welcome_tutorial, skins_rivales, premios_por_puesto, volver_a_jugar_sala, sala_grupo. migration list alineada (39), db lint sin errores, auditoría igual.
 - Push a origin/main BLOQUEADO por el gate ASDD de rsc (rama tier 2 sin spec enlazada). Pendiente de decisión de la persona.
+- Spec paraguas `02-DOCS/wiki/sdd/specs/correcciones-r1-r7.md` aprobada por la persona en el chat (08-12); panel de cierre haiku (corrección, seguridad, tests) APROBADO y registrado en bb4055e.
+- **Subido a origin/main** (cdfd64c..bb4055e, fast-forward, credencial de gh sin ventana). Verificado con ls-remote.
+- Pendientes (no bloquean): tests de valor para MIN_PLAYERS_FOR_PLACES=4, party_kick_minutes=10 y party_replay_seconds=15; log_client_error de Gonzalo cuenta por X-Forwarded-For (flood anónimo posible); party_invite distingue user_not_found de not_friends (sondeo de nombres). Avisar a Gonzalo de sus 3 migraciones traídas al repo.
+- 2026-12-08/09: ajustes de sala 2 (pestaña Sala, sala con «+», «Volver a jugar» por pasos, fallo de «Listo», 15 s) subidos a main 50f298c y validados por la persona; spec `02-DOCS/wiki/sdd/specs/ajustes-sala-2.md`. Retirado el VFX lab (solo documentos) en 808e3a1; el VFX del juego se conserva.

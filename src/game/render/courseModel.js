@@ -50,6 +50,43 @@ export function primeCrowd(url, parsed) {
 
 const tagged = (name) => /^(vis_|anim_|nocast_)/i.test(name ?? '');
 
+/** Orden de las capas planas del suelo (`nocast_floor_*`) a igual altura: de abajo arriba (la última gana). */
+const FLOOR_ORDER = ['field', 'asphalt', 'road', 'rubber', 'roadpaint', 'kerbs', 'pitlines', 'lines', 'finish'];
+
+/**
+ * Las capas planas del suelo (césped, asfalto, goma, pintura, pianos, meta) están a milímetros unas de otras y
+ * parpadean (z-fighting). Cada capa recibe un material propio (los materiales se comparten por tipo: el asfalto es
+ * el mismo para pista, carretera y goma) con un polygonOffset que crece con su altura (y, a igual altura, con su
+ * orden de pintado): la de más arriba siempre gana. Va una sola vez, al cargar el glb (no por clon).
+ */
+function layerFlatFloors(root) {
+  const box = new THREE.Box3();
+  const flats = [];
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const name = (tagged(o.name) ? o.name : tagged(o.parent?.name) ? o.parent.name : o.name ?? '').toLowerCase();
+    const m = /^nocast_floor_([a-z0-9]+)/.exec(name);
+    if (!m) return;
+    box.setFromObject(o);
+    const order = FLOOR_ORDER.indexOf(m[1]);
+    flats.push({ o, y: Math.round(((box.min.y + box.max.y) / 2) * 2000) / 2000, order: order < 0 ? FLOOR_ORDER.length : order });
+  });
+  flats.sort((a, b) => a.y - b.y || a.order - b.order);
+  let rank = -1, last = null;
+  for (const f of flats) {
+    if (!last || f.y !== last.y || f.order !== last.order) rank++;
+    last = f;
+    if (rank === 0) continue; // la capa de más abajo no necesita desplazamiento
+    const own = [].concat(f.o.material).map((mat) => Object.assign(mat.clone(), {
+      polygonOffset: true, polygonOffsetFactor: -rank, polygonOffsetUnits: -rank * 4,
+    }));
+    for (const mat of own) mat.userData.gcbShared = true;
+    f.o.material = Array.isArray(f.o.material) ? own : own[0];
+  }
+  return flats.length;
+}
+
 /**
  * Deja el glTF listo para clonar: sin luces ni cámaras, geometrías y texturas marcadas como compartidas (no las
  * libera la escena del hoyo al retirarse: sceneDisposal.js) y las banderas de cada malla según su nombre.
@@ -74,6 +111,7 @@ function prepareGltf(gltf) {
     }
   });
   drop.forEach((o) => o.removeFromParent());
+  layerFlatFloors(root);
   return { scene: root, animations: gltf.animations ?? [] };
 }
 

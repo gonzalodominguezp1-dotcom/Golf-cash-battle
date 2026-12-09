@@ -3,7 +3,7 @@ import { BALL_R, CUP_R, DT, MAX_SHOT_SPEED, inSand, isMoving, onBoost, quantizeS
 import { Bot } from './bots.js';
 import { createLapTracker, raceOrder } from './race/raceRules.js';
 import { RemoteBall } from './remoteBall.js';
-import { THEMES } from './themes.js';
+import { THEMES, themeOf } from './themes.js';
 import { buildEnvironment, courseBounds } from './render/environment.js';
 import { buildCourse } from './render/course.js';
 import { preloadCourseModel, waitCourseModel } from './render/courseModel.js';
@@ -462,7 +462,7 @@ export class GolfGame {
     const fx = skin.fx ?? {};
     this.genericFx = { hit: fx.hit === 'generic', wall: fx.wall === 'generic', lip: !fx.lip, sink: fx.sink === 'generic' };
     this.course = course;
-    this.theme = THEMES[course.theme] ?? THEMES.meadow;
+    this.theme = themeOf(course);
     this.#applyBloom(this.theme);
     this.#applyQuality();
   }
@@ -537,7 +537,7 @@ export class GolfGame {
     this.cancelNext();
     const n = {
       course,
-      theme: THEMES[course.theme] ?? THEMES.meadow,
+      theme: themeOf(course),
       key: keyOf(course, this.skin, this.instance, getQuality()),
       sig: { cancelled: false },
       running: true,
@@ -950,14 +950,27 @@ export class GolfGame {
     const type = q.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     if (this.renderer.shadowMap.type !== type) this.renderer.shadowMap.type = type;
     this.renderer.shadowMap.needsUpdate = true;
-    const max = Math.min(window.devicePixelRatio, q.pixelRatio);
+    // carrera: circuito grande y con sombras, sin resplandor; la resolución máxima baja (1,5 en Alto, 1,25 en Medio)
+    const racing = !!this.course?.race;
+    const cap = racing ? Math.min(q.pixelRatio, getQuality() === 'high' ? 1.5 : 1.25) : q.pixelRatio;
+    const max = Math.min(window.devicePixelRatio, cap);
     this.resGov.configure(Math.min(max, q.minPixelRatio), max);
     this.#setPixelRatio(max);
+    this.renderer.toneMappingExposure = this.theme?.exposure ?? 1.05;
+    // plano cercano más lejos (0,05 -> 0,3): la profundidad de 24 bits da ~6 veces más precisión a 40 m y las capas
+    // casi coplanares del circuito (asfalto, goma, líneas) dejan de parpadear; el lejano baja a 300 (el cielo, a 180 m)
+    const near = racing ? 0.3 : 0.05, far = racing ? 300 : 400;
+    if (this.camera.near !== near || this.camera.far !== far) {
+      this.camera.near = near;
+      this.camera.far = far;
+      this.camera.updateProjectionMatrix();
+    }
   }
 
   /** ¿Se dibuja con resplandor (composer)? De día apenas se nota: en Medio no se paga (solo en Alto). */
   #wantsPost(theme) {
     const glowy = !theme || theme.sunIntensity < 2 || theme.lava || theme.neon;
+    if (theme?.noBloom) return false; // hora dorada (carrera): dibujo directo, sin imagen intermedia
     return !!quality().bloom && (!!glowy || getQuality() === 'high');
   }
 
@@ -1307,14 +1320,14 @@ export class GolfGame {
     // sombra de contacto suave: asienta la bola en el césped
     this.ballShadow = new THREE.Mesh(
       new THREE.PlaneGeometry(BALL_R * 3.2, BALL_R * 3.2),
-      new THREE.MeshBasicMaterial({ map: softDotTexture(), color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: softDotTexture(), color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }),
     );
     this.ballShadow.rotation.x = -Math.PI / 2;
     scene.add(this.ballShadow);
     // halo bajo la bola para verla siempre, también en sombra
     this.ballGlow = new THREE.Mesh(
       new THREE.RingGeometry(BALL_R * 1.4, BALL_R * 1.9, 32),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -10 }),
     );
     this.ballGlow.rotation.x = -Math.PI / 2;
     scene.add(this.ballGlow);
@@ -2178,7 +2191,7 @@ export class GolfGame {
 
   /** ¿Va a entrar en el próximo medio segundo un golpe largo? Para la cámara lenta. */
   #willSinkSoon() {
-    if (!this.course || this.sunk || this.course.noCup || !isMoving(this.ball)) return false;
+    if (!this.course || this.sunk || this.course.noCup || this.course.race || !isMoving(this.ball)) return false;
     const speed = Math.hypot(this.ball.vx, this.ball.vz);
     if (speed < 1.2 || this.distanceToCup() > 1.8) return false;
     const sim = { ...this.ball };
@@ -2478,7 +2491,7 @@ export class GolfGame {
 
     // la sombra sigue a la bola, salvo si el entorno la deja fija sobre la pista
     const sun = this.env.sun, at = this.env.shadowAnchor ?? this.ball;
-    sun.position.set(at.x, 0, at.z).addScaledVector(this.env.sunDir, 30);
+    sun.position.set(at.x, 0, at.z).addScaledVector(this.env.sunDir, this.env.sunDist ?? 30);
     sun.target.position.set(at.x, 0, at.z);
 
     // con la bola dibujada: la copa del roble se recorta donde la tapa (assets/oakSight.js)
@@ -2563,7 +2576,9 @@ export class GolfGame {
     const c = this.course;
     const movers = (c.spinners?.length || 0) + (c.movers?.length || 0) + (c.windmills?.length || 0) > 0;
     const moved = Math.abs(pose.x - s.x) + Math.abs(pose.y - s.y) + Math.abs(pose.z - s.z) > 0.002 || !(s.x === s.x);
-    if (moved || (movers && (getQuality() === 'high' || s.frame % 2 === 0))) {
+    // carrera: la sombra del circuito entero cuesta mucho y la bola va rápida; se repite cada 2 (Alto) o 3 (Medio) fotogramas
+    const every = c.race ? (getQuality() === 'high' ? 2 : 3) : 1;
+    if ((moved && (every === 1 || s.frame % every === 0)) || (movers && (getQuality() === 'high' || s.frame % 2 === 0))) {
       sm.needsUpdate = true;
       s.x = pose.x;
       s.y = pose.y;

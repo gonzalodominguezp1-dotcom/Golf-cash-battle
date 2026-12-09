@@ -1,28 +1,53 @@
 # Circuito de karting (Blender) — Modo Carrera
 
 Modelo visual del circuito **Ángel Burgueño** para el Modo Carrera (`src/game/race/`). Sale de la foto aérea del
-circuito: la línea central está calcada a mano en `trace.py` (píxeles de la foto, en el sentido de las flechas).
+circuito: la línea central está calcada a mano en `trace.py` (píxeles de la foto, `CENTER_PHOTO`) y se recorre **al
+revés** que las flechas de la foto (`REVERSED = True`): sentido horario visto desde arriba. La meta sigue en la recta
+principal.
 
 ## Regenerar
 
 ```bash
 # 1. trazado: línea central suavizada -> layout.json (Blender) y src/game/race/kartTrack.data.js (física y bots)
-python3 01-TOOLS/blender/karting/trace.py                 # pip install numpy shapely
-python3 01-TOOLS/blender/karting/trace.py --png overlay.png foto.jpg   # comprobar el calco sobre la foto
-# 2. modelo + glb + .blend (~10 s)
+python 01-TOOLS/blender/karting/trace.py                 # pip install numpy shapely (Pillow para --png)
+python 01-TOOLS/blender/karting/trace.py --png overlay.png foto.jpg   # comprobar el calco sobre la foto
+# 2. modelo + glb + .blend (~1 min)
 blender -b -P 01-TOOLS/blender/karting/build_karting.py --
-python3 01-TOOLS/blender/karting/build_karting.py --render <carpeta>  # con el módulo bpy de PyPI; vista aérea (Cycles)
+blender -b -P 01-TOOLS/blender/karting/build_karting.py -- --render <carpeta> --tmp <carpeta2>   # 3 vistas (Cycles, ~5 min)
 ```
 
-`karting.blend` se sobrescribe en cada pasada: cambia el script, no el .blend.
+`karting.blend` se sobrescribe en cada pasada: cambia el script, no el .blend. Las texturas intermedias van a
+`.tmp/` (en `.gitignore`); con `--tmp` se pueden mandar fuera del repo.
 
-## Medidas
+## Medidas (trace.py comprueba el ensanchado y para si algo se pellizca)
 
-- Escala 0,065 m por píxel de la foto: 228 m de vuelta, 2,1 m de ancho, ~65 x 40 m.
+- Escala 0,072 m por píxel de la foto: ~251 m de vuelta, **3,2 m de ancho**, ~72 x 43 m. Radio mínimo de la línea
+  central ~2 m (`R_MIN`): `relax()` abre solo las horquillas que bajaban de ahí (con 3,2 m de ancho el borde interior
+  queda en ~0,4 m). Asserts: una sola isla, área = largo x ancho (±2 %), radio mínimo >= ancho/2 + 0,3.
 - Las barreras rojas y blancas están sobre los muros de la física (contorno e isla de `kartTrack.data.js`), ±0,15 m y
-  0,34 m de alto. Los pianos (rojo/blanco y azul/blanco donde la foto los tiene azules) salen en las curvas de radio
-  < 4,5 m y son solo dibujo.
-- La meta (muestra 0 de la línea central) tiene pórtico con cartel META y semáforo; la parrilla son 8 casillas justo
-  después. La calle de boxes, los garajes, los edificios, el aparcamiento, la carretera y los focos son decorado.
+  0,34 m de alto. Los **pianos son siempre azul/blanco** (curvas de radio < 4,5 m) y son solo dibujo.
+- Meta (muestra 0): pórtico META con semáforo (sus luces miran a la parrilla, +x local = sentido de carrera). Parrilla:
+  4 filas x 2 columnas justo después de la meta; la casilla 0 (pole) es la de delante (mayor índice de muestra).
+- **Turbos** (`pick_boosts`): 4 placas cuadradas de 2,6 m en rectas, repartidas por fracciones de vuelta (`BOOST_AT`).
+  trace.py las elige y las escribe en `layout.json` y en `kartTrack.data.js` (`boosts`); `raceCourse.js` les pone la
+  velocidad (`BOOST_SPEED`, 18) y Blender pinta debajo una placa azul mayor con chevrones luminosos delante y detrás
+  (la placa del motor se dibuja encima, en el centro). `physics.js` comprueba el turbo como rectángulo alineado con los
+  ejes, por eso se buscan tramos casi alineados con x o z y con las esquinas dentro de la pista.
+- **Focos**: torres de celosía de 9,6 m (3 patas, travesaños, diagonales, plataforma, 6 proyectores con cristal
+  emisivo) a 2 m del borde de la pista, repartidas por fuera y en la isla, mirando a la muestra de pista más cercana.
+  Salen de `trace.py` (`lights`: x, z, aim), con reglas para no pisar pista, boxes ni edificios.
+- Entorno: casa blanca de tejado rojo en la isla (donde más hueco hay), edificio principal con cartel KARTING y
+  terraza, nave gris con marquesina, aparcamiento con coches, carretera/autovía de arriba con quitamiedos, valla
+  perimetral con vallas publicitarias, boxes con garajes, banderas y rodales de árboles (chopos, pinos piñoneros, encinas,
+  arbustos) en campo seco con parches. Todos los edificios y la carretera se colocan en `trace.py` (`EXTERNAL`, `LOT`,
+  `ROAD_Z`).
+
+## Rendimiento
+
+- El suelo plano (campo, asfalto, goma, líneas, meta, parrilla, placas de turbo, boxes) sale de `trace.py` ya partido
+  en polígonos que **no se solapan** (shapely), todos a z = 0: no hay capas coplanares casi iguales (z-fighting). Solo
+  los pianos (+1,4 cm), chevrones (+2 cm), carretera (+3 cm) y su pintura (+6 cm) van por encima, con holgura.
+- Una malla por material (29 nodos), árboles y neumáticos con vértices compartidos (pocos vértices), sin tapas en
+  barreras. ~34k triángulos, ~1,8 MB, sin Draco ni meshopt; texturas JPEG.
 - El juego oculta su suelo, laterales, muros, terreno y decorado (`hide` en `raceCourse.js`); quedan el cielo y las
-  montañas del tema `meadowDay`. Sin Draco ni meshopt; texturas JPEG. ~1,8 MB, ~28k triángulos.
+  montañas del tema `meadowDay`.

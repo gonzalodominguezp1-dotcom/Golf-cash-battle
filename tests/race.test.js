@@ -1,7 +1,7 @@
 // Modo carrera: vueltas, clasificación, crono y que los bots completan el circuito de karting.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLapTracker, formatRaceTime, raceOrder, saveBestTime, bestTime } from '../src/game/race/raceRules.js';
+import { createLapTracker, formatRaceTime, nearestSample, raceOrder, saveBestTime, bestTime } from '../src/game/race/raceRules.js';
 import { raceCourse, RACE_RIVALS } from '../src/game/race/raceCourse.js';
 import { Bot } from '../src/game/bots.js';
 import { insidePoly, segmentsOf, step } from '../src/game/physics.js';
@@ -13,8 +13,41 @@ test('carrera: el circuito está bien formado (parrilla en pista, 8 casillas, si
   assert.ok(course.race && course.lookahead > 0);
   assert.equal(course.race.grid.length, RACE_RIVALS);
   for (const [x, z] of [course.tee, ...course.race.grid]) assert.ok(insidePoly(course.outline, x, z), `casilla ${x},${z} fuera`);
-  assert.ok(course.race.length > 200 && course.race.length < 260);
+  assert.ok(course.race.length > 200 && course.race.length < 300);
+  assert.equal(course.race.width, 3.2);
   assert.ok(course.waypoints.length > 100);
+});
+
+test('carrera: sentido horario, la pole es la casilla de delante y la parrilla va tras la meta', () => {
+  // área con signo de la línea central (x a la derecha, z hacia abajo): > 0 = horario visto desde arriba
+  let area = 0;
+  for (let i = 0; i < C.length; i++) {
+    const [x0, z0] = C[i], [x1, z1] = C[(i + 1) % C.length];
+    area += x0 * z1 - x1 * z0;
+  }
+  assert.ok(area > 0, 'el circuito debe recorrerse en sentido horario');
+  const idx = [course.tee, ...course.race.grid].map(([x, z]) => nearestSample(C, x, z));
+  assert.ok(idx.every((i) => i > 2 && i < 40), `parrilla fuera de la recta tras la meta: ${idx}`);
+  assert.equal(Math.max(...idx), idx[0], 'la casilla 0 (pole) es la de delante');
+  // la bola apunta en el sentido de carrera
+  const [tx, tz] = [C[idx[0] + 2][0] - C[idx[0] - 2][0], C[idx[0] + 2][1] - C[idx[0] - 2][1]];
+  assert.ok(Math.abs(Math.atan2(Math.sin(course.aimYaw - Math.atan2(tx, -tz)), Math.cos(course.aimYaw - Math.atan2(tx, -tz)))) < 0.05);
+});
+
+test('carrera: los turbos están en pista, repartidos y empujan en el sentido de carrera', () => {
+  assert.equal(course.boosts.length, 4);
+  const at = course.boosts.map((b) => nearestSample(C, b.x, b.z));
+  for (const [k, b] of course.boosts.entries()) {
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      assert.ok(insidePoly(course.outline, b.x + sx * b.w / 2, b.z + sz * b.d / 2), `esquina de un turbo fuera de pista`);
+    }
+    assert.ok(b.w >= 2.2 && b.w <= course.race.width && b.speed >= 15);
+    const i = at[k];
+    const dot = b.dir[0] * (C[i + 1][0] - C[i - 1][0]) + b.dir[1] * (C[i + 1][1] - C[i - 1][1]);
+    assert.ok(dot > 0, 'el turbo empuja hacia atrás');
+  }
+  const sorted = [...at].sort((a, b) => a - b);
+  for (let k = 1; k < sorted.length; k++) assert.ok(sorted[k] - sorted[k - 1] > 40, 'turbos muy juntos');
 });
 
 test('carrera: la bola nunca emboca (no hay hoyo)', () => {
