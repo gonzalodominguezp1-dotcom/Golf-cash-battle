@@ -236,8 +236,7 @@ function wallSeed(seed, len) {
   return ((a ^ (a >>> 16)) >>> 0) % 1000;
 }
 
-// wallNeon: tema que solo lleva estos muros (El Gran Estadio: vallas azules, blancas y oro), sin el entorno neón
-const neonOf = (theme) => (theme?.neon?.length ? theme.neon : theme?.wallNeon?.length ? theme.wallNeon : [0x00f0ff, 0xff007f, 0xffd23f]);
+const neonOf = (theme) => (theme?.neon?.length ? theme.neon : [0x00f0ff, 0xff007f, 0xffd23f]);
 
 // temas neón de color fijo (2026-11-28, cyber2078 incluido): un solo color por tema, el de su paleta (neon[0]: azul
 // puro en neon y cyber2078, rosa puro en neonPink).

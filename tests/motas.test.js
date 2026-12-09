@@ -10,11 +10,11 @@ const MOTE_THEMES = Object.keys(THEMES).filter((id) => THEMES[id].floaters);
 const make = (id, level, seed = 1) => makeMotes({ rng: seededRng(seed), level, style: THEMES[id].decor.motes });
 const pts = (m) => m.group.children[0];
 
-test('motas: cada tema con motas tiene su tipo; las de otoño son hojas que caen y el resto sube', () => {
+test('motas: cada tema con motas tiene su tipo; las de otoño son hojas que caen, el confeti del estadio cae y el resto sube', () => {
   const kinds = Object.fromEntries(MOTE_THEMES.map((id) => [id, THEMES[id].decor.motes.kind]));
   assert.deepEqual(kinds, {
     autumn: 'leaf', night: 'firefly', volcano: 'ember', caldera: 'ember', neon: 'neon', neonPink: 'neon',
-    cyber2078: 'neon', gardenNight: 'firefly', beachNight: 'firefly', heaven: 'firefly', stadium: 'firefly',
+    cyber2078: 'neon', gardenNight: 'firefly', beachNight: 'firefly', heaven: 'firefly', stadium: 'stadium',
   });
   for (const id of MOTE_THEMES) {
     assert.ok(MOTE_KINDS.includes(kinds[id]));

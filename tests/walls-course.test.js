@@ -24,7 +24,8 @@ const EXPECTED = {
   neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
   heaven: 'stone',
-  stadium: 'neon',
+  // 2026-12-09: el estadio pasa de los muros de neón a sus vallas LED propias
+  stadium: 'stadium',
 };
 // material del cuerpo que pone cada módulo (nombre o rasgo)
 const BODY = {
@@ -34,6 +35,7 @@ const BODY = {
   volcanic: (m) => !!m.emissiveMap,
   neon: (m) => m.name === 'neon-wall',
   ice: (m) => m.name === 'ice-wall',
+  stadium: (m) => m.name === 'stadium-wall',
 };
 
 const view = (course) => {

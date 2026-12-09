@@ -415,7 +415,8 @@ export const THEMES = {
   // noche de partido (El Gran Estadio): cielo azul marino con el último naranja del ocaso sobre la cubierta, focos
   // blancos y frescos desde lo alto de la cubierta. El estadio, las gradas y el césped del campo son del modelo de
   // Blender (course.model): el hoyo oculta el césped, el terreno, el decorado y el fondo del motor. La niebla empieza
-  // lejos (fogNear/fogFar): las gradas están a 30-60 m y tienen que verse nítidas. Confeti blanco y dorado.
+  // lejos (fogNear/fogFar): las gradas están a 30-60 m y tienen que verse nítidas. Confeti blanco y dorado. Los
+  // assets del juego (vallas, balones, aspersores, rampa, calvas, hoyo...) son los del tema: ficha stadium de themeDecor.js.
   stadium: {
     sound: 'stadium',
     skyTop: 0x0b1a3c,
@@ -434,13 +435,13 @@ export const THEMES = {
     trees: ['round'],
     flowers: false,
     stars: true,
-    floaters: { color: 0xffffff, count: 70, size: 0.06, speed: 0.1, glow: true },
-    // las vallas de publicidad son los muros de neón del juego (WALL_FAMILY) en azul, blanco y oro. wallNeon y no
-    // neon: neon enciende todo el entorno neón (ciudad, pilones, atracciones)
-    wallNeon: [0x3d8bff, 0xffffff, 0xf2c94c],
+    // confeti que cae (decor.motes 'stadium'): velocidad negativa
+    floaters: { color: 0xffffff, count: 70, size: 0.06, speed: -0.35, glow: true },
+    // las vallas de publicidad LED y sus postes son la familia de muro 'stadium' (WALL_FAMILY, stadiumWalls.js), con
+    // los colores de decor.walls
     fogNear: 150,
     fogFar: 420,
-    grassMix: 'meadow', attractions: 'night',
+    grassMix: 'stadium', attractions: 'night',
   },
   // Cyberpunk2078 (hoyo 15): ficha propia. Empezó igual que neon, pero no hereda nada: cambiar uno no toca al otro
   cyber2078: {
