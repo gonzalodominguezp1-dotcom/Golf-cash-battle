@@ -126,3 +126,10 @@ Ajuste (2026-12-10): la heatbox de las porterías pasa a ser invisible. Los palo
 el campo nuevo `hitWalls` de `courses.js` (`goalWalls`); `segmentsOf` (`physics.js`) los incluye al chocar, pero
 `wallSegmentsOf` no, así que no se dibujan las vallas LED y solo se ve el marco y la red del modelo. Los demás hoyos no
 tienen `hitWalls` y no cambian.
+
+Último cambio (2026-12-10): el hoyo pasa al **punto de penalti** de la portería norte, `cup: [0, -16.4]` (el punto que pinta
+el modelo, 11 · 0,396 m de la línea de gol). Las porterías siguen con su heatbox invisible. Con el hoyo ahí el campo salía
+demasiado fácil (mínimo 3, rivales 6-7), así que se rebalanceó: tercera valla (abertura a la izquierda, z = -10) con su barra
+de futbolín, el portero detrás del hoyo (z = -18,2: lo que pasa de largo rebota), estanques a ±2,4 del centro, quitados el
+cuarto jugador del centro y un acelerador. Pruebas: `route-planner` mínimo 5 (con y sin rampa); rivales .3/.5/.7/.85/.9
+con media 9,3-11,2; `pnpm test` 2426/2426. Hay que redesplegar `submit-hole`.
