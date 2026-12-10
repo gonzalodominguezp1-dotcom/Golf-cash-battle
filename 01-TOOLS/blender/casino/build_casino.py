@@ -48,7 +48,7 @@ ROOT_OB = None
 HX, HY = 13.0, 13.0         # semicampo (la rueda es circular, radio 13)
 HOLE_R = 0.5                # aro de cada bolsillo (el hoyo del motor va dentro)
 FZ = -0.8                   # suelo de la sala
-CZ = 7.4                    # techo
+CZ = 12.0                   # techo (alto: sala de casino de dos plantas de altura)
 RX, RY = 20.0, 30.0         # semisala
 LEDGE = 0.8                 # borde de la mesa desde el contorno
 DECAL_Z = 0.012             # altura de los dibujos del paño sobre el paño
@@ -408,6 +408,9 @@ def setup_materials():
         'bottle': mat_vc('casino_bottle', 0.1, metal=0.1, emit_vc=True, strength=0.5),
         'chip': mat_vc('casino_chip', 0.5),
     })
+    # el techo y sus lámparas van en nodos aparte (`nocast_ceil_*`): el motor los oculta cuando la cámara sube por encima
+    for k in ('plaster', 'wood', 'brass', 'bulb', 'glass'):
+        M['c_' + k] = M[k]
 
 
 def reset():
@@ -711,6 +714,21 @@ def build_walls(L):
         lbox(wood, F, -Ls, Ls, 0.0, 0.12, z_top, CZ - 0.22, shade(WHITE_C, 0.85), uvscale=(0.5, 0.5), skip=('back',))
         lbox(brass, F, -Ls, Ls, 0.0, 0.2, CZ - 0.22, CZ - 0.16, lin(BRASS), skip=('back',))
         lbox(wood, F, -Ls, Ls, 0.0, 0.3, CZ - 0.16, CZ - 0.0, shade(WHITE_C, 0.9), uvscale=(0.5, 0.5), skip=('back', 'top'))
+        # segunda planta de la sala: friso de latón y paneles de caoba hundidos con marco dorado hasta el cornisón
+        z_band = FZ + WAIN + 4.4
+        lbox(brass, F, -Ls, Ls, 0.0, 0.16, z_band, z_band + 0.1, lin(BRASS), skip=('back',))
+        lbox(wood, F, -Ls, Ls, 0.0, 0.1, z_band + 0.1, z_band + 0.34, shade(WHITE_C, 0.85), uvscale=(0.5, 0.5), skip=('back',))
+        lbox(brass, F, -Ls, Ls, 0.0, 0.16, z_band + 0.34, z_band + 0.4, lin(BRASS), skip=('back',))
+        n_up = int(2 * Ls / 4.6)
+        zp0, zp1 = z_band + 1.0, z_top - 1.0
+        for i in range(n_up):
+            c = -Ls + (i + 0.5) * (2 * Ls / n_up)
+            hw = 1.75
+            if any(abs(c - (-Ls + 4.75 + 9.5 * q)) < hw + 0.6 for q in range(int(Ls * 2 // 9.5) + 1) if abs(-Ls + 4.75 + 9.5 * q) <= Ls - 2.0):
+                continue
+            lbox(A('dark'), F, c - hw, c + hw, 0.0, 0.05, zp0, zp1, lin(0x7a1a2a), skip=('back',))
+            for (a, b, z0, z1) in ((c - hw, c + hw, zp0, zp0 + 0.05), (c - hw, c + hw, zp1 - 0.05, zp1), (c - hw, c - hw + 0.05, zp0, zp1), (c + hw - 0.05, c + hw, zp0, zp1)):
+                lbox(brass, F, a, b, 0.045, 0.075, z0, z1, lin(BRASS), skip=('back',))
         # pilastras de mármol cada ~9 m
         for i in range(int(Ls * 2 // 9.5) + 1):
             c = -Ls + 2 * Ls * (i + 0.5) / (int(Ls * 2 // 9.5) + 1) if False else -Ls + 4.75 + 9.5 * i
@@ -815,7 +833,7 @@ def _merge(dst, src):
 
 
 def build_ceiling(L):
-    plaster, wood, brass, bulb = A('plaster'), A('wood'), A('brass'), A('bulb')
+    plaster, wood, brass, bulb = A('c_plaster'), A('c_wood'), A('c_brass'), A('c_bulb')
     ceil_col = lin(0xe9d9b8)
     # plano del techo (mirando abajo) en casetones
     bx = [-RX, -12, -4, 4, 12, RX]
@@ -847,12 +865,12 @@ def build_ceiling(L):
 
 
 def build_chandeliers(L):
-    brass, bulb, glass = A('brass'), A('bulb'), A('glass')
+    brass, bulb, glass = A('c_brass'), A('c_bulb'), A('c_glass')
     rng = random.Random(5)
     for cy in (-23.75, -4.75, 4.75, 23.75):
         cx = 0.0
         z_top = CZ - 0.34
-        zr = CZ - 2.5
+        zr = CZ - 4.6
         # cadena y rosetón
         brass.lathe([(0.35, z_top), (0.35, z_top - 0.12), (0.12, z_top - 0.2), (0.04, z_top - 0.3), (0.04, zr + 0.5), (0.04, zr + 0.5)], 12, lin(BRASS), M=Matrix.Translation(Vector((cx, cy, 0))))
         # cuerpo: copa central + dos aros con brazos
@@ -1115,8 +1133,8 @@ def build_wheel(L):
     wood, brass = A('wood'), A('brass')
     hr = L.r['hub']
     dark = bake(Vector((0, 0, 1)), WHITE_C, 0.85)
-    wood.lathe([(hr - 0.05, 0.0), (hr - 0.12, 0.12), (0.8, 0.3), (0.5, 0.52), (0.2, 0.62)], 32, dark, smooth=True)
-    brass.lathe([(hr - 0.05, 0.02), (hr - 0.02, 0.07), (hr - 0.12, 0.14), (hr - 0.14, 0.04)], 32, lin(BRASS), smooth=True)
+    wood.lathe([(hr - 0.17, 0.0), (hr - 0.24, 0.12), (0.8, 0.3), (0.5, 0.52), (0.2, 0.62)], 32, dark, smooth=True)
+    brass.lathe([(hr - 0.17, 0.02), (hr - 0.14, 0.07), (hr - 0.24, 0.14), (hr - 0.26, 0.04)], 32, lin(BRASS), smooth=True)
     brass.lathe([(0.2, 0.6), (0.24, 0.64), (0.12, 0.74), (0.07, 0.95), (0.07, 1.05)], 16, lin(BRASS), smooth=True)
     brass.lathe([(0.14, 0.98), (0.2, 1.05), (0.1, 1.18), (0.0001, 1.24)], 14, lin(BRASS_HI), smooth=True)
     for k in range(4):
@@ -1192,6 +1210,7 @@ def build_all(L):
         'glass': 'nocast_crystal', 'slot_body': 'nocast_slot_body', 'slot_led': 'nocast_slot_led', 'slot_screen': 'nocast_slot_screens',
         'sign': 'nocast_signs', 'glow': 'nocast_glow', 'paint0': 'nocast_paint0', 'paint1': 'nocast_paint1', 'paint2': 'nocast_paint2',
         'bottle': 'nocast_bottles',
+        'c_plaster': 'nocast_ceil_plaster', 'c_wood': 'nocast_ceil_wood', 'c_brass': 'nocast_ceil_brass', 'c_bulb': 'nocast_ceil_bulbs', 'c_glass': 'nocast_ceil_crystal',
     }
     for key, acc in ACC.items():
         if not len(acc):

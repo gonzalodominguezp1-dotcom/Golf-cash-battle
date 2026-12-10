@@ -11,11 +11,13 @@
 // Las franjas (0, 1-12, 13-24, 25-36) se reparten por la rueda en el orden europeo, así que cada una sale en un
 // punto distinto del cuenco y la distancia al hoyo cambia con el número. La del 0 sale DENTRO del bolsillo del 0
 // (si cae el 0, ganas sin dar un golpe). Ningún obstáculo cubre un bolsillo ni una salida.
-// La física no lleva Math.sin/cos: el contorno es un polígono de 48 lados (los puntos se redondean al mm).
+// La física no lleva Math.sin/cos: el contorno es un polígono de 36 lados (los puntos se redondean al mm).
 
 export const ROULETTE_NAME = 'La Ruleta';
 export const ROULETTE_THEME = 'casino';
 export const ROULETTE_MODEL = '/models/casino-blender.glb';
+/** Altura del techo de la sala (m): la vista aérea lo oculta (debe coincidir con CZ de build_casino.py). */
+export const ROULETTE_CEILING = 12;
 
 /** Radios (m): campo jugable, borde exterior/interior del anillo de bolsillos, centro del hoyo y torreta. */
 export const R_FIELD = 13;
@@ -91,34 +93,28 @@ export function spinNumber(rand) {
 }
 
 const seg = (p, q) => [p, q];
-const SIDES = 48;
+const SIDES = 36;
 const ring = (r, n, a0 = 0) => Array.from({ length: n }, (_, i) => polar(r, a0 + (i * Math.PI * 2) / n));
 
-// Barandillas: la torreta (aro de 16 lados) y cuatro radios de latón que parten el cuenco
-const HUB = ring(R_HUB, 16);
-const SPOKES = [45, 135, 225, 315].map((d) => seg(polar(5.4, deg(d)), polar(7.4, deg(d))));
+// Barandillas: la torreta (aro de 8 lados) y tres radios de latón entre las salidas
+const HUB = ring(R_HUB, 8);
+const SPOKES = [90, 210, 330].map((d) => seg(polar(2.9, deg(d)), polar(4.7, deg(d))));
 const WALLS = [...HUB.map((p, i) => seg(p, HUB[(i + 1) % HUB.length])), ...SPOKES];
 
-// Fichas de póker (rebotan) en el cuenco y sobre los filetes entre bolsillos (r 8,3: nunca sobre un hoyo)
-const BUMPERS = [
-  [8.3, 10], [8.3, 70], [8.3, 130], [8.3, 190], [8.3, 250], [8.3, 310],
-  [4.6, 0], [4.6, 120], [4.6, 240],
-].map(([r, d]) => { const [x, z] = polar(r, deg(d)); return { x, z, r: 0.35 }; });
-
-// Terciopelo (frena): parches en el cuenco
-const SAND = [20, 110, 200, 290].map((d) => { const [x, z] = polar(6.5, deg(d)); return { x, z, w: 1.8, d: 1.4 }; });
-
+// Reparto del cuenco por sectores (ángulos en grados, horario desde arriba) para que nada se pise ni toque un muro:
+//   salidas 60/180/300 (r 3,4) · radios 90/210/330 · terciopelo 60/180/300 (r 6,4) · rastrillos 0/120/240 (r 6,0)
+//   fichas 30/90/150/210/270/330 (r 8,4, justo antes de los bolsillos) · dados en 90 y 270 (r 5,6) cruzando en z
+const at = (r, d) => polar(r, deg(d));
+const BUMPERS = [30, 90, 150, 210, 270, 330].map((d) => { const [x, z] = at(8.4, d); return { x, z, r: 0.35 }; });
+// Terciopelo (frena)
+const SAND = [60, 180, 300].map((d) => { const [x, z] = at(6.4, d); return { x, z, w: 1.8, d: 1.4 }; });
 // Rastrillos de crupier (aspas)
-const SPINNERS = [[75, 1.3], [195, -1.2], [315, 1.1]].map(([d, speed]) => {
-  const [x, z] = polar(6.9, deg(d));
-  return { x, z, len: 2.4, speed };
-});
-
+const SPINNERS = [[0, 1.3], [120, -1.2], [240, 1.1]].map(([d, speed]) => { const [x, z] = at(6.0, d); return { x, z, len: 2.4, speed }; });
 // Dados que cruzan el cuenco
-const MOVERS = [
-  { x: 0, z: 7.6, w: 0.7, d: 0.7, axis: 'x', range: 2.6, speed: 1.0 },
-  { x: 0, z: -7.6, w: 0.7, d: 0.7, axis: 'x', range: 2.6, speed: 1.2, phase: Math.PI },
-];
+const MOVERS = [90, 270].map((d, i) => {
+  const [x, z] = at(5.8, d);
+  return { x, z, w: 0.7, d: 0.7, axis: 'z', range: 0.8, speed: 1.0 + 0.2 * i, ...(i ? { phase: Math.PI } : {}) };
+});
 
 const BASE = Object.freeze({
   name: ROULETTE_NAME,
@@ -128,9 +124,9 @@ const BASE = Object.freeze({
   theme: ROULETTE_THEME,
   // el casino (sala, techo, lámparas) es del modelo de Blender (01-TOOLS/blender/casino); el motor pone el paño
   // (con el hoyo recortado), las barandillas, las fichas, los rastrillos, los dados y el terciopelo
-  model: { url: ROULETTE_MODEL, hide: ['terrain', 'decor', 'backdrop'] },
-  // la vista general encuadra la sala entera
-  view: { minX: -20, maxX: 20, minZ: -22, maxZ: 22, maxY: 9 },
+  model: { url: ROULETTE_MODEL, hide: ['terrain', 'decor', 'backdrop'], ceilingY: ROULETTE_CEILING },
+  // la vista general encuadra la rueda (el techo se oculta desde arriba)
+  view: { minX: -15, maxX: 15, minZ: -15, maxZ: 15, maxY: 3 },
   outline: ring(R_FIELD, SIDES, Math.PI / SIDES),
   walls: WALLS,
   bumpers: BUMPERS,
@@ -138,7 +134,7 @@ const BASE = Object.freeze({
   spinners: SPINNERS,
   movers: MOVERS,
   // puntos de paso de los rivales: ocho puntos del cuenco, a 8 m del centro
-  waypoints: [22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 337.5].map((d) => polar(8.0, deg(d))),
+  waypoints: [30, 90, 150, 210, 270, 330].map((d) => polar(7.6, deg(d))),
 });
 
 /**
