@@ -227,6 +227,8 @@ export function unlockAudio() {
   } catch {
     ctx = null;
   }
+  // música pedida antes de que hubiera contexto (necesita gesto del usuario): arranca ahora
+  if (ctx && musicWant && !music) setMusic(musicWant);
 }
 
 export function setMuted(m) {
@@ -902,7 +904,11 @@ export const sfx = {
     reveal: rewardReveal,
     tick: rewardTick,
   },
-  endJingle,
+  endJingle: (won, position) => {
+    const d = endJingle(won, position);
+    if (d) duckAmbient(d);
+    return d;
+  },
 };
 
 /** Rodar de la bola: ruido grave cuyo volumen sigue a la velocidad. */
@@ -980,15 +986,59 @@ export function setCharge(power) {
   }
 }
 
+// ---- ambiente con archivo opcional: /audio/ambient/<tipo>.ogg (si no existe, se sintetiza) ----
+const ambientFiles = {}; // tipo -> Promise<AudioBuffer|null>
+let ambientSeq = 0; // se incrementa en cada setAmbient/stopAmbient: descarta cargas tardías
+
+function loadAmbientFile(kind) {
+  if (!ambientFiles[kind]) {
+    ambientFiles[kind] = fetch(`/audio/ambient/${kind}.ogg`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sin pista'))))
+      .then((a) => ctx.decodeAudioData(a))
+      .catch(() => null);
+  }
+  return ambientFiles[kind];
+}
+
+/** Baja el ambiente ~40 % durante `secs` segundos y lo recupera (hinchada, jingle final). */
+function duckAmbient(secs) {
+  if (!ctx || !ambient?.duck) return;
+  const p = ambient.duck.gain;
+  const t = ctx.currentTime;
+  p.cancelScheduledValues(t);
+  p.setTargetAtTime(0.6, t, 0.1);
+  p.setTargetAtTime(1, t + Math.max(0.2, secs), 0.4);
+}
+
 /** Sonido ambiente según el hoyo: pájaros, olas, viento, grillos, grada de estadio o sala de casino. */
 export function setAmbient(kind) {
   stopAmbient();
+  const seq = ++ambientSeq;
   if (!ctx || !kind || finale) return;
   const g = ctx.createGain();
   g.gain.value = 0;
   g.gain.setTargetAtTime(AMBIENT * ambientVolume, ctx.currentTime, 1);
-  g.connect(master);
-  const timers = [];
+  const duck = ctx.createGain();
+  g.connect(duck).connect(master);
+  const amb = { g, duck, src: null, timers: [], lfos: [], file: null };
+  ambient = amb;
+  loadAmbientFile(kind).then((buf) => {
+    if (seq !== ambientSeq || ambient !== amb || !ctx || finale) return; // otra llamada o stopAmbient mientras cargaba
+    if (buf) {
+      const s = ctx.createBufferSource();
+      s.buffer = buf;
+      s.loop = true;
+      s.connect(g);
+      s.start();
+      amb.file = s;
+    } else {
+      synthAmbient(kind, g, amb);
+    }
+  });
+}
+
+function synthAmbient(kind, g, amb) {
+  const timers = amb.timers;
   const chirp = () => {
     if (!ctx) return;
     const t = ctx.currentTime;
@@ -1007,7 +1057,7 @@ export function setAmbient(kind) {
     o.stop(t + notes * 0.09 + 0.1);
   };
   let src = null;
-  const lfos = [];
+  const lfos = amb.lfos;
   if (kind === 'stadium') {
     // murmullo de grada: ruido paso banda con dos vaivenes lentos (sin azar en el volumen), y de vez en cuando
     // un canto lejano que sube y baja
@@ -1195,12 +1245,33 @@ export function setAmbient(kind) {
     };
     timers.push(setTimeout(loop, 500));
   }
-  ambient = { g, src, timers, lfos };
+  amb.src = src;
 }
 
 /** Rugido corto de la grada (~2 s): ruido que sube y baja con un barrido de filtro. Respeta silencio y volumen. */
+let cheerFile; // Promise<AudioBuffer|null> de /audio/sfx/crowd-cheer.ogg
+
 export function crowdCheer() {
   if (!ctx || !master || muted || finale) return;
+  if (cheerFile === undefined) {
+    cheerFile = fetch('/audio/sfx/crowd-cheer.ogg')
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sin sfx'))))
+      .then((a) => ctx.decodeAudioData(a))
+      .catch(() => null);
+  }
+  cheerFile.then((buf) => {
+    if (!ctx || !master || muted || finale) return;
+    if (!buf) return synthCheer();
+    const s = ctx.createBufferSource();
+    s.buffer = buf;
+    s.connect(sfxBus);
+    s.start();
+    duckAmbient(buf.duration);
+  });
+}
+
+function synthCheer() {
+  duckAmbient(2.4);
   const t = ctx.currentTime;
   const n = Math.floor(SR * 2.4);
   const b = ctx.createBuffer(1, n, SR);
@@ -1228,10 +1299,14 @@ export function crowdCheer() {
 }
 
 export function stopAmbient() {
+  ambientSeq++;
   if (!ambient) return;
   ambient.timers.forEach(clearTimeout);
   try {
     ambient.src?.stop();
+  } catch {}
+  try {
+    ambient.file?.stop();
   } catch {}
   for (const o of ambient.lfos ?? []) {
     try {
@@ -1239,6 +1314,7 @@ export function stopAmbient() {
     } catch {}
   }
   ambient.g.disconnect();
+  ambient.duck?.disconnect();
   ambient = null;
 }
 
