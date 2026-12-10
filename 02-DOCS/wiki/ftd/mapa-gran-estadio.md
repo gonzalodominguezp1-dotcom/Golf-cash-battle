@@ -133,3 +133,9 @@ demasiado fácil (mínimo 3, rivales 6-7), así que se rebalanceó: tercera vall
 de futbolín, el portero detrás del hoyo (z = -18,2: lo que pasa de largo rebota), estanques a ±2,4 del centro, quitados el
 cuarto jugador del centro y un acelerador. Pruebas: `route-planner` mínimo 5 (con y sin rampa); rivales .3/.5/.7/.85/.9
 con media 9,3-11,2; `pnpm test` 2426/2426. Hay que redesplegar `submit-hole`.
+
+Arreglo (2026-12-10): no se veían el agua ni el hueco del hoyo. Causa: el glb estaba generado con el trazado antiguo y el
+césped `nocast_floor` llevaba los huecos de la ría de la banda y de la copa del centro, así que tapaba los estanques y el
+hoyo nuevos. Se regeneró (`export_layout.mjs` + `build_estadio.py` con el módulo `bpy`): el glb pesa 2 473 136 bytes (≤ 3 MB).
+Comprobado con capturas del motor: se ven los dos estanques y el hoyo con su borde. Regla: tras tocar `cup` o `lava` en
+`courses.js`, regenerar el glb.
