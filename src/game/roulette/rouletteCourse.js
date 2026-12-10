@@ -1,33 +1,34 @@
-// La Ruleta: un hoyo dentro de un casino cuyo campo es el paño de una mesa de ruleta europea.
+// La Ruleta: un hoyo dentro de un casino cuyo campo ES una rueda de ruleta europea (circular).
 //
 // No va en COURSES (como el Modo Carrera): es local, sin servidor ni torneos, porque el hoyo cambia en cada giro.
 // La física es la de siempre; lo único dinámico son la salida (tee) y el hoyo (cup), que fija rouletteCourse() tras girar.
 //
-// El paño: 12 filas de 3 números (a lo largo de z) y, en un extremo, la casilla del 0 de lado a lado.
-//   0                       z +18,4 .. +22,4 (la casilla del 0)
-//   1-12   (filas 1 a 4)    z +18,4 .. +4,8
-//   13-24  (filas 5 a 8)    z  +4,8 .. -8,8
-//   25-36  (filas 9 a 12)   z  -8,8 .. -22,4
-// Cada número es una casilla de 3,6 x 3,4 m y el hoyo está en su centro. Los obstáculos van sobre las líneas
-// del paño (nunca en el centro de una casilla), así que ningún número queda tapado.
-//
-// Las tres docenas se separan con barandillas de latón que dejan una puerta: al pasar de una docena a otra hay que
-// rodear por la puerta (la de 1-12 a 13-24 a la derecha, la de 13-24 a 25-36 a la izquierda).
-// La física no lleva Math.sin/cos: la ruleta no tiene curvas, todo son segmentos.
+// La rueda (centro en el origen, 0 arriba = z+, ángulos en sentido horario como en la pantalla del giro):
+//   - Anillo de 37 bolsillos en el orden europeo, entre r 9,3 y r 12,5: el hoyo va en el centro del bolsillo del
+//     número que ha salido (r 10,9). Cada bolsillo mide 9,73° (unos 1,85 m de ancho a la altura del hoyo).
+//   - Cuenco central (r < 9,3): aquí aparece cada franja, entre la torreta (un aro de barandilla en el centro) y
+//     los bolsillos, con obstáculos: radios de latón, fichas, terciopelo, rastrillos y dados.
+// Las franjas (0, 1-12, 13-24, 25-36) se reparten por la rueda en el orden europeo, así que cada una sale en un
+// punto distinto del cuenco y la distancia al hoyo cambia con el número. La del 0 sale DENTRO del bolsillo del 0
+// (si cae el 0, ganas sin dar un golpe). Ningún obstáculo cubre un bolsillo ni una salida.
+// La física no lleva Math.sin/cos: el contorno es un polígono de 48 lados (los puntos se redondean al mm).
 
 export const ROULETTE_NAME = 'La Ruleta';
 export const ROULETTE_THEME = 'casino';
 export const ROULETTE_MODEL = '/models/casino-blender.glb';
 
-/** Ancho y largo de una casilla de número (m) y fondo de la casilla del 0. */
-export const CELL_X = 3.6;
-export const CELL_Z = 3.4;
-export const ZERO_DEPTH = 4;
-export const ROWS = 12;
-const HALF_W = (3 * CELL_X) / 2; // 5,4
-/** z del borde de la fila 0 (donde acaba la casilla del 0). */
-const TABLE_TOP = 18.4;
-const rowEdge = (k) => Math.round((TABLE_TOP - CELL_Z * k) * 100) / 100; // borde k: 0 = el del 0, 12 = el fondo
+/** Radios (m): campo jugable, borde exterior/interior del anillo de bolsillos, centro del hoyo y torreta. */
+export const R_FIELD = 13;
+export const R_POCKET_OUT = 12.5;
+export const R_POCKET_IN = 9.3;
+export const R_CUP = 10.9;
+export const R_HUB = 1.3;
+export const POCKET_COUNT = 37;
+const POCKET_ARC = (Math.PI * 2) / POCKET_COUNT;
+const mm = (v) => Math.round(v * 1000) / 1000;
+/** Punto [x, z] a radio r y ángulo a (rad, 0 = arriba/z+, horario). */
+export const polar = (r, a) => [mm(r * Math.sin(a)), mm(r * Math.cos(a))];
+const deg = (d) => (d * Math.PI) / 180;
 
 /** Las cuatro franjas que se pueden elegir. `edge` es el borde de la docena por donde se entra (la salida va dentro). */
 export const ZONES = Object.freeze([
@@ -52,21 +53,24 @@ export function zoneOf(n) {
   return n === 0 ? 0 : Math.ceil(n / 12);
 }
 
-/** Centro de la casilla de un número [x, z]: es donde va el hoyo. */
-export function cellCenter(n) {
+/** Ángulo (rad) del centro del bolsillo de un número: 0 arriba, horario, igual que en la pantalla del giro. */
+export function pocketAngle(n) {
   if (!validNumber(n)) throw new RangeError(`número de ruleta fuera de 0-36: ${n}`);
-  if (n === 0) return [0, Math.round(((TABLE_TOP + ZERO_DEPTH / 2) * 100)) / 100];
-  const row = Math.floor((n - 1) / 3);
-  const col = (n - 1) % 3;
-  return [(col - 1) * CELL_X, Math.round((TABLE_TOP - CELL_Z * (row + 0.5)) * 100) / 100];
+  return (WHEEL_ORDER.indexOf(n) + 0.5) * POCKET_ARC;
 }
+
+/** Centro del bolsillo de un número [x, z]: es donde va el hoyo. */
+export const cellCenter = (n) => polar(R_CUP, pocketAngle(n));
+
+/** Ángulos (grados) de las tres salidas del cuenco, a 3,4 m de la torreta. */
+const TEE_ANGLES = [60, 180, 300];
+const TEE_R = 3.4;
 
 /** Salida de cada franja [x, z]. La del 0 es el propio hoyo del 0 (si cae el 0, ganas sin tirar). */
 export function teeOfZone(zone) {
   if (zone === 0) return cellCenter(0);
   if (zone < 0 || zone > 3 || !Number.isInteger(zone)) throw new RangeError(`franja de ruleta fuera de 0-3: ${zone}`);
-  // 0,8 m dentro de la docena, en el centro del paño
-  return [0, Math.round((rowEdge((zone - 1) * 4) - 0.8) * 100) / 100];
+  return polar(TEE_R, deg(TEE_ANGLES[zone - 1]));
 }
 
 /** Quien elige el 0 y ve caer el 0 gana sin dar un golpe. */
@@ -86,53 +90,39 @@ export function spinNumber(rand) {
   return Math.floor(Math.random() * 37);
 }
 
-const seg = (x0, z0, x1, z1) => [[x0, z0], [x1, z1]];
-const GATE = 4.6; // ancho de las puertas entre docenas
-const GATE0 = 3.6; // ancho de la puerta de la casilla del 0
+const seg = (p, q) => [p, q];
+const SIDES = 48;
+const ring = (r, n, a0 = 0) => Array.from({ length: n }, (_, i) => polar(r, a0 + (i * Math.PI * 2) / n));
 
-// Barandillas: el 0 se separa de las filas con una puerta central; entre docenas, una puerta alternada
-const E0 = rowEdge(0), E4 = rowEdge(4), E8 = rowEdge(8);
-const WALLS = [
-  // casilla del 0: barandilla con puerta en el centro
-  seg(-HALF_W, E0, -GATE0 / 2, E0),
-  seg(GATE0 / 2, E0, HALF_W, E0),
-  // 1-12 / 13-24: puerta a la derecha
-  seg(-HALF_W, E4, HALF_W - GATE, E4),
-  // 13-24 / 25-36: puerta a la izquierda
-  seg(-HALF_W + GATE, E8, HALF_W, E8),
-];
+// Barandillas: la torreta (aro de 16 lados) y cuatro radios de latón que parten el cuenco
+const HUB = ring(R_HUB, 16);
+const SPOKES = [45, 135, 225, 315].map((d) => seg(polar(5.4, deg(d)), polar(7.4, deg(d))));
+const WALLS = [...HUB.map((p, i) => seg(p, HUB[(i + 1) % HUB.length])), ...SPOKES];
 
-// Fichas de póker (rebotan) sobre las líneas del paño: x ±1,8 (entre columnas), z en el borde de una fila
+// Fichas de póker (rebotan) en el cuenco y sobre los filetes entre bolsillos (r 8,3: nunca sobre un hoyo)
 const BUMPERS = [
-  [-1.8, rowEdge(2)], [1.8, rowEdge(1)], [1.8, rowEdge(3)],
-  [-1.8, rowEdge(5)], [1.8, rowEdge(5)],
-  [-1.8, rowEdge(6)], [-1.8, rowEdge(9)], [1.8, rowEdge(10)], [-1.8, rowEdge(11)],
-].map(([x, z]) => ({ x, z, r: 0.35 }));
+  [8.3, 10], [8.3, 70], [8.3, 130], [8.3, 190], [8.3, 250], [8.3, 310],
+  [4.6, 0], [4.6, 120], [4.6, 240],
+].map(([r, d]) => { const [x, z] = polar(r, deg(d)); return { x, z, r: 0.35 }; });
 
-// Terciopelo (frena): parches sobre las líneas, nunca sobre un hoyo
-const SAND = [
-  { x: -1.8, z: rowEdge(1), w: 1.8, d: 1.4 },
-  { x: 1.8, z: rowEdge(6), w: 1.8, d: 1.4 },
-  { x: -1.8, z: rowEdge(8) + 0.0, w: 1.6, d: 1.2 },
-  { x: 1.8, z: rowEdge(11), w: 1.8, d: 1.4 },
-];
+// Terciopelo (frena): parches en el cuenco
+const SAND = [20, 110, 200, 290].map((d) => { const [x, z] = polar(6.5, deg(d)); return { x, z, w: 1.8, d: 1.4 }; });
 
-// Rastrillos de crupier (aspas): radio 1,2, a 2,5 m del centro de la casilla más cercana
-const SPINNERS = [
-  { x: 1.8, z: rowEdge(2), len: 2.4, speed: 1.3 },
-  { x: -1.8, z: rowEdge(7), len: 2.4, speed: -1.2 },
-  { x: 1.8, z: rowEdge(9) + 0.0, len: 2.4, speed: 1.1 },
-];
+// Rastrillos de crupier (aspas)
+const SPINNERS = [[75, 1.3], [195, -1.2], [315, 1.1]].map(([d, speed]) => {
+  const [x, z] = polar(6.9, deg(d));
+  return { x, z, len: 2.4, speed };
+});
 
-// Dados que cruzan el paño por una línea entre filas
+// Dados que cruzan el cuenco
 const MOVERS = [
-  { x: 0, z: rowEdge(6), w: 0.7, d: 0.7, axis: 'x', range: 3, speed: 1.0 },
-  { x: 0, z: rowEdge(10), w: 0.7, d: 0.7, axis: 'x', range: 3, speed: 1.2, phase: Math.PI },
+  { x: 0, z: 7.6, w: 0.7, d: 0.7, axis: 'x', range: 2.6, speed: 1.0 },
+  { x: 0, z: -7.6, w: 0.7, d: 0.7, axis: 'x', range: 2.6, speed: 1.2, phase: Math.PI },
 ];
 
 const BASE = Object.freeze({
   name: ROULETTE_NAME,
-  tip: 'Elige una franja, mira dónde cae la bola y juega hasta ese número. ¡Si eliges el 0 y sale, ganas sin tirar!',
+  tip: 'Elige una franja, mira dónde cae la bola en la rueda y juega hasta ese bolsillo. ¡Si eliges el 0 y sale, ganas sin tirar!',
   par: 3,
   maxStrokes: 12,
   theme: ROULETTE_THEME,
@@ -140,23 +130,15 @@ const BASE = Object.freeze({
   // (con el hoyo recortado), las barandillas, las fichas, los rastrillos, los dados y el terciopelo
   model: { url: ROULETTE_MODEL, hide: ['terrain', 'decor', 'backdrop'] },
   // la vista general encuadra la sala entera
-  view: { minX: -17, maxX: 17, minZ: -34, maxZ: 34, maxY: 9 },
-  outline: [
-    [-HALF_W + 0.4, rowEdge(0) + ZERO_DEPTH], [HALF_W - 0.4, rowEdge(0) + ZERO_DEPTH], [HALF_W, rowEdge(0) + ZERO_DEPTH - 0.4],
-    [HALF_W, rowEdge(12) + 0.4], [HALF_W - 0.4, rowEdge(12)], [-HALF_W + 0.4, rowEdge(12)], [-HALF_W, rowEdge(12) + 0.4],
-    [-HALF_W, rowEdge(0) + ZERO_DEPTH - 0.4],
-  ],
+  view: { minX: -20, maxX: 20, minZ: -22, maxZ: 22, maxY: 9 },
+  outline: ring(R_FIELD, SIDES, Math.PI / SIDES),
   walls: WALLS,
   bumpers: BUMPERS,
   sand: SAND,
   spinners: SPINNERS,
   movers: MOVERS,
-  // puntos de paso de los rivales: el centro de cada puerta entre docenas (y los dos lados de cada una)
-  waypoints: [
-    [0, E0 + 0.6], [0, E0 - 0.6],
-    [HALF_W - GATE / 2, E4 + 0.6], [HALF_W - GATE / 2, E4 - 0.6],
-    [-HALF_W + GATE / 2, E8 + 0.6], [-HALF_W + GATE / 2, E8 - 0.6],
-  ],
+  // puntos de paso de los rivales: ocho puntos del cuenco, a 8 m del centro
+  waypoints: [22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 337.5].map((d) => polar(8.0, deg(d))),
 });
 
 /**

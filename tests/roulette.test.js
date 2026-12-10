@@ -4,8 +4,8 @@ import { CUP_R, DT, insidePoly, inSand, isMoving, segmentsOf, shotVelocity, step
 import { THEMES } from '../src/game/themes.js';
 import { COURSES } from '../src/game/courses.js';
 import {
-  CELL_X, CELL_Z, ROULETTE_BASE, ROULETTE_THEME, WHEEL_ORDER, ZONES, cellCenter, colorOf, hitsZone, isPlenary,
-  rouletteCourse, spinNumber, teeOfZone, zoneOf,
+  R_CUP, R_FIELD, R_HUB, R_POCKET_IN, R_POCKET_OUT, ROULETTE_BASE, ROULETTE_THEME, WHEEL_ORDER, ZONES, cellCenter, colorOf, hitsZone, isPlenary,
+  pocketAngle, rouletteCourse, spinNumber, teeOfZone, zoneOf,
 } from '../src/game/roulette/rouletteCourse.js';
 
 const numbers = Array.from({ length: 37 }, (_, n) => n);
@@ -33,22 +33,25 @@ test('ruleta: la rueda europea tiene los 37 números una vez y los colores de si
   assert.equal(colorOf(15), 'black');
 });
 
-test('ruleta: cada número tiene su casilla dentro del campo y las 37 casillas no se pisan', () => {
+test('ruleta: el campo es circular y cada número tiene su bolsillo en el anillo, sin pisarse', () => {
   const c = rouletteCourse({ zone: 1, number: 1 });
-  const seen = new Set();
+  // contorno circular de radio R_FIELD (polígono de 48 lados)
+  assert.equal(c.outline.length, 48);
+  for (const [x, z] of c.outline) assert.ok(Math.abs(Math.hypot(x, z) - R_FIELD) < 0.01);
+  const pocketW = (2 * Math.PI * R_CUP) / 37;
   for (const n of numbers) {
     const [x, z] = cellCenter(n);
     assert.ok(insidePoly(c.outline, x, z), `${n} dentro del contorno`);
-    const key = `${x},${z}`;
-    assert.ok(!seen.has(key), `${n} repetido`);
-    seen.add(key);
+    assert.ok(Math.abs(Math.hypot(x, z) - R_CUP) < 0.01, `${n} en el anillo`);
+    assert.ok(R_CUP > R_POCKET_IN && R_CUP < R_POCKET_OUT);
   }
-  // los números de una fila están a una casilla de distancia y las filas a una casilla de fondo
-  assert.equal(cellCenter(2)[0] - cellCenter(1)[0], CELL_X);
-  assert.ok(Math.abs(cellCenter(1)[1] - cellCenter(4)[1] - CELL_Z) < 1e-9);
-  // el 0 va en el extremo de las filas, en el centro; el 36 al otro lado
-  assert.equal(cellCenter(0)[0], 0);
-  assert.ok(cellCenter(0)[1] > cellCenter(1)[1] && cellCenter(36)[1] < cellCenter(1)[1]);
+  // bolsillos contiguos, uno al lado del otro, a la misma distancia (la separación de la rueda real)
+  for (let i = 0; i < 37; i++) {
+    const a = cellCenter(WHEEL_ORDER[i]), b = cellCenter(WHEEL_ORDER[(i + 1) % 37]);
+    assert.ok(Math.abs(Math.hypot(a[0] - b[0], a[1] - b[1]) - pocketW) < 0.05, `bolsillos ${i}`);
+  }
+  // el 0 queda arriba (z+) a un bolsillo de la vertical, igual que en la pantalla del giro
+  assert.ok(cellCenter(0)[1] > 10 && Math.abs(pocketAngle(0) - Math.PI / 37) < 1e-9);
 });
 
 test('ruleta: ningún obstáculo ni barandilla tapa el hoyo de ningún número', () => {
@@ -63,8 +66,8 @@ test('ruleta: ningún obstáculo ni barandilla tapa el hoyo de ningún número',
     for (const b of c.bumpers) assert.ok(Math.hypot(b.x - x, b.z - z) > b.r + CUP_R + 0.6, `ficha sobre el ${n}`);
     for (const s of c.spinners) assert.ok(Math.hypot(s.x - x, s.z - z) > s.len / 2 + CUP_R + 0.4, `rastrillo sobre el ${n}`);
     for (const m of c.movers) {
-      const reach = m.axis === 'x' ? Math.abs(z - m.z) : Math.abs(x - m.x);
-      assert.ok(reach > m.d / 2 + CUP_R + 0.4, `dado sobre el ${n}`);
+      const reachX = m.axis === 'x' ? m.range + m.w / 2 : m.w / 2, reachZ = m.axis === 'x' ? m.d / 2 : m.range + m.d / 2;
+      assert.ok(Math.abs(x - m.x) > reachX + CUP_R + 0.4 || Math.abs(z - m.z) > reachZ + CUP_R + 0.4, `dado sobre el ${n}`);
     }
     for (const sd of c.sand) assert.ok(!inSand({ sand: [{ ...sd, w: sd.w + 0.6, d: sd.d + 0.6 }] }, x, z), `terciopelo sobre el ${n}`);
     for (const s of segs) assert.ok(dseg(s, x, z) > CUP_R + 0.8, `barandilla pegada al ${n}`);
@@ -83,8 +86,12 @@ test('ruleta: la salida de cada franja está dentro y el 0 sale sobre su propio 
       assert.ok(Math.hypot(tee[0] - cup[0], tee[1] - cup[1]) > CUP_R + 0.3, `salida ${z.label} encima del hoyo ${n}`);
     }
   }
-  // las tres docenas entran por su borde: de 1-12 a 25-36 la salida va bajando por el paño
-  assert.ok(teeOfZone(1)[1] > teeOfZone(2)[1] && teeOfZone(2)[1] > teeOfZone(3)[1]);
+  // las tres salidas del cuenco están en la mitad interior, lejos de la torreta y de los bolsillos
+  for (const id of [1, 2, 3]) {
+    const r = Math.hypot(...teeOfZone(id));
+    assert.ok(r > R_HUB + 1.5 && r < R_POCKET_IN - 3, `salida ${id} a ${r} m del centro`);
+  }
+  assert.notDeepEqual(teeOfZone(1), teeOfZone(2));
   assert.throws(() => teeOfZone(4));
 });
 

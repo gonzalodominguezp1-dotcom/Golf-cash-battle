@@ -13,7 +13,6 @@ Reglas del contrato con el motor (ver 01-TOOLS/blender/estadio/README.md):
   (la luz del motor viene de arriba y el techo taparía el paño); `nocast_floor_*` son capas planas a milímetros del paño.
 - el hoyo cambia en cada giro: las casillas llevan un agujero de r = HOLE_R en su centro (por él se ve el paño y el
   hoyo del motor) y un aro de oro alrededor.
-- el rotor de la rueda es `anim_spin_wheel`: el motor lo gira sobre su eje local Z (se monta con el eje rotado).
 - sin Draco ni meshopt (la CSP no deja wasm): normales a BYTE y colores a UNSIGNED_BYTE (pack_glb).
 
 Uso:
@@ -46,11 +45,11 @@ COLL = None
 ROOT_OB = None
 
 # ---------- medidas (m) ----------
-HX, HY = 5.4, 22.4          # semicampo del paño (x e y de Blender)
-HOLE_R = 0.5                # agujero de cada casilla (el hoyo del motor va dentro)
+HX, HY = 13.0, 13.0         # semicampo (la rueda es circular, radio 13)
+HOLE_R = 0.5                # aro de cada bolsillo (el hoyo del motor va dentro)
 FZ = -0.8                   # suelo de la sala
 CZ = 7.4                    # techo
-RX, RY = 20.0, 38.0         # semisala
+RX, RY = 20.0, 30.0         # semisala
 LEDGE = 0.8                 # borde de la mesa desde el contorno
 DECAL_Z = 0.012             # altura de los dibujos del paño sobre el paño
 
@@ -428,8 +427,8 @@ class Layout:
         self.d = d
         bl = lambda p: (p[0], -p[1])
         self.outline = [bl(p) for p in d['outline']]
-        self.cells = [dict(n=c['n'], c=bl(c['c']), color=c['color']) for c in d['cells']]
-        self.cell = d['cell']
+        self.cells = [dict(n=c['n'], c=bl(c['c']), a=c['a'], color=c['color']) for c in d['cells']]
+        self.r = d['radii']
         self.zones = [dict(id=z['id'], label=z['label'], tee=bl(z['tee'])) for z in d['zones']]
         self.wheel_order = d['wheelOrder']
 
@@ -462,76 +461,95 @@ def offset_convex(pts, d):
 # =====================================================================================================================
 # El paño: casillas, números y filetes
 # =====================================================================================================================
-def superellipse_r(theta, a, b, p=6.0):
-    c, s = abs(math.cos(theta)), abs(math.sin(theta))
-    return (c / a) ** p + (s / b) ** p
+def P(r, a, z=0.0):
+    """Punto de la rueda a radio r y ángulo a (0 arriba = y- de Blender, sentido horario visto desde arriba)."""
+    return (r * math.sin(a), -r * math.cos(a), z)
 
 
-def radial_band(acc, cx, cy, z, r_in, bound, col, n=44, uv=None):
-    """Franja entre el círculo r_in y la curva `bound(theta)` (radio de la curva), mirando arriba."""
+def ray_bound(poly, c, phi):
+    """Distancia desde c, en la dirección phi, hasta el borde del polígono (alcanzable en estrella)."""
+    dx, dy = math.cos(phi), math.sin(phi)
+    best = 1e9
+    n = len(poly)
     for i in range(n):
-        a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
-        pts = []
-        for a, r in ((a0, r_in), (a1, r_in)):
-            pts.append((cx + r * math.cos(a), cy + r * math.sin(a), z))
-        for a in (a1, a0):
-            r = bound(a)
-            pts.append((cx + r * math.cos(a), cy + r * math.sin(a), z))
+        ax, ay = poly[i]
+        bx, by = poly[(i + 1) % n]
+        ex, ey = bx - ax, by - ay
+        den = dx * ey - dy * ex
+        if abs(den) < 1e-12:
+            continue
+        t = ((ax - c[0]) * ey - (ay - c[1]) * ex) / den
+        u = ((ax - c[0]) * dy - (ay - c[1]) * dx) / den
+        if t > 1e-6 and -1e-9 <= u <= 1 + 1e-9:
+            best = min(best, t)
+    return best
+
+
+def annulus(acc, cx, cy, z, r0, r1, col, n=48, a_from=0.0, a_to=2 * math.pi):
+    for i in range(n):
+        a0 = a_from + (a_to - a_from) * i / n
+        a1 = a_from + (a_to - a_from) * (i + 1) / n
+        pts = [(cx + r0 * math.cos(a0), cy + r0 * math.sin(a0), z), (cx + r0 * math.cos(a1), cy + r0 * math.sin(a1), z),
+               (cx + r1 * math.cos(a1), cy + r1 * math.sin(a1), z), (cx + r1 * math.cos(a0), cy + r1 * math.sin(a0), z)]
         oface(acc, pts, col, (0, 0, 1))
-
-
-def tile_bound(a, b, p=6.0, grow=1.0, pad=0.0):
-    return lambda th: (superellipse_r(th, a, b, p)) ** (-1.0 / p) * grow + pad
 
 
 def build_felt(L):
     lines = A('lines')
     dig = A('digits')
-    cw, cd = L.cell
-    for cell in L.cells:
-        n = cell['n']
+    r_in, r_out, r_cup = L.r['pocketIn'], L.r['pocketOut'], L.r['cup']
+    n = len(L.wheel_order)
+    arc = 2 * math.pi / n
+    colmap = {'red': RED, 'black': BLACK, 'green': GREEN}
+    by_num = {c['n']: c for c in L.cells}
+    gap = 0.05 / r_cup    # medio filete entre bolsillos
+    for i, num in enumerate(L.wheel_order):
+        cell = by_num[num]
         cx, cy = cell['c']
-        col = {'red': RED, 'black': BLACK, 'green': GREEN}[cell['color']]
-        if n == 0:
-            a, b, p = HX - 0.55, 1.85, 8.0
-        else:
-            a, b, p = cw / 2 - 0.2, cd / 2 - 0.2, 6.0
-        bound = tile_bound(a, b, p)
-        # el rombo de color con su agujero central
-        radial_band(lines, cx, cy, DECAL_Z, HOLE_R + 0.07, bound, lin(col))
-        # filete de oro por fuera y aro de oro alrededor del agujero
-        radial_band(lines, cx, cy, DECAL_Z + 0.002, tile_bound(a, b, p, 1.0, 0.0)(0) * 0 + 0.0 + 0.0 or 0.0, lambda th: 0.0, lin(BRASS)) if False else None
-        outer = tile_bound(a, b, p, 1.0, 0.07)
-        inner_line = tile_bound(a, b, p, 1.0, 0.0)
-        # filete exterior: entre el contorno del rombo y +0.07
-        for i in range(44):
-            a0, a1 = 2 * math.pi * i / 44, 2 * math.pi * (i + 1) / 44
-            pts = [(cx + inner_line(t) * math.cos(t), cy + inner_line(t) * math.sin(t), DECAL_Z + 0.002) for t in (a0, a1)]
-            pts += [(cx + outer(t) * math.cos(t), cy + outer(t) * math.sin(t), DECAL_Z + 0.002) for t in (a1, a0)]
-            oface(lines, pts, lin(BRASS), (0, 0, 1))
-        # aro del agujero: oro de r = HOLE_R a HOLE_R + 0.07
-        radial_band(lines, cx, cy, DECAL_Z + 0.004, HOLE_R, lambda th: HOLE_R + 0.07, lin(BRASS_HI), n=36)
-        # un segundo filete interior fino del rombo
-        inner2 = tile_bound(a, b, p, 1.0, -0.14)
-        inner3 = tile_bound(a, b, p, 1.0, -0.17)
-        for i in range(44):
-            a0, a1 = 2 * math.pi * i / 44, 2 * math.pi * (i + 1) / 44
-            pts = [(cx + inner2(t) * math.cos(t), cy + inner2(t) * math.sin(t), DECAL_Z + 0.002) for t in (a0, a1)]
-            pts += [(cx + inner3(t) * math.cos(t), cy + inner3(t) * math.sin(t), DECAL_Z + 0.002) for t in (a1, a0)]
-            oface(lines, pts, lin(BRASS), (0, 0, 1), None)
-        # número (la cara de arriba mira hacia +y de Blender: los números se leen de frente al entrar por el 0)
-        if n == 0:
-            for sx in (-1, 1):
-                _digit(dig, 0, cx + sx * 3.25, cy, 2.1, lin(BRASS_HI))
-        else:
-            _digit(dig, n, cx, cy + 1.0, 1.05, WHITE_C)
-    # filete corrido dentro de la barandilla
-    ring = offset_convex(L.outline, -0.42)
-    ring2 = offset_convex(L.outline, -0.5)
-    for i in range(len(ring)):
-        a, b = ring[i], ring[(i + 1) % len(ring)]
-        c, d = ring2[(i + 1) % len(ring)], ring2[i]
-        oface(lines, [(a[0], a[1], DECAL_Z), (b[0], b[1], DECAL_Z), (c[0], c[1], DECAL_Z), (d[0], d[1], DECAL_Z)], lin(BRASS), (0, 0, 1))
+        ac = (i + 0.5) * arc
+        col = lin(colmap[cell['color']])
+        # el bolsillo: cuña entre los radios, con un aro de oro y el agujero del hoyo en el centro
+        steps = 6
+        outer = [P(r_out - 0.05, ac - arc / 2 + gap + (arc - 2 * gap) * k / steps) for k in range(steps + 1)]
+        inner = [P(r_in + 0.05, ac + arc / 2 - gap - (arc - 2 * gap) * k / steps) for k in range(steps + 1)]
+        poly = [(p[0], p[1]) for p in outer + inner]
+        m = 40
+        for k in range(m):
+            f0, f1 = 2 * math.pi * k / m, 2 * math.pi * (k + 1) / m
+            b0, b1 = ray_bound(poly, (cx, cy), f0), ray_bound(poly, (cx, cy), f1)
+            r0 = HOLE_R + 0.09
+            pts = [(cx + r0 * math.cos(f0), cy + r0 * math.sin(f0), DECAL_Z), (cx + r0 * math.cos(f1), cy + r0 * math.sin(f1), DECAL_Z),
+                   (cx + b1 * math.cos(f1), cy + b1 * math.sin(f1), DECAL_Z), (cx + b0 * math.cos(f0), cy + b0 * math.sin(f0), DECAL_Z)]
+            oface(lines, pts, col, (0, 0, 1))
+        # aro de oro del hoyo (de HOLE_R a HOLE_R + 0.09)
+        annulus(lines, cx, cy, DECAL_Z + 0.004, HOLE_R, HOLE_R + 0.09, lin(BRASS_HI), n=24)
+        # filete de oro entre bolsillos (en el borde izquierdo de cada cuña)
+        ae = ac - arc / 2
+        for w in (0.045,):
+            q0, q1 = P(r_in, ae - w / r_cup), P(r_in, ae + w / r_cup)
+            q2, q3 = P(r_out, ae + w / r_cup), P(r_out, ae - w / r_cup)
+            oface(lines, [(q0[0], q0[1], DECAL_Z + 0.002), (q1[0], q1[1], DECAL_Z + 0.002), (q2[0], q2[1], DECAL_Z + 0.002), (q3[0], q3[1], DECAL_Z + 0.002)], lin(BRASS), (0, 0, 1))
+        # número en blanco (oro el 0), de pie hacia fuera, entre el hoyo y el borde exterior
+        rr = r_out - 0.62
+        px, py, _ = P(rr, ac)
+        ux, uy = math.sin(ac), -math.cos(ac)      # hacia fuera
+        vx, vy = uy, -ux                          # a la derecha del lector (mirando hacia fuera)
+        h = 0.5 if num else 0.62
+        u0, v0, u1, v1 = DIG_RECT[num]
+        q = [(px - ux * h - vx * h, py - uy * h - vy * h), (px - ux * h + vx * h, py - uy * h + vy * h),
+             (px + ux * h + vx * h, py + uy * h + vy * h), (px + ux * h - vx * h, py + uy * h - vy * h)]
+        oface(dig, [(a, b, DECAL_Z + 0.006) for a, b in q], lin(BRASS_HI) if num == 0 else WHITE_C, (0, 0, 1), [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+    # anillos de oro: bordes del anillo de bolsillos, el borde del cuenco y la torreta
+    for r0, r1, k in ((r_in - 0.09, r_in, BRASS), (r_out, r_out + 0.09, BRASS), (r_out + 0.3, r_out + 0.34, BRASS),
+                      (L.r['hub'] + 0.55, L.r['hub'] + 0.62, BRASS), (L.r['hub'] + 1.15, L.r['hub'] + 1.19, BRASS_HI)):
+        annulus(lines, 0, 0, DECAL_Z + 0.001, r0, r1, lin(k), n=96)
+    # salidas: un aro de oro con el punto central en cada una de las tres franjas del cuenco (la del 0 es su bolsillo)
+    for zn in L.zones:
+        if zn['id'] == 0:
+            continue
+        tx, ty = zn['tee']
+        annulus(lines, tx, ty, DECAL_Z + 0.003, 0.55, 0.64, lin(BRASS_HI), n=32)
+        annulus(lines, tx, ty, DECAL_Z + 0.003, 0.0, 0.0, lin(BRASS), n=4)
 
 
 def _digit(acc, n, cx, cy, size, col):
@@ -621,10 +639,10 @@ def build_carpet(L):
     fx, fy = HX + LEDGE + 0.2, HY + LEDGE + 0.2
     z = FZ
     s = 1.0 / 2.0
-    zones = [(-RX, RX, -RY, -fy), (-RX, RX, fy, RY), (-RX, -fx, -fy, fy), (fx, RX, -fy, fy)]
+    zones = [(-RX, RX, -RY, RY)]
     for x0, x1, y0, y1 in zones:
-        n_x = max(1, int((x1 - x0) / 4))
-        n_y = max(1, int((y1 - y0) / 4))
+        n_x = max(1, int((x1 - x0) / 2))
+        n_y = max(1, int((y1 - y0) / 2))
         for i in range(n_x):
             for j in range(n_y):
                 xa, xb = x0 + (x1 - x0) * i / n_x, x0 + (x1 - x0) * (i + 1) / n_x
@@ -726,7 +744,7 @@ def build_doors(L):
     sg = A('sign')
     u0, v0, u1, v1 = SIGN_RECT[5]
     pts = [F @ Vector(p) for p in ((-2.2, 0.14, z1 + 0.6), (2.2, 0.14, z1 + 0.6), (2.2, 0.14, z1 + 1.9), (-2.2, 0.14, z1 + 1.9))]
-    oface(sg, pts, WHITE_C, F.to_3x3() @ Vector((0, 1, 0)), [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+    oface(sg, pts, WHITE_C, F.to_3x3() @ Vector((0, 1, 0)), [(u1, v0), (u0, v0), (u0, v1), (u1, v1)])
     lbox(brass, F, -2.3, 2.3, 0.0, 0.1, z1 + 0.5, z1 + 0.6, lin(BRASS), skip=('back',))
     lbox(brass, F, -2.3, 2.3, 0.0, 0.1, z1 + 1.9, z1 + 2.0, lin(BRASS), skip=('back',))
     lbox(brass, F, -2.3, -2.2, 0.0, 0.1, z1 + 0.6, z1 + 1.9, lin(BRASS), skip=('back',))
@@ -766,7 +784,7 @@ def build_sconces(L):
         w = WALLS[key]
         F = frame_matrix(w['t'], w['n'], w['o'])
         Ls = w['L']
-        pos = [-32, -22, -12, 0, 12, 22, 32] if key in ('E', 'W') else [-14, -5, 5, 14] if key == 'N' else [-14, -9, 9, 14]
+        pos = [-24, -12, 0, 12, 24] if key in ('E', 'W') else [-14, -5, 5, 14] if key == 'N' else [-14, -9, 9, 14]
         for c in pos:
             if abs(c) > Ls - 1.5:
                 continue
@@ -855,15 +873,15 @@ def build_chandeliers(L):
                 brass.mesh(*_prism(10, 0.035, 0.035, 0.18, px, py, zz + 0.05), lin(IVORY), None)
                 bm = Matrix.Translation(Vector((px, py, zz + 0.27))) @ Matrix.Diagonal((0.05, 0.05, 0.09, 1))
                 bulb.mesh(*ico(1), lin(0xfff3d6), bm)
-                drop = Matrix.Translation(Vector((px, py, zz - 0.2))) @ Matrix.Diagonal((0.04, 0.04, 0.12, 1))
-                glass.mesh(*ico(0), lambda i, ct, nr, pts: lin(0xdfeeff), drop)
+                drop = Matrix.Translation(Vector((px, py, zz - 0.2))) @ Matrix.Diagonal((0.03, 0.03, 0.075, 1))
+                glass.mesh(*ico(0), lambda i, ct, nr, pts: lin(0xf0e2c0), drop)
         # lágrimas de cristal colgando entre los aros
         for k in range(18):
             a = 2 * math.pi * k / 18 + rng.random() * 0.2
             R = 0.5 + rng.random() * 0.9
             zz = zr - 0.3 - rng.random() * 0.9
-            gm = Matrix.Translation(Vector((cx + R * math.cos(a), cy + R * math.sin(a), zz))) @ Matrix.Diagonal((0.05, 0.05, 0.16, 1))
-            glass.mesh(*ico(0), lambda i, ct, nr, pts: lin(0xcfe6ff), gm)
+            gm = Matrix.Translation(Vector((cx + R * math.cos(a), cy + R * math.sin(a), zz))) @ Matrix.Diagonal((0.03, 0.03, 0.085, 1))
+            glass.mesh(*ico(0), lambda i, ct, nr, pts: lin(0xf0e2c0), gm)
         # lámpara del centro (esfera de luz)
         bm = Matrix.Translation(Vector((cx, cy, zr - 0.85))) @ Matrix.Diagonal((0.16, 0.16, 0.16, 1))
         bulb.mesh(*ico(1), lin(0xfff3d6), bm)
@@ -902,7 +920,7 @@ def _tube(acc, p0, p1, r, col, sides=6):
 def build_columns(L):
     marble, brass = A('marble'), A('brass')
     for sx in (-1, 1):
-        for y in (-33.0, -20.0, -7.0, 7.0, 20.0, 33.0):
+        for y in (-26.0, -17.0, 17.0, 26.0):
             cx = sx * 14.6
             Mx = Matrix.Translation(Vector((cx, y, 0)))
             r = 0.46
@@ -1093,65 +1111,18 @@ def build_signs(L):
 # La rueda de ruleta (un showpiece en el fondo del 36) y la barra
 # =====================================================================================================================
 def build_wheel(L):
-    cx, cy = 0.0, 29.3
-    wood, brass, pockets, dig = A('wood'), A('brass'), A('pockets'), A('digits')
-    # plataforma y cuerpo (fijos)
-    wood.lathe([(2.6, FZ), (2.6, -0.45), (2.35, -0.4), (2.3, -0.1), (2.05, 0.05)], 36, bake(Vector((0, 0, 1)), WHITE_C, 0.85), M=Matrix.Translation(Vector((cx, cy, 0))), smooth=True)
-    brass.lathe([(2.65, FZ), (2.65, FZ + 0.12), (2.6, FZ + 0.12), (2.62, FZ + 0.12)], 36, lin(BRASS), M=Matrix.Translation(Vector((cx, cy, 0))), smooth=False)
-    brass.lathe([(2.4, -0.46), (2.42, -0.4), (2.36, -0.38), (2.36, -0.46), (2.4, -0.46)], 36, lin(BRASS), M=Matrix.Translation(Vector((cx, cy, 0))), smooth=False)
-    # aro de latón del borde y pista de la bola (madera lacada oscura inclinada)
-    brass.lathe([(2.1, 0.0), (2.14, 0.06), (2.08, 0.16), (1.98, 0.14), (1.98, 0.04)], 36, lin(BRASS_HI), M=Matrix.Translation(Vector((cx, cy, 0))), smooth=True)
-    wood.lathe([(1.98, 0.1), (1.7, 0.0), (1.42, -0.1)], 36, shade(WHITE_C, 0.9), M=Matrix.Translation(Vector((cx, cy, 0))), smooth=True)
-    # ---- el rotor (anim_spin_wheel): eje Z local; se monta con el eje rotado (el motor gira sobre su Z local) ----
-    rot = Matrix.Rotation(-math.pi / 2, 4, 'X')  # el Z local del nodo = arriba del mundo
-    inv = rot.inverted()
-    center = Vector((cx, cy, 0.0))
-    # geometría del rotor en coordenadas de mundo, centrada en el origen del rotor (se desplaza luego)
-    rw, rb, rp, rd = Acc(), Acc(), Acc(), Acc()
-    rw.lathe([(1.42, -0.1), (1.2, -0.08), (1.2, -0.02), (0.62, -0.02), (0.62, -0.02)], 36, lin(0x2a0f08), smooth=False)
-    # anillo de números (madera oscura) con los números en oro
-    # bolsillos: 37 cuñas entre r 0.62 y 1.2
-    order = L.wheel_order
-    n = len(order)
-    colmap = {'red': lin(RED), 'black': lin(0x15110f), 'green': lin(GREEN)}
-    cell_col = {c['n']: c['color'] for c in L.cells}
-    for i, num in enumerate(order):
-        a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
-        r0, r1 = 0.62, 1.2
-        z0, z1 = -0.0, -0.045
-        pts = [(r0 * math.cos(a0), r0 * math.sin(a0), z0), (r1 * math.cos(a0), r1 * math.sin(a0), z1), (r1 * math.cos(a1), r1 * math.sin(a1), z1), (r0 * math.cos(a1), r0 * math.sin(a1), z0)]
-        oface(rp, pts, colmap[cell_col[num]], (0, 0, 1))
-        # separador de latón (tira estrecha en el borde de la cuña)
-        fp = [(0.62 * math.cos(a0 - 0.012), 0.62 * math.sin(a0 - 0.012), 0.012), (0.62 * math.cos(a0 + 0.012), 0.62 * math.sin(a0 + 0.012), 0.012), (1.2 * math.cos(a0 + 0.012), 1.2 * math.sin(a0 + 0.012), -0.033), (1.2 * math.cos(a0 - 0.012), 1.2 * math.sin(a0 - 0.012), -0.033)]
-        oface(rb, fp, lin(BRASS_HI), (0, 0, 1))
-        # número en oro, sobre el anillo exterior, de pie hacia dentro
-        am = (a0 + a1) / 2
-        rr = 1.31
-        px, py = rr * math.cos(am), rr * math.sin(am)
-        h = 0.095
-        ux, uy = math.cos(am), math.sin(am)       # hacia fuera
-        vx, vy = -math.sin(am), math.cos(am)      # tangente
-        u0, v0, u1, v1 = DIG_RECT[num]
-        q = [(px - ux * h - vx * h, py - uy * h - vy * h, -0.07), (px - ux * h + vx * h, py - uy * h + vy * h, -0.07), (px + ux * h + vx * h, py + uy * h + vy * h, -0.07), (px + ux * h - vx * h, py + uy * h - vy * h, -0.07)]
-        oface(rd, q, lin(BRASS_HI), (0, 0, 1), [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
-    # cono central y torreta
-    rw.lathe([(0.62, -0.02), (0.55, 0.0), (0.3, 0.13), (0.12, 0.2)], 24, lin(0x3a160c), smooth=True)
-    rb.lathe([(0.12, 0.2), (0.14, 0.22), (0.07, 0.3), (0.05, 0.55), (0.05, 0.62)], 14, lin(BRASS), smooth=True)
-    rb.lathe([(0.1, 0.55), (0.13, 0.6), (0.07, 0.68), (0.0001, 0.72)], 12, lin(BRASS_HI), smooth=True)
+    """La torreta de la rueda, en el centro del cuenco (dentro del aro de barandilla del motor)."""
+    wood, brass = A('wood'), A('brass')
+    hr = L.r['hub']
+    dark = bake(Vector((0, 0, 1)), WHITE_C, 0.85)
+    wood.lathe([(hr - 0.05, 0.0), (hr - 0.12, 0.12), (0.8, 0.3), (0.5, 0.52), (0.2, 0.62)], 32, dark, smooth=True)
+    brass.lathe([(hr - 0.05, 0.02), (hr - 0.02, 0.07), (hr - 0.12, 0.14), (hr - 0.14, 0.04)], 32, lin(BRASS), smooth=True)
+    brass.lathe([(0.2, 0.6), (0.24, 0.64), (0.12, 0.74), (0.07, 0.95), (0.07, 1.05)], 16, lin(BRASS), smooth=True)
+    brass.lathe([(0.14, 0.98), (0.2, 1.05), (0.1, 1.18), (0.0001, 1.24)], 14, lin(BRASS_HI), smooth=True)
     for k in range(4):
-        a = math.pi / 2 * k
-        _tube(rb, Vector((0, 0, 0.5)), Vector((0.55 * math.cos(a), 0.55 * math.sin(a), 0.42)), 0.018, lin(BRASS_HI))
-        rb.mesh(*ico(1), lin(BRASS_HI), Matrix.Translation(Vector((0.55 * math.cos(a), 0.55 * math.sin(a), 0.42))) @ Matrix.Diagonal((0.04, 0.04, 0.04, 1)))
-    # la bola
-    ba = 2 * math.pi * 11.5 / n
-    rb.mesh(*ico(1), lin(0xf8f6f0), Matrix.Translation(Vector((1.0 * math.cos(ba), 1.0 * math.sin(ba), 0.0))) @ Matrix.Diagonal((0.05, 0.05, 0.05, 1)))
-    # empaquetado: rotor como padre (vacío) con los hijos con los vértices en el espacio rotado
-    parent = bpy.data.objects.new('anim_spin_wheel', None)
-    COLL.objects.link(parent)
-    parent.parent = ROOT_OB
-    parent.matrix_world = Matrix.Translation(Vector((cx, cy, 0.0))) @ rot
-    for acc, name, key in ((rw, 'nocast_wheel_wood', 'wood'), (rb, 'nocast_wheel_brass', 'brass'), (rp, 'nocast_wheel_pockets', 'pockets'), (rd, 'nocast_wheel_digits', 'digits')):
-        acc.build(name, M[key], parent=parent, xform=inv)
+        a = math.pi / 2 * k + math.pi / 4
+        _tube(brass, Vector((0, 0, 0.9)), Vector((0.55 * math.cos(a), 0.55 * math.sin(a), 0.62)), 0.02, lin(BRASS_HI))
+        brass.mesh(*ico(1), lin(BRASS_HI), Matrix.Translation(Vector((0.55 * math.cos(a), 0.55 * math.sin(a), 0.62))) @ Matrix.Diagonal((0.05, 0.05, 0.05, 1)))
 
 
 def build_bar(L):
@@ -1211,7 +1182,6 @@ def build_all(L):
     build_columns(L)
     build_slots(L)
     build_lounge(L)
-    build_signs(L)
     build_wheel(L)
     build_bar(L)
     # volcado de las mallas acumuladas (un nodo por material)
@@ -1350,9 +1320,9 @@ def render_checks(L, outdir, only='', gpu=False):
     bpy.context.scene.collection.objects.link(cam)
     sc.camera = cam
     shots = {
-        'aerial': ((0.0, -33.0, 6.2), (0.0, 6.0, 0.5), 38),
-        'table': ((-2.5, -24.5, 1.5), (0.0, 6.0, 0.2), 46),
-        'wheel': ((0.0, 17.0, 1.3), (0.0, 29.0, 0.0), 40),
+        'aerial': ((0.0, -27.0, 7.0), (0.0, 0.0, 0.0), 42),
+        'table': ((-3.0, -9.5, 1.6), (0.0, 7.0, 0.0), 50),
+        'wheel': ((2.6, -4.2, 2.0), (0.0, 0.0, 0.4), 45),
         'lounge': ((8.0, -4.0, 1.6), (13.5, 12.0, 0.8), 40),
         'slots': ((9.0, 20.0, 1.5), (19.0, 24.0, 1.0), 42),
         'ceiling': ((0.0, -30.0, 2.0), (0.0, 0.0, 6.0), 55),

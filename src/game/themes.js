@@ -508,8 +508,9 @@ export const THEMES = {
     trees: ['round'],
     flowers: false,
     indoor: true,
-    fogNear: 14,
-    fogFar: 60,
+    // bruma cálida de sala: la vista del mapa (~67 m de la mesa de 45 m) quedaba toda de niebla con 14-60
+    fogNear: 45,
+    fogFar: 130,
     grassMix: 'casino', attractions: 'night',
   },
   // Cyberpunk2078 (hoyo 15): ficha propia. Empezó igual que neon, pero no hereda nada: cambiar uno no toca al otro

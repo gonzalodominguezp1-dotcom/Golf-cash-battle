@@ -58,12 +58,15 @@
 /* esquema de la mesa */
 .rl-table { display: flex; flex-direction: column; align-items: center; gap: 8px; position: sticky; top: 8px; }
 .rl-svg { width: 100%; max-height: min(66vh, 560px); filter: drop-shadow(0 10px 20px rgba(0, 0, 0, .5)); }
-.rl-cell rect { stroke: rgba(233, 197, 104, .5); stroke-width: .08; transition: filter .2s; }
-.rl-cell--red rect { fill: var(--rl-red); } .rl-cell--black rect { fill: #26201d; } .rl-cell--green rect { fill: var(--rl-green); }
-.rl-cell text { font: 700 1.25px var(--display); fill: #fff6dc; pointer-events: none; }
+.rl-cell path { stroke: rgba(233, 197, 104, .5); stroke-width: .08; transition: filter .2s; }
+.rl-rim { fill: #3a1a0e; stroke: #c79a3c; stroke-width: .18; }
+.rl-bowl { fill: #0d5a30; stroke: rgba(233, 197, 104, .55); stroke-width: .1; }
+.rl-hub { fill: #2a120a; stroke: #e9c568; stroke-width: .14; }
+.rl-cell--red path { fill: var(--rl-red); } .rl-cell--black path { fill: #26201d; } .rl-cell--green path { fill: var(--rl-green); }
+.rl-cell text { font: 700 1.05px var(--display); fill: #fff6dc; pointer-events: none; }
 .rl-cell { opacity: .5; transition: opacity .2s; }
 .rl-cell.on { opacity: 1; }
-.rl-cell.on rect { filter: brightness(1.25); stroke: #fff0b8; stroke-width: .16; }
+.rl-cell.on path { filter: brightness(1.25); stroke: #fff0b8; stroke-width: .16; }
 .rl-tee circle { fill: #f2c94c; stroke: #fff; stroke-width: .22; transition: opacity .2s; }
 .rl-tee { opacity: .55; } .rl-tee.on { opacity: 1; }
 .rl-tee .rl-tee-pulse { fill: none; stroke: #fff0b8; stroke-width: .18; transform-origin: center; transform-box: fill-box; animation: rl-pulse 1.6s ease-out infinite; }

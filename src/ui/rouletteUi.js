@@ -1,6 +1,6 @@
 // La Ruleta: selector de franja, giro de la rueda y resultado. Solo DOM + canvas 2D (sin three.js): el motor del juego
 // se descarga mientras se elige. La lógica del giro y del trazado vive en src/game/roulette/.
-import { CELL_X, CELL_Z, ROWS, WHEEL_ORDER, ZERO_DEPTH, ZONES, cellCenter, colorOf, hitsZone, isPlenary, teeOfZone } from '../game/roulette/rouletteCourse.js';
+import { R_CUP, R_FIELD, R_HUB, R_POCKET_IN, R_POCKET_OUT, WHEEL_ORDER, ZONES, cellCenter, colorOf, hitsZone, isPlenary, teeOfZone } from '../game/roulette/rouletteCourse.js';
 import { POCKET_ANGLE, TAU, finalState, spinPlan, spinState } from '../game/roulette/rouletteSpin.js';
 import { esc, h } from '../screens/shared.js';
 import { t } from '../screens/texts/index.js';
@@ -14,27 +14,27 @@ const AUTO_ENTER_MS = 2600;
 const NUMBER_COLORS = { red: '#c4161c', black: '#15110f', green: '#0b7a3c' };
 const ZONE_TEXT = (id) => t(`roulette.zone${id}`);
 
-// ---------- esquema de la mesa (SVG) ----------
-// Arriba el 36 y abajo el 0, como se ve al jugar (se avanza hacia arriba). x de -5,4 a 5,4 y z de 22,4 a -22,4.
-function tableSvg() {
-  const W = 3 * CELL_X;
-  const sx = (x) => x + W / 2;
-  const sz = (z) => -z + (ROWS * CELL_Z + ZERO_DEPTH) / 2; // z del juego -> y del dibujo (arriba = 36)
-  const cells = [];
-  for (let n = 0; n <= 36; n++) {
+// ---------- esquema de la rueda (SVG) ----------
+// Vista desde arriba, como el campo: el 0 arriba y los números en el orden de la rueda europea. El centro de cada
+// bolsillo es donde irá el hoyo; los puntos de oro son las salidas de cada franja.
+function wheelSvg() {
+  const arc = TAU / WHEEL_ORDER.length;
+  const P = (r, a) => `${(r * Math.sin(a)).toFixed(3)} ${(-r * Math.cos(a)).toFixed(3)}`;
+  const pockets = WHEEL_ORDER.map((n, i) => {
+    const a0 = i * arc + 0.006, a1 = (i + 1) * arc - 0.006;
     const [x, z] = cellCenter(n);
-    const w = n === 0 ? W - 0.2 : CELL_X - 0.2;
-    const d = n === 0 ? ZERO_DEPTH - 0.2 : CELL_Z - 0.2;
-    cells.push(`<g class="rl-cell rl-cell--${colorOf(n)}" data-zone="${n === 0 ? 0 : Math.ceil(n / 12)}">
-      <rect x="${(sx(x) - w / 2).toFixed(2)}" y="${(sz(z) - d / 2).toFixed(2)}" width="${w.toFixed(2)}" height="${d.toFixed(2)}" rx="0.5"/>
-      <text x="${sx(x).toFixed(2)}" y="${(sz(z) + 0.45).toFixed(2)}" text-anchor="middle">${n}</text></g>`);
-  }
-  const tees = ZONES.map((z) => {
-    const [x, tz] = teeOfZone(z.id);
-    return `<g class="rl-tee" data-zone="${z.id}"><circle cx="${sx(x).toFixed(2)}" cy="${sz(tz).toFixed(2)}" r="1.15"/><circle class="rl-tee-pulse" cx="${sx(x).toFixed(2)}" cy="${sz(tz).toFixed(2)}" r="1.15"/></g>`;
+    const d = `M${P(R_POCKET_IN, a0)} L${P(R_POCKET_OUT, a0)} A${R_POCKET_OUT} ${R_POCKET_OUT} 0 0 1 ${P(R_POCKET_OUT, a1)} L${P(R_POCKET_IN, a1)} A${R_POCKET_IN} ${R_POCKET_IN} 0 0 0 ${P(R_POCKET_IN, a0)}Z`;
+    return `<g class="rl-cell rl-cell--${colorOf(n)}" data-zone="${n === 0 ? 0 : Math.ceil(n / 12)}">
+      <path d="${d}"/><text x="${x.toFixed(2)}" y="${(-z + 0.42).toFixed(2)}" text-anchor="middle">${n}</text></g>`;
+  });
+  const tees = ZONES.map((zn) => {
+    const [x, tz] = teeOfZone(zn.id);
+    return `<g class="rl-tee" data-zone="${zn.id}"><circle cx="${x.toFixed(2)}" cy="${(-tz).toFixed(2)}" r="1"/><circle class="rl-tee-pulse" cx="${x.toFixed(2)}" cy="${(-tz).toFixed(2)}" r="1"/></g>`;
   }).join('');
-  const hAll = ROWS * CELL_Z + ZERO_DEPTH;
-  return `<svg class="rl-svg" viewBox="${-0.6} ${-0.6} ${(W + 1.2).toFixed(2)} ${(hAll + 1.2).toFixed(2)}" role="img" aria-label="${esc(t('roulette.tableLabel'))}">${cells.join('')}${tees}</svg>`;
+  const bowl = `<circle class="rl-bowl" r="${R_POCKET_IN - 0.05}"/><circle class="rl-hub" r="${R_HUB}"/>`;
+  const rim = `<circle class="rl-rim" r="${R_FIELD}"/>`;
+  const v = R_FIELD + 0.6;
+  return `<svg class="rl-svg" viewBox="${-v} ${-v} ${2 * v} ${2 * v}" role="img" aria-label="${esc(t('roulette.tableLabel'))}">${rim}${bowl}${pockets.join('')}${tees}</svg>`;
 }
 
 /**
@@ -66,7 +66,7 @@ export function rouletteSelectView({ onPick, onBack }) {
           <div class="rl-zones">${ZONES.map(zoneBtn).join('')}</div>
         </section>
         <aside class="rl-table" aria-hidden="false">
-          ${tableSvg()}
+          ${wheelSvg()}
           <p class="rl-table-cap"><i class="rl-dot"></i>${esc(t('roulette.tee'))}</p>
         </aside>
       </div>

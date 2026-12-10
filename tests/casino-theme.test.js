@@ -66,7 +66,7 @@ test('casino: interior cálido, luz cenital sin neón, niebla propia y sin cielo
   assert.ok(y / Math.hypot(x, y, z) > 0.95, 'cenital');
   const sun = new THREE.Color(casino.sunColor);
   assert.ok(sun.r >= sun.g && sun.g > sun.b && sun.b > 0.55, 'blanca cálida');
-  assert.ok(casino.fogNear >= 12 && casino.fogNear <= 20 && casino.fogFar >= 55 && casino.fogFar <= 70, 'niebla de sala');
+  assert.ok(casino.fogNear >= 30 && casino.fogFar <= 150 && casino.fogFar > casino.fogNear, 'niebla de sala (la vista del mapa, a ~67 m, tiene que verse)');
   for (const k of ['hemiSky', 'hemiGround']) {
     const c = new THREE.Color(casino[k]);
     assert.ok(c.r > c.b, `${k} cálida`);
