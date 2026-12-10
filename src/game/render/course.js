@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { BALL_R, CUP_R, GRAVITY, LOOP_LANE, LOOP_LANE_HALF, WALL_HALF, moverPos, tubeTable, wallSegmentsOf } from '../physics.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { dirtMaps, grassMaps, iceTexture, rockFloorMaps, roughTone, slopeShadeTexture, softDotTexture, woodMaps } from './textures.js';
+import { dirtMaps, feltMaps, grassMaps, iceTexture, rockFloorMaps, roughTone, slopeShadeTexture, softDotTexture, woodMaps } from './textures.js';
+import { grassMixOf } from './assets/grass.js';
 import { buildPortal } from './portal.js';
 import { groundHeight, hasRelief, tierHeight } from './terrain.js';
 import { lavaMaterial, waterMaterial } from './lava.js';
@@ -19,6 +20,7 @@ import { makeVolcanicWall } from './assets/volcanicWall.js';
 import { fixedNeonColor, makeAsciiNeonWall } from './assets/neonWalls.js';
 import { makeIceWall } from './assets/iceWalls.js';
 import { makeStadiumWall } from './assets/stadiumWalls.js';
+import { makeCasinoWall } from './assets/casinoWalls.js';
 import { makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
 import { makeCupRim } from './assets/bordeHoyo.js';
@@ -46,6 +48,7 @@ export const WALL_FAMILY = Object.freeze({
   snow: 'ice', glacier: 'ice',
   heaven: 'stone',
   stadium: 'stadium',
+  casino: 'casino',
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
@@ -60,6 +63,8 @@ const WALL_MAKERS = {
   ice: (len, theme, i, level) => makeIceWall(len, theme, { level, seed: i }),
   // vallas LED de estadio: semilla = índice del segmento (solo desplaza el texto)
   stadium: (len, theme, i, level) => makeStadiumWall(len, theme, { level, seed: i }),
+  // barandillas de mesa de casino: semilla = índice del segmento (solo mueve las vetas y el acolchado)
+  casino: (len, theme, i, level) => makeCasinoWall(len, theme, { level, seed: i }),
 };
 
 /** Familia del muro nuevo del tema (por identidad en THEMES, como el laboratorio) o null. */
@@ -137,20 +142,31 @@ export function buildCourse(scene, course, theme) {
   const geo = grounded ? new THREE.ShapeGeometry(shape, 32) : new THREE.ExtrudeGeometry(shape, { depth: PLATFORM_DEPTH, bevelEnabled: false, curveSegments: 32 });
   geo.rotateX(-Math.PI / 2);
   if (!grounded) geo.translate(0, -PLATFORM_DEPTH, 0);
-  const grassM = neon ? { map: neonGridTexture(theme.grass, '#' + new THREE.Color(neon[0]).getHexString()) } : theme.rockFloor ? rockFloorMaps(theme.grass) : grassMaps(theme.grass);
+  // paño de casino (GRASS_MIXES.casino.felt): fieltro en lugar de césped, sin franjas de corte
+  const felt = !neon && !theme.rockFloor ? grassMixOf(theme)?.felt : null;
+  const grassM = neon ? { map: neonGridTexture(theme.grass, '#' + new THREE.Color(neon[0]).getHexString()) } : theme.rockFloor ? rockFloorMaps(theme.grass) : felt ? feltMaps(felt) : grassMaps(theme.grass);
   const grass = grassM.map;
-  grass.repeat.set(0.5, 0.5);
+  grass.repeat.set(felt ? 1 : 0.5, felt ? 1 : 0.5);
   const grassMat = neon
     ? new THREE.MeshStandardMaterial({ map: grass, emissiveMap: grass, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.6, metalness: 0.2 })
-    : new THREE.MeshStandardMaterial({ map: grass, normalMap: grassM.normalMap, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.92 });
+    : felt
+      ? feltMaterial(grassM, felt, course.outline)
+      : new THREE.MeshStandardMaterial({ map: grass, normalMap: grassM.normalMap, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.92 });
   // hoyo 15: charcos estáticos sobre el césped (solo visual, una malla; sin charcos en calidad baja)
   if (theme.cyberCity) createPuddles(scene, course, lift, quality().puddles);
   let platformMat = grassMat;
   if (!grounded) {
     // lateral de la maqueta: corte de terreno con capas de tierra y roca
-    const dirtM = dirtMaps(!!neon, !!theme.rockFloor);
-    dirtM.map.repeat.set(0.5, 1 / PLATFORM_DEPTH);
-    platformMat = [grassMat, new THREE.MeshStandardMaterial({ ...dirtM, roughness: 1 })];
+    // casino: el canto de la mesa es caoba lacada (no un corte de terreno)
+    if (felt) {
+      const woodM = woodMaps();
+      woodM.map.repeat.set(1 / 1.5, 1);
+      platformMat = [grassMat, new THREE.MeshStandardMaterial({ ...woodM, color: 0x6a3020, roughness: 0.4 })];
+    } else {
+      const dirtM = dirtMaps(!!neon, !!theme.rockFloor);
+      dirtM.map.repeat.set(0.5, 1 / PLATFORM_DEPTH);
+      platformMat = [grassMat, new THREE.MeshStandardMaterial({ ...dirtM, roughness: 1 })];
+    }
   }
   // con modelo glTF el césped (capa 'floor') y los laterales (capa 'banks': borde de la maqueta y orillas de los
   // canales de agua) van en dos mallas, para que el modelo pueda sustituir solo el césped
@@ -703,7 +719,7 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
   const k = (H + sink) / H;
   const crackMat = wall.crack?.material;
   // neón y estadio: su material ya es de un solo tramo (uniformes propios del golpe), no se clona
-  const perWall = new Set([...(family === 'neon' || family === 'stadium' ? wall.mats : []), crackMat].filter(Boolean));
+  const perWall = new Set([...(family === 'neon' || family === 'stadium' || family === 'casino' ? wall.mats : []), crackMat].filter(Boolean));
   const clones = new Map();
   const own = new Set(perWall);
   const mine = (m) => {
@@ -757,6 +773,31 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
   group.userData.courseWall = { family, wall, entry, h: H };
   scene.add(group);
   return entry;
+}
+
+/**
+ * Paño de casino: fieltro con brillo de terciopelo (sheen) y el centro de la mesa algo más claro (felt.center, que se
+ * apaga entre felt.centerR[0] y [1] m del centro del contorno). Solo dibujo.
+ */
+function feltMaterial(maps, felt, outline) {
+  const xs = outline.map((p) => p[0]), zs = outline.map((p) => p[1]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+  const mat = new THREE.MeshPhysicalMaterial({
+    map: maps.map, normalMap: maps.normalMap, normalScale: new THREE.Vector2(0.35, 0.35), roughness: 0.95,
+    sheen: 0.7, sheenRoughness: 0.75, sheenColor: new THREE.Color(felt.color).lerp(new THREE.Color(0xffffff), 0.35),
+  });
+  const u = { uFeltCenter: { value: new THREE.Vector4(cx, cz, felt.centerR[0], felt.centerR[1]) }, uFeltLift: { value: felt.center } };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vFeltXZ;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFeltXZ = position.xz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vFeltXZ;\nuniform vec4 uFeltCenter;\nuniform float uFeltLift;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= 1.0 + uFeltLift * (1.0 - smoothstep(uFeltCenter.z, uFeltCenter.w, distance(vFeltXZ, uFeltCenter.xy)));');
+  };
+  mat.customProgramCacheKey = () => 'gcb-felt';
+  return mat;
 }
 
 /**

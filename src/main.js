@@ -19,6 +19,8 @@ import { MatchService, PLAYER_COLORS, leaders } from './match/MatchService.js';
 import { raceCourse, RACE_RIVALS } from './game/race/raceCourse.js';
 import { bestTime, formatRaceTime, saveBestTime } from './game/race/raceRules.js';
 import { mountRaceHud, raceHudHtml, raceResultView } from './ui/raceUi.js';
+import { ROULETTE_NAME, ZONES, isPlenary, rouletteCourse, spinNumber } from './game/roulette/rouletteCourse.js';
+import { rouletteSelectView, rouletteSpinView } from './ui/rouletteUi.js';
 import { createBackend } from './backend/index.js';
 import { COURSES, MATCH_COURSE_COUNT, TIEBREAK_COURSE } from './game/courses.js';
 import { Bot } from './game/bots.js';
@@ -1745,6 +1747,70 @@ function freePlayResult(courseIndex, course, strokes, distance) {
   sfx.cup();
 }
 
+// ---------- La Ruleta (casino) ----------
+// Local y sin servidor (como el Modo Carrera): eliges franja (0, 1-12, 13-24 o 25-36), gira la ruleta y el número que
+// sale es el hoyo; tu franja decide dónde sales. Elegir el 0 y que salga el 0 gana sin dar un golpe.
+export function playRoulette() {
+  importGolfGame().catch(() => {});
+  // el motor y el modelo del casino se descargan mientras se elige la franja
+  import('./game/render/courseModel.js').then((m) => m.preloadCourseModel(rouletteCourse({ zone: 1, number: 1 }))).catch(() => {});
+  paintApp(rouletteSelectView({
+    onPick: (zone) => spinRoulette(zone),
+    onBack: () => go('freeplay'),
+  }));
+}
+
+function spinRoulette(zone) {
+  const number = spinNumber();
+  const view = rouletteSpinView({ zone, number, onEnter: () => enterRoulette(zone, number) });
+  paintApp(view);
+}
+
+function enterRoulette(zone, number) {
+  // el pleno (el 0 elegido y el 0 sale) acaba al momento: la salida ya es el hoyo
+  if (isPlenary(zone, number)) return rouletteResult(zone, number, rouletteCourse({ zone, number }), 0);
+  playRouletteHole(zone, number);
+}
+
+export function playRouletteHole(zone, number, { reuse = false } = {}) {
+  const course = rouletteCourse({ zone, number });
+  const label = ZONES[zone].label;
+  playScreen(null, {
+    course,
+    reuse,
+    freePlay: true,
+    title: ROULETTE_NAME,
+    subtitle: `${ROULETTE_NAME} · Franja ${label}`,
+    players: [{ id: 'me', name: 'Tú', color: '#00f076', isBot: false }],
+    timeLimit: null,
+    onRestartHole: () => playRouletteHole(zone, number),
+    onSelectMap: () => go('freeplay'),
+    courseNumber: null,
+    onDone: (g, strokes) => rouletteResult(zone, number, course, strokes),
+  });
+}
+
+// Resultado (estado «hole» de la ResultScreen): repetir = girar otra vez desde el selector de franja.
+function rouletteResult(zone, number, course, strokes) {
+  showResultScreen({
+    state: 'hole',
+    mode: 'free',
+    tier: null,
+    card: [{ strokes, par: course.par }],
+    pars: [course.par],
+    hole: { index: 0, holes: 1, par: course.par, strokes, dq: false, distance: null },
+    standings: null,
+    actions: {
+      nextNumber: null,
+      onNext: null,
+      onRetry: () => playRoulette(),
+      onMap: () => go('freeplay'),
+      onExit: () => goHome(),
+    },
+  });
+  sfx.cup();
+}
+
 // ---------- modo carrera ----------
 // Una vuelta al circuito de karting contra 7 bots que corren a la vez: gana el mejor tiempo. Solo local (sin servidor).
 const RACE_NAMES = ['Lucía', 'Marco', 'Sofía', 'Diego', 'Valen', 'Hugo', 'Nora', 'Iker', 'Alba', 'Leo', 'Carla', 'Mateo', 'Vera', 'Pablo'];
@@ -1985,6 +2051,7 @@ function startRouting(b) {
       reviveHubScene: () => { gamePreloader.release(); reviveHubScene(); },
       playFreePlay: (i) => playFreePlay(i),
       playRace: () => playRace(),
+      playRoulette: () => playRoulette(),
       openTutorial: () => openTutorialNow(), // «Ver tutorial» de Ajustes
     },
     // al entrar en Mesas, Ajustes o Mapas: cerrar el final y la sala en vivo, y liberar la partida

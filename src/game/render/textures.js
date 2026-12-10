@@ -98,6 +98,71 @@ export function grassTexture([a, b]) {
   });
 }
 
+/**
+ * Paño de ruleta (tema casino, GRASS_MIXES.casino.felt): fieltro de tejido fino. Grano por píxel, manchas muy suaves,
+ * fibras cortas en todas las direcciones (el fieltro no tiene hebra) y motas de pelusa claras; sin franjas de corte.
+ * La tesela mide 1 m (repeat 1 en uv de metros). El centro más claro de la mesa lo pone course.js (no va en la tesela).
+ */
+export function feltMaps(felt) {
+  return cached('feltMaps', [[felt.color, felt.fiber, felt.lint]], 2, () => withNormals(feltTexture(felt), 0.9));
+}
+
+export function feltTexture({ color, fiber = 0.1, lint = 0.05 }) {
+  return canvasTexture(detailSize(256), (g, n) => {
+    const base = new THREE.Color(color);
+    const r = rand(29);
+    const k = n / 256;
+    // grano por píxel con manchas suaves (ruido de valor de 8 celdas, que repite en la tesela)
+    const cells = 8, grid = Array.from({ length: cells * cells }, () => r());
+    const at = (x, y) => grid[(((y % cells) + cells) % cells) * cells + (((x % cells) + cells) % cells)];
+    const img = g.createImageData(n, n);
+    const d = img.data;
+    const rgb = [base.r, base.g, base.b].map((c) => Math.pow(c, 1 / 2.2) * 255); // a sRGB (la textura va en sRGB)
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const u = (x / n) * cells, v = (y / n) * cells, iu = Math.floor(u), iv = Math.floor(v);
+        const fu = u - iu, fv = v - iv, su = fu * fu * (3 - 2 * fu), sv = fv * fv * (3 - 2 * fv);
+        const m = at(iu, iv) + (at(iu + 1, iv) - at(iu, iv)) * su + (at(iu, iv + 1) - at(iu, iv)) * sv + (at(iu, iv) - at(iu + 1, iv) - at(iu, iv + 1) + at(iu + 1, iv + 1)) * su * sv;
+        const s = 1 + (m - 0.5) * 0.07 + (r() - 0.5) * fiber * 1.4;
+        const i = (y * n + x) * 4;
+        d[i] = Math.min(255, rgb[0] * s);
+        d[i + 1] = Math.min(255, rgb[1] * s);
+        d[i + 2] = Math.min(255, rgb[2] * s);
+        d[i + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    // fibras: trazos cortos y finos, claros y oscuros, en cualquier dirección
+    for (let i = 0; i < 3400 * k * k; i++) {
+      const x = r() * n, y = r() * n, l = (1.5 + r() * 3.5) * k, ang = r() * Math.PI * 2;
+      const light = r() > 0.5;
+      g.strokeStyle = light ? `rgba(190,240,200,${fiber * (0.5 + r() * 0.6)})` : `rgba(0,25,10,${fiber * (0.6 + r() * 0.7)})`;
+      g.lineWidth = (0.4 + r() * 0.5) * k;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + Math.cos(ang + 0.6) * l * 0.6, y + Math.sin(ang + 0.6) * l * 0.6, x + Math.cos(ang) * l, y + Math.sin(ang) * l);
+      g.stroke();
+    }
+    // motas de pelusa: puntitos claros y alguna hebra suelta más larga
+    for (let i = 0; i < 260 * k * k; i++) {
+      const x = r() * n, y = r() * n;
+      g.fillStyle = `rgba(235,245,225,${lint * (2 + r() * 4)})`;
+      g.beginPath();
+      g.arc(x, y, (0.5 + r() * 0.9) * k, 0, Math.PI * 2);
+      g.fill();
+    }
+    for (let i = 0; i < 18 * k * k; i++) {
+      const x = r() * n, y = r() * n, ang = r() * Math.PI * 2, l = (6 + r() * 8) * k;
+      g.strokeStyle = `rgba(225,235,215,${lint * 4})`;
+      g.lineWidth = 0.5 * k;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.bezierCurveTo(x + Math.cos(ang) * l * 0.4 + 2 * k, y + Math.sin(ang) * l * 0.4, x + Math.cos(ang) * l * 0.7 - 2 * k, y + Math.sin(ang) * l * 0.7, x + Math.cos(ang) * l, y + Math.sin(ang) * l);
+      g.stroke();
+    }
+  });
+}
+
 /** Suelo de la cámara de magma: basalto con losas, grietas y alguna veta encendida. */
 export function rockFloorMaps([a, b]) {
   return cached('rockFloorMaps', [[a, b]], 4, () => _rockFloorMaps([a, b]));
