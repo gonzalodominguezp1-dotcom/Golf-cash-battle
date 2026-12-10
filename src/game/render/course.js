@@ -25,7 +25,7 @@ import { makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
 import { makeCupRim } from './assets/bordeHoyo.js';
 import { makeRamp, rampStyleOf } from './assets/rampas.js';
-import { BOOST_LIFT, boostStyleOf, makeBoost } from './assets/aceleradores.js';
+import { BOOST_LIFT, RACE_BOOST_LIFT, boostStyleOf, makeBoost } from './assets/aceleradores.js';
 import { makePit, pitEdges, pitStyleOf } from './assets/huecos.js';
 import { bunkerStyleOf, makeBunker } from './assets/bunkeres.js';
 import { bumperHeight, makeBumper, makeMover, makeSpinner, MOVER_TOP, SPINNER_TOP } from './assets/obstaculos.js';
@@ -421,7 +421,7 @@ export function buildCourse(scene, course, theme) {
 
   // aceleradores con flechas animadas; en el hoyo 15 son amarillas y un pulso recorre cada una
   // hacia la dirección del impulso (solo en cyber2078: los demás hoyos no cambian)
-  const boosts = (course.boosts ?? []).map((b) => { const m = makeBoost(b, { level: getQuality(), style: boostStyleOf(theme, THEMES), cyber: !!theme.cyberCity }); m.group.position.set(b.x, lift(b.x, b.z) + BOOST_LIFT, b.z); scene.add(m.group); return m; });
+  const boosts = (course.boosts ?? []).map((b) => { const m = makeBoost(b, { level: getQuality(), style: boostStyleOf(theme, THEMES), cyber: !!theme.cyberCity }); m.group.position.set(b.x, lift(b.x, b.z) + BOOST_LIFT + (course.race ? RACE_BOOST_LIFT : 0), b.z); scene.add(m.group); return m; });
 
   // pendientes: sombreado de cuesta pegado al relieve (el relieve ya muestra la inclinación, sin flechas)
   (course.slopes ?? []).forEach((sl) => {
