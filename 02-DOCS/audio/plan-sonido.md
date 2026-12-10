@@ -41,3 +41,10 @@ Revisar uno a uno los efectos de `DEFS` y `SKIN_SETS`:
 > Seamless loop, 60-90 seconds, ends on the tonic.
 
 Entrega: exportar mp3 a `public/audio/music/lobby.mp3` y `public/audio/music/game.mp3`.
+
+## Estado
+
+- Ajustes de música y efectos: hechos.
+- Carga de archivos con fallback: hecha (en revisión).
+- Descarga de samples: pendiente, porque la red del entorno bloquea kenney.nl y opengameart.org.
+- Fases 2 y 3: pendientes de tener los samples.
