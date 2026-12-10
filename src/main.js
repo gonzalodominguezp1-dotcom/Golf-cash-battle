@@ -25,7 +25,7 @@ import { createBackend } from './backend/index.js';
 import { COURSES, MATCH_COURSE_COUNT, TIEBREAK_COURSE } from './game/courses.js';
 import { Bot } from './game/bots.js';
 import { segmentsOf } from './game/physics.js';
-import { enterFinale, isMuted, leaveFinale, setAmbientVolume, setMuted, setVolume, sfx, unlockAudio } from './game/audio.js';
+import { enterFinale, isMuted, leaveFinale, setAmbientVolume, setMusicVolume, setMuted, setMusic, setSfxVolume, setVolume, sfx, stopMusic, unlockAudio } from './game/audio.js';
 import { settings } from './settings/settings.js';
 import { lastSection, mountSettingsPanel } from './ui/settingsPanel.js';
 import { Progress } from './progress/Progress.js';
@@ -155,6 +155,8 @@ function applySound(s) {
   setMuted(s.sound.muted);
   setVolume(s.sound.master / 100);
   setAmbientVolume(s.sound.ambient / 100);
+  setMusicVolume(s.sound.music / 100);
+  setSfxVolume(s.sound.sfx / 100);
   document.querySelectorAll('.pill.mute').forEach((b) => (b.innerHTML = soundLabel()));
 }
 const toggleMute = () => settings.patch({ sound: { muted: !settings.peek().sound.muted } });
@@ -339,6 +341,7 @@ function reviveHubScene() {
   welcome?.start(); // popup de bienvenida pendiente (caducó la espera o no cargó la vista): se reintenta al llegar
   if (currentLive && !currentLive.finished && !currentLive.searching) return;
   if (game) releasePlay();
+  setMusic('lobby');
   hubPreloader.reload().then((scene) => {
     if (scene && hubPreloader.current() === scene && startCtx) startCtx.setHubScene(scene);
   });
@@ -639,6 +642,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
     </main>`);
   const gameClass = loadGolfGame();
   paintApp(view, { keepGame: keep });
+  setMusic('game');
   const here = stillHere();
   gameClass.then((GolfGame) => {
     if (!here() || !view.isConnected) { prepared?.dispose(); return; } // se salió de la pantalla mientras cargaba el motor
@@ -977,7 +981,7 @@ const claimAndCount = async () => {
 
 /** Sonidos del final: el ambiente del podio, el jingle con la medalla y las monedas con premio. */
 const finalHooks = (won, position) => ({
-  enter: () => enterFinale(),
+  enter: () => { stopMusic(); enterFinale(); },
   medal: () => sfx.endJingle(won, position),
   coins: () => sfx.coins(),
 });
@@ -2077,6 +2081,7 @@ function startRouting(b) {
   const hubWatch = createHubWatch({ getPartyWatch: () => partyWatch, rootId: ROOT_SCREEN, hasName: () => b.account?.profile?.username });
   router.subscribe(() => {
     const id = router.top?.id;
+    if (!game) setMusic('lobby'); // pantallas del router; en partida suena la pista de juego
     hubWatch(id);
     tutorialView?.onRoute(id);
     if (id === ROOT_SCREEN) {
