@@ -35,7 +35,7 @@ test('carrera: sentido horario, la pole es la casilla de delante y la parrilla v
 });
 
 test('carrera: los turbos están en pista, repartidos y empujan en el sentido de carrera', () => {
-  assert.equal(course.boosts.length, 4);
+  assert.equal(course.boosts.length, 7);
   const at = course.boosts.map((b) => nearestSample(C, b.x, b.z));
   for (const [k, b] of course.boosts.entries()) {
     for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
@@ -47,7 +47,7 @@ test('carrera: los turbos están en pista, repartidos y empujan en el sentido de
     assert.ok(dot > 0, 'el turbo empuja hacia atrás');
   }
   const sorted = [...at].sort((a, b) => a - b);
-  for (let k = 1; k < sorted.length; k++) assert.ok(sorted[k] - sorted[k - 1] > 40, 'turbos muy juntos');
+  for (let k = 1; k < sorted.length; k++) assert.ok(sorted[k] - sorted[k - 1] > 20, 'turbos muy juntos');
 });
 
 test('carrera: la bola nunca emboca (no hay hoyo)', () => {

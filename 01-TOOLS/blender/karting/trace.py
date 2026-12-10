@@ -75,7 +75,7 @@ ROAD_Z = -62.0  # eje de la carretera / autovía (horizontal)
 FENCE_OFF = 5.0  # valla perimetral a esta distancia del borde de la pista
 LIGHT_OFF = 2.0  # torres de focos a esta distancia del borde de la pista
 BOOST_SIZE = 2.6  # placa de turbo cuadrada (m); BOOST_AT = fracciones de vuelta donde buscarle sitio
-BOOST_AT = (0.265, 0.43, 0.73, 0.945)
+BOOST_AT = (0.265, 0.30, 0.43, 0.56, 0.63, 0.73, 0.945)
 FINISH_W = 0.6  # ancho de la franja de meta a cuadros
 
 

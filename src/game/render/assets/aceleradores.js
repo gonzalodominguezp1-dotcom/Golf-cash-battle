@@ -30,6 +30,8 @@ export const BOOST_BUDGET = { low: 10, medium: 10, high: 10 };
 export const BOOST_FRAME = 0.06;
 /** Altura sobre el green a la que lo coloca course.js: la placa ya lleva su grosor, así que va a ras. */
 export const BOOST_LIFT = 0;
+/** Modo carrera: el modelo de Blender pinta capas sobre el suelo (pianos 1,4 cm, chevrones 2 cm); la placa sube esto para no fundirse con ellas. */
+export const RACE_BOOST_LIFT = 0.04;
 /** Cara de arriba de la placa sobre el green (m). */
 export const BOOST_TOP = 0.008;
 /** Cuánto se entierra el pie del bisel bajo el green (m). */
