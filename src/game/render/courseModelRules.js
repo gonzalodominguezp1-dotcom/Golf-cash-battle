@@ -164,6 +164,8 @@ export function modelSpecOf(course) {
   if (!m || typeof m.url !== 'string' || !m.url) return null;
   const spec = { url: m.url, hide: Array.isArray(m.hide) ? m.hide : [] };
   if (typeof m.crowd === 'string' && m.crowd) spec.crowd = m.crowd;
+  // altura del techo (m): con la cámara por encima, los nodos `nocast_ceil_*` se ocultan (la vista aérea de una sala cerrada)
+  if (Number.isFinite(m.ceilingY)) spec.ceilingY = m.ceilingY;
   return spec;
 }
 

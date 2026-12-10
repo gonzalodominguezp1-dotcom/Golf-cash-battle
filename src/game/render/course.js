@@ -608,7 +608,7 @@ export function buildCourse(scene, course, theme) {
       pits.forEach((p) => p.update(t));
       bunkers.forEach((bk) => bk.update(t));
       lavaMats.forEach((m) => m.update(t));
-      if (shown) model?.update(t);
+      if (shown) { model?.update(t); model?.setCameraHeight?.(cam.y); }
       portalTime.value = t;
       portals.forEach((p) => p.update(t));
       (course.movers ?? []).forEach((m, i) => {

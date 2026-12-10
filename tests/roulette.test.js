@@ -35,8 +35,8 @@ test('ruleta: la rueda europea tiene los 37 números una vez y los colores de si
 
 test('ruleta: el campo es circular y cada número tiene su bolsillo en el anillo, sin pisarse', () => {
   const c = rouletteCourse({ zone: 1, number: 1 });
-  // contorno circular de radio R_FIELD (polígono de 48 lados)
-  assert.equal(c.outline.length, 48);
+  // contorno circular de radio R_FIELD (polígono de 36 lados)
+  assert.equal(c.outline.length, 36);
   for (const [x, z] of c.outline) assert.ok(Math.abs(Math.hypot(x, z) - R_FIELD) < 0.01);
   const pocketW = (2 * Math.PI * R_CUP) / 37;
   for (const n of numbers) {
@@ -186,4 +186,55 @@ test('giro: frena de forma continua (sin saltos) y la bola no sale de la pista',
   }
   assert.ok(prev.done);
   assert.throws(() => pocketCenter(40));
+});
+
+test('ruleta: los obstáculos no se tocan entre sí ni con los muros ni invaden los bolsillos', () => {
+  const c = rouletteCourse({ zone: 1, number: 5 });
+  const items = [];
+  for (const [i, b] of c.bumpers.entries()) items.push({ n: `ficha${i}`, kind: 'c', x: b.x, z: b.z, r: b.r + 0.1 });
+  for (const [i, s] of c.spinners.entries()) items.push({ n: `rastrillo${i}`, kind: 'c', x: s.x, z: s.z, r: s.len / 2 + 0.1 });
+  for (const [i, m] of c.movers.entries()) items.push({ n: `dado${i}`, kind: 'r', x: m.x, z: m.z, hw: m.axis === 'x' ? m.range + m.w / 2 : m.w / 2, hd: m.axis === 'x' ? m.d / 2 : m.range + m.d / 2 });
+  for (const [i, s] of c.sand.entries()) items.push({ n: `terciopelo${i}`, kind: 'r', x: s.x, z: s.z, hw: s.w / 2, hd: s.d / 2 });
+  for (const z of [1, 2, 3]) { const t = teeOfZone(z); items.push({ n: `salida${z}`, kind: 'c', x: t[0], z: t[1], r: 0.7 }); }
+  const segs = [];
+  c.walls.forEach((w, i) => segs.push({ n: `muro${i}`, a: w[0], b: w[1] }));
+  const dseg = (a, b, x, z) => {
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz);
+  };
+  // distancia de un punto a un rectángulo
+  const drect = (it, x, z) => Math.hypot(Math.max(Math.abs(x - it.x) - it.hw, 0), Math.max(Math.abs(z - it.z) - it.hd, 0));
+  const gap = (a, b) => {
+    if (a.kind === 'c' && b.kind === 'c') return Math.hypot(a.x - b.x, a.z - b.z) - a.r - b.r;
+    if (a.kind === 'c') return drect(b, a.x, a.z) - a.r;
+    if (b.kind === 'c') return drect(a, b.x, b.z) - b.r;
+    return Math.hypot(Math.max(Math.abs(a.x - b.x) - a.hw - b.hw, 0), Math.max(Math.abs(a.z - b.z) - a.hd - b.hd, 0));
+  };
+  const problemas = [];
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const g = gap(items[i], items[j]);
+      if (g < 0.5) problemas.push(`${items[i].n} ~ ${items[j].n}: ${g.toFixed(2)}`);
+    }
+  }
+  for (const it of items) {
+    let m = 9, who = '';
+    for (const s of segs) {
+      let g;
+      if (it.kind === 'c') g = dseg(s.a, s.b, it.x, it.z) - it.r;
+      else {
+        g = 9;
+        for (let k = 0; k <= 20; k++) {
+          const x = s.a[0] + (s.b[0] - s.a[0]) * k / 20, z = s.a[1] + (s.b[1] - s.a[1]) * k / 20;
+          g = Math.min(g, drect(it, x, z));
+        }
+      }
+      if (g < m) { m = g; who = s.n; }
+    }
+    if (m < 0.6) problemas.push(`${it.n} ~ ${who}: ${m.toFixed(2)}`);
+    const far = it.kind === 'c' ? Math.hypot(it.x, it.z) + it.r : Math.hypot(Math.abs(it.x) + it.hw, Math.abs(it.z) + it.hd);
+    if (far > 9.0) problemas.push(`${it.n} invade los bolsillos: ${far.toFixed(2)}`);
+  }
+  assert.deepEqual(problemas, []);
 });
