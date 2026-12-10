@@ -25,7 +25,7 @@ import { createBackend } from './backend/index.js';
 import { COURSES, MATCH_COURSE_COUNT, TIEBREAK_COURSE } from './game/courses.js';
 import { Bot } from './game/bots.js';
 import { segmentsOf } from './game/physics.js';
-import { enterFinale, isMuted, leaveFinale, setAmbientVolume, setMuted, setVolume, sfx, unlockAudio } from './game/audio.js';
+import { enterFinale, isMuted, leaveFinale, setAmbientVolume, setMusicVolume, setMuted, setSfxVolume, setVolume, sfx, unlockAudio } from './game/audio.js';
 import { settings } from './settings/settings.js';
 import { lastSection, mountSettingsPanel } from './ui/settingsPanel.js';
 import { Progress } from './progress/Progress.js';
@@ -155,6 +155,8 @@ function applySound(s) {
   setMuted(s.sound.muted);
   setVolume(s.sound.master / 100);
   setAmbientVolume(s.sound.ambient / 100);
+  setMusicVolume(s.sound.music / 100);
+  setSfxVolume(s.sound.sfx / 100);
   document.querySelectorAll('.pill.mute').forEach((b) => (b.innerHTML = soundLabel()));
 }
 const toggleMute = () => settings.patch({ sound: { muted: !settings.peek().sound.muted } });
