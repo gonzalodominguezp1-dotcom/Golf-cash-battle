@@ -1484,6 +1484,7 @@ export class GolfGame {
 
   #stepCine(realDt) {
     const c = this.cine;
+    c.setView((this.container.clientWidth || 1) / (this.container.clientHeight || 1), this.camera.fov);
     c.update(realDt);
     if (c.done) this.#endCine(true);
   }

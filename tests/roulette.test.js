@@ -248,7 +248,7 @@ test('ruleta: los obstáculos no se tocan entre sí ni con los muros ni invaden 
 });
 
 // ---------- secuencia de entrada ----------
-const { cineTimes } = await import('../src/game/render/rouletteCine.js');
+const { cineTimes, wideDistance } = await import('../src/game/render/rouletteCine.js');
 
 test('cine: dura lo que suman sus fases, el giro es el de siempre y con movimiento reducido es más corto', () => {
   const n = cineTimes(false), r = cineTimes(true);
@@ -256,4 +256,15 @@ test('cine: dura lo que suman sus fases, el giro es el de siempre y con movimien
   assert.ok(Math.abs(n.total - (n.spin + n.rest + n.morph + n.hold)) < 1e-9);
   assert.ok(n.total > 6 && n.total < 12, `duración rara: ${n.total}`);
   assert.ok(r.total < n.total / 2);
+});
+
+test('cine: la vista general abarca la rueda entera también en un móvil en vertical', () => {
+  const tanV = Math.tan((55 * Math.PI) / 360);
+  for (const aspect of [0.45, 0.56, 0.75, 1, 1.78]) {
+    const d = wideDistance(aspect, 55);
+    // el ancho visible a esa distancia (m) cubre el diámetro de la rueda con su borde
+    assert.ok(2 * d * tanV * aspect >= 28.4 - 1e-6, `aspecto ${aspect}: solo ${(2 * d * tanV * aspect).toFixed(1)} m`);
+  }
+  assert.equal(wideDistance(1.78, 55), 25.8, 'en horizontal no cambia');
+  assert.ok(wideDistance(0.45, 55) > wideDistance(0.75, 55));
 });

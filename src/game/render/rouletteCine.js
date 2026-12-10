@@ -15,6 +15,19 @@ const BALL_R = 0.21;
 const TRACK_WORLD_R = 12.3; // radio de la pista de la bola (m): justo fuera del anillo de bolsillos
 const FELT = 0x2d8a4b; // el paño que tapa el hoyo hasta que se transforma
 
+/** Radio de la rueda con su borde (m): lo que la vista general debe abarcar en horizontal. */
+const WHEEL_VIEW_R = 14.2;
+
+/**
+ * Distancia (m) a la que la cámara ve la rueda entera. En vertical (móvil, aspecto < 1) el campo de visión horizontal
+ * es estrecho y la rueda no cabe a la distancia de siempre: se aleja lo justo. `fov` = vertical, en grados.
+ */
+export function wideDistance(aspect, fov, base = 25.8) {
+  const tanV = Math.tan((Math.max(20, fov || 55) * Math.PI) / 360);
+  const tanH = tanV * Math.max(0.2, aspect || 1.6);
+  return Math.max(base, WHEEL_VIEW_R / tanH);
+}
+
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const easeInOut = (x) => { const t = clamp01(x); return t * t * (3 - 2 * t); };
 const easeOutBack = (x) => { const t = clamp01(x) - 1; return 1 + 2.4 * t * t * t + 1.4 * t * t; };
@@ -87,6 +100,7 @@ export function createRouletteCine({ scene, container, view, cup, number, text, 
   let shown = false;
   let disposed = false;
   const cam = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+  const viewport = { aspect: 1.6, fov: 55 };
 
   const ballAt = (st) => {
     const k = clamp01((st.radius - POCKET_R) / (TRACK_R - POCKET_R)); // 1 en la pista, 0 en el bolsillo
@@ -101,11 +115,14 @@ export function createRouletteCine({ scene, container, view, cup, number, text, 
     const kSpin = clamp01(t / T.spin);
     // vuelo general: órbita lenta a 15 m por encima del paño (con el techo oculto) y, al final del giro, bajada al hoyo
     const orbit = reduced ? 0.5 : 0.35 + 0.11 * Math.min(t, T.spin);
-    const wide = { pos: new THREE.Vector3(Math.sin(orbit) * 21, 15, -Math.cos(orbit) * 21), look: new THREE.Vector3(0, 0, 0) };
-    const push = easeInOut((t - T.spin * 0.6) / (T.spin * 0.4 + T.rest * 0.5));
-    const dist = 5.6 - 1.2 * easeInOut((t - T.spin) / (T.rest + T.morph + T.hold));
+    // en un móvil en vertical la vista general se aleja para que quepa la rueda entera, y la bajada al hoyo llega más tarde
+    const dFit = wideDistance(viewport.aspect, viewport.fov);
+    const narrow = clamp01((dFit - 25.8) / 20);
+    const wide = { pos: new THREE.Vector3(Math.sin(orbit) * 21, 15, -Math.cos(orbit) * 21).multiplyScalar(dFit / 25.8), look: new THREE.Vector3(0, 0, 0) };
+    const push = easeInOut((t - T.spin * (0.6 + 0.2 * narrow)) / (T.spin * (0.4 - 0.2 * narrow) + T.rest * 0.5));
+    const dist = (5.6 + 2.4 * narrow) - 1.2 * easeInOut((t - T.spin) / (T.rest + T.morph + T.hold));
     const [px, pz] = polar(R_CUP + dist, pocketAngle - 0.32);
-    const close = { pos: new THREE.Vector3(px, 3.2, pz), look: new THREE.Vector3(cx, 0.15, cz) };
+    const close = { pos: new THREE.Vector3(px, 3.2 + 1.6 * narrow, pz), look: new THREE.Vector3(cx, 0.15, cz) };
     cam.pos.copy(wide.pos).lerp(close.pos, push);
     cam.look.copy(wide.look).lerp(close.look, push);
     return kSpin;
@@ -117,6 +134,8 @@ export function createRouletteCine({ scene, container, view, cup, number, text, 
     times: T,
     /** Cámara del instante actual (objetos reutilizados: no se guardan). */
     camera: () => cam,
+    /** Aspecto (ancho/alto) y fov vertical de la cámara del juego: la vista general se adapta a la pantalla. */
+    setView(aspect, fov) { viewport.aspect = aspect; viewport.fov = fov; },
     update(dt) {
       if (disposed) return;
       t = Math.min(T.total, t + dt);
