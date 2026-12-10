@@ -101,11 +101,11 @@ function bounce(ball, nx, nz, overlap, surfVx = 0, surfVz = 0, rest = RESTITUTIO
   return 0;
 }
 
-function collideSegment(ball, seg, surfVx, surfVz, rest) {
+function collideSegment(ball, seg, surfVx, surfVz, rest, half = WALL_HALF) {
   const [cx, cz] = closestOnSegment(ball.x, ball.z, seg);
   const dx = ball.x - cx, dz = ball.z - cz;
   const d = hyp(dx, dz);
-  const minD = BALL_R + WALL_HALF;
+  const minD = BALL_R + half;
   if (d < minD && d > 1e-6) return bounce(ball, dx / d, dz / d, minD - d, surfVx, surfVz, rest);
   return 0;
 }
@@ -859,7 +859,8 @@ export function step(course, segs, ball, t, dt) {
     // velocidad de la superficie del aspa en el punto de contacto
     const [cx, cz] = closestOnSegment(ball.x, ball.z, seg);
     const svx = -sp.speed * (cz - sp.z), svz = sp.speed * (cx - sp.x);
-    hit = Math.max(hit, collideSegment(ball, seg, svx, svz));
+    // medio grueso de la barra: el de las paredes salvo que el aspa traiga el suyo (`half`: la barra de futbolín)
+    hit = Math.max(hit, collideSegment(ball, seg, svx, svz, RESTITUTION, sp.half));
   }
   for (const m of course.movers ?? []) {
     const p = moverPos(m, t);

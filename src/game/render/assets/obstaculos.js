@@ -13,7 +13,7 @@ import { DecorBuilder, decorLevel, glowLambert } from './decorKit.js';
 //   cactus    cactus con brazos y flores / eje con estrella / vagoneta de oro
 //   basalt    corona de obsidiana con el núcleo encendido / cuchillas con vetas de lava / gólem de magma
 //   neon      reactor con anillo y cristal / barra de energía / cubo con circuitos
-//   stadium   balón de fútbol (pentágonos y hexágonos) / aspersor de riego con chorros / peto acolchado del portero
+//   stadium   balón de fútbol (pentágonos y hexágonos) / barra de futbolín con dos jugadores / fila de jugadores del Madrid
 //   casino    pila de fichas de póker / rastrillo de crupier / dado (o fila de dados) de casino
 // - Lo que se ve es lo que choca: a la altura de la bola la seta mide su radio (como mucho, 4 cm de hueco); el aspa, su
 //   largo y 2 · WALL_HALF de grueso (como mucho, 1,2 cm de hueco a cada lado); y el bloque, su planta (la barca lleva
@@ -268,17 +268,73 @@ function log(b, x0, x1, { half = WALL_HALF, y0 = SPINNER_LIFT, y1 = SPINNER_LIFT
  * Barra de aviso: tramos simétricos de dos colores. Con `inset` queda algo por dentro de la zona de choque y más corta,
  * para que los refuerzos (`band`, o los que ponga la familia) la envuelvan y den el tamaño exacto sin parpadear.
  */
-function warnBar(b, len, s, { ch = 0.05, band = null, inset = 0 } = {}) {
+function warnBar(b, len, s, { ch = 0.05, band = null, inset = 0, half: H = WALL_HALF, y0 = SPINNER_LIFT, top = SPINNER_LIFT + SPINNER_H } = {}) {
   const count = Math.max(3, Math.min(9, 2 * Math.round(len / 0.7) + 1));
   const colors = s.warn.map((c, i) => [shade(c, 0.85, i ? 0 : s.warnGlow), paint(c, i ? 0 : s.warnGlow)]);
-  const body = len - (inset ? 0.02 : 0), half = WALL_HALF - inset, y1 = SPINNER_LIFT + SPINNER_H - inset;
+  const body = len - (inset ? 0.02 : 0), half = H - inset, y1 = top - inset;
   for (let i = 0; i < count; i++) {
-    log(b, -body / 2 + (body * i) / count, -body / 2 + (body * (i + 1)) / count, { half, y1, ch, caps: [i === 0, i === count - 1] }, ...colors[i % 2]);
+    log(b, -body / 2 + (body * i) / count, -body / 2 + (body * (i + 1)) / count, { half, y0, y1, ch, caps: [i === 0, i === count - 1] }, ...colors[i % 2]);
   }
   if (band === null) return;
   for (const side of [-1, 1]) {
     for (const [a, c] of [[len / 2 - 0.07, len / 2], [HUB_R + 0.02, HUB_R + 0.07]]) log(b, Math.min(side * a, side * c), Math.max(side * a, side * c), { ch }, shade(band, 0.8), paint(band));
   }
+}
+
+// ---------- futbolista del Madrid (familia stadium) ----------
+// Figura de bloques con la equipación blanca (camiseta, pantalón y medias), botas negras y, en el pecho y en la espalda,
+// el escudo del juego (el negro y oro del logo: escudo, corona y balón). Es de frente a +z, sin brazos, como los
+// muñecos de un futbolín. Altura total PLAYER_H; la planta es la que se le da (la de choque).
+const PLAYER_H = 0.5;
+const KIT = { boots: 0.045, socks: 0.17, shorts: 0.26, torso: 0.4 };
+
+/** Polígono convexo plano (CCW visto desde +z) en el plano z, mirando a `dir` (+1 delante, -1 detrás): abanico de n - 2 triángulos. */
+function plate(b, pts, z, dir, color) {
+  const at = (p) => [p[0], p[1], z];
+  for (let i = 1; i + 1 < pts.length; i++) {
+    if (dir > 0) tri(b, at(pts[0]), at(pts[i]), at(pts[i + 1]), color);
+    else tri(b, at(pts[0]), at(pts[i + 1]), at(pts[i]), color);
+  }
+}
+/** Escudo del logo: contorno oro, fondo negro, balón blanco y corona oro. (cx, cy) = centro; r = medio ancho. */
+function crest(b, cx, cy, r, z, dir, s) {
+  const gold = paint(s.colors[2] ?? 0xf2c94c, s.glow), ink = paint(s.colors[1] ?? 0x14161c), ball = paint(0xffffff, s.glow);
+  const shield = (k) => [[cx - r * k, cy + r * 1.05 * k], [cx - r * k, cy - r * 0.1 * k], [cx, cy - r * 1.15 * k], [cx + r * k, cy - r * 0.1 * k], [cx + r * k, cy + r * 1.05 * k]];
+  plate(b, shield(1), z, dir, gold);
+  plate(b, shield(0.78), z + dir * 0.0015, dir, ink);
+  plate(b, [[cx - r * 0.3, cy - r * 0.05], [cx + r * 0.3, cy - r * 0.05], [cx + r * 0.3, cy + r * 0.55], [cx - r * 0.3, cy + r * 0.55]], z + dir * 0.003, dir, ball);
+  plate(b, [[cx - r * 0.55, cy + r * 1.05], [cx + r * 0.55, cy + r * 1.05], [cx, cy + r * 1.75]], z + dir * 0.0015, dir, gold);
+}
+/**
+ * Un jugador entre x0 y x1 y z0 y z1 (planta de choque), con los pies en y0. `i` varía el pelo.
+ * Medias y botas ocupan toda la planta (es lo que toca la bola); camiseta y cabeza van algo por dentro.
+ */
+function footballer(b, [x0, x1], [z0, z1], y0, i, s) {
+  const white = paint(s.body), sock = shade(s.body, 0.94), boot = paint(s.colors[1] ?? 0x14161c), blue = paint(s.colors[0] ?? 0x1f4fd0, s.glow * 0.5);
+  const skin = paint([0xe8b890, 0xc98e63, 0xf1c9a5, 0x9a6a46][i % 4]);
+  const hair = paint([0x14161c, 0x5a3a22, 0xd9b44a, 0x2b1b12][(i * 3 + 1) % 4]);
+  const cx = (x0 + x1) / 2, w = x1 - x0, d = z1 - z0, y = (k) => y0 + k;
+  box(b, [x0, x1], [y(0), y(KIT.boots)], [z0, z1], boot);
+  box(b, [x0, x1], [y(KIT.boots), y(KIT.socks)], [z0, z1], sock);
+  // pantalón: algo por dentro, con la franja del lado en azul
+  const e = 0.006;
+  box(b, [x0 + e, x1 - e], [y(KIT.socks), y(KIT.shorts)], [z0 + e, z1 - e], white, white);
+  // camiseta: cuerpo, cuello oro y escudo delante y detrás
+  const ti = Math.min(0.03, w * 0.1), tz = Math.min(0.03, d * 0.12);
+  box(b, [x0 + ti, x1 - ti], [y(KIT.shorts), y(KIT.torso)], [z0 + tz, z1 - tz], white, white);
+  const zf = z1 - tz + 0.0015, zb = z0 + tz - 0.0015, cy = y(KIT.shorts) + 0.065, r = Math.min(0.038, (w - 2 * ti) * 0.28);
+  crest(b, cx, cy, r, zf, 1, s);
+  crest(b, cx, cy, r, zb, -1, s);
+  // franja azul en la cintura, delante y detrás
+  for (const [z, dir] of [[zf, 1], [zb, -1]]) plate(b, [[x0 + ti, y(KIT.shorts)], [x1 - ti, y(KIT.shorts)], [x1 - ti, y(KIT.shorts) + 0.016], [x0 + ti, y(KIT.shorts) + 0.016]], z, dir, blue);
+  // cabeza: cuello, cara y pelo (la tapa de arriba)
+  const hw = Math.min(0.09, w * 0.26), hz = Math.min(0.08, d / 2 - tz - 0.01);
+  box(b, [cx - hw, cx + hw], [y(KIT.torso), y(PLAYER_H)], [-hz + (z0 + z1) / 2, hz + (z0 + z1) / 2], skin, hair);
+}
+/** Fila de jugadores a lo largo de x (n = 1 a 4), de planta w x d, pies en y0. */
+function footballRow(b, w, d, y0, s) {
+  const n = Math.max(1, Math.min(4, Math.round(w / 0.34))), pw = w / n;
+  for (let i = 0; i < n; i++) footballer(b, [-w / 2 + i * pw, -w / 2 + (i + 1) * pw], [-d / 2, d / 2], y0, i, s);
 }
 
 // ---------- balón de fútbol (familia stadium) ----------
@@ -928,22 +984,25 @@ const SPINNERS = {
   },
   // aspersor de riego: tubo a franjas de aviso (azul y blanco), boquillas con chorros de agua que suben y se abren
   // hacia las puntas, y el cabezal del aspersor en el eje con su tapa del color del obstáculo
-  stadium(b, len, s, main, L) {
-    warnBar(b, len, s, { ch: 0.06 });
-    const y = SPINNER_LIFT + SPINNER_H, water = paint(0xbfe6ff, 0.35 + s.glow), mist = paint(0xffffff, 0.5 + s.glow);
-    const nozzle = shade(s.trim, 0.55);
-    const count = Math.max(1, Math.round((len / 2 - HUB_R) / 0.45));
-    for (const side of [-1, 1]) {
-      for (let k = 0; k < count; k++) {
-        const x = side * (HUB_R + 0.12 + ((len / 2 - HUB_R - 0.2) * (k + 0.5)) / count);
-        // boquilla: dado pequeño sobre el tubo
-        box(b, [x - 0.025, x + 0.025], [y - 0.01, y + 0.03], [-0.025, 0.025], nozzle, shade(s.trim, 0.8));
-        // tres chorros en abanico, cada vez más abiertos hacia la punta
-        const reach = 0.12 + 0.05 * k;
-        for (const [dx, hh] of [[-0.06, 0.2], [0.04, 0.28], [0.14, 0.22]]) {
-          const tx = side * Math.min(len / 2 - 0.03, Math.abs(x + side * (dx + reach * 0.4)));
-          spike(b, [x, y + 0.02, 0], [tx, y + hh + 0.04 * fixed(k, side + 2), 0], 0.014, 4, water, mist);
-        }
+  // barra de futbolín: barra a franjas de aviso (azul y blanco) con empuñaduras negras en las puntas y un jugador del
+  // Madrid a cada lado del eje, de pie sobre la barra. El eje (cabezal del aspersor) sigue siendo el de siempre.
+  // La barra choca con su grueso `half` (2 · half de ancho), que es lo que ocupan los jugadores.
+  stadium(b, len, s, main, L, half) {
+    const y0 = 0.03, top = 0.2, ink = s.colors[1] ?? 0x14161c;
+    // empuñaduras negras de 16 cm en las puntas (solo en las barras largas: en las cortas no cabrían los dos avisos)
+    const grip = len >= 2 ? 0.16 : 0;
+    warnBar(b, len - 2 * grip, s, { ch: 0.04, half, y0, top });
+    if (grip) {
+      for (const side of [-1, 1]) {
+        log(b, Math.min(side * (len / 2 - grip), side * (len / 2)), Math.max(side * (len / 2 - grip), side * (len / 2)), { half, y0, y1: top, ch: 0.04, caps: [side < 0, side > 0] }, shade(ink, 1.2), paint(ink, 0));
+      }
+    }
+    // un jugador por brazo, centrado entre el eje y la empuñadura
+    const arm = len / 2 - grip - HUB_R, pw = Math.min(0.3, arm * 0.9), inset = 0.006;
+    if (arm >= 0.12) {
+      for (const side of [-1, 1]) {
+        const cx = side * (HUB_R + arm / 2);
+        footballer(b, [cx - pw / 2, cx + pw / 2], [-half + inset, half - inset], top, side > 0 ? 0 : 1, s);
       }
     }
     // cabezal: base ancha, cuerpo gris, anillo del color del obstáculo y tapa giratoria con su boquilla
@@ -954,7 +1013,7 @@ const SPINNERS = {
       [0.7, 0.78, 0.5, 0.94, paint(s.body), shade(s.body, 0.85)],
       [0.5, 0.94, 0, 1, shade(s.trim, 0.6)],
     ]);
-    gem(b, [0, 0.62, 0], 0.05, 0.12, 0.03, 6, mist, water);
+    gem(b, [0, 0.62, 0], 0.05, 0.12, 0.03, 6, paint(0xffffff, 0.5 + s.glow), paint(0xbfe6ff, 0.35 + s.glow));
   },
 };
 
@@ -1192,23 +1251,20 @@ const MOVERS = {
   },
   // peto acolchado del portero: bloque blando con dos franjas blancas, el número 1 en los lados largos, el canto de
   // arriba en blanco y dos guantes de portero encima (oro, con la palma blanca)
-  stadium(b, w, d, s, main) {
-    const h = MOVER_H - 0.012, ch = 0.05, white = paint(s.body), pad = paint(main, s.glow * 0.5), sides = faces(w, d);
-    block(b, w, h, d, ch, shade(main, 0.55), pad, paint(s.trim));
-    for (const f of sides) {
-      for (const yy of [0.09, 0.27]) strip(b, onFace(f, 0.01, yy), onFace(f, f.len - 0.01, yy), f.n, 0.022, white);
-    }
-    // número 1 en el centro de los lados largos
-    for (const f of [sides[0], sides[2]]) {
-      const c = f.len / 2;
-      strip(b, onFace(f, c + 0.01, 0.13, 0.003), onFace(f, c + 0.01, 0.23, 0.003), f.n, 0.014, paint(s.colors[2] ?? 0xf2c94c, s.glow));
-      strip(b, onFace(f, c + 0.01, 0.23, 0.004), onFace(f, c - 0.025, 0.205, 0.004), f.n, 0.011, paint(s.colors[2] ?? 0xf2c94c, s.glow));
-    }
-    // guantes: palma blanca, dorso oro, apoyados en la tapa
-    const gx = Math.max(0.06, w / 2 - 0.12), gz = Math.min(0.06, d / 2 - 0.06);
-    for (const g of [-1, 1]) {
-      box(b, [g * gx - 0.055, g * gx + 0.055], [h - 0.004, MOVER_TOP - 0.03], [-gz - 0.035, -gz + 0.035], paint(0xf2c94c, s.glow), white);
-      box(b, [g * gx - 0.045, g * gx + 0.045], [MOVER_TOP - 0.03, MOVER_TOP], [-gz - 0.03, -gz + 0.03], white);
+  // fila de jugadores del Madrid, como una línea de futbolín: 3 o 4 de pie, hombro con hombro, con la equipación
+  // blanca y el escudo del juego en el pecho y la espalda. Se construye a lo largo de x; si la planta es más larga en z
+  // (una columna) se gira un cuarto de vuelta y mira hacia -x. Medias y botas llenan la planta (lo que toca la bola).
+  stadium(b, w, d, s) {
+    const start = b.pos.length;
+    footballRow(b, Math.max(w, d), Math.min(w, d), 0, s);
+    if (d <= w) return;
+    for (let i = start; i < b.pos.length; i += 3) {
+      const x = b.pos[i], z = b.pos[i + 2];
+      b.pos[i] = -z;
+      b.pos[i + 2] = x;
+      const nx = b.nor[i], nz = b.nor[i + 2];
+      b.nor[i] = -nz;
+      b.nor[i + 2] = nx;
     }
   },
 };
@@ -1236,10 +1292,13 @@ export function makeBumper({ r, level, style, index = 0 }) {
   return finish(b, 'obstacle-bumper');
 }
 
-/** Aspa giratoria con el eje en el origen y la barra a lo largo de x. len = largo de choque. */
-export function makeSpinner({ len, level, style, index = 0 }) {
+/**
+ * Aspa giratoria con el eje en el origen y la barra a lo largo de x. len = largo de choque; half = medio grueso de
+ * choque (el de las paredes salvo que el aspa lleve el suyo: course.spinners[i].half, la barra de futbolín).
+ */
+export function makeSpinner({ len, level, style, index = 0, half = WALL_HALF }) {
   const b = new DecorBuilder();
-  SPINNERS[familyOf(style)](b, len, style, mainOf(style, index), decorLevel(level));
+  SPINNERS[familyOf(style)](b, len, style, mainOf(style, index), decorLevel(level), half);
   return finish(b, 'obstacle-spinner');
 }
 

@@ -173,7 +173,6 @@ const ESTADIO_RAMPA = ramp({ x: 9.2, z: 14, w: 1.8, d: 1.5, maxV: 8 });
 const ESTADIO_SALTO = ramp({ x: -7.2, z: -12.6, w: 1.6, d: 1.6, dir: [1, 0], lift: 0.5, maxV: 7 });
 // el círculo central: muro de r 2,5 alrededor del punto central, abierto al este (±24°), donde empieza el túnel
 const ESTADIO_CIRCULO = [[2.28, 1.02], [1.67, 1.86], [0.77, 2.38], [-0.26, 2.49], [-1.25, 2.17], [-2.02, 1.47], [-2.45, 0.52], [-2.45, -0.52], [-2.02, -1.47], [-1.25, -2.17], [-0.26, -2.49], [0.77, -2.38], [1.67, -1.86], [2.28, -1.02]];
-const goalWalls = (z, s) => [[[-1.5, z], [-1.5, z + s * 1]], [[-1.5, z + s * 1], [1.5, z + s * 1]], [[1.5, z + s * 1], [1.5, z]]];
 
 export const COURSES = [
   {
@@ -838,9 +837,6 @@ export const COURSES = [
       // la barrera de la banda derecha: tapa la boca del túnel por abajo, se rodea por la orilla de banda
       [[4.6, 3.5], [11.9, 3.5]],
       [[11.9, 3.5], [11.9, -1.6]],
-      // las porterías: palos y red de fondo
-      ...goalWalls(-20.8, -1),
-      ...goalWalls(20.8, 1),
       // el área de la portería sur: quien sale del gol queda encerrado y solo sale por la izquierda
       [[-1.8, 19.5], [2.2, 19.5]],
       [[2.2, 19.5], [2.2, 22.9]],
@@ -861,24 +857,37 @@ export const COURSES = [
       { x: 2, z: 9.2, w: 2, d: 1.7 },
       { x: 11.2, z: -7, w: 2.3, d: 1.7 },
     ],
-    // aspersores de riego: aspas
+    // barras de futbolín (con un jugador a cada lado del eje): aspas. `half` = medio grueso de la barra (el de las paredes
+    // es 0,15): la barra mide 0,24 de ancho, lo que ocupan los jugadores
     spinners: [
-      { x: -9.2, z: 13.4, len: 2.6, speed: 1.1 },
-      { x: -9.2, z: -11.6, len: 2.6, speed: -1.2 },
-      { x: 0, z: -10.8, len: 2.6, speed: 1 },
-      { x: 9.2, z: 6.4, len: 2.6, speed: -1.1 },
+      { x: -9.2, z: 13.4, len: 2.6, half: 0.12, speed: 1.1 },
+      { x: -9.2, z: -11.6, len: 2.6, half: 0.12, speed: -1.2 },
+      { x: 0, z: -10.8, len: 2.6, half: 0.12, speed: 1 },
+      { x: 9.2, z: 6.4, len: 2.6, half: 0.12, speed: -1.1 },
     ],
+    // filas de jugadores del Madrid que se deslizan de lado a lado (3 o 4 en hombro con hombro, de 0,33 m cada uno)
     movers: [
-      // el portero
-      { x: 0, z: -20.4, w: 0.8, d: 0.45, axis: 'x', range: 1.2, speed: 1.5 },
-      // la orilla del córner de la ría
-      { x: 13.4, z: 10.5, w: 0.6, d: 0.6, axis: 'z', range: 1.3, speed: 1.2 },
-      { x: -1.5, z: 6.2, w: 0.6, d: 0.6, axis: 'x', range: 2, speed: 1.1 },
+      // el portero: tres jugadores que cubren de palo a palo (±1,5)
+      { x: 0, z: -20.4, w: 1, d: 0.3, axis: 'x', range: 1, speed: 1.5 },
+      // la orilla del córner de la ría: una columna de tres que sube y baja por la orilla (la planta es más larga en z)
+      { x: 13.4, z: 10.5, w: 0.3, d: 1, axis: 'z', range: 1.3, speed: 1.2 },
+      // el centro de la calle: cuatro jugadores
+      { x: -1.5, z: 6.2, w: 1.4, d: 0.3, axis: 'x', range: 1.6, speed: 1.1 },
     ],
     ramps: [ESTADIO_RAMPA.ramp, ESTADIO_SALTO.ramp],
-    // aceleradores: empujan como en el resto de hoyos
+    // aceleradores: empujan como en el resto de hoyos. Todos a favor del recorrido, a 1 m o más de cualquier valla y a
+    // 0,8 m o más de aspas, calvas y balones; ninguno cerca del hoyo (el de antes, a 3 m, empujaba la bola contra el
+    // círculo central)
     boosts: [
-      { x: -0.6, z: -3.2, w: 1.2, d: 1.8, dir: [0, 1], speed: 10 },
+      // calle izquierda, hacia arriba: tras la salida y tras el zigzag
+      { x: -6.3, z: 14.6, w: 1, d: 1.8, dir: [0, -1], speed: 10 },
+      { x: -12.6, z: -9.2, w: 1, d: 1.8, dir: [0, -1], speed: 10 },
+      // calle del centro, hacia abajo: al entrar por arriba y tras la fila de jugadores
+      { x: -2.7, z: -15.4, w: 1, d: 1.8, dir: [0, 1], speed: 10 },
+      { x: -2.4, z: 13.4, w: 1, d: 1.8, dir: [0, 1], speed: 10 },
+      // abajo, hacia la calle derecha (a lo largo del campo, por delante de la portería sur)
+      { x: 7, z: 19.3, w: 1.8, d: 1, dir: [1, 0], speed: 10 },
+      // calle derecha, hacia arriba: tras la ría
       { x: 13.4, z: 5.6, w: 1, d: 1.8, dir: [0, -1], speed: 10 },
     ],
     // la ría de la banda derecha: de la valla a 1,7 m de la línea de banda
