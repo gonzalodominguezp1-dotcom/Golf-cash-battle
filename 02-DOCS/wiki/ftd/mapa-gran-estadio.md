@@ -121,3 +121,8 @@ perfecto en 4-5, y todo el terreno (aceleradores, obstáculos, agua) recolocado.
   (el test de `courses.test.js` pide media <= par + 2,5 y 9 de 12 que acaban). Tests ajustados: aceleradores 14, rampas 14.
 - Vista previa regenerada (`course-21.webp`). `physics.js`/`courses.js` cambian: **`submit-hole` hay que redesplegarla**
   (espejo ya sincronizado con `pnpm sync:functions`).
+
+Ajuste (2026-12-10): la heatbox de las porterías pasa a ser invisible. Los palos y la red de fondo salen de `walls` y van en
+el campo nuevo `hitWalls` de `courses.js` (`goalWalls`); `segmentsOf` (`physics.js`) los incluye al chocar, pero
+`wallSegmentsOf` no, así que no se dibujan las vallas LED y solo se ve el marco y la red del modelo. Los demás hoyos no
+tienen `hitWalls` y no cambian.

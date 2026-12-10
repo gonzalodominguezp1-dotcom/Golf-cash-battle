@@ -169,7 +169,7 @@ const polyline = (pts) => pts.slice(1).map((p, i) => [pts[i], p]);
 // Los arcos van redondeados a mano (sin Math.sin: la física tiene que dar lo mismo en el navegador y en el servidor).
 // el salto sobre la primera valla: sube de la zona de salida a la del medio sin dar la vuelta por la abertura
 const ESTADIO_SALTO = ramp({ x: -2, z: 11.3, w: 1.6, d: 1.6, dir: [0, -1], lift: 0.5, maxV: 7 });
-// palos y red de fondo de una portería (medio ancho 1,5; fondo 1 m): z = línea de gol, s = hacia dónde se aleja el fondo
+// heatbox de una portería: palos y red de fondo (medio ancho 1,5; fondo 1 m): z = línea de gol, s = hacia dónde se aleja el fondo
 const goalWalls = (z, s) => [[[-1.5, z], [-1.5, z + s * 1]], [[-1.5, z + s * 1], [1.5, z + s * 1]], [[1.5, z + s * 1], [1.5, z]]];
 
 export const COURSES = [
@@ -824,11 +824,11 @@ export const COURSES = [
       // las dos vallas a lo ancho: la abertura va a la izquierda y después a la derecha
       [[-7.5, 9], [14.4, 9]],
       [[-14.4, -3], [7.5, -3]],
-      // las porterías: palos y red de fondo (la de arriba lleva el hoyo; la de abajo, la salida)
-      ...goalWalls(-20.8, -1),
-      ...goalWalls(20.8, 1),
       ...ESTADIO_SALTO.walls,
     ],
+    // heatbox de las porterías: palos y red de fondo, invisibles (el modelo ya dibuja los palos y la red). La de arriba lleva
+    // el hoyo; la de abajo, la salida
+    hitWalls: [...goalWalls(-20.8, -1), ...goalWalls(20.8, 1)],
     // balones: rebotan
     bumpers: [
       { x: 5, z: 15.5, r: 0.35 },

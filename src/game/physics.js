@@ -70,9 +70,12 @@ export function wallSegmentsOf(course) {
   return segs.concat(course.walls);
 }
 
-/** Todo contra lo que choca la bola: las paredes y la estructura de los loopings (que ya dibuja su carril). */
+/**
+ * Todo contra lo que choca la bola: las paredes, la estructura de los loopings (que ya dibuja su carril) y las
+ * paredes invisibles (`hitWalls`: la heatbox de las porterías, que ya llevan sus palos y su red en el modelo).
+ */
 export function segmentsOf(course) {
-  return wallSegmentsOf(course).concat((course.loops ?? []).flatMap(loopWalls));
+  return wallSegmentsOf(course).concat(course.hitWalls ?? [], (course.loops ?? []).flatMap(loopWalls));
 }
 
 export function spinnerSegment(sp, t) {
