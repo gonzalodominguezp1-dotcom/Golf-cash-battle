@@ -159,20 +159,18 @@ const CIELO_ESPIRAL = [[-0.65, 1.44], [-0.65, -1.6], [-0.87, -2.41], [-1.35, -3.
 const polyline = (pts) => pts.slice(1).map((p, i) => [pts[i], p]);
 
 // El Gran Estadio: un hoyo grande dentro de un estadio de fútbol clásico, sobre el césped del terreno de juego
-// (26,8 x 41,6 m entre líneas, el campo a escala 0,4). Tres calles a lo largo del campo en serpentina: se sale abajo a
-// la izquierda, se sube por la banda izquierda, se baja por el centro y se sube por la banda derecha hasta el túnel que
-// entra al círculo central, donde está el hoyo (el punto central).
-// - Atajo del gol: arriba, la portería norte (con portero: un bloque que va de palo a palo) lleva dentro un portal.
-//   Quien marca sale en la portería sur y se ahorra la calle del centro entera.
-// - En la banda derecha, la ría cruza el campo: se salta con la rampa (solo a tope) o se rodea por la orilla del
-//   córner, estrecha y con un bloque.
-// Jugando perfecto y a tope de fuerza sale en 7-8 (scripts/route-planner.mjs); la media ronda 15-20.
+// (26,8 x 41,6 m entre líneas, el campo a escala 0,4). Se sale de la portería sur y el hoyo está en el punto de penalti
+// de la portería norte, con el portero (una fila de tres jugadores) detrás, en la línea de gol.
+// - Tres vallas a lo ancho del campo, con la abertura alternando (izquierda, derecha, izquierda): se cruza el campo en
+//   zigzag. En cada abertura gira una barra de futbolín.
+// - Atajo: una rampa salta la primera valla y se ahorra la travesía por la izquierda (solo con fuerza).
+// - Ante la portería, dos estanques a los lados dejan un pasillo central: hay que colocarse en el centro para tirar.
+// Jugando perfecto y a tope de fuerza sale en 4-5 (scripts/route-planner.mjs); la media ronda 10.
 // Los arcos van redondeados a mano (sin Math.sin: la física tiene que dar lo mismo en el navegador y en el servidor).
-const ESTADIO_RAMPA = ramp({ x: 9.2, z: 14, w: 1.8, d: 1.5, maxV: 8 });
-// el salto de la banda izquierda: salta la valla de la calle del centro y se ahorra subir hasta el fondo
-const ESTADIO_SALTO = ramp({ x: -7.2, z: -12.6, w: 1.6, d: 1.6, dir: [1, 0], lift: 0.5, maxV: 7 });
-// el círculo central: muro de r 2,5 alrededor del punto central, abierto al este (±24°), donde empieza el túnel
-const ESTADIO_CIRCULO = [[2.28, 1.02], [1.67, 1.86], [0.77, 2.38], [-0.26, 2.49], [-1.25, 2.17], [-2.02, 1.47], [-2.45, 0.52], [-2.45, -0.52], [-2.02, -1.47], [-1.25, -2.17], [-0.26, -2.49], [0.77, -2.38], [1.67, -1.86], [2.28, -1.02]];
+// el salto sobre la primera valla: sube de la zona de salida a la del medio sin dar la vuelta por la abertura
+const ESTADIO_SALTO = ramp({ x: -2, z: 11.3, w: 1.6, d: 1.6, dir: [0, -1], lift: 0.5, maxV: 7 });
+// heatbox de una portería: palos y red de fondo (medio ancho 1,5; fondo 1 m): z = línea de gol, s = hacia dónde se aleja el fondo
+const goalWalls = (z, s) => [[[-1.5, z], [-1.5, z + s * 1]], [[-1.5, z + s * 1], [1.5, z + s * 1]], [[1.5, z + s * 1], [1.5, z]]];
 
 export const COURSES = [
   {
@@ -808,93 +806,74 @@ export const COURSES = [
   },
   {
     name: 'El Gran Estadio',
-    tip: 'Sube por la banda, baja por el centro y sube por la otra banda hasta el círculo central. Atajo: ¡marca gol en la portería norte y sales en la sur!',
-    par: 18,
+    tip: 'Sal de la portería, cruza el campo en zigzag y mete la bola en el punto de penalti de la portería contraria. Atajo: la rampa salta la primera valla.',
+    par: 10,
     maxStrokes: 30,
     theme: 'stadium',
     // el estadio, las gradas, la cubierta, las torres y el césped del campo (con sus rayas y líneas) son del modelo de
     // Blender (01-TOOLS/blender/estadio). Se ocultan el césped, el terreno, el decorado y el fondo del motor; los muros,
-    // la rampa, la ría, las calvas, los aspersores, el portero y el hoyo son los assets del juego
+    // la rampa, los estanques, las calvas, las barras de futbolín, los jugadores y el hoyo son los assets del juego
     model: { url: '/models/estadio-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop'], crowd: '/models/estadio-crowd.json' },
     // la vista general encuadra el estadio entero (con su cubierta), no solo el campo
     view: { minX: -44, maxX: 44, minZ: -52, maxZ: 52, maxY: 12 },
     aimYaw: 0,
-    tee: [-9.2, 20],
-    cup: [0, 0],
+    tee: [0, 21.2],
+    cup: [0, -16.4],
     outline: [[-13.5, 22.8], [13.5, 22.8], [14.3, 22], [14.3, -22], [13.5, -22.8], [-13.5, -22.8], [-14.3, -22], [-14.3, 22]],
     walls: [
-      // las dos vallas que separan las calles: la de la izquierda se abre arriba y la de la derecha abajo
-      [[-4.6, 22.9], [-4.6, -17.9]],
-      [[4.6, -22.9], [4.6, -1]],
-      [[4.6, 1], [4.6, 17.9]],
-      // el zigzag de la banda izquierda: dos vallas alternas obligan a cambiar de lado
-      [[-14.4, 8], [-8, 8]],
-      [[-4.5, -6], [-10.9, -6]],
-      // el túnel de la banda derecha al círculo central
-      [[4.6, 1], [2.28, 1]],
-      [[4.6, -1], [2.28, -1]],
-      ...polyline(ESTADIO_CIRCULO),
-      // la barrera de la banda derecha: tapa la boca del túnel por abajo, se rodea por la orilla de banda
-      [[4.6, 3.5], [11.9, 3.5]],
-      [[11.9, 3.5], [11.9, -1.6]],
-      // el área de la portería sur: quien sale del gol queda encerrado y solo sale por la izquierda
-      [[-1.8, 19.5], [2.2, 19.5]],
-      [[2.2, 19.5], [2.2, 22.9]],
-      ...ESTADIO_RAMPA.walls,
+      // las tres vallas a lo ancho: la abertura va a la izquierda, a la derecha y otra vez a la izquierda
+      [[-7.5, 9], [14.4, 9]],
+      [[-14.4, -3], [7.5, -3]],
+      [[-7.5, -10], [14.4, -10]],
       ...ESTADIO_SALTO.walls,
     ],
+    // heatbox de las porterías: palos y red de fondo, invisibles (el modelo ya dibuja los palos y la red). La de arriba lleva
+    // el hoyo; la de abajo, la salida
+    hitWalls: [...goalWalls(-20.8, -1), ...goalWalls(20.8, 1)],
     // balones: rebotan
     bumpers: [
-      { x: -7.2, z: 2.3, r: 0.35 },
-      { x: -11.2, z: -15.4, r: 0.35 },
-      { x: 2.6, z: -15.4, r: 0.35 },
-      { x: 6.9, z: 16.5, r: 0.35 },
+      { x: 5, z: 15.5, r: 0.35 },
+      { x: -6, z: 2, r: 0.35 },
+      { x: -1.5, z: -8.8, r: 0.35 },
+      { x: 7, z: -11.5, r: 0.35 },
     ],
     // calvas de tierra: frenan
     sand: [
-      { x: -9.6, z: -1.5, w: 2.5, d: 1.8 },
-      { x: -2.8, z: -9.2, w: 2, d: 1.7 },
-      { x: 2, z: 9.2, w: 2, d: 1.7 },
-      { x: 11.2, z: -7, w: 2.3, d: 1.7 },
+      { x: 6, z: 4.5, w: 2.4, d: 1.8 },
+      { x: -4, z: -8, w: 2.4, d: 1.8 },
+      { x: 9, z: -8, w: 2, d: 1.7 },
+      { x: -11, z: -14.5, w: 2.3, d: 1.7 },
     ],
-    // barras de futbolín (con un jugador a cada lado del eje): aspas. `half` = medio grueso de la barra (el de las paredes
-    // es 0,15): la barra mide 0,24 de ancho, lo que ocupan los jugadores
+    // barras de futbolín (con un jugador a cada lado del eje), una en cada abertura de las vallas: aspas. `half` = medio
+    // grueso de la barra (el de las paredes es 0,15): la barra mide 0,24 de ancho, lo que ocupan los jugadores
     spinners: [
-      { x: -9.2, z: 13.4, len: 2.6, half: 0.12, speed: 1.1 },
-      { x: -9.2, z: -11.6, len: 2.6, half: 0.12, speed: -1.2 },
-      { x: 0, z: -10.8, len: 2.6, half: 0.12, speed: 1 },
-      { x: 9.2, z: 6.4, len: 2.6, half: 0.12, speed: -1.1 },
+      { x: -10.9, z: 9, len: 2.6, half: 0.12, speed: 1.1 },
+      { x: 10.9, z: -3, len: 2, half: 0.12, speed: -1.2 },
+      { x: -10.9, z: -10, len: 2, half: 0.12, speed: 1 },
     ],
     // filas de jugadores del Madrid que se deslizan de lado a lado (3 o 4 en hombro con hombro, de 0,33 m cada uno)
     movers: [
-      // el portero: tres jugadores que cubren de palo a palo (±1,5)
-      { x: 0, z: -20.4, w: 1, d: 0.3, axis: 'x', range: 1, speed: 1.5 },
-      // la orilla del córner de la ría: una columna de tres que sube y baja por la orilla (la planta es más larga en z)
-      { x: 13.4, z: 10.5, w: 0.3, d: 1, axis: 'z', range: 1.3, speed: 1.2 },
-      // el centro de la calle: cuatro jugadores
-      { x: -1.5, z: 6.2, w: 1.4, d: 0.3, axis: 'x', range: 1.6, speed: 1.1 },
+      // el portero: tres jugadores que van de palo a palo (±1,5), detrás del hoyo: lo que pasa de largo, rebota
+      { x: 0, z: -18.2, w: 1, d: 0.3, axis: 'x', range: 1, speed: 1.3 },
+      // entre las dos vallas: cuatro jugadores
+      { x: 2, z: 3.5, w: 1.4, d: 0.3, axis: 'x', range: 2.2, speed: 1.1 },
+      // la banda derecha, tras la segunda valla: una columna de tres que sube y baja
+      { x: 12.6, z: -6.5, w: 0.3, d: 1, axis: 'z', range: 1.3, speed: 1.2 },
     ],
-    ramps: [ESTADIO_RAMPA.ramp, ESTADIO_SALTO.ramp],
-    // aceleradores: empujan como en el resto de hoyos. Todos a favor del recorrido, a 1 m o más de cualquier valla y a
-    // 0,8 m o más de aspas, calvas y balones; ninguno cerca del hoyo (el de antes, a 3 m, empujaba la bola contra el
-    // círculo central)
+    ramps: [ESTADIO_SALTO.ramp],
+    // aceleradores: empujan como en el resto de hoyos. Siguen el zigzag: cada uno lanza la bola hacia la siguiente abertura
     boosts: [
-      // calle izquierda, hacia arriba: tras la salida y tras el zigzag
-      { x: -6.3, z: 14.6, w: 1, d: 1.8, dir: [0, -1], speed: 10 },
-      { x: -12.6, z: -9.2, w: 1, d: 1.8, dir: [0, -1], speed: 10 },
-      // calle del centro, hacia abajo: al entrar por arriba y tras la fila de jugadores
-      { x: -2.7, z: -15.4, w: 1, d: 1.8, dir: [0, 1], speed: 10 },
-      { x: -2.4, z: 13.4, w: 1, d: 1.8, dir: [0, 1], speed: 10 },
-      // abajo, hacia la calle derecha (a lo largo del campo, por delante de la portería sur)
-      { x: 7, z: 19.3, w: 1.8, d: 1, dir: [1, 0], speed: 10 },
-      // calle derecha, hacia arriba: tras la ría
-      { x: 13.4, z: 5.6, w: 1, d: 1.8, dir: [0, -1], speed: 10 },
+      { x: -4, z: 16, w: 1.8, d: 1, dir: [-1, 0], speed: 10 },
+      { x: -4, z: 6.5, w: 2.6, d: 1.2, dir: [1, 0], speed: 10 },
+      { x: 5.5, z: -5.2, w: 2.4, d: 1.2, dir: [-1, 0], speed: 10 },
+      { x: -11, z: -7.2, w: 1.2, d: 1.8, dir: [0, -1], speed: 10 },
     ],
-    // la ría de la banda derecha: de la valla a 1,7 m de la línea de banda
-    lava: [{ poly: [[4.75, 12], [12.6, 12], [12.6, 8.9], [4.75, 8.9]], flow: [1, 0], water: true }],
-    // gol en la portería norte: sale en la sur
-    portals: [{ a: [0, -21.4], b: [0, 21.3], r: 0.4 }],
-    waypoints: [[-6.3, 12], [-6.3, 4], [-12.4, -2], [-12.4, -9], [-9.2, -19.3], [-2.7, -19.6], [-2.5, -4.6], [-3.1, 4.6], [-0.8, 19.3], [9.2, 19.3], [13.4, 13.1], [13.4, 7.7], [13.1, -2.8], [9.2, -0.4], [3.1, 0]],
+    // dos estanques ante la portería: dejan libre el pasillo central
+    lava: [
+      { poly: [[-11, -19], [-2.4, -19], [-2.4, -14.2], [-11, -14.2]], flow: [1, 0], water: true },
+      { poly: [[2.4, -19], [11, -19], [11, -14.2], [2.4, -14.2]], flow: [-1, 0], water: true },
+    ],
+    waypoints: [[-11, 6], [10.5, 1], [11, -6], [-11, -6.5], [-11, -12], [0, -12.5]],
   },
 ];
 

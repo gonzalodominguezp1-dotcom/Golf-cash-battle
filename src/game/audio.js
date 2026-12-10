@@ -4,10 +4,15 @@
 
 let ctx = null;
 let master = null;
+let sfxBus = null; // efectos (golpes, rebotes, skins, rodar, hinchada)
+let musicBus = null; // música de fondo
 let reverb = null;
 let muted = false;
 let volume = 1; // volumen general 0..1 (ajustes)
 let ambientVolume = 0.6; // volumen del sonido ambiente 0..1 (ajustes)
+let sfxVolume = 1; // volumen de los efectos 0..1 (ajustes)
+let musicVolume = 0.7; // volumen de la música 0..1 (ajustes)
+const MUSIC = 0.5; // ganancia de la música con su volumen al 100 %
 const MASTER = 0.9;
 const AMBIENT = 0.2; // ganancia del ambiente con su volumen al 100 %
 const masterGain = () => (muted ? 0 : MASTER * volume);
@@ -199,11 +204,17 @@ export function unlockAudio() {
       master = ctx.createGain();
       master.gain.value = masterGain();
       master.connect(comp).connect(ctx.destination);
+      sfxBus = ctx.createGain();
+      sfxBus.gain.value = sfxVolume;
+      sfxBus.connect(master);
+      musicBus = ctx.createGain();
+      musicBus.gain.value = MUSIC * musicVolume;
+      musicBus.connect(master);
       reverb = ctx.createConvolver();
       reverb.buffer = impulse();
       const wet = ctx.createGain();
       wet.gain.value = 0.22;
-      reverb.connect(wet).connect(master);
+      reverb.connect(wet).connect(sfxBus);
       for (const [k, make] of Object.entries(DEFS)) {
         const data = make();
         const b = ctx.createBuffer(1, data.length, SR);
@@ -216,6 +227,8 @@ export function unlockAudio() {
   } catch {
     ctx = null;
   }
+  // música pedida antes de que hubiera contexto (necesita gesto del usuario): arranca ahora
+  if (ctx && musicWant && !music) setMusic(musicWant);
 }
 
 export function setMuted(m) {
@@ -235,6 +248,68 @@ export function setAmbientVolume(v) {
   if (ctx && ambient?.g) ambient.g.gain.setTargetAtTime(AMBIENT * ambientVolume, ctx.currentTime, 0.1);
 }
 
+/** Volumen de los efectos (golpes, rebotes, skins, hinchada), de 0 a 1. */
+export function setSfxVolume(v) {
+  sfxVolume = Math.min(1, Math.max(0, Number(v) || 0));
+  if (ctx && sfxBus) sfxBus.gain.setTargetAtTime(sfxVolume, ctx.currentTime, 0.03);
+}
+
+/** Volumen de la música, de 0 a 1. */
+export function setMusicVolume(v) {
+  musicVolume = Math.min(1, Math.max(0, Number(v) || 0));
+  if (ctx && musicBus) musicBus.gain.setTargetAtTime(MUSIC * musicVolume, ctx.currentTime, 0.1);
+}
+
+// ---- música de fondo: archivos en /audio/music/<pista>.mp3 (bucle con fundido) ----
+// Si el archivo no existe, no suena nada y no hay error: así se puede probar pista a pista.
+const musicCache = {};
+let music = null; // { name, src, g }
+let musicWant = null; // pista pedida (por si llega la descarga tarde)
+
+/** Pone una pista en bucle ('lobby' | 'game'). Sin nombre, la para con un fundido. */
+export async function setMusic(name) {
+  musicWant = name || null;
+  if (music && music.name === name) return;
+  stopMusicNow(1.2);
+  if (!ctx || !name || finale) return;
+  try {
+    if (!musicCache[name]) {
+      musicCache[name] = fetch(`/audio/music/${name}.mp3`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sin pista'))))
+        .then((a) => ctx.decodeAudioData(a));
+    }
+    const buf = await musicCache[name];
+    if (musicWant !== name || !ctx || finale) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    g.gain.setTargetAtTime(1, ctx.currentTime, 0.6);
+    src.connect(g).connect(musicBus);
+    src.start();
+    music = { name, src, g };
+  } catch {
+    delete musicCache[name];
+  }
+}
+
+function stopMusicNow(fade = 0.5) {
+  if (!music) return;
+  const { src, g } = music;
+  music = null;
+  g.gain.setTargetAtTime(0, ctx.currentTime, fade / 3);
+  setTimeout(() => {
+    try { src.stop(); } catch {}
+    g.disconnect();
+  }, fade * 1000 + 100);
+}
+
+export function stopMusic() {
+  musicWant = null;
+  if (ctx) stopMusicNow();
+}
+
 export function isMuted() {
   return muted;
 }
@@ -252,7 +327,7 @@ function play(name, { vol = 1, rate = 1, wet = true, pan = 0 } = {}) {
     p.pan.value = Math.max(-1, Math.min(1, pan));
     node = node.connect(p);
   }
-  node.connect(master);
+  node.connect(sfxBus);
   if (wet) node.connect(reverb);
   src.start();
 }
@@ -280,7 +355,7 @@ function skinOut() {
     comp.release.value = 0.12;
     skinBus = ctx.createGain();
     skinBus.gain.value = SKIN_VOL;
-    skinBus.connect(comp).connect(master);
+    skinBus.connect(comp).connect(sfxBus);
     const send = ctx.createGain();
     send.gain.value = 0.3;
     skinBus.connect(send).connect(reverb);
@@ -829,7 +904,11 @@ export const sfx = {
     reveal: rewardReveal,
     tick: rewardTick,
   },
-  endJingle,
+  endJingle: (won, position) => {
+    const d = endJingle(won, position);
+    if (d) duckAmbient(d);
+    return d;
+  },
 };
 
 /** Rodar de la bola: ruido grave cuyo volumen sigue a la velocidad. */
@@ -852,7 +931,7 @@ export function setRolling(speed, onSand) {
     f.frequency.value = 500;
     const g = ctx.createGain();
     g.gain.value = 0;
-    src.connect(f).connect(g).connect(master);
+    src.connect(f).connect(g).connect(sfxBus);
     src.start();
     roll = { g, f };
   }
@@ -883,7 +962,7 @@ export function setCharge(power) {
     g5.gain.value = 0.18;
     o.connect(f);
     o5.connect(g5).connect(f);
-    f.connect(g).connect(master);
+    f.connect(g).connect(sfxBus);
     o.start();
     o5.start();
     charge = { o, o5, f, g, last: 0 };
@@ -907,15 +986,59 @@ export function setCharge(power) {
   }
 }
 
+// ---- ambiente con archivo opcional: /audio/ambient/<tipo>.ogg (si no existe, se sintetiza) ----
+const ambientFiles = {}; // tipo -> Promise<AudioBuffer|null>
+let ambientSeq = 0; // se incrementa en cada setAmbient/stopAmbient: descarta cargas tardías
+
+function loadAmbientFile(kind) {
+  if (!ambientFiles[kind]) {
+    ambientFiles[kind] = fetch(`/audio/ambient/${kind}.ogg`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sin pista'))))
+      .then((a) => ctx.decodeAudioData(a))
+      .catch(() => null);
+  }
+  return ambientFiles[kind];
+}
+
+/** Baja el ambiente ~40 % durante `secs` segundos y lo recupera (hinchada, jingle final). */
+function duckAmbient(secs) {
+  if (!ctx || !ambient?.duck) return;
+  const p = ambient.duck.gain;
+  const t = ctx.currentTime;
+  p.cancelScheduledValues(t);
+  p.setTargetAtTime(0.6, t, 0.1);
+  p.setTargetAtTime(1, t + Math.max(0.2, secs), 0.4);
+}
+
 /** Sonido ambiente según el hoyo: pájaros, olas, viento, grillos, grada de estadio o sala de casino. */
 export function setAmbient(kind) {
   stopAmbient();
+  const seq = ++ambientSeq;
   if (!ctx || !kind || finale) return;
   const g = ctx.createGain();
   g.gain.value = 0;
   g.gain.setTargetAtTime(AMBIENT * ambientVolume, ctx.currentTime, 1);
-  g.connect(master);
-  const timers = [];
+  const duck = ctx.createGain();
+  g.connect(duck).connect(master);
+  const amb = { g, duck, src: null, timers: [], lfos: [], file: null };
+  ambient = amb;
+  loadAmbientFile(kind).then((buf) => {
+    if (seq !== ambientSeq || ambient !== amb || !ctx || finale) return; // otra llamada o stopAmbient mientras cargaba
+    if (buf) {
+      const s = ctx.createBufferSource();
+      s.buffer = buf;
+      s.loop = true;
+      s.connect(g);
+      s.start();
+      amb.file = s;
+    } else {
+      synthAmbient(kind, g, amb);
+    }
+  });
+}
+
+function synthAmbient(kind, g, amb) {
+  const timers = amb.timers;
   const chirp = () => {
     if (!ctx) return;
     const t = ctx.currentTime;
@@ -934,7 +1057,7 @@ export function setAmbient(kind) {
     o.stop(t + notes * 0.09 + 0.1);
   };
   let src = null;
-  const lfos = [];
+  const lfos = amb.lfos;
   if (kind === 'stadium') {
     // murmullo de grada: ruido paso banda con dos vaivenes lentos (sin azar en el volumen), y de vez en cuando
     // un canto lejano que sube y baja
@@ -1122,12 +1245,33 @@ export function setAmbient(kind) {
     };
     timers.push(setTimeout(loop, 500));
   }
-  ambient = { g, src, timers, lfos };
+  amb.src = src;
 }
 
 /** Rugido corto de la grada (~2 s): ruido que sube y baja con un barrido de filtro. Respeta silencio y volumen. */
+let cheerFile; // Promise<AudioBuffer|null> de /audio/sfx/crowd-cheer.ogg
+
 export function crowdCheer() {
   if (!ctx || !master || muted || finale) return;
+  if (cheerFile === undefined) {
+    cheerFile = fetch('/audio/sfx/crowd-cheer.ogg')
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sin sfx'))))
+      .then((a) => ctx.decodeAudioData(a))
+      .catch(() => null);
+  }
+  cheerFile.then((buf) => {
+    if (!ctx || !master || muted || finale) return;
+    if (!buf) return synthCheer();
+    const s = ctx.createBufferSource();
+    s.buffer = buf;
+    s.connect(sfxBus);
+    s.start();
+    duckAmbient(buf.duration);
+  });
+}
+
+function synthCheer() {
+  duckAmbient(2.4);
   const t = ctx.currentTime;
   const n = Math.floor(SR * 2.4);
   const b = ctx.createBuffer(1, n, SR);
@@ -1149,16 +1293,20 @@ export function crowdCheer() {
   e.gain.setValueAtTime(0, t);
   e.gain.linearRampToValueAtTime(0.55, t + 0.35);
   e.gain.setTargetAtTime(0, t + 0.9, 0.45);
-  s.connect(f).connect(e).connect(master);
+  s.connect(f).connect(e).connect(sfxBus);
   s.start(t);
   s.stop(t + 2.4);
 }
 
 export function stopAmbient() {
+  ambientSeq++;
   if (!ambient) return;
   ambient.timers.forEach(clearTimeout);
   try {
     ambient.src?.stop();
+  } catch {}
+  try {
+    ambient.file?.stop();
   } catch {}
   for (const o of ambient.lfos ?? []) {
     try {
@@ -1166,6 +1314,7 @@ export function stopAmbient() {
     } catch {}
   }
   ambient.g.disconnect();
+  ambient.duck?.disconnect();
   ambient = null;
 }
 

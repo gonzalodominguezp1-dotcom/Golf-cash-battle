@@ -102,3 +102,34 @@ Petición del usuario sobre el mapa:
   la familia `stadium`).
 - **Servidor**: `physics.js` y `courses.js` cambian, así que `submit-hole` hay que **desplegarla de nuevo** (el espejo ya
   está sincronizado con `pnpm sync:functions`). Hasta entonces, los hoyos 21 online no validarían con la física nueva.
+
+## Quinta vuelta (2026-12-10): nuevo trazado, del gol al gol
+
+Petición del usuario: el hoyo pasa a estar en una portería (con heatbox), la salida en la otra, media de 10 golpes y
+perfecto en 4-5, y todo el terreno (aceleradores, obstáculos, agua) recolocado.
+
+- **Hoyo y salida**: salida en la portería sur (0, 21,2) y hoyo dentro de la portería norte (0, -21,3), detrás del portero
+  (fila de 3 jugadores, ±1). Las dos porterías vuelven a llevar palos y red de fondo (`goalWalls`: la heatbox). Sin portal
+  (ya no hay atajo por gol) y sin círculo central ni ría de la banda.
+- **Trazado**: dos vallas a lo ancho (abertura a la izquierda en z = 9, a la derecha en z = -3): zigzag. Una barra de
+  futbolín en cada abertura y otra en el pasillo ante la portería. Dos estanques ante la portería dejan un pasillo central
+  de 4,8 m. Atajo: una rampa (`ESTADIO_SALTO`) salta la primera valla.
+- **Obstáculos**: 4 balones, 4 calvas, 3 barras de futbolín, 4 filas de jugadores (portero, dos de cuatro y una columna de
+  tres), 4 aceleradores siguiendo el zigzag y 2 estanques.
+- **Par 10**, máximo 30 (la migración ya aplicada fija 30; no se toca).
+- Pruebas: `route-planner` mínimo 4 golpes (con y sin la rampa); rivales de habilidad .3/.5/.7/.85/.9 con media 8,6-10,3
+  (el test de `courses.test.js` pide media <= par + 2,5 y 9 de 12 que acaban). Tests ajustados: aceleradores 14, rampas 14.
+- Vista previa regenerada (`course-21.webp`). `physics.js`/`courses.js` cambian: **`submit-hole` hay que redesplegarla**
+  (espejo ya sincronizado con `pnpm sync:functions`).
+
+Ajuste (2026-12-10): la heatbox de las porterías pasa a ser invisible. Los palos y la red de fondo salen de `walls` y van en
+el campo nuevo `hitWalls` de `courses.js` (`goalWalls`); `segmentsOf` (`physics.js`) los incluye al chocar, pero
+`wallSegmentsOf` no, así que no se dibujan las vallas LED y solo se ve el marco y la red del modelo. Los demás hoyos no
+tienen `hitWalls` y no cambian.
+
+Último cambio (2026-12-10): el hoyo pasa al **punto de penalti** de la portería norte, `cup: [0, -16.4]` (el punto que pinta
+el modelo, 11 · 0,396 m de la línea de gol). Las porterías siguen con su heatbox invisible. Con el hoyo ahí el campo salía
+demasiado fácil (mínimo 3, rivales 6-7), así que se rebalanceó: tercera valla (abertura a la izquierda, z = -10) con su barra
+de futbolín, el portero detrás del hoyo (z = -18,2: lo que pasa de largo rebota), estanques a ±2,4 del centro, quitados el
+cuarto jugador del centro y un acelerador. Pruebas: `route-planner` mínimo 5 (con y sin rampa); rivales .3/.5/.7/.85/.9
+con media 9,3-11,2; `pnpm test` 2426/2426. Hay que redesplegar `submit-hole`.

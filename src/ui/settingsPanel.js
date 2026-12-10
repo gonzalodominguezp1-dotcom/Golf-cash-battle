@@ -10,7 +10,7 @@ import { sfx, unlockAudio } from '../game/audio.js';
 export const SECTIONS = [
   { id: 'controls', name: 'Controles', icon: '🎮', blurb: 'Cámara, apuntado y fuerza del tiro.' },
   { id: 'quality', name: 'Calidad', icon: '✨', blurb: 'Cómo se dibuja el juego. Nunca cambia la física.' },
-  { id: 'sound', name: 'Sonido', icon: '🔊', blurb: 'Volumen del juego y del ambiente.' },
+  { id: 'sound', name: 'Sonido', icon: '🔊', blurb: 'Volumen general, música, efectos y ambiente.' },
 ];
 
 const QUALITY_HINTS = {
@@ -83,7 +83,9 @@ function qualityHtml(device) {
 function soundHtml(s) {
   return `
     ${toggle('muted', 'Silenciar', 'Quita todo el sonido. Atajo en el ordenador: M.', s.muted)}
-    ${slider('master', 'Volumen general', 'Golpes, rebotes, música de victoria.', s.master, { min: 0, max: 100, step: 1, fmt: pct })}
+    ${slider('master', 'Volumen general', 'Sube o baja todo a la vez: música, efectos y ambiente.', s.master, { min: 0, max: 100, step: 1, fmt: pct })}
+    ${slider('music', 'Música', 'La canción del lobby, las pantallas y la partida.', s.music, { min: 0, max: 100, step: 1, fmt: pct })}
+    ${slider('sfx', 'Efectos', 'Golpes, rebotes, hoyo, skins y la hinchada.', s.sfx, { min: 0, max: 100, step: 1, fmt: pct })}
     ${slider('ambient', 'Ambiente', 'Pájaros, olas, lluvia, grillos…', s.ambient, { min: 0, max: 100, step: 1, fmt: pct })}
     <div class="sp-row"><div class="sp-label"><strong>Probar</strong><small>Suena un golpe con el volumen elegido.</small></div><button class="sp-btn sp-test">Probar sonido</button></div>`;
 }
@@ -92,7 +94,7 @@ function soundHtml(s) {
 const SECTION_OF = {
   invertCameraX: 'controls', invertCameraY: 'controls', invertAim: 'controls', invertPower: 'controls',
   cameraSensitivity: 'controls', aimSensitivity: 'controls', vibration: 'controls',
-  muted: 'sound', master: 'sound', ambient: 'sound',
+  muted: 'sound', master: 'sound', music: 'sound', sfx: 'sound', ambient: 'sound',
 };
 
 /**
