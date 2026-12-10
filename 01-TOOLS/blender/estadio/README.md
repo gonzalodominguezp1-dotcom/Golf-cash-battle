@@ -42,3 +42,8 @@ Reglas: ejes del juego (x, z) = Blender (x, -z); +Y arriba al exportar. Sin Drac
 normales a BYTE y colores a UNSIGNED_BYTE (`pack_glb`). Cada cara mira hacia donde se ve (`oface`/`sweep(facing)`):
 el motor descarta las caras de espaldas. A menos de 4,5 m del contorno nada pasa de ~0,6 m: la grada empieza a 4,6 m
 con un antepecho de 0,55 m. Presupuesto: ≤ 3 MB (hoy 2,88 MB, ~49k triángulos). Sin escudos ni marcas reales.
+
+Sin Blender instalado vale el módulo `bpy` (`pip install bpy`, Python 3.13): `python build_estadio.py -- ...` hace lo mismo que
+`blender -b -P` (1-2 s). Hay que regenerar el glb cada vez que cambian el hoyo (`cup`) o las rías (`lava` con `water`) en
+`courses.js`: el césped del modelo lleva los huecos recortados en esos sitios. Regenerado el 2026-12-10 para el trazado
+del gol al gol (hoyo en el punto de penalti, dos estanques ante la portería norte).
