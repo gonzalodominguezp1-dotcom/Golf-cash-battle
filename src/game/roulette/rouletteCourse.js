@@ -141,7 +141,7 @@ const BASE = Object.freeze({
  * El hoyo listo para GolfGame.load: la salida de la franja elegida y el hoyo en el número que ha salido.
  * `roulette` lleva la jugada (para la interfaz y las pruebas).
  */
-export function rouletteCourse({ zone, number }) {
+export function rouletteCourse({ zone, number, cine = null }) {
   const cup = cellCenter(number);
   const tee = teeOfZone(zone);
   return {
@@ -150,6 +150,9 @@ export function rouletteCourse({ zone, number }) {
     cup,
     aimYaw: Math.atan2(cup[0] - tee[0], -(cup[1] - tee[1])),
     roulette: { zone, number, color: colorOf(number), plenary: isPlenary(zone, number), zoneOfNumber: zoneOf(number) },
+    // entrada dentro del juego (render/rouletteCine.js): solo al llegar del giro, no al reiniciar el hoyo. `text` lo pone
+    // quien conoce el idioma (main.js)
+    ...(cine ? { cine: { number, plenary: isPlenary(zone, number), ...cine } } : {}),
   };
 }
 

@@ -411,6 +411,8 @@ def setup_materials():
     # el techo y sus lámparas van en nodos aparte (`nocast_ceil_*`): el motor los oculta cuando la cámara sube por encima
     for k in ('plaster', 'wood', 'brass', 'bulb', 'glass'):
         M['c_' + k] = M[k]
+    for k in ('gold', 'rug', 'rugtrim'):  # capas planas del suelo: mismo material que `lines`
+        M[k] = M['lines']
 
 
 def reset():
@@ -498,7 +500,7 @@ def annulus(acc, cx, cy, z, r0, r1, col, n=48, a_from=0.0, a_to=2 * math.pi):
 
 
 def build_felt(L):
-    lines = A('lines')
+    lines, gold = A('lines'), A('gold')
     dig = A('digits')
     r_in, r_out, r_cup = L.r['pocketIn'], L.r['pocketOut'], L.r['cup']
     n = len(L.wheel_order)
@@ -525,13 +527,13 @@ def build_felt(L):
                    (cx + b1 * math.cos(f1), cy + b1 * math.sin(f1), DECAL_Z), (cx + b0 * math.cos(f0), cy + b0 * math.sin(f0), DECAL_Z)]
             oface(lines, pts, col, (0, 0, 1))
         # aro de oro del hoyo (de HOLE_R a HOLE_R + 0.09)
-        annulus(lines, cx, cy, DECAL_Z + 0.004, HOLE_R, HOLE_R + 0.09, lin(BRASS_HI), n=24)
+        annulus(gold, cx, cy, DECAL_Z + 0.004, HOLE_R, HOLE_R + 0.09, lin(BRASS_HI), n=24)
         # filete de oro entre bolsillos (en el borde izquierdo de cada cuña)
         ae = ac - arc / 2
         for w in (0.045,):
             q0, q1 = P(r_in, ae - w / r_cup), P(r_in, ae + w / r_cup)
             q2, q3 = P(r_out, ae + w / r_cup), P(r_out, ae - w / r_cup)
-            oface(lines, [(q0[0], q0[1], DECAL_Z + 0.002), (q1[0], q1[1], DECAL_Z + 0.002), (q2[0], q2[1], DECAL_Z + 0.002), (q3[0], q3[1], DECAL_Z + 0.002)], lin(BRASS), (0, 0, 1))
+            oface(gold, [(q0[0], q0[1], DECAL_Z + 0.002), (q1[0], q1[1], DECAL_Z + 0.002), (q2[0], q2[1], DECAL_Z + 0.002), (q3[0], q3[1], DECAL_Z + 0.002)], lin(BRASS), (0, 0, 1))
         # número en blanco (oro el 0), de pie hacia fuera, entre el hoyo y el borde exterior
         rr = r_out - 0.62
         px, py, _ = P(rr, ac)
@@ -545,14 +547,13 @@ def build_felt(L):
     # anillos de oro: bordes del anillo de bolsillos, el borde del cuenco y la torreta
     for r0, r1, k in ((r_in - 0.09, r_in, BRASS), (r_out, r_out + 0.09, BRASS), (r_out + 0.3, r_out + 0.34, BRASS),
                       (L.r['hub'] + 0.55, L.r['hub'] + 0.62, BRASS), (L.r['hub'] + 1.15, L.r['hub'] + 1.19, BRASS_HI)):
-        annulus(lines, 0, 0, DECAL_Z + 0.001, r0, r1, lin(k), n=96)
+        annulus(gold, 0, 0, DECAL_Z + 0.001, r0, r1, lin(k), n=96)
     # salidas: un aro de oro con el punto central en cada una de las tres franjas del cuenco (la del 0 es su bolsillo)
     for zn in L.zones:
         if zn['id'] == 0:
             continue
         tx, ty = zn['tee']
-        annulus(lines, tx, ty, DECAL_Z + 0.003, 0.55, 0.64, lin(BRASS_HI), n=32)
-        annulus(lines, tx, ty, DECAL_Z + 0.003, 0.0, 0.0, lin(BRASS), n=4)
+        annulus(gold, tx, ty, DECAL_Z + 0.003, 0.55, 0.64, lin(BRASS_HI), n=32)
 
 
 def _digit(acc, n, cx, cy, size, col):
@@ -659,10 +660,13 @@ def build_carpet(L):
                 cols = [shd(p[0], p[1]) for p in pts]
                 oface(acc, pts, cols, (0, 0, 1), [(p[0] * s, p[1] * s) for p in pts])
     # alfombra de entrada: pasillo rojo con filetes de oro del portón a la mesa
-    rug = A('lines')
+    # alfombra de entrada: pasillo rojo con filetes de oro. Cada capa es un nodo `nocast_floor_*` aparte (el motor les da
+    # un polygonOffset creciente) y a 1,2 y 2,4 cm de la moqueta: ver 02-DOCS/wiki/harness/capas-planas-parpadeo.md
+    rug, rug_trim = A('rug'), A('rugtrim')
     ry0, ry1, rx = -RY + 1.3, -fy - 0.1, 1.6
-    for xa, xb, col in ((-rx, rx, lin(0x6a0c18)), (-rx, -rx + 0.12, lin(BRASS)), (rx - 0.12, rx, lin(BRASS)), (-rx + 0.3, -rx + 0.36, lin(BRASS)), (rx - 0.36, rx - 0.3, lin(BRASS))):
-        oface(rug, [(xa, ry0, FZ + 0.01), (xb, ry0, FZ + 0.01), (xb, ry1, FZ + 0.01), (xa, ry1, FZ + 0.01)], col, (0, 0, 1))
+    oface(rug, [(-rx, ry0, FZ + 0.012), (rx, ry0, FZ + 0.012), (rx, ry1, FZ + 0.012), (-rx, ry1, FZ + 0.012)], lin(0x6a0c18), (0, 0, 1))
+    for xa, xb in ((-rx, -rx + 0.12), (rx - 0.12, rx), (-rx + 0.3, -rx + 0.36), (rx - 0.36, rx - 0.3)):
+        oface(rug_trim, [(xa, ry0, FZ + 0.024), (xb, ry0, FZ + 0.024), (xb, ry1, FZ + 0.024), (xa, ry1, FZ + 0.024)], lin(BRASS), (0, 0, 1))
 
 
 WALLS = {
@@ -1204,7 +1208,7 @@ def build_all(L):
     build_bar(L)
     # volcado de las mallas acumuladas (un nodo por material)
     names = {
-        'lines': 'nocast_floor_lines', 'digits': 'nocast_floor_digits', 'carpet': 'nocast_carpet', 'wallpaper': 'nocast_wallpaper',
+        'lines': 'nocast_floor_roadpaint', 'gold': 'nocast_floor_lines', 'rug': 'nocast_floor_rug', 'rugtrim': 'nocast_floor_rugtrim', 'digits': 'nocast_floor_digits', 'carpet': 'nocast_floor_field', 'wallpaper': 'nocast_wallpaper',
         'wood': 'nocast_wood', 'marble': 'nocast_marble', 'leather': 'nocast_leather', 'brass': 'nocast_brass',
         'plaster': 'nocast_plaster', 'dark': 'nocast_dark', 'bulb': 'nocast_bulbs', 'shade': 'nocast_shades',
         'glass': 'nocast_crystal', 'slot_body': 'nocast_slot_body', 'slot_led': 'nocast_slot_led', 'slot_screen': 'nocast_slot_screens',
