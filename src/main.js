@@ -19,8 +19,9 @@ import { MatchService, PLAYER_COLORS, leaders } from './match/MatchService.js';
 import { raceCourse, RACE_RIVALS } from './game/race/raceCourse.js';
 import { bestTime, formatRaceTime, saveBestTime } from './game/race/raceRules.js';
 import { mountRaceHud, raceHudHtml, raceResultView } from './ui/raceUi.js';
-import { ROULETTE_NAME, ZONES, isPlenary, rouletteCourse, spinNumber } from './game/roulette/rouletteCourse.js';
-import { rouletteSelectView, rouletteSpinView } from './ui/rouletteUi.js';
+import { ROULETTE_NAME, ZONES, colorOf, isPlenary, rouletteCourse, spinNumber, zoneOf } from './game/roulette/rouletteCourse.js';
+import { rouletteSelectView } from './ui/rouletteUi.js';
+import './screens/texts/roulette.js';
 import { createBackend } from './backend/index.js';
 import { COURSES, MATCH_COURSE_COUNT, TIEBREAK_COURSE } from './game/courses.js';
 import { Bot } from './game/bots.js';
@@ -1759,34 +1760,37 @@ export function playRoulette() {
   // el motor y el modelo del casino se descargan mientras se elige la franja
   import('./game/render/courseModel.js').then((m) => m.preloadCourseModel(rouletteCourse({ zone: 1, number: 1 }))).catch(() => {});
   paintApp(rouletteSelectView({
-    onPick: (zone) => spinRoulette(zone),
+    // el giro se ve dentro del juego (render/rouletteCine.js): la bola cae, el bolsillo se vuelve hoyo y la cámara va a la salida
+    onPick: (zone) => playRouletteHole(zone, spinNumber(), { spin: true }),
     onBack: () => go('freeplay'),
   }));
 }
 
-function spinRoulette(zone) {
-  const number = spinNumber();
-  const view = rouletteSpinView({ zone, number, onEnter: () => enterRoulette(zone, number) });
-  paintApp(view);
+const ROULETTE_COLORS = { red: '#ff5560', black: '#e8e2d4', green: '#3ddc84' };
+
+/** Rótulos de la secuencia de entrada (ya traducidos): lo que se lee mientras la bola gira y al caer. */
+function rouletteCineText(zone, number) {
+  const zoneLabel = ZONES[zone].label;
+  const color = colorOf(number);
+  const plenary = isPlenary(zone, number);
+  const verdict = plenary ? t('roulette.plenarySub')
+    : zoneOf(number) === zone ? t('roulette.hit', { zone: zoneLabel })
+      : zone === 0 ? t('roulette.missZero', { n: number }) : t('roulette.miss', { zone: zoneLabel, n: number });
+  const colorName = t(`roulette.color${{ red: 'Red', black: 'Black', green: 'Green' }[color]}`);
+  return { spinning: t('roulette.spinning'), falls: plenary ? t('roulette.plenary') : colorName, line: verdict, color: ROULETTE_COLORS[color] };
 }
 
-function enterRoulette(zone, number) {
-  // el pleno (el 0 elegido y el 0 sale) acaba al momento: la salida ya es el hoyo
-  if (isPlenary(zone, number)) return rouletteResult(zone, number, rouletteCourse({ zone, number }), 0);
-  playRouletteHole(zone, number);
-}
-
-export function playRouletteHole(zone, number, { reuse = false } = {}) {
-  const course = rouletteCourse({ zone, number });
+export function playRouletteHole(zone, number, { spin = false } = {}) {
+  const course = rouletteCourse({ zone, number, cine: spin ? { text: rouletteCineText(zone, number) } : null });
   const label = ZONES[zone].label;
   playScreen(null, {
     course,
-    reuse,
     freePlay: true,
     title: ROULETTE_NAME,
     subtitle: `${ROULETTE_NAME} · Franja ${label}`,
     players: [{ id: 'me', name: 'Tú', color: '#00f076', isBot: false }],
     timeLimit: null,
+    // reiniciar el hoyo no repite el giro: el número ya ha salido
     onRestartHole: () => playRouletteHole(zone, number),
     onSelectMap: () => go('freeplay'),
     courseNumber: null,

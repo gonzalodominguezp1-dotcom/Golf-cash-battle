@@ -48,3 +48,42 @@ Entrega: exportar mp3 a `public/audio/music/lobby.mp3` y `public/audio/music/gam
 - Carga de archivos con fallback: hecha (en revisión).
 - Descarga de samples: pendiente, porque la red del entorno bloquea kenney.nl y opengameart.org.
 - Fases 2 y 3: pendientes de tener los samples.
+
+## Música «casino» de alta energía (fase de pruebas, sin dinero real)
+
+Decisión de producto: mientras no haya dinero real, la música del lobby y de la partida va en
+estilo casino con escalada y premio, para probar cuánto engancha.
+
+**Antes de activar el dinero real hay que retirarla o suavizarla.** Checklist:
+- Sustituir `public/audio/music/lobby.mp3` y `game.mp3` por pistas neutras (o borrarlas: el juego no falla sin ellas).
+- Revisar que ningún efecto de premio (`coins`, jingles) se dispare por casi-victorias.
+- Dejar el deslizador de Música visible en Ajustes y la opción de silenciar a un toque.
+
+### Prompt Lyria · lobby y pantallas
+```
+Genre: glamorous Las Vegas casino-floor swing meets modern electro-swing. Instrumental only, no vocals, no choir.
+Tempo: 118 BPM, major key, bouncy swung groove with a strong backbeat.
+Instrumentation: punchy brass stabs and fanfares, slap upright bass, bright vibraphone and glockenspiel runs, rolling snare, hand claps, jazzy piano comping, slot-machine-style chimes and rising bell arpeggios as sparkle.
+Mood: euphoric, flashy, jackpot-night energy, big-win celebration, irresistible and feel-good.
+Structure: 4-bar fanfare intro, then a catchy 8-bar brass hook; every 8 bars a 2-bar rising arpeggio build with snare roll that releases into the hook with a cymbal hit and bell shower. Resolves on the tonic so it loops seamlessly.
+Length: about 80 seconds. Mix: bright and loud but clean, space in the mid frequencies for interface sounds.
+```
+
+### Prompt Lyria · dentro de la partida
+```
+Genre: high-energy big-band swing fused with electronic casino arcade music. Instrumental only, no vocals.
+Tempo: 128 BPM, major key, driving swung rhythm, constant forward momentum.
+Instrumentation: tight horn riffs with call-and-response, walking bass, snare rolls, hand claps, bright piano stabs, glockenspiel and bell accents on the downbeats, ascending synth arpeggios, short slot-machine win-chime flourishes.
+Mood: thrilling anticipation and rewarding release, "one more spin" excitement, competitive, sparkling, winning feeling.
+Structure: 4-bar groove intro, 8-bar hook, 4-bar tension build (rising pitch, snare roll, accelerating hi-hats) that pays off into a triumphant return of the hook with bell shower. Loops seamlessly on the tonic.
+Length: about 90 seconds. Mix: punchy, clear mids so impacts and crowd cheers cut through.
+```
+
+### Negative prompt
+```
+vocals, lyrics, choir, dark or ominous tones, sirens, long silences, abrupt ending, off-key notes
+```
+
+## Estado de las fases 2 y 3
+Pendientes: necesitan oír los sonidos reales (no se pueden valorar a ciegas) y los samples siguen
+sin poder descargarse desde el entorno.

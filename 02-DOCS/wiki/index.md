@@ -13,6 +13,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [Pendiente antes de dinero real](operacion/dinero-real-pendiente.md): lo que falta para cobrar a jugadores de verdad.
 - [Bienvenida y tutorial](ftd/tutorial-bienvenida.md): popup tras verificar el email, tutorial por pasos y «Ver tutorial» en Ajustes (en curso).
 - [Rediseño del decorado](ftd/assets-entorno-1a1.md): diseños, medidas, decisiones y pendientes (en curso). [Prompt para continuarlo](ftd/prompt-continuar-decorado.md).
+- [La Ruleta (casino)](ftd/mapa-ruleta-casino.md): campo circular de ruleta europea dentro de un casino, giro dentro del juego y hoyo que nace en el bolsillo ganador.
 - [El Gran Estadio](ftd/mapa-gran-estadio.md): hoyo 21 dentro de un estadio de fútbol de noche, modelo de Blender (en revisión).
 
 ## Gobierno y normas
@@ -25,6 +26,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [Análisis: UI por pantallas](sdd/analysis/ui-pantallas.md): cruce de constitución, spec y plan antes de implementar; hallazgos H1-H6 y M1-M12 (aplicados al plan).
 - [Pausa: cómo retomar la UI por pantallas](sdd/progress/ui-pantallas-pausa.md): estado, reglas de orquestación, brief de subagentes y prompt para retomar.
 - [Decisiones del harness](harness/decisions.md): registro de decisiones de RSC.
+- [Capas planas que parpadean (z-fighting)](harness/capas-planas-parpadeo.md): cómo separar alfombras, filetes y dibujos del suelo en los modelos de Blender; lo que se hace mal de primeras.
 - [Plan de instalación](harness/installation-plan.md) y [perfil de usuario](harness/user-profile.md).
 
 ## Entrada de documentos

@@ -556,6 +556,21 @@ export function buildCourse(scene, course, theme) {
     bumpers,
     flag: { pole, cloth },
     /**
+     * Enseña el hoyo «naciendo» (entrada de La Ruleta): k 0 = sin aro ni bandera, 1 = como siempre; entre medias el aro
+     * crece (con sobreimpulso, k puede pasar de 1) y la bandera aparece a partir de k 0,45. Solo visual.
+     */
+    cupShow(k) {
+      if (cupRim) {
+        cupRim.group.visible = k > 0.001;
+        cupRim.group.scale.setScalar(Math.max(0.001, k));
+      }
+      if (!course.race) {
+        const f = Math.min(1, Math.max(0, (k - 0.45) / 0.55));
+        pole.visible = cloth.visible = f > 0;
+        cloth.scale.setScalar(Math.max(0.001, f));
+      }
+    },
+    /**
      * Golpe de la bola contra un muro en (x, z), fuerza 0..1,5: lo recibe el muro nuevo más cercano que tenga
      * golpe (neón: onda de glitch; hielo: grietas y esquirlas). Solo visual. Devuelve su userData.wall o null.
      */

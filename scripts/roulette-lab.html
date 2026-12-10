@@ -22,13 +22,15 @@
     if (mode === 'game') {
       const { GolfGame } = await import('/src/game/GolfGame.js');
       const { preloadCourseModels } = await import('/src/game/render/coursePreview.js');
-      const course = rouletteCourse({ zone, number });
+      const course = rouletteCourse({ zone, number, cine: q.get('cine') ? { text: { spinning: 'No va más…', falls: 'Rojo', line: 'Prueba del laboratorio', color: '#ff5560' } } : null });
       await preloadCourseModels([course], 60000);
       const game = new GolfGame(document.getElementById('stage'), {});
       game.load(course, { timeLimit: null });
       window.lab = {
         game,
         overview: (on) => game.setOverview(on),
+        // salta la secuencia de entrada (?cine=1) al segundo t
+        seek: (t) => { const c = game.cine; if (c) c.update(Math.max(0, t - c.time)); return c ? c.time : null; },
         ball: (x, z) => { const b = game.ball ?? game.balls?.[0]; if (b) Object.assign(b, { x, z, vx: 0, vz: 0 }); },
         cam: (pos, look) => { lab.fixed = pos ? { pos, look } : null; },
         stats: () => new Promise((ok) => {
@@ -49,10 +51,8 @@
         draw(scene, camera);
       };
     } else {
-      const { rouletteSelectView, rouletteSpinView } = await import('/src/ui/rouletteUi.js');
-      const view = mode === 'select'
-        ? rouletteSelectView({ onPick: (z) => console.log('pick', z), onBack: () => console.log('back') })
-        : rouletteSpinView({ zone, number, onEnter: () => console.log('enter') });
+      const { rouletteSelectView } = await import('/src/ui/rouletteUi.js');
+      const view = rouletteSelectView({ onPick: (z) => console.log('pick', z), onBack: () => console.log('back') });
       document.body.append(view);
     }
     document.title = 'listo';

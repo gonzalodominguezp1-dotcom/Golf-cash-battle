@@ -115,6 +115,14 @@ test('ruleta: el hoyo generado lleva la jugada, el tema casino y el modelo', () 
   assert.ok(Math.abs(c.aimYaw) <= Math.PI);
 });
 
+test('ruleta: la entrada dentro del juego (cine) solo va al llegar del giro y marca el pleno', () => {
+  assert.equal(rouletteCourse({ zone: 1, number: 5 }).cine, undefined);
+  const c = rouletteCourse({ zone: 1, number: 5, cine: { text: { spinning: 'a' } } });
+  assert.deepEqual({ number: c.cine.number, plenary: c.cine.plenary, text: c.cine.text.spinning }, { number: 5, plenary: false, text: 'a' });
+  assert.equal(rouletteCourse({ zone: 0, number: 0, cine: {} }).cine.plenary, true);
+  assert.equal(rouletteCourse({ zone: 0, number: 7, cine: {} }).cine.plenary, false);
+});
+
 test('ruleta: el número ganador es uniforme sobre 0-36 y respeta el generador', () => {
   assert.equal(spinNumber(() => 0), 0);
   assert.equal(spinNumber(() => 0.9999999), 36);
@@ -237,4 +245,15 @@ test('ruleta: los obstáculos no se tocan entre sí ni con los muros ni invaden 
     if (far > 9.0) problemas.push(`${it.n} invade los bolsillos: ${far.toFixed(2)}`);
   }
   assert.deepEqual(problemas, []);
+});
+
+// ---------- secuencia de entrada ----------
+const { cineTimes } = await import('../src/game/render/rouletteCine.js');
+
+test('cine: dura lo que suman sus fases, el giro es el de siempre y con movimiento reducido es más corto', () => {
+  const n = cineTimes(false), r = cineTimes(true);
+  assert.equal(n.spin, SPIN_SECONDS);
+  assert.ok(Math.abs(n.total - (n.spin + n.rest + n.morph + n.hold)) < 1e-9);
+  assert.ok(n.total > 6 && n.total < 12, `duración rara: ${n.total}`);
+  assert.ok(r.total < n.total / 2);
 });
