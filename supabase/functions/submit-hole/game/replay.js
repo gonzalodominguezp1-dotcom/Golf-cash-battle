@@ -7,6 +7,9 @@ import { DT, isMoving, segmentsOf, shotVelocity, step, quantizeShot } from './ph
 // que llevaba el hoyo cuando se soltó el dedo.
 
 export const MAX_HOLE_TICKS = 120 * 60 * 10; // 10 minutos por hoyo
+// Tope de golpes que acepta el servidor en una petición (solo protege el tamaño). El máximo real de cada hoyo
+// es course.maxStrokes (hasta 30 en El Gran Estadio) y lo comprueba replayHole; no debe ser menor que ninguno.
+export const MAX_SHOTS_PER_HOLE = 40;
 const SETTLE_TICKS = 120 * 30; // tras el último golpe se espera a que pare la bola
 
 /**

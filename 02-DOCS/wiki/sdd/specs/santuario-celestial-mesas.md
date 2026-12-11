@@ -32,12 +32,12 @@ dejarlo fuera («hasta que se active») era esperar al ajuste del hoyo, que ya e
 ## Goals
 - El Santuario Celestial sale en el sorteo de las partidas de mesa, locales y online.
 - El servidor acepta y repite los golpes de ese hoyo con las mismas reglas que el cliente.
-- El Gran Estadio sigue solo en Mapas.
+- El Gran Estadio también entra en las mesas (decidido después; ver [gran-estadio-mesas](gran-estadio-mesas.md)).
 
 ## Non-goals / out of scope
 - Cambiar la física, el antibots o la economía de las mesas.
 - Rediseñar el campo del Santuario (el hoyo a ras ya se hizo en el cambio anterior).
-- Sacar El Gran Estadio de «solo Mapas».
+- Sacar El Gran Estadio de «solo Mapas»: se hizo aparte, en [gran-estadio-mesas](gran-estadio-mesas.md).
 
 ## Users & context
 Jugadores de Golf Cash Battle en mesas locales (con bots) y online (con otros jugadores), con cuenta o invitados.
@@ -74,4 +74,10 @@ Jugadores de Golf Cash Battle en mesas locales (con bots) y online (con otros ju
 
 ## Points to clarify
 - **suposición tomada** — El límite de 20 golpes del hoyo es el de `courses.js`. *Base:* es lo que ya trae el hoyo. *Riesgo:* si se quiere más estricto, se cambia en `course_max_strokes`.
-- **decisión diferida** — Sacar El Gran Estadio de «solo Mapas»: otra entrega.
+- **decidido** — Sacar El Gran Estadio de «solo Mapas»: hecho en [gran-estadio-mesas](gran-estadio-mesas.md) (2026-12-10).
+
+## Estado (2026-12-10)
+
+- Migración `20261209120000_santuario_celestial_online.sql` aplicada: `course_count` 20 y `course_max_strokes` `"19": 20`.
+- Hoy el sorteo incluye también El Gran Estadio (índice 20, `course_count` 21). Ver [gran-estadio-mesas](gran-estadio-mesas.md).
+- El tope de golpes de `submit-hole` pasó de 20 fijo a `MAX_SHOTS_PER_HOLE` (ver `tests/sim-sync.test.js`). Hay que redesplegar `submit-hole`.
