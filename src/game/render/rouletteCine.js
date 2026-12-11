@@ -11,7 +11,9 @@ import { CUP_R } from '../physics.js';
 import { POCKET_R, SPIN_SECONDS, TRACK_R, spinPlan, spinState } from '../roulette/rouletteSpin.js';
 import { R_CUP, polar } from '../roulette/rouletteCourse.js';
 
-const BALL_R = 0.21;
+const BALL_R = 0.42; // la bola, bien grande: se tiene que ver desde la vista general (y en un móvil)
+const TRAIL = 14; // fantasmas de la estela
+const TRAIL_STEP = 0.05; // s entre fantasma y fantasma
 const TRACK_WORLD_R = 12.3; // radio de la pista de la bola (m): justo fuera del anillo de bolsillos
 const FELT = 0x2d8a4b; // el paño que tapa el hoyo hasta que se transforma
 
@@ -30,6 +32,22 @@ export function wideDistance(aspect, fov, base = 25.8) {
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const easeInOut = (x) => { const t = clamp01(x); return t * t * (3 - 2 * t); };
+/** Mancha de luz radial (blanco → transparente) para el halo y la estela. */
+function glowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.35, 'rgba(255,236,170,.55)');
+  grad.addColorStop(1, 'rgba(255,214,120,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 const easeOutBack = (x) => { const t = clamp01(x) - 1; return 1 + 2.4 * t * t * t + 1.4 * t * t; };
 
 /** Duración de cada fase (s). Con movimiento reducido todo es más corto y la cámara no orbita. */
@@ -61,7 +79,7 @@ export function createRouletteCine({ scene, container, view, cup, number, text, 
   // la bola de la ruleta
   const ball = new THREE.Mesh(
     new THREE.SphereGeometry(BALL_R, 24, 16),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.18, metalness: 0.05, emissive: 0x302820 }),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.18, metalness: 0.05, emissive: 0xfff0d0, emissiveIntensity: 0.55 }),
   );
   ball.castShadow = true;
   // paño que tapa el hoyo del motor mientras no es hoyo
@@ -72,7 +90,29 @@ export function createRouletteCine({ scene, container, view, cup, number, text, 
   cover.rotation.x = -Math.PI / 2;
   cover.position.set(cx, 0.014, cz);
   cover.renderOrder = 5;
-  scene.add(ball, cover);
+  const glowTex = glowTexture();
+  const additive = (opacity) => new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending });
+  // halo que sigue a la bola, estela de fantasmas, sombra en el paño y aviso del bolsillo (aro que late al caer + onda al aterrizar)
+  const halo = new THREE.Sprite(additive(0.9));
+  halo.scale.setScalar(BALL_R * 7);
+  const trail = Array.from({ length: TRAIL }, () => new THREE.Sprite(additive(0)));
+  const blob = new THREE.Mesh(new THREE.CircleGeometry(BALL_R * 1.3, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
+  blob.rotation.x = -Math.PI / 2;
+  blob.renderOrder = 4;
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const mark = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.86, 40), ringMat);
+  mark.rotation.x = -Math.PI / 2;
+  mark.position.set(cx, 0.03, cz);
+  mark.renderOrder = 6;
+  const waveMat = ringMat.clone();
+  const wave = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.0, 48), waveMat);
+  wave.rotation.x = -Math.PI / 2;
+  wave.position.set(cx, 0.032, cz);
+  wave.renderOrder = 6;
+  wave.visible = false;
+  const fx = new THREE.Group();
+  fx.add(halo, ...trail, blob, mark, wave);
+  scene.add(ball, cover, fx);
   view.cupShow(0);
 
   // rótulo dentro del juego (estilos en línea: este módulo no importa CSS)
@@ -102,13 +142,40 @@ export function createRouletteCine({ scene, container, view, cup, number, text, 
   const cam = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
   const viewport = { aspect: 1.6, fov: 55 };
 
-  const ballAt = (st) => {
+  const posAt = (st, out) => {
     const k = clamp01((st.radius - POCKET_R) / (TRACK_R - POCKET_R)); // 1 en la pista, 0 en el bolsillo
     const r = R_CUP + k * (TRACK_WORLD_R - R_CUP);
     const [x, z] = polar(r, st.rel);
-    ball.position.set(x, BALL_R + 0.02 + 0.16 * k, z);
+    return out.set(x, BALL_R + 0.02 + 0.16 * k, z);
+  };
+  const ballAt = (st, tt) => {
+    posAt(st, ball.position);
     ball.rotation.x = st.rel * 6;
     ball.rotation.z = st.rel * 4;
+    halo.position.copy(ball.position);
+    blob.position.set(ball.position.x, 0.025, ball.position.z);
+    // estela: la bola unos instantes antes (se apaga al aterrizar); cuanto más rápido va, más larga se ve
+    const live = tt < T.spin ? 1 : clamp01(1 - (tt - T.spin) / 0.3);
+    trail.forEach((sp, i) => {
+      const past = spinState(plan, Math.max(0, Math.min(tt, T.spin) - (i + 1) * TRAIL_STEP));
+      posAt(past, sp.position);
+      const f = 1 - (i + 1) / (TRAIL + 1);
+      sp.scale.setScalar(BALL_R * (2.2 + 2.6 * f));
+      sp.material.opacity = 0.5 * f * live * clamp01(tt / 0.4);
+    });
+    // aviso del bolsillo: desde que la bola empieza a bajar de la pista, un aro de oro que late sobre su sitio
+    const drop = clamp01((st.progress - 0.6) / 0.25);
+    ringMat.opacity = tt >= T.spin ? Math.max(0, 0.9 * (1 - (tt - T.spin) / 0.9)) : 0.85 * drop;
+    mark.scale.setScalar(1 + 0.14 * Math.sin(tt * 9) + (1 - drop) * 0.6);
+    mark.visible = ringMat.opacity > 0.01;
+    // onda al aterrizar
+    const w = (tt - T.spin) / 0.8;
+    wave.visible = w > 0 && w < 1;
+    if (wave.visible) {
+      wave.scale.setScalar(0.8 + 3.6 * easeInOut(w));
+      waveMat.opacity = 0.95 * (1 - w);
+    }
+    halo.material.opacity = 0.55 + 0.3 * Math.sin(tt * 10);
   };
 
   function placeCamera() {
@@ -140,12 +207,15 @@ export function createRouletteCine({ scene, container, view, cup, number, text, 
       if (disposed) return;
       t = Math.min(T.total, t + dt);
       const st = spinState(plan, Math.min(t, T.spin));
-      ballAt(st);
+      ballAt(st, t);
       const tRest = t - T.spin;
       if (tRest > 0) {
         // fase 2: la bola quieta en su bolsillo; fase 3: se apaga mientras el bolsillo se vuelve hoyo
         const m = clamp01((tRest - T.rest) / T.morph);
-        ball.scale.setScalar(Math.max(0.001, 1 - easeInOut(m * 1.6)));
+        const bs = Math.max(0.001, 1 - easeInOut(m * 1.6));
+        ball.scale.setScalar(bs);
+        halo.scale.setScalar(BALL_R * 7 * bs);
+        blob.visible = m < 0.6;
         cover.visible = m < 0.12;
         const k = m > 0 ? easeOutBack(m) : 0;
         view.cupShow(k);
@@ -163,7 +233,15 @@ export function createRouletteCine({ scene, container, view, cup, number, text, 
       if (disposed) return;
       disposed = true;
       view.cupShow(1);
-      scene.remove(ball, cover);
+      scene.remove(ball, cover, fx);
+      for (const sp of [halo, ...trail]) sp.material.dispose();
+      blob.geometry.dispose();
+      blob.material.dispose();
+      mark.geometry.dispose();
+      wave.geometry.dispose();
+      ringMat.dispose();
+      waveMat.dispose();
+      glowTex.dispose();
       ball.geometry.dispose();
       ball.material.dispose();
       cover.geometry.dispose();
@@ -172,6 +250,6 @@ export function createRouletteCine({ scene, container, view, cup, number, text, 
     },
   };
   placeCamera();
-  ballAt(spinState(plan, 0));
+  ballAt(spinState(plan, 0), 0);
   return api;
 }
