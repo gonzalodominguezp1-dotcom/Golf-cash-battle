@@ -28,7 +28,7 @@ blender -b -P 01-TOOLS/blender/karting/build_karting.py -- --render <carpeta> --
   0,34 m de alto. Los **pianos son siempre azul/blanco** (curvas de radio < 4,5 m) y son solo dibujo.
 - Meta (muestra 0): pórtico META con semáforo (sus luces miran a la parrilla, +x local = sentido de carrera). Parrilla:
   4 filas x 2 columnas justo después de la meta; la casilla 0 (pole) es la de delante (mayor índice de muestra).
-- **Turbos** (`pick_boosts`): 7 placas cuadradas de 2,6 m en rectas, repartidas por fracciones de vuelta (`BOOST_AT`).
+- **Turbos** (`pick_boosts`): 9 placas cuadradas de 2,6 m en rectas, en las muestras `BOOST_IDX` (de la meta en adelante). Cada una tiene que caber entera en la pista con los ejes y en tramo recto (curvatura < 0,2): si no, `trace.py` para. Para moverlas, cambia `BOOST_IDX` (índice de muestra, 0,25 m) y vuelve a regenerar.
   trace.py las elige y las escribe en `layout.json` y en `kartTrack.data.js` (`boosts`); `raceCourse.js` les pone la
   velocidad (`BOOST_SPEED`, 18) y Blender pinta debajo una placa azul mayor con chevrones luminosos delante y detrás
   (la placa del motor se dibuja encima, en el centro). `physics.js` comprueba el turbo como rectángulo alineado con los

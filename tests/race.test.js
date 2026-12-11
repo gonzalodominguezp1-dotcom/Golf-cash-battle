@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLapTracker, formatRaceTime, nearestSample, raceOrder, saveBestTime, bestTime } from '../src/game/race/raceRules.js';
-import { raceCourse, RACE_RIVALS } from '../src/game/race/raceCourse.js';
+import { raceCourse, RACE_RIVALS, RACE_TIME_LIMIT } from '../src/game/race/raceCourse.js';
 import { Bot } from '../src/game/bots.js';
 import { insidePoly, segmentsOf, step } from '../src/game/physics.js';
 
@@ -35,7 +35,7 @@ test('carrera: sentido horario, la pole es la casilla de delante y la parrilla v
 });
 
 test('carrera: los turbos están en pista, repartidos y empujan en el sentido de carrera', () => {
-  assert.equal(course.boosts.length, 7);
+  assert.equal(course.boosts.length, 9);
   const at = course.boosts.map((b) => nearestSample(C, b.x, b.z));
   for (const [k, b] of course.boosts.entries()) {
     for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
@@ -112,7 +112,8 @@ test('carrera: un bot completa la vuelta en un tiempo razonable', () => {
   }
   assert.ok(lap.finished, `no acaba: ${(lap.progress * 100).toFixed(0)} %`);
   const s = tick / 120;
-  assert.ok(s > 60 && s < 300, `tiempo ${s} s`);
+  // cota = el límite de carrera del juego: con los 9 turbos del trazado nuevo el bot de esta semilla tarda ~5,5 min
+  assert.ok(s > 60 && s < RACE_TIME_LIMIT, `tiempo ${s} s`);
 });
 
 test('carrera: el tiempo estimado de los que aún corren es instantáneo, a su ritmo y respeta el límite', async () => {

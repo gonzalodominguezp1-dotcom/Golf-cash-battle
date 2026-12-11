@@ -74,8 +74,11 @@ LOT = {'center': [8.0, -34.0], 'size': [26.0, 7.0]}  # aparcamiento
 ROAD_Z = -62.0  # eje de la carretera / autovía (horizontal)
 FENCE_OFF = 5.0  # valla perimetral a esta distancia del borde de la pista
 LIGHT_OFF = 2.0  # torres de focos a esta distancia del borde de la pista
-BOOST_SIZE = 2.6  # placa de turbo cuadrada (m); BOOST_AT = fracciones de vuelta donde buscarle sitio
-BOOST_AT = (0.265, 0.30, 0.43, 0.56, 0.63, 0.73, 0.945)
+BOOST_SIZE = 2.6  # placa de turbo cuadrada (m)
+# 9 turbos, uno por marca roja de la foto. Cada uno es un cuadrado de ejes alineados que tiene que caber entero en un
+# tramo recto: en curvas y diagonales no cabe, así que cada marca va a la muestra recta válida más cercana, sin repetir
+# (de 1003 muestras de 0,25 m desde la meta).
+BOOST_IDX = (261, 307, 413, 554, 612, 725, 785, 922, 971)
 FINISH_W = 0.6  # ancho de la franja de meta a cuadros
 
 
@@ -183,32 +186,23 @@ def signed_area(c):
     return a / 2
 
 
-def pick_boosts(center, tang, curv, track, size):
-    """Una placa de turbo cuadrada por fracción de vuelta: en tramo recto, lo más alineada con los ejes que se pueda
-    (physics.js comprueba el acelerador como rectángulo alineado con los ejes) y con las cuatro esquinas dentro."""
+def pick_boosts(center, tang, curv, track, size, at):
+    """Una placa de turbo cuadrada por muestra de la línea central (`at`, BOOST_IDX). Tiene que estar en tramo recto
+    (curvatura < 0,2 en ±2 m) y caber entera en la pista con los ejes (physics.js comprueba el acelerador como
+    rectángulo alineado con los ejes): si no, el script para y hay que elegir otra muestra."""
     n = len(center)
     inner = track.buffer(-0.05)
     out = []
-    for f in BOOST_AT:
-        best = None
-        for di in range(-45, 46):
-            i = (int(f * n) + di) % n
-            window = [(i + k) % n for k in range(-8, 9)]
-            if np.abs(curv[window]).max() > 0.2:
-                continue
-            ang = math.degrees(math.atan2(tang[i][1], tang[i][0]))
-            off = abs(((ang + 45) % 90) - 45)  # grados respecto al eje más cercano
-            sq = rect(center[i], (size, size), ang)
-            aabb = box(center[i][0] - size / 2, center[i][1] - size / 2, center[i][0] + size / 2, center[i][1] + size / 2)
-            if not (inner.contains(sq) and inner.contains(aabb)):
-                continue
-            score = off + abs(di) * 0.02
-            if best is None or score < best[0]:
-                best = (score, i, off)
-        assert best, f'no hay sitio para el turbo cerca de {f}'
-        i = best[1]
+    for i in at:
+        window = [(i + k) % n for k in range(-8, 9)]
+        assert np.abs(curv[window]).max() <= 0.2, f'turbo en la muestra {i}: no es tramo recto'
+        ang = math.degrees(math.atan2(tang[i][1], tang[i][0]))
+        off = abs(((ang + 45) % 90) - 45)  # grados respecto al eje más cercano
+        sq = rect(center[i], (size, size), ang)
+        aabb = box(center[i][0] - size / 2, center[i][1] - size / 2, center[i][0] + size / 2, center[i][1] + size / 2)
+        assert inner.contains(sq) and inner.contains(aabb), f'turbo en la muestra {i}: no cabe en la pista'
         out.append({'i': i, 'x': round(float(center[i][0]), 3), 'z': round(float(center[i][1]), 3), 'w': size, 'd': size,
-                    'dir': [round(float(tang[i][0]), 3), round(float(tang[i][1]), 3)], 'off': round(best[2], 1)})
+                    'dir': [round(float(tang[i][0]), 3), round(float(tang[i][1]), 3)], 'off': round(off, 1)})
     return out
 
 
@@ -322,7 +316,7 @@ def main():
             add_light(i, p)
 
     # turbos
-    boosts = pick_boosts(center, tang, curv, track, BOOST_SIZE)
+    boosts = pick_boosts(center, tang, curv, track, BOOST_SIZE, BOOST_IDX)
     # la placa pintada es algo mayor que la del motor (que se dibuja encima), sin pisar la línea blanca de borde
     boost_polys = unary_union([rect([b['x'], b['z']], (b['d'] + 0.9, b['w'] + 0.3), math.degrees(math.atan2(b['dir'][1], b['dir'][0]))) for b in boosts]).intersection(track.buffer(-0.23))
 
