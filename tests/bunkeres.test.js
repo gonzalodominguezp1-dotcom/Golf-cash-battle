@@ -10,6 +10,7 @@ const THREE = await import('three');
 const { BUNKER_CALLS, BUNKER_DECO_THEMES, BUNKER_FADE, BUNKER_FICHAS, BUNKER_PROGRAM, bunkerCorner, bunkerGeometry, bunkerRings, bunkerStyleOf, makeBunker } = await import('../src/game/render/assets/bunkeres.js');
 const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
+const { ROULETTE_BASE, ROULETTE_THEME } = await import('../src/game/roulette/rouletteCourse.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
 const { oldBunker, oldBunkerTris } = await import('../src/lab/assets/bunkeresPatch.js');
 await import('../src/lab/assets/bunkeresEjemplos.js');
@@ -34,7 +35,10 @@ test('hay 37 búnkeres en 17 temas, y todos tienen ficha', () => {
   assert.equal(SAND.length, 37);
   assert.equal(SAND_THEMES.length, 17);
   for (const id of SAND_THEMES) assert.ok(BUNKER_FICHAS[id], `ficha de ${id}`);
-  assert.deepEqual(Object.keys(BUNKER_FICHAS).sort(), [...SAND_THEMES].sort());
+  // + el terciopelo del casino: La Ruleta (rouletteCourse) tiene arena pero no está en COURSES
+  assert.equal(ROULETTE_THEME, 'casino');
+  assert.ok(ROULETTE_BASE.sand.length > 0);
+  assert.deepEqual(Object.keys(BUNKER_FICHAS).sort(), [...SAND_THEMES, ROULETTE_THEME].sort());
 });
 
 test('fichas completas, con las mismas claves y sin objetos compartidos', () => {

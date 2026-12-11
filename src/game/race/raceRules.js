@@ -66,6 +66,18 @@ export function raceOrder(racers) {
   });
 }
 
+/**
+ * Tiempo total estimado (s) de quien aún corre, a su ritmo medio: lo que lleva de vuelta (progress, 0..laps) y los
+ * segundos que han pasado. null si no llegaría antes del tiempo límite (o si casi no se ha movido). Sin simular nada:
+ * es lo que se usa al acabar tú, para no congelar el móvil calculando la física del resto.
+ */
+export function estimateRaceTime({ progress, elapsed, laps = 1, limit }) {
+  const p = Math.min(0.999, Math.max(0, progress / laps));
+  if (p <= 0.03 || !(elapsed > 0)) return null;
+  const total = elapsed / p;
+  return total <= limit ? total : null;
+}
+
 /** 83.456 s -> «1:23.45». */
 export function formatRaceTime(sec) {
   if (sec == null || !Number.isFinite(sec)) return '—';

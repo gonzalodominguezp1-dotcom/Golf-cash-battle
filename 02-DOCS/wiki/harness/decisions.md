@@ -21,3 +21,7 @@
 - Sin «Ahora no» en «Volver a jugar»: se rechaza dejando caducar (15 s) o yendo al Lobby.
 - La Sala ya no gestiona amistades; solo invita a conectados desde el «+». Añadir/quitar amigos, en Amigos.
 - La partida del grupo se abre también desde el hub (sondeo `hubWatch`).
+
+## 2026-12-10 — Capas planas del suelo en modelos de Blender
+- Decisión del usuario: el parpadeo de dibujos planos (alfombras, filetes de oro) ocurre siempre y se arregla mal de primeras; se documenta la receta para aplicarla desde el principio: [Capas planas que parpadean](capas-planas-parpadeo.md).
+- Regla corta: un nodo `nocast_floor_<capa>` por capa, el suelo base como `nocast_floor_field`, 1-2 cm entre capas.

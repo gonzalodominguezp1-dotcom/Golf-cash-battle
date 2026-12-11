@@ -46,3 +46,26 @@ export const canKick = (party, member) => Boolean(party?.leader && member && !me
 
 /** Aviso de expulsión que aún no se ha enseñado (mismo instante = ya visto), o null. */
 export const newKick = (state, seenAt) => (state?.kicked?.at && state.kicked.at !== seenAt ? state.kicked : null);
+
+/** Acciones del menú de la tarjeta de un miembro, en orden: 'kick' (solo el líder, a otro), 'profile' y 'report'. Yo mismo o un invitado pendiente: sin menú. */
+export function memberActions(party, member) {
+  if (!party || !member || member.me || member.invited) return [];
+  return [...(canKick(party, member) ? ['kick'] : []), 'profile', 'report'];
+}
+
+/** Motivos de reporte (los mismos que acepta la RPC report_player). */
+export const REPORT_REASONS = ['harassment', 'cheating', 'inappropriate_name', 'other'];
+export const REPORT_NOTE_MAX = 500;
+
+/** Valida el formulario de reporte: { ok, reason, note, error } con error = 'reason' | 'note'. La nota es opcional. */
+export function validateReport({ reason, note } = {}) {
+  const text = String(note ?? '').trim();
+  if (!REPORT_REASONS.includes(reason)) return { ok: false, error: 'reason' };
+  if (text.length > REPORT_NOTE_MAX) return { ok: false, error: 'note' };
+  return { ok: true, reason, note: text };
+}
+
+/** Clave de texto para el error de un reporte (código de la RPC). */
+export const reportErrorKey = (e) => ({
+  already_reported: 'room.reportAlready', too_many_reports: 'room.reportTooMany', cannot_report_self: 'room.reportSelf', not_found: 'room.reportNotFound',
+})[e?.code] ?? 'room.reportError';

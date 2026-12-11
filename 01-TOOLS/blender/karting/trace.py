@@ -6,7 +6,7 @@
 # - src/game/race/kartCircuit.js (física y bots): lo genera este mismo script (--js).
 #
 # Uso: python3 01-TOOLS/blender/karting/trace.py [--png overlay.png foto.jpg]   (necesita numpy y shapely)
-# (con Pillow para --png). Todo el suelo plano (asfalto, goma, pintura, meta, placas de turbo, campo) sale ya partido en
+# (con Pillow para --png). Todo el suelo plano (asfalto, goma, pintura, meta, campo) sale ya partido en
 # polígonos que NO se solapan (shapely), para que no haya z-fighting: Blender solo los triangula.
 import argparse
 import json
@@ -74,8 +74,17 @@ LOT = {'center': [8.0, -34.0], 'size': [26.0, 7.0]}  # aparcamiento
 ROAD_Z = -62.0  # eje de la carretera / autovía (horizontal)
 FENCE_OFF = 5.0  # valla perimetral a esta distancia del borde de la pista
 LIGHT_OFF = 2.0  # torres de focos a esta distancia del borde de la pista
-BOOST_SIZE = 2.6  # placa de turbo cuadrada (m); BOOST_AT = fracciones de vuelta donde buscarle sitio
-BOOST_AT = (0.265, 0.43, 0.73, 0.945)
+BOOST_LEN = 2.6  # largo del turbo (m, a lo largo de la línea central)
+BOOST_WIDTH = 2.6  # ancho del turbo (m): ±1,3 m de la línea central (la pista mide 3,2 m)
+BOOST_PIECES = 4  # piezas (cuadriláteros convexos) en las que se parte cada turbo para que siga las curvas
+# 9 turbos, uno por marca roja de la foto del usuario (metros del juego: x a la derecha, z hacia abajo). Cada turbo es el
+# tramo de línea central más cercano a su marca, centrado en el punto de la línea central más próximo a ella: si la
+# marca cae en una curva, el turbo va curvado. Las marcas se calcularon sobre la foto y algunas quedan a más de 1 m de
+# la línea central (R1, R5, R8, R9): el turbo va en la pista, no fuera de ella, así que ahí la distancia no baja de eso.
+BOOST_MARKS = (
+    (-31.99, -1.25), (-22.39, 16.41), (-3.68, 3.61), (8.90, -5.65), (10.57, 12.76),
+    (20.34, -18.43), (23.69, -9.26), (24.93, 0.98), (34.05, 7.11),
+)
 FINISH_W = 0.6  # ancho de la franja de meta a cuadros
 
 
@@ -183,32 +192,62 @@ def signed_area(c):
     return a / 2
 
 
-def pick_boosts(center, tang, curv, track, size):
-    """Una placa de turbo cuadrada por fracción de vuelta: en tramo recto, lo más alineada con los ejes que se pueda
-    (physics.js comprueba el acelerador como rectángulo alineado con los ejes) y con las cuatro esquinas dentro."""
+def pick_boosts(center, track, marks, length, width, pieces):
+    """Un turbo por marca: tramo de `length` m de la línea central centrado en el punto de la línea central más cercano a
+    la marca, ancho `width`, partido en `pieces` cuadriláteros convexos (cada uno con su dirección = tangente local, que
+    es el sentido de carrera). Todo tiene que caber en la pista: si no, el script para."""
     n = len(center)
     inner = track.buffer(-0.05)
+
+    def pos(f):
+        f = f % n
+        i0 = int(math.floor(f))
+        return center[i0] + (center[(i0 + 1) % n] - center[i0]) * (f - i0)
+
+    def tan(f):
+        t = pos(f + 0.4) - pos(f - 0.4)
+        return t / np.linalg.norm(t)
+
     out = []
-    for f in BOOST_AT:
+    for mk in marks:
+        m = np.array(mk, float)
+        # proyección de la marca sobre la línea central (índice fraccionario: muestras de 0,25 m)
+        j = int(np.argmin(np.hypot(*(center - m).T)))
         best = None
-        for di in range(-45, 46):
-            i = (int(f * n) + di) % n
-            window = [(i + k) % n for k in range(-8, 9)]
-            if np.abs(curv[window]).max() > 0.2:
-                continue
-            ang = math.degrees(math.atan2(tang[i][1], tang[i][0]))
-            off = abs(((ang + 45) % 90) - 45)  # grados respecto al eje más cercano
-            sq = rect(center[i], (size, size), ang)
-            aabb = box(center[i][0] - size / 2, center[i][1] - size / 2, center[i][0] + size / 2, center[i][1] + size / 2)
-            if not (inner.contains(sq) and inner.contains(aabb)):
-                continue
-            score = off + abs(di) * 0.02
-            if best is None or score < best[0]:
-                best = (score, i, off)
-        assert best, f'no hay sitio para el turbo cerca de {f}'
-        i = best[1]
-        out.append({'i': i, 'x': round(float(center[i][0]), 3), 'z': round(float(center[i][1]), 3), 'w': size, 'd': size,
-                    'dir': [round(float(tang[i][0]), 3), round(float(tang[i][1]), 3)], 'off': round(best[2], 1)})
+        for f in np.arange(j - 1, j + 1.0001, 0.01):
+            d = float(np.hypot(*(pos(f) - m)))
+            if best is None or d < best[0]:
+                best = (d, float(f))
+        f0 = best[1]
+        half = length / 2
+        secs = []  # secciones transversales: (s, centro, normal, tangente)
+        for k in range(pieces + 1):
+            s = -half + length * k / pieces
+            f = f0 + s / 0.25
+            t = tan(f)
+            secs.append((s, pos(f), np.array([-t[1], t[0]]), t))
+        pcs = []
+        for k in range(pieces):
+            (sa, ca, na, _), (sb, cb, nb, _) = secs[k], secs[k + 1]
+            h = width / 2
+            quad = [ca + na * h, cb + nb * h, cb - nb * h, ca - na * h]  # inicio+, fin+, fin-, inicio-
+            poly = Polygon(quad)
+            assert poly.is_valid and inner.contains(poly), f'turbo de la marca {mk}: la pieza {k} no cabe en la pista'
+            cr = []
+            for q in range(4):
+                e1 = np.array(quad[(q + 1) % 4]) - np.array(quad[q])
+                e2 = np.array(quad[(q + 2) % 4]) - np.array(quad[(q + 1) % 4])
+                cr.append(e1[0] * e2[1] - e1[1] * e2[0])
+            assert all(c > 0 for c in cr) or all(c < 0 for c in cr), f'turbo de la marca {mk}: la pieza {k} no es convexa'
+            td = tan(f0 + (sa + sb) / 2 / 0.25)
+            pcs.append({'p': [[round(float(q[0]), 3), round(float(q[1]), 3)] for q in quad],
+                        'dir': [round(float(td[0]), 3), round(float(td[1]), 3)], 's': [round(sa, 3), round(sb, 3)]})
+        c = pos(f0)
+        t = tan(f0)
+        r = max(float(np.hypot(*(np.array(q) - c))) for pc in pcs for q in pc['p'])
+        out.append({'i': int(round(f0)) % n, 'x': round(float(c[0]), 3), 'z': round(float(c[1]), 3), 'w': width, 'd': length,
+                    'dir': [round(float(t[0]), 3), round(float(t[1]), 3)], 'r': round(r + 0.01, 3), 'pieces': pcs,
+                    'mark': list(mk), 'dist': round(best[0], 3)})
     return out
 
 
@@ -322,9 +361,8 @@ def main():
             add_light(i, p)
 
     # turbos
-    boosts = pick_boosts(center, tang, curv, track, BOOST_SIZE)
-    # la placa pintada es algo mayor que la del motor (que se dibuja encima), sin pisar la línea blanca de borde
-    boost_polys = unary_union([rect([b['x'], b['z']], (b['d'] + 0.9, b['w'] + 0.3), math.degrees(math.atan2(b['dir'][1], b['dir'][0]))) for b in boosts]).intersection(track.buffer(-0.23))
+    # el turbo ya no se hornea en el modelo (ni placa ni chevrones ni cortes en la línea de borde): lo dibuja el motor
+    boosts = pick_boosts(center, track, BOOST_MARKS, BOOST_LEN, BOOST_WIDTH, BOOST_PIECES)
 
     # pintura plana (sin solapes con el asfalto: se resta de él)
     edge_line = track.buffer(-0.17).difference(track.buffer(-0.23))
@@ -345,13 +383,12 @@ def main():
             marks.append(Polygon([g + nv * o + t * s for o, s in ((o0, s0), (o1, s0), (o1, s1), (o0, s1))]))
     white = unary_union([edge_line, *finish_white, *marks])
     black = unary_union(finish_black)
-    paint_all = unary_union([white, black, boost_polys])
+    paint_all = unary_union([white, black])
     # goma en la trazada: banda más oscura que se va hacia el vértice de cada curva
     shift = np.clip(curv * 2.6, -0.6, 0.6)
     rpts = center + normal * shift[:, None]
     rubber = LineString(np.vstack([rpts, rpts[:1]])).buffer(0.5, quad_segs=3).intersection(track.buffer(-0.23)).difference(paint_all)
     asphalt = track.difference(paint_all).difference(rubber)
-    white = white.difference(boost_polys)
     # campo: todo el suelo menos pista y calle de boxes (carretera y aparcamiento van encima, a +3 cm)
     R = 170.0
     field = box(-R, -R, R, R).difference(track).difference(pit_poly)
@@ -396,7 +433,7 @@ def main():
         'pit': [[round(x, 3), round(z, 3)] for x, z in pit_m],
         'floor': {
             'field': poly_rings(field, 0.01), 'asphalt': poly_rings(asphalt, 0.01), 'rubber': poly_rings(rubber, 0.01),
-            'white': poly_rings(white, 0.005), 'black': poly_rings(black), 'pads': poly_rings(boost_polys),
+            'white': poly_rings(white, 0.005), 'black': poly_rings(black),
             'pit': poly_rings(pit_asphalt, 0.01), 'pit_white': poly_rings(pit_white, 0.005),
         },
         'rings': rings,
@@ -414,7 +451,7 @@ def main():
     game = {
         'length': data['length'], 'width': WIDTH, 'outline': outline, 'islands': holes,
         'center': data['center'][::2], 'grid': grid,
-        'boosts': [{k: b[k] for k in ('x', 'z', 'w', 'd', 'dir')} for b in boosts],
+        'boosts': [{k: b[k] for k in ('x', 'z', 'w', 'd', 'dir', 'r')} | {'pieces': [{k: pc[k] for k in ('p', 'dir', 's')} for pc in b['pieces']]} for b in boosts],
     }
     js = ('// GENERADO por 01-TOOLS/blender/karting/trace.py desde la foto del circuito: no lo edites a mano.\n'
           '// Circuito de karting Ángel Burgueño (modo carrera). Metros del juego: x a la derecha, z hacia abajo de la foto.\n'
@@ -425,7 +462,7 @@ def main():
     print(f'longitud {length:.1f} m, ancho {WIDTH} m, radio mínimo {r_min:.2f} m, contorno {len(outline)} puntos, '
           f'islas {[len(h) for h in holes]}, caja x {xs[:,0].min():.1f}..{xs[:,0].max():.1f} z {xs[:,1].min():.1f}..{xs[:,1].max():.1f}, '
           f'área {track.area:.0f} m2, giro {"horario" if signed_area(center.tolist()) > 0 else "antihorario"}')
-    print('turbos:', [(b['i'], b['x'], b['z'], f"{b['off']} grados") for b in boosts])
+    print('turbos:', [(b['i'], b['x'], b['z'], f"{b['dist']} m a su marca") for b in boosts])
     print('focos:', len(lights), 'casa:', buildings['house'])
 
     if a.png:

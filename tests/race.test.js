@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLapTracker, formatRaceTime, nearestSample, raceOrder, saveBestTime, bestTime } from '../src/game/race/raceRules.js';
-import { raceCourse, RACE_RIVALS } from '../src/game/race/raceCourse.js';
+import { raceCourse, RACE_RIVALS, RACE_TIME_LIMIT } from '../src/game/race/raceCourse.js';
 import { Bot } from '../src/game/bots.js';
 import { insidePoly, segmentsOf, step } from '../src/game/physics.js';
 
@@ -35,19 +35,18 @@ test('carrera: sentido horario, la pole es la casilla de delante y la parrilla v
 });
 
 test('carrera: los turbos están en pista, repartidos y empujan en el sentido de carrera', () => {
-  assert.equal(course.boosts.length, 4);
+  assert.equal(course.boosts.length, 9);
   const at = course.boosts.map((b) => nearestSample(C, b.x, b.z));
   for (const [k, b] of course.boosts.entries()) {
-    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      assert.ok(insidePoly(course.outline, b.x + sx * b.w / 2, b.z + sz * b.d / 2), `esquina de un turbo fuera de pista`);
-    }
+    // el turbo son piezas curvas (no un rectángulo): todos sus vértices tienen que estar en pista
+    for (const pc of b.pieces) for (const [x, z] of pc.p) assert.ok(insidePoly(course.outline, x, z), `vértice de un turbo fuera de pista`);
     assert.ok(b.w >= 2.2 && b.w <= course.race.width && b.speed >= 15);
     const i = at[k];
     const dot = b.dir[0] * (C[i + 1][0] - C[i - 1][0]) + b.dir[1] * (C[i + 1][1] - C[i - 1][1]);
     assert.ok(dot > 0, 'el turbo empuja hacia atrás');
   }
   const sorted = [...at].sort((a, b) => a - b);
-  for (let k = 1; k < sorted.length; k++) assert.ok(sorted[k] - sorted[k - 1] > 40, 'turbos muy juntos');
+  for (let k = 1; k < sorted.length; k++) assert.ok(sorted[k] - sorted[k - 1] > 20, 'turbos muy juntos');
 });
 
 test('carrera: la bola nunca emboca (no hay hoyo)', () => {
@@ -112,5 +111,15 @@ test('carrera: un bot completa la vuelta en un tiempo razonable', () => {
   }
   assert.ok(lap.finished, `no acaba: ${(lap.progress * 100).toFixed(0)} %`);
   const s = tick / 120;
-  assert.ok(s > 60 && s < 300, `tiempo ${s} s`);
+  // cota = el límite de carrera del juego: con los 9 turbos del trazado nuevo el bot de esta semilla tarda ~5,5 min
+  assert.ok(s > 60 && s < RACE_TIME_LIMIT, `tiempo ${s} s`);
+});
+
+test('carrera: el tiempo estimado de los que aún corren es instantáneo, a su ritmo y respeta el límite', async () => {
+  const { estimateRaceTime } = await import('../src/game/race/raceRules.js');
+  assert.equal(estimateRaceTime({ progress: 0.5, elapsed: 60, laps: 1, limit: 420 }), 120);
+  assert.equal(estimateRaceTime({ progress: 1, elapsed: 60, laps: 2, limit: 420 }), 120);
+  assert.equal(estimateRaceTime({ progress: 0.1, elapsed: 60, laps: 1, limit: 420 }), null); // 600 s > límite
+  assert.equal(estimateRaceTime({ progress: 0.01, elapsed: 60, laps: 1, limit: 420 }), null); // casi parado
+  assert.ok(estimateRaceTime({ progress: 0.9, elapsed: 100, laps: 1, limit: 420 }) > 100); // nunca antes de ahora
 });

@@ -268,6 +268,10 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
       spins.push({ o, rz: o.rotation.z });
     });
   }
+  // techo (`nocast_ceil_*`): se oculta cuando la cámara queda por encima de spec.ceilingY (vista aérea de una sala cerrada)
+  const ceiling = [];
+  if (spec.ceilingY != null) root.traverse((o) => { if (/^nocast_ceil_/i.test(o.name) && !ceiling.some((c) => isAncestor(c, o))) ceiling.push(o); });
+  let ceilingHidden = false;
   // lo que no se anima no recalcula su matriz local cada fotograma
   const moving = new Set([...leaves, ...crowds, ...spins].map((l) => l.o));
   root.traverse((o) => { if (!moving.has(o)) o.matrixAutoUpdate = false; });
@@ -278,6 +282,14 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
     root,
     layers,
     walls,
+    /** Oculta el techo si la cámara (altura y, en m) está por encima de él. */
+    setCameraHeight(y) {
+      if (!ceiling.length) return;
+      const hide = y > spec.ceilingY - 0.3;
+      if (hide === ceilingHidden) return;
+      ceilingHidden = hide;
+      for (const o of ceiling) o.visible = !hide;
+    },
     update(t) {
       crowd?.update(t);
       if (!animate) return;

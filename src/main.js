@@ -6,6 +6,7 @@ import './screens/friends.css';
 import './screens/sala.css';
 import './screens/ranking.css';
 import './screens/novedades.css';
+import './screens/player.css';
 import './screens/skins.css';
 import './screens/skinInspect.css';
 import './screens/account.css';
@@ -19,11 +20,14 @@ import { MatchService, PLAYER_COLORS, leaders } from './match/MatchService.js';
 import { raceCourse, RACE_RIVALS } from './game/race/raceCourse.js';
 import { bestTime, formatRaceTime, saveBestTime } from './game/race/raceRules.js';
 import { mountRaceHud, raceHudHtml, raceResultView } from './ui/raceUi.js';
+import { ROULETTE_NAME, ZONES, colorOf, isPlenary, rouletteCourse, spinNumber, zoneOf } from './game/roulette/rouletteCourse.js';
+import { rouletteSelectView } from './ui/rouletteUi.js';
+import './screens/texts/roulette.js';
 import { createBackend } from './backend/index.js';
 import { COURSES, MATCH_COURSE_COUNT, TIEBREAK_COURSE } from './game/courses.js';
 import { Bot } from './game/bots.js';
 import { segmentsOf } from './game/physics.js';
-import { enterFinale, isMuted, leaveFinale, setAmbientVolume, setMuted, setVolume, sfx, unlockAudio } from './game/audio.js';
+import { enterFinale, isMuted, leaveFinale, setAmbientVolume, setMusicVolume, setMuted, setMusic, setSfxVolume, setVolume, sfx, stopMusic, unlockAudio } from './game/audio.js';
 import { settings } from './settings/settings.js';
 import { lastSection, mountSettingsPanel } from './ui/settingsPanel.js';
 import { Progress } from './progress/Progress.js';
@@ -153,6 +157,8 @@ function applySound(s) {
   setMuted(s.sound.muted);
   setVolume(s.sound.master / 100);
   setAmbientVolume(s.sound.ambient / 100);
+  setMusicVolume(s.sound.music / 100);
+  setSfxVolume(s.sound.sfx / 100);
   document.querySelectorAll('.pill.mute').forEach((b) => (b.innerHTML = soundLabel()));
 }
 const toggleMute = () => settings.patch({ sound: { muted: !settings.peek().sound.muted } });
@@ -337,6 +343,7 @@ function reviveHubScene() {
   welcome?.start(); // popup de bienvenida pendiente (caducó la espera o no cargó la vista): se reintenta al llegar
   if (currentLive && !currentLive.finished && !currentLive.searching) return;
   if (game) releasePlay();
+  setMusic('lobby');
   hubPreloader.reload().then((scene) => {
     if (scene && hubPreloader.current() === scene && startCtx) startCtx.setHubScene(scene);
   });
@@ -637,6 +644,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
     </main>`);
   const gameClass = loadGolfGame();
   paintApp(view, { keepGame: keep });
+  setMusic('game');
   const here = stillHere();
   gameClass.then((GolfGame) => {
     if (!here() || !view.isConnected) { prepared?.dispose(); return; } // se salió de la pantalla mientras cargaba el motor
@@ -975,7 +983,7 @@ const claimAndCount = async () => {
 
 /** Sonidos del final: el ambiente del podio, el jingle con la medalla y las monedas con premio. */
 const finalHooks = (won, position) => ({
-  enter: () => enterFinale(),
+  enter: () => { stopMusic(); enterFinale(); },
   medal: () => sfx.endJingle(won, position),
   coins: () => sfx.coins(),
 });
@@ -1403,7 +1411,7 @@ async function submitOnline(match, hole, g, then) {
     then(await backend.tournaments.submitHole(match, hole, shots, aim, endTick));
   } catch (e) {
     if (currentLive?.match !== match) return;
-    if (e.code === 'invalid_shots') return alertMsg('El servidor no ha podido validar los golpes de este hoyo.');
+    if (e.code === 'invalid_shots' || e.code === 'bad_request') return alertMsg('El servidor no ha podido validar los golpes de este hoyo.');
     if (['time_up', 'match_closed', 'wrong_hole', 'match_not_found'].includes(e.code)) return liveClose.showResults(currentLive);
     retryMsg(`Se ha perdido la conexión con el servidor. Tus golpes siguen guardados en este ${DEVICE}.`, () => submitOnline(match, hole, { shots, aim, endTick }, then));
   }
@@ -1745,6 +1753,73 @@ function freePlayResult(courseIndex, course, strokes, distance) {
   sfx.cup();
 }
 
+// ---------- La Ruleta (casino) ----------
+// Local y sin servidor (como el Modo Carrera): eliges franja (0, 1-12, 13-24 o 25-36), gira la ruleta y el número que
+// sale es el hoyo; tu franja decide dónde sales. Elegir el 0 y que salga el 0 gana sin dar un golpe.
+export function playRoulette() {
+  importGolfGame().catch(() => {});
+  // el motor y el modelo del casino se descargan mientras se elige la franja
+  import('./game/render/courseModel.js').then((m) => m.preloadCourseModel(rouletteCourse({ zone: 1, number: 1 }))).catch(() => {});
+  paintApp(rouletteSelectView({
+    // el giro se ve dentro del juego (render/rouletteCine.js): la bola cae, el bolsillo se vuelve hoyo y la cámara va a la salida
+    onPick: (zone) => playRouletteHole(zone, spinNumber(), { spin: true }),
+    onBack: () => go('freeplay'),
+  }));
+}
+
+const ROULETTE_COLORS = { red: '#ff5560', black: '#e8e2d4', green: '#3ddc84' };
+
+/** Rótulos de la secuencia de entrada (ya traducidos): lo que se lee mientras la bola gira y al caer. */
+function rouletteCineText(zone, number) {
+  const zoneLabel = ZONES[zone].label;
+  const color = colorOf(number);
+  const plenary = isPlenary(zone, number);
+  const verdict = plenary ? t('roulette.plenarySub')
+    : zoneOf(number) === zone ? t('roulette.hit', { zone: zoneLabel })
+      : zone === 0 ? t('roulette.missZero', { n: number }) : t('roulette.miss', { zone: zoneLabel, n: number });
+  const colorName = t(`roulette.color${{ red: 'Red', black: 'Black', green: 'Green' }[color]}`);
+  return { spinning: t('roulette.spinning'), falls: plenary ? t('roulette.plenary') : colorName, line: verdict, color: ROULETTE_COLORS[color] };
+}
+
+export function playRouletteHole(zone, number, { spin = false } = {}) {
+  const course = rouletteCourse({ zone, number, cine: spin ? { text: rouletteCineText(zone, number) } : null });
+  const label = ZONES[zone].label;
+  playScreen(null, {
+    course,
+    freePlay: true,
+    title: ROULETTE_NAME,
+    subtitle: `${ROULETTE_NAME} · Franja ${label}`,
+    players: [{ id: 'me', name: 'Tú', color: '#00f076', isBot: false }],
+    timeLimit: null,
+    // reiniciar el hoyo no repite el giro: el número ya ha salido
+    onRestartHole: () => playRouletteHole(zone, number),
+    onSelectMap: () => go('freeplay'),
+    courseNumber: null,
+    onDone: (g, strokes) => rouletteResult(zone, number, course, strokes),
+  });
+}
+
+// Resultado (estado «hole» de la ResultScreen): repetir = girar otra vez desde el selector de franja.
+function rouletteResult(zone, number, course, strokes) {
+  showResultScreen({
+    state: 'hole',
+    mode: 'free',
+    tier: null,
+    card: [{ strokes, par: course.par }],
+    pars: [course.par],
+    hole: { index: 0, holes: 1, par: course.par, strokes, dq: false, distance: null },
+    standings: null,
+    actions: {
+      nextNumber: null,
+      onNext: null,
+      onRetry: () => playRoulette(),
+      onMap: () => go('freeplay'),
+      onExit: () => goHome(),
+    },
+  });
+  sfx.cup();
+}
+
 // ---------- modo carrera ----------
 // Una vuelta al circuito de karting contra 7 bots que corren a la vez: gana el mejor tiempo. Solo local (sin servidor).
 const RACE_NAMES = ['Lucía', 'Marco', 'Sofía', 'Diego', 'Valen', 'Hugo', 'Nora', 'Iker', 'Alba', 'Leo', 'Carla', 'Mateo', 'Vera', 'Pablo'];
@@ -1985,6 +2060,7 @@ function startRouting(b) {
       reviveHubScene: () => { gamePreloader.release(); reviveHubScene(); },
       playFreePlay: (i) => playFreePlay(i),
       playRace: () => playRace(),
+      playRoulette: () => playRoulette(),
       openTutorial: () => openTutorialNow(), // «Ver tutorial» de Ajustes
     },
     // al entrar en Mesas, Ajustes o Mapas: cerrar el final y la sala en vivo, y liberar la partida
@@ -2010,6 +2086,7 @@ function startRouting(b) {
   const hubWatch = createHubWatch({ getPartyWatch: () => partyWatch, rootId: ROOT_SCREEN, hasName: () => b.account?.profile?.username });
   router.subscribe(() => {
     const id = router.top?.id;
+    if (!game) setMusic('lobby'); // pantallas del router; en partida suena la pista de juego
     hubWatch(id);
     tutorialView?.onRoute(id);
     if (id === ROOT_SCREEN) {

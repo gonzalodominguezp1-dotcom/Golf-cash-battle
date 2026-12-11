@@ -106,9 +106,11 @@ export function buildEnvironment(scene, course, theme, rng) {
     z: (bounds.minZ + bounds.maxZ) / 2,
     radius: Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) / 2 + 40,
   });
-  // modo carrera: el circuito de Blender sustituye terreno y decorado (course.model.hide); no se gasta en construirlos
-  // (ni se actualizan) más que lo imprescindible: la capa de fondo (montañas y nubes) y el cielo siguen
-  const q = course.race ? { ...quality(), decor: 0, grass: 0, terrainSeg: 0.25 } : quality();
+  // modo carrera: el circuito de Blender sustituye el terreno (course.model.hide), pero el decorado del tema (árboles con
+  // viento, arbustos, rocas) y el césped los pone el motor alrededor, con la calidad del dispositivo; las zonas del
+  // modelo (course.model.zones) quedan libres. La capa de fondo (montañas y nubes) y el cielo siguen
+  // interior (theme.indoor, el casino): la sala es del modelo; fuera de la pista no se planta decorado ni hierba
+  const q = course.race ? { ...quality(), terrainSeg: 0.25, grass: quality().grass * 0.4 } : theme.indoor ? { ...quality(), decor: 0, grass: 0 } : quality();
   // todo lo que no se mueve va aquí y al final se junta en pocas mallas
   const decor = new THREE.Group();
   const isNeon = !!theme.neon;
@@ -233,11 +235,13 @@ export function buildEnvironment(scene, course, theme, rng) {
     }
   }
   // río que cruza el paisaje (solo en los temas donde pega): se excava en el terreno
-  const river = makeRiver(bounds, theme, rng, { grounded, enabled: flora.river && !volcano && !theme.lava });
+  const river = makeRiver(bounds, theme, rng, { grounded, enabled: flora.river && !volcano && !theme.lava && !theme.indoor });
   const waterY = river?.grounded ? river.y : theme.waterLevel;
   // neón (N4, assets/neonTerrain.js): la misma forma de crestas, con los cerros bajo la línea de vista de la ciudad
   const relief = isNeon ? neonRelief(bounds, theme) : null;
   const baseHeight = (x, z) => {
+    // modo carrera: el campo del modelo es plano a y = 0; árboles, hierba y rocas se plantan a esa altura
+    if (course.race) return 0;
     // fuera del volcán: llanura de ceniza con lomas al pie de la montaña
     if (volcano) return FOOT - 0.4 + fbm(x * 0.05, z * 0.05) * 5 * THREE.MathUtils.smoothstep(volcano.q(x, z), 2.8, 4.5);
     const d = distToBounds(bounds, x, z);
@@ -402,7 +406,7 @@ export function buildEnvironment(scene, course, theme, rng) {
   // y, en los temas lisos, se dibuja con menos detalle
   const FAR = 15;
   const place = (minD, maxD, tries, fn) => {
-    for (let i = 0; i < Math.round(tries * q.decor); i++) {
+    for (let i = 0; i < Math.round(tries * q.decor * (course.race ? 1.2 : 1)); i++) { // carrera: el circuito es abierto, más arbolado
       const x = (bounds.minX + bounds.maxX) / 2 + (rng() - 0.5) * 2 * (maxD + 8);
       const z = (bounds.minZ + bounds.maxZ) / 2 + (rng() - 0.5) * 2 * (maxD + 12);
       const d = distToBounds(bounds, x, z);
@@ -444,15 +448,22 @@ export function buildEnvironment(scene, course, theme, rng) {
     const grass = applyWind(new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.groundHigh).multiplyScalar(0.9), vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), { layer: 'grass' });
     const [tx, tz] = course.tee;
     const clear = (x, z) => !grounded || Math.hypot(x - tx, z - tz) > 9;
-    place(grounded ? 4.5 : 2.2, 40, 140, (x, y, z, d) => {
+    // carrera: árboles a escala real junto a los edificios del circuito (copas de ~8-12 m) y más lejos de la pista
+    place(course.race ? 9 : grounded ? 4.5 : 2.2, 40, 140, (x, y, z, d) => {
       if (!clear(x, z)) return;
       const kind = theme.trees[Math.floor(rng() * theme.trees.length)];
       if (kind === 'rockpile' && d < ROCK_PILE_MIN_D) return; // el montón es ancho (radio hasta ~2,7 m): más lejos de la pista
       const tree = natureTree(kind, rng, x, y, z, theme, detail(d));
+      if (course.race) tree.scale.multiplyScalar(RACE_TREE_SCALE * (0.85 + rng() * 0.35));
       tree.userData.swayRoot = true;
       decor.add(tree);
     });
-    place(grounded ? 3.2 : 2, 22, 60, (x, y, z, d) => clear(x, z) && decor.add(makeNatureShrub(rng, x, y, z, theme, detail(d))));
+    place(course.race ? 6 : grounded ? 3.2 : 2, 22, 60, (x, y, z, d) => {
+      if (!clear(x, z)) return;
+      const shrub = makeNatureShrub(rng, x, y, z, theme, detail(d));
+      if (course.race) shrub.scale.multiplyScalar(RACE_SHRUB_SCALE);
+      decor.add(shrub);
+    });
     place(grounded ? 2.8 : 1.8, 30, 34, (x, y, z, d) => clear(x, z) && decor.add(makeNatureRock(rng, x, y, z, theme, detail(d))));
     // las flores (assets/flower.js) se añaden con el césped, más abajo
     // matas sueltas de hoy: solo si el césped nuevo no las sustituye (addGrass ya lleva matas altas)
@@ -723,7 +734,8 @@ export function buildEnvironment(scene, course, theme, rng) {
       grassField?.update(cam);
       ashField?.update(cam);
       flowerField?.update(cam);
-      if (fish) {
+      // carrera: el agua y los peces quedan bajo el modelo (capa 'terrain' oculta): no se mueven para nadie
+      if (fish && (!course.race || fish.group.visible)) {
         // oculta el pez a > FISH_FAR y, con la cámara, el gancho automático la reutiliza
         fish.update(undefined, cam);
         // ondas de salpicadura: los saltos de los últimos RIPPLE_WINDOW s de todos los grupos de peces, UNA llamada
@@ -820,6 +832,9 @@ function shadowAll(g) {
 // de ancho; el nuevo sin escalar mide ~2,4 m de alto (1,9-3,3 según variante) y ~2,2 m de ancho.
 // ROUND_TREE_SCALE x (0,8..1,25) lo deja en ~2,2 m de alto de media (1,5-4,1 m): el mismo
 // peso visual en el paisaje, con menos dispersión (las variantes ya varían la altura).
+/** Modo carrera: los árboles se agrandan a la escala de sus edificios (el árbol del motor mide ~4 m; un árbol real de parque, 9-12 m). */
+export const RACE_TREE_SCALE = 2.3;
+export const RACE_SHRUB_SCALE = 1.6;
 export const ROUND_TREE_SCALE = 0.95;
 // los robles del hoyo (course.trees): con la semilla 9173 y la escala 3,2 el tronco mide ~0,48 m de radio a 0,5 m de altura
 const OAK_SEED = 9173;

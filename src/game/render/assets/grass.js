@@ -114,9 +114,18 @@ export const GRASS_MIXES = {
   snow: { weights: { fine: 0.45, dry: 0.35, seed: 0.2 }, tall: 'dry', muted: 0.55 },
   // césped de estadio: hierba fina y segada, casi sin otras especies (tema stadium)
   stadium: { weights: { fine: 0.72, broad: 0.18, clover: 0.1 }, tall: 'fine', muted: 0 },
+  // paño de ruleta (tema casino): el suelo de la pista es fieltro (felt, lo pinta course.js con feltMaps de textures.js:
+  // fieltro verde casino de tejido fino con fibras y motas de pelusa, sin franjas de corte, algo más claro en el centro
+  // de la mesa). Es interior (theme.indoor): fuera de la pista no se planta hierba; el reparto queda por coherencia
+  // con los demás (pelo corto y apagado, si algún día se sembrara).
+  casino: {
+    weights: { fine: 0.6, broad: 0.25, seed: 0.15 }, tall: 'fine', muted: 0.4,
+    felt: { color: 0x0b6b3a, fiber: 0.11, lint: 0.06, center: 0.12, centerR: [3, 16] },
+  },
 };
 for (const [name, m] of Object.entries(GRASS_MIXES)) {
   m.name = name;
+  if (m.felt) Object.freeze(m.felt);
   Object.freeze(m.weights);
   Object.freeze(m);
 }

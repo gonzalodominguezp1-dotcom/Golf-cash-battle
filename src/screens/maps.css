@@ -63,5 +63,7 @@
 
 /* Modo carrera: tarjeta destacada (bandera a cuadros) */
 .map-card--race { border-color: #f2c94c !important; background-image: linear-gradient(180deg, rgba(242, 201, 76, .12), transparent 40%); }
+.map-card--roulette { border-color: #c4161c !important; background-image: linear-gradient(180deg, rgba(196, 22, 28, .14), transparent 40%); }
+.map-card--roulette .map-new { display: inline-block; font-size: 10px; letter-spacing: .08em; padding: 2px 6px; margin-right: 4px; border-radius: 6px; background: #e63b2e; color: #fff; vertical-align: middle; }
 .map-card--race .map-new { display: inline-block; font-size: 10px; letter-spacing: .08em; padding: 2px 6px; margin-right: 4px; border-radius: 6px; background: #e63b2e; color: #fff; vertical-align: middle; }
 .map-race-sub { margin: 6px 4px 8px; font-size: 12px; opacity: .8; text-align: center; }

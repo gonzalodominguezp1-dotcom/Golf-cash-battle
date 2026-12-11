@@ -28,11 +28,20 @@ blender -b -P 01-TOOLS/blender/karting/build_karting.py -- --render <carpeta> --
   0,34 m de alto. Los **pianos son siempre azul/blanco** (curvas de radio < 4,5 m) y son solo dibujo.
 - Meta (muestra 0): pórtico META con semáforo (sus luces miran a la parrilla, +x local = sentido de carrera). Parrilla:
   4 filas x 2 columnas justo después de la meta; la casilla 0 (pole) es la de delante (mayor índice de muestra).
-- **Turbos** (`pick_boosts`): 4 placas cuadradas de 2,6 m en rectas, repartidas por fracciones de vuelta (`BOOST_AT`).
-  trace.py las elige y las escribe en `layout.json` y en `kartTrack.data.js` (`boosts`); `raceCourse.js` les pone la
-  velocidad (`BOOST_SPEED`, 18) y Blender pinta debajo una placa azul mayor con chevrones luminosos delante y detrás
-  (la placa del motor se dibuja encima, en el centro). `physics.js` comprueba el turbo como rectángulo alineado con los
-  ejes, por eso se buscan tramos casi alineados con x o z y con las esquinas dentro de la pista.
+- **Turbos** (`pick_boosts`): 9, uno por marca roja de la foto (`BOOST_MARKS`, metros del juego). Cada uno es el tramo de línea
+  central de 2,6 m centrado en el punto de la línea central más cercano a su marca, de 2,6 m de ancho, partido en 4 piezas
+  (cuadriláteros convexos, cada una con su `dir` = tangente local). Si la marca cae en una curva, el turbo va curvado. Los
+  turbos van en la pista, no fuera: las marcas R1, R5, R8 y R9 caen a 1,5 / 1,4 / 0,9 / 2,9 m de la línea central y ahí la
+  distancia no baja de eso. `trace.py` para si una pieza no cabe en la pista o no es convexa. Salen en `layout.json` y en
+  `kartTrack.data.js` (`boosts`: x, z, w, d, dir, r = radio de descarte, pieces: p, dir, s). `raceCourse.js` les pone la
+  velocidad (`BOOST_SPEED`, 18) y `physics.js` (`onBoost`) comprueba punto en cuadrilátero convexo y devuelve la pieza (su
+  dir). El **dibujo** lo hace solo el motor (`makeBoost` con `pieces`, sombreador `racing`): el modelo ya no lleva placa
+  azul, chevrones ni cortes en la línea blanca de borde, y el asfalto es liso delante y detrás del turbo.
+- **Assets del tema carrera** (`build_racing_props`): conos naranjas a ambos lados y rótulo TURBO (poste con tablero azul)
+  antes de cada placa, y una tribuna cubierta (5 gradas con asientos rojo/blanco/azul) frente a la recta de meta, en el
+  lado contrario a los boxes. El turbo del motor (`THEME_DECOR.goldenHour.boost`, kind `racing`) es la placa azul con
+  flechas blancas y marco a cuadros. Los árboles, arbustos, rocas y la hierba con viento ya **no van en el glb** (`BAKED_TREES = False`): los pone el motor (decorado del tema `goldenHour`, `environment.js`) a y = 0 alrededor del circuito, sin entrar en las `zones` de `raceCourse.js` (edificios, aparcamiento, carretera, tribuna: si cambias su sitio, actualízalas). El campo del glb es un prado verde-dorado (`field_tile`).
+  Para revisarlo con el motor real: `/scripts/carrera-lab.html?q=low|medium|high` (Vite).
 - **Focos**: torres de celosía de 9,6 m (3 patas, travesaños, diagonales, plataforma, 6 proyectores con cristal
   emisivo) a 2 m del borde de la pista, repartidas por fuera y en la isla, mirando a la muestra de pista más cercana.
   Salen de `trace.py` (`lights`: x, z, aim), con reglas para no pisar pista, boxes ni edificios.
@@ -44,9 +53,9 @@ blender -b -P 01-TOOLS/blender/karting/build_karting.py -- --render <carpeta> --
 
 ## Rendimiento
 
-- El suelo plano (campo, asfalto, goma, líneas, meta, parrilla, placas de turbo, boxes) sale de `trace.py` ya partido
+- El suelo plano (campo, asfalto, goma, líneas, meta, parrilla, boxes) sale de `trace.py` ya partido
   en polígonos que **no se solapan** (shapely), todos a z = 0: no hay capas coplanares casi iguales (z-fighting). Solo
-  los pianos (+1,4 cm), chevrones (+2 cm), carretera (+3 cm) y su pintura (+6 cm) van por encima, con holgura.
+  los pianos (+1,4 cm), carretera (+3 cm) y su pintura (+6 cm) van por encima, con holgura.
 - Una malla por material (29 nodos), árboles y neumáticos con vértices compartidos (pocos vértices), sin tapas en
   barreras. ~34k triángulos, ~1,8 MB, sin Draco ni meshopt; texturas JPEG.
 - El juego oculta su suelo, laterales, muros, terreno y decorado (`hide` en `raceCourse.js`); quedan el cielo y las

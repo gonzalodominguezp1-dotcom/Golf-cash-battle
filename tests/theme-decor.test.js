@@ -7,6 +7,7 @@ import { GRASS_MIXES, grassMixOf } from '../src/game/render/assets/grass.js';
 import { flowerPaletteName } from '../src/game/render/assets/flower.js';
 import { fishPaletteName } from '../src/game/render/assets/fish.js';
 import { attractionStyle } from '../src/game/render/attractions.js';
+import { ROULETTE_THEME } from '../src/game/roulette/rouletteCourse.js';
 
 // Lo que elegía cada tema el 2026-12-01, antes de separar los temas: [césped, flores, peces, atracciones]
 const BEFORE = {
@@ -30,6 +31,8 @@ const BEFORE = {
   heaven: ['lush', null, 'temperate', 'day'],
   // 2026-12-09: el estadio pasa a su propio césped (GRASS_MIXES.stadium), sin el de la pradera
   stadium: ['stadium', null, 'temperate', 'night'],
+  // 2026-12-09: el casino (La Ruleta) nace con su propio paño (GRASS_MIXES.casino)
+  casino: ['casino', null, 'temperate', 'night'],
 };
 
 const pick = (theme) => {
@@ -85,7 +88,9 @@ test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la parej
   }
   const repeated = Object.fromEntries(Object.entries(byTheme).filter(([, names]) => names.length > 1));
   assert.deepEqual(repeated, SHARED);
-  assert.deepEqual(Object.keys(byTheme).sort(), Object.keys(THEMES).filter((k) => k !== 'goldenHour').sort());
+  // casino es el tema de La Ruleta (rouletteCourse), que no está en COURSES: tampoco sobra
+  assert.equal(ROULETTE_THEME, 'casino');
+  assert.deepEqual(Object.keys(byTheme).sort(), Object.keys(THEMES).filter((k) => k !== 'goldenHour' && k !== 'casino').sort());
 });
 
 test('temas: cada ficha de decorado es de un tema que existe y cuelga de él', () => {

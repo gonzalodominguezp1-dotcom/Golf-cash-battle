@@ -7,13 +7,13 @@ import { DecorBuilder, decorLevel, disposeDecor, glowLambert } from './decorKit.
 //
 // - UNA malla plana (1 llamada), pegada al green: la bola rueda por encima sin hundirse y no puede tapar el hoyo.
 // - Siempre empieza con un aro claro (`ring`) del ancho de siempre: el hoyo se distingue igual en todos los temas.
-// - Dibujos (theme.decor.cupRim.kind): petals, shells, glyphs, frost, sunburst, leaves, stars, magma, tech y stadium.
+// - Dibujos (theme.decor.cupRim.kind): petals, shells, glyphs, frost, sunburst, leaves, stars, magma, tech, stadium y casino.
 // - Las piezas que se solapan se pintan por orden de triángulos: no escribe profundidad y va desplazada hacia la
 //   cámara (polygonOffset), para no parpadear ni con el césped ni entre piezas.
 // - Lo que brilla (aGlow) puede latir (`pulse`): en JS solo cambia un uniforme. Sin luces.
 // - Sin rng: las irregularidades son fijas. La calidad solo cambia en cuántos tramos se parten los arcos.
 
-export const CUP_RIM_KINDS = ['petals', 'shells', 'glyphs', 'frost', 'sunburst', 'leaves', 'stars', 'magma', 'tech', 'stadium'];
+export const CUP_RIM_KINDS = ['petals', 'shells', 'glyphs', 'frost', 'sunburst', 'leaves', 'stars', 'magma', 'tech', 'stadium', 'casino'];
 export const CUP_RIM_CALLS = 1;
 /** Tope de triángulos. Antes: aro de 80; con lava, además, 194 entre roca, anillo y grietas (11 llamadas más). */
 export const CUP_RIM_BUDGET = { low: 195, medium: 260, high: 340 };
@@ -165,6 +165,32 @@ const DRAW = {
     for (let k = 0; k < 10; k++) disc(b, polar(R0 + 0.16, ((k + 0.5) / 10) * TAU), 0.045, 5, paint(k % 2 ? s.c : s.b, s.glow), ((k + 0.5) / 10) * TAU);
     for (let k = 0; k < 20; k++) arc(b, R0 + 0.3, R0 + 0.33, (k / 20) * TAU + 0.05, ((k + 1) / 20) * TAU - 0.05, ARC_SEGS[L], chalk);
     for (let k = 0; k < 4; k++) leaf(b, (k / 4) * TAU, R0 + 0.4, 0.12, 0.1, paint(s.c, s.glow), paint(s.tip, s.glow), 0, 0.05);
+  },
+  // casino: el plato de una ruleta. Las 37 casillas (rojo y negro alternos, el 0 verde con destello) que se oscurecen
+  // hacia el hoyo (el bolsillo cónico), separadas por trastes de latón (Medio y Alto), aro de latón pulido, los ocho
+  // rombos de latón de la pista (de pie y tumbados, como en la rueda) y un filete fino de latón por fuera
+  casino(b, s, L) {
+    const r1 = R0 + 0.075, segs = RING_SEGS[L] / 2;
+    for (let k = 0; k < 37; k++) {
+      const hex = k === 0 ? s.c : k % 2 ? s.a : s.b, glow = k === 0 ? s.glow * 2.2 : s.glow * 0.4;
+      const deep = { color: new THREE.Color(hex).multiplyScalar(0.45), glow: glow * 0.5 };
+      arc(b, R0, r1, (k / 37) * TAU, ((k + 1) / 37) * TAU, 1, deep, paint(hex, glow));
+    }
+    if (L !== 'low') {
+      const fret = paint(s.tip, s.glow * 0.8);
+      for (let k = 0; k < 37; k++) {
+        const a = (k / 37) * TAU, w = 0.0028 / r1;
+        if (L === 'high') arc(b, R0, r1, a - w, a + w, 1, fret);
+        else flat(b, polar(R0, a), polar(r1, a - w * 1.6), polar(r1, a + w * 1.6), fret);
+      }
+    }
+    arc(b, r1, R0 + 0.11, 0, TAU, segs, paint(s.tip, s.glow), paint(s.ring, s.glow));
+    for (let k = 0; k < 8; k++) {
+      const a = ((k + 0.5) / 8) * TAU, standing = k % 2 === 0;
+      if (standing) leaf(b, a, R0 + 0.15, 0.09, 0.045, paint(s.tip, s.glow), paint(s.ring, s.glow), 0, 0.5);
+      else leaf(b, a - 0.11, R0 + 0.19, 0.075, 0.04, paint(s.tip, s.glow), paint(s.ring, s.glow), Math.PI / 2, 0.5);
+    }
+    arc(b, R0 + 0.255, R0 + 0.27, 0, TAU, segs, paint(s.tip, s.glow * 0.6));
   },
 };
 

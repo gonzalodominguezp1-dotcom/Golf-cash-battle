@@ -26,12 +26,23 @@ function tangent(i) {
 }
 
 /**
- * Placas de turbo: las elige y dibuja 01-TOOLS/blender/karting/trace.py (kartTrack.data.js: x, z, w, d, dir) en
- * rectas y salidas de curva repartidas por la vuelta. Cuadradas (~0,8 del ancho de pista) y empujan en el sentido de
- * carrera. speed: velocidad a la que el turbo deja de empujar (m/s).
+ * Turbos: los coloca 01-TOOLS/blender/karting/trace.py (kartTrack.data.js: x, z, w, d, dir, r, pieces) sobre las 9 marcas
+ * del circuito. Cada uno es un tramo de pista de 2,6 m x 2,6 m que sigue la curva y empuja en el sentido de carrera. speed: velocidad a la que el turbo deja de empujar (m/s).
  */
 export const BOOST_SPEED = 18;
-const boosts = () => T.boosts.map((b) => ({ ...b, speed: BOOST_SPEED }));
+// cada turbo va en piezas convexas que siguen la curva (pieces: p = 4 vértices, dir = tangente local): cada pieza lleva
+// también la velocidad, que es lo que devuelve onBoost
+const boosts = () => T.boosts.map((b) => ({ ...b, speed: BOOST_SPEED, pieces: b.pieces.map((pc) => ({ ...pc, speed: BOOST_SPEED })) }));
+
+/** Huellas del modelo (01-TOOLS/blender/karting/layout.json y la tribuna que imprime build_karting.py), con margen. */
+const MODEL_ZONES = [
+  { x0: -1, z0: -50.5, x1: 19, z1: -39.5 }, // edificio principal y terraza
+  { x0: -29, z0: -51, x1: -5, z1: -39 }, // nave gris con marquesina
+  { x0: -5, z0: -38, x1: 25.5, z1: -30 }, // aparcamiento y su acceso
+  { x0: 20.5, z0: -67, x1: 25.5, z1: -30 },
+  { x0: -130, z0: -67, x1: 130, z1: -57 }, // carretera
+  { x0: 35.5, z0: -6, x1: 46, z1: 12 }, // tribuna
+];
 
 const islands = T.islands.flatMap((h) => h.map((p, i) => [p, h[(i + 1) % h.length]]));
 
@@ -61,7 +72,9 @@ export function raceCourse({ slot = 0 } = {}) {
     },
     // los bots solo miran unos pocos puntos por delante: la pista da muchas vueltas y no se ven los de otro tramo
     lookahead: 10,
-    model: { url: '/models/karting-blender.glb', hide: ['floor', 'banks', 'walls', 'terrain', 'decor'] },
+    // el decorado del tema (árboles con viento, arbustos, rocas, hierba) lo pone el motor alrededor del circuito; las zonas
+    // son lo que ocupa el modelo (edificios, aparcamiento, carretera, tribuna) para que no salga nada dentro
+    model: { url: '/models/karting-blender.glb', hide: ['floor', 'banks', 'walls', 'terrain'], zones: MODEL_ZONES },
     aimYaw: Math.atan2(tangent(start)[0], -tangent(start)[1]),
     tee,
     cup,

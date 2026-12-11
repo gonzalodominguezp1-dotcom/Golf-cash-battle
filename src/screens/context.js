@@ -19,7 +19,7 @@ export function createContext(deps = {}) {
     t,
     reducedMotion: deps.reducedMotion || prefersReduced,
     actions: {
-      startMatch: noop, startPractice: noop, playFreePlay: noop, playRace: noop,
+      startMatch: noop, startPractice: noop, playFreePlay: noop, playRace: noop, playRoulette: noop,
       claimRewards: noop, toggleFullscreen: noop, toggleMute: noop,
       ...(deps.actions || {}),
     },
