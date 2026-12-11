@@ -68,7 +68,6 @@
 .sala .party-seats .party-member.invited { background: rgba(8, 16, 30, 0.7); color: #fff; border-style: dashed; }
 .sala .party-seats .party-member.invited small { color: #fff; }
 .sala .party-seats .party-member.invited small::before { content: "… "; }
-.sala .party-kick { min-height: 44px; max-width: 100%; }
 
 /* hueco libre: «+» grande que invita a un amigo conectado; late para llamar la atención */
 .sala .party-seat-add { display: grid; min-width: 0; }
@@ -123,7 +122,7 @@
   .sala .party-add::after { top: calc(50% - 34px - 11px); width: 68px; height: 68px; margin-left: -34px; }
   .sala .party-add small { font-size: 14px; }
   .sala .party-ready { min-height: 56px; font-size: 18px; }
-  .sala .party-leave, .sala .party-kick { min-height: 48px; }
+  .sala .party-leave { min-height: 48px; }
   .sala .sala-tiers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sala .sala-tier { min-height: 56px; }
   .sala .sala-burst i { animation-duration: 1.6s; }
@@ -157,7 +156,6 @@
 .sala .party-open:hover { background: rgba(255, 255, 255, 0.06); }
 .sala .party-open:active { background: rgba(255, 255, 255, 0.12); }
 .sala .party-open:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-.sala .party-member.has-menu .party-kick { position: relative; z-index: 2; } /* «Expulsar» sigue por encima del botón estirado */
 
 /* ---------- menú de jugador y diálogo de reporte (cuelgan del body: no llevan .sala delante) ---------- */
 .member-card, .report-card { width: min(380px, 100%); box-sizing: border-box; }

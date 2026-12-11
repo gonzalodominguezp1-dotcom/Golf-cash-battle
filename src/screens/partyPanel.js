@@ -9,11 +9,10 @@ import { avatarHtml, coin, esc } from './shared.js';
 import { t } from './texts/index.js';
 import './texts/friends.js';
 import './texts/sala.js';
-import { canKick, memberActions, openSeats, roomStatus } from './salaRules.js';
+import { memberActions, openSeats, roomStatus } from './salaRules.js';
 
 /**
  * mountPartyPanel(box, ctx, opts) -> { destroy }
- * `onKick(member, button)`: si se da (solo la Sala), el líder ve «Expulsar» en cada otro miembro.
  * `onMember(member, button)`: si se da (solo la Sala), tocar la tarjeta de otro jugador (no la tuya ni los invitados) abre su menú.
  * `stage`: presentación de Sala (asientos alrededor de una mesa, entrada escalonada, destello al llegar alguien, halo si todos listos).
  *   En `stage` el último asiento libre es un «+» (si quedan plazas) que llama a `onAdd()`; la lista de amigos conectados no vive aquí.
@@ -21,7 +20,7 @@ import { canKick, memberActions, openSeats, roomStatus } from './salaRules.js';
  * `given`: lista de amigos ya leída (evita pedirla otra vez); setFriends(lista) la refresca tras cambiar los amigos.
  * ctx: { backend, partyWatch, router, scope, icon }. destroy() baja la suscripción, los clics y para el sondeo.
  */
-export function mountPartyPanel(box, ctx, { friends: given, keepState = false, onKick = null, onAdd = null, onMember = null, stage = false } = {}) {
+export function mountPartyPanel(box, ctx, { friends: given, keepState = false, onAdd = null, onMember = null, stage = false } = {}) {
   const { backend, partyWatch, router } = ctx;
   const svc = backend.parties;
   const hasName = Boolean(backend.account?.profile?.username);
@@ -108,7 +107,6 @@ export function mountPartyPanel(box, ctx, { friends: given, keepState = false, o
           ${m.leader && stage ? `<i class="party-crown" aria-hidden="true">♛</i>` : ''}
           ${memberAvatar(m)}
           <span><b>${m.me ? esc(t('friends.me')) : esc(m.name)}</b><small>${m.leader ? esc(t('friends.leader')) : ''}${esc(t(m.ready ? 'friends.ready' : 'friends.waiting'))}</small></span>
-          ${onKick && canKick(p, m) ? `<button type="button" class="chip-btn party-kick" data-party-kick="${esc(m.name)}" aria-label="${esc(t('room.kickLabel', { name: m.name }))}">${icon('close')}${esc(t('room.kick'))}</button>` : ''}
         </li>`; }).join('');
       if (stage) firstStage = false;
       const addSeat = stage && onAdd && openSeats(p) > 0
@@ -149,9 +147,6 @@ export function mountPartyPanel(box, ctx, { friends: given, keepState = false, o
     box.querySelectorAll('[data-invite]').forEach((b) => sc.on(b, 'click', () => apply(() => svc.invite(b.dataset.invite), t('friends.inviteSent', { name: b.dataset.invite }))));
     box.querySelectorAll('[data-join]').forEach((b) => sc.on(b, 'click', () => apply(() => svc.respond(b.dataset.join, true))));
     box.querySelectorAll('[data-no]').forEach((b) => sc.on(b, 'click', () => apply(() => svc.respond(b.dataset.no, false))));
-    for (const b of box.querySelectorAll('[data-party-kick]')) {
-      sc.on(b, 'click', () => { const m = p?.members.find((x) => x.name === b.dataset.partyKick); if (m) onKick?.(m, b); });
-    }
     for (const b of box.querySelectorAll('[data-party-open]')) {
       sc.on(b, 'click', () => { const m = p?.members.find((x) => x.name === b.dataset.partyOpen); if (m) onMember?.(m, b); });
     }

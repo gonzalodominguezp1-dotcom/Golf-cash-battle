@@ -232,7 +232,7 @@ test('sala: sin reenganche periódico del sondeo: start una vez (panel) y stop u
   assert.equal(calls.stop, stops + 1);
 });
 
-test('sala: el líder ve «Expulsar», confirma y se llama a party_kick con el id; sin confirmar no pasa nada', async () => {
+test('sala: la tarjeta de otro jugador no lleva botón «Expulsar» (solo el menú de la tarjeta)', async () => {
   const env = fakeEnv(); const root = fakeNode(env);
   const { ctx, calls, state, partyWatch } = makeCtx(env);
   const kicks = [];
@@ -241,14 +241,9 @@ test('sala: el líder ve «Expulsar», confirma y se llama a party_kick con el i
   partyWatch.state.party.members[1].user = 'u-ana';
   await mount(root, ctx); await settle();
   const box = root.querySelector('[data-sala-party]');
-  assert.match(box.innerHTML, /data-party-kick="Ana"/);
-  assert.doesNotMatch(box.innerHTML, /data-party-kick="yo"/);
-  box.querySelector('[data-party-kick="Ana"]').emit('click'); await settle();
+  assert.doesNotMatch(box.innerHTML, /data-party-kick/);
   assert.deepEqual(kicks, []);
-  assert.match(state.dialogs[0].body, /10 minutos/);
-  state.dialogs[0].actions[0].onClick(); await settle();
-  assert.deepEqual(kicks, ['u-ana']);
-  assert.ok(calls.start >= 1);
+  assert.equal(state.dialogs.length, 0);
 });
 
 test('sala: un miembro que no es líder no ve «Expulsar»', async () => {
