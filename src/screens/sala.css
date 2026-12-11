@@ -24,6 +24,8 @@
 .sala .sala-tier span { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; }
 .sala .sala-tier:active { transform: scale(0.96); }
 .sala .sala-tier.on { box-shadow: 0 0 0 3px var(--edge, var(--gold, #ffd34d)), 0 0 18px var(--glow, transparent); }
+/* la mesa elegida sube a la fila de arriba (ancho completo); al elegir otra vuelve a su posición en la rejilla */
+.sala .sala-tier.on { order: -1; grid-column: 1 / -1; }
 .sala .sala-chosen { display: grid; gap: 2px; margin: 0; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--edge, rgba(255, 255, 255, 0.3)); background: var(--foil, rgba(255, 255, 255, 0.08)); color: var(--ink, #fff); box-shadow: 0 0 14px var(--glow, transparent); min-width: 0; }
 .sala .sala-chosen small { font-weight: 800; opacity: 0.8; }
 .sala .sala-chosen b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
