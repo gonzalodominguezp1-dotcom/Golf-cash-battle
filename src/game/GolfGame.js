@@ -956,6 +956,10 @@ export class GolfGame {
     this.renderer.shadowMap.needsUpdate = true;
     // carrera: circuito grande y con sombras, sin resplandor; la resolución máxima baja (1,5 en Alto, 1,25 en Medio)
     const racing = !!this.course?.race;
+    // carrera en Bajo/Medio: sombra fija (ver #updateShadows); la bola no la proyecta (se quedaría pintada en la
+    // parrilla). Su sombra de contacto (ballShadow) sigue, como la de los bots, que nunca proyectan
+    this.staticShadows = racing && getQuality() !== 'high';
+    if (this.ballMesh) this.ballMesh.castShadow = !this.staticShadows;
     const cap = racing ? Math.min(q.pixelRatio, getQuality() === 'high' ? 1.5 : 1.25) : q.pixelRatio;
     const max = Math.min(window.devicePixelRatio, cap);
     this.resGov.configure(Math.min(max, q.minPixelRatio), max);
@@ -1316,7 +1320,7 @@ export class GolfGame {
       new THREE.SphereGeometry(BALL_R, q.ballSegments.w, q.ballSegments.h),
       this.skinHandle.material,
     );
-    this.ballMesh.castShadow = true;
+    this.ballMesh.castShadow = !this.staticShadows;
     attachSkinDecor(this.ballMesh, this.skinHandle, BALL_R); // pelos y otros extras de la skin
     // la bola va dentro de un grupo para poder aplastarla sin que gire el aplastamiento
     this.ballRoot = new THREE.Group();
@@ -2623,7 +2627,11 @@ export class GolfGame {
    */
   #updateShadows(pose) {
     const sm = this.renderer.shadowMap;
-    if (!sm.enabled) return;
+    // carrera en Bajo/Medio: la sombra cubre el circuito entero y lo único que se movía en ella era la bola (una
+    // mancha de 2-3 texels casi invisible en el asfalto) y el vaivén de los árboles. Se dibuja una vez (al cargar,
+    // al montar el modelo, al cambiar la calidad) y no cada 3 fotogramas: sin esa pasada extra (~28 llamadas y
+    // ~33k triángulos) y sin el fotograma más largo cada 3, que en Android se notaba como tirón
+    if (!sm.enabled || this.staticShadows) return;
     const s = this.#shadowAt;
     s.frame++;
     const c = this.course;

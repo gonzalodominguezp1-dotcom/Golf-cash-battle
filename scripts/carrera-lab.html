@@ -7,7 +7,7 @@
 </head>
 <body>
   <!-- Laboratorio para revisar un hoyo con el juego real (sin cuenta ni partida). Uso con el servidor de Vite:
-       /scripts/carrera-lab.html
+       /scripts/carrera-lab.html (?q=low|medium|high calidad, ?bots=7 rivales)
        En la consola: lab.overview(true|false), lab.shoot(yaw, power), lab.ball(x, z) para mover la bola. -->
   <div id="stage"></div>
   <script type="module">
@@ -21,8 +21,11 @@
     if (qp) setQuality(qp);
     const course = raceCourse({ slot: 0 });
     await preloadCourseModels([course], 60000);
-    const game = new GolfGame(document.getElementById('stage'), {});
-    game.load(course, { timeLimit: null });
+    // ?bots=7: los rivales del modo carrera (salen tras el semáforo), como en la partida de verdad
+    const nBots = Number(new URLSearchParams(location.search).get('bots') ?? 0);
+    const bots = Array.from({ length: nBots }, (_, i) => ({ id: `bot${i}`, name: `Bot ${i + 1}`, skill: 0.75, isBot: true, color: '#ffcc00' }));
+    const game = new GolfGame(document.getElementById('stage'), { onRace: () => {} });
+    game.load(course, { timeLimit: null, bots });
     window.lab = {
       game,
       overview: (on) => game.setOverview(on),
@@ -46,6 +49,7 @@
       }),
     };
     const draw = game.renderer.render.bind(game.renderer);
+    window.lab.draw = draw; // el dibujo de three sin la cámara fija (bancos de medida)
     game.renderer.render = (scene, camera) => {
       if (window.lab.fixed && camera === game.camera) {
         camera.position.set(...window.lab.fixed.pos);

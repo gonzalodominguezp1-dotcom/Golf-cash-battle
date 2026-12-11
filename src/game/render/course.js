@@ -33,6 +33,7 @@ import { treeLevel } from './assets/treeKit.js';
 import { flagWaveOffset, flagWindSpec } from './hubSceneRules.js';
 import { reducedMotion } from './skins/fxRules.js';
 import { attachCourseModel, hideLayers } from './courseModel.js';
+import { useLightPcf } from './lightPcf.js';
 import { tagLayer } from './courseModelRules.js';
 
 /**
@@ -525,6 +526,9 @@ export function buildCourse(scene, course, theme) {
   // está cargado, la pista sale como siempre y attachModel() lo pone después (GolfGame espera con tope antes).
   // attachModel({ show: false }) lo monta sin enseñarlo (para compilar sus sombreadores) y showModel() lo enseña.
   let model = null, shown = false;
+  // muros que se transparentan cuando tapan la bola (update): en la carrera, solo los del modelo (los de siempre
+  // están ocultos bajo él y no hace falta mirarlos 232 veces por fotograma)
+  let fadeWalls = walls;
   const showModel = () => {
     if (!model || shown) return model;
     shown = true;
@@ -532,12 +536,26 @@ export function buildCourse(scene, course, theme) {
     hideLayers(scene, model.layers);
     // sus muros se transparentan como los de siempre cuando tapan la bola
     walls.push(...model.walls);
+    if (course.race) {
+      // carrera: three recalculaba en cada fotograma la matriz de los ~2000 nodos de la escena (la raíz, con
+      // matrixAutoUpdate, obliga a todos), y casi todos son lo que tapa el modelo (muros, esquinas, césped, terreno,
+      // agua), que no vuelve a verse en el hoyo. La escena no se mueve nunca: su raíz deja de obligar y lo oculto
+      // deja de recalcularse; lo que se mueve (bolas, cámara, sol, partículas...) se sigue actualizando solo
+      scene.matrixAutoUpdate = false;
+      scene.updateMatrix();
+      for (const o of scene.children) {
+        if (!o.visible && model.layers.has(o.userData?.gcbLayer)) o.traverse((n) => (n.matrixAutoUpdate = false));
+      }
+      if (model.layers.has('walls')) fadeWalls = model.walls;
+    }
     return model;
   };
   const attachModel = ({ show = true } = {}) => {
     if (!model && course.model) {
       try {
         model = attachCourseModel(scene, course, { segments: wallSegmentsOf(course), add: false });
+        // carrera: el suelo del glb (casi toda la pantalla) con el PCF de 5 lecturas en vez de 17 (lightPcf.js)
+        if (course.race) model?.root.traverse((o) => o.isMesh && [].concat(o.material).forEach(useLightPcf));
       } catch (err) {
         console.warn(`modelo del hoyo «${course.name}»: no se ha podido montar.`, err?.message ?? err);
         model = null;
@@ -631,8 +649,8 @@ export function buildCourse(scene, course, theme) {
         movers[i].position.x = p.x;
         movers[i].position.z = p.z;
       });
-      // ondeo del hub (sin viento con calidad baja o reduced-motion: la tela queda quieta)
-      if (windSpec) {
+      // ondeo del hub (sin viento con calidad baja o reduced-motion: la tela queda quieta); la carrera no tiene bandera
+      if (windSpec && !course.race) {
         const p = clothGeo.attributes.position;
         for (let i = 0; i < p.count; i++) {
           const bx = clothBase[i * 3], by = clothBase[i * 3 + 1], bz = clothBase[i * 3 + 2];
@@ -655,7 +673,7 @@ export function buildCourse(scene, course, theme) {
       for (const w of animatedWalls) w.wall.update(t, wallDt);
 
       // las paredes se vuelven 90% invisibles (10% opacidad) ÚNICA Y EXCLUSIVAMENTE si tapan la pelota
-      for (const w of walls) {
+      for (const w of fadeWalls) {
         const blocks = ball ? wallBlocksBall(cam, ball, w.a, w.b, lift, w.h) : false;
         w.opacity += ((blocks ? 0.1 : 1) - w.opacity) * 0.2;
         for (const m of w.mats) {

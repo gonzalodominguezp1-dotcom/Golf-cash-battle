@@ -734,7 +734,8 @@ export function buildEnvironment(scene, course, theme, rng) {
       grassField?.update(cam);
       ashField?.update(cam);
       flowerField?.update(cam);
-      if (fish) {
+      // carrera: el agua y los peces quedan bajo el modelo (capa 'terrain' oculta): no se mueven para nadie
+      if (fish && (!course.race || fish.group.visible)) {
         // oculta el pez a > FISH_FAR y, con la cámara, el gancho automático la reutiliza
         fish.update(undefined, cam);
         // ondas de salpicadura: los saltos de los últimos RIPPLE_WINDOW s de todos los grupos de peces, UNA llamada
