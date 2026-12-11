@@ -19,7 +19,7 @@
 
 /* ---------- mesas del grupo: cada mesa con el degradado de la tarjeta de Mesas (tokens .tier--<id> de style.css) ---------- */
 .sala .sala-tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
-.sala .sala-tier { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 52px; padding: 8px 6px; border: 1.5px solid var(--edge, rgba(255, 255, 255, 0.3)); border-radius: 12px; background: var(--foil, rgba(255, 255, 255, 0.08)); color: var(--ink, #fff); box-shadow: 0 0 10px var(--glow, transparent); transition: transform 0.15s; }
+.sala .sala-tier { display: grid; justify-self: stretch; width: 100%; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 52px; box-sizing: border-box; padding: 8px 6px; border: 1.5px solid var(--edge, rgba(255, 255, 255, 0.3)); border-radius: 12px; background: var(--foil, rgba(255, 255, 255, 0.08)); color: var(--ink, #fff); box-shadow: 0 0 10px var(--glow, transparent); transition: transform 0.15s; }
 .sala .sala-tier b, .sala .sala-tier span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sala .sala-tier span { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; }
 .sala .sala-tier:active { transform: scale(0.96); }
@@ -67,7 +67,11 @@
 /* hueco libre: «+» grande que invita a un amigo conectado; late para llamar la atención */
 .sala .party-seat-add { display: grid; min-width: 0; }
 .sala .party-add { position: relative; display: grid; place-items: center; align-content: center; gap: 4px; width: 100%; min-width: 0; min-height: 96px; padding: 10px 8px; box-sizing: border-box; cursor: pointer; font: inherit; color: var(--edge, #6ee7b7); background: rgba(8, 16, 30, 0.55); border: 2px dashed var(--edge, #6ee7b7); border-radius: 14px; }
-.sala .party-plus { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; font-size: 36px; font-weight: 800; line-height: 1; color: var(--ink, #03210e); background: var(--foil, linear-gradient(135deg, #6ee7b7, #10b981)); box-shadow: 0 0 14px var(--glow, rgba(16, 185, 129, 0.55)); animation: sala-beat 1.6s ease-in-out infinite; }
+/* el «+» se dibuja con dos barras: el glifo de texto cae por debajo del centro óptico según la fuente */
+.sala .party-plus { position: relative; display: block; width: 52px; height: 52px; border-radius: 50%; font-size: 0; color: transparent; background: var(--foil, linear-gradient(135deg, #6ee7b7, #10b981)); box-shadow: 0 0 14px var(--glow, rgba(16, 185, 129, 0.55)); animation: sala-beat 1.6s ease-in-out infinite; }
+.sala .party-plus::before, .sala .party-plus::after { content: ""; position: absolute; left: 50%; top: 50%; background: var(--ink, #03210e); border-radius: 2px; transform: translate(-50%, -50%); }
+.sala .party-plus::before { width: 38%; height: 11%; }
+.sala .party-plus::after { width: 11%; height: 38%; }
 .sala .party-add::after { content: ""; position: absolute; left: 50%; top: 12px; width: 52px; height: 52px; margin-left: -26px; border-radius: 50%; border: 2px solid var(--edge, #6ee7b7); pointer-events: none; animation: sala-ping 1.6s ease-out infinite; }
 .sala .party-add small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
 .sala .party-add:active .party-plus { transform: scale(0.9); }
@@ -109,7 +113,7 @@
   .sala .party-seats .party-member small { font-size: 13px; }
   .sala .party-crown { top: -14px; font-size: 26px; margin-left: -16px; width: 32px; }
   .sala .party-add { min-height: 148px; border-radius: 20px; }
-  .sala .party-plus { width: 68px; height: 68px; font-size: 48px; }
+  .sala .party-plus { width: 68px; height: 68px; }
   .sala .party-add::after { top: calc(50% - 34px - 11px); width: 68px; height: 68px; margin-left: -34px; }
   .sala .party-add small { font-size: 14px; }
   .sala .party-ready { min-height: 56px; font-size: 18px; }
