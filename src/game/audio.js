@@ -208,6 +208,19 @@ function impulse(seconds = 1.4) {
   return buf;
 }
 
+// Efectos con sample (public/audio/sfx/<nombre>.ogg, CC0 de Kenney Impact Sounds). Si el archivo falla,
+// se queda la síntesis de DEFS, que sirve de respaldo.
+const SAMPLE_SFX = ['putt', 'cup', 'wall', 'sand'];
+function loadSample(name) {
+  fetch(`/audio/sfx/${name}.ogg`)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sin sample'))))
+    .then((a) => ctx.decodeAudioData(a))
+    .then((b) => {
+      if (ctx) buffers[name] = b;
+    })
+    .catch(() => {});
+}
+
 export function unlockAudio() {
   try {
     if (!ctx) {
@@ -238,6 +251,7 @@ export function unlockAudio() {
         b.copyToChannel(data, 0);
         buffers[k] = b;
       }
+      for (const k of SAMPLE_SFX) loadSample(k);
     }
     // suspended o interrupted (iPhone al volver de otra app)
     if (ctx.state !== 'running') ctx.resume?.().catch(() => {});
