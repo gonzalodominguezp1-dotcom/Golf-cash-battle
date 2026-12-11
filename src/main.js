@@ -1411,7 +1411,7 @@ async function submitOnline(match, hole, g, then) {
     then(await backend.tournaments.submitHole(match, hole, shots, aim, endTick));
   } catch (e) {
     if (currentLive?.match !== match) return;
-    if (e.code === 'invalid_shots') return alertMsg('El servidor no ha podido validar los golpes de este hoyo.');
+    if (e.code === 'invalid_shots' || e.code === 'bad_request') return alertMsg('El servidor no ha podido validar los golpes de este hoyo.');
     if (['time_up', 'match_closed', 'wrong_hole', 'match_not_found'].includes(e.code)) return liveClose.showResults(currentLive);
     retryMsg(`Se ha perdido la conexión con el servidor. Tus golpes siguen guardados en este ${DEVICE}.`, () => submitOnline(match, hole, { shots, aim, endTick }, then));
   }
