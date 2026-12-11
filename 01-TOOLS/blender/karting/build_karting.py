@@ -1106,7 +1106,7 @@ def build_environment(L, M):
     frail.build('nocast_fence_rails', M['steel'])
     ads.build('vis_adboards', M['paint'])
 
-    # árboles en rodales y sueltos: chopos, pinos piñoneros, encinas y arbustos, más densos hacia el borde
+    # árboles en rodales y sueltos: chopos, cipreses, pinos piñoneros, olivos y retamas, más densos hacia el borde
     cv, cf = ico(1)
     trees, trunks = Acc(), Acc()
     lights = [(q['x'], q['z']) for q in d['lights']]
@@ -1132,28 +1132,35 @@ def build_environment(L, M):
         trunks.shared(v, f, lambda lv, wv: shade(lit(Vector((lv.x, lv.y, 0.0)).normalized(), lin(colr)), 0.7 + 0.3 * min(1.0, wv.z / max(h, 0.1))), TRS(B((x, z))))
 
     def plant(x, z, kind):
+        # paisaje de hora dorada (tema del modo carrera): chopos con hoja de otoño, cipreses oscuros y esbeltos, pinos
+        # piñoneros de copa plana, olivos plateados y retamas secas. El sol bajo naranja los pinta más cálidos.
         if kind == 'chopo':
-            h = rng.uniform(6.5, 9.5)
-            trunk(x, z, h * 0.4, 0.13)
-            colr = lin(rng.choice([0x6c8d34, 0x7f9a3b, 0x93a03c, 0x5f7f30]))
-            blob(B((x, z), h * 0.62), 1.0, 1.0, h * 0.4, colr, h * 0.2, h * 0.8)
+            h = rng.uniform(7.0, 10.0)
+            trunk(x, z, h * 0.4, 0.13, 0x8a6a48)
+            colr = lin(rng.choice([0xd9a93c, 0xc9a23a, 0xe0b44c, 0xb8982f]))
+            blob(B((x, z), h * 0.6), 0.85, 0.85, h * 0.42, colr, h * 0.18, h * 0.8)
+        elif kind == 'cipres':
+            h = rng.uniform(6.0, 9.0)
+            trunk(x, z, h * 0.2, 0.1, 0x5a4330)
+            colr = lin(rng.choice([0x2c4a2e, 0x34523a, 0x27402a]))
+            blob(B((x, z), h * 0.55), 0.62, 0.62, h * 0.48, colr, h * 0.08, h * 0.95, amb=0.6)
         elif kind == 'pino':
             h = rng.uniform(5.5, 8.0)
-            trunk(x, z, h * 0.8, 0.17, 0x7a5638)
-            colr = lin(rng.choice([0x3c6030, 0x45683a, 0x37552b]))
-            blob(B((x, z), h * 0.86), 2.6, 2.6, 1.0, colr, h * 0.7, 2.0)
-            blob(B((x + rng.uniform(-0.8, 0.8), z + rng.uniform(-0.8, 0.8)), h * 0.98), 1.7, 1.7, 0.7, colr, h * 0.7, 2.0)
-        elif kind == 'encina':
-            h = rng.uniform(3.2, 4.6)
-            trunk(x, z, h * 0.45, 0.2)
-            colr = lin(rng.choice([0x4b6335, 0x56703a, 0x435a2f]))
-            for _ in range(3):
-                blob(B((x + rng.uniform(-0.9, 0.9), z + rng.uniform(-0.9, 0.9)), h * rng.uniform(0.62, 0.85)), 1.55, 1.55, 1.15, colr, h * 0.3, h * 0.7)
-        else:  # arbusto
-            colr = lin(rng.choice([0x7a7f3f, 0x8b8a46, 0x5f7236, 0xa08a4c]))
+            trunk(x, z, h * 0.85, 0.17, 0x8a5a38)
+            colr = lin(rng.choice([0x4f6a34, 0x5b7438, 0x46602f]))
+            blob(B((x, z), h * 0.9), 3.1, 3.1, 0.85, colr, h * 0.78, 1.7)
+            blob(B((x + rng.uniform(-1.0, 1.0), z + rng.uniform(-1.0, 1.0)), h * 0.98), 2.0, 2.0, 0.6, colr, h * 0.78, 1.7)
+        elif kind == 'olivo':
+            h = rng.uniform(2.8, 4.0)
+            trunk(x, z, h * 0.5, 0.22, 0x7a6a58)
+            colr = lin(rng.choice([0x8d9a64, 0x7f8f5c, 0x9aa46c]))
+            for _ in range(4):
+                blob(B((x + rng.uniform(-1.0, 1.0), z + rng.uniform(-1.0, 1.0)), h * rng.uniform(0.6, 0.85)), 1.3, 1.3, 0.7, colr, h * 0.35, h * 0.55)
+        else:  # retama seca
+            colr = lin(rng.choice([0xc9a24a, 0xb8923c, 0xa88a44, 0x8f8a3c]))
             blob(B((x, z), 0.4), rng.uniform(0.6, 1.0), rng.uniform(0.6, 1.0), rng.uniform(0.45, 0.7), colr, 0.0, 1.0)
 
-    kinds = ['chopo'] * 3 + ['pino'] * 3 + ['encina'] * 4 + ['arbusto'] * 4
+    kinds = ['chopo'] * 3 + ['cipres'] * 3 + ['pino'] * 2 + ['olivo'] * 4 + ['arbusto'] * 4
     placed = 0
     clusters = 0
     tries = 0
@@ -1166,7 +1173,7 @@ def build_environment(L, M):
         if not ok(x, z, 2.0):
             continue
         clusters += 1
-        main_kind = rng.choice(['chopo', 'pino', 'encina'])
+        main_kind = rng.choice(['chopo', 'cipres', 'pino', 'olivo'])
         for _ in range(rng.randint(6, 11)):
             xx, zz = x + rng.gauss(0, 4.2), z + rng.gauss(0, 4.2)
             if ok(xx, zz):
@@ -1205,6 +1212,107 @@ def build_environment(L, M):
     fl.build('vis_flags', M['paint'])
 
 
+def build_racing_props(L, M):
+    """Assets del tema carrera (hora dorada): conos naranjas y rótulo TURBO antes de cada placa de turbo, y una tribuna
+    cubierta frente a la recta de meta, en el lado contrario a los boxes."""
+    d = L.d
+    cones, signs, stand, steps = Acc(), Acc(), Acc(), Acc()
+    half = L.width / 2
+    # --- conos y rótulos: en el lado exterior de la pista, 3,5 m y 6 m antes de la placa (en sentido de carrera) ---
+    cv, cf = prism(10, 0.15, 0.025, 0.42, 0.04, False)
+    bits = text_bits('TURBO', 1)
+    H, W = len(bits), len(bits[0])
+    px = 0.045
+    for b in d['boosts']:
+        i0 = b['i']
+        for side in (1, -1):
+            for back in (14, 22):  # muestras de 0,25 m antes de la placa
+                i = (i0 - back) % L.n
+                p = L.center[i] + L.normal[i] * side * (half + 0.55)
+                if not L.off_track(p[0], p[1], 0.4) or L.in_building(p[0], p[1], 0.5):
+                    continue
+                cones.shared(cv, cf, lin(0xf26a1b), TRS(B(p)))
+                v, f = box(-0.19, 0.19, -0.19, 0.19, 0.0, 0.04)
+                cones.mesh(v, f, lambda k, ctr, nrm, pts: lit(nrm, lin(0x1a1a1a)), TRS(B(p)))
+                # banda blanca
+                bv, bf = prism(10, 0.105, 0.075, 0.07, 0.2, False)
+                cones.shared(bv, bf, lin(0xf4f4f0), TRS(B(p)))
+        # rótulo: poste con tablero azul y letras blancas, mirando a la pista, a 7 m de la placa
+        i = (i0 - 28) % L.n
+        t = L.tangent(i)
+        side = 1 if L.off_track(*(L.center[i] + L.normal[i] * (half + 1.2)), 0.4) and not L.in_building(*(L.center[i] + L.normal[i] * (half + 1.2)), 1.0) else -1
+        c = L.center[i] + L.normal[i] * side * (half + 1.2)
+        if not L.off_track(c[0], c[1], 0.6) or L.in_building(c[0], c[1], 1.0):
+            continue
+        ang = math.atan2(-t[1], t[0])  # +x local = sentido de carrera: el rótulo mira hacia atrás (a los karts que llegan)
+        rot = Matrix.Translation(B(c)) @ Matrix.Rotation(ang, 4, 'Z')
+        v, f = box(-0.04, 0.04, -0.04, 0.04, 0, 1.1)
+        signs.mesh(v, f, lambda k, ctr, nrm, pts: lit(nrm, lin(STEEL)), rot)
+        tw, th = W * px, H * px
+        zc = 1.1 + 0.12
+        wantv = rot.to_3x3() @ Vector((-1, 0, 0))
+        x = -0.06
+        oface(signs, [rot @ Vector((x, -tw / 2 - 0.1, zc - 0.1)), rot @ Vector((x, tw / 2 + 0.1, zc - 0.1)), rot @ Vector((x, tw / 2 + 0.1, zc + th + 0.1)), rot @ Vector((x, -tw / 2 - 0.1, zc + th + 0.1))], lin(0x0f3a8a), wantv)
+        for r in range(H):
+            for cc in range(W):
+                if not bits[r][cc]:
+                    continue
+                y1 = tw / 2 - cc * px
+                y0 = y1 - px
+                z1 = zc + th - r * px
+                z0 = z1 - px
+                oface(signs, [rot @ Vector((x * 1.2, y0, z0)), rot @ Vector((x * 1.2, y1, z0)), rot @ Vector((x * 1.2, y1, z1)), rot @ Vector((x * 1.2, y0, z1))], lin(0xffffff), wantv)
+    # --- tribuna frente a la meta, en el lado de la isla contrario a los boxes ---
+    dp = lambda q: float(np.min(np.hypot(L.pit[:, 0] - q[0], L.pit[:, 1] - q[1])))
+    placed = False
+    for idx in list(range(24, 160, 6)) + list(range(-24, -160, -6)):
+        i = idx % L.n
+        c, nv = L.center[i], L.normal[i]
+        for sgn in ((1, -1) if dp(c + nv * 3) > dp(c - nv * 3) else (-1, 1)):
+            away = nv * sgn
+            base = c + away * (half + 3.2)
+            corners = [base + L.tangent(i) * u + away * w for u in (-6.5, 6.5) for w in (0.0, 4.8)]
+            if all(L.off_track(q[0], q[1], 2.0) and not L.in_building(q[0], q[1], 1.5) and dp(q) > 9.0 for q in corners):
+                placed = True
+                break
+        if placed:
+            break
+    if placed:
+        ey = Vector((away[0], -away[1], 0))
+        ex = Vector((ey.y, -ey.x, 0))
+        R = Matrix(((ex.x, ey.x, 0, 0), (ex.y, ey.y, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)))
+        R.translation = B(base)
+        n_t = 5
+        cols = [0xd8261c, 0xf4f4f0, 0x1f6fd6]
+        for k in range(n_t):
+            y0, y1 = 0.95 * k, 0.95 * (k + 1)
+            zt = 0.42 * (k + 1)
+            v, f = box(-6.5, 6.5, y0, y1, 0.0, zt)
+            steps.mesh(v, f, lambda q, ctr, nrm, pts: lit(nrm, lin(0xb9b4a8)), R)
+            # asientos: bloques de 0,5 m en bandas de los colores de equipo
+            for j in range(26):
+                xs = -6.5 + 0.5 * j
+                v, f = box(xs + 0.05, xs + 0.45, y0 + 0.5, y0 + 0.82, zt, zt + 0.22)
+                stand.mesh(v, f, lambda q, ctr, nrm, pts, cc=cols[(j // 3 + k) % 3]: lit(nrm, lin(cc)), R)
+        # cubierta: postes atrás y chapa inclinada con el canto blanco
+        zr = 3.4
+        for xs in (-6.3, -2.1, 2.1, 6.3):
+            v, f = box(xs - 0.07, xs + 0.07, 4.55, 4.69, 0.0, zr + 0.4)
+            stand.mesh(v, f, lambda q, ctr, nrm, pts: lit(nrm, lin(STEEL)), R)
+        roof = [Vector((-6.8, 0.2, zr)), Vector((6.8, 0.2, zr)), Vector((6.8, 4.9, zr + 0.5)), Vector((-6.8, 4.9, zr + 0.5))]
+        oface(stand, [R @ q for q in roof], lin(0x2a4a9a), Vector((0, 0, 1)))
+        oface(stand, [R @ q for q in roof], lin(0x10204a), Vector((0, 0, -1)))
+        v, f = box(-6.8, 6.8, 0.1, 0.22, zr - 0.16, zr + 0.04)
+        stand.mesh(v, f, lambda q, ctr, nrm, pts: lit(nrm, lin(0xf4f4f0)), R)
+        print('  tribuna en', [round(float(q), 1) for q in base])
+    else:
+        print('  AVISO: sin sitio para la tribuna')
+    cones.build('vis_cones', M['paint'], smooth=False)
+    signs.build('vis_turbo_signs', M['paint'])
+    stand.build('vis_grandstand', M['paint'])
+    steps.build('vis_grandstand_steps', M['concrete'])
+
+
 def build_all(L, M):
     build_floor(L, M)
     build_kerbs(L, M)
@@ -1216,6 +1324,7 @@ def build_all(L, M):
     build_buildings(L, M)
     build_lights(L, M)
     build_environment(L, M)
+    build_racing_props(L, M)
 
 
 # ---------- escena ----------

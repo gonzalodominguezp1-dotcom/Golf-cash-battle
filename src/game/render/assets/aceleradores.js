@@ -41,7 +41,7 @@ export const BOOST_BEVEL = 0.01;
 /** Detalle del sombreador por calidad: 0 = Bajo (sin ruido ni destellos), 1 = Medio (ruido), 2 = Alto (ruido y destellos). */
 const DETAIL = { low: 0, medium: 1, high: 2 };
 // 3 y 4 eran meadow y neon (primera vuelta, sustituidos por fair y ascii): no se reutilizan esos números
-const KINDS = { plain: 0, ice: 1, planks: 2, cyber: 5, ascii: 6, sign: 7, fair: 8, stadium: 9 };
+const KINDS = { plain: 0, ice: 1, planks: 2, cyber: 5, ascii: 6, sign: 7, fair: 8, stadium: 9, racing: 10 };
 export const BOOST_KINDS = Object.keys(KINDS);
 const TWINKLE_PERIOD = 60;
 
@@ -219,6 +219,24 @@ const FRAGMENT = [
   '    float ledM = 1.0 - smoothstep(0.28, 0.28 + aa / 0.05, abs(cellF));',
   '    float runner = step(0.8, fract(floor(coord / 0.05) / 6.0 - uPhase * 2.0));',
   '    frameCol = mix(uFrameAlt, mix(uFrameC, uAccent, runner) * (1.0 + uGlow * 0.5), ledM);',
+  '  #elif KIND == 10',
+  // racing: asfalto azul de karting con grano, carriles de luz a los lados y flechas blancas con el filo cian encendido
+  '    #if DETAIL >= 1',
+  '      col = mix(uBase, uBaseAlt, 0.35 + 0.65 * bNoise(vAt * 40.0));',
+  '    #else',
+  '      col = mix(uBase, uBaseAlt, 0.5);',
+  '    #endif',
+  '    col = mix(col, uBaseAlt, 0.5 * (1.0 - smoothstep(0.0, 0.9, abs(across))));', // centro algo más claro
+  '    float lane = 1.0 - smoothstep(0.012, 0.012 + aa, abs(abs(vAt.x) - uHalf.x * 0.9));',
+  '    col = mix(col, uAccent, lane);',
+  '    float d = chevD(vAt, 0.74);',
+  '    col = mix(col, uArrowEdge * (1.0 + uGlow * 0.8), 1.0 - smoothstep(-aa, aa, d));',
+  '    col = mix(col, uArrow, 1.0 - smoothstep(-0.03 - aa, -0.03 + aa, d));',
+  // marco: tablero de meta (cuadros de 3 cm, dos filas)
+  '    vec2 q = abs(vAt) - uHalf;',
+  '    float coord = q.x > q.y ? vAt.y : vAt.x;',
+  '    float chk = mod(floor(coord / 0.03) + floor(max(inner, 0.0) / 0.03), 2.0);',
+  '    frameCol = mix(uFrameAlt, uFrameC, chk);',
   '  #endif',
   '  col = mix(frameCol, col, pad);',
   '  col = mix(col, uFrameAlt * 0.6, step(0.5, vSide));', // bisel: el canto del marco, más oscuro

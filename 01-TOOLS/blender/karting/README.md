@@ -33,6 +33,10 @@ blender -b -P 01-TOOLS/blender/karting/build_karting.py -- --render <carpeta> --
   velocidad (`BOOST_SPEED`, 18) y Blender pinta debajo una placa azul mayor con chevrones luminosos delante y detrás
   (la placa del motor se dibuja encima, en el centro). `physics.js` comprueba el turbo como rectángulo alineado con los
   ejes, por eso se buscan tramos casi alineados con x o z y con las esquinas dentro de la pista.
+- **Assets del tema carrera** (`build_racing_props`): conos naranjas a ambos lados y rótulo TURBO (poste con tablero azul)
+  antes de cada placa, y una tribuna cubierta (5 gradas con asientos rojo/blanco/azul) frente a la recta de meta, en el
+  lado contrario a los boxes. El turbo del motor (`THEME_DECOR.goldenHour.boost`, kind `racing`) es la placa azul con
+  flechas blancas y marco a cuadros. Árboles de hora dorada: chopos de otoño, cipreses, pinos piñoneros, olivos y retamas.
 - **Focos**: torres de celosía de 9,6 m (3 patas, travesaños, diagonales, plataforma, 6 proyectores con cristal
   emisivo) a 2 m del borde de la pista, repartidas por fuera y en la isla, mirando a la muestra de pista más cercana.
   Salen de `trace.py` (`lights`: x, z, aim), con reglas para no pisar pista, boxes ni edificios.
