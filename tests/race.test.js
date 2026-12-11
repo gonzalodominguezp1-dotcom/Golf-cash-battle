@@ -38,9 +38,8 @@ test('carrera: los turbos están en pista, repartidos y empujan en el sentido de
   assert.equal(course.boosts.length, 9);
   const at = course.boosts.map((b) => nearestSample(C, b.x, b.z));
   for (const [k, b] of course.boosts.entries()) {
-    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      assert.ok(insidePoly(course.outline, b.x + sx * b.w / 2, b.z + sz * b.d / 2), `esquina de un turbo fuera de pista`);
-    }
+    // el turbo son piezas curvas (no un rectángulo): todos sus vértices tienen que estar en pista
+    for (const pc of b.pieces) for (const [x, z] of pc.p) assert.ok(insidePoly(course.outline, x, z), `vértice de un turbo fuera de pista`);
     assert.ok(b.w >= 2.2 && b.w <= course.race.width && b.speed >= 15);
     const i = at[k];
     const dot = b.dir[0] * (C[i + 1][0] - C[i - 1][0]) + b.dir[1] * (C[i + 1][1] - C[i - 1][1]);

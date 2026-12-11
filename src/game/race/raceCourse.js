@@ -26,12 +26,13 @@ function tangent(i) {
 }
 
 /**
- * Placas de turbo: las elige y dibuja 01-TOOLS/blender/karting/trace.py (kartTrack.data.js: x, z, w, d, dir) en
- * rectas y salidas de curva repartidas por la vuelta. Cuadradas (~0,8 del ancho de pista) y empujan en el sentido de
- * carrera. speed: velocidad a la que el turbo deja de empujar (m/s).
+ * Turbos: los coloca 01-TOOLS/blender/karting/trace.py (kartTrack.data.js: x, z, w, d, dir, r, pieces) sobre las 9 marcas
+ * del circuito. Cada uno es un tramo de pista de 2,6 m x 2,6 m que sigue la curva y empuja en el sentido de carrera. speed: velocidad a la que el turbo deja de empujar (m/s).
  */
 export const BOOST_SPEED = 18;
-const boosts = () => T.boosts.map((b) => ({ ...b, speed: BOOST_SPEED }));
+// cada turbo va en piezas convexas que siguen la curva (pieces: p = 4 vértices, dir = tangente local): cada pieza lleva
+// también la velocidad, que es lo que devuelve onBoost
+const boosts = () => T.boosts.map((b) => ({ ...b, speed: BOOST_SPEED, pieces: b.pieces.map((pc) => ({ ...pc, speed: BOOST_SPEED })) }));
 
 /** Huellas del modelo (01-TOOLS/blender/karting/layout.json y la tribuna que imprime build_karting.py), con margen. */
 const MODEL_ZONES = [

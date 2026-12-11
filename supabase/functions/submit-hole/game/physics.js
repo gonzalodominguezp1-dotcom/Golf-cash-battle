@@ -180,9 +180,33 @@ function collideBox(ball, cx, cz, hw, hd, svx, svz) {
 
 const inRect = (r, x, z) => Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2;
 // (bucles simples en lugar de find/some: se llaman en cada paso de cada bola y no deben crear cierres)
+/** Punto dentro de un cuadrilátero convexo `poly` ([[x, z] x 4], cualquier sentido de giro; el borde cuenta como dentro). */
+const inConvex = (poly, x, z) => {
+  let pos = false, neg = false;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[i === poly.length - 1 ? 0 : i + 1];
+    const c = (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]);
+    if (c > 0) pos = true;
+    else if (c < 0) neg = true;
+    if (pos && neg) return false;
+  }
+  return true;
+};
+// Los aceleradores curvos (modo carrera) llevan `pieces`: cuadriláteros convexos {p, dir, speed} que siguen la pista, cada
+// uno con su propia dirección de empuje, y `r`, el radio de un círculo centrado en (x, z) que los contiene (descarte rápido).
+// Devuelve el acelerador, o la pieza si lo tiene por piezas (ambos tienen dir y speed).
 export function onBoost(course, x, z) {
   const list = course.boosts;
-  if (list) for (let i = 0; i < list.length; i++) if (inRect(list[i], x, z)) return list[i];
+  if (list) {
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i], ps = b.pieces;
+      if (ps) {
+        const dx = x - b.x, dz = z - b.z;
+        if (dx * dx + dz * dz > b.r * b.r) continue;
+        for (let k = 0; k < ps.length; k++) if (inConvex(ps[k].p, x, z)) return ps[k];
+      } else if (inRect(b, x, z)) return b;
+    }
+  }
   return undefined;
 }
 

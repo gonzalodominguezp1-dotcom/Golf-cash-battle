@@ -419,7 +419,6 @@ ROOF_RED = [0xb5452c, 0xa63d27, 0xc04e33]
 STEEL = 0x8e969f
 DARK = 0x23262b
 GLASS = 0x5d7f9a
-PAD_BLUE = 0x1456c8
 CAR = [0xd8261c, 0x1f6fd6, 0xf4f4f0, 0x2b2f36, 0xf2c94c, 0x9aa3ae, 0x3ecf6e]
 
 BARRIER_HALF = 0.15  # = WALL_HALF de la física
@@ -430,7 +429,6 @@ BARRIER_H = 0.34
 # Los árboles ya no van en el glb: los pone el motor (decor del tema, con viento, ver raceCourse.js). True = los de antes.
 BAKED_TREES = False
 H_KERB = 0.014
-H_CHEVRON = 0.02
 H_ROAD = 0.03
 H_ROADPAINT = 0.06
 
@@ -597,7 +595,6 @@ def setup_materials():
         'glass': mat_vc('karting_glass', 0.12, metal=0.4),
         'lamp': mat_vc('karting_lamp', 0.3, emit=0xfff6dc, strength=2.0),
         'red_lamp': mat_vc('karting_redlamp', 0.3, emit=0xff2a14, strength=2.5),
-        'boost': mat_vc('karting_boost', 0.3, emit=0x9fe4ff, strength=2.2),
         'leaves': mat_vc('karting_leaves', 0.9),
         'car': mat_vc('karting_car', 0.35, metal=0.3),
     }
@@ -620,7 +617,6 @@ def build_floor(L, M):
     polys_faces(acc, F['white'], 0.0, lin(0xeeeeea))
     polys_faces(acc, F['pit_white'], 0.0, lin(0xf0f0ea))
     polys_faces(acc, F['black'], 0.0, lin(0x141414))
-    polys_faces(acc, F['pads'], 0.0, lin(PAD_BLUE))
     acc.build('nocast_floor_paint', M['paint'])
 
 
@@ -639,23 +635,6 @@ def build_kerbs(L, M):
                  B(pts[j] + nrm[j] * (BARRIER_HALF + 0.34), H_KERB), B(pts[j] + nrm[j] * (BARRIER_HALF - 0.01), H_KERB)]
             oface(acc, q, colr, (0, 0, 1))
     acc.build('nocast_floor_kerbs', M['paint'])
-
-
-def build_boosts(L, M):
-    """Chevrones luminosos delante y detrás de cada placa de turbo (la placa del motor va en el centro)."""
-    acc = Acc()
-    for b in L.d['boosts']:
-        t = np.array(b['dir'], float)
-        nv = np.array([-t[1], t[0]])
-        c = np.array([b['x'], b['z']])
-        wv, th, hh = 1.05, 0.2, 0.42  # medio ancho, grosor y avance de la punta del chevrón
-        for sgn in (1, -1):
-            for k in range(2):
-                u = sgn * (b['d'] / 2 + 0.12 + k * 0.5) if sgn > 0 else sgn * (b['d'] / 2 + 0.12 + hh + th + k * 0.5)
-                P = lambda uu, vv: B(c + t * (u + uu) + nv * vv, H_CHEVRON)
-                oface(acc, [P(0, -wv), P(th, -wv), P(th + hh, 0), P(hh, 0)], lin(0xe8f8ff), (0, 0, 1))
-                oface(acc, [P(hh, 0), P(th + hh, 0), P(th, wv), P(0, wv)], lin(0xe8f8ff), (0, 0, 1))
-    acc.build('nocast_boost_chevrons', M['boost'])
 
 
 def build_gantry(L, M):
@@ -1323,7 +1302,6 @@ def build_racing_props(L, M):
 def build_all(L, M):
     build_floor(L, M)
     build_kerbs(L, M)
-    build_boosts(L, M)
     build_gantry(L, M)
     build_barriers(L, M)
     build_tires(L, M)

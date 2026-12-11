@@ -9,6 +9,8 @@ import { THEME_DECOR } from '../../themeDecor.js';
 //   (8 mm) sobre el green y bisel en los cuatro cantos que baja hasta BOOST_SINK (6 mm) bajo el green: no hay dos planos
 //   a la misma altura (parpadeaban según la cámara) ni rendija por debajo. Todo el dibujo va en el sombreador: suelo del
 //   tema, flechas que corren hacia `dir` y marco de 6 cm alrededor (como el marco de antes); el bisel, con el canto del marco.
+// - Con `pieces` (modo carrera, 2026-12-11) la malla sigue las piezas curvas de la física: a lo largo = metros de línea central
+//   y a lo ancho = distancia a ella, así las flechas giran con la pista. El racing además late (uBreath).
 // - La malla va alineada con el mundo (x y z del rectángulo físico, sin girar): el interior es exactamente la zona
 //   física y el marco queda por fuera. La dirección solo cambia el dibujo (coordenada «a lo largo» = proyección en dir).
 // - Plana y sin luces (como el MeshBasicMaterial de antes): no recibe sombras ni le afectan las luces de F2.
@@ -102,6 +104,9 @@ const FRAGMENT = [
   'uniform vec3 uFrameC;',
   'uniform vec3 uFrameAlt;',
   'uniform vec3 uAccent;',
+  '#if KIND == 10',
+  'uniform float uBreath;', // racing: fase (radianes) del pulso de luz suave de la placa
+  '#endif',
   'varying vec2 vAt;',
   'varying float vSide;',
   'float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
@@ -229,9 +234,15 @@ const FRAGMENT = [
   '    col = mix(col, uBaseAlt, 0.5 * (1.0 - smoothstep(0.0, 0.9, abs(across))));', // centro algo más claro
   '    float lane = 1.0 - smoothstep(0.012, 0.012 + aa, abs(abs(vAt.x) - uHalf.x * 0.9));',
   '    col = mix(col, uAccent, lane);',
+  '    float breath = 0.5 + 0.5 * sin(uBreath);',
+  '    col += uArrowEdge * 0.05 * breath * (1.0 - abs(across));', // el pulso: la placa respira, más en el centro
   '    float d = chevD(vAt, 0.74);',
-  '    col = mix(col, uArrowEdge * (1.0 + uGlow * 0.8), 1.0 - smoothstep(-aa, aa, d));',
+  '    float glowK = 1.0 + uGlow * (0.55 + 0.4 * breath);',
+  '    col += uArrowEdge * 0.22 * breath * exp(-max(d, 0.0) / 0.07);', // halo suave alrededor de cada cheurón
+  '    col = mix(col, uArrowEdge * glowK, 1.0 - smoothstep(-aa, aa, d));',
   '    col = mix(col, uArrow, 1.0 - smoothstep(-0.03 - aa, -0.03 + aa, d));',
+  // relieve pintado: la placa se oscurece hacia el borde, como si el marco la encajara (sin luces)
+  '    col *= mix(0.74, 1.0, smoothstep(0.0, 0.16, -inner));',
   // marco: tablero de meta (cuadros de 3 cm, dos filas)
   '    vec2 q = abs(vAt) - uHalf;',
   '    float coord = q.x > q.y ? vAt.y : vAt.x;',
@@ -305,48 +316,89 @@ const FRAGMENT = [
 /**
  * Acelerador de una pista: placa con el centro de su zona física en el origen y la base (el green) en y = 0. El
  * llamante lo coloca en (b.x, suelo + BOOST_LIFT, b.z).
- * @param {{ w: number, d: number, dir: [number, number] }} b el acelerador de courses.js
+ * @param {{ w: number, d: number, dir: [number, number], pieces?: object[] }} b el acelerador de courses.js. Con `pieces`
+ *   (modo carrera) la placa sigue sus cuadriláteros convexos: curva, con el mismo marco, bisel y animación
  * @param {{ level?: string, style: object, cyber?: boolean }} opts calidad, ficha (theme.decor.boost) y hoyo 15
  * @returns {{ group: THREE.Group, mesh: THREE.Mesh, update(t: number): void, dispose(): void }}
  */
 export function makeBoost(b, { level, style, cyber = false, bias = false } = {}) {
   const lv = decorLevel(level);
   const F = BOOST_FRAME;
-  const x0 = -b.w / 2 - F, x1 = b.w / 2 + F, z0 = -b.d / 2 - F, z1 = b.d / 2 + F;
-  const [dx, dz] = b.dir;
-  // eje «a lo ancho» (perpendicular a dir, en el suelo) y «a lo largo» (dir)
-  const at = (x, z) => [x * -dz + z * dx, x * dx + z * dz];
   const H = BOOST_TOP, S = -BOOST_SINK, E = BOOST_BEVEL;
   const pos = [], nor = [], aAt = [], side = [];
   const n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
-  // un cuadrilátero (a, b, c, d en orden) como dos triángulos, con la cara hacia `out` y la normal plana
-  const quad = (q, out, sd) => {
+  // un cuadrilátero (a, b, c, d en orden) como dos triángulos, con la cara hacia `out` y la normal plana. `ats` (opcional):
+  // las coordenadas (a lo ancho, a lo largo) de cada vértice; sin ellas se proyectan sobre los ejes de dir
+  const [dx, dz] = b.dir;
+  const quad = (q, out, sd, ats) => {
     const v = q.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+    const a = ats ?? q.map(([x, , z]) => [x * -dz + z * dx, x * dx + z * dz]);
     n.crossVectors(e1.subVectors(v[1], v[0]), e2.subVectors(v[2], v[0])).normalize();
-    if (n.dot(out) < 0) v.reverse(), n.negate();
+    if (n.dot(out) < 0) v.reverse(), a.reverse(), n.negate();
     for (const k of [0, 1, 2, 0, 2, 3]) {
       pos.push(v[k].x, v[k].y, v[k].z);
       nor.push(n.x, n.y, n.z);
-      aAt.push(...at(v[k].x, v[k].z));
+      aAt.push(...a[k]);
       side.push(sd);
     }
   };
-  // cara de arriba
-  quad([[x0, H, z1], [x1, H, z1], [x1, H, z0], [x0, H, z0]], new THREE.Vector3(0, 1, 0), 0);
-  // bisel: de cada borde de arriba al pie, que sale E por fuera y baja hasta S (las esquinas comparten vértices: cerrado)
-  quad([[x0, H, z0], [x1, H, z0], [x1 + E, S, z0 - E], [x0 - E, S, z0 - E]], new THREE.Vector3(0, 0.5, -1), 1);
-  quad([[x1, H, z1], [x0, H, z1], [x0 - E, S, z1 + E], [x1 + E, S, z1 + E]], new THREE.Vector3(0, 0.5, 1), 1);
-  quad([[x0, H, z1], [x0, H, z0], [x0 - E, S, z0 - E], [x0 - E, S, z1 + E]], new THREE.Vector3(-1, 0.5, 0), 1);
-  quad([[x1, H, z0], [x1, H, z1], [x1 + E, S, z1 + E], [x1 + E, S, z0 - E]], new THREE.Vector3(1, 0.5, 0), 1);
+  let halfAcross, halfAlong;
+  if (b.pieces) {
+    // Curvo (modo carrera): una placa que sigue las piezas de la física. Secciones transversales (borde izquierdo y derecho
+    // compartidos entre piezas contiguas: sin rendijas); a lo largo = metros de línea central desde el centro (p.s).
+    const ps = b.pieces, K = ps.length;
+    const secs = [];
+    for (let k = 0; k <= K; k++) {
+      const L = k < K ? ps[k].p[0] : ps[k - 1].p[1], R = k < K ? ps[k].p[3] : ps[k - 1].p[2];
+      const s = k < K ? ps[k].s[0] : ps[k - 1].s[1];
+      const wx = L[0] - R[0], wz = L[1] - R[1], len = Math.hypot(wx, wz);
+      const nx = wx / len, nz = wz / len, tx = nz, tz = -nx; // normal hacia el lado izquierdo y tangente (sentido de carrera)
+      const half = len / 2, end = k === 0 ? -1 : k === K ? 1 : 0;
+      const pt = (sg, ex, ey) => [(sg > 0 ? L[0] : R[0]) - b.x + sg * nx * ex + tx * ey, (sg > 0 ? L[1] : R[1]) - b.z + sg * nz * ex + tz * ey];
+      // contorno (marco por fuera de la zona física) y pie del bisel (enterrado, más fuera aún)
+      const top = [1, -1].map((sg) => pt(sg, F, end * F));
+      const foot = [1, -1].map((sg) => pt(sg, F + E, end * (F + E)));
+      secs.push({ top, foot, nx, nz, tx, tz, end, s, lat: half + F, latF: half + F + E });
+    }
+    const Y = (p, y) => [p[0], y, p[1]];
+    const sc = (k) => secs[k];
+    for (let k = 0; k < K; k++) {
+      const a = sc(k), c = sc(k + 1);
+      const sA = a.s + a.end * F, sB = c.s + c.end * F;
+      quad([Y(a.top[0], H), Y(c.top[0], H), Y(c.top[1], H), Y(a.top[1], H)], new THREE.Vector3(0, 1, 0), 0,
+        [[a.lat, sA], [c.lat, sB], [-c.lat, sB], [-a.lat, sA]]);
+      for (const [i, sg] of [[0, 1], [1, -1]]) {
+        quad([Y(a.top[i], H), Y(c.top[i], H), Y(c.foot[i], S), Y(a.foot[i], S)], new THREE.Vector3(sg * a.nx, 0.5, sg * a.nz), 1,
+          [[sg * a.lat, sA], [sg * c.lat, sB], [sg * c.latF, sB + c.end * E], [sg * a.latF, sA + a.end * E]]);
+      }
+    }
+    for (const k of [0, K]) {
+      const a = sc(k), sg = a.end;
+      quad([Y(a.top[0], H), Y(a.top[1], H), Y(a.foot[1], S), Y(a.foot[0], S)], new THREE.Vector3(sg * a.tx, 0.5, sg * a.tz), 1,
+        [[a.lat, a.s + sg * F], [-a.lat, a.s + sg * F], [-a.latF, a.s + sg * (F + E)], [a.latF, a.s + sg * (F + E)]]);
+    }
+    halfAcross = b.w / 2;
+    halfAlong = b.d / 2;
+  } else {
+    const x0 = -b.w / 2 - F, x1 = b.w / 2 + F, z0 = -b.d / 2 - F, z1 = b.d / 2 + F;
+    // cara de arriba
+    quad([[x0, H, z1], [x1, H, z1], [x1, H, z0], [x0, H, z0]], new THREE.Vector3(0, 1, 0), 0);
+    // bisel: de cada borde de arriba al pie, que sale E por fuera y baja hasta S (las esquinas comparten vértices: cerrado)
+    quad([[x0, H, z0], [x1, H, z0], [x1 + E, S, z0 - E], [x0 - E, S, z0 - E]], new THREE.Vector3(0, 0.5, -1), 1);
+    quad([[x1, H, z1], [x0, H, z1], [x0 - E, S, z1 + E], [x1 + E, S, z1 + E]], new THREE.Vector3(0, 0.5, 1), 1);
+    quad([[x0, H, z1], [x0, H, z0], [x0 - E, S, z0 - E], [x0 - E, S, z1 + E]], new THREE.Vector3(-1, 0.5, 0), 1);
+    quad([[x1, H, z0], [x1, H, z1], [x1 + E, S, z1 + E], [x1 + E, S, z0 - E]], new THREE.Vector3(1, 0.5, 0), 1);
+    // semiancho y semilargo según la dirección
+    const alongX = dx !== 0;
+    halfAcross = (alongX ? b.d : b.w) / 2;
+    halfAlong = (alongX ? b.w : b.d) / 2;
+  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   geo.setAttribute('aAt', new THREE.Float32BufferAttribute(aAt, 2));
   geo.setAttribute('aSide', new THREE.Float32BufferAttribute(side, 1));
   geo.computeBoundingSphere();
-  // semiancho y semilargo según la dirección
-  const alongX = dx !== 0;
-  const halfAcross = (alongX ? b.d : b.w) / 2, halfAlong = (alongX ? b.w : b.d) / 2;
   const spacing = Math.max(0.24, halfAcross * 0.9);
   const mat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([
@@ -366,6 +418,7 @@ export function makeBoost(b, { level, style, cyber = false, bias = false } = {})
         uFrameC: { value: new THREE.Color(style.frame) },
         uFrameAlt: { value: new THREE.Color(style.frameAlt) },
         uAccent: { value: new THREE.Color(style.accent) },
+        ...(style.kind === 'racing' ? { uBreath: { value: 0 } } : {}),
       },
     ]),
     defines: { KIND: KINDS[style.kind] ?? 0, DETAIL: DETAIL[lv] },
@@ -391,6 +444,7 @@ export function makeBoost(b, { level, style, cyber = false, bias = false } = {})
       u.uPhase.value = ((t * speed) / spacing) % 1;
       if (pulse) u.uPulse.value = (t * (9 + 1.5 * 7)) % (Math.PI * 2);
       u.uTwinkle.value = (t % TWINKLE_PERIOD) / TWINKLE_PERIOD;
+      if (u.uBreath) u.uBreath.value = (t * 2.4) % (Math.PI * 2);
     },
     dispose: () => disposeDecor(group),
   };
