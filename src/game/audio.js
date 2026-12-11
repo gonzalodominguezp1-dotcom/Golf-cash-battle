@@ -2,6 +2,8 @@
 // madera, plástico y campanas, con una reverb suave. Cada sonido se
 // calcula una vez a un AudioBuffer y luego se reproduce con variaciones.
 
+import { SET_SFX, SOUND_SETS, UI_SFX } from './soundSets.js';
+
 let ctx = null;
 let master = null;
 let sfxBus = null; // efectos (golpes, rebotes, skins, rodar, hinchada)
@@ -210,15 +212,66 @@ function impulse(seconds = 1.4) {
 
 // Efectos con sample (public/audio/sfx/<nombre>.ogg, CC0 de Kenney Impact Sounds). Si el archivo falla,
 // se queda la síntesis de DEFS, que sirve de respaldo.
-const SAMPLE_SFX = ['putt', 'cup', 'wall', 'sand'];
-function loadSample(name) {
-  fetch(`/audio/sfx/${name}.ogg`)
-    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sin sample'))))
-    .then((a) => ctx.decodeAudioData(a))
-    .then((b) => {
-      if (ctx) buffers[name] = b;
-    })
-    .catch(() => {});
+// Samples CC0 (Kenney). Cada tema usa su conjunto (soundSets.js): public/audio/sfx/<conjunto>/<efecto>.ogg.
+// Si un archivo falla, queda la síntesis de DEFS, que sirve de respaldo.
+const sampleSets = {}; // conjunto -> { efecto: AudioBuffer }
+const uiSamples = {}; // efectos compartidos (monedas, tap...)
+const synthBuffers = {}; // síntesis de DEFS, siempre disponible como respaldo
+let useSamples = true; // ajustable desde el laboratorio de audio
+let currentSet = "grass";
+function fetchBuffer(path) {
+  return fetch(path)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("sin sample"))))
+    .then((a) => ctx.decodeAudioData(a));
+}
+function loadSamples() {
+  for (const set of SOUND_SETS) {
+    sampleSets[set] = {};
+    for (const k of SET_SFX) {
+      fetchBuffer(`/audio/sfx/${set}/${k}.ogg`)
+        .then((b) => {
+          if (!ctx) return;
+          sampleSets[set][k] = b;
+          if (set === currentSet && useSamples) buffers[k] = b;
+        })
+        .catch(() => {});
+    }
+  }
+  for (const k of UI_SFX) {
+    fetchBuffer(`/audio/sfx/${k}.ogg`)
+      .then((b) => {
+        if (!ctx) return;
+        uiSamples[k] = b;
+        if (useSamples) buffers[k] = b;
+      })
+      .catch(() => {});
+  }
+}
+/** Pone el conjunto de sonidos de un tema (samples si están cargados, si no síntesis). */
+export function setSoundSet(set) {
+  currentSet = SOUND_SETS.includes(set) ? set : "grass";
+  applySamples();
+}
+function applySamples() {
+  for (const k of SET_SFX) {
+    const s = useSamples ? sampleSets[currentSet]?.[k] : null;
+    buffers[k] = s || synthBuffers[k] || buffers[k];
+  }
+  for (const k of UI_SFX) {
+    const s = useSamples ? uiSamples[k] : null;
+    if (s || synthBuffers[k]) buffers[k] = s || synthBuffers[k];
+  }
+}
+/** Cambia entre samples y síntesis en caliente (para comparar en el laboratorio). */
+export function setUseSamples(on) {
+  useSamples = !!on;
+  applySamples();
+}
+/** Estado para el laboratorio: contexto y cuántos samples han cargado. */
+export function audioStatus() {
+  let loaded = Object.keys(uiSamples).length;
+  for (const set of SOUND_SETS) loaded += Object.keys(sampleSets[set] ?? {}).length;
+  return { ctx: ctx ? ctx.state : "sin contexto", loaded, total: SOUND_SETS.length * SET_SFX.length + UI_SFX.length };
 }
 
 export function unlockAudio() {
@@ -250,8 +303,9 @@ export function unlockAudio() {
         const b = ctx.createBuffer(1, data.length, SR);
         b.copyToChannel(data, 0);
         buffers[k] = b;
+        synthBuffers[k] = b;
       }
-      for (const k of SAMPLE_SFX) loadSample(k);
+      loadSamples();
     }
     // suspended o interrupted (iPhone al volver de otra app)
     if (ctx.state !== 'running') ctx.resume?.().catch(() => {});

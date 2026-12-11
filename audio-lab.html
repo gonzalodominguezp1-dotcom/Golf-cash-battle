@@ -10,22 +10,31 @@
       body { margin: 0; background: #10151a; color: #e8eef2; font: 14px/1.4 system-ui, sans-serif; padding: 16px; }
       h1 { font-size: 18px; margin: 0 0 4px; }
       h2 { font-size: 15px; margin: 22px 0 8px; color: #9fd3ff; }
+      h3 { font-size: 13px; margin: 14px 0 6px; color: #e8eef2; }
       p.note { color: #98a8b4; margin: 0 0 10px; }
       .grid { display: flex; flex-wrap: wrap; gap: 8px; }
-      button { font: inherit; color: inherit; background: #26323d; border: 1px solid #3a4a58; border-radius: 6px; padding: 10px 12px; min-height: 40px; cursor: pointer; }
+      button { font: inherit; color: inherit; background: #26323d; border: 1px solid #3a4a58; border-radius: 6px; padding: 8px 10px; min-height: 36px; cursor: pointer; }
       button:active { background: #33434f; }
+      button.like { border-color: #3f8f5a; }
+      button.dislike { border-color: #9a4a3a; }
+      button.on { background: #3a5a46; }
+      button.off-on { background: #5a3a32; }
+      .row { display: flex; align-items: center; gap: 6px; }
+      .row span { width: 130px; font-family: ui-monospace, monospace; font-size: 13px; }
       .sliders label { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
       .sliders span { width: 120px; }
       .sliders input { width: 220px; }
       .status { font-size: 12px; color: #98a8b4; }
-      .status b { color: #e8eef2; font-weight: 600; }
       .ok { color: #7fe39a !important; }
       .miss { color: #f0a46b !important; }
+      #bar { position: sticky; top: 0; background: #10151a; padding: 6px 0; border-bottom: 1px solid #26323d; }
+      textarea { width: 100%; min-height: 90px; background: #0b1014; color: #e8eef2; border: 1px solid #3a4a58; border-radius: 6px; padding: 8px; font: 13px ui-monospace, monospace; }
     </style>
   </head>
   <body>
     <h1>Laboratorio de audio</h1>
-    <p class="note">Pulsa un botón para oírlo. Antes de nada, pulsa cualquier botón para activar el audio del navegador. Nada aquí cambia el juego.</p>
+    <p class="note">Pulsa ▶ para oírlo. Antes de nada pulsa cualquier botón (el navegador exige un toque para activar el audio). Marca 👍 o 👎 en cada sonido y luego pulsa <b>Exportar</b>: me pegas el texto y sé cuáles quieres.</p>
+    <div id="bar" class="status">Audio: <span id="st">sin activar</span></div>
 
     <h2>Volúmenes</h2>
     <div class="sliders">
@@ -34,18 +43,21 @@
       <label><span>Efectos</span><input id="vol-sfx" type="range" min="0" max="1" step="0.01" value="1" /></label>
       <label><span>Ambiente</span><input id="vol-amb" type="range" min="0" max="1" step="0.01" value="0.6" /></label>
     </div>
+    <label class="note"><input id="use-samples" type="checkbox" checked /> Usar samples (desmárcalo para oír la síntesis original)</label>
 
-    <h2>Ambiente (síntesis, o archivo si existe)</h2>
+    <h2>Sonidos por tema</h2>
+    <p class="note">Cada conjunto lo usan los temas indicados. Al pulsar ▶ se activa ese conjunto y suena el efecto.</p>
+    <div id="sets"></div>
+
+    <h2>Sonidos compartidos (interfaz y monedas)</h2>
+    <div id="ui"></div>
+
+    <h2>Ambiente (síntesis; sin archivos todavía)</h2>
     <div class="grid" id="ambient"></div>
     <div class="grid" style="margin-top:8px"><button id="amb-stop">Parar ambiente</button></div>
 
-    <h2>Grada y efectos de hinchada</h2>
-    <div class="grid">
-      <button data-cheer>Grito de la grada</button>
-    </div>
-
-    <h2>Efectos de golpe y juego</h2>
-    <div class="grid" id="sfx"></div>
+    <h2>Grada</h2>
+    <div class="grid"><button data-cheer>Grito de la grada</button></div>
 
     <h2>Música</h2>
     <p class="note">Sin archivos todavía: estos botones no suenan nada.</p>
@@ -55,77 +67,116 @@
       <button id="music-stop">Parar música</button>
     </div>
 
-    <h2>Estado de los archivos</h2>
-    <p class="note">Si un archivo existe en <code>public/audio/</code>, el juego lo usa; si no, suena la síntesis.</p>
-    <div class="status" id="files"></div>
+    <h2>Exportar lo que te gusta</h2>
+    <div class="grid"><button id="export">Generar texto</button><button id="copy">Copiar</button><button id="clear">Borrar votos</button></div>
+    <textarea id="out" readonly style="margin-top:8px"></textarea>
 
     <script type="module">
       import {
         unlockAudio, setAmbient, stopAmbient, crowdCheer, sfx, setMusic, stopMusic,
-        setVolume, setMusicVolume, setSfxVolume, setAmbientVolume,
+        setVolume, setMusicVolume, setSfxVolume, setAmbientVolume, setUseSamples,
+        setSoundSet, audioStatus,
       } from '/src/game/audio.js';
 
-      const AMBIENTS = ['stadium', 'casino', 'waves', 'birds', 'crickets', 'wind'];
-      const SFX = {
-        'golpe (hit)': () => sfx.hit(0.7),
-        'pared (wall)': () => sfx.wall(6),
-        'bumper': () => sfx.bumper(),
-        'hoyo (cup)': () => sfx.cup(),
-        'arena (sand)': () => sfx.sand(),
-        'impulso (boost)': () => sfx.boost(),
-        'lava': () => sfx.lava(),
-        'caída (fall)': () => sfx.fall(),
-        'tick': () => sfx.tick(),
-        'portal': () => sfx.portal(),
-        'borde (lip)': () => sfx.lip(),
-        'lleno (full)': () => sfx.full(),
-        'toque (tap)': () => sfx.tap(),
-        'monedas': () => sfx.coins(),
-        'rival en hoyo': () => sfx.rivalCup(0),
-        'rival golpe': () => sfx.rivalHit(2, 0),
+      const SETS = {
+        grass: ['meadow, meadowDay, goldenHour, jungle, autumn, canyon'],
+        beach: ['beach, sunset'],
+        ice: ['snow, glacier, heaven'],
+        night: ['night, gardenNight, beachNight'],
+        volcano: ['volcano, caldera'],
+        neon: ['neon, neonPink, cyber2078'],
+        stadium: ['stadium'],
+        casino: ['casino'],
       };
+      const SET_SFX = {
+        putt: () => sfx.hit(0.7),
+        cup: () => sfx.cup(),
+        wall: () => sfx.wall(6),
+        sand: () => sfx.sand(),
+        lip: () => sfx.lip(),
+        lava: () => sfx.lava(),
+        boost: () => sfx.boost(),
+        portal: () => sfx.portal(),
+        fall: () => sfx.fall(),
+        bumper: () => sfx.bumper(),
+        rivalCup: () => sfx.rivalCup(0),
+      };
+      const UI_SFX = { coins: () => sfx.coins(), tap: () => sfx.tap(), tick: () => sfx.tick(), full: () => sfx.full() };
+      const AMBIENTS = ['stadium', 'casino', 'waves', 'birds', 'crickets', 'wind'];
 
       const $ = (s) => document.querySelector(s);
-      const once = () => unlockAudio();
+      const votes = JSON.parse(localStorage.getItem('lab-votes') || '{}');
+      const save = () => localStorage.setItem('lab-votes', JSON.stringify(votes));
+      const status = () => {
+        const s = audioStatus();
+        $('#st').textContent = `contexto: ${s.ctx} · samples cargados: ${s.loaded}/${s.total}`;
+      };
+      const play = (fn, setName) => {
+        unlockAudio();
+        if (setName) setSoundSet(setName);
+        try { fn(); } catch (e) { console.error(e); }
+        status();
+      };
+
+      // botones de voto para una clave (set/efecto)
+      function voteRow(label, key, fn, setName) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.innerHTML = `<span>${label}</span>`;
+        const p = document.createElement('button');
+        p.textContent = '▶';
+        p.onclick = () => play(fn, setName);
+        const up = document.createElement('button');
+        up.textContent = '👍';
+        const down = document.createElement('button');
+        down.textContent = '👎';
+        const paint = () => {
+          up.className = votes[key] === 'like' ? 'like on' : 'like';
+          down.className = votes[key] === 'dislike' ? 'dislike off-on' : 'dislike';
+        };
+        up.onclick = () => { votes[key] = votes[key] === 'like' ? undefined : 'like'; save(); paint(); };
+        down.onclick = () => { votes[key] = votes[key] === 'dislike' ? undefined : 'dislike'; save(); paint(); };
+        paint();
+        row.append(p, up, down);
+        return row;
+      }
+
+      for (const [set, themes] of Object.entries(SETS)) {
+        const box = document.createElement('div');
+        box.innerHTML = `<h3>${set} <span class="status">(${themes[0]})</span></h3>`;
+        for (const k of Object.keys(SET_SFX)) box.append(voteRow(k, `${set}/${k}`, SET_SFX[k], set));
+        $('#sets').append(box);
+      }
+      for (const k of Object.keys(UI_SFX)) $('#ui').append(voteRow(k, `ui/${k}`, UI_SFX[k], null));
 
       for (const k of AMBIENTS) {
         const b = document.createElement('button');
         b.textContent = k;
-        b.onclick = () => { once(); setAmbient(k); };
+        b.onclick = () => { unlockAudio(); setAmbient(k); status(); };
         $('#ambient').append(b);
       }
-      $('#amb-stop').onclick = () => { stopAmbient(); };
-      document.querySelector('[data-cheer]').onclick = () => { once(); crowdCheer(); };
-
-      for (const [name, fn] of Object.entries(SFX)) {
-        const b = document.createElement('button');
-        b.textContent = name;
-        b.onclick = () => { once(); fn(); };
-        $('#sfx').append(b);
-      }
-
+      $('#amb-stop').onclick = () => stopAmbient();
+      document.querySelector('[data-cheer]').onclick = () => { unlockAudio(); crowdCheer(); status(); };
       document.querySelectorAll('[data-music]').forEach((b) => {
-        b.onclick = () => { once(); setMusic(b.dataset.music); };
+        b.onclick = () => { unlockAudio(); setMusic(b.dataset.music); status(); };
       });
       $('#music-stop').onclick = () => stopMusic();
 
+      $('#use-samples').onchange = (e) => setUseSamples(e.target.checked);
       $('#vol-main').oninput = (e) => setVolume(e.target.value);
       $('#vol-music').oninput = (e) => setMusicVolume(e.target.value);
       $('#vol-sfx').oninput = (e) => setSfxVolume(e.target.value);
       $('#vol-amb').oninput = (e) => setAmbientVolume(e.target.value);
 
-      // qué archivos existen (solo informativo)
-      const files = [
-        ...AMBIENTS.map((k) => `/audio/ambient/${k}.ogg`),
-        '/audio/sfx/crowd-cheer.ogg',
-        '/audio/music/lobby.mp3',
-        '/audio/music/game.mp3',
-      ];
-      Promise.all(files.map((f) => fetch(f, { method: 'HEAD' }).then((r) => [f, r.ok]).catch(() => [f, false]))).then((res) => {
-        $('#files').innerHTML = res
-          .map(([f, ok]) => `<div class="${ok ? 'ok' : 'miss'}">${ok ? 'existe' : 'no existe, usa síntesis o silencio'}: <b>${f}</b></div>`)
-          .join('');
-      });
+      $('#export').onclick = () => {
+        const likes = Object.keys(votes).filter((k) => votes[k] === 'like').sort();
+        const dislikes = Object.keys(votes).filter((k) => votes[k] === 'dislike').sort();
+        $('#out').value = `me gusta (${likes.length}): ${likes.join(', ') || '-'}\nno me gusta (${dislikes.length}): ${dislikes.join(', ') || '-'}\nsin voto: se queda como está.`;
+      };
+      $('#copy').onclick = () => navigator.clipboard?.writeText($('#out').value);
+      $('#clear').onclick = () => { for (const k of Object.keys(votes)) delete votes[k]; save(); location.reload(); };
+
+      status();
     </script>
   </body>
 </html>

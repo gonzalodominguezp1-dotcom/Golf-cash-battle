@@ -38,7 +38,8 @@ import { collectSceneResources, disposeSceneResources } from './render/sceneDisp
 import { recoverEnvironment } from './render/contextRecovery.js';
 import { createRouletteCine } from './render/rouletteCine.js';
 import { setWindField } from './render/assets/wind.js';
-import { crowdCheer, setAmbient, setCharge, setRolling, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
+import { crowdCheer, setAmbient, setCharge, setRolling, setSoundSet, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
+import { soundSetOf } from './soundSets.js';
 
 // Interruptor de rollback: false devuelve la carga anterior (compileAsync sin esperar y bucle directo).
 export const WARM_GPU = true;
@@ -206,6 +207,7 @@ export class GolfGame {
    * que ya han jugado este hoyo (arranca el contador desde ese momento).
    */
   load(course, { bots = [], skin = SKINS[0], instance = null, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, live = false } = {}) {
+    setSoundSet(soundSetOf(course)); // sonidos propios del tema (ver soundSets.js)
     if (PERF) { perf.mark('load:start'); this.perfFirst = true; this.perfPlayable = true; }
     this.#sunkTimer.cancel(); // el final del hoyo anterior no acaba este
     // renderer reutilizado (F3): el sonido del hoyo anterior se corta como al liberar el juego
