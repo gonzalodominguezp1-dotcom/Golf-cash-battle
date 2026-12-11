@@ -78,6 +78,45 @@ export function segmentsOf(course) {
   return wallSegmentsOf(course).concat(course.hitWalls ?? [], (course.loops ?? []).flatMap(loopWalls));
 }
 
+// Con muchas paredes (el circuito de carrera tiene ~480) probar la bola contra todas en cada paso era lo que más CPU
+// gastaba (8 bolas x 120 pasos/s x 480 paredes: un móvil Android medio no llegaba y se veían tirones). Con 64 o más
+// paredes se indexan en una rejilla de celdas de 4 m (cada pared en las celdas que toca su caja ampliada 1,2 m, de sobra
+// para el grosor de la pared más el empuje de un paso) y solo se prueban las de la celda de la bola, en su orden de
+// siempre: el resultado es el mismo que con todas, porque las lejanas no tocan. Con menos paredes no cambia nada.
+export const WALL_GRID_MIN = 64;
+const WALL_GRID_CELL = 4;
+const WALL_GRID_PAD = 1.2;
+const NO_SEGS = [];
+const wallGrids = new WeakMap();
+const gridKey = (cx, cz) => cx * 65536 + cz;
+
+function wallGridOf(segs) {
+  let grid = wallGrids.get(segs);
+  if (grid) return grid;
+  grid = new Map();
+  for (const seg of segs) {
+    const [[ax, az], [bx, bz]] = seg;
+    const x0 = Math.floor((Math.min(ax, bx) - WALL_GRID_PAD) / WALL_GRID_CELL), x1 = Math.floor((Math.max(ax, bx) + WALL_GRID_PAD) / WALL_GRID_CELL);
+    const z0 = Math.floor((Math.min(az, bz) - WALL_GRID_PAD) / WALL_GRID_CELL), z1 = Math.floor((Math.max(az, bz) + WALL_GRID_PAD) / WALL_GRID_CELL);
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cz = z0; cz <= z1; cz++) {
+        const k = gridKey(cx, cz);
+        const list = grid.get(k);
+        if (list) list.push(seg);
+        else grid.set(k, [seg]);
+      }
+    }
+  }
+  wallGrids.set(segs, grid);
+  return grid;
+}
+
+/** Paredes que pueden tocar una bola en (x, z): todas si son pocas; si no, las de su celda (en su orden). */
+export function nearWalls(segs, x, z) {
+  if (segs.length < WALL_GRID_MIN) return segs;
+  return wallGridOf(segs).get(gridKey(Math.floor(x / WALL_GRID_CELL), Math.floor(z / WALL_GRID_CELL))) ?? NO_SEGS;
+}
+
 export function spinnerSegment(sp, t) {
   const a = sp.speed * t;
   const dx = (dcos(a) * sp.len) / 2;
@@ -105,7 +144,12 @@ function bounce(ball, nx, nz, overlap, surfVx = 0, surfVz = 0, rest = RESTITUTIO
 }
 
 function collideSegment(ball, seg, surfVx, surfVz, rest, half = WALL_HALF) {
-  const [cx, cz] = closestOnSegment(ball.x, ball.z, seg);
+  // el punto más cercano de closestOnSegment, con las mismas cuentas pero sin crear arrays (se llama miles de veces por
+  // segundo: el recolector de basura metía tirones en el móvil)
+  const a = seg[0], b = seg[1];
+  const ax = a[0], az = a[1], vx = b[0] - ax, vz = b[1] - az;
+  const u = Math.max(0, Math.min(1, ((ball.x - ax) * vx + (ball.z - az) * vz) / (vx * vx + vz * vz)));
+  const cx = ax + vx * u, cz = az + vz * u;
   const dx = ball.x - cx, dz = ball.z - cz;
   const d = hyp(dx, dz);
   const minD = BALL_R + half;
@@ -395,7 +439,7 @@ function airStep(course, segs, ball, dt) {
   ball.x += ball.vx * dt;
   ball.z += ball.vz * dt;
   let hit = 0;
-  if (y < WALL_TOP) for (const seg of segs) hit = Math.max(hit, collideSegment(ball, seg, 0, 0, AIR_WALL_RESTITUTION));
+  if (y < WALL_TOP) for (const seg of nearWalls(segs, ball.x, ball.z)) hit = Math.max(hit, collideSegment(ball, seg, 0, 0, AIR_WALL_RESTITUTION));
   if (course.ramps) hit = Math.max(hit, rampBack(course, ball, px, pz, Math.max(0, y)));
   // las setas también paran la bola que vuela más baja que su sombrero
   let bumper = -1;
@@ -856,7 +900,7 @@ export function step(course, segs, ball, t, dt) {
     return { sunk: false, hit, bumper, portal, track: 'loop', trackExit: false };
   }
 
-  for (const seg of segs) hit = Math.max(hit, collideSegment(ball, seg, 0, 0));
+  for (const seg of nearWalls(segs, ball.x, ball.z)) hit = Math.max(hit, collideSegment(ball, seg, 0, 0));
   for (const sp of course.spinners) {
     const seg = spinnerSegment(sp, t);
     // velocidad de la superficie del aspa en el punto de contacto
