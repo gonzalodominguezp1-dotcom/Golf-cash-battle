@@ -427,6 +427,8 @@ BARRIER_H = 0.34
 
 # alturas (m) de las capas planas: el suelo va todo a 0 sin solapes (trace.py lo parte con shapely); lo demás se
 # separa por encima con holgura de sobra para el z-buffer del juego (near 0,05 / far 400)
+# Los árboles ya no van en el glb: los pone el motor (decor del tema, con viento, ver raceCourse.js). True = los de antes.
+BAKED_TREES = False
 H_KERB = 0.014
 H_CHEVRON = 0.02
 H_ROAD = 0.03
@@ -545,23 +547,26 @@ def asphalt_tile(n=512):
 
 
 def field_tile(n=512):
-    """Campo seco de la meseta: hierba agostada ocre con calvas de tierra, parches pajizos y matas algo más verdes."""
+    """Prado de hora dorada: hierba verde oliva con manchas doradas al sol, parches más oscuros y algo de tierra suelta
+    (el motor pone encima las matas de hierba con viento, de colores a juego: tema goldenHour)."""
     big = noise2(n, n, 2, 21, 3)
     mid = noise2(n, n, 7, 22)
     fine = noise2(n, n, 24, 23, 2)
+    blades = noise2(n, n, 160, 24, 1)
     rng = np.random.default_rng(5)
     grain = rng.random((n, n)).astype(np.float32)
-    straw = np.array(srgb_rgb(0xc2a15f), np.float32)
-    pale = np.array(srgb_rgb(0xd0b476), np.float32)
-    dirt = np.array(srgb_rgb(0x9a7752), np.float32)
-    green = np.array(srgb_rgb(0x84884a), np.float32)
-    t_dirt = np.clip((mid - 0.56) * 5, 0, 1)[..., None]
-    t_green = np.clip((0.40 - big) * 5, 0, 1)[..., None]
-    t_pale = np.clip((big - 0.55) * 4, 0, 1)[..., None]
-    c = straw * (1 - t_pale) + pale * t_pale
-    c = c * (1 - t_dirt) + dirt * t_dirt
-    c = c * (1 - t_green * 0.65) + green * t_green * 0.65
-    c = c * (0.84 + fine[..., None] * 0.2 + grain[..., None] * 0.1)
+    grass = np.array(srgb_rgb(0x7d9a3c), np.float32)
+    gold = np.array(srgb_rgb(0xb8b04c), np.float32)
+    deep = np.array(srgb_rgb(0x56742f), np.float32)
+    dirt = np.array(srgb_rgb(0x9a7a4e), np.float32)
+    t_gold = np.clip((big - 0.50) * 4, 0, 1)[..., None]
+    t_deep = np.clip((0.42 - mid) * 4, 0, 1)[..., None]
+    t_dirt = np.clip((mid - 0.66) * 6, 0, 1)[..., None]
+    c = grass * (1 - t_gold * 0.8) + gold * t_gold * 0.8
+    c = c * (1 - t_deep * 0.6) + deep * t_deep * 0.6
+    c = c * (1 - t_dirt * 0.7) + dirt * t_dirt * 0.7
+    # briznas: trazos finos claros y oscuros que dan textura de césped de cerca
+    c = c * (0.82 + blades[..., None] * 0.32 + fine[..., None] * 0.12 + grain[..., None] * 0.1)
     arr = np.ones((n, n, 4), np.float32)
     arr[..., :3] = np.clip(c, 0, 1)
     return make_image('karting_field', arr)
@@ -582,7 +587,7 @@ def roof_tile(n=128):
 def setup_materials():
     return {
         'asphalt': mat_tex('karting_asphalt', asphalt_tile(), 0.92),
-        'field': mat_tex('karting_field', field_tile(), 1.0),
+        'field': mat_tex('karting_field', field_tile(1024), 1.0),
         'paint': mat_vc('karting_paint', 0.6),
         'plastic': mat_vc('karting_plastic', 0.45),
         'rubber': mat_vc('karting_rubber', 0.9),
@@ -602,7 +607,7 @@ def setup_materials():
 def build_floor(L, M):
     F = L.d['floor']
     acc = Acc()
-    polys_faces(acc, F['field'], 0.0, lin(0xffffff), uv_scale=14.0)
+    polys_faces(acc, F['field'], 0.0, lin(0xffffff), uv_scale=8.0)
     acc.build('nocast_floor_field', M['field'])
 
     acc = Acc()
@@ -1164,7 +1169,7 @@ def build_environment(L, M):
     placed = 0
     clusters = 0
     tries = 0
-    while clusters < 34 and tries < 6000:  # rodales: más probables cuanto más lejos del recinto
+    while clusters < (34 if BAKED_TREES else 0) and tries < 6000:  # rodales: más probables cuanto más lejos del recinto
         tries += 1
         x, z = rng.uniform(-105, 105), rng.uniform(-105, 105)
         dist = L.dist_to_center(x, z)
@@ -1181,15 +1186,16 @@ def build_environment(L, M):
                 placed += 1
     tries = 0
     singles = 0
-    while singles < 60 and tries < 6000:  # sueltos y matas
+    while singles < (60 if BAKED_TREES else 0) and tries < 6000:  # sueltos y matas
         tries += 1
         x, z = rng.uniform(-100, 100), rng.uniform(-100, 100)
         if ok(x, z):
             plant(x, z, rng.choice(kinds))
             singles += 1
     print(f'  arboles: {placed} en rodales + {singles} sueltos')
-    trees.build('vis_leaves_trees', M['leaves'], smooth=True)
-    trunks.build('vis_trunks', M['concrete'], smooth=True)
+    if len(trees):
+        trees.build('vis_leaves_trees', M['leaves'], smooth=True)
+        trunks.build('vis_trunks', M['concrete'], smooth=True)
 
     # banderas de colores junto a la meta, en el lado de la isla (lejos de los boxes)
     fl = Acc()
@@ -1304,7 +1310,8 @@ def build_racing_props(L, M):
         oface(stand, [R @ q for q in roof], lin(0x10204a), Vector((0, 0, -1)))
         v, f = box(-6.8, 6.8, 0.1, 0.22, zr - 0.16, zr + 0.04)
         stand.mesh(v, f, lambda q, ctr, nrm, pts: lit(nrm, lin(0xf4f4f0)), R)
-        print('  tribuna en', [round(float(q), 1) for q in base])
+        _c = [R @ Vector(q) for q in ((-6.8, 0.0, 0), (6.8, 0.0, 0), (6.8, 4.9, 0), (-6.8, 4.9, 0))]
+        print('  tribuna en', [round(float(q), 1) for q in base], 'caja del juego x', round(min(c.x for c in _c), 1), round(max(c.x for c in _c), 1), 'z', round(min(-c.y for c in _c), 1), round(max(-c.y for c in _c), 1))
     else:
         print('  AVISO: sin sitio para la tribuna')
     cones.build('vis_cones', M['paint'], smooth=False)

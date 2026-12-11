@@ -36,7 +36,8 @@ blender -b -P 01-TOOLS/blender/karting/build_karting.py -- --render <carpeta> --
 - **Assets del tema carrera** (`build_racing_props`): conos naranjas a ambos lados y rótulo TURBO (poste con tablero azul)
   antes de cada placa, y una tribuna cubierta (5 gradas con asientos rojo/blanco/azul) frente a la recta de meta, en el
   lado contrario a los boxes. El turbo del motor (`THEME_DECOR.goldenHour.boost`, kind `racing`) es la placa azul con
-  flechas blancas y marco a cuadros. Árboles de hora dorada: chopos de otoño, cipreses, pinos piñoneros, olivos y retamas.
+  flechas blancas y marco a cuadros. Los árboles, arbustos, rocas y la hierba con viento ya **no van en el glb** (`BAKED_TREES = False`): los pone el motor (decorado del tema `goldenHour`, `environment.js`) a y = 0 alrededor del circuito, sin entrar en las `zones` de `raceCourse.js` (edificios, aparcamiento, carretera, tribuna: si cambias su sitio, actualízalas). El campo del glb es un prado verde-dorado (`field_tile`).
+  Para revisarlo con el motor real: `/scripts/carrera-lab.html?q=low|medium|high` (Vite).
 - **Focos**: torres de celosía de 9,6 m (3 patas, travesaños, diagonales, plataforma, 6 proyectores con cristal
   emisivo) a 2 m del borde de la pista, repartidas por fuera y en la isla, mirando a la muestra de pista más cercana.
   Salen de `trace.py` (`lights`: x, z, aim), con reglas para no pisar pista, boxes ni edificios.

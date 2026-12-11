@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Laboratorio del circuito</title>
+  <style>html,body{margin:0;height:100%;background:#000}#stage{position:fixed;inset:0}</style>
+</head>
+<body>
+  <!-- Laboratorio para revisar un hoyo con el juego real (sin cuenta ni partida). Uso con el servidor de Vite:
+       /scripts/carrera-lab.html
+       En la consola: lab.overview(true|false), lab.shoot(yaw, power), lab.ball(x, z) para mover la bola. -->
+  <div id="stage"></div>
+  <script type="module">
+    import { raceCourse } from '/src/game/race/raceCourse.js';
+    import { GolfGame } from '/src/game/GolfGame.js';
+    import { setQuality } from '/src/game/render/quality.js';
+    import { preloadCourseModels } from '/src/game/render/coursePreview.js';
+
+    
+    const qp = new URLSearchParams(location.search).get('q');
+    if (qp) setQuality(qp);
+    const course = raceCourse({ slot: 0 });
+    await preloadCourseModels([course], 60000);
+    const game = new GolfGame(document.getElementById('stage'), {});
+    game.load(course, { timeLimit: null });
+    window.lab = {
+      game,
+      overview: (on) => game.setOverview(on),
+      ball: (x, z) => { const b = game.ball ?? game.balls?.[0]; if (b) Object.assign(b, { x, z, vx: 0, vz: 0 }); },
+      // cámara fija (la del juego se pisa justo antes de dibujar): lab.cam([x, y, z], [x, y, z]); lab.cam(null) la suelta
+      cam: (pos, look) => { lab.fixed = pos ? { pos, look } : null; },
+      // coste de dibujo por fotograma (media de ~1 s): { calls, triangles, frames }
+      stats: () => new Promise((ok) => {
+        const info = game.renderer.info;
+        info.autoReset = false;
+        info.reset();
+        let frames = 0;
+        const t0 = performance.now();
+        const tick = () => {
+          frames++;
+          if (performance.now() - t0 < 1000) return requestAnimationFrame(tick);
+          info.autoReset = true;
+          ok({ calls: Math.round(info.render.calls / frames), triangles: Math.round(info.render.triangles / frames), frames });
+        };
+        requestAnimationFrame(tick);
+      }),
+    };
+    const draw = game.renderer.render.bind(game.renderer);
+    game.renderer.render = (scene, camera) => {
+      if (window.lab.fixed && camera === game.camera) {
+        camera.position.set(...window.lab.fixed.pos);
+        camera.lookAt(...window.lab.fixed.look);
+        camera.updateMatrixWorld(true);
+      }
+      draw(scene, camera);
+    };
+    document.title = 'listo';
+  </script>
+</body>
+</html>

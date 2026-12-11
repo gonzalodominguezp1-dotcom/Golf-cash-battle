@@ -106,10 +106,11 @@ export function buildEnvironment(scene, course, theme, rng) {
     z: (bounds.minZ + bounds.maxZ) / 2,
     radius: Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) / 2 + 40,
   });
-  // modo carrera: el circuito de Blender sustituye terreno y decorado (course.model.hide); no se gasta en construirlos
-  // (ni se actualizan) más que lo imprescindible: la capa de fondo (montañas y nubes) y el cielo siguen
+  // modo carrera: el circuito de Blender sustituye el terreno (course.model.hide), pero el decorado del tema (árboles con
+  // viento, arbustos, rocas) y el césped los pone el motor alrededor, con la calidad del dispositivo; las zonas del
+  // modelo (course.model.zones) quedan libres. La capa de fondo (montañas y nubes) y el cielo siguen
   // interior (theme.indoor, el casino): la sala es del modelo; fuera de la pista no se planta decorado ni hierba
-  const q = course.race ? { ...quality(), decor: 0, grass: 0, terrainSeg: 0.25 } : theme.indoor ? { ...quality(), decor: 0, grass: 0 } : quality();
+  const q = course.race ? { ...quality(), terrainSeg: 0.25, grass: quality().grass * 0.4 } : theme.indoor ? { ...quality(), decor: 0, grass: 0 } : quality();
   // todo lo que no se mueve va aquí y al final se junta en pocas mallas
   const decor = new THREE.Group();
   const isNeon = !!theme.neon;
@@ -239,6 +240,8 @@ export function buildEnvironment(scene, course, theme, rng) {
   // neón (N4, assets/neonTerrain.js): la misma forma de crestas, con los cerros bajo la línea de vista de la ciudad
   const relief = isNeon ? neonRelief(bounds, theme) : null;
   const baseHeight = (x, z) => {
+    // modo carrera: el campo del modelo es plano a y = 0; árboles, hierba y rocas se plantan a esa altura
+    if (course.race) return 0;
     // fuera del volcán: llanura de ceniza con lomas al pie de la montaña
     if (volcano) return FOOT - 0.4 + fbm(x * 0.05, z * 0.05) * 5 * THREE.MathUtils.smoothstep(volcano.q(x, z), 2.8, 4.5);
     const d = distToBounds(bounds, x, z);
@@ -403,7 +406,7 @@ export function buildEnvironment(scene, course, theme, rng) {
   // y, en los temas lisos, se dibuja con menos detalle
   const FAR = 15;
   const place = (minD, maxD, tries, fn) => {
-    for (let i = 0; i < Math.round(tries * q.decor); i++) {
+    for (let i = 0; i < Math.round(tries * q.decor * (course.race ? 1.7 : 1)); i++) { // carrera: el circuito es abierto, más arbolado
       const x = (bounds.minX + bounds.maxX) / 2 + (rng() - 0.5) * 2 * (maxD + 8);
       const z = (bounds.minZ + bounds.maxZ) / 2 + (rng() - 0.5) * 2 * (maxD + 12);
       const d = distToBounds(bounds, x, z);
