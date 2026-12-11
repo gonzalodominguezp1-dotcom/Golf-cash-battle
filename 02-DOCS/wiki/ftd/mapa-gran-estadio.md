@@ -20,7 +20,7 @@ media de 15 a 20 golpes; perfecto en 7-8 con tiros casi siempre al 100 %.
 - Modelo de Blender en `01-TOOLS/blender/estadio/` → `public/models/estadio-blender.glb`. Solo césped y estructuras;
   todo lo demás, assets del juego (petición del usuario).
 - Sin escudo ni nombre del club: letras GOLF CASH BATTLE y un emblema propio (marca registrada; juego de pago).
-- Fuera: activar el hoyo online (migración `course_count` y `course_max_strokes`) y desplegar. Se pide permiso aparte.
+- Mesas: decidido y hecho (ver «Mesas» al final): sale en el sorteo de las partidas locales y online.
 
 ## Trazado
 
@@ -28,7 +28,7 @@ Tres calles en serpentina (vallas en x ±6): se sube por la banda izquierda, se 
 derecha hasta el túnel que entra al círculo central (hoyo en el punto central). Atajos: gol en la portería norte
 (portal, con portero móvil) → sale en la sur; rampa sobre la ría de la banda derecha (`maxV` 8: solo a tope).
 Obstáculos: 4 aspersores (aspas), 4 calvas (arena), 4 balones (setas), 3 bloques, barrera con gancho ante el túnel.
-Par 15, máximo 30.
+Par 15, máximo 30 (la cifra de par cambió después: par 10, ver «Quinta vuelta»).
 
 ## Checklist
 
@@ -54,7 +54,7 @@ Trabajo repartido: capturas en vivo revisadas por agentes Haiku, revisión mía,
 - [x] Capturas del juego real sin cuenta: `scripts/estadio-lab.html` + `scripts/hole-shots.mjs "<hoyo>" <carpeta>`
       (Vite + Chrome sin ventana): intro, vista general, salida y la cámara de juego en cada punto de paso.
 - [x] Campo a escala 0,4 (26,8 x 41,6 m entre líneas; contorno 28,6 x 45,6): trazado reescalado 0,77 con zigzag
-      en la banda izquierda, gancho largo en la barrera y cajón ante la portería sur. Par 18, máximo 30.
+      en la banda izquierda, gancho largo en la barrera y cajón ante la portería sur. Par 18, máximo 30 (par cambiado a 10 en la quinta vuelta).
       Prueba: `route-planner` mínimo 7 (casi todo al 94-100 %), 8 sin el gol; rivales 18,5-20,3, 10-12 de 12 acaban.
 - [x] Vista general: `course.view` (nuevo, solo cámara) encuadra el estadio entero y algo de ciudad
       (`GolfGame.#viewBounds`). Prueba: captura `overview.png`.
@@ -139,3 +139,42 @@ césped `nocast_floor` llevaba los huecos de la ría de la banda y de la copa de
 hoyo nuevos. Se regeneró (`export_layout.mjs` + `build_estadio.py` con el módulo `bpy`): el glb pesa 2 473 136 bytes (≤ 3 MB).
 Comprobado con capturas del motor: se ven los dos estanques y el hoyo con su borde. Regla: tras tocar `cup` o `lava` en
 `courses.js`, regenerar el glb.
+
+## Mesas (decidido 2026-12-10)
+
+Se decidió que El Gran Estadio entre en las partidas de mesa, locales y online (no solo en Mapas). Lo que lo hace:
+
+- Migración `20261209200000_gran_estadio_online.sql`: `course_count` 20 → 21 y `course_max_strokes` añade `"20": 30`.
+- Juego: `MATCH_COURSE_COUNT` = 21 (`src/game/courses.js`); `tests/maps-only.test.js` lo comprueba.
+- Máximo de golpes: 30. Es el que usa el juego, la base de datos (`_course_max`) y la réplica del servidor.
+
+### Fallo que se arregló: el servidor cortaba en 20 golpes
+
+`supabase/functions/submit-hole/index.ts` rechazaba cualquier petición con más de 20 golpes (`shots.length > 20`), aunque el
+hoyo admite 30. Un jugador que llegara al golpe 21 en el Estadio recibía «El servidor no ha podido validar los golpes de
+este hoyo» (o, si el error era `bad_request`, el aviso de conexión con reintento, que no servía de nada).
+
+Arreglo:
+- Tope de petición `MAX_SHOTS_PER_HOLE = 40` en `src/game/replay.js` (solo protege el tamaño). El máximo real de cada hoyo
+  lo comprueba `replayHole` con `course.maxStrokes`.
+- `index.ts` usa ese tope también para el antibots (`aim`).
+- `bad_request` se muestra como hoyo no validado, no como corte de red (`src/main.js`).
+- Test: `tests/sim-sync.test.js` (el tope no queda por debajo de ningún hoyo; el Estadio acepta más de 20 golpes).
+
+### Fallo recurrente: la función desplegada no está al día
+
+Cada cambio en `courses.js`, `physics.js` o `replay.js` exige sincronizar y **redesplegar** `submit-hole`. Si no se
+redespliega, el servidor repite el hoyo con la geometría de antes y el embocado o los golpes no cuadran. Por eso pasó
+varias veces con los mapas nuevos.
+
+Arreglo para que se note:
+- `pnpm run sync:functions` genera un sello `SIM_VERSION` (hash de los archivos compartidos) en
+  `src/game/simVersion.js` y en `supabase/functions/submit-hole/game/version.js`.
+- Cada respuesta de `submit-hole` trae `sim_version`. Si no coincide con el del juego, el cliente avisa en consola.
+- `tests/sim-sync.test.js` falla si las copias o el sello no están al día antes de subir.
+- Antes de dar un mapa por bueno en mesas: que `sim_version` de una partida real sea el de `src/game/simVersion.js`.
+
+### Pendiente
+
+- Desplegar `submit-hole` en Supabase con este cambio (tope de golpes y sello). Hasta entonces, el servidor sigue con el
+  tope de 20 golpes. Es una acción en producción: se pide permiso aparte.

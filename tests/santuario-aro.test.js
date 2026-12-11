@@ -21,14 +21,14 @@ function shoot(x, yaw, power) {
   return { touched, atRing };
 }
 
-test('el aro: 20 tubos de aro y 4 de alas, todos en el plano z 14,6 y sobre el vacío', () => {
+test('el aro: 20 tubos de aro, todos en el plano z 14,6 y sobre el vacío', () => {
   const rods = course.rods;
-  assert.equal(rods.length, 24);
+  assert.equal(rods.length, 20);
   for (const rd of rods) {
     assert.equal(rd.a[1], 14.6);
     assert.equal(rd.b[1], 14.6);
     assert.ok(rd.r > 0 && rd.r < 0.1);
-    assert.ok(Math.max(rd.a[2], rd.b[2]) < 1.8, 'el aro no sube de 1,8 m');
+    assert.ok(Math.max(rd.a[2], rd.b[2]) < 2.0, 'el aro no sube de 2 m');
   }
 });
 

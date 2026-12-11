@@ -131,23 +131,16 @@ const SELVA_LIANA = ramp({ x: -2.2, z: 11.3, w: 1.6, d: 1.5, maxV: 6.7 });
 // Math.sin: la física tiene que dar lo mismo en el navegador y en el servidor).
 // el labio del aro usa el mismo salto que El Abismo (lift por defecto, sin tope de velocidad)
 const CIELO_ARO = ramp({ x: 0, z: 16.6, w: 1.7, d: 1.6 });
-// el aro de luz: a z 14,6, centro (0; 0,95) y radio 0,74. Lo sostienen dos alas que bajan hacia fuera. Son tubos en 3D
+// el aro de luz: a z 14,6, centro (0; 1,0) y radio 0,96. Son tubos en 3D
 // (rods) que la bola choca en el aire. Los puntos van a mano (sin Math.sin): la física tiene que dar lo mismo en el
 // navegador y en el servidor.
 const CIELO_RING_Z = 14.6;
-const CIELO_RING_PTS = [[0.74, 0.95], [0.7, 1.18], [0.6, 1.38], [0.43, 1.55], [0.23, 1.65], [0, 1.69], [-0.23, 1.65], [-0.43, 1.55], [-0.6, 1.38], [-0.7, 1.18], [-0.74, 0.95], [-0.7, 0.72], [-0.6, 0.52], [-0.43, 0.35], [-0.23, 0.25], [0, 0.21], [0.23, 0.25], [0.43, 0.35], [0.6, 0.52], [0.7, 0.72]];
-const CIELO_WING = [[0.64, 0.58], [1.2, 0.36], [1.7, 0.12]];
+const CIELO_RING_PTS = [[0.96, 1], [0.91, 1.3], [0.78, 1.56], [0.56, 1.78], [0.3, 1.91], [0, 1.96], [-0.3, 1.91], [-0.56, 1.78], [-0.78, 1.56], [-0.91, 1.3], [-0.96, 1], [-0.91, 0.7], [-0.78, 0.44], [-0.56, 0.22], [-0.3, 0.09], [0, 0.04], [0.3, 0.09], [0.56, 0.22], [0.78, 0.44], [0.91, 0.7]];
 const cieloRods = () => {
   const at = (p) => [p[0], CIELO_RING_Z, p[1]];
   const rods = [];
   for (let i = 0; i < CIELO_RING_PTS.length; i++) {
     rods.push({ a: at(CIELO_RING_PTS[i]), b: at(CIELO_RING_PTS[(i + 1) % CIELO_RING_PTS.length]), r: 0.07 });
-  }
-  for (const sx of [1, -1]) {
-    for (let i = 0; i + 1 < CIELO_WING.length; i++) {
-      const f = (p) => [sx * p[0], p[1]];
-      rods.push({ a: at(f(CIELO_WING[i])), b: at(f(CIELO_WING[i + 1])), r: 0.08 });
-    }
   }
   return rods;
 };

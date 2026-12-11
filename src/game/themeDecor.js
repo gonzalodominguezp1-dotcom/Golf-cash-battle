@@ -40,7 +40,7 @@
 //              (loopings.js; en laboratorio, sin visto bueno)
 //   ramp     { kind ('basalt' | 'wood' | 'ice' | 'stadium'), slab y inset (m: losa y apoyo metido), speed (flechas, m/s), deck, edge, under,
 //              support, arrow, arrowGlow, accent, accentGlow, stripeA y stripeB (labio), seam } (rampas.js; en laboratorio)
-//   boost    { kind ('ice' | 'planks' | 'cyber' | 'ascii' | 'sign' | 'fair' | 'stadium'), base, baseAlt, arrow, arrowEdge, frame, frameAlt, accent,
+//   boost    { kind ('ice' | 'planks' | 'cyber' | 'ascii' | 'sign' | 'fair' | 'stadium' | 'racing'), base, baseAlt, arrow, arrowEdge, frame, frameAlt, accent,
 //              speed, glow, pulse (pulso del hoyo 15) } (aceleradores.js; en laboratorio)
 //   pit      { wall (paradas [profundidad m, color, brillo]), shadeJitter, floor { color, glow }, veins { count por calidad, len,
 //              width, color, glow }, icicles { count por calidad, len [min, max], radius, color, tip, glow }, rim (remate de aviso:
@@ -305,4 +305,6 @@ export const THEME_DECOR = {
 
 // goldenHour (modo carrera) lleva las mismas fichas que meadowDay (copia: ningun tema comparte objetos con otro)
 THEME_DECOR.goldenHour = structuredClone(THEME_DECOR.meadowDay);
+// turbo de karting: azul eléctrico como la placa que pinta Blender debajo, flechas blancas con filo cian y marco a cuadros
+THEME_DECOR.goldenHour.boost = { kind: 'racing', base: 0x10306e, baseAlt: 0x1d5fd0, arrow: 0xffffff, arrowEdge: 0x7fe0ff, frame: 0xf4f4f0, frameAlt: 0x131313, accent: 0xffb347, speed: 2.2, glow: 0.6, pulse: false };
 delete THEME_DECOR.goldenHour.bunker; // la carrera no tiene búnkeres (las fichas de búnker son solo de temas con arena)

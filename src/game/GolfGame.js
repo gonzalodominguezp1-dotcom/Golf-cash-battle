@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BALL_R, CUP_R, DT, MAX_SHOT_SPEED, inSand, isMoving, onBoost, quantizeShot, segmentsOf, shotVelocity, spinnerSegment, step, tubeTable } from './physics.js';
 import { Bot } from './bots.js';
-import { createLapTracker, raceOrder } from './race/raceRules.js';
+import { createLapTracker, estimateRaceTime, raceOrder } from './race/raceRules.js';
 import { RemoteBall } from './remoteBall.js';
 import { THEMES, themeOf } from './themes.js';
 import { buildEnvironment, courseBounds } from './render/environment.js';
@@ -822,24 +822,25 @@ export class GolfGame {
   }
 
   /**
-   * Final de la carrera: los bots que aún corren terminan su vuelta al instante, a su ritmo (con sus esperas entre
-   * golpes), hasta el tiempo límite. Devuelve la clasificación con el tiempo (s) de cada uno (null = sin acabar).
+   * Final de la carrera: los bots que aún corren acaban «a su ritmo»: su tiempo se estima con lo que llevan de vuelta
+   * y el tiempo que ha pasado (ritmo medio constante), sin simular el resto. Antes se simulaba la física de todos hasta
+   * la meta o el tiempo límite, hasta ~30 s de cálculo en el hilo principal (en un móvil, la pantalla se quedaba
+   * congelada y no llegaba a los resultados). Los que irían más allá del tiempo límite no acaban (null).
+   * Devuelve la clasificación con el tiempo (s) de cada uno.
    */
   raceResults() {
     if (!this.race) return [];
     const r = this.race;
     const go = r.goTick ?? this.tick;
-    const end = go + Math.round((this.course.race.timeLimit ?? 480) / DT);
-    const left = (this.bots ?? []).filter((b) => b.finishTick == null && !b.dnf);
-    for (let tick = this.tick; left.some((b) => b.finishTick == null) && tick < end; ) {
-      tick++;
-      for (const b of left) {
-        if (b.finishTick != null) continue;
-        b.tick(tick * DT, DT);
-        if (b.lap.update(b.ball.x, b.ball.z)) Object.assign(b, { finishTick: tick, done: true });
-      }
+    const limit = this.course.race.timeLimit ?? 480;
+    const elapsed = Math.max((this.tick - go) * DT, 1);
+    const laps = this.course.race.laps ?? 1;
+    for (const b of (this.bots ?? [])) {
+      if (b.finishTick != null || b.dnf) continue;
+      const total = estimateRaceTime({ progress: b.lap?.progress ?? 0, elapsed, laps, limit });
+      if (total != null) Object.assign(b, { finishTick: go + Math.round(total / DT), done: true });
+      else Object.assign(b, { dnf: true, done: true });
     }
-    for (const b of left) if (b.finishTick == null) Object.assign(b, { dnf: true, done: true });
     return this.raceStandings().map((x) => ({ ...x, time: x.finishTick != null && !x.dnf ? (x.finishTick - go) * DT : null }));
   }
 
@@ -955,6 +956,10 @@ export class GolfGame {
     this.renderer.shadowMap.needsUpdate = true;
     // carrera: circuito grande y con sombras, sin resplandor; la resolución máxima baja (1,5 en Alto, 1,25 en Medio)
     const racing = !!this.course?.race;
+    // carrera en Bajo/Medio: sombra fija (ver #updateShadows); la bola no la proyecta (se quedaría pintada en la
+    // parrilla). Su sombra de contacto (ballShadow) sigue, como la de los bots, que nunca proyectan
+    this.staticShadows = racing && getQuality() !== 'high';
+    if (this.ballMesh) this.ballMesh.castShadow = !this.staticShadows;
     const cap = racing ? Math.min(q.pixelRatio, getQuality() === 'high' ? 1.5 : 1.25) : q.pixelRatio;
     const max = Math.min(window.devicePixelRatio, cap);
     this.resGov.configure(Math.min(max, q.minPixelRatio), max);
@@ -1315,7 +1320,7 @@ export class GolfGame {
       new THREE.SphereGeometry(BALL_R, q.ballSegments.w, q.ballSegments.h),
       this.skinHandle.material,
     );
-    this.ballMesh.castShadow = true;
+    this.ballMesh.castShadow = !this.staticShadows;
     attachSkinDecor(this.ballMesh, this.skinHandle, BALL_R); // pelos y otros extras de la skin
     // la bola va dentro de un grupo para poder aplastarla sin que gire el aplastamiento
     this.ballRoot = new THREE.Group();
@@ -2622,7 +2627,11 @@ export class GolfGame {
    */
   #updateShadows(pose) {
     const sm = this.renderer.shadowMap;
-    if (!sm.enabled) return;
+    // carrera en Bajo/Medio: la sombra cubre el circuito entero y lo único que se movía en ella era la bola (una
+    // mancha de 2-3 texels casi invisible en el asfalto) y el vaivén de los árboles. Se dibuja una vez (al cargar,
+    // al montar el modelo, al cambiar la calidad) y no cada 3 fotogramas: sin esa pasada extra (~28 llamadas y
+    // ~33k triángulos) y sin el fotograma más largo cada 3, que en Android se notaba como tirón
+    if (!sm.enabled || this.staticShadows) return;
     const s = this.#shadowAt;
     s.frame++;
     const c = this.course;

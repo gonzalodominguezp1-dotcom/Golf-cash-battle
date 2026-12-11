@@ -1,7 +1,7 @@
 ---
 author: Chakets (compañero, rama la-chaqueta-bionica)
 branch: la-chaqueta-bionica-cielo
-status: review
+status: done
 ---
 
 # El Santuario Celestial (hoyo 20, índice 19)
@@ -40,8 +40,9 @@ Par 8. Media de unos 12 golpes. Perfecto en 4.
 - [x] La bola choca con el aro y las alas: tubos 3D (`rods`) en la física, solo en el aire.
 - [x] El oro del aro gira sobre su eje (`anim_spin_ring`); las alas quedan fijas.
 - [x] El labio del aro usa el salto de El Abismo (sin `maxV`).
-- [ ] Perfecto = 4 con el aro nuevo: el planificador no lo confirma todavía.
+- [ ] Perfecto = 4 con el aro nuevo: sin confirmar (el planificador no terminó). Se acepta así: el par es 9.
 - [x] Tests del aro: `tests/santuario-aro.test.js`.
+- [x] Aro +30% (radio 0,96, centro 1,0) y sin alas (2026-12-11); 20 tubos. Blender: 114 362 triángulos, por encima del objetivo de 60k.
 
 ## Ajustes visuales (2026-12-08, tarde)
 
@@ -60,6 +61,10 @@ Par 8. Media de unos 12 golpes. Perfecto en 4.
 - Simulación de bots: medias 10–12, mínimo 7.
 - `pnpm test`: 2153 pass, 0 fail (2026-12-08).
 - Modelo: `public/models/cielo-blender.glb`, generado por `01-TOOLS/blender/cielo/build_cielo.py`.
+
+## Cierre (2026-12-09)
+
+El usuario da el mapa por terminado tras verlo en el juego: el aro le gusta. Pendiente fuera de este mapa: migración de `course_count` (la hace `main`, con su permiso), y confirmar el perfecto en 4 con el planificador si alguien lo quiere.
 
 ## Siguiente
 

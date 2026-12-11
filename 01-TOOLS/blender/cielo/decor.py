@@ -414,10 +414,9 @@ def angel(S, G, loc, yaw=0.0, s=1.0, pose='pray'):
 
 
 # ---------- el aro de luz ----------
-def ring(S, G, cx, cy, cz, R, wing_pts, wing_r=0.08):
+def ring(G, cx, cy, cz, R):
     """El aro dorado del primer golpe: toro grueso, filete interior, cuentas y corona de rayos (G, el oro que gira sobre
-    su eje) y las alas que lo sostienen (S, blanco, fijo). wing_pts: [(x, h), ...] del ala derecha, desde el borde del
-    aro hacia fuera y abajo; la izquierda es su espejo. Los mismos puntos son los tubos de la física (courses.js)."""
+    su eje). Los mismos puntos son los tubos de la física (courses.js)."""
     M = Matrix.Translation((cx, cy, cz)) @ Matrix.Rotation(math.pi / 2, 4, 'X')
     G.add(*torus(R, 0.062, 64, 10), gold, M)
     G.add(*torus(R - 0.1, 0.02, 56, 6), lambda p, i: GOLD_LIGHT, M)
@@ -429,24 +428,6 @@ def ring(S, G, cx, cy, cz, R, wing_pts, wing_r=0.08):
         L = 0.24 if k % 2 else 0.16
         d = Vector((math.cos(a), math.sin(a), 0))
         G.add(*spindle(6), gold, M @ aim(d * (R + 0.04), d, (0.035, 0.012, L)))
-    # alas: cada una es un tubo que sigue los puntos de la física, con plumas en su plano (el del aro)
-    for sx in (1, -1):
-        P = [Vector((sx * x, cy, h)) for x, h in wing_pts]
-        bone = []
-        for i in range(len(P) - 1):
-            for k in range(6):
-                t = k / 6
-                bone.append(P[i].lerp(P[i + 1], t))
-        bone.append(P[-1])
-        S.add(*tube([tuple(p) for p in bone], [wing_r * (1.0 - 0.45 * i / (len(bone) - 1)) for i in range(len(bone))], 6, start_cap=True), lambda p, i: WHITE)
-        for i in range(len(bone) - 1):
-            if i % 2:
-                continue
-            p = bone[i]
-            t = i / (len(bone) - 1)
-            for row, (ang, ln) in enumerate(((0.9, 0.42 - 0.12 * t), (0.45, 0.36 - 0.1 * t), (0.1, 0.26 - 0.08 * t))):
-                dirv = Vector((sx * math.cos(ang), 0, math.sin(ang) + 0.1)).normalized()
-                S.add(*spindle(4), lambda q, j: mix(WHITE, lin(0xf4e9cf), 0.4 * row / 2), aim(p + Vector((0, 0, 0.0)), dirv, (0.09, 0.025, ln)))
 
 
 # ---------- el Árbol de la Vida ----------

@@ -96,7 +96,7 @@ test('hay 12 aceleradores, en los temas del inventario', () => {
 });
 
 test('fichas completas, una por tema, sin objetos compartidos', () => {
-  for (const id of ['snow', 'beachNight', 'meadowDay', 'neonPink', 'neon', 'cyber2078', 'heaven', 'stadium']) {
+  for (const id of ['snow', 'beachNight', 'meadowDay', 'neonPink', 'neon', 'cyber2078', 'heaven', 'stadium', 'goldenHour']) {
     const f = BOOST_FICHAS[id];
     assert.ok(f, id);
     assert.deepEqual(Object.keys(f).sort(), [...FICHA_KEYS].sort(), `${id}: campos`);

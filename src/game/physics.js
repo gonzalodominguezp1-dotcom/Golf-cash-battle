@@ -78,6 +78,45 @@ export function segmentsOf(course) {
   return wallSegmentsOf(course).concat(course.hitWalls ?? [], (course.loops ?? []).flatMap(loopWalls));
 }
 
+// Con muchas paredes (el circuito de carrera tiene ~480) probar la bola contra todas en cada paso era lo que más CPU
+// gastaba (8 bolas x 120 pasos/s x 480 paredes: un móvil Android medio no llegaba y se veían tirones). Con 64 o más
+// paredes se indexan en una rejilla de celdas de 4 m (cada pared en las celdas que toca su caja ampliada 1,2 m, de sobra
+// para el grosor de la pared más el empuje de un paso) y solo se prueban las de la celda de la bola, en su orden de
+// siempre: el resultado es el mismo que con todas, porque las lejanas no tocan. Con menos paredes no cambia nada.
+export const WALL_GRID_MIN = 64;
+const WALL_GRID_CELL = 4;
+const WALL_GRID_PAD = 1.2;
+const NO_SEGS = [];
+const wallGrids = new WeakMap();
+const gridKey = (cx, cz) => cx * 65536 + cz;
+
+function wallGridOf(segs) {
+  let grid = wallGrids.get(segs);
+  if (grid) return grid;
+  grid = new Map();
+  for (const seg of segs) {
+    const [[ax, az], [bx, bz]] = seg;
+    const x0 = Math.floor((Math.min(ax, bx) - WALL_GRID_PAD) / WALL_GRID_CELL), x1 = Math.floor((Math.max(ax, bx) + WALL_GRID_PAD) / WALL_GRID_CELL);
+    const z0 = Math.floor((Math.min(az, bz) - WALL_GRID_PAD) / WALL_GRID_CELL), z1 = Math.floor((Math.max(az, bz) + WALL_GRID_PAD) / WALL_GRID_CELL);
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cz = z0; cz <= z1; cz++) {
+        const k = gridKey(cx, cz);
+        const list = grid.get(k);
+        if (list) list.push(seg);
+        else grid.set(k, [seg]);
+      }
+    }
+  }
+  wallGrids.set(segs, grid);
+  return grid;
+}
+
+/** Paredes que pueden tocar una bola en (x, z): todas si son pocas; si no, las de su celda (en su orden). */
+export function nearWalls(segs, x, z) {
+  if (segs.length < WALL_GRID_MIN) return segs;
+  return wallGridOf(segs).get(gridKey(Math.floor(x / WALL_GRID_CELL), Math.floor(z / WALL_GRID_CELL))) ?? NO_SEGS;
+}
+
 export function spinnerSegment(sp, t) {
   const a = sp.speed * t;
   const dx = (dcos(a) * sp.len) / 2;
@@ -105,7 +144,12 @@ function bounce(ball, nx, nz, overlap, surfVx = 0, surfVz = 0, rest = RESTITUTIO
 }
 
 function collideSegment(ball, seg, surfVx, surfVz, rest, half = WALL_HALF) {
-  const [cx, cz] = closestOnSegment(ball.x, ball.z, seg);
+  // el punto más cercano de closestOnSegment, con las mismas cuentas pero sin crear arrays (se llama miles de veces por
+  // segundo: el recolector de basura metía tirones en el móvil)
+  const a = seg[0], b = seg[1];
+  const ax = a[0], az = a[1], vx = b[0] - ax, vz = b[1] - az;
+  const u = Math.max(0, Math.min(1, ((ball.x - ax) * vx + (ball.z - az) * vz) / (vx * vx + vz * vz)));
+  const cx = ax + vx * u, cz = az + vz * u;
   const dx = ball.x - cx, dz = ball.z - cz;
   const d = hyp(dx, dz);
   const minD = BALL_R + half;
@@ -136,9 +180,33 @@ function collideBox(ball, cx, cz, hw, hd, svx, svz) {
 
 const inRect = (r, x, z) => Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2;
 // (bucles simples en lugar de find/some: se llaman en cada paso de cada bola y no deben crear cierres)
+/** Punto dentro de un cuadrilátero convexo `poly` ([[x, z] x 4], cualquier sentido de giro; el borde cuenta como dentro). */
+const inConvex = (poly, x, z) => {
+  let pos = false, neg = false;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[i === poly.length - 1 ? 0 : i + 1];
+    const c = (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]);
+    if (c > 0) pos = true;
+    else if (c < 0) neg = true;
+    if (pos && neg) return false;
+  }
+  return true;
+};
+// Los aceleradores curvos (modo carrera) llevan `pieces`: cuadriláteros convexos {p, dir, speed} que siguen la pista, cada
+// uno con su propia dirección de empuje, y `r`, el radio de un círculo centrado en (x, z) que los contiene (descarte rápido).
+// Devuelve el acelerador, o la pieza si lo tiene por piezas (ambos tienen dir y speed).
 export function onBoost(course, x, z) {
   const list = course.boosts;
-  if (list) for (let i = 0; i < list.length; i++) if (inRect(list[i], x, z)) return list[i];
+  if (list) {
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i], ps = b.pieces;
+      if (ps) {
+        const dx = x - b.x, dz = z - b.z;
+        if (dx * dx + dz * dz > b.r * b.r) continue;
+        for (let k = 0; k < ps.length; k++) if (inConvex(ps[k].p, x, z)) return ps[k];
+      } else if (inRect(b, x, z)) return b;
+    }
+  }
   return undefined;
 }
 
@@ -395,7 +463,7 @@ function airStep(course, segs, ball, dt) {
   ball.x += ball.vx * dt;
   ball.z += ball.vz * dt;
   let hit = 0;
-  if (y < WALL_TOP) for (const seg of segs) hit = Math.max(hit, collideSegment(ball, seg, 0, 0, AIR_WALL_RESTITUTION));
+  if (y < WALL_TOP) for (const seg of nearWalls(segs, ball.x, ball.z)) hit = Math.max(hit, collideSegment(ball, seg, 0, 0, AIR_WALL_RESTITUTION));
   if (course.ramps) hit = Math.max(hit, rampBack(course, ball, px, pz, Math.max(0, y)));
   // las setas también paran la bola que vuela más baja que su sombrero
   let bumper = -1;
@@ -856,7 +924,7 @@ export function step(course, segs, ball, t, dt) {
     return { sunk: false, hit, bumper, portal, track: 'loop', trackExit: false };
   }
 
-  for (const seg of segs) hit = Math.max(hit, collideSegment(ball, seg, 0, 0));
+  for (const seg of nearWalls(segs, ball.x, ball.z)) hit = Math.max(hit, collideSegment(ball, seg, 0, 0));
   for (const sp of course.spinners) {
     const seg = spinnerSegment(sp, t);
     // velocidad de la superficie del aspa en el punto de contacto

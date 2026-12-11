@@ -419,7 +419,6 @@ ROOF_RED = [0xb5452c, 0xa63d27, 0xc04e33]
 STEEL = 0x8e969f
 DARK = 0x23262b
 GLASS = 0x5d7f9a
-PAD_BLUE = 0x1456c8
 CAR = [0xd8261c, 0x1f6fd6, 0xf4f4f0, 0x2b2f36, 0xf2c94c, 0x9aa3ae, 0x3ecf6e]
 
 BARRIER_HALF = 0.15  # = WALL_HALF de la física
@@ -427,8 +426,9 @@ BARRIER_H = 0.34
 
 # alturas (m) de las capas planas: el suelo va todo a 0 sin solapes (trace.py lo parte con shapely); lo demás se
 # separa por encima con holgura de sobra para el z-buffer del juego (near 0,05 / far 400)
+# Los árboles ya no van en el glb: los pone el motor (decor del tema, con viento, ver raceCourse.js). True = los de antes.
+BAKED_TREES = False
 H_KERB = 0.014
-H_CHEVRON = 0.02
 H_ROAD = 0.03
 H_ROADPAINT = 0.06
 
@@ -545,23 +545,26 @@ def asphalt_tile(n=512):
 
 
 def field_tile(n=512):
-    """Campo seco de la meseta: hierba agostada ocre con calvas de tierra, parches pajizos y matas algo más verdes."""
+    """Prado de hora dorada: hierba verde oliva con manchas doradas al sol, parches más oscuros y algo de tierra suelta
+    (el motor pone encima las matas de hierba con viento, de colores a juego: tema goldenHour)."""
     big = noise2(n, n, 2, 21, 3)
     mid = noise2(n, n, 7, 22)
     fine = noise2(n, n, 24, 23, 2)
+    blades = noise2(n, n, 160, 24, 1)
     rng = np.random.default_rng(5)
     grain = rng.random((n, n)).astype(np.float32)
-    straw = np.array(srgb_rgb(0xc2a15f), np.float32)
-    pale = np.array(srgb_rgb(0xd0b476), np.float32)
-    dirt = np.array(srgb_rgb(0x9a7752), np.float32)
-    green = np.array(srgb_rgb(0x84884a), np.float32)
-    t_dirt = np.clip((mid - 0.56) * 5, 0, 1)[..., None]
-    t_green = np.clip((0.40 - big) * 5, 0, 1)[..., None]
-    t_pale = np.clip((big - 0.55) * 4, 0, 1)[..., None]
-    c = straw * (1 - t_pale) + pale * t_pale
-    c = c * (1 - t_dirt) + dirt * t_dirt
-    c = c * (1 - t_green * 0.65) + green * t_green * 0.65
-    c = c * (0.84 + fine[..., None] * 0.2 + grain[..., None] * 0.1)
+    grass = np.array(srgb_rgb(0x7d9a3c), np.float32)
+    gold = np.array(srgb_rgb(0xb8b04c), np.float32)
+    deep = np.array(srgb_rgb(0x56742f), np.float32)
+    dirt = np.array(srgb_rgb(0x9a7a4e), np.float32)
+    t_gold = np.clip((big - 0.50) * 4, 0, 1)[..., None]
+    t_deep = np.clip((0.42 - mid) * 4, 0, 1)[..., None]
+    t_dirt = np.clip((mid - 0.66) * 6, 0, 1)[..., None]
+    c = grass * (1 - t_gold * 0.8) + gold * t_gold * 0.8
+    c = c * (1 - t_deep * 0.6) + deep * t_deep * 0.6
+    c = c * (1 - t_dirt * 0.7) + dirt * t_dirt * 0.7
+    # briznas: trazos finos claros y oscuros que dan textura de césped de cerca
+    c = c * (0.82 + blades[..., None] * 0.32 + fine[..., None] * 0.12 + grain[..., None] * 0.1)
     arr = np.ones((n, n, 4), np.float32)
     arr[..., :3] = np.clip(c, 0, 1)
     return make_image('karting_field', arr)
@@ -582,7 +585,7 @@ def roof_tile(n=128):
 def setup_materials():
     return {
         'asphalt': mat_tex('karting_asphalt', asphalt_tile(), 0.92),
-        'field': mat_tex('karting_field', field_tile(), 1.0),
+        'field': mat_tex('karting_field', field_tile(1024), 1.0),
         'paint': mat_vc('karting_paint', 0.6),
         'plastic': mat_vc('karting_plastic', 0.45),
         'rubber': mat_vc('karting_rubber', 0.9),
@@ -592,7 +595,6 @@ def setup_materials():
         'glass': mat_vc('karting_glass', 0.12, metal=0.4),
         'lamp': mat_vc('karting_lamp', 0.3, emit=0xfff6dc, strength=2.0),
         'red_lamp': mat_vc('karting_redlamp', 0.3, emit=0xff2a14, strength=2.5),
-        'boost': mat_vc('karting_boost', 0.3, emit=0x9fe4ff, strength=2.2),
         'leaves': mat_vc('karting_leaves', 0.9),
         'car': mat_vc('karting_car', 0.35, metal=0.3),
     }
@@ -602,7 +604,7 @@ def setup_materials():
 def build_floor(L, M):
     F = L.d['floor']
     acc = Acc()
-    polys_faces(acc, F['field'], 0.0, lin(0xffffff), uv_scale=14.0)
+    polys_faces(acc, F['field'], 0.0, lin(0xffffff), uv_scale=8.0)
     acc.build('nocast_floor_field', M['field'])
 
     acc = Acc()
@@ -615,7 +617,6 @@ def build_floor(L, M):
     polys_faces(acc, F['white'], 0.0, lin(0xeeeeea))
     polys_faces(acc, F['pit_white'], 0.0, lin(0xf0f0ea))
     polys_faces(acc, F['black'], 0.0, lin(0x141414))
-    polys_faces(acc, F['pads'], 0.0, lin(PAD_BLUE))
     acc.build('nocast_floor_paint', M['paint'])
 
 
@@ -634,23 +635,6 @@ def build_kerbs(L, M):
                  B(pts[j] + nrm[j] * (BARRIER_HALF + 0.34), H_KERB), B(pts[j] + nrm[j] * (BARRIER_HALF - 0.01), H_KERB)]
             oface(acc, q, colr, (0, 0, 1))
     acc.build('nocast_floor_kerbs', M['paint'])
-
-
-def build_boosts(L, M):
-    """Chevrones luminosos delante y detrás de cada placa de turbo (la placa del motor va en el centro)."""
-    acc = Acc()
-    for b in L.d['boosts']:
-        t = np.array(b['dir'], float)
-        nv = np.array([-t[1], t[0]])
-        c = np.array([b['x'], b['z']])
-        wv, th, hh = 1.05, 0.2, 0.42  # medio ancho, grosor y avance de la punta del chevrón
-        for sgn in (1, -1):
-            for k in range(2):
-                u = sgn * (b['d'] / 2 + 0.12 + k * 0.5) if sgn > 0 else sgn * (b['d'] / 2 + 0.12 + hh + th + k * 0.5)
-                P = lambda uu, vv: B(c + t * (u + uu) + nv * vv, H_CHEVRON)
-                oface(acc, [P(0, -wv), P(th, -wv), P(th + hh, 0), P(hh, 0)], lin(0xe8f8ff), (0, 0, 1))
-                oface(acc, [P(hh, 0), P(th + hh, 0), P(th, wv), P(0, wv)], lin(0xe8f8ff), (0, 0, 1))
-    acc.build('nocast_boost_chevrons', M['boost'])
 
 
 def build_gantry(L, M):
@@ -1106,7 +1090,7 @@ def build_environment(L, M):
     frail.build('nocast_fence_rails', M['steel'])
     ads.build('vis_adboards', M['paint'])
 
-    # árboles en rodales y sueltos: chopos, pinos piñoneros, encinas y arbustos, más densos hacia el borde
+    # árboles en rodales y sueltos: chopos, cipreses, pinos piñoneros, olivos y retamas, más densos hacia el borde
     cv, cf = ico(1)
     trees, trunks = Acc(), Acc()
     lights = [(q['x'], q['z']) for q in d['lights']]
@@ -1132,32 +1116,39 @@ def build_environment(L, M):
         trunks.shared(v, f, lambda lv, wv: shade(lit(Vector((lv.x, lv.y, 0.0)).normalized(), lin(colr)), 0.7 + 0.3 * min(1.0, wv.z / max(h, 0.1))), TRS(B((x, z))))
 
     def plant(x, z, kind):
+        # paisaje de hora dorada (tema del modo carrera): chopos con hoja de otoño, cipreses oscuros y esbeltos, pinos
+        # piñoneros de copa plana, olivos plateados y retamas secas. El sol bajo naranja los pinta más cálidos.
         if kind == 'chopo':
-            h = rng.uniform(6.5, 9.5)
-            trunk(x, z, h * 0.4, 0.13)
-            colr = lin(rng.choice([0x6c8d34, 0x7f9a3b, 0x93a03c, 0x5f7f30]))
-            blob(B((x, z), h * 0.62), 1.0, 1.0, h * 0.4, colr, h * 0.2, h * 0.8)
+            h = rng.uniform(7.0, 10.0)
+            trunk(x, z, h * 0.4, 0.13, 0x8a6a48)
+            colr = lin(rng.choice([0xd9a93c, 0xc9a23a, 0xe0b44c, 0xb8982f]))
+            blob(B((x, z), h * 0.6), 0.85, 0.85, h * 0.42, colr, h * 0.18, h * 0.8)
+        elif kind == 'cipres':
+            h = rng.uniform(6.0, 9.0)
+            trunk(x, z, h * 0.2, 0.1, 0x5a4330)
+            colr = lin(rng.choice([0x2c4a2e, 0x34523a, 0x27402a]))
+            blob(B((x, z), h * 0.55), 0.62, 0.62, h * 0.48, colr, h * 0.08, h * 0.95, amb=0.6)
         elif kind == 'pino':
             h = rng.uniform(5.5, 8.0)
-            trunk(x, z, h * 0.8, 0.17, 0x7a5638)
-            colr = lin(rng.choice([0x3c6030, 0x45683a, 0x37552b]))
-            blob(B((x, z), h * 0.86), 2.6, 2.6, 1.0, colr, h * 0.7, 2.0)
-            blob(B((x + rng.uniform(-0.8, 0.8), z + rng.uniform(-0.8, 0.8)), h * 0.98), 1.7, 1.7, 0.7, colr, h * 0.7, 2.0)
-        elif kind == 'encina':
-            h = rng.uniform(3.2, 4.6)
-            trunk(x, z, h * 0.45, 0.2)
-            colr = lin(rng.choice([0x4b6335, 0x56703a, 0x435a2f]))
-            for _ in range(3):
-                blob(B((x + rng.uniform(-0.9, 0.9), z + rng.uniform(-0.9, 0.9)), h * rng.uniform(0.62, 0.85)), 1.55, 1.55, 1.15, colr, h * 0.3, h * 0.7)
-        else:  # arbusto
-            colr = lin(rng.choice([0x7a7f3f, 0x8b8a46, 0x5f7236, 0xa08a4c]))
+            trunk(x, z, h * 0.85, 0.17, 0x8a5a38)
+            colr = lin(rng.choice([0x4f6a34, 0x5b7438, 0x46602f]))
+            blob(B((x, z), h * 0.9), 3.1, 3.1, 0.85, colr, h * 0.78, 1.7)
+            blob(B((x + rng.uniform(-1.0, 1.0), z + rng.uniform(-1.0, 1.0)), h * 0.98), 2.0, 2.0, 0.6, colr, h * 0.78, 1.7)
+        elif kind == 'olivo':
+            h = rng.uniform(2.8, 4.0)
+            trunk(x, z, h * 0.5, 0.22, 0x7a6a58)
+            colr = lin(rng.choice([0x8d9a64, 0x7f8f5c, 0x9aa46c]))
+            for _ in range(4):
+                blob(B((x + rng.uniform(-1.0, 1.0), z + rng.uniform(-1.0, 1.0)), h * rng.uniform(0.6, 0.85)), 1.3, 1.3, 0.7, colr, h * 0.35, h * 0.55)
+        else:  # retama seca
+            colr = lin(rng.choice([0xc9a24a, 0xb8923c, 0xa88a44, 0x8f8a3c]))
             blob(B((x, z), 0.4), rng.uniform(0.6, 1.0), rng.uniform(0.6, 1.0), rng.uniform(0.45, 0.7), colr, 0.0, 1.0)
 
-    kinds = ['chopo'] * 3 + ['pino'] * 3 + ['encina'] * 4 + ['arbusto'] * 4
+    kinds = ['chopo'] * 3 + ['cipres'] * 3 + ['pino'] * 2 + ['olivo'] * 4 + ['arbusto'] * 4
     placed = 0
     clusters = 0
     tries = 0
-    while clusters < 34 and tries < 6000:  # rodales: más probables cuanto más lejos del recinto
+    while clusters < (34 if BAKED_TREES else 0) and tries < 6000:  # rodales: más probables cuanto más lejos del recinto
         tries += 1
         x, z = rng.uniform(-105, 105), rng.uniform(-105, 105)
         dist = L.dist_to_center(x, z)
@@ -1166,7 +1157,7 @@ def build_environment(L, M):
         if not ok(x, z, 2.0):
             continue
         clusters += 1
-        main_kind = rng.choice(['chopo', 'pino', 'encina'])
+        main_kind = rng.choice(['chopo', 'cipres', 'pino', 'olivo'])
         for _ in range(rng.randint(6, 11)):
             xx, zz = x + rng.gauss(0, 4.2), z + rng.gauss(0, 4.2)
             if ok(xx, zz):
@@ -1174,15 +1165,16 @@ def build_environment(L, M):
                 placed += 1
     tries = 0
     singles = 0
-    while singles < 60 and tries < 6000:  # sueltos y matas
+    while singles < (60 if BAKED_TREES else 0) and tries < 6000:  # sueltos y matas
         tries += 1
         x, z = rng.uniform(-100, 100), rng.uniform(-100, 100)
         if ok(x, z):
             plant(x, z, rng.choice(kinds))
             singles += 1
     print(f'  arboles: {placed} en rodales + {singles} sueltos')
-    trees.build('vis_leaves_trees', M['leaves'], smooth=True)
-    trunks.build('vis_trunks', M['concrete'], smooth=True)
+    if len(trees):
+        trees.build('vis_leaves_trees', M['leaves'], smooth=True)
+        trunks.build('vis_trunks', M['concrete'], smooth=True)
 
     # banderas de colores junto a la meta, en el lado de la isla (lejos de los boxes)
     fl = Acc()
@@ -1205,10 +1197,111 @@ def build_environment(L, M):
     fl.build('vis_flags', M['paint'])
 
 
+def build_racing_props(L, M):
+    """Assets del tema carrera (hora dorada): conos naranjas y rótulo TURBO antes de cada placa de turbo, y una tribuna
+    cubierta frente a la recta de meta, en el lado contrario a los boxes."""
+    d = L.d
+    cones, signs, stand, steps = Acc(), Acc(), Acc(), Acc()
+    half = L.width / 2
+    # --- conos y rótulos: en el lado exterior de la pista, 3,5 m y 6 m antes de la placa (en sentido de carrera) ---
+    cv, cf = prism(10, 0.15, 0.025, 0.42, 0.04, False)
+    bits = text_bits('TURBO', 1)
+    H, W = len(bits), len(bits[0])
+    px = 0.045
+    for b in d['boosts']:
+        i0 = b['i']
+        for side in (1, -1):
+            for back in (14, 22):  # muestras de 0,25 m antes de la placa
+                i = (i0 - back) % L.n
+                p = L.center[i] + L.normal[i] * side * (half + 0.55)
+                if not L.off_track(p[0], p[1], 0.4) or L.in_building(p[0], p[1], 0.5):
+                    continue
+                cones.shared(cv, cf, lin(0xf26a1b), TRS(B(p)))
+                v, f = box(-0.19, 0.19, -0.19, 0.19, 0.0, 0.04)
+                cones.mesh(v, f, lambda k, ctr, nrm, pts: lit(nrm, lin(0x1a1a1a)), TRS(B(p)))
+                # banda blanca
+                bv, bf = prism(10, 0.105, 0.075, 0.07, 0.2, False)
+                cones.shared(bv, bf, lin(0xf4f4f0), TRS(B(p)))
+        # rótulo: poste con tablero azul y letras blancas, mirando a la pista, a 7 m de la placa
+        i = (i0 - 28) % L.n
+        t = L.tangent(i)
+        side = 1 if L.off_track(*(L.center[i] + L.normal[i] * (half + 1.2)), 0.4) and not L.in_building(*(L.center[i] + L.normal[i] * (half + 1.2)), 1.0) else -1
+        c = L.center[i] + L.normal[i] * side * (half + 1.2)
+        if not L.off_track(c[0], c[1], 0.6) or L.in_building(c[0], c[1], 1.0):
+            continue
+        ang = math.atan2(-t[1], t[0])  # +x local = sentido de carrera: el rótulo mira hacia atrás (a los karts que llegan)
+        rot = Matrix.Translation(B(c)) @ Matrix.Rotation(ang, 4, 'Z')
+        v, f = box(-0.04, 0.04, -0.04, 0.04, 0, 1.1)
+        signs.mesh(v, f, lambda k, ctr, nrm, pts: lit(nrm, lin(STEEL)), rot)
+        tw, th = W * px, H * px
+        zc = 1.1 + 0.12
+        wantv = rot.to_3x3() @ Vector((-1, 0, 0))
+        x = -0.06
+        oface(signs, [rot @ Vector((x, -tw / 2 - 0.1, zc - 0.1)), rot @ Vector((x, tw / 2 + 0.1, zc - 0.1)), rot @ Vector((x, tw / 2 + 0.1, zc + th + 0.1)), rot @ Vector((x, -tw / 2 - 0.1, zc + th + 0.1))], lin(0x0f3a8a), wantv)
+        for r in range(H):
+            for cc in range(W):
+                if not bits[r][cc]:
+                    continue
+                y1 = tw / 2 - cc * px
+                y0 = y1 - px
+                z1 = zc + th - r * px
+                z0 = z1 - px
+                oface(signs, [rot @ Vector((x * 1.2, y0, z0)), rot @ Vector((x * 1.2, y1, z0)), rot @ Vector((x * 1.2, y1, z1)), rot @ Vector((x * 1.2, y0, z1))], lin(0xffffff), wantv)
+    # --- tribuna frente a la meta, en el lado de la isla contrario a los boxes ---
+    dp = lambda q: float(np.min(np.hypot(L.pit[:, 0] - q[0], L.pit[:, 1] - q[1])))
+    placed = False
+    for idx in list(range(24, 160, 6)) + list(range(-24, -160, -6)):
+        i = idx % L.n
+        c, nv = L.center[i], L.normal[i]
+        for sgn in ((1, -1) if dp(c + nv * 3) > dp(c - nv * 3) else (-1, 1)):
+            away = nv * sgn
+            base = c + away * (half + 3.2)
+            corners = [base + L.tangent(i) * u + away * w for u in (-6.5, 6.5) for w in (0.0, 4.8)]
+            if all(L.off_track(q[0], q[1], 2.0) and not L.in_building(q[0], q[1], 1.5) and dp(q) > 9.0 for q in corners):
+                placed = True
+                break
+        if placed:
+            break
+    if placed:
+        ey = Vector((away[0], -away[1], 0))
+        ex = Vector((ey.y, -ey.x, 0))
+        R = Matrix(((ex.x, ey.x, 0, 0), (ex.y, ey.y, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)))
+        R.translation = B(base)
+        n_t = 5
+        cols = [0xd8261c, 0xf4f4f0, 0x1f6fd6]
+        for k in range(n_t):
+            y0, y1 = 0.95 * k, 0.95 * (k + 1)
+            zt = 0.42 * (k + 1)
+            v, f = box(-6.5, 6.5, y0, y1, 0.0, zt)
+            steps.mesh(v, f, lambda q, ctr, nrm, pts: lit(nrm, lin(0xb9b4a8)), R)
+            # asientos: bloques de 0,5 m en bandas de los colores de equipo
+            for j in range(26):
+                xs = -6.5 + 0.5 * j
+                v, f = box(xs + 0.05, xs + 0.45, y0 + 0.5, y0 + 0.82, zt, zt + 0.22)
+                stand.mesh(v, f, lambda q, ctr, nrm, pts, cc=cols[(j // 3 + k) % 3]: lit(nrm, lin(cc)), R)
+        # cubierta: postes atrás y chapa inclinada con el canto blanco
+        zr = 3.4
+        for xs in (-6.3, -2.1, 2.1, 6.3):
+            v, f = box(xs - 0.07, xs + 0.07, 4.55, 4.69, 0.0, zr + 0.4)
+            stand.mesh(v, f, lambda q, ctr, nrm, pts: lit(nrm, lin(STEEL)), R)
+        roof = [Vector((-6.8, 0.2, zr)), Vector((6.8, 0.2, zr)), Vector((6.8, 4.9, zr + 0.5)), Vector((-6.8, 4.9, zr + 0.5))]
+        oface(stand, [R @ q for q in roof], lin(0x2a4a9a), Vector((0, 0, 1)))
+        oface(stand, [R @ q for q in roof], lin(0x10204a), Vector((0, 0, -1)))
+        v, f = box(-6.8, 6.8, 0.1, 0.22, zr - 0.16, zr + 0.04)
+        stand.mesh(v, f, lambda q, ctr, nrm, pts: lit(nrm, lin(0xf4f4f0)), R)
+        _c = [R @ Vector(q) for q in ((-6.8, 0.0, 0), (6.8, 0.0, 0), (6.8, 4.9, 0), (-6.8, 4.9, 0))]
+        print('  tribuna en', [round(float(q), 1) for q in base], 'caja del juego x', round(min(c.x for c in _c), 1), round(max(c.x for c in _c), 1), 'z', round(min(-c.y for c in _c), 1), round(max(-c.y for c in _c), 1))
+    else:
+        print('  AVISO: sin sitio para la tribuna')
+    cones.build('vis_cones', M['paint'], smooth=False)
+    signs.build('vis_turbo_signs', M['paint'])
+    stand.build('vis_grandstand', M['paint'])
+    steps.build('vis_grandstand_steps', M['concrete'])
+
+
 def build_all(L, M):
     build_floor(L, M)
     build_kerbs(L, M)
-    build_boosts(L, M)
     build_gantry(L, M)
     build_barriers(L, M)
     build_tires(L, M)
@@ -1216,6 +1309,7 @@ def build_all(L, M):
     build_buildings(L, M)
     build_lights(L, M)
     build_environment(L, M)
+    build_racing_props(L, M)
 
 
 # ---------- escena ----------
