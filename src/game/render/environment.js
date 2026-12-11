@@ -406,7 +406,7 @@ export function buildEnvironment(scene, course, theme, rng) {
   // y, en los temas lisos, se dibuja con menos detalle
   const FAR = 15;
   const place = (minD, maxD, tries, fn) => {
-    for (let i = 0; i < Math.round(tries * q.decor * (course.race ? 1.7 : 1)); i++) { // carrera: el circuito es abierto, más arbolado
+    for (let i = 0; i < Math.round(tries * q.decor * (course.race ? 1.2 : 1)); i++) { // carrera: el circuito es abierto, más arbolado
       const x = (bounds.minX + bounds.maxX) / 2 + (rng() - 0.5) * 2 * (maxD + 8);
       const z = (bounds.minZ + bounds.maxZ) / 2 + (rng() - 0.5) * 2 * (maxD + 12);
       const d = distToBounds(bounds, x, z);
@@ -448,15 +448,22 @@ export function buildEnvironment(scene, course, theme, rng) {
     const grass = applyWind(new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.groundHigh).multiplyScalar(0.9), vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), { layer: 'grass' });
     const [tx, tz] = course.tee;
     const clear = (x, z) => !grounded || Math.hypot(x - tx, z - tz) > 9;
-    place(grounded ? 4.5 : 2.2, 40, 140, (x, y, z, d) => {
+    // carrera: árboles a escala real junto a los edificios del circuito (copas de ~8-12 m) y más lejos de la pista
+    place(course.race ? 9 : grounded ? 4.5 : 2.2, 40, 140, (x, y, z, d) => {
       if (!clear(x, z)) return;
       const kind = theme.trees[Math.floor(rng() * theme.trees.length)];
       if (kind === 'rockpile' && d < ROCK_PILE_MIN_D) return; // el montón es ancho (radio hasta ~2,7 m): más lejos de la pista
       const tree = natureTree(kind, rng, x, y, z, theme, detail(d));
+      if (course.race) tree.scale.multiplyScalar(RACE_TREE_SCALE * (0.85 + rng() * 0.35));
       tree.userData.swayRoot = true;
       decor.add(tree);
     });
-    place(grounded ? 3.2 : 2, 22, 60, (x, y, z, d) => clear(x, z) && decor.add(makeNatureShrub(rng, x, y, z, theme, detail(d))));
+    place(course.race ? 6 : grounded ? 3.2 : 2, 22, 60, (x, y, z, d) => {
+      if (!clear(x, z)) return;
+      const shrub = makeNatureShrub(rng, x, y, z, theme, detail(d));
+      if (course.race) shrub.scale.multiplyScalar(RACE_SHRUB_SCALE);
+      decor.add(shrub);
+    });
     place(grounded ? 2.8 : 1.8, 30, 34, (x, y, z, d) => clear(x, z) && decor.add(makeNatureRock(rng, x, y, z, theme, detail(d))));
     // las flores (assets/flower.js) se añaden con el césped, más abajo
     // matas sueltas de hoy: solo si el césped nuevo no las sustituye (addGrass ya lleva matas altas)
@@ -824,6 +831,9 @@ function shadowAll(g) {
 // de ancho; el nuevo sin escalar mide ~2,4 m de alto (1,9-3,3 según variante) y ~2,2 m de ancho.
 // ROUND_TREE_SCALE x (0,8..1,25) lo deja en ~2,2 m de alto de media (1,5-4,1 m): el mismo
 // peso visual en el paisaje, con menos dispersión (las variantes ya varían la altura).
+/** Modo carrera: los árboles se agrandan a la escala de sus edificios (el árbol del motor mide ~4 m; un árbol real de parque, 9-12 m). */
+export const RACE_TREE_SCALE = 2.3;
+export const RACE_SHRUB_SCALE = 1.6;
 export const ROUND_TREE_SCALE = 0.95;
 // los robles del hoyo (course.trees): con la semilla 9173 y la escala 3,2 el tronco mide ~0,48 m de radio a 0,5 m de altura
 const OAK_SEED = 9173;

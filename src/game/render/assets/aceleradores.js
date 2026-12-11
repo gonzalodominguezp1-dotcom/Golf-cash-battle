@@ -221,8 +221,8 @@ const FRAGMENT = [
   '    frameCol = mix(uFrameAlt, mix(uFrameC, uAccent, runner) * (1.0 + uGlow * 0.5), ledM);',
   '  #elif KIND == 10',
   // racing: asfalto azul de karting con grano, carriles de luz a los lados y flechas blancas con el filo cian encendido
-  '    #if DETAIL >= 1',
-  '      col = mix(uBase, uBaseAlt, 0.35 + 0.65 * bNoise(vAt * 40.0));',
+  '    #if DETAIL >= 2',
+  '      col = mix(uBase, uBaseAlt, 0.35 + 0.65 * bNoise(vAt * 40.0));', // el grano solo en Alto: es lo más caro del sombreador en el móvil
   '    #else',
   '      col = mix(uBase, uBaseAlt, 0.5);',
   '    #endif',
@@ -309,7 +309,7 @@ const FRAGMENT = [
  * @param {{ level?: string, style: object, cyber?: boolean }} opts calidad, ficha (theme.decor.boost) y hoyo 15
  * @returns {{ group: THREE.Group, mesh: THREE.Mesh, update(t: number): void, dispose(): void }}
  */
-export function makeBoost(b, { level, style, cyber = false } = {}) {
+export function makeBoost(b, { level, style, cyber = false, bias = false } = {}) {
   const lv = decorLevel(level);
   const F = BOOST_FRAME;
   const x0 = -b.w / 2 - F, x1 = b.w / 2 + F, z0 = -b.d / 2 - F, z1 = b.d / 2 + F;
@@ -373,7 +373,7 @@ export function makeBoost(b, { level, style, cyber = false } = {}) {
     fragmentShader: FRAGMENT,
     fog: true,
     // hoyo 15: gana al césped a distancia (1 mm no basta con la profundidad de 24 bits), como el pad de antes
-    ...(cyber ? { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 } : {}),
+    ...(cyber || bias ? { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 } : {}),
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'track-boost';
