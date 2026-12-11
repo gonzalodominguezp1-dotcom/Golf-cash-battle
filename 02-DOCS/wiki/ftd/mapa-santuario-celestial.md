@@ -42,6 +42,7 @@ Par 8. Media de unos 12 golpes. Perfecto en 4.
 - [x] El labio del aro usa el salto de El Abismo (sin `maxV`).
 - [ ] Perfecto = 4 con el aro nuevo: sin confirmar (el planificador no terminó). Se acepta así: el par es 9.
 - [x] Tests del aro: `tests/santuario-aro.test.js`.
+- [x] Aro +30% (radio 0,96, centro 1,0) y sin alas (2026-12-11); 20 tubos. Blender: 114 362 triángulos, por encima del objetivo de 60k.
 
 ## Ajustes visuales (2026-12-08, tarde)
 
