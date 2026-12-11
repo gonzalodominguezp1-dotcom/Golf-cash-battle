@@ -1,3 +1,4 @@
+import { installErrorLog, setErrorContext, setErrorSender } from './ui/errorLog.js';
 import './style.css';
 import './screens/screens.css';
 import './screens/hub.css';
@@ -92,6 +93,10 @@ import { peekJustVerified, takeJustVerified } from './account/verifiedChannel.js
 import { createWelcome } from './ui/welcomeFlow.js';
 import { deviceFromPointer, canShowNow } from './screens/tutorialRules.js';
 import { progressKey } from './screens/guidedTourRules.js';
+import { mountTesterTools, testerMode } from './ui/bugReport.js';
+
+// entorno de testers: errores sin capturar y últimas líneas de consola, desde el primer momento (src/ui/errorLog.js)
+installErrorLog(window);
 
 // hitos del arranque hacia el splash (no-op si no hay #splash: ?skinlab=1)
 // margen de 3 s: la portada no espera más que eso al motor de partida (la descarga sigue en segundo plano)
@@ -1873,6 +1878,9 @@ if (skinLab) {
 } else {
   app.innerHTML = '<main class="screen loading"><h1>Golf Cash Battle</h1><p class="sub">Conectando…</p></main>';
   createBackend().then(async (b) => {
+    // errores automáticos al servidor (también desde la pantalla de entrada, sin sesión)
+    if (b.db) setErrorSender((p) => b.db.rpc('log_client_error', { p }).then(({ error }) => { if (error) throw error; }));
+    startTesterTools(b);
     if (b.mode === 'auth') {
       // sin sesión: pantallas de entrada. Al entrar se recarga para arrancar limpio con la cuenta
       mountAuth(app, b.auth, { recovery: b.recovery, guest: b.guest, onDone: () => location.replace(location.origin + location.pathname + location.hash) });
@@ -1976,6 +1984,39 @@ const hubPreloader = createHubPreloader({
   onReleased: (sc) => { if (startCtx && startCtx.hubScene === sc) startCtx.setHubScene(null); },
 });
 
+// ---------- testers ----------
+// Botón «Reportar error» (siempre en las vistas previas de Vercel; en producción con ?tester=1) y el contexto que
+// acompaña a cada error automático. Ver src/ui/bugReport.js y la guía 02-DOCS/wiki/operacion/testers.md.
+let testerTools = null;
+function testerState() {
+  const live = currentLive;
+  return {
+    screen: router?.top?.id ?? (game ? 'play' : ''),
+    live: live ? { tier: live.match?.tier?.id ?? null, hole: live.hole ?? null, searching: !!live.searching, finished: !!live.finished } : null,
+    backend: backend?.mode ?? null,
+  };
+}
+function startTesterTools(b) {
+  setErrorContext(() => {
+    const st = testerState();
+    const g = (game ?? currentLive?.game)?.debugState?.();
+    return { ...st, hole: g ? { course: g.course, strokes: g.strokes, sunk: g.sunk, tick: g.tick } : null, path: location.hash.slice(0, 60) };
+  });
+  testerTools = mountTesterTools({
+    tester: testerMode(),
+    getGame: () => game ?? currentLive?.game ?? null,
+    getScreen: () => testerState().screen,
+    getExtra: () => {
+      const { live, backend: mode } = testerState();
+      return { live, backend: mode, quality: getQuality() };
+    },
+    submit: b.db ? (p, shots) => b.db.rpc('submit_bug_report', { p, p_shots: shots }).then(({ data, error }) => {
+      if (error) throw new Error(error.message);
+      return data;
+    }) : null,
+  });
+}
+
 // ---------- tutorial ----------
 // Estado para decidir si el popup de bienvenida puede salir ya: hub a la vista, sin splash, sin partida ni otra ventana.
 function tutorialState() {
@@ -2062,6 +2103,7 @@ function startRouting(b) {
       playRace: () => playRace(),
       playRoulette: () => playRoulette(),
       openTutorial: () => openTutorialNow(), // «Ver tutorial» de Ajustes
+      reportBug: () => testerTools?.open(), // «Reportar un error» de Ajustes
     },
     // al entrar en Mesas, Ajustes o Mapas: cerrar el final y la sala en vivo, y liberar la partida
     leavePlay: () => playSession.leave(),
