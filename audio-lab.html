@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Laboratorio de audio</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #10151a; color: #e8eef2; font: 14px/1.4 system-ui, sans-serif; padding: 16px; }
+      h1 { font-size: 18px; margin: 0 0 4px; }
+      h2 { font-size: 15px; margin: 22px 0 8px; color: #9fd3ff; }
+      p.note { color: #98a8b4; margin: 0 0 10px; }
+      .grid { display: flex; flex-wrap: wrap; gap: 8px; }
+      button { font: inherit; color: inherit; background: #26323d; border: 1px solid #3a4a58; border-radius: 6px; padding: 10px 12px; min-height: 40px; cursor: pointer; }
+      button:active { background: #33434f; }
+      .sliders label { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+      .sliders span { width: 120px; }
+      .sliders input { width: 220px; }
+      .status { font-size: 12px; color: #98a8b4; }
+      .status b { color: #e8eef2; font-weight: 600; }
+      .ok { color: #7fe39a !important; }
+      .miss { color: #f0a46b !important; }
+    </style>
+  </head>
+  <body>
+    <h1>Laboratorio de audio</h1>
+    <p class="note">Pulsa un botón para oírlo. Antes de nada, pulsa cualquier botón para activar el audio del navegador. Nada aquí cambia el juego.</p>
+
+    <h2>Volúmenes</h2>
+    <div class="sliders">
+      <label><span>General</span><input id="vol-main" type="range" min="0" max="1" step="0.01" value="1" /></label>
+      <label><span>Música</span><input id="vol-music" type="range" min="0" max="1" step="0.01" value="0.7" /></label>
+      <label><span>Efectos</span><input id="vol-sfx" type="range" min="0" max="1" step="0.01" value="1" /></label>
+      <label><span>Ambiente</span><input id="vol-amb" type="range" min="0" max="1" step="0.01" value="0.6" /></label>
+    </div>
+
+    <h2>Ambiente (síntesis, o archivo si existe)</h2>
+    <div class="grid" id="ambient"></div>
+    <div class="grid" style="margin-top:8px"><button id="amb-stop">Parar ambiente</button></div>
+
+    <h2>Grada y efectos de hinchada</h2>
+    <div class="grid">
+      <button data-cheer>Grito de la grada</button>
+    </div>
+
+    <h2>Efectos de golpe y juego</h2>
+    <div class="grid" id="sfx"></div>
+
+    <h2>Música</h2>
+    <p class="note">Sin archivos todavía: estos botones no suenan nada.</p>
+    <div class="grid">
+      <button data-music="lobby">Música lobby</button>
+      <button data-music="game">Música partida</button>
+      <button id="music-stop">Parar música</button>
+    </div>
+
+    <h2>Estado de los archivos</h2>
+    <p class="note">Si un archivo existe en <code>public/audio/</code>, el juego lo usa; si no, suena la síntesis.</p>
+    <div class="status" id="files"></div>
+
+    <script type="module">
+      import {
+        unlockAudio, setAmbient, stopAmbient, crowdCheer, sfx, setMusic, stopMusic,
+        setVolume, setMusicVolume, setSfxVolume, setAmbientVolume,
+      } from '/src/game/audio.js';
+
+      const AMBIENTS = ['stadium', 'casino', 'waves', 'birds', 'crickets', 'wind'];
+      const SFX = {
+        'golpe (hit)': () => sfx.hit(0.7),
+        'pared (wall)': () => sfx.wall(6),
+        'bumper': () => sfx.bumper(),
+        'hoyo (cup)': () => sfx.cup(),
+        'arena (sand)': () => sfx.sand(),
+        'impulso (boost)': () => sfx.boost(),
+        'lava': () => sfx.lava(),
+        'caída (fall)': () => sfx.fall(),
+        'tick': () => sfx.tick(),
+        'portal': () => sfx.portal(),
+        'borde (lip)': () => sfx.lip(),
+        'lleno (full)': () => sfx.full(),
+        'toque (tap)': () => sfx.tap(),
+        'monedas': () => sfx.coins(),
+        'rival en hoyo': () => sfx.rivalCup(0),
+        'rival golpe': () => sfx.rivalHit(2, 0),
+      };
+
+      const $ = (s) => document.querySelector(s);
+      const once = () => unlockAudio();
+
+      for (const k of AMBIENTS) {
+        const b = document.createElement('button');
+        b.textContent = k;
+        b.onclick = () => { once(); setAmbient(k); };
+        $('#ambient').append(b);
+      }
+      $('#amb-stop').onclick = () => { stopAmbient(); };
+      document.querySelector('[data-cheer]').onclick = () => { once(); crowdCheer(); };
+
+      for (const [name, fn] of Object.entries(SFX)) {
+        const b = document.createElement('button');
+        b.textContent = name;
+        b.onclick = () => { once(); fn(); };
+        $('#sfx').append(b);
+      }
+
+      document.querySelectorAll('[data-music]').forEach((b) => {
+        b.onclick = () => { once(); setMusic(b.dataset.music); };
+      });
+      $('#music-stop').onclick = () => stopMusic();
+
+      $('#vol-main').oninput = (e) => setVolume(e.target.value);
+      $('#vol-music').oninput = (e) => setMusicVolume(e.target.value);
+      $('#vol-sfx').oninput = (e) => setSfxVolume(e.target.value);
+      $('#vol-amb').oninput = (e) => setAmbientVolume(e.target.value);
+
+      // qué archivos existen (solo informativo)
+      const files = [
+        ...AMBIENTS.map((k) => `/audio/ambient/${k}.ogg`),
+        '/audio/sfx/crowd-cheer.ogg',
+        '/audio/music/lobby.mp3',
+        '/audio/music/game.mp3',
+      ];
+      Promise.all(files.map((f) => fetch(f, { method: 'HEAD' }).then((r) => [f, r.ok]).catch(() => [f, false]))).then((res) => {
+        $('#files').innerHTML = res
+          .map(([f, ok]) => `<div class="${ok ? 'ok' : 'miss'}">${ok ? 'existe' : 'no existe, usa síntesis o silencio'}: <b>${f}</b></div>`)
+          .join('');
+      });
+    </script>
+  </body>
+</html>

@@ -15,6 +15,23 @@ let musicVolume = 0.7; // volumen de la música 0..1 (ajustes)
 const MUSIC = 0.5; // ganancia de la música con su volumen al 100 %
 const MASTER = 0.9;
 const AMBIENT = 0.2; // ganancia del ambiente con su volumen al 100 %
+// Grada (ambiente de estadio). Ajustar a oído: sintetizado a ciegas, sin escuchar.
+//  level: volumen del murmullo · color: 0..1, más alto = más agudo · formants: [frecuencia Hz, Q, ganancia]
+//  swell: amplitud de las oleadas (0..1) · swellRate: Hz de las oleadas · wobble*: desplazamiento de la "vocal"
+//  shoutEvery: [mín, máx] ms entre gritos · shoutPitch: Hz del grito · shoutLen: s · shoutGain: volumen del grito
+const CROWD = {
+  level: 2.4,
+  color: 0.35,
+  formants: [[600, 3, 1], [1100, 4, 0.6], [2450, 5, 0.3]],
+  swell: 0.3,
+  swellRate: 0.09,
+  wobbleHz: 120,
+  wobbleRate: 0.05,
+  shoutEvery: [7000, 14000],
+  shoutPitch: 900,
+  shoutLen: 1.4,
+  shoutGain: 0.5,
+};
 const masterGain = () => (muted ? 0 : MASTER * volume);
 const buffers = {};
 let roll = null;
@@ -1059,27 +1076,9 @@ function synthAmbient(kind, g, amb) {
   let src = null;
   const lfos = amb.lfos;
   if (kind === 'stadium') {
-    // murmullo de grada: ruido paso banda con dos vaivenes lentos (sin azar en el volumen), y de vez en cuando
-    // un canto lejano que sube y baja
-    const n = SR * 8;
-    const b = ctx.createBuffer(1, n, SR);
-    const d = b.getChannelData(0);
-    let lp = 0;
-    for (let i = 0; i < n; i++) {
-      lp += 0.25 * (Math.random() * 2 - 1 - lp);
-      d[i] = lp * 1.6;
-    }
-    src = ctx.createBufferSource();
-    src.buffer = b;
-    src.loop = true;
-    const f = ctx.createBiquadFilter();
-    f.type = 'bandpass';
-    f.frequency.value = 650;
-    f.Q.value = 0.5;
-    const bed = ctx.createGain();
-    bed.gain.value = 0.7;
-    src.connect(f).connect(bed).connect(g);
-    src.start();
+    // grada: murmullo de multitud = ruido filtrado por tres formantes (como una vocal) en paralelo, con oleadas
+    // lentas e irregulares en el volumen y gritos sueltos (ruido con barrido de filtro y ataque suave).
+    // Parámetros en CROWD (arriba del archivo). Sintetizado A CIEGAS: no se ha escuchado.
     const lfo = (rate, depth, param) => {
       const o = ctx.createOscillator(), a = ctx.createGain();
       o.frequency.value = rate;
@@ -1088,30 +1087,59 @@ function synthAmbient(kind, g, amb) {
       o.start();
       lfos.push(o);
     };
-    lfo(0.13, 0.25, bed.gain);
-    lfo(0.07, 180, f.frequency);
-    const chant = () => {
+    const n = SR * 8;
+    const b = ctx.createBuffer(1, n, SR);
+    const d = b.getChannelData(0);
+    let lp = 0;
+    for (let i = 0; i < n; i++) {
+      lp += CROWD.color * (Math.random() * 2 - 1 - lp);
+      d[i] = lp * 2;
+    }
+    src = ctx.createBufferSource();
+    src.buffer = b;
+    src.loop = true;
+    const bed = ctx.createGain();
+    bed.gain.value = CROWD.level;
+    bed.connect(g);
+    CROWD.formants.forEach(([freq, q, amp], k) => {
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = freq;
+      f.Q.value = q;
+      const fg = ctx.createGain();
+      fg.gain.value = amp;
+      src.connect(f).connect(fg).connect(bed);
+      if (k === 0) lfo(CROWD.wobbleRate, CROWD.wobbleHz, f.frequency); // la "vocal" se desplaza un poco
+    });
+    src.start();
+    lfo(CROWD.swellRate, CROWD.swell, bed.gain); // oleada lenta
+    lfo(CROWD.swellRate * 0.37, CROWD.swell * 0.4, bed.gain); // y otra más irregular encima
+    const shout = () => {
       if (!ctx) return;
       const t = ctx.currentTime;
       const s = ctx.createBufferSource();
       s.buffer = b;
       s.loop = true;
-      const cf = ctx.createBiquadFilter();
-      cf.type = 'bandpass';
-      cf.Q.value = 1.2;
-      cf.frequency.setValueAtTime(500, t);
-      cf.frequency.linearRampToValueAtTime(900, t + 1.6);
-      cf.frequency.linearRampToValueAtTime(600, t + 3.4);
+      s.playbackRate.value = 0.8 + Math.random() * 0.5;
+      const sf = ctx.createBiquadFilter();
+      sf.type = 'bandpass';
+      sf.Q.value = 3;
+      const top = CROWD.shoutPitch * (0.9 + Math.random() * 0.25);
+      sf.frequency.setValueAtTime(top * 0.6, t);
+      sf.frequency.linearRampToValueAtTime(top, t + 0.25);
+      sf.frequency.linearRampToValueAtTime(top * 0.75, t + CROWD.shoutLen);
       const e = ctx.createGain();
       e.gain.setValueAtTime(0, t);
-      e.gain.linearRampToValueAtTime(0.9, t + 1.4);
-      e.gain.linearRampToValueAtTime(0, t + 3.6);
-      s.connect(cf).connect(e).connect(g);
+      e.gain.linearRampToValueAtTime(CROWD.shoutGain, t + 0.25);
+      e.gain.setValueAtTime(CROWD.shoutGain, t + CROWD.shoutLen - 0.4);
+      e.gain.linearRampToValueAtTime(0, t + CROWD.shoutLen);
+      s.connect(sf).connect(e).connect(g);
       s.start(t, Math.random() * 6);
-      s.stop(t + 3.8);
-      timers.push(setTimeout(chant, 9000 + Math.random() * 8000));
+      s.stop(t + CROWD.shoutLen + 0.05);
+      const [lo, hi] = CROWD.shoutEvery;
+      timers.push(setTimeout(shout, lo + Math.random() * (hi - lo)));
     };
-    timers.push(setTimeout(chant, 4000));
+    timers.push(setTimeout(shout, 3000));
   } else if (kind === 'casino') {
     // sala de casino: murmullo de gente (ruido paso banda, más grave y recogido que la grada) con dos vaivenes lentos;
     // de vez en cuando, lejos, el tintineo de una máquina (campanitas que suben) y el clac de unas fichas en la mesa
