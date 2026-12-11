@@ -421,7 +421,7 @@ export function buildCourse(scene, course, theme) {
 
   // aceleradores con flechas animadas; en el hoyo 15 son amarillas y un pulso recorre cada una
   // hacia la dirección del impulso (solo en cyber2078: los demás hoyos no cambian)
-  const boosts = (course.boosts ?? []).map((b) => { const m = makeBoost(b, { level: getQuality(), style: boostStyleOf(theme, THEMES), cyber: !!theme.cyberCity }); m.group.position.set(b.x, lift(b.x, b.z) + BOOST_LIFT + (course.race ? RACE_BOOST_LIFT : 0), b.z); scene.add(m.group); return m; });
+  const boosts = (course.boosts ?? []).map((b) => { const m = makeBoost(b, { level: getQuality(), style: boostStyleOf(theme, THEMES), cyber: !!theme.cyberCity, bias: !!course.race }); m.group.position.set(b.x, lift(b.x, b.z) + BOOST_LIFT + (course.race ? RACE_BOOST_LIFT : 0), b.z); scene.add(m.group); return m; });
 
   // pendientes: sombreado de cuesta pegado al relieve (el relieve ya muestra la inclinación, sin flechas)
   (course.slopes ?? []).forEach((sl) => {

@@ -114,3 +114,12 @@ test('carrera: un bot completa la vuelta en un tiempo razonable', () => {
   const s = tick / 120;
   assert.ok(s > 60 && s < 300, `tiempo ${s} s`);
 });
+
+test('carrera: el tiempo estimado de los que aún corren es instantáneo, a su ritmo y respeta el límite', async () => {
+  const { estimateRaceTime } = await import('../src/game/race/raceRules.js');
+  assert.equal(estimateRaceTime({ progress: 0.5, elapsed: 60, laps: 1, limit: 420 }), 120);
+  assert.equal(estimateRaceTime({ progress: 1, elapsed: 60, laps: 2, limit: 420 }), 120);
+  assert.equal(estimateRaceTime({ progress: 0.1, elapsed: 60, laps: 1, limit: 420 }), null); // 600 s > límite
+  assert.equal(estimateRaceTime({ progress: 0.01, elapsed: 60, laps: 1, limit: 420 }), null); // casi parado
+  assert.ok(estimateRaceTime({ progress: 0.9, elapsed: 100, laps: 1, limit: 420 }) > 100); // nunca antes de ahora
+});
