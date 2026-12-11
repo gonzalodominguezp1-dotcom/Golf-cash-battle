@@ -475,3 +475,89 @@ test('sala: al cambiar de sala (otro id) o salir, no se arrastra el «Listo» an
     assert.doesNotMatch(box(), /is-cheer/, via);
   }
 });
+
+// ---------- menú de la tarjeta de otro jugador ----------
+test('sala: ruta del perfil ajeno #/jugador/:name con la sala como padre', () => {
+  const r = createRoutes({ modules: {} }).find((x) => x.id === 'player');
+  assert.equal(r.hash, '#/jugador/:name');
+  assert.equal(r.parent, 'room');
+});
+
+test('sala: la tarjeta de otro jugador abre el menú; la mía y los invitados no', async () => {
+  const env = fakeEnv(); const root = fakeNode(env);
+  const { ctx, partyWatch } = makeCtx(env);
+  const menus = [];
+  ctx.openMemberMenu = (o) => { menus.push(o); return { close() { o.closed = true; } }; };
+  partyWatch.state = IN_ROOM();
+  partyWatch.state.party.members[1].user = 'u-ana';
+  partyWatch.state.party.invited = ['Cy'];
+  await mount(root, ctx); await settle();
+  const box = root.querySelector('[data-sala-party]');
+  assert.match(box.innerHTML, /data-party-open="Ana"/);
+  assert.doesNotMatch(box.innerHTML, /data-party-open="yo"/);
+  assert.doesNotMatch(box.innerHTML, /data-party-open="Cy"/);
+  assert.doesNotMatch(box.innerHTML, /party-member invited[^>]*has-menu/);
+  box.querySelector('[data-party-open="Ana"]').emit('click'); await settle();
+  assert.equal(menus.length, 1);
+  assert.equal(menus[0].name, 'Ana');
+  assert.deepEqual(menus[0].actions, ['kick', 'profile', 'report']); // líder: también expulsa
+  assert.equal(typeof menus[0].returnTo.focus, 'function');
+});
+
+test('sala: un miembro que no es líder no tiene «Expulsar» en el menú', async () => {
+  const env = fakeEnv(); const root = fakeNode(env);
+  const { ctx, partyWatch } = makeCtx(env);
+  const menus = [];
+  ctx.openMemberMenu = (o) => { menus.push(o); return { close() {} }; };
+  partyWatch.state = IN_ROOM();
+  partyWatch.state.party.leader = false;
+  await mount(root, ctx); await settle();
+  root.querySelector('[data-sala-party]').querySelector('[data-party-open="Ana"]').emit('click'); await settle();
+  assert.deepEqual(menus[0].actions, ['profile', 'report']);
+});
+
+test('sala: del menú, «Expulsar» reutiliza el diálogo de confirmación y party_kick; «Ver perfil» navega; «Reportar» abre el diálogo', async () => {
+  const env = fakeEnv(); const root = fakeNode(env);
+  const { ctx, state, partyWatch } = makeCtx(env);
+  const menus = [], reports = [], sent = [], kicks = [], pushed = [];
+  ctx.router.push = (id, params) => { pushed.push([id, params]); };
+  ctx.openMemberMenu = (o) => { menus.push(o); return { close() {} }; };
+  ctx.openReportDialog = (o) => { reports.push(o); return { close() {} }; };
+  ctx.backend.account.reportPlayer = async (n, r, note) => { sent.push([n, r, note]); };
+  ctx.backend.parties.kick = async (id) => { kicks.push(id); return SOLO; };
+  partyWatch.state = IN_ROOM();
+  partyWatch.state.party.members[1].user = 'u-ana';
+  await mount(root, ctx); await settle();
+  const open = () => root.querySelector('[data-sala-party]').querySelector('[data-party-open="Ana"]').emit('click');
+  open(); menus.at(-1).onAction('kick'); await settle();
+  assert.deepEqual(kicks, []); // antes pide confirmación
+  assert.equal(state.dialogs.length, 1);
+  state.dialogs[0].actions[0].onClick(); await settle();
+  assert.deepEqual(kicks, ['u-ana']);
+  partyWatch.state = IN_ROOM();
+  await partyWatch.apply(async () => IN_ROOM()); await settle();
+  open(); menus.at(-1).onAction('profile'); await settle();
+  assert.deepEqual(pushed, [['player', { name: 'Ana' }]]);
+  open(); menus.at(-1).onAction('report'); await settle();
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].name, 'Ana');
+  await reports[0].send('cheating', 'bot'); await settle();
+  assert.deepEqual(sent, [['Ana', 'cheating', 'bot']]);
+});
+
+test('sala: el menú se cierra al irse el jugador de la sala o al destruir la pantalla', async () => {
+  const env = fakeEnv(); const root = fakeNode(env);
+  const { ctx, partyWatch } = makeCtx(env);
+  const closed = [];
+  ctx.openMemberMenu = (o) => ({ close(opts) { closed.push(opts); } });
+  partyWatch.state = IN_ROOM();
+  const screen = await mount(root, ctx); await settle();
+  root.querySelector('[data-sala-party]').querySelector('[data-party-open="Ana"]').emit('click'); await settle();
+  await partyWatch.apply(async () => SOLO); await settle(); // la sala cambia: el menú abierto ya no vale
+  assert.equal(closed.length, 1);
+  assert.deepEqual(closed[0], { restoreFocus: false });
+  await partyWatch.apply(async () => IN_ROOM()); await settle();
+  root.querySelector('[data-sala-party]').querySelector('[data-party-open="Ana"]').emit('click'); await settle();
+  screen.destroy();
+  assert.equal(closed.length, 2);
+});

@@ -10,8 +10,11 @@ import { fromWire } from '../progress/avatar.js';
 import { backFloatButton, bindBackFloat, reasonDialog } from './components.js';
 import { computeLocks } from './hubRules.js';
 import { openInviteDialog } from './inviteDialog.js';
+import { openMemberMenu } from './memberMenu.js';
+import { openReportDialog } from './reportDialog.js';
 import { mountPartyPanel } from './partyPanel.js';
-import { ROOM_SEARCH_POLL_MS, ROOM_SEARCH_SCOPE, joinableRooms, newKick, roomStatus, tableMode } from './salaRules.js';
+import { wipeChosen } from './tierWipe.js';
+import { ROOM_SEARCH_POLL_MS, ROOM_SEARCH_SCOPE, joinableRooms, memberActions, newKick, roomStatus, tableMode } from './salaRules.js';
 import { t } from './texts/index.js';
 import './texts/common.js';
 import './texts/hub.js';
@@ -31,7 +34,7 @@ export async function mount(root, ctx) {
   const watch = ctx.partyWatch;
   const hasName = Boolean(account?.profile?.username);
   let gone = false, sc = null, panel = null, replay = null;
-  let invite = null, rooms = null, roomsState = 'loading', roomsRun = 0, notice = '', sawPending = false;
+  let invite = null, menu = null, menuSig = '', reportDlg = null, rooms = null, roomsState = 'loading', roomsRun = 0, notice = '', sawPending = false;
 
   ctx.leavePlay?.(); // al entrar: cerrar final y sala en vivo, liberar la partida (como Mesas)
 
@@ -110,6 +113,11 @@ export async function mount(root, ctx) {
     return st === 'none' ? '' : t(st === 'alone' ? 'room.statusAlone' : st === 'waiting' ? 'room.statusWaiting' : 'room.statusReady');
   }
 
+  // mesa que muestra ahora el banner «Mesa elegida»: si cambia, el color anterior se retira en diagonal (tierWipe.js)
+  let shownTier = null;
+  const reducedMotion = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  let stopWipe = () => {};
+
   function paintTables() {
     const box = root.querySelector('[data-sala-tables]');
     if (!box || gone) return;
@@ -126,6 +134,10 @@ export async function mount(root, ctx) {
         });
       }
     }, `${tableMode(party())}|${party()?.tier_id ?? ''}`);
+    const now = party()?.tier_id ?? null;
+    const banner = box.querySelector('[data-sala-chosen]');
+    if (banner && shownTier && shownTier !== now) { stopWipe(); stopWipe = wipeChosen(banner, shownTier, { reduced: reducedMotion() }); }
+    shownTier = now;
     const st = root.querySelector('[data-sala-status]');
     if (st) st.textContent = statusText();
   }
@@ -198,6 +210,41 @@ export async function mount(root, ctx) {
     });
   }
 
+  // ---------- menú de la tarjeta de otro jugador ----------
+  // La tarjeta se repinta con cada sondeo: el foco vuelve a la tarjeta vigente (por nombre), no al nodo que abrió el menú.
+  const cardFocus = (name) => ({ focus: () => [...root.querySelectorAll('[data-party-open]')].find((b) => b.dataset.partyOpen === name)?.focus?.({ preventScroll: true }) });
+  const sigOf = (m) => `${party()?.id ?? ''}|${memberActions(party(), m).join(',')}`;
+  function closeMenu(opts) { menu?.close(opts); menu = null; menuSig = ''; }
+  function closeReport(opts) { reportDlg?.close(opts); reportDlg = null; }
+  function openReport(m) {
+    reportDlg = (ctx.openReportDialog ?? openReportDialog)({
+      scope: sc, doc: scope.doc, name: m.name, returnTo: cardFocus(m.name),
+      send: (reason, note) => timed(account.reportPlayer(m.name, reason, note)),
+    });
+  }
+  function openMember(m) {
+    const actions = memberActions(party(), m);
+    if (!actions.length) return;
+    closeMenu({ restoreFocus: false });
+    menuSig = sigOf(m);
+    menu = (ctx.openMemberMenu ?? openMemberMenu)({
+      scope: sc, doc: scope.doc, name: m.name, actions, icon, returnTo: cardFocus(m.name),
+      onAction: (a) => {
+        menu = null; menuSig = '';
+        if (a === 'kick') askKick(m, cardFocus(m.name)); // el mismo flujo que el botón «Expulsar» de la tarjeta
+        else if (a === 'profile') router.push('player', { name: m.name });
+        else if (a === 'report') openReport(m);
+      },
+    });
+    menu.member = m.name;
+  }
+  // cambia la sala (sale o entra gente, cambia el líder): el menú abierto ya no es válido
+  function syncMenu() {
+    if (!menu) return;
+    const m = party()?.members?.find((x) => x.name === menu.member);
+    if (!m || sigOf(m) !== menuSig) closeMenu({ restoreFocus: false });
+  }
+
   // ---------- «Volver a jugar» ----------
   // La votación se ve y se responde en el resultado final (replayButton). Aquí solo se sigue su desenlace en segundo plano:
   // si sale adelante se abre el torneo, y si ya estás en la sala solo se avisa de por qué no.
@@ -240,7 +287,7 @@ export async function mount(root, ctx) {
   const refresh = root.querySelector('[data-sala-refresh]');
   if (refresh) sc.on(refresh, 'click', () => searchRooms());
 
-  panel = mountPartyPanel(root.querySelector('[data-sala-party]'), { ...ctx, scope: sc }, { keepState: true, onKick: askKick, onAdd: openInvite, stage: true });
+  panel = mountPartyPanel(root.querySelector('[data-sala-party]'), { ...ctx, scope: sc }, { keepState: true, onKick: askKick, onMember: openMember, onAdd: openInvite, stage: true });
   paintTables();
   paintRooms();
 
@@ -249,6 +296,7 @@ export async function mount(root, ctx) {
     paintTables();
     paintRooms();
     syncReplay();
+    syncMenu();
     const kick = newKick(state(), lastKickSeen);
     if (kick) { lastKickSeen = kick.at; setNotice(t('room.kickedYou', { name: kick.by })); } else if (info?.msg) setNotice('');
   }));
@@ -266,6 +314,8 @@ export async function mount(root, ctx) {
       roomsRun++;
       replay?.stop();
       invite?.close({ restoreFocus: false });
+      closeMenu({ restoreFocus: false });
+      closeReport({ restoreFocus: false });
       replay = null;
       invite = null;
       panel?.destroy(); // resta un usuario del sondeo del grupo (para solo si no queda ninguno)

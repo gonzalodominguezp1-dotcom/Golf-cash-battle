@@ -6,6 +6,7 @@ import './screens/friends.css';
 import './screens/sala.css';
 import './screens/ranking.css';
 import './screens/novedades.css';
+import './screens/player.css';
 import './screens/skins.css';
 import './screens/skinInspect.css';
 import './screens/account.css';

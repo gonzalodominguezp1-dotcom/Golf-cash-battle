@@ -25,7 +25,11 @@
 .sala .sala-tier:active { transform: scale(0.96); }
 .sala .sala-tier.on { box-shadow: 0 0 0 3px var(--edge, var(--gold, #ffd34d)), 0 0 18px var(--glow, transparent); }
 /* la mesa elegida sube a la fila de arriba (ancho completo); al elegir otra vuelve a su posición en la rejilla */
-.sala .sala-tier.on { order: -1; grid-column: 1 / -1; }
+.sala .sala-tier.on { display: none; } /* la mesa elegida ya se ve en «Mesa elegida» */
+/* «Mesa elegida»: la capa del color anterior se retira en diagonal (tierWipe.js) */
+.sala .sala-chosen { position: relative; isolation: isolate; overflow: hidden; }
+.sala .sala-chosen > * { position: relative; z-index: 1; }
+.sala .sala-wipe { position: absolute; inset: -2px; z-index: 0; border-radius: inherit; background: var(--foil); pointer-events: none; will-change: clip-path; }
 .sala .sala-chosen { display: grid; gap: 2px; margin: 0; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--edge, rgba(255, 255, 255, 0.3)); background: var(--foil, rgba(255, 255, 255, 0.08)); color: var(--ink, #fff); box-shadow: 0 0 14px var(--glow, transparent); min-width: 0; }
 .sala .sala-chosen small { font-weight: 800; opacity: 0.8; }
 .sala .sala-chosen b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -146,3 +150,33 @@
 .invite-card .chip-btn { min-height: 48px; }
 .invite-card .reason-btn { min-height: 48px; }
 @media (prefers-reduced-motion: reduce) { .invite-overlay, .invite-card { animation: none !important; } }
+
+/* ---------- tarjeta de otro jugador: toda ella abre su menú (botón estirado, invisible, con nombre accesible) ---------- */
+.sala .party-member.has-menu { cursor: pointer; }
+.sala .party-open { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sala .party-open:hover { background: rgba(255, 255, 255, 0.06); }
+.sala .party-open:active { background: rgba(255, 255, 255, 0.12); }
+.sala .party-open:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.sala .party-member.has-menu .party-kick { position: relative; z-index: 2; } /* «Expulsar» sigue por encima del botón estirado */
+
+/* ---------- menú de jugador y diálogo de reporte (cuelgan del body: no llevan .sala delante) ---------- */
+.member-card, .report-card { width: min(380px, 100%); box-sizing: border-box; }
+.member-actions { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.member-action { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 52px; padding: 0 18px; box-sizing: border-box; font-size: 16px; }
+.member-action-kick { color: #fecaca; box-shadow: 0 0 0 1.5px rgba(248, 113, 113, 0.7) inset; }
+.member-card .reason-btn, .report-card .reason-btn { min-height: 48px; }
+.report-form { display: grid; gap: 14px; margin: 14px 0 0; }
+.report-reasons { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.report-reasons legend { padding: 0; margin-bottom: 8px; font: 800 0.95rem/1.2 var(--display); color: #fff; }
+.report-reason { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; box-sizing: border-box; border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.08); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15) inset; color: #fff; cursor: pointer; font: 600 0.95rem/1.25 var(--body); }
+.report-reason input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--emerald, #10b981); }
+.report-reason:has(input:checked) { background: rgba(16, 185, 129, 0.22); box-shadow: 0 0 0 2px var(--emerald, #10b981) inset; }
+.report-reason:has(input:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
+.report-note { display: grid; gap: 6px; font: 800 0.95rem/1.2 var(--display); color: #fff; }
+.report-note textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 84px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line-light); background: rgba(8, 16, 30, 0.7); color: #fff; font: 500 16px/1.4 var(--body); } /* 16px: iOS no hace zoom al enfocar */
+.report-note textarea:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.report-note small { font: 500 0.8rem/1.3 var(--body); color: var(--text-dim); }
+.report-msg { margin: 0; min-height: 1.3em; font: 700 0.9rem/1.3 var(--body); color: #fecaca; }
+.report-msg:empty { display: none; }
+.report-card [data-report-form][hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .member-overlay, .member-card, .report-overlay, .report-card { animation: none !important; } }

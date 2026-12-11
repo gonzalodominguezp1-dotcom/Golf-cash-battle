@@ -83,3 +83,37 @@ test('invitableFriends: solo conectados (online === true), sin los que ya están
   assert.deepEqual(invitableFriends(friends, null).map((f) => f.name), ['Ana', 'Di', 'ZED']);
   assert.deepEqual(invitableFriends(null, two()), []);
 });
+
+// ---------- menú de la tarjeta de un jugador y reportes ----------
+test('memberActions: el líder ve Expulsar + Ver perfil + Reportar en otro; un miembro solo perfil y reportar', () => {
+  const ana = { name: 'Ana', user: 'u-ana' };
+  assert.deepEqual(rules.memberActions(party({ members: [{ name: 'yo', me: true }, ana] }), ana), ['kick', 'profile', 'report']);
+  assert.deepEqual(rules.memberActions(party({ leader: false, members: [{ name: 'yo', me: true }, ana] }), { name: 'Ana' }), ['profile', 'report']);
+  // sin el id que el servidor solo da al líder, no hay Expulsar
+  assert.deepEqual(rules.memberActions(party(), { name: 'Ana' }), ['profile', 'report']);
+});
+
+test('memberActions: sin menú para mí, para un invitado pendiente ni sin sala', () => {
+  assert.deepEqual(rules.memberActions(party(), { name: 'yo', me: true, user: 'u-yo' }), []);
+  assert.deepEqual(rules.memberActions(party(), { name: 'Cy', invited: true }), []);
+  assert.deepEqual(rules.memberActions(null, { name: 'Ana' }), []);
+  assert.deepEqual(rules.memberActions(party(), null), []);
+});
+
+test('validateReport: motivo obligatorio y de la lista; nota opcional, recortada y con tope de 500', () => {
+  assert.deepEqual(rules.validateReport({ reason: 'cheating', note: '  mira  ' }), { ok: true, reason: 'cheating', note: 'mira' });
+  assert.deepEqual(rules.validateReport({ reason: 'other' }), { ok: true, reason: 'other', note: '' });
+  assert.deepEqual(rules.validateReport({ reason: '', note: 'x' }), { ok: false, error: 'reason' });
+  assert.deepEqual(rules.validateReport({ reason: 'spam' }), { ok: false, error: 'reason' });
+  assert.deepEqual(rules.validateReport(), { ok: false, error: 'reason' });
+  assert.equal(rules.validateReport({ reason: 'other', note: 'a'.repeat(500) }).ok, true);
+  assert.deepEqual(rules.validateReport({ reason: 'other', note: 'a'.repeat(501) }), { ok: false, error: 'note' });
+  assert.deepEqual(rules.REPORT_REASONS, ['harassment', 'cheating', 'inappropriate_name', 'other']);
+});
+
+test('reportErrorKey: códigos de la RPC a su texto; el resto, error genérico', () => {
+  assert.equal(rules.reportErrorKey({ code: 'already_reported' }), 'room.reportAlready');
+  assert.equal(rules.reportErrorKey({ code: 'too_many_reports' }), 'room.reportTooMany');
+  assert.equal(rules.reportErrorKey({ code: 'unknown' }), 'room.reportError');
+  assert.equal(rules.reportErrorKey(null), 'room.reportError');
+});
