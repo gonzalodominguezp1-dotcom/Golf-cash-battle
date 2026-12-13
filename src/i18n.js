@@ -138,7 +138,7 @@ const EN = {
   'Deja la bola lo más cerca de la diana': 'Leave the ball as close to the target as you can',
   // búsqueda y partida
   'Buscando rivales…': 'Finding rivals…', 'Partida rápida · 8 jugadores': 'Quick match · 8 players', 'Cancelar': 'Cancel',
-  'Golpes': 'Strokes', 'Pantalla': 'Screen', 'Ajustes': 'Settings', 'Esc': 'Esc', 'Espacio': 'Space', 'para volver': 'to go back',
+  'Golpes': 'Strokes', 'golpes': 'strokes', 'Pantalla': 'Screen', 'Ajustes': 'Settings', 'Esc': 'Esc', 'Espacio': 'Space', 'para volver': 'to go back',
   'Vista General del Mapa · Mueve el ratón para orbitar · Pulsa': 'Map overview · Move the mouse to orbit · Press',
   'Vista del mapa · Desliza para girarla': 'Map view · Swipe to rotate', 'Tiempo para embocar': 'Time to hole out',
   'Desliza: cámara · Arrastra la bola hacia atrás: tiro': 'Swipe: camera · Drag the ball back: shoot',
