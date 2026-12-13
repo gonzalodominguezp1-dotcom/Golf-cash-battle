@@ -113,11 +113,12 @@ const bodiesOf = (pred) => RULES.filter(pred).map((r) => r.body).join(';');
 
 // ---------- final: dos botones ----------
 
-test('final: solo Revancha y Lobby; Revancha solo con icono y texto; no hay «Otra mesa»', () => {
+test('final: Revancha, Compartir y Lobby; Revancha solo con icono y texto; no hay «Otra mesa»', () => {
   const { model } = finalModel();
   const el = mount(model).el;
   const buttons = el.querySelectorAll('.rs-actions button');
-  assert.equal(buttons.length, 2);
+  assert.equal(buttons.length, 3);
+  assert.equal(text(el.querySelector('.rs-actions .rs-share')), 'Compartir');
   const again = el.querySelector('.rs-actions .rs-again');
   const exit = el.querySelector('.rs-actions .rs-exit');
   assert.ok(again && exit);
@@ -135,7 +136,7 @@ test('final: Revancha lleva el mismo texto con 1 moneda de entrada y en práctic
   const free = mount(finalModel({ mode: 'practice', status: 'practice', tier: PRACTICE, money: null }).model).el;
   assert.equal(text(free.querySelector('.rs-again')), 'Volver a jugar');
   assert.equal(free.querySelector('.rs-again .gi-coin, .rs-again .coin') === null, true);
-  assert.equal(free.querySelectorAll('.rs-actions button').length, 2);
+  assert.equal(free.querySelectorAll('.rs-actions button').length, 3); // + Compartir
 });
 
 // ---------- marcador de golf ----------
