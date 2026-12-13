@@ -21,11 +21,11 @@ export const RAMP_SURF = Object.freeze({ deck: 0, edge: 1, under: 2, support: 3,
 /** Triángulos por rampa (iguales en las tres calidades) y llamadas de dibujo. */
 export const RAMP_TRIS = 16;
 export const RAMP_CALLS = 1;
-export const RAMP_KINDS = Object.freeze(['basalt', 'wood', 'ice']);
+export const RAMP_KINDS = Object.freeze(['basalt', 'wood', 'ice', 'stadium']);
 
 /**
  * Fichas por tema (se pasarán a themeDecor.js como `ramp`). Una ficha completa por tema, sin herencia.
- * kind: 'basalt' | 'wood' | 'ice'. Colores en hex. slab/inset en metros. speed: m/s de las flechas.
+ * kind: 'basalt' | 'wood' | 'ice' | 'stadium'. Colores en hex. slab/inset en metros. speed: m/s de las flechas.
  */
 // las fichas viven en themeDecor.js (theme.decor.ramp): aquí solo se leen, por id de tema
 export const RAMP_FICHAS = Object.fromEntries(Object.entries(THEME_DECOR).filter(([, d]) => d.ramp).map(([id, d]) => [id, d.ramp]));
@@ -131,6 +131,40 @@ const KIND_GLSL = {
       // hielo: más claro arriba, brillo frío
       col = mix(col, uAccent, smoothstep(0.0, uRamp.z, y) * 0.4);
       glow += uAccent * uAccentGlow * 0.5;
+    }
+  `,
+  // estadio: rampa de entrenamiento de césped artificial. Cubierta con franjas de segado y líneas de cal a los lados;
+  // cantos acolchados (azul) con una línea de LED oro que corre hacia el labio; labio con LED azul y blanco que
+  // corren a lo ancho; apoyo de andamio oscuro con tirantes en diagonal
+  stadium: /* glsl */ `
+    if (vSurf < 0.5) {
+      // franjas de segado a lo ancho, cada 0,25 m
+      float band = step(0.5, fract(v / 0.5));
+      col *= 0.9 + 0.16 * band;
+      #if RAMP_Q >= 2
+        col *= 0.95 + 0.08 * rHash(floor(vec2(u, v) * 60.0));
+      #endif
+      float line = step(abs(abs(u) - (uRamp.x * 0.5 - 0.07)), 0.018);
+      col = mix(col, vec3(0.95), line);
+    } else if (vSurf > 0.5 && vSurf < 1.5) {
+      col = uStripeA * 0.8;
+      // a media losa por debajo de la cubierta (la losa del estadio mide 5 cm)
+      float led = step(abs(y - (uRamp.z * v / uRamp.y - 0.025)), 0.01);
+      float run = step(0.55, fract(v / 0.35 - uTime * 1.4));
+      col = mix(col, uAccent, led);
+      glow += uAccent * uAccentGlow * led * (0.4 + 0.8 * run);
+    } else if (vSurf > 3.5 && vSurf < 4.5) {
+      float s = step(0.5, fract(u / 0.16 - uTime * 0.8));
+      col = mix(uStripeA, uStripeB, s);
+      glow += col * uAccentGlow * 0.55;
+    } else if (vSurf > 2.5) {
+      #if RAMP_Q >= 1
+        // andamio: tirantes en diagonal y travesaños
+        float d1 = abs(fract((v + y * 1.6) / 0.3) - 0.5);
+        float d2 = abs(fract((v - y * 1.6) / 0.3) - 0.5);
+        float brace = max(step(d1, 0.035), step(d2, 0.035));
+        col = mix(col, uSeam * 0.6 + vec3(0.25), brace * 0.6);
+      #endif
     }
   `,
 };

@@ -74,6 +74,7 @@ register('results', {
   podiumTitle: 'Clasificación',
   you: 'Tú',
   rankingOpen: 'Ver clasificación completa',
+  winner: 'Ganador',
   botTag: 'sin premio',
   rowTiebreak: 'Desempate {d} m',
   rowOutOfTime: 'Hoyo {n} fuera de tiempo',
@@ -101,7 +102,7 @@ register('results', {
   boardPrize: 'Premio',
   cancelledNote: 'No había rivales de verdad, así que no hay clasificación ni premio. Te hemos devuelto la entrada entera.',
   // acciones
-  again: 'Revancha',
+  again: 'Volver a jugar',
   lobby: 'Lobby',
   exit: 'Salir al lobby',
   nextHole: 'Siguiente hoyo',
@@ -117,8 +118,8 @@ register('results', {
   tieWatch: 'Ver desempate',
   tieVs: 'VS',
   // legal
-  legalLive: 'Bote {pot} · comisión {commission} · premio {prize} · los bots no cuentan',
-  legalLocal: 'Bote {pot} · comisión {commission} · premio {prize}',
+  legalLive: 'Bote {pot} · comisión {commission} · premios {prize} · los bots no cuentan',
+  legalLocal: 'Bote {pot} · comisión {commission} · premios {prize}',
   legalCancelled: 'Los bots no cuentan para el premio.',
   // región accesible: importe final (el contador que sube no se anuncia)
   livePrize: 'Premio: {n} monedas',

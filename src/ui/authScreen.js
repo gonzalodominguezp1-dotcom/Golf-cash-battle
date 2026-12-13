@@ -1,7 +1,7 @@
 import './authScreen.css';
 import { authMessage, passwordChecks, retryDelayMs, validateEmail, validatePassword, PASSWORD_MIN } from '../account/authRules.js';
 import { lastEmail } from '../account/AuthService.js';
-import { onVerified } from '../account/verifiedChannel.js';
+import { adoptSignup, onVerified } from '../account/verifiedChannel.js';
 
 /** Hash de la pantalla de entrada. Sin sesión la URL es #/acceso; al entrar se quita. */
 export const AUTH_HASH = '#/acceso';
@@ -150,9 +150,10 @@ export function mountAuth(root, auth, { recovery = false, guest = false, linkErr
   // transición entre vistas en marcha ({ vt }) y momento del último cambio (ver show)
   let swap = null;
   let lastSwap = -Infinity;
-  const done = () => {
+  const done = (user) => {
     if (finished) return;
     finished = true;
+    adoptSignup(user); // la cuenta que se dio de alta en esta pestaña entra con el tutorial pendiente (R7)
     // se quita #/acceso antes de salir: la recarga de onDone entra en el hub, no de vuelta a la pantalla de entrada
     history.replaceState(null, '', location.pathname + location.search);
     // si se entra a mitad de una transición, se corta: la pantalla de entrada se va
@@ -166,12 +167,12 @@ export function mountAuth(root, auth, { recovery = false, guest = false, linkErr
     const {
       data: { session },
     } = await auth.db.auth.getSession();
-    if (session && !session.user.is_anonymous) done();
+    if (session && !session.user.is_anonymous) done(session.user);
   };
   // la sesión puede llegar desde otra pestaña (enlace de confirmación abierto allí)
   if (!recovery) {
     auth.db.auth.onAuthStateChange((event, s) => {
-      if (event === 'SIGNED_IN' && s && !s.user.is_anonymous) setTimeout(done, 0);
+      if (event === 'SIGNED_IN' && s && !s.user.is_anonymous) setTimeout(() => done(s.user), 0);
     });
   }
 
@@ -397,7 +398,7 @@ export function mountAuth(root, auth, { recovery = false, guest = false, linkErr
           if (bad) throw local(bad);
           if (p.input.value !== c.input.value) throw local('password_mismatch');
           const result = await auth.signUp(e.input.value, p.input.value);
-          if (result === 'signed_in') return done();
+          if (result === 'signed_in') return done((await auth.db.auth.getSession()).data.session?.user);
           show('check', e.input.value);
         },
         extra: [

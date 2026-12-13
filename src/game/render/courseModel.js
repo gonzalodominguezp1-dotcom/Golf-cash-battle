@@ -4,9 +4,13 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { createModelCache, modelSpecOf, nearestSegment, nodeFlags, resolveHide, withTimeout } from './courseModelRules.js';
+import { createModelCache, crowdHop, modelSpecOf, nearestSegment, nodeFlags, resolveHide, withTimeout } from './courseModelRules.js';
+import { createHinchada, parseCrowd } from './assets/hinchada.js';
 import { quality } from './quality.js';
 import { reducedMotion } from './skins/fxRules.js';
+
+/** Vueltas del aro de luz (rad/s): gira sobre su propio eje, así solo se mueven sus cuentas y sus rayos. */
+const SPIN_SPEED = 0.9;
 
 /** Alto de los muros del modelo (WALL_TOP del contrato con el artista): para saber si tapan la bola. */
 const MODEL_WALL_H = 0.36;
@@ -28,7 +32,60 @@ const cache = createModelCache(
   { onError: (url, err) => console.warn(`modelo del hoyo: no se ha podido cargar ${url}; se dibuja la pista de siempre.`, err?.message ?? err) },
 );
 
+// hinchada instanciada (spec.crowd): JSON aparte del glb, con su propia caché; si falla, el estadio va sin público
+const crowdCache = createModelCache(
+  async (url) => {
+    const res = await fetch(resolveUrl(url));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const parsed = parseCrowd(await res.json());
+    if (!parsed?.count) throw new Error('hinchada vacía o mal formada');
+    return parsed;
+  },
+  { onError: (url, err) => console.warn(`hinchada del hoyo: no se ha podido cargar ${url}; el estadio va sin público.`, err?.message ?? err) },
+);
+/** Mete en la caché una hinchada ya parseada (parseCrowd) para `url` (pruebas y capturas). */
+export function primeCrowd(url, parsed) {
+  crowdCache.set(url, parsed ?? null);
+}
+
 const tagged = (name) => /^(vis_|anim_|nocast_)/i.test(name ?? '');
+
+/** Orden de las capas planas del suelo (`nocast_floor_*`) a igual altura: de abajo arriba (la última gana). */
+const FLOOR_ORDER = ['field', 'asphalt', 'road', 'rubber', 'roadpaint', 'kerbs', 'pitlines', 'lines', 'finish'];
+
+/**
+ * Las capas planas del suelo (césped, asfalto, goma, pintura, pianos, meta) están a milímetros unas de otras y
+ * parpadean (z-fighting). Cada capa recibe un material propio (los materiales se comparten por tipo: el asfalto es
+ * el mismo para pista, carretera y goma) con un polygonOffset que crece con su altura (y, a igual altura, con su
+ * orden de pintado): la de más arriba siempre gana. Va una sola vez, al cargar el glb (no por clon).
+ */
+function layerFlatFloors(root) {
+  const box = new THREE.Box3();
+  const flats = [];
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const name = (tagged(o.name) ? o.name : tagged(o.parent?.name) ? o.parent.name : o.name ?? '').toLowerCase();
+    const m = /^nocast_floor_([a-z0-9]+)/.exec(name);
+    if (!m) return;
+    box.setFromObject(o);
+    const order = FLOOR_ORDER.indexOf(m[1]);
+    flats.push({ o, y: Math.round(((box.min.y + box.max.y) / 2) * 2000) / 2000, order: order < 0 ? FLOOR_ORDER.length : order });
+  });
+  flats.sort((a, b) => a.y - b.y || a.order - b.order);
+  let rank = -1, last = null;
+  for (const f of flats) {
+    if (!last || f.y !== last.y || f.order !== last.order) rank++;
+    last = f;
+    if (rank === 0) continue; // la capa de más abajo no necesita desplazamiento
+    const own = [].concat(f.o.material).map((mat) => Object.assign(mat.clone(), {
+      polygonOffset: true, polygonOffsetFactor: -rank, polygonOffsetUnits: -rank * 4,
+    }));
+    for (const mat of own) mat.userData.gcbShared = true;
+    f.o.material = Array.isArray(f.o.material) ? own : own[0];
+  }
+  return flats.length;
+}
 
 /**
  * Deja el glTF listo para clonar: sin luces ni cámaras, geometrías y texturas marcadas como compartidas (no las
@@ -54,6 +111,7 @@ function prepareGltf(gltf) {
     }
   });
   drop.forEach((o) => o.removeFromParent());
+  layerFlatFloors(root);
   return { scene: root, animations: gltf.animations ?? [] };
 }
 
@@ -65,15 +123,18 @@ export function primeCourseModel(url, gltf) {
 /** Empieza (o reutiliza) la descarga del modelo del hoyo. Resuelve el modelo, o null si no hay o falló. */
 export function preloadCourseModel(course) {
   const spec = modelSpecOf(course);
-  return spec ? cache.get(spec.url) : Promise.resolve(null);
+  if (!spec) return Promise.resolve(null);
+  if (spec.crowd) crowdCache.get(spec.crowd);
+  return cache.get(spec.url);
 }
 
 /** Espera el modelo del hoyo como mucho `ms` (null si no llega a tiempo, falla o el hoyo no tiene). */
 export function waitCourseModel(course, ms = MODEL_WAIT_MS) {
   const spec = modelSpecOf(course);
   if (!spec) return Promise.resolve(null);
-  if (cache.status(spec.url) !== 'loading' && cache.status(spec.url) !== 'none') return Promise.resolve(cache.peek(spec.url));
-  return withTimeout(cache.get(spec.url), ms, null);
+  const crowd = spec.crowd ? crowdCache.get(spec.crowd) : Promise.resolve(null); // el público llega con el modelo (o falla sin estorbar)
+  if (cache.status(spec.url) !== 'loading' && cache.status(spec.url) !== 'none' && (!spec.crowd || crowdCache.status(spec.crowd) !== 'loading')) return Promise.resolve(cache.peek(spec.url));
+  return withTimeout(Promise.all([cache.get(spec.url), crowd]).then(([m]) => m), ms, null).then((m) => m ?? cache.peek(spec.url)); // si solo se retrasa el público, el modelo ya cargado vale
 }
 
 /** Precarga de varios hoyos (vista previa de mapas): espera a todos con tope. */
@@ -84,7 +145,7 @@ export function preloadCourseModels(courses, ms = MODEL_WAIT_MS) {
 /** true si el hoyo tiene modelo y aún se está descargando. */
 export function courseModelPending(course) {
   const spec = modelSpecOf(course);
-  return !!spec && cache.status(spec.url) === 'loading';
+  return !!spec && (cache.status(spec.url) === 'loading' || (!!spec.crowd && crowdCache.status(spec.crowd) === 'loading'));
 }
 
 const isAncestor = (a, o) => { for (let p = o.parent; p; p = p.parent) if (p === a) return true; return false; };
@@ -131,6 +192,7 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
   const walls = [];
   const leaves = [];
   const waters = [];
+  const crowds = [];
   const box = new THREE.Box3();
   const center = new THREE.Vector3();
   root.traverse((o) => {
@@ -180,9 +242,38 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
       const p = o.getWorldPosition(center);
       leaves.push({ o, rx: o.rotation.x, rz: o.rotation.z, phase: p.x * 0.7 + p.z * 0.4, amp: 0.045 + ((Math.abs(p.x * 13.1 + p.z * 7.7) % 1) * 0.02) });
     });
+    // público que salta: sube y baja en y; la fase sale del ángulo alrededor del origen (la ola recorre el estadio)
+    root.traverse((o) => {
+      const f = nodeFlags(o.name);
+      if (!f.anim || f.kind !== 'crowd' || crowds.some((c) => isAncestor(c.o, o))) return;
+      o.updateMatrixWorld();
+      const p = o.getWorldPosition(center);
+      crowds.push({ o, y: o.position.y, phase: Math.atan2(p.z, p.x) * 3 });
+    });
   }
+  // hinchada instanciada: dos llamadas de dibujo, animada en la GPU (estática en calidad baja); sin sombras
+  let crowd = null;
+  const parsed = spec.crowd ? crowdCache.peek(spec.crowd) : null;
+  if (parsed) {
+    crowd = createHinchada(parsed.people, { level: q.lod >= 2 ? 'high' : q.lod === 1 ? 'medium' : 'low', animate });
+    root.add(crowd.group);
+    crowd.group.updateMatrixWorld(true);
+  }
+  // giro: `anim_spin*` gira sobre su eje local Z alrededor de su origen (el aro de luz gira sobre sí mismo)
+  const spins = [];
+  if (animate) {
+    root.traverse((o) => {
+      const f = nodeFlags(o.name);
+      if (!f.anim || f.kind !== 'spin' || spins.some((s) => isAncestor(s.o, o))) return;
+      spins.push({ o, rz: o.rotation.z });
+    });
+  }
+  // techo (`nocast_ceil_*`): se oculta cuando la cámara queda por encima de spec.ceilingY (vista aérea de una sala cerrada)
+  const ceiling = [];
+  if (spec.ceilingY != null) root.traverse((o) => { if (/^nocast_ceil_/i.test(o.name) && !ceiling.some((c) => isAncestor(c, o))) ceiling.push(o); });
+  let ceilingHidden = false;
   // lo que no se anima no recalcula su matriz local cada fotograma
-  const moving = new Set(leaves.map((l) => l.o));
+  const moving = new Set([...leaves, ...crowds, ...spins].map((l) => l.o));
   root.traverse((o) => { if (!moving.has(o)) o.matrixAutoUpdate = false; });
   if (add) scene.add(root);
   // materiales propios (clonados para los muros): los de la caché no se liberan nunca
@@ -191,12 +282,23 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
     root,
     layers,
     walls,
+    /** Oculta el techo si la cámara (altura y, en m) está por encima de él. */
+    setCameraHeight(y) {
+      if (!ceiling.length) return;
+      const hide = y > spec.ceilingY - 0.3;
+      if (hide === ceilingHidden) return;
+      ceilingHidden = hide;
+      for (const o of ceiling) o.visible = !hide;
+    },
     update(t) {
+      crowd?.update(t);
       if (!animate) return;
       for (const l of leaves) {
         l.o.rotation.x = l.rx + Math.sin(t * 1.3 + l.phase) * l.amp * 0.6;
         l.o.rotation.z = l.rz + Math.sin(t * 0.9 + l.phase * 1.7) * l.amp;
       }
+      for (const s of spins) s.o.rotation.z = s.rz + t * SPIN_SPEED;
+      for (const c of crowds) c.o.position.y = c.y + crowdHop(t, c.phase);
       // agua: el mapa se desplaza despacio (sin crear objetos)
       for (const w of waters) {
         if (w.fall) w.map.offset.set(0, (t * 0.45) % 1);
@@ -205,10 +307,13 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
     },
     /** Quita el modelo de la escena y libera sus materiales propios (geometrías y texturas son de la caché). */
     dispose() {
+      crowd?.dispose();
+      crowd = null;
       root.removeFromParent();
       for (const m of own) m.dispose();
       own.length = 0;
       leaves.length = 0;
+      crowds.length = 0;
       waters.length = 0;
     },
   };

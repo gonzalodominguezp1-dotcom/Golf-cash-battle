@@ -10,6 +10,8 @@ import { decorLevel, disposeDecor, FOG_AMOUNT_GLSL, ownRng, POINT_SIZE_GLSL, tra
 //   estela ni sale del cráter: eso es de la erupción (eruption.js), y así no se confunden.
 // - leaf (hojas de otoño): hoja con nervio que cae dando vueltas. No brilla.
 //
+// - stadium (confeti del estadio): papelitos rectangulares blancos y oro que caen dando vueltas y aleteando. No brilla.
+//
 // - snow (nieve que cae): copos pequeños y redondos y, de cerca, algunos cristales de seis puntas que giran. Las
 //   ráfagas empujan a todos a la vez. No brilla. Sale de theme.decor.snow (temas con snowfall).
 //
@@ -18,7 +20,7 @@ import { decorLevel, disposeDecor, FOG_AMOUNT_GLSL, ownRng, POINT_SIZE_GLSL, tra
 // - Siempre se generan las de Alto y cada calidad dibuja las primeras: las que se ven, en el mismo sitio en las tres.
 // - rng: una tirada.
 
-export const MOTE_KINDS = ['firefly', 'neon', 'ember', 'leaf', 'snow'];
+export const MOTE_KINDS = ['firefly', 'neon', 'ember', 'leaf', 'snow', 'stadium'];
 /** Parte de las motas de Alto (las de hoy) que dibuja cada calidad. */
 export const MOTES_SHARE = { low: 0.85, medium: 0.93, high: 1 };
 export const MOTES_CALLS = 1;
@@ -89,6 +91,11 @@ const VERTEX = [
   '    vA = 0.95;',
   '    vCol = mix(uColor, uAccent, aMix);',
   '    vFlip = 0.35 + 0.65 * abs(cos(turn * 2.0));',
+  '  #elif KIND == 5',
+  // confeti: medio blanco y medio oro, aletea al girar
+  '    vA = 0.95;',
+  '    vCol = mix(uColor, uAccent, step(0.5, aMix));',
+  '    vFlip = 0.15 + 0.85 * abs(cos(turn * 3.0 + aMix * 6.0));',
   '  #else',
   '    vA = 0.9;',
   '    vCol = mix(uColor, uAccent, 0.6 * fract(aMix * 7.0));',
@@ -139,6 +146,11 @@ const FRAGMENT = [
   '    a = 1.0 - smoothstep(w - 0.1, w, abs(q.y));',
   '    col *= 0.8 + 0.2 * smoothstep(0.0, 0.1, abs(q.y));',
   '    col *= 0.75 + 0.25 * vFlip;',
+  '  #elif KIND == 5',
+  // papelito: rectángulo que se estrecha al darse la vuelta y brilla un poco de cara
+  '    float pw = 0.32 * vFlip + 0.04;',
+  '    a = (1.0 - smoothstep(0.72, 0.82, abs(q.x))) * (1.0 - smoothstep(pw - 0.06, pw, abs(q.y)));',
+  '    col *= 0.6 + 0.5 * vFlip;',
   '  #else',
   '    float r = length(q);',
   '    float flake = 1.0 - smoothstep(0.35, 0.95, r);',
@@ -171,6 +183,7 @@ const PACE = {
   ember: { sway: [4, 9], beat: [1.5, 4] },
   leaf: { sway: [5, 10], beat: [4, 9] },
   snow: { sway: [6, 12], beat: [5, 12] },
+  stadium: { sway: [3, 6], beat: [1.2, 2.6] },
 };
 
 /**
@@ -210,7 +223,7 @@ export function makeMotes({ rng, level, style }) {
     fragmentShader: FRAGMENT,
     transparent: true,
     depthWrite: false,
-    blending: kind === 'leaf' || kind === 'snow' ? THREE.NormalBlending : THREE.AdditiveBlending,
+    blending: kind === 'leaf' || kind === 'snow' || kind === 'stadium' ? THREE.NormalBlending : THREE.AdditiveBlending,
     fog: true,
   })));
   points.name = `motes-${kind}`;

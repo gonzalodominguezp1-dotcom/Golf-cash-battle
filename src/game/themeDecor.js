@@ -14,13 +14,14 @@
 //   torches  { gap (m entre antorchas a lo largo del contorno), near y far (m: a qué distancia de la pista pueden ir),
 //              stone, cane, knot, basket, rim, ember, flame[3] (corazón, cuerpo, punta), halo, size } (solo en tierra firme)
 //   stars    { tints[], band (0..1, parte de las estrellas en la franja), tilt (rad), size (m), twinkle (0..1) }
-//   motes    { kind: 'firefly' | 'neon' | 'ember' | 'leaf', count (en Alto), color, accent, size (m), rise (m/s), sway (m) }
+//   motes    { kind: 'firefly' | 'neon' | 'ember' | 'leaf' | 'stadium' (confeti que cae), count (en Alto), color, accent, size (m), rise (m/s), sway (m) }
 //   snow     { kind: 'snow' y lo mismo que motes } (nieve que cae)
 //   backVolcano { rock, ash, burnt, lava, lavaHot, glow, glowSize (m) } (volcán de fondo)
 //   cupHalo  { base, top, spark, height (m), flare (radio de arriba, en radios del hoyo), strength (0..0,6) }
-//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon'), colors[] (uno por obstáculo, en
-//              orden), body, trim, wood (mushroom, totem, buoy y cactus), lamp (buoy), warn[2] (colores de aviso), glow, warnGlow }
-//   cupRim   { kind ('petals' | 'shells' | 'glyphs' | 'frost' | 'sunburst' | 'leaves' | 'stars' | 'magma' | 'tech'), ring y
+//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon' | 'stadium' | 'casino'), colors[] (uno por
+//              obstáculo, en orden; en casino, los colores de las fichas), body, trim, wood (mushroom, totem, buoy, cactus y
+//              casino), lamp (buoy), die (casino: el dado), warn[2] (colores de aviso), glow, warnGlow }
+//   cupRim   { kind ('petals' | 'shells' | 'glyphs' | 'frost' | 'sunburst' | 'leaves' | 'stars' | 'magma' | 'tech' | 'stadium' | 'casino'), ring y
 //              ringGlow (aro del hoyo), a, b, c, tip (colores del dibujo), glow, pulse (0..1, cuánto late) }
 //   mountains { kind ('terraces' | 'peaks' | 'mesas' | 'hills'), count, dist, height, width ([min, max]), sun, ambient,
 //              haze (color del aire), hazeAmt (bruma en toda la montaña), hazeFar (bruma de más en las lejanas),
@@ -37,17 +38,24 @@
 //   loop     { kind ('day' | 'night' | 'neon'), colors[] (uno por looping, en orden: los de su luz), bed, line, curb, curbAlt
 //              (null = el color del looping), hull, rail, accentRails, frame, spine, plate, plateAlt, lip, sign, glow }
 //              (loopings.js; en laboratorio, sin visto bueno)
-//   ramp     { kind ('basalt' | 'wood' | 'ice'), slab y inset (m: losa y apoyo metido), speed (flechas, m/s), deck, edge, under,
+//   ramp     { kind ('basalt' | 'wood' | 'ice' | 'stadium'), slab y inset (m: losa y apoyo metido), speed (flechas, m/s), deck, edge, under,
 //              support, arrow, arrowGlow, accent, accentGlow, stripeA y stripeB (labio), seam } (rampas.js; en laboratorio)
-//   boost    { kind ('ice' | 'planks' | 'cyber' | 'ascii' | 'sign' | 'fair'), base, baseAlt, arrow, arrowEdge, frame, frameAlt, accent,
+//   boost    { kind ('ice' | 'planks' | 'cyber' | 'ascii' | 'sign' | 'fair' | 'stadium' | 'racing'), base, baseAlt, arrow, arrowEdge, frame, frameAlt, accent,
 //              speed, glow, pulse (pulso del hoyo 15) } (aceleradores.js; en laboratorio)
 //   pit      { wall (paradas [profundidad m, color, brillo]), shadeJitter, floor { color, glow }, veins { count por calidad, len,
 //              width, color, glow }, icicles { count por calidad, len [min, max], radius, color, tip, glow }, rim (remate de aviso:
 //              width, edgeW, stripe, slant, jag, a, b, edge y sus brillos), pulse } (huecos.js; en laboratorio)
 //   bunker   { snow (nieve polvo), tint, glow, glowColor, height (m, lomo), rim, damp [humedad o barro: cantidad, escala],
-//              grain [granulado: cantidad, granos por metro], deco { shape ('none' | 'pebble' | 'shell' | 'leaf'), density,
+//              grain [granulado: cantidad, granos por metro], deco { shape ('none' | 'pebble' | 'shell' | 'leaf' | 'turf'), density,
 //              size, scale, a, b }, glitch { amount (0 = sin glitch), band, shift, speed, a, b } } (bunkeres.js; en
-//              laboratorio). Conchas solo en beach y beachNight, hojas solo en autumn y jungle, glitch solo en neón
+//              laboratorio). Conchas solo en beach y beachNight, hojas solo en autumn y jungle, matas de césped (turf) solo
+//              en stadium, glitch solo en neón
+//   portal   { in, out } (colores de la entrada y la salida del portal; sin ficha, morado y naranja, course.js)
+//   walls    { kind ('stadium'), housing (carcasa), top (cara de arriba), trim (filo y tapa del poste), stripe (azul de los
+//              testeros y del poste), lane (línea de LED de arriba y anillo oro del poste), screens[3] (fondo de cada
+//              anuncio), ink[3] (texto de cada anuncio), glow } (vallas LED, stadiumWalls.js; y sus postes, wallCorners.js)
+//            { kind ('casino'), wood y woodDark (caoba), brass y brassHi (latón), leather (cuero), glow } (barandilla de mesa
+//              de casino, casinoWalls.js; y sus postes de latón, wallCorners.js)
 
 export const THEME_DECOR = {
   meadow: {
@@ -114,6 +122,50 @@ export const THEME_DECOR = {
     clouds: { top: 0x24466a, belly: 0x0d1c30, rim: 0x4fd0b0, y: [9, 15], r: [70, 92], puff: [2.7, 5.4], stretch: 1.6, height: 0.55, haze: 0.3 },
     boost: { kind: 'ice', base: 0xa9d8f5, baseAlt: 0x6fb2e2, arrow: 0xffffff, arrowEdge: 0x3f9be0, frame: 0xf2f9ff, frameAlt: 0x8fb8d6, accent: 0xffffff, speed: 1.4, glow: 0.15, pulse: false },
     bunker: { snow: false, tint: 0xf2ece0, glow: 0.3, glowColor: 0xeef2ff, height: 0.035, rim: 0.8, damp: [0.05, 1.2], grain: [0.16, 90], deco: { shape: 'pebble', density: 0.05, size: 0.035, scale: 3, a: 0x9aa0aa, b: 0x767c88 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  // cielo angelical: oro y mármol. Orbes de cristal dorado, nubes que frenan (nieve polvo blanca), aceleradores, rampas y
+  // looping de mármol con oro, y huecos que caen a las nubes (de la piedra al blanco que brilla)
+  heaven: {
+    obstacles: { kind: 'ice', colors: [0xffd66b, 0xffe9a8, 0xf5c04a], body: 0xfffaf0, trim: 0xffe08a, warn: [0xe0a92a, 0xfffaf0], glow: 0.4, warnGlow: 0.2 },
+    cupRim: { kind: 'sunburst', ring: 0xffffff, ringGlow: 0.6, a: 0xffd66b, b: 0xfff1c4, c: 0xf2b84a, tip: 0xfffbe6, glow: 0.5, pulse: 0.3 },
+    motes: { kind: 'firefly', count: 90, color: 0xfff1b0, accent: 0xffffff, size: 0.1, rise: 0.12, sway: 0.4 },
+    clouds: { top: 0xffffff, belly: 0xf3dcc4, rim: 0xffe3a8, y: [9, 14], r: [58, 72], puff: [2.6, 5.2], stretch: 1.5, height: 0.6, haze: 0.2 },
+    loop: {
+      kind: 'day', colors: [0xffc94a], bed: 0xfff4dc, line: 0xffffff, curb: 0xe0a92a, curbAlt: 0xfffaf0, hull: 0xe8dcc0,
+      rail: 0xffd66b, accentRails: true, frame: 0xfffaf0, spine: 0xd9a23a, plate: 0xe8dcc0, plateAlt: 0xcbbd9c, lip: 0xfffaf0, sign: 0xfffaf0, glow: 0.3,
+    },
+    ramp: { kind: 'ice', slab: 0.04, inset: 0.04, speed: 0.8, deck: 0xfaf4e6, edge: 0xffe08a, under: 0xb8a888, support: 0xe8dcc0, arrow: 0xd9a23a, arrowGlow: 0.5, accent: 0xfff1c4, accentGlow: 0.3, stripeA: 0xfffaf0, stripeB: 0xe0a92a, seam: 0xd8ccb0 },
+    boost: { kind: 'ice', base: 0xffe6a0, baseAlt: 0xf5c862, arrow: 0xffffff, arrowEdge: 0xd9a23a, frame: 0xfffaf0, frameAlt: 0xe8cf9a, accent: 0xffffff, speed: 1.6, glow: 0.35, pulse: false },
+    pit: { wall: [[0, 0xe8dcc4, 0.1], [0.15, 0xcdbb9a, 0.05], [0.4, 0xa89678, 0], [0.8, 0xc8d8ec, 0.15], [1.4, 0xeaf4ff, 0.4], [2.2, 0xffffff, 0.6]], shadeJitter: 0.12, floor: { color: 0xffffff, glow: 0.7 }, veins: { count: { low: 0, medium: 2, high: 4 }, len: 0.6, width: 0.025, color: 0xffe08a, glow: 0.8 }, icicles: { count: { low: 0, medium: 0, high: 0 }, len: [0.1, 0.2], radius: 0.03, color: 0xfffaf0, tip: 0xffffff, glow: 0 }, rim: { width: 0.2, edgeW: 0.03, stripe: 0.32, slant: 0.12, jag: 0.03, a: 0xfffaf0, aGlow: 0.1, b: 0xe0a92a, bGlow: 0.3, edge: 0xffe08a, edgeGlow: 0.7 }, pulse: { speed: 0.6, amount: 0.1 } },
+    bunker: { snow: true, tint: 0xffffff, glow: 0.35, glowColor: 0xfff4dc, height: 0.05, rim: 0.85, damp: [0, 1], grain: [0.06, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xffffff, b: 0xffffff }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  // estadio de noche (El Gran Estadio y los próximos mapas de estadio): todo propio del tema, nada prestado. Azul,
+  // blanco y oro. Vallas publicitarias LED de banda con sus postes, balones de fútbol, aspersores de riego, petos de
+  // entrenamiento, punto de cal en el hoyo, calvas de tierra pisada con matas de césped, rampa y aceleradores de
+  // césped artificial con cal y LED, y confeti que cae
+  stadium: {
+    walls: { kind: 'stadium', housing: 0x15181f, top: 0x2a2f3a, trim: 0xf4f6ff, stripe: 0x2f6fe0, lane: 0xf2c94c, screens: [0x1f4fd0, 0xf2c94c, 0xf4f6ff], ink: [0xffffff, 0x0b1a3c, 0x1f4fd0], glow: 1 },
+    obstacles: { kind: 'stadium', colors: [0x1f4fd0, 0x14161c, 0xf2c94c], body: 0xf7f8fb, trim: 0xdfe6f2, warn: [0x1f4fd0, 0xf4f6ff], glow: 0.2, warnGlow: 0.08 },
+    cupRim: { kind: 'stadium', ring: 0xffffff, ringGlow: 0.6, a: 0xf4f6ff, b: 0x2f6fe0, c: 0xf2c94c, tip: 0xffffff, glow: 0.45, pulse: 0.25 },
+    motes: { kind: 'stadium', count: 70, color: 0xffffff, accent: 0xf2c94c, size: 0.12, rise: -0.35, sway: 0.7 },
+    stars: { tints: [0xffffff, 0xcfe0ff, 0xfff0d0], band: 0.35, tilt: 0.3, size: 0.8, twinkle: 0.4 },
+    ramp: { kind: 'stadium', slab: 0.05, inset: 0.05, speed: 0.7, deck: 0x2f8a33, edge: 0x1f4fd0, under: 0x0f2350, support: 0x2a2f3a, arrow: 0xffffff, arrowGlow: 0.35, accent: 0xf2c94c, accentGlow: 0.6, stripeA: 0x1f4fd0, stripeB: 0xf4f6ff, seam: 0x256f2a },
+    boost: { kind: 'stadium', base: 0x2f8a33, baseAlt: 0x267a2c, arrow: 0xffffff, arrowEdge: 0xf2c94c, frame: 0x1f4fd0, frameAlt: 0x0f2350, accent: 0xf2c94c, speed: 1.6, glow: 0.5, pulse: false },
+    // el gol de la portería norte (entrada) en azul y la salida de la portería sur en oro
+    portal: { in: 0x2f6fe0, out: 0xf2c94c },
+    bunker: { snow: false, tint: 0xb8875a, glow: 0.1, glowColor: 0xffe2c0, height: 0.025, rim: 0.8, damp: [0.16, 1.6], grain: [0.25, 110], deco: { shape: 'turf', density: 0.2, size: 0.07, scale: 3, a: 0x3f9a3c, b: 0x2c7a2c }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  // casino (La Ruleta y los próximos mapas de mesa de casino): todo propio del tema, nada prestado. Caoba, latón,
+  // granate, paño verde, rojo y negro de ruleta y marfil. Barandillas de mesa (caoba lacada, cenefa de latón y cuero
+  // granate acolchado con tachuelas) con postes de latón y bola, pilas de fichas de póker, rastrillos de crupier, dados
+  // de casino, hoyo con el aro de latón y las casillas de la ruleta, y calvas de terciopelo burdeos que frenan
+  casino: {
+    walls: { kind: 'casino', wood: 0x5a2a18, woodDark: 0x3a1a10, brass: 0xd8a845, brassHi: 0xf2d48a, leather: 0x6e0f1a, glow: 1 },
+    // colors: las fichas (una pila empieza por su color y sigue la lista); body: marfil (rayas, centro y puntos del
+    // dado); trim: latón; wood: caoba (rastrillo); die: rojo del dado; warn: latón y caoba oscura (el rastrillo)
+    obstacles: { kind: 'casino', colors: [0xc4161c, 0x15110f, 0x16824a, 0x1f4fb0, 0xf3ecd8], body: 0xf3ecd8, trim: 0xd8a845, wood: 0x5a2a18, die: 0xc4161c, warn: [0xf2d48a, 0x3a1a10], glow: 0.12, warnGlow: 0.06 },
+    cupRim: { kind: 'casino', ring: 0xf2d48a, ringGlow: 0.45, a: 0xc4161c, b: 0x15110f, c: 0x13a05a, tip: 0xd8a845, glow: 0.3, pulse: 0.2 },
+    bunker: { snow: false, tint: 0x7a1426, glow: 0.05, glowColor: 0xff8090, height: 0.03, rim: 0.86, damp: [0.3, 2.6], grain: [0.12, 320], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0x6e0f1a, b: 0x4a0a12 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
   },
   glacier: {
     obstacles: { kind: 'ice', colors: [0x3fa6dc, 0x4f8fe0], body: 0xfbfdff, trim: 0x9fdcf6, warn: [0x1a5fc0, 0xf4fbff], glow: 0.05, warnGlow: 0.05 },
@@ -250,3 +302,9 @@ export const THEME_DECOR = {
     bunker: { snow: false, tint: 0xc6d0e8, glow: 0.34, glowColor: 0xb8d0ff, height: 0.03, rim: 0.76, damp: [0.08, 1.2], grain: [0.18, 100], deco: { shape: 'shell', density: 0.09, size: 0.04, scale: 3, a: 0xe4e0f0, b: 0xb8a8c8 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
   },
 };
+
+// goldenHour (modo carrera) lleva las mismas fichas que meadowDay (copia: ningun tema comparte objetos con otro)
+THEME_DECOR.goldenHour = structuredClone(THEME_DECOR.meadowDay);
+// turbo de karting: azul eléctrico como la placa que pinta Blender debajo, flechas blancas con filo cian y marco a cuadros
+THEME_DECOR.goldenHour.boost = { kind: 'racing', base: 0x10306e, baseAlt: 0x1d5fd0, arrow: 0xffffff, arrowEdge: 0x7fe0ff, frame: 0xf4f4f0, frameAlt: 0x131313, accent: 0xffb347, speed: 2.2, glow: 0.6, pulse: false };
+delete THEME_DECOR.goldenHour.bunker; // la carrera no tiene búnkeres (las fichas de búnker son solo de temas con arena)

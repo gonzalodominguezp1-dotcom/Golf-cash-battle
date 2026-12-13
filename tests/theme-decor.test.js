@@ -7,6 +7,7 @@ import { GRASS_MIXES, grassMixOf } from '../src/game/render/assets/grass.js';
 import { flowerPaletteName } from '../src/game/render/assets/flower.js';
 import { fishPaletteName } from '../src/game/render/assets/fish.js';
 import { attractionStyle } from '../src/game/render/attractions.js';
+import { ROULETTE_THEME } from '../src/game/roulette/rouletteCourse.js';
 
 // Lo que elegía cada tema el 2026-12-01, antes de separar los temas: [césped, flores, peces, atracciones]
 const BEFORE = {
@@ -27,6 +28,11 @@ const BEFORE = {
   gardenNight: ['meadow', 'night', 'koi', 'night'],
   beachNight: ['beach', null, 'tropical', 'night'],
   cyber2078: [null, null, null, 'neon'],
+  heaven: ['lush', null, 'temperate', 'day'],
+  // 2026-12-09: el estadio pasa a su propio césped (GRASS_MIXES.stadium), sin el de la pradera
+  stadium: ['stadium', null, 'temperate', 'night'],
+  // 2026-12-09: el casino (La Ruleta) nace con su propio paño (GRASS_MIXES.casino)
+  casino: ['casino', null, 'temperate', 'night'],
 };
 
 const pick = (theme) => {
@@ -40,12 +46,13 @@ const pick = (theme) => {
 };
 
 test('temas: césped, flores, peces y atracciones son los de antes de separarlos', () => {
-  assert.deepEqual(Object.keys(THEMES).sort(), Object.keys(BEFORE).sort());
+  // goldenHour es el tema del modo carrera (themeOf): no es de ningún hoyo ni estaba antes
+  assert.deepEqual(Object.keys(THEMES).filter((k) => k !== 'goldenHour').sort(), Object.keys(BEFORE).sort());
   for (const id of Object.keys(BEFORE)) assert.deepEqual(pick(THEMES[id]), BEFORE[id], id);
 });
 
 test('temas: cambiar estrellas, farolillos, motas o nubes no cambia césped, flores, peces ni atracciones', () => {
-  for (const id of Object.keys(THEMES)) {
+  for (const id of Object.keys(BEFORE)) {
     for (const stars of [true, false]) {
       for (const lanterns of [true, 'many', false]) {
         const theme = { ...THEMES[id], stars, lanterns, festoon: false, floaters: undefined, clouds: 0xffffff };
@@ -73,7 +80,7 @@ const SHARED = { neonPink: ['Doble Looping', 'Tubos Neón'], meadowDay: ['El Mol
 
 test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la pareja acordada) y no sobra ninguno', () => {
   const all = [...COURSES, TIEBREAK_COURSE];
-  assert.equal(all.length, 20);
+  assert.equal(all.length, 22);
   const byTheme = {};
   for (const c of all) {
     assert.ok(THEMES[c.theme], `${c.name}: tema ${c.theme}`);
@@ -81,7 +88,9 @@ test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la parej
   }
   const repeated = Object.fromEntries(Object.entries(byTheme).filter(([, names]) => names.length > 1));
   assert.deepEqual(repeated, SHARED);
-  assert.deepEqual(Object.keys(byTheme).sort(), Object.keys(THEMES).sort());
+  // casino es el tema de La Ruleta (rouletteCourse), que no está en COURSES: tampoco sobra
+  assert.equal(ROULETTE_THEME, 'casino');
+  assert.deepEqual(Object.keys(byTheme).sort(), Object.keys(THEMES).filter((k) => k !== 'goldenHour' && k !== 'casino').sort());
 });
 
 test('temas: cada ficha de decorado es de un tema que existe y cuelga de él', () => {
@@ -97,7 +106,8 @@ test('temas: la ficha tiene justo los elementos que el tema dibuja', () => {
     assert.equal(!!d.torches, !!theme.torches, `${id}: antorchas`);
     assert.equal(!!d.stars, !!theme.stars, `${id}: estrellas`);
     assert.equal(!!d.motes, !!theme.floaters, `${id}: motas`);
-    assert.equal(!!d.clouds, !theme.neon && !theme.lushEnv, `${id}: nubes`);
+    // el estadio no tiene nubes (theme.clouds): las gradas taparían su anillo
+    assert.equal(!!d.clouds, !!theme.clouds && !theme.neon && !theme.lushEnv, `${id}: nubes`);
   }
 });
 

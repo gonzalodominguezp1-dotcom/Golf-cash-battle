@@ -2,6 +2,7 @@ import { InsufficientFundsError } from '../wallet/WalletService.js';
 import { rpcError } from '../backend/supabase.js';
 import { HOLE_TIME_LIMIT } from '../config.js';
 import { toPlayer } from './playerRules.js';
+import { SIM_VERSION } from '../game/simVersion.js';
 
 /**
  * Partidas en vivo contra jugadores reales (los huecos los rellenan bots que
@@ -11,6 +12,11 @@ import { toPlayer } from './playerRules.js';
  */
 // por qué una cuenta no puede entrar en mesas de pago (ver _paid_block)
 export const PAID_BLOCKS = ['account_required', 'kyc_required', 'underage', 'account_review'];
+
+/** Si la función desplegada repite el hoyo con otra física que el juego, se avisa (ver scripts/sync-functions.mjs). */
+function checkSimVersion(v) {
+  if (v && v !== SIM_VERSION) console.warn(`[gcb] submit-hole es de otra versión de la física (${v} ≠ ${SIM_VERSION}): hay que redesplegarla.`);
+}
 
 export class TournamentService {
   constructor(db, wallet) {
@@ -61,11 +67,13 @@ export class TournamentService {
     const { data, error } = await this.db.functions.invoke('submit-hole', { body: { tournament: match.id, hole, shots, aim, end } });
     if (error) {
       const body = await error.context?.json?.().catch(() => null);
+      checkSimVersion(body?.sim_version);
       const e = new Error(body?.error ?? 'network');
       e.code = e.message;
       e.reason = body?.reason;
       throw e;
     }
+    checkSimVersion(data.sim_version);
     update(match, data.tournament);
     if (match.status !== 'open') await this.wallet.getBalance();
     return { strokes: data.strokes, distance: data.distance, timedOut: !!data.timed_out };

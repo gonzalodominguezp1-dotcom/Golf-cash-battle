@@ -21,7 +21,7 @@ function settleOnce(match, tiebreak = {}) {
 export async function settleLocalMatch(match, tiebreak, record) {
   const result = await settleOnce(match, tiebreak);
   if (!match.outcome) {
-    const won = result.me.position === 1 || result.me.payout > 0;
+    const won = result.me.position === 1; // 2.º y 3.º cobran, pero ganar es ser 1.º
     const gained = record({
       position: result.me.position,
       won,
@@ -91,7 +91,7 @@ export function recordOnce({ match, rows, parOf, record, storage = browserStorag
   const cancelled = match.status === 'cancelled';
   const mine = rows.find((r) => r.id === 'me');
   const position = cancelled ? mine?.position ?? 1 : me.position ?? match.players.length;
-  const won = cancelled ? position === 1 : me.position === 1 || me.payout > 0;
+  const won = cancelled ? position === 1 : me.position === 1;
   const tied = match.players.filter((p) => p.total === me.total).length;
   return record({
     position,

@@ -1,0 +1,7 @@
+/* Pantalla Jugador (perfil de otro jugador). */
+.player-body { padding: var(--pad); display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 480px; margin: 0 auto; box-sizing: border-box; }
+.player-card { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 16px 24px; box-sizing: border-box; color: #fff; text-align: center; background: rgba(22, 32, 42, 0.82); border-radius: 16px; }
+.player-name { margin: 6px 0 0; max-width: 100%; overflow-wrap: anywhere; font: 800 24px/1.2 var(--display); }
+.player-level { margin: 0; font: 800 16px/1.2 var(--display); color: var(--cyan, #38bdf8); }
+.player-frame { margin: 0; font: 500 14px/1.3 system-ui, sans-serif; opacity: 0.85; }
+.player-back { min-height: 48px; width: 100%; max-width: 320px; }

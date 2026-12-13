@@ -168,7 +168,7 @@ test('borde del hoyo: nada opaco lo tapa en ningún hoyo, y lo que se pinta enci
     const rim = scene.getObjectByName('cup-rim');
     const y = rim.getWorldPosition(new THREE.Vector3()).y;
     const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 0.3);
-    // hoyo en el fondo de un embudo (El Viejo Roble): el césped sube alrededor del borde, eso no lo tapa
+    // hoyo a ras del césped (El Viejo Roble, El Santuario): el césped sube alrededor del borde, eso no lo tapa
     const lift = liftOf(course);
     let ground = 0;
     for (let r = CUP_R + 0.01; r < CUP_R + 0.62; r += 0.1) {

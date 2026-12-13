@@ -3,10 +3,10 @@
 // en su estado actual y reacciona a sus eventos. Si se desmonta (Volver al lobby), la búsqueda sigue y la enseña el
 // aviso flotante (src/ui/matchmakingBanner.js). El diseño (radar, bote, tarjetas) es src/ui/matchmakingView.js.
 // No lee el servidor: el join, el sondeo y el arranque los hace main.js, así que no necesita tope de red propio.
-import { prizeFor } from '../config.js';
+import { podiumFor } from '../config.js';
 import { createMatchmakingView } from '../ui/matchmakingView.js';
 import { activeSearch } from '../match/matchmakingController.js';
-import { coin, esc } from './shared.js';
+import { coin, esc, fmt } from './shared.js';
 import { t } from './texts/index.js';
 import './texts/common.js';
 import './texts/matchmaking.js';
@@ -16,7 +16,8 @@ export function defaultInfo(tier) {
   return {
     kicker: tier.entryFee ? `${esc(tier.name)} · ${esc(t('matchmaking.table'))}` : esc(t('matchmaking.practiceKicker')),
     title: esc(t('matchmaking.title')),
-    potNote: tier.entryFee ? `${esc(t('matchmaking.prize'))} ${coin(prizeFor(tier))}` : esc(t('matchmaking.practiceNote')),
+    // principal (lo que se gana) y secundario (los otros puestos) van en dos elementos: en móvil se apilan, en escritorio siguen en una línea
+    potNote: tier.entryFee ? `<span class="mm-pot-note-main">${esc(t('matchmaking.upTo', { n: fmt(podiumFor(tier)[0]) }))}</span><span class="mm-pot-note-sub">${esc(t('matchmaking.prizePlaces', { second: fmt(podiumFor(tier)[1]), third: fmt(podiumFor(tier)[2]) }))}</span>` : esc(t('matchmaking.practiceNote')),
     infoHtml: '',
   };
 }

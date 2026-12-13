@@ -2,12 +2,15 @@ import * as THREE from 'three';
 import { applyWind, WIND_LAYERS } from './wind.js';
 import { withRim } from './treeKit.js';
 import { roundTreeMaterials } from './roundTree.js';
+import { OAK_SIGHT, OAK_SIGHT_DISCARD, OAK_SIGHT_GLSL } from './oakSight.js';
 
 // Detalle de los robles de un hoyo (course.trees, El Viejo Roble). Son el árbol redondo del decorado a lo grande,
 // y de cerca el color liso del vértice se veía muy básico. Llevan sus propios materiales, iguales a los del árbol
 // redondo (luz de borde y viento) más un dibujo hecho en el sombreador con la posición en el mundo (la geometría
 // no tiene uv): corteza con vetas verticales y grietas, y copa con manchas de hojas a tres escalas y brillos
 // amarillentos. Solo los robles: los demás árboles siguen con sus materiales compartidos.
+// La copa y las tarjetas además se recortan con tramado donde tapan el rincón del hoyo o la bola (oakSight.js);
+// el foco lo pone el entorno del hoyo en cada frame (setOakSight). El tronco no se recorta nunca.
 
 const NOISE = `
 varying vec3 vOakP;
@@ -41,16 +44,47 @@ const LEAVES = `
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.2, 1.12, 0.65), smoothstep(0.6, 0.85, big) * 0.45);
 }`;
 
+// foco del recorte de la copa: uno para todos los robles (como el viento), apagado hasta que el juego lo pone
+const SIGHT = {
+  uOakBox: { value: new THREE.Vector4() },
+  uOakSpan: { value: new THREE.Vector3() },
+  uOakCup: { value: new THREE.Vector2() },
+  uOakBall: { value: new THREE.Vector4() },
+};
+
+/** Los uniforms compartidos del recorte de la copa (los mismos objetos que llevan los sombreadores). */
+export const oakSightUniforms = () => SIGHT;
+
+/**
+ * Pone el foco del recorte: focus (oakSightFocus, o null para apagarlo) y la bola dibujada ({ x, y, z } o null).
+ * Lo llama el entorno del hoyo en cada frame (environment.js): con varios hoyos montados manda el que se juega.
+ */
+export function setOakSight(focus, ball = null) {
+  if (focus?.on) {
+    SIGHT.uOakBox.value.fromArray(focus.box);
+    SIGHT.uOakSpan.value.set(focus.y0, focus.y1, 1);
+    SIGHT.uOakCup.value.fromArray(focus.cup);
+  } else SIGHT.uOakSpan.value.z = 0;
+  if (focus?.on && ball) SIGHT.uOakBall.value.set(ball.x, ball.y, ball.z, OAK_SIGHT.ball);
+  else SIGHT.uOakBall.value.w = 0;
+}
+
 function withOakDetail(material, kind) {
+  const sight = kind === 'leaves';
   material.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vOakP;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvOakP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\n${NOISE}${sight ? OAK_SIGHT_GLSL : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${kind === 'bark' ? BARK : LEAVES}`);
+    if (sight) {
+      // copa y tarjetas: se recortan donde tapan el rincón del hoyo o la bola (antes de pagar el dibujo de hojas)
+      Object.assign(sh.uniforms, SIGHT);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${OAK_SIGHT_DISCARD}`);
+    }
   };
-  material.customProgramCacheKey = () => `oak:${kind}`;
+  material.customProgramCacheKey = () => `oak:${kind}${sight ? ':sight' : ''}`;
   return material;
 }
 

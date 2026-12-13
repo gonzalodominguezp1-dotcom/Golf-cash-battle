@@ -6,7 +6,8 @@ register('matchmaking', {
   practiceKicker: 'Práctica',
   practiceNote: 'Rivales simulados · juega sin riesgo',
   table: 'Mesa',
-  prize: 'Premio al ganador',
+  upTo: 'Gana hasta {n} monedas',
+  prizePlaces: '2.º hasta {second} · 3.º hasta {third}',
   pot: 'bote',
   cancel: 'Cancelar emparejamiento',
   lobby: 'Volver al lobby',
@@ -23,10 +24,10 @@ register('matchmaking', {
 register('matchmaking', {
   liveKicker: 'En vivo',
   liveTitle: 'Buscando rivales',
-  rematchTitle: 'Revancha',
+  rematchTitle: 'Volver a jugar',
   livePotNote: 'Solo cuentan los jugadores reales',
   liveLegal: 'Empezáis todos a la vez y verás las bolas de los demás en directo. Los huecos libres los ocupan bots: juegan contigo, pero nunca cuentan para el premio (el bote es solo de los jugadores reales). Si no entra nadie más, juegas contra bots y se te devuelve la entrada.',
-  rematchLegal: 'Revancha: quienes pidan revancha como tú entrarán juntos en esta sala.',
+  rematchLegal: 'Volver a jugar: quienes pidan volver a jugar como tú entrarán juntos en esta sala.',
   fillingBots: 'Rellenando los huecos con bots…',
 });
 

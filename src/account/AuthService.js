@@ -1,4 +1,5 @@
 import { authErrorCode, buildReturnUrl, mapLinkError, normalizeEmail, RETURN_FLOWS } from './authRules.js';
+import { adoptSignup, forgetSignup, rememberSignup } from './verifiedChannel.js';
 
 const LAST_EMAIL_KEY = 'gcb.lastEmail';
 // PKCE deja el verifier en localStorage como `sb-<ref>-auth-token-code-verifier`
@@ -78,9 +79,12 @@ export class AuthService {
 
   async signIn(email, password) {
     const e = normalizeEmail(email);
-    const { error } = await this.db.auth.signInWithPassword({ email: e, password });
+    const { data, error } = await this.db.auth.signInWithPassword({ email: e, password });
     if (error) throw fail(error);
     remember(e);
+    // alta hecha en esta pestaña y confirmada en otro navegador (móvil): al entrar con contraseña se ofrece el tutorial.
+    // Cualquier otra cuenta (antigua) descarta el alta pendiente y no lo recibe.
+    if (!adoptSignup(data?.user)) forgetSignup();
   }
 
   /**
@@ -106,6 +110,8 @@ export class AuthService {
     const { data, error } = await this.db.auth.signUp({ email: e, password, options: { emailRedirectTo: this.redirectTo } });
     if (error && authErrorCode(error) !== 'email_taken') throw fail(error);
     remember(e);
+    // solo un alta real: con el email ya registrado Supabase responde sin error y con `identities` vacío
+    if (!error && data?.user?.identities?.length > 0) rememberSignup(e); // al entrar la cuenta nueva se ofrece el tutorial (R7)
     return data?.session ? 'signed_in' : 'confirm';
   }
 

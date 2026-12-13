@@ -19,12 +19,12 @@ test('sin nada guardado salen los valores por defecto', () => {
 
 test('lo raro se sanea: fuera de rango se recorta y lo desconocido vuelve al defecto', () => {
   const s = sanitizeSettings({
-    sound: { muted: 'si', master: 250, ambient: -4 },
+    sound: { muted: 'si', master: 250, music: 999, sfx: 'x', ambient: -4 },
     quality: { mobile: 'ultra', desktop: 'high' },
     controls: { invertAim: true, cameraSensitivity: 99, aimSensitivity: 'x', wheel: 'turbo', vibration: 0 },
     updatedAt: -5,
   });
-  assert.deepEqual(s.sound, { muted: false, master: 100, ambient: 0 });
+  assert.deepEqual(s.sound, { muted: false, master: 100, music: 100, sfx: 100, ambient: 0 });
   assert.deepEqual(s.quality, { mobile: null, desktop: 'high' });
   assert.equal(s.controls.invertAim, true);
   assert.equal(s.controls.cameraSensitivity, 2.5);

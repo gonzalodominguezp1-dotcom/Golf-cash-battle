@@ -1,4 +1,4 @@
-import { COURSES } from '../game/courses.js';
+import { MATCH_COURSE_COUNT } from '../game/courses.js';
 import { LocalWallet } from '../wallet/LocalWallet.js';
 import { MatchService } from '../match/MatchService.js';
 
@@ -22,5 +22,5 @@ export async function createBackend() {
 
 function local(reason = null) {
   const wallet = new LocalWallet();
-  return { mode: 'local', reason, wallet, matches: new MatchService(wallet, Math.random, COURSES.length) };
+  return { mode: 'local', reason, wallet, matches: new MatchService(wallet, Math.random, MATCH_COURSE_COUNT) };
 }

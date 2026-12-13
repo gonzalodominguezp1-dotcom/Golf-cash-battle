@@ -8,7 +8,7 @@
 //   saliendo del sombreador, por píxel, como antes.
 // - Cada tema con su arena o su barro (ficha `bunker` del tema): tono, brillo propio, alto del lomo, granulado fino,
 //   manchas de humedad (barro) y, como mucho, un adorno: piedrecitas (cualquier tema, pocas), conchas (beach y
-//   beachNight) u hojas (autumn y jungle). En neon, neonPink y cyber2078, la arena se distorsiona (glitch): bandas que se
+//   beachNight), hojas (autumn y jungle) o matas de césped arrancado (turf: calvas de tierra pisada del estadio). En neon, neonPink y cyber2078, la arena se distorsiona (glitch): bandas que se
 //   desplazan con aberración de color y algún bloque que salta, a pasos lentos (update(t)). Sin destellos ni brillos que
 //   cambien con la vista (revisión del usuario, 2026-12-02).
 // - glacier: nieve polvo, como hoy en el juego. snow (Turbo): arena fría, como hoy en el juego.
@@ -24,7 +24,7 @@ export const BUNKER_FADE = 0.35;
 /** Clave del programa: la misma para todos los temas y calidades. */
 export const BUNKER_PROGRAM = 'bunker-v3';
 /** Temas con adornos de cada forma (y con glitch): ninguna ficha puede salirse de aquí (lo comprueba el test). */
-export const BUNKER_DECO_THEMES = Object.freeze({ shell: ['beach', 'beachNight'], leaf: ['autumn', 'jungle'], glitch: ['neon', 'neonPink', 'cyber2078'] });
+export const BUNKER_DECO_THEMES = Object.freeze({ shell: ['beach', 'beachNight'], leaf: ['autumn', 'jungle'], turf: ['stadium'], glitch: ['neon', 'neonPink', 'cyber2078'] });
 /** Llamadas de dibujo por búnker. */
 export const BUNKER_CALLS = 1;
 
@@ -42,7 +42,7 @@ const BAND_IN = -0.6;
 // el anillo más interior se queda a esta media anchura (m): luego cierra un abanico desde el centro
 const CORE_EPS = 0.03;
 
-const SHAPES = { none: 0, pebble: 1, shell: 2, leaf: 3 };
+const SHAPES = { none: 0, pebble: 1, shell: 2, leaf: 3, turf: 4 };
 
 /** Radio de esquina del contorno de la arena (el mismo que el de antes). */
 export const bunkerCorner = (w, d) => Math.min(w, d) * 0.3;
@@ -141,7 +141,7 @@ export function bunkerGeometry(w, d, level = 'medium') {
 // snow: textura de nieve polvo (sandMaps(true)) · tint: color que multiplica la textura · glow / glowColor: brillo propio
 // (antes 0,32 en los temas oscuros y neón y 0,12 en el resto) · height: alto del lomo (antes 0,035) · rim: tono en la capa
 // fina del borde (antes 0,78) · damp: [cantidad, escala] de manchas de humedad (barro) · grain: [cantidad, granos por
-// metro] del granulado fino · deco: adornos sueltos (none, pebble, shell, leaf) · glitch: { amount (0 = sin glitch), band
+// metro] del granulado fino · deco: adornos sueltos (none, pebble, shell, leaf, turf) · glitch: { amount (0 = sin glitch), band
 // (bandas por metro), shift (m que se desplaza una banda), speed (pasos por segundo), a, b (colores de la aberración) }
 // las fichas viven en themeDecor.js (theme.decor.bunker): aquí solo se leen, por id de tema
 export const BUNKER_FICHAS = Object.fromEntries(Object.entries(THEME_DECOR).filter(([, d]) => d.bunker).map(([id, d]) => [id, d.bunker]));
@@ -297,12 +297,19 @@ export function bunkerMaterial(w, d, seed, style) {
               float a = atan(q.x, q.y + 0.6);
               m = (1.0 - smoothstep(0.9, 1.0, r)) * step(-0.6, q.y) * (1.0 - smoothstep(0.95, 1.1, abs(a) * 1.3));
               shade = 0.78 + 0.22 * abs(cos(a * 9.0));
-            } else {
+            } else if (uDeco.x < 3.5) {
               // hoja: elipse en punta con nervio central
               q.x *= 2.2;
               float r = length(q) + abs(q.y) * 0.25;
               m = 1.0 - smoothstep(0.8, 1.0, r);
               shade = 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.12, abs(q.x)));
+            } else {
+              // mata de césped arrancado (estadio): borde de briznas en punta y briznas más claras hacia el centro
+              float r = length(q);
+              float ang = atan(q.y, q.x);
+              float blades = 0.62 + 0.3 * abs(sin(ang * 5.5 + h * 40.0)) + 0.08 * sin(ang * 13.0);
+              m = 1.0 - smoothstep(blades - 0.12, blades, r);
+              shade = 0.7 + 0.45 * (1.0 - r) * (0.75 + 0.25 * sin(ang * 9.0 + h * 17.0));
             }
             decoMask = m * smoothstep(0.12, 0.3, e);
             decoCol = base * shade;

@@ -23,6 +23,11 @@ const EXPECTED = {
   caldera: 'volcanic', volcano: 'volcanic',
   neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
+  heaven: 'stone',
+  // 2026-12-09: el estadio pasa de los muros de neón a sus vallas LED propias
+  stadium: 'stadium',
+  // 2026-12-09: el casino (La Ruleta) estrena su barandilla de caoba, latón y cuero
+  casino: 'casino',
 };
 // material del cuerpo que pone cada módulo (nombre o rasgo)
 const BODY = {
@@ -32,6 +37,8 @@ const BODY = {
   volcanic: (m) => !!m.emissiveMap,
   neon: (m) => m.name === 'neon-wall',
   ice: (m) => m.name === 'ice-wall',
+  stadium: (m) => m.name === 'stadium-wall',
+  casino: (m) => m.name === 'casino-wall',
 };
 
 const view = (course) => {
@@ -48,8 +55,8 @@ const meshesOf = (root) => {
 const courseOf = (theme) => ALL.find((c) => c.theme === theme);
 const frame = (v, t, cam, ball) => v.update(t, new THREE.Vector3(...cam), { x: ball[0], z: ball[1] }, null, false);
 
-test('muros: la tabla tema -> familia es la del laboratorio y cubre los 17 temas', () => {
-  assert.deepEqual(Object.keys(EXPECTED).sort(), Object.keys(THEMES).sort());
+test('muros: la tabla tema -> familia es la del laboratorio y cubre los 19 temas (goldenHour, el del modo carrera, no lleva muro propio: las vallas van en el glb)', () => {
+  assert.deepEqual(Object.keys(EXPECTED).sort(), Object.keys(THEMES).filter((k) => k !== 'goldenHour').sort());
   for (const [k, fam] of Object.entries(EXPECTED)) {
     assert.equal(wallFamilyOf(THEMES[k]), fam, k);
     assert.equal(WALL_FAMILY[k], fam, k);

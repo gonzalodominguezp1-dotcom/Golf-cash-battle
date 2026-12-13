@@ -27,13 +27,15 @@ import { makeStoneWall } from './stoneWall.js';
 import { makeVolcanicWall } from './volcanicWall.js';
 import { makeIceWall } from './iceWalls.js';
 import { fixedNeonColor } from './neonWalls.js';
+import { stadiumWallStyleOf } from './stadiumWalls.js';
+import { CASINO_RAIL, casinoWallStyleOf } from './casinoWalls.js';
 
 /** Lado de la esquina (= grosor del muro). */
 export const CORNER_SIZE = WALL_HALF * 2;
 /** Alto de la esquina: 0,5 m (antes WALL_H + 0,05 = 0,37; el usuario pidió más altura el 2026-11-28). */
 export const CORNER_H = 0.5;
 /** Familias con esquina propia, más el bloque genérico. Las vallas de playa y otoño no llevan esquina (se conectan a seco). */
-export const CORNER_FAMILIES = Object.freeze(['wood', 'stone', 'volcanic', 'neon', 'ice', 'generic']);
+export const CORNER_FAMILIES = Object.freeze(['wood', 'stone', 'volcanic', 'neon', 'ice', 'stadium', 'casino', 'generic']);
 /** Familias sin esquina: makeWallCorner devuelve un grupo vacío para ellas. */
 export const NO_CORNER_FAMILIES = Object.freeze(['fence-beach', 'fence-autumn']);
 
@@ -45,6 +47,9 @@ const THEME_FAMILY = Object.freeze({
   caldera: 'volcanic', volcano: 'volcanic',
   neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
+  heaven: 'stone',
+  stadium: 'stadium',
+  casino: 'casino',
 });
 
 /** Familia de muro del tema (o null: el tema usa el bloque genérico). */
@@ -294,6 +299,73 @@ function iceCorner(theme, level, seed) {
   return [mesh(geo, iceMat(theme, level), 'wall-corner-ice')];
 }
 
+// estadio: poste de la valla LED. Carcasa oscura (la de la valla), un anillo de LED azul, otro oro más arriba y una
+// tapa blanca, todo apilado en la planta del muro (sin redondeo). Colores de la ficha walls del tema.
+const STADIUM_POST = { blue: [0.3, 0.335], gold: [0.42, 0.44], cap: 0.475, glow: 0.9 };
+function stadiumCorner(theme) {
+  const s = stadiumWallStyleOf(theme);
+  const body = ownMat(`stadium-body|${s.housing}`, () => own({ color: s.housing, roughness: 0.55, metalness: 0.35, vertexColors: true, name: 'wall-corner-stadium-body' }));
+  const glow = (c) => ownMat(`stadium-glow|${c}`, () => own({ color: new THREE.Color(c).multiplyScalar(0.25), emissive: c, emissiveIntensity: STADIUM_POST.glow, roughness: 0.35, name: 'wall-corner-stadium-glow' }));
+  const cap = ownMat(`stadium-cap|${s.trim}`, () => own({ color: s.trim, roughness: 0.4, name: 'wall-corner-stadium-cap' }));
+  const { blue, gold } = STADIUM_POST;
+  const shell = finish([prism(0, blue[0]), prism(blue[1], gold[0]), prism(gold[1], STADIUM_POST.cap)], { color: ao(0.55, 0.12) });
+  return [
+    mesh(shell, body, 'wall-corner-stadium-body'),
+    mesh(finish([prism(blue[0], blue[1])]), glow(s.stripe), 'wall-corner-stadium-blue'),
+    mesh(finish([prism(gold[0], gold[1])]), glow(s.lane), 'wall-corner-stadium-gold'),
+    mesh(finish([prism(STADIUM_POST.cap, H)]), cap, 'wall-corner-stadium-cap'),
+  ];
+}
+
+// casino: poste de latón con bola, en la planta del muro. Pie de caoba (el zócalo de la barandilla) con el junquillo y
+// la cenefa de latón a la altura de las de la barandilla, fuste de latón cuadrado algo metido, tapa de latón que llena el
+// cuadrado y, encima, cuello torneado y bola de latón pulido (la bola toca CORNER_H). Colores de la ficha walls.
+const CASINO_POST = { shaft: 0.012, cap: [0.385, 0.4], neck: [0.4, 0.43], ball: 0.055 };
+const CASINO_LATHE = { low: 8, medium: 12, high: 16 };
+function casinoCorner(theme, level) {
+  const s = casinoWallStyleOf(theme);
+  const { foot, band } = CASINO_RAIL;
+  const brass = ownMat(`casino-brass|${s.brass}`, () => own({ color: s.brass, roughness: 0.25, metalness: 0.85, emissive: s.brass, emissiveIntensity: 0.12, vertexColors: true, name: 'wall-corner-casino-brass' }));
+  const wood = ownMat(`casino-wood|${s.wood}`, () => own({ color: s.wood, roughness: 0.32, vertexColors: true, name: 'wall-corner-casino-wood' }));
+  const { shaft, cap, neck, ball } = CASINO_POST;
+  const inner = (W - shaft) / W;
+  // madera: el pie (zócalo) y el cuerpo hasta la cenefa, como la barandilla
+  const woodGeo = finish([prism(0, foot), prism(foot, band[0], { scale: inner })], { color: ao(0.45, 0.1) });
+  // latón: cenefa, fuste, tapa (llena el cuadrado, canto biselado), cuello y bola torneados
+  const n = CASINO_LATHE[level];
+  const turned = new THREE.LatheGeometry([
+    new THREE.Vector2(0.001, neck[0]), new THREE.Vector2(0.05, neck[0]), new THREE.Vector2(0.032, neck[0] + 0.012),
+    new THREE.Vector2(0.026, neck[1]), new THREE.Vector2(0.036, neck[1] + 0.006),
+  ], n);
+  turned.deleteAttribute('uv');
+  const sphere = new THREE.SphereGeometry(ball, n, Math.max(6, n / 2)).translate(0, H - ball, 0);
+  sphere.deleteAttribute('uv');
+  const parts = [prism(band[0], band[1]), prism(band[1], cap[0], { scale: inner }), chamferBlock(cap[0], cap[1], 0.006)];
+  const brassGeo = finish(parts, {
+    crease: Math.PI / 4,
+    color: (x, y) => {
+      // las juntas entre piezas algo más oscuras: se lee el filo de la cenefa y de la tapa
+      const k = 0.78 + 0.22 * smooth(band[0], band[0] + 0.05, y);
+      return [k, k, k];
+    },
+  });
+  const turnedGeo = mergeGeometries([turned.toNonIndexed(), sphere.toNonIndexed()], false);
+  turnedGeo.deleteAttribute('normal');
+  turnedGeo.computeVertexNormals();
+  const tp = turnedGeo.attributes.position, tcol = new Float32Array(tp.count * 3);
+  for (let i = 0; i < tp.count; i++) {
+    const k = 0.85 + 0.15 * smooth(neck[0], H, tp.getY(i));
+    tcol.set([k, k, k], i * 3);
+  }
+  turnedGeo.setAttribute('color', new THREE.BufferAttribute(tcol, 3));
+  brassGeo.deleteAttribute('uv');
+  const brassAll = mergeGeometries([brassGeo, turnedGeo], false);
+  brassAll.clearGroups();
+  brassAll.computeBoundingBox();
+  brassAll.computeBoundingSphere();
+  return [mesh(woodGeo, wood, 'wall-corner-casino-wood'), mesh(brassAll, brass, 'wall-corner-casino-brass')];
+}
+
 // genérico: el bloque de hoy de course.js (RoundedBox de canto 3 cm, el muro de hoy también lo lleva)
 function genericCorner() {
   const geo = new RoundedBoxGeometry(W * 2, H, W * 2, 2, 0.03).translate(0, H / 2, 0);
@@ -306,6 +378,8 @@ const MAKERS = {
   volcanic: (t, l, o) => volcanicCorner(t, l, o.seed),
   neon: (t, l, o) => neonCorner(t, o.colorIndex),
   ice: (t, l, o) => iceCorner(t, l, o.seed),
+  stadium: (t) => stadiumCorner(t),
+  casino: (t, l) => casinoCorner(t, l),
 };
 
 /**

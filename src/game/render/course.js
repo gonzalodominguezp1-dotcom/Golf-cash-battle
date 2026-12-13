@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { BALL_R, CUP_R, GRAVITY, LOOP_LANE, LOOP_LANE_HALF, WALL_HALF, moverPos, tubeTable, wallSegmentsOf } from '../physics.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { dirtMaps, grassMaps, iceTexture, rockFloorMaps, roughTone, slopeShadeTexture, softDotTexture, woodMaps } from './textures.js';
+import { dirtMaps, feltMaps, grassMaps, iceTexture, rockFloorMaps, roughTone, slopeShadeTexture, softDotTexture, woodMaps } from './textures.js';
+import { grassMixOf } from './assets/grass.js';
 import { buildPortal } from './portal.js';
 import { groundHeight, hasRelief, tierHeight } from './terrain.js';
 import { lavaMaterial, waterMaterial } from './lava.js';
@@ -18,11 +19,13 @@ import { makeFenceWall } from './assets/fenceWall.js';
 import { makeVolcanicWall } from './assets/volcanicWall.js';
 import { fixedNeonColor, makeAsciiNeonWall } from './assets/neonWalls.js';
 import { makeIceWall } from './assets/iceWalls.js';
+import { makeStadiumWall } from './assets/stadiumWalls.js';
+import { makeCasinoWall } from './assets/casinoWalls.js';
 import { makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
 import { makeCupRim } from './assets/bordeHoyo.js';
 import { makeRamp, rampStyleOf } from './assets/rampas.js';
-import { BOOST_LIFT, boostStyleOf, makeBoost } from './assets/aceleradores.js';
+import { BOOST_LIFT, RACE_BOOST_LIFT, boostStyleOf, makeBoost } from './assets/aceleradores.js';
 import { makePit, pitEdges, pitStyleOf } from './assets/huecos.js';
 import { bunkerStyleOf, makeBunker } from './assets/bunkeres.js';
 import { bumperHeight, makeBumper, makeMover, makeSpinner, MOVER_TOP, SPINNER_TOP } from './assets/obstaculos.js';
@@ -30,6 +33,7 @@ import { treeLevel } from './assets/treeKit.js';
 import { flagWaveOffset, flagWindSpec } from './hubSceneRules.js';
 import { reducedMotion } from './skins/fxRules.js';
 import { attachCourseModel, hideLayers } from './courseModel.js';
+import { useLightPcf } from './lightPcf.js';
 import { tagLayer } from './courseModelRules.js';
 
 /**
@@ -43,6 +47,9 @@ export const WALL_FAMILY = Object.freeze({
   caldera: 'volcanic', volcano: 'volcanic',
   neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
+  heaven: 'stone',
+  stadium: 'stadium',
+  casino: 'casino',
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
@@ -55,6 +62,10 @@ const WALL_MAKERS = {
   volcanic: (len, theme) => makeVolcanicWall(len, theme),
   neon: (len, theme, i, level) => makeAsciiNeonWall(len, theme, { level, colorIndex: i, seed: i }),
   ice: (len, theme, i, level) => makeIceWall(len, theme, { level, seed: i }),
+  // vallas LED de estadio: semilla = índice del segmento (solo desplaza el texto)
+  stadium: (len, theme, i, level) => makeStadiumWall(len, theme, { level, seed: i }),
+  // barandillas de mesa de casino: semilla = índice del segmento (solo mueve las vetas y el acolchado)
+  casino: (len, theme, i, level) => makeCasinoWall(len, theme, { level, seed: i }),
 };
 
 /** Familia del muro nuevo del tema (por identidad en THEMES, como el laboratorio) o null. */
@@ -97,6 +108,8 @@ function loadFlagTextures() {
 /** Construye la pista: plataforma de césped, hoyo real, paredes de madera, obstáculos y bandera. */
 export function buildCourse(scene, course, theme) {
   const [hx, hz] = course.cup;
+  // modo carrera (course.race): sin hoyo ni banderín (se acaba en la meta), y sin la diana del desempate
+  const cupless = course.noCup || !!course.race;
   const relief = hasRelief(course);
   // sin cuestas solo suben las zonas elevadas (tiers), que son llanas
   const lift = relief ? (x, z) => groundHeight(course, x, z) : course.tiers ? (x, z) => tierHeight(course, x, z) : () => 0;
@@ -113,7 +126,7 @@ export function buildCourse(scene, course, theme) {
   let mark = scene.children.length;
   // plataforma con el agujero del hoyo recortado
   const shape = new THREE.Shape(course.outline.map(([x, z]) => new THREE.Vector2(x, -z)));
-  if (!course.noCup) {
+  if (!cupless) {
     const hole = new THREE.Path();
     hole.absarc(hx, -hz, CUP_R, 0, Math.PI * 2, true);
     shape.holes.push(hole);
@@ -130,20 +143,31 @@ export function buildCourse(scene, course, theme) {
   const geo = grounded ? new THREE.ShapeGeometry(shape, 32) : new THREE.ExtrudeGeometry(shape, { depth: PLATFORM_DEPTH, bevelEnabled: false, curveSegments: 32 });
   geo.rotateX(-Math.PI / 2);
   if (!grounded) geo.translate(0, -PLATFORM_DEPTH, 0);
-  const grassM = neon ? { map: neonGridTexture(theme.grass, '#' + new THREE.Color(neon[0]).getHexString()) } : theme.rockFloor ? rockFloorMaps(theme.grass) : grassMaps(theme.grass);
+  // paño de casino (GRASS_MIXES.casino.felt): fieltro en lugar de césped, sin franjas de corte
+  const felt = !neon && !theme.rockFloor ? grassMixOf(theme)?.felt : null;
+  const grassM = neon ? { map: neonGridTexture(theme.grass, '#' + new THREE.Color(neon[0]).getHexString()) } : theme.rockFloor ? rockFloorMaps(theme.grass) : felt ? feltMaps(felt) : grassMaps(theme.grass);
   const grass = grassM.map;
-  grass.repeat.set(0.5, 0.5);
+  grass.repeat.set(felt ? 1 : 0.5, felt ? 1 : 0.5);
   const grassMat = neon
     ? new THREE.MeshStandardMaterial({ map: grass, emissiveMap: grass, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.6, metalness: 0.2 })
-    : new THREE.MeshStandardMaterial({ map: grass, normalMap: grassM.normalMap, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.92 });
+    : felt
+      ? feltMaterial(grassM, felt, course.outline)
+      : new THREE.MeshStandardMaterial({ map: grass, normalMap: grassM.normalMap, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.92 });
   // hoyo 15: charcos estáticos sobre el césped (solo visual, una malla; sin charcos en calidad baja)
   if (theme.cyberCity) createPuddles(scene, course, lift, quality().puddles);
   let platformMat = grassMat;
   if (!grounded) {
     // lateral de la maqueta: corte de terreno con capas de tierra y roca
-    const dirtM = dirtMaps(!!neon, !!theme.rockFloor);
-    dirtM.map.repeat.set(0.5, 1 / PLATFORM_DEPTH);
-    platformMat = [grassMat, new THREE.MeshStandardMaterial({ ...dirtM, roughness: 1 })];
+    // casino: el canto de la mesa es caoba lacada (no un corte de terreno)
+    if (felt) {
+      const woodM = woodMaps();
+      woodM.map.repeat.set(1 / 1.5, 1);
+      platformMat = [grassMat, new THREE.MeshStandardMaterial({ ...woodM, color: 0x6a3020, roughness: 0.4 })];
+    } else {
+      const dirtM = dirtMaps(!!neon, !!theme.rockFloor);
+      dirtM.map.repeat.set(0.5, 1 / PLATFORM_DEPTH);
+      platformMat = [grassMat, new THREE.MeshStandardMaterial({ ...dirtM, roughness: 1 })];
+    }
   }
   // con modelo glTF el césped (capa 'floor') y los laterales (capa 'banks': borde de la maqueta y orillas de los
   // canales de agua) van en dos mallas, para que el modelo pueda sustituir solo el césped
@@ -197,16 +221,16 @@ export function buildCourse(scene, course, theme) {
   cupBottom.position.set(hx, hc - 0.38, hz);
   // aro y dibujo del tema alrededor del hoyo (assets/bordeHoyo.js). Hoyo 15: a 6 mm (no 3) para separarse de la lámina
   // del green en lejanía (ver cyberpunk2078). Se pinta antes que la sombra y el brillo de la bola
-  const cupRim = course.noCup ? null : makeCupRim({ level: getQuality(), style: decor.cupRim });
+  const cupRim = cupless ? null : makeCupRim({ level: getQuality(), style: decor.cupRim });
   if (cupRim) {
     cupRim.group.position.set(hx, hc + (theme.cyberCity ? 0.006 : 0.003), hz);
     cupRim.group.traverse((o) => (o.renderOrder = -1));
     scene.add(cupInside, cupBottom, cupRim.group);
-  } else scene.add(bullseye(hx, hz));
+  } else if (course.noCup) scene.add(bullseye(hx, hz));
   // volcán: el hoyo es un cráter con lava brillante dentro, luz y halo
-  const lavaCup = theme.lava && !course.noCup ? lavaCrater(scene, hx, hz, cupInside, cupBottom, theme.decor?.cupHalo) : null;
+  const lavaCup = theme.lava && !cupless ? lavaCrater(scene, hx, hz, cupInside, cupBottom, theme.decor?.cupHalo) : null;
   if (lavaCup) lavaCup.group.position.y = hc;
-  else if (relief && !course.noCup) scene.add(Object.assign(cupCollar(hx, hz, hc, grassMat), { userData: { gcbLayer: 'floor' } }));
+  else if (relief && !cupless) scene.add(Object.assign(cupCollar(hx, hz, hc, grassMat), { userData: { gcbLayer: 'floor' } }));
 
   // ríos y charcos de lava que corren por los canales
   const lavaMats = (course.lava ?? []).map((l) => buildLava(scene, l));
@@ -388,7 +412,7 @@ export function buildCourse(scene, course, theme) {
 
   // aspas giratorias: GolfGame gira el grupo
   const spinners = course.spinners.map((sp, i) => {
-    const g = makeSpinner({ len: sp.len, level: obstacleLevel, style: decor.obstacles, index: i });
+    const g = makeSpinner({ len: sp.len, level: obstacleLevel, style: decor.obstacles, index: i, half: sp.half });
     const y = lift(sp.x, sp.z);
     g.position.set(sp.x, y, sp.z);
     scene.add(g);
@@ -398,7 +422,7 @@ export function buildCourse(scene, course, theme) {
 
   // aceleradores con flechas animadas; en el hoyo 15 son amarillas y un pulso recorre cada una
   // hacia la dirección del impulso (solo en cyber2078: los demás hoyos no cambian)
-  const boosts = (course.boosts ?? []).map((b) => { const m = makeBoost(b, { level: getQuality(), style: boostStyleOf(theme, THEMES), cyber: !!theme.cyberCity }); m.group.position.set(b.x, lift(b.x, b.z) + BOOST_LIFT, b.z); scene.add(m.group); return m; });
+  const boosts = (course.boosts ?? []).map((b) => { const m = makeBoost(b, { level: getQuality(), style: boostStyleOf(theme, THEMES), cyber: !!theme.cyberCity, bias: !!course.race }); m.group.position.set(b.x, lift(b.x, b.z) + BOOST_LIFT + (course.race ? RACE_BOOST_LIFT : 0), b.z); scene.add(m.group); return m; });
 
   // pendientes: sombreado de cuesta pegado al relieve (el relieve ya muestra la inclinación, sin flechas)
   (course.slopes ?? []).forEach((sl) => {
@@ -435,13 +459,15 @@ export function buildCourse(scene, course, theme) {
   ];
   const tubes = (course.portals ?? []).map((p, i) => (p.drop ? buildChute(scene, p, lift(...p.a)) : p.tube ? buildTube(scene, p, style, i, lift(...p.a)) : null));
 
-  // portales: entrada morada y salida naranja, con espiral de plasma y luz que tiembla
+  // portales: entrada morada y salida naranja, con espiral de plasma y luz que tiembla (o los colores del tema:
+  // decor.portal, p. ej. el gol del estadio en azul y oro)
   const portalTime = { value: 0 };
+  const portalIn = decor.portal?.in ?? 0xb46cff, portalOut = decor.portal?.out ?? 0xffb020;
   const portals = (course.portals ?? [])
     .filter((p) => !p.tube)
     .flatMap((p, i) => [
-      buildPortal(scene, p.a, p.r, 0xb46cff, lift(...p.a), portalTime, i * 2),
-      buildPortal(scene, p.b, p.r * 0.8, 0xffb020, lift(...p.b), portalTime, i * 2 + 1),
+      buildPortal(scene, p.a, p.r, portalIn, lift(...p.a), portalTime, i * 2),
+      buildPortal(scene, p.b, p.r * 0.8, portalOut, lift(...p.b), portalTime, i * 2 + 1),
     ]);
 
   // bloques que se mueven
@@ -473,6 +499,7 @@ export function buildCourse(scene, course, theme) {
   cloth.position.set(hx, hc + 1.51, hz);
   cloth.add(clothFront, clothBack);
   scene.add(pole, cloth);
+  if (course.race) pole.visible = cloth.visible = false;
   // logo del hub: textura cargada en segundo plano; mientras tanto, tela roja lisa (sin error visible)
   loadFlagTextures().then((tex) => {
     if (!tex) return;
@@ -488,6 +515,7 @@ export function buildCourse(scene, course, theme) {
   tee.rotation.x = -Math.PI / 2;
   tee.position.set(course.tee[0], lift(...course.tee) + (theme.cyberCity ? 0.006 : 0.003), course.tee[1]);
   tee.receiveShadow = true;
+  tee.visible = !course.race; // modo carrera: se sale de la parrilla pintada en el asfalto
   scene.add(tee);
 
   // muros nuevos con golpe y animación (neón, hielo); el resto no tiene nada por fotograma
@@ -498,6 +526,9 @@ export function buildCourse(scene, course, theme) {
   // está cargado, la pista sale como siempre y attachModel() lo pone después (GolfGame espera con tope antes).
   // attachModel({ show: false }) lo monta sin enseñarlo (para compilar sus sombreadores) y showModel() lo enseña.
   let model = null, shown = false;
+  // muros que se transparentan cuando tapan la bola (update): en la carrera, solo los del modelo (los de siempre
+  // están ocultos bajo él y no hace falta mirarlos 232 veces por fotograma)
+  let fadeWalls = walls;
   const showModel = () => {
     if (!model || shown) return model;
     shown = true;
@@ -505,12 +536,26 @@ export function buildCourse(scene, course, theme) {
     hideLayers(scene, model.layers);
     // sus muros se transparentan como los de siempre cuando tapan la bola
     walls.push(...model.walls);
+    if (course.race) {
+      // carrera: three recalculaba en cada fotograma la matriz de los ~2000 nodos de la escena (la raíz, con
+      // matrixAutoUpdate, obliga a todos), y casi todos son lo que tapa el modelo (muros, esquinas, césped, terreno,
+      // agua), que no vuelve a verse en el hoyo. La escena no se mueve nunca: su raíz deja de obligar y lo oculto
+      // deja de recalcularse; lo que se mueve (bolas, cámara, sol, partículas...) se sigue actualizando solo
+      scene.matrixAutoUpdate = false;
+      scene.updateMatrix();
+      for (const o of scene.children) {
+        if (!o.visible && model.layers.has(o.userData?.gcbLayer)) o.traverse((n) => (n.matrixAutoUpdate = false));
+      }
+      if (model.layers.has('walls')) fadeWalls = model.walls;
+    }
     return model;
   };
   const attachModel = ({ show = true } = {}) => {
     if (!model && course.model) {
       try {
         model = attachCourseModel(scene, course, { segments: wallSegmentsOf(course), add: false });
+        // carrera: el suelo del glb (casi toda la pantalla) con el PCF de 5 lecturas en vez de 17 (lightPcf.js)
+        if (course.race) model?.root.traverse((o) => o.isMesh && [].concat(o.material).forEach(useLightPcf));
       } catch (err) {
         console.warn(`modelo del hoyo «${course.name}»: no se ha podido montar.`, err?.message ?? err);
         model = null;
@@ -528,6 +573,21 @@ export function buildCourse(scene, course, theme) {
     spinners,
     bumpers,
     flag: { pole, cloth },
+    /**
+     * Enseña el hoyo «naciendo» (entrada de La Ruleta): k 0 = sin aro ni bandera, 1 = como siempre; entre medias el aro
+     * crece (con sobreimpulso, k puede pasar de 1) y la bandera aparece a partir de k 0,45. Solo visual.
+     */
+    cupShow(k) {
+      if (cupRim) {
+        cupRim.group.visible = k > 0.001;
+        cupRim.group.scale.setScalar(Math.max(0.001, k));
+      }
+      if (!course.race) {
+        const f = Math.min(1, Math.max(0, (k - 0.45) / 0.55));
+        pole.visible = cloth.visible = f > 0;
+        cloth.scale.setScalar(Math.max(0.001, f));
+      }
+    },
     /**
      * Golpe de la bola contra un muro en (x, z), fuerza 0..1,5: lo recibe el muro nuevo más cercano que tenga
      * golpe (neón: onda de glitch; hielo: grietas y esquirlas). Solo visual. Devuelve su userData.wall o null.
@@ -581,7 +641,7 @@ export function buildCourse(scene, course, theme) {
       pits.forEach((p) => p.update(t));
       bunkers.forEach((bk) => bk.update(t));
       lavaMats.forEach((m) => m.update(t));
-      if (shown) model?.update(t);
+      if (shown) { model?.update(t); model?.setCameraHeight?.(cam.y); }
       portalTime.value = t;
       portals.forEach((p) => p.update(t));
       (course.movers ?? []).forEach((m, i) => {
@@ -589,8 +649,8 @@ export function buildCourse(scene, course, theme) {
         movers[i].position.x = p.x;
         movers[i].position.z = p.z;
       });
-      // ondeo del hub (sin viento con calidad baja o reduced-motion: la tela queda quieta)
-      if (windSpec) {
+      // ondeo del hub (sin viento con calidad baja o reduced-motion: la tela queda quieta); la carrera no tiene bandera
+      if (windSpec && !course.race) {
         const p = clothGeo.attributes.position;
         for (let i = 0; i < p.count; i++) {
           const bx = clothBase[i * 3], by = clothBase[i * 3 + 1], bz = clothBase[i * 3 + 2];
@@ -613,7 +673,7 @@ export function buildCourse(scene, course, theme) {
       for (const w of animatedWalls) w.wall.update(t, wallDt);
 
       // las paredes se vuelven 90% invisibles (10% opacidad) ÚNICA Y EXCLUSIVAMENTE si tapan la pelota
-      for (const w of walls) {
+      for (const w of fadeWalls) {
         const blocks = ball ? wallBlocksBall(cam, ball, w.a, w.b, lift, w.h) : false;
         w.opacity += ((blocks ? 0.1 : 1) - w.opacity) * 0.2;
         for (const m of w.mats) {
@@ -691,7 +751,8 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
   const H = WALL_BODY_H_NEW;
   const k = (H + sink) / H;
   const crackMat = wall.crack?.material;
-  const perWall = new Set([...(family === 'neon' ? wall.mats : []), crackMat].filter(Boolean));
+  // neón y estadio: su material ya es de un solo tramo (uniformes propios del golpe), no se clona
+  const perWall = new Set([...(family === 'neon' || family === 'stadium' || family === 'casino' ? wall.mats : []), crackMat].filter(Boolean));
   const clones = new Map();
   const own = new Set(perWall);
   const mine = (m) => {
@@ -745,6 +806,31 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
   group.userData.courseWall = { family, wall, entry, h: H };
   scene.add(group);
   return entry;
+}
+
+/**
+ * Paño de casino: fieltro con brillo de terciopelo (sheen) y el centro de la mesa algo más claro (felt.center, que se
+ * apaga entre felt.centerR[0] y [1] m del centro del contorno). Solo dibujo.
+ */
+function feltMaterial(maps, felt, outline) {
+  const xs = outline.map((p) => p[0]), zs = outline.map((p) => p[1]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+  const mat = new THREE.MeshPhysicalMaterial({
+    map: maps.map, normalMap: maps.normalMap, normalScale: new THREE.Vector2(0.35, 0.35), roughness: 0.95,
+    sheen: 0.7, sheenRoughness: 0.75, sheenColor: new THREE.Color(felt.color).lerp(new THREE.Color(0xffffff), 0.35),
+  });
+  const u = { uFeltCenter: { value: new THREE.Vector4(cx, cz, felt.centerR[0], felt.centerR[1]) }, uFeltLift: { value: felt.center } };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vFeltXZ;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFeltXZ = position.xz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vFeltXZ;\nuniform vec4 uFeltCenter;\nuniform float uFeltLift;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= 1.0 + uFeltLift * (1.0 - smoothstep(uFeltCenter.z, uFeltCenter.w, distance(vFeltXZ, uFeltCenter.xy)));');
+  };
+  mat.customProgramCacheKey = () => 'gcb-felt';
+  return mat;
 }
 
 /**

@@ -151,3 +151,23 @@ test('si friends() falla, friendRequests se conserva', async () => {
   await timers.fire();
   assert.equal(n.counts.friendRequests, 1);
 });
+
+test('room: el tamaño de mi sala sale del mismo parties.mine() y no toca counts', async () => {
+  const { data, n } = setup();
+  const seen = [];
+  n.subscribe((c) => seen.push(c));
+  data.party = { party: { members: [{ me: true }, { name: 'Ana' }] }, invites: [] };
+  n.start();
+  await flush();
+  assert.equal(n.room, 2);
+  assert.deepEqual(n.counts, { friendRequests: 0, partyInvites: 0 });
+  assert.equal(seen.length, 1); // se avisa a los suscriptores (el hub repinta)
+  n.noteRoom({ party: null, invites: [] }); // el estado de partyWatch llega sin otro sondeo
+  assert.equal(n.room, 0);
+  n.noteRoom({ party: null, invites: [] });
+  assert.equal(seen.length, 2); // sin cambio no se repite
+  n.noteRoom(null);
+  n.noteRoom({});
+  assert.equal(n.room, 0);
+  n.stop();
+});

@@ -5,7 +5,8 @@ import { flattenZones, inZones, modelZonesOf, tagLayer } from './courseModelRule
 import { applyWind, setWindField, updateWind, windUniforms as windShared } from './assets/wind.js';
 import { quality } from './quality.js';
 import { makeRoundTree } from './assets/roundTree.js';
-import { detailOak } from './assets/oakDetail.js';
+import { detailOak, setOakSight } from './assets/oakDetail.js';
+import { oakSightFocus } from './assets/oakSight.js';
 import { makePine } from './assets/pine.js';
 import { makePalm } from './assets/palm.js';
 import { makeShrub } from './assets/shrub.js';
@@ -105,7 +106,11 @@ export function buildEnvironment(scene, course, theme, rng) {
     z: (bounds.minZ + bounds.maxZ) / 2,
     radius: Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) / 2 + 40,
   });
-  const q = quality();
+  // modo carrera: el circuito de Blender sustituye el terreno (course.model.hide), pero el decorado del tema (árboles con
+  // viento, arbustos, rocas) y el césped los pone el motor alrededor, con la calidad del dispositivo; las zonas del
+  // modelo (course.model.zones) quedan libres. La capa de fondo (montañas y nubes) y el cielo siguen
+  // interior (theme.indoor, el casino): la sala es del modelo; fuera de la pista no se planta decorado ni hierba
+  const q = course.race ? { ...quality(), terrainSeg: 0.25, grass: quality().grass * 0.4 } : theme.indoor ? { ...quality(), decor: 0, grass: 0 } : quality();
   // todo lo que no se mueve va aquí y al final se junta en pocas mallas
   const decor = new THREE.Group();
   const isNeon = !!theme.neon;
@@ -127,37 +132,73 @@ export function buildEnvironment(scene, course, theme, rng) {
         horizon: { value: new THREE.Color(theme.skyHorizon) },
         sunColor: { value: new THREE.Color(theme.sunColor) },
         sunDir: { value: sunDir },
+        away: { value: new THREE.Color(theme.skyAway ?? theme.skyHorizon) },
+        glow: { value: theme.sunGlow ?? 1 },
       },
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunColor; uniform vec3 sunDir; varying vec3 vDir;
+      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunColor; uniform vec3 sunDir; uniform vec3 away; uniform float glow; varying vec3 vDir;
         void main(){
-          float h = clamp(vDir.y, 0.0, 1.0);
-          vec3 col = mix(horizon, top, pow(h, 0.55));
-          float s = max(dot(normalize(vDir), sunDir), 0.0);
-          col += sunColor * (pow(s, 600.0) * 1.5 + pow(s, 12.0) * 0.25);
+          vec3 d = normalize(vDir);
+          float h = clamp(d.y, 0.0, 1.0);
+          // el horizonte vira de cálido (lado del sol) a azul-violeta (el opuesto): away = horizon no cambia nada
+          vec2 sh = normalize(sunDir.xz + 1e-5);
+          float side = 0.5 - 0.5 * dot(normalize(d.xz + 1e-5), sh);
+          vec3 hor = mix(horizon, away, smoothstep(0.15, 0.95, side));
+          vec3 col = mix(hor, top, pow(h, 0.55));
+          float s = max(dot(d, sunDir), 0.0);
+          col += sunColor * (pow(s, 600.0) * 1.5 + pow(s, 12.0) * 0.25 * glow + pow(s, 3.0) * 0.12 * (glow - 1.0));
           gl_FragColor = vec4(col, 1.0);
         }`,
     }),
   );
   scene.add(sky);
-  // hoyo 15: niebla magenta a media distancia (theme.cyberFog); el resto de temas, sin cambios
-  scene.fog = new THREE.Fog(theme.cyberFog ?? theme.skyHorizon, 40, 120);
+  // hoyo 15: niebla magenta a media distancia (theme.cyberFog); el estadio la lleva lejos (fogNear/fogFar: sus gradas
+  // están a 30-60 m); el resto de temas, sin cambios
+  // course.fog { near, far }: el circuito de karting (modo carrera) mide 65 m y la vista del mapa se aleja mucho
+  scene.fog = new THREE.Fog(theme.cyberFog ?? theme.fogColor ?? theme.skyHorizon, course.fog?.near ?? theme.fogNear ?? 40, course.fog?.far ?? theme.fogFar ?? 120);
 
   // --- luces ---
-  scene.add(new THREE.HemisphereLight(theme.skyHorizon, theme.groundMid, theme.ambient));
+  scene.add(new THREE.HemisphereLight(theme.hemiSky ?? theme.skyHorizon, theme.hemiGround ?? theme.groundMid, theme.ambient));
   const sun = new THREE.DirectionalLight(theme.sunColor, theme.sunIntensity);
   sun.castShadow = q.shadows;
-  sun.shadow.mapSize.set(q.shadowRes, q.shadowRes);
-  sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.02;
+  // carrera: el mapa de sombras cubre solo el circuito (~65x40 m) y no pasa de 2048: más nítido y mucho más barato
+  const shadowRes = course.race ? Math.min(q.shadowRes, 2048) : q.shadowRes;
+  sun.shadow.mapSize.set(shadowRes, shadowRes);
+  // con el sol bajo las sombras rozan el suelo: más sesgo normal contra el acné
+  sun.shadow.bias = course.race ? -0.0003 : -0.0005;
+  sun.shadow.normalBias = course.race ? 0.05 : 0.02;
   // la sombra cubre el hoyo entero (y no más: cuanto más ajustada, más nítida)
   const span = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
   // a ras de suelo la sombra se queda fija sobre el centro de la pista (shadowAnchor):
   // con una pista larga, centrada en la bola dejaba sin sombras el otro extremo
   const half = grounded ? Math.max(8, span * 0.5 + 2.5) : Math.max(8, span * 0.6 + 2);
-  const shadowAnchor = grounded ? { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2 } : null;
-  Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 80 });
+  const shadowAnchor = grounded || course.race ? { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2 } : null;
+  let sunDist = 30; // a qué distancia de su objetivo se coloca el sol (GolfGame)
+  if (course.race) {
+    // caja de la cámara de sombras ajustada al circuito: se proyectan las 8 esquinas de su caja (0..4 m de alto)
+    // sobre los ejes de la luz. Con el sol bajo hay que dejar mucho margen hacia el sol (sombras largas de lo alto)
+    sunDist = 100;
+    const cx = (bounds.minX + bounds.maxX) / 2, cz = (bounds.minZ + bounds.maxZ) / 2;
+    const f = sunDir.clone().negate();
+    const right = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize();
+    const up = new THREE.Vector3().crossVectors(right, f);
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity, d0 = Infinity, d1 = -Infinity;
+    const p = new THREE.Vector3();
+    for (const x of [bounds.minX, bounds.maxX]) for (const z of [bounds.minZ, bounds.maxZ]) for (const y of [0, 4]) {
+      p.set(x - cx, y, z - cz);
+      const u = p.dot(right), v = p.dot(up), d = sunDist - p.dot(sunDir);
+      u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); d0 = Math.min(d0, d); d1 = Math.max(d1, d);
+    }
+    const m = 2;
+    Object.assign(sun.shadow.camera, { left: u0 - m, right: u1 + m, bottom: v0 - m, top: v1 + m, near: Math.max(1, d0 - 40), far: d1 + 10 });
+  } else Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 80 });
   scene.add(sun, sun.target);
+  // luz de relleno del lado opuesto al sol (azul-violeta en la hora dorada): sin sombras
+  if (theme.fill) {
+    const fill = new THREE.DirectionalLight(theme.fill.color, theme.fill.intensity);
+    fill.position.set(...theme.fill.dir);
+    scene.add(fill);
+  }
   // contraluces de color a ambos lados: dan los bordes rosa/cian que hacen vibrar la escena
   if (theme.rim) {
     const night = theme.sunIntensity < 2;
@@ -194,11 +235,13 @@ export function buildEnvironment(scene, course, theme, rng) {
     }
   }
   // río que cruza el paisaje (solo en los temas donde pega): se excava en el terreno
-  const river = makeRiver(bounds, theme, rng, { grounded, enabled: flora.river && !volcano && !theme.lava });
+  const river = makeRiver(bounds, theme, rng, { grounded, enabled: flora.river && !volcano && !theme.lava && !theme.indoor });
   const waterY = river?.grounded ? river.y : theme.waterLevel;
   // neón (N4, assets/neonTerrain.js): la misma forma de crestas, con los cerros bajo la línea de vista de la ciudad
   const relief = isNeon ? neonRelief(bounds, theme) : null;
   const baseHeight = (x, z) => {
+    // modo carrera: el campo del modelo es plano a y = 0; árboles, hierba y rocas se plantan a esa altura
+    if (course.race) return 0;
     // fuera del volcán: llanura de ceniza con lomas al pie de la montaña
     if (volcano) return FOOT - 0.4 + fbm(x * 0.05, z * 0.05) * 5 * THREE.MathUtils.smoothstep(volcano.q(x, z), 2.8, 4.5);
     const d = distToBounds(bounds, x, z);
@@ -240,7 +283,7 @@ export function buildEnvironment(scene, course, theme, rng) {
   // el modelo glTF del hoyo asienta sus estructuras (nodos vis_struct_*) en este terreno (courseModel.js)
   scene.userData.terrainHeightAt = heightAt;
   for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
-  if (grounded && !course.noCup) {
+  if (grounded && !course.noCup && !course.race) {
     // sin losa debajo, el terreno se vería dentro del agujero: se hunden los
     // vértices de las celdas que tocan el hoyo (quedan tapados por el green)
     const [hx, hz] = course.cup, cell = (size / seg) * (focus ? TERRAIN_FOCUS : 1) + CUP_R + 0.02;
@@ -363,7 +406,7 @@ export function buildEnvironment(scene, course, theme, rng) {
   // y, en los temas lisos, se dibuja con menos detalle
   const FAR = 15;
   const place = (minD, maxD, tries, fn) => {
-    for (let i = 0; i < Math.round(tries * q.decor); i++) {
+    for (let i = 0; i < Math.round(tries * q.decor * (course.race ? 1.2 : 1)); i++) { // carrera: el circuito es abierto, más arbolado
       const x = (bounds.minX + bounds.maxX) / 2 + (rng() - 0.5) * 2 * (maxD + 8);
       const z = (bounds.minZ + bounds.maxZ) / 2 + (rng() - 0.5) * 2 * (maxD + 12);
       const d = distToBounds(bounds, x, z);
@@ -405,15 +448,22 @@ export function buildEnvironment(scene, course, theme, rng) {
     const grass = applyWind(new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.groundHigh).multiplyScalar(0.9), vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), { layer: 'grass' });
     const [tx, tz] = course.tee;
     const clear = (x, z) => !grounded || Math.hypot(x - tx, z - tz) > 9;
-    place(grounded ? 4.5 : 2.2, 40, 140, (x, y, z, d) => {
+    // carrera: árboles a escala real junto a los edificios del circuito (copas de ~8-12 m) y más lejos de la pista
+    place(course.race ? 9 : grounded ? 4.5 : 2.2, 40, 140, (x, y, z, d) => {
       if (!clear(x, z)) return;
       const kind = theme.trees[Math.floor(rng() * theme.trees.length)];
       if (kind === 'rockpile' && d < ROCK_PILE_MIN_D) return; // el montón es ancho (radio hasta ~2,7 m): más lejos de la pista
       const tree = natureTree(kind, rng, x, y, z, theme, detail(d));
+      if (course.race) tree.scale.multiplyScalar(RACE_TREE_SCALE * (0.85 + rng() * 0.35));
       tree.userData.swayRoot = true;
       decor.add(tree);
     });
-    place(grounded ? 3.2 : 2, 22, 60, (x, y, z, d) => clear(x, z) && decor.add(makeNatureShrub(rng, x, y, z, theme, detail(d))));
+    place(course.race ? 6 : grounded ? 3.2 : 2, 22, 60, (x, y, z, d) => {
+      if (!clear(x, z)) return;
+      const shrub = makeNatureShrub(rng, x, y, z, theme, detail(d));
+      if (course.race) shrub.scale.multiplyScalar(RACE_SHRUB_SCALE);
+      decor.add(shrub);
+    });
     place(grounded ? 2.8 : 1.8, 30, 34, (x, y, z, d) => clear(x, z) && decor.add(makeNatureRock(rng, x, y, z, theme, detail(d))));
     // las flores (assets/flower.js) se añaden con el césped, más abajo
     // matas sueltas de hoy: solo si el césped nuevo no las sustituye (addGrass ya lleva matas altas)
@@ -475,6 +525,10 @@ export function buildEnvironment(scene, course, theme, rng) {
       oak.position.set(t.x, heightAt(t.x, t.z) - 0.05, t.z);
       decor.add(oak);
     });
+    // la copa no tapa el rincón del hoyo ni la bola (assets/oakSight.js): el foco se pone en cada frame, así manda
+    // el hoyo que se juega aunque haya otro montado (los materiales del roble son compartidos)
+    const sight = oakSightFocus(course, bounds, heightAt);
+    animated.push((t, dt, ball) => setOakSight(sight, ball));
   }
   // --- orillas del río: piedras, juncos y nenúfares (solo cerca: de lejos no se ven) ---
   if (river) {
@@ -668,17 +722,20 @@ export function buildEnvironment(scene, course, theme, rng) {
   return {
     sun,
     sunDir,
+    sunDist,
     shadowAnchor,
     river,
     // altura del terreno dibujado (solo dibujo y decorado; la física no la usa)
     heightAt,
-    update: (t, dt) => animated.forEach((f) => f(t, dt)),
+    // ball: posición dibujada de la bola (la usa el recorte de la copa del roble; sin ella, solo el rincón)
+    update: (t, dt, ball) => animated.forEach((f) => f(t, dt, ball)),
     // trozos de hierba y de flores lejanos: fuera
     lod: (cam) => {
       grassField?.update(cam);
       ashField?.update(cam);
       flowerField?.update(cam);
-      if (fish) {
+      // carrera: el agua y los peces quedan bajo el modelo (capa 'terrain' oculta): no se mueven para nadie
+      if (fish && (!course.race || fish.group.visible)) {
         // oculta el pez a > FISH_FAR y, con la cámara, el gancho automático la reutiliza
         fish.update(undefined, cam);
         // ondas de salpicadura: los saltos de los últimos RIPPLE_WINDOW s de todos los grupos de peces, UNA llamada
@@ -775,6 +832,9 @@ function shadowAll(g) {
 // de ancho; el nuevo sin escalar mide ~2,4 m de alto (1,9-3,3 según variante) y ~2,2 m de ancho.
 // ROUND_TREE_SCALE x (0,8..1,25) lo deja en ~2,2 m de alto de media (1,5-4,1 m): el mismo
 // peso visual en el paisaje, con menos dispersión (las variantes ya varían la altura).
+/** Modo carrera: los árboles se agrandan a la escala de sus edificios (el árbol del motor mide ~4 m; un árbol real de parque, 9-12 m). */
+export const RACE_TREE_SCALE = 2.3;
+export const RACE_SHRUB_SCALE = 1.6;
 export const ROUND_TREE_SCALE = 0.95;
 // los robles del hoyo (course.trees): con la semilla 9173 y la escala 3,2 el tronco mide ~0,48 m de radio a 0,5 m de altura
 const OAK_SEED = 9173;

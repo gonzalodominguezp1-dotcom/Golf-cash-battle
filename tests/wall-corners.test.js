@@ -15,7 +15,7 @@ const corners = await import('../src/game/render/assets/wallCorners.js');
 const { makeWallCorner, cornerFamilyOf, CORNER_FAMILIES, NO_CORNER_FAMILIES, CORNER_H, CORNER_SIZE } = corners;
 
 const EPS = 1e-6;
-const FAMILIES = ['wood', 'stone', 'volcanic', 'neon', 'ice'];
+const FAMILIES = ['wood', 'stone', 'volcanic', 'neon', 'ice', 'stadium', 'casino'];
 const LEVELS = ['low', 'medium', 'high'];
 
 const meshesOf = (root) => {
@@ -121,7 +121,7 @@ test('sin redondeo: no hay opción de radio y cada familia tiene esquinas vivas'
 });
 
 test('familias: cada tema usa la familia de su muro (la misma tabla que course.js) y los temas sin familia el bloque genérico', () => {
-  for (const k of Object.keys(THEMES)) {
+  for (const k of Object.keys(THEMES).filter((id) => id !== 'goldenHour')) { // goldenHour (modo carrera) no lleva muro propio
     assert.equal(cornerFamilyOf(THEMES[k]), WALL_FAMILY[k], k);
     assert.equal(makeWallCorner(THEMES[k]).userData.corner.family, WALL_FAMILY[k], k);
   }

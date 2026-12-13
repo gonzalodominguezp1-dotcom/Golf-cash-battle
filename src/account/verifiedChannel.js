@@ -67,3 +67,39 @@ export function takeJustVerified() {
     return false;
   }
 }
+
+/**
+ * Alta hecha en ESTA pestaña (sessionStorage): guarda el email. La marca JUST_VERIFIED la escribe la pestaña que canjea
+ * el enlace del correo, que suele ser otra (su sessionStorage no se comparte); la del alta entra sola al confirmarse
+ * y sin esto la cuenta nueva no veía el tutorial (R7). Va por email, no por uid: el uid aún no existe.
+ */
+export const SIGNUP_KEY = 'gcb.signupEmail';
+const normEmail = (e) => String(e ?? '').trim().toLowerCase();
+
+export function rememberSignup(email) {
+  try {
+    const e = normEmail(email);
+    if (e) sessionStorage.setItem(SIGNUP_KEY, e);
+  } catch { }
+}
+
+/** Entrar con contraseña no es un alta: se descarta, para que una cuenta antigua no reciba el tutorial. */
+export function forgetSignup() {
+  try { sessionStorage.removeItem(SIGNUP_KEY); } catch { }
+}
+
+/**
+ * Al entrar esta pestaña con `user`: si es la cuenta cuyo alta se hizo aquí, queda como «recién verificada» (se consume).
+ * Una cuenta con otro email no cambia nada. El servidor (claim_welcome_tutorial) y la marca local evitan repetirlo.
+ */
+export function adoptSignup(user) {
+  try {
+    const mine = sessionStorage.getItem(SIGNUP_KEY);
+    if (!mine || !user?.id || normEmail(user.email) !== mine) return false;
+    sessionStorage.setItem(JUST_VERIFIED_KEY, String(user.id));
+    sessionStorage.removeItem(SIGNUP_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}

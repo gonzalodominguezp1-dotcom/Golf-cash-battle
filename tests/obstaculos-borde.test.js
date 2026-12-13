@@ -24,7 +24,13 @@ const LEVELS = ['low', 'medium', 'high'];
 const ALL = [...COURSES, TIEBREAK_COURSE];
 const RADII = [...new Set(ALL.flatMap((c) => c.bumpers.map((b) => b.r)))];
 const LENS = [...new Set(ALL.flatMap((c) => c.spinners.map((s) => s.len)))];
-const SIZES = [...new Set(ALL.flatMap((c) => (c.movers ?? []).map((m) => `${m.w},${m.d}`)))].map((s) => s.split(',').map(Number));
+const sizesOf = (courses) => [...new Set(courses.flatMap((c) => (c.movers ?? []).map((m) => `${m.w},${m.d}`)))].map((s) => s.split(',').map(Number));
+// las filas de jugadores del estadio (3 o 4 en hilera, hasta 0,3 de fondo) solo las dibuja la familia stadium
+const SIZES = sizesOf(ALL.filter((c) => c.theme !== 'stadium'));
+const STADIUM_SIZES = sizesOf(ALL);
+const sizesFor = (kind) => (kind === 'stadium' ? STADIUM_SIZES : SIZES);
+// medio grueso de las barras: el de las paredes y el propio de las barras de futbolín del estadio
+const HALVES = [...new Set(ALL.flatMap((c) => c.spinners.map((s) => s.half ?? WALL_HALF)))];
 const styles = Object.entries(THEMES).map(([id, t]) => [id, t.decor?.obstacles]);
 const triCount = (g) => (g.index?.count ?? g.attributes.position.count) / 3;
 function cost(root) {
@@ -136,7 +142,7 @@ test('huecos: en ninguna seta, aspa ni bloque se ve una cara por dentro (todas l
       const pieces = [
         ...[Math.min(...RADII), Math.max(...RADII)].map((r, index) => ['seta', makeBumper({ r, level, style, index }), r * 1.3]),
         ...[Math.min(...LENS), Math.max(...LENS)].map((len) => ['aspa', makeSpinner({ len, level, style }), len / 2 + 0.1]),
-        ...(level === 'low' ? SIZES.map(([w, d]) => ['bloque', makeMover({ w, d, style }), w / 2 + 0.2]) : []),
+        ...(level === 'low' ? sizesFor(kind).map(([w, d]) => ['bloque', makeMover({ w, d, style }), Math.max(w, d) / 2 + 0.2]) : []),
       ];
       for (const [what, g, size] of pieces) {
         const { bad, hit } = gapsOf(g.children[0], size);
@@ -214,8 +220,8 @@ test('setas: lo que se ve es lo que choca (radio a la altura de la bola) y el so
 test('aspas: presupuesto, 1 malla, miden lo que chocan a lo largo de toda la barra y llevan los dos colores de aviso', () => {
   for (const [id, style] of styles) {
     for (const level of LEVELS) {
-      for (const len of LENS) {
-        const g = makeSpinner({ len, level, style }), mesh = g.children[0], what = `${id} ${level} len=${len}`;
+      for (const [len, half] of LENS.flatMap((l) => (style.kind === 'stadium' ? HALVES : [WALL_HALF]).map((h) => [l, h]))) {
+        const g = makeSpinner({ len, level, style, half }), mesh = g.children[0], what = `${id} ${level} len=${len} half=${half}`;
         const c = cost(g);
         assert.equal(c.calls, OBSTACLE_CALLS);
         assert.ok(c.tris <= SPINNER_BUDGET[level], `${what}: ${c.tris}`);
@@ -228,7 +234,7 @@ test('aspas: presupuesto, 1 malla, miden lo que chocan a lo largo de toda la bar
           const x = Math.abs(p.getX(i));
           if (x <= 0.27) continue; // eje
           // los adornos suben por encima de la barra, nunca a los lados
-          assert.ok(Math.abs(p.getZ(i)) <= WALL_HALF + 0.0035, `${what}: barra`);
+          assert.ok(Math.abs(p.getZ(i)) <= half + 0.0035, `${what}: barra`);
           const key = [color.getX(i), color.getY(i), color.getZ(i)].map((v) => v.toFixed(3)).join();
           bar.add(key);
         }
@@ -243,7 +249,7 @@ test('aspas: presupuesto, 1 malla, miden lo que chocan a lo largo de toda la bar
         for (let k = 0; k <= 40; k++) {
           const x = (len / 2 - 0.012) * (-1 + k / 20) + 0.0003;
           const z = cuts.filter(([a, c]) => (a[0] - x) * (c[0] - x) <= 0 && a[0] !== c[0]).map(([a, c]) => a[1] + ((c[1] - a[1]) * (x - a[0])) / (c[0] - a[0]));
-          assert.ok(z.length && Math.max(...z) >= WALL_HALF - 0.012 && Math.min(...z) <= 0.012 - WALL_HALF, `${what}: hueco en x=${x.toFixed(2)}`);
+          assert.ok(z.length && Math.max(...z) >= half - 0.012 && Math.min(...z) <= 0.012 - half, `${what}: hueco en x=${x.toFixed(2)}`);
         }
       }
     }
@@ -253,7 +259,7 @@ test('aspas: presupuesto, 1 malla, miden lo que chocan a lo largo de toda la bar
 // ---------- bloques ----------
 test('bloques: presupuesto, 1 malla y su planta de choque (4 cm de hueco y 1,2 cm de adorno como mucho)', () => {
   for (const [id, style] of styles) {
-    for (const [w, d] of SIZES) {
+    for (const [w, d] of sizesFor(style.kind)) {
       const g = makeMover({ w, d, style }), mesh = g.children[0], what = `${id} ${w}x${d}`;
       const c = cost(g);
       assert.equal(c.calls, OBSTACLE_CALLS);

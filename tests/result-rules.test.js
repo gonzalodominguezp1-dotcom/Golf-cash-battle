@@ -109,9 +109,9 @@ test('streakLine: solo desde 2 victorias', () => {
 });
 
 test('legalLine: en vivo, cancelada, local de pago y práctica', () => {
-  assert.equal(legalLine({ mode: 'live', pot: 80, commission: 8, prize: 72 }), 'Bote 80 · comisión 8 · premio 72 · los bots no cuentan');
+  assert.equal(legalLine({ mode: 'live', pot: 80, commission: 8, prize: 72 }), 'Bote 80 · comisión 8 · premios 72 · los bots no cuentan');
   assert.equal(legalLine({ mode: 'live', cancelled: true }), 'Los bots no cuentan para el premio.');
-  assert.equal(legalLine({ mode: 'local', pot: 8, commission: 0.8, prize: 7.2 }), 'Bote 8 · comisión 0.80 · premio 7.20');
+  assert.equal(legalLine({ mode: 'local', pot: 8, commission: 0.8, prize: 7.2 }), 'Bote 8 · comisión 0.80 · premios 7.20');
   assert.equal(legalLine({ mode: 'practice' }), '');
   assert.equal(legalLine({ mode: 'practice', pot: 0, commission: 0, prize: 0 }), '');
 });
@@ -144,4 +144,29 @@ test('prestigeUnlocked: solo si cruza un nivel de marco', () => {
   const p = prestigeUnlocked({ levelBefore: 9, level: { level: 10 } }, frames);
   assert.equal(p.name, 'f2');
   assert.equal(prestigeUnlocked(null, frames), null);
+});
+
+import { isWinner, winnersFirst, scoreboard as sbR } from '../src/ui/resultRules.js';
+
+test('isWinner: solo el 1.º puesto (los empatados en cabeza lo comparten)', () => {
+  assert.equal(isWinner(1), true);
+  assert.equal(isWinner(2), false);
+  assert.equal(isWinner(null), false);
+  assert.equal(isWinner(undefined), false);
+});
+
+test('winnersFirst: el 1.º arriba, estable en empates, sin puesto al final y sin mutar', () => {
+  const rows = [
+    { id: 'bot', position: null }, { id: 'c', position: 3 }, { id: 'a', position: 1 }, { id: 'me', position: 2 }, { id: 'b', position: 1 },
+  ];
+  const copy = rows.slice();
+  assert.deepEqual(winnersFirst(rows).map((r) => r.id), ['a', 'b', 'me', 'c', 'bot']);
+  assert.deepEqual(rows, copy);
+});
+
+test('scoreboard: marca ganadores solo en el final, con empate en cabeza y sin ganar si no eres el 1.º', () => {
+  const rows = [{ id: 'me', me: true, position: 2, scores: [3], total: 3 }, { id: 'a', position: 1, scores: [2], total: 2 }, { id: 'b', position: 1, scores: [2], total: 2 }];
+  const fin = sbR({ rows, pars: [3], final: true }).rows;
+  assert.deepEqual(fin.map((r) => r.winner), [false, true, true]);
+  assert.ok(sbR({ rows, pars: [3], final: false }).rows.every((r) => r.winner === false));
 });

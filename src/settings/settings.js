@@ -14,7 +14,7 @@ const LEGACY_QUALITY_KEY = 'gcb.quality';
 export const QUALITY_VALUES = ['low', 'medium', 'high'];
 
 export const DEFAULT_SETTINGS = Object.freeze({
-  sound: Object.freeze({ muted: false, master: 100, ambient: 60 }),
+  sound: Object.freeze({ muted: false, master: 100, music: 70, sfx: 100, ambient: 60 }),
   quality: Object.freeze({ mobile: null, desktop: null }),
   controls: Object.freeze({
     invertCameraX: false, // arrastrar a la derecha gira la cámara al otro lado
@@ -45,6 +45,8 @@ export function sanitizeSettings(raw) {
     sound: {
       muted: bool(s.muted, D.sound.muted),
       master: clampInt(s.master, 0, 100, D.sound.master),
+      music: clampInt(s.music, 0, 100, D.sound.music),
+      sfx: clampInt(s.sfx, 0, 100, D.sound.sfx),
       ambient: clampInt(s.ambient, 0, 100, D.sound.ambient),
     },
     quality: {

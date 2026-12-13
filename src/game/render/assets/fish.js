@@ -925,7 +925,8 @@ export function makeFish(opts) {
     // el renderer llama a scene.updateMatrixWorld() en cada render: el pez se mueve sin que nadie
     // llame a update (la pose es una función pura del tiempo: llamarla de más no cambia nada)
     group.updateMatrixWorld = function (force) {
-      update(undefined, lastCam);
+      // oculto (p. ej. bajo el modelo del circuito de carrera) no hace falta moverlo: al volver a verse sale igual
+      if (this.visible) update(undefined, lastCam);
       THREE.Object3D.prototype.updateMatrixWorld.call(this, force);
     };
   }

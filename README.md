@@ -48,7 +48,7 @@ pnpm run sync:functions  # copia física y réplica a las Edge Functions
 - Al fusionar en `main`, Vercel publica la web. Cada PR tiene su vista previa.
 - El panel de administración está en `/admin.html`.
 - Los cambios de base de datos van como migración nueva en `supabase/migrations/`. Las Edge Functions están en `supabase/functions/`.
-- Antes de cambiar `src/game/physics.js`, `replay.js` o `courses.js`: ejecutar `pnpm run sync:functions` y volver a desplegar `submit-hole`.
+- Antes de cambiar `src/game/physics.js`, `replay.js` o `courses.js`: ejecutar `pnpm run sync:functions` y volver a desplegar `submit-hole`. Tras desplegar, `sim_version` de la respuesta debe coincidir con `src/game/simVersion.js`.
 
 Las reglas completas están en la [constitución del proyecto](02-DOCS/wiki/sdd/constitution.md).
 
