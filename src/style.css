@@ -2995,7 +2995,7 @@ html.has-mmb .notifs { top: calc(env(safe-area-inset-top, 0px) + 74px); }
 .net-stats[data-level='bad'] { color: #ff6b6b; }
 .hud.hud-lean .pill.fullscreen { display: flex !important; }
 
-/* ---------- build de portal (GolfitoBattle): logo en texto y tutorial ---------- */
+/* ---------- build de portal (Golfito Loco): logo en texto y tutorial ---------- */
 .brand-text {
   font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 20px; letter-spacing: -0.02em;
   color: #fff; white-space: nowrap; text-shadow: 0 0 14px rgba(255, 210, 63, 0.45);

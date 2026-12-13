@@ -36,7 +36,7 @@ const versionJsonPlugin = {
 // Builds para portales de juegos (CrazyGames, Poki...): `vite build --mode crazygames`
 // lee .env.crazygames (VITE_PORTAL, VITE_BACKEND=local). Rutas relativas (el portal
 // sirve el juego desde su CDN dentro de un iframe) y sin panel de administración.
-const PORTAL_MODES = ['crazygames', 'poki'];
+const PORTAL_MODES = ['crazygames', 'poki', 'itch'];
 
 // Dos páginas: el juego (index.html) y el panel de administración (admin.html).
 export default defineConfig(({ mode }) => {
@@ -44,12 +44,12 @@ export default defineConfig(({ mode }) => {
   if (PORTAL_MODES.includes(mode)) {
     return {
       base: './',
-      // en portales el juego se llama GolfitoBattle (sin dinero, "Cash" confundiría)
+      // en portales el juego se llama Golfito Loco (sin dinero, "Cash" confundiría)
       plugins: [siteUrlPlugin, versionJsonPlugin, {
         name: 'portal-brand',
-        // nombre y logo de portal (GolfitoBattle, sin billetes) y sin el enlace canónico a la web propia
+        // nombre y logo de portal (Golfito Loco, sin billetes) y sin el enlace canónico a la web propia
         transformIndexHtml: (html) => html
-          .replaceAll('Golf Cash Battle', 'GolfitoBattle')
+          .replaceAll('Golf Cash Battle', 'Golfito Loco')
           .replaceAll('/logo-header.png', '/logo-golfito-header.png')
           .replace(/\s*<link rel="canonical"[^>]*>/, '')
           .replace('<html lang="es">', '<html lang="es" data-portal="1">')

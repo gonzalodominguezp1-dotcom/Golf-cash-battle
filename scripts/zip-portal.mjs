@@ -8,7 +8,7 @@ const dir = `dist-${portal}`;
 const out = `${portal}.portal.zip`;
 if (!existsSync(join(dir, 'index.html'))) throw new Error(`Falta ${dir}/index.html: compila primero`);
 
-// el hub del portal usa una imagen fija (portada GolfitoBattle): el vídeo del inicio (lleva el logo de Golf Cash Battle) sobra
+// el hub del portal usa una imagen fija (portada Golfito Loco): el vídeo del inicio (lleva el logo de Golf Cash Battle) sobra
 for (const f of readdirSync(join(dir, 'hub'))) if (f.startsWith('lobby-loop-')) rmSync(join(dir, 'hub', f));
 
 // la portada pide la moneda con ruta absoluta; el portal sirve el juego desde una subcarpeta

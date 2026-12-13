@@ -64,6 +64,7 @@ ideas_skins/
 supabase/.temp/
 dist-crazygames
 dist-poki
+dist-itch
 *.portal.zip
 dist-prueba
 dist-prof

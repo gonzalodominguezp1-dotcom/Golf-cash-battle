@@ -1,4 +1,4 @@
-// Idioma de la build de portal (GolfitoBattle). El juego está escrito en español;
+// Idioma de la build de portal (Golfito Loco). El juego está escrito en español;
 // en la build de portal, a quien no tenga el navegador en español se le traduce
 // la interfaz al inglés al vuelo (cada texto que aparece en pantalla se cambia por
 // su traducción). Fuera de la build de portal no hace nada.
@@ -6,7 +6,7 @@
 
 import { IS_PORTAL } from './portal.js';
 
-export const BRAND = 'GolfitoBattle';
+export const BRAND = 'Golfito Loco';
 
 function pickLang() {
   try {

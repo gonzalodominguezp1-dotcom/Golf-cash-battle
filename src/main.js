@@ -69,7 +69,7 @@ import { IS_PORTAL, gameplayStart, gameplayStop, initPortal, loadingStart, loadi
 import { installI18n } from './i18n.js';
 import { startTutorial, tutorialPending } from './tutorial.js';
 
-// build de portal: nombre GolfitoBattle e interfaz en inglés si el navegador no está en español
+// build de portal: nombre Golfito Loco e interfaz en inglés si el navegador no está en español
 installI18n();
 
 // hitos del arranque hacia el splash (no-op si no hay #splash: ?skinlab=1)
