@@ -136,7 +136,9 @@ for (const id of PORTAL_DROPS) PORTAL_SKINS[id] = { ...PORTAL_SKINS[id], collect
 const MASTERY_SKIN = { id: 'maestria_oro_diamante', name: 'Maestría Oro y Diamante', tier: 'mythic', sfx: 'gold', collection: 'maestría', lore: 'Solo para quien lo ha conseguido todo.', pattern: 'gem', base: '#ffd86b', accent: '#e0fbff', secondary: '#ffffff', shimmer: '#ffffff', trail: '#ffe9a8', finish: { roughness: 0.08, metalness: 1, clearcoat: 0.7, clearcoatRoughness: 0.04, iridescence: 0.35, envMapIntensity: 1.4, dimples: 0.2 }, unlock: { challenge: 'mastery' } };
 
 // en portales no entran las skins secretas de código (bromas internas, no aptas para un portal familiar)
-export const SKINS = [...RAW_SKINS.filter((d) => !(PORTAL && d.unlock?.code)), ...(PORTAL ? [MASTERY_SKIN] : [])].map((d) => defineSkin(PORTAL && PORTAL_SKINS[d.id] ? { ...d, ...PORTAL_SKINS[d.id] } : d));
+// portal (todos los públicos): fuera las de código y las que bromean con drogas
+const PORTAL_HIDDEN = new Set(['ojo_loco_fumao', 'ojo_loco_drogao']);
+export const SKINS = [...RAW_SKINS.filter((d) => !(PORTAL && (d.unlock?.code || PORTAL_HIDDEN.has(d.id)))), ...(PORTAL ? [MASTERY_SKIN] : [])].map((d) => defineSkin(PORTAL && PORTAL_SKINS[d.id] ? { ...d, ...PORTAL_SKINS[d.id] } : d));
 export const DROP_SKINS = SKINS.filter((s) => s.unlock?.drop);
 export const isMasterySkin = (s) => s.unlock?.challenge === 'mastery';
 /** Skins que cuentan para la maestría: las que se ganan jugando. */
@@ -159,7 +161,8 @@ export const CHALLENGES = [
   { id: 'bigwins5', name: 'Gana 5 mesas de Oro o superior', goal: 5, stat: 'bigWins' },
   { id: 'matches50', name: 'Juega 50 partidas', goal: 50, stat: 'matches' },
   { id: 'matches150', name: 'Juega 150 partidas', goal: 150, stat: 'matches' },
-  { id: 'birdies50', name: 'Consigue 50 birdies', goal: 50, stat: 'birdies' },  { id: 'prestige25', name: 'Alcanza el nivel 25', goal: 25, stat: 'level' },
+  { id: 'birdies50', name: 'Consigue 50 birdies', goal: 50, stat: 'birdies' },
+  { id: 'prestige25', name: 'Alcanza el nivel 25', goal: 25, stat: 'level' },
   { id: 'prestige50', name: 'Alcanza el nivel 50', goal: 50, stat: 'level' },
   { id: 'prestige75', name: 'Alcanza el nivel 75', goal: 75, stat: 'level' },
   { id: 'prestige100', name: 'Alcanza el nivel 100', goal: 100, stat: 'level' },

@@ -3,6 +3,7 @@
 // Las reglas del texto son puras (shareMessage) para poder probarlas sin navegador.
 import { t } from '../screens/texts/index.js';
 import '../screens/texts/results.js';
+import { t as tr } from '../i18n.js'; // portal: el texto compartido sale en el idioma de la interfaz
 
 /** Enlace que se comparte: la portada del juego (sin hash ni parámetros de prueba). */
 export function shareUrl(loc = globalThis.location) {
@@ -16,10 +17,10 @@ export function shareUrl(loc = globalThis.location) {
  */
 export function shareMessage(m, game = 'Golf Cash Battle') {
   if (!m) return null;
-  if (m.state === 'hole' && m.hole?.strokes === 1 && !m.hole?.dq) return t('results.shareAce', { game });
+  if (m.state === 'hole' && m.hole?.strokes === 1 && !m.hole?.dq) return tr(t('results.shareAce', { game }));
   if (m.state === 'final' && m.status !== 'cancelled' && m.me?.position) {
     const key = m.me.position === 1 ? 'results.shareWin' : 'results.sharePlace';
-    return t(key, { game, n: m.me.position, total: m.me.of ?? m.me.position, strokes: m.me.total ?? '?' });
+    return tr(t(key, { game, n: m.me.position, total: m.me.of ?? m.me.position, strokes: m.me.total ?? '?' }));
   }
   return null;
 }

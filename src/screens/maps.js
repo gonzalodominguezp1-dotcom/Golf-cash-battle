@@ -9,6 +9,8 @@ import { t } from './texts/index.js';
 import './texts/common.js';
 import './texts/maps.js';
 
+const PORTAL = !!import.meta.env?.VITE_PORTAL;
+
 const ROULETTE_PREVIEW = `${import.meta.env?.BASE_URL ?? '/'}courses/ruleta-casino.webp`;
 const RACE_PREVIEW = `${import.meta.env?.BASE_URL ?? '/'}courses/carrera-karting.webp`;
 const NET_TIMEOUT_MS = 8000; // las vistas previas sin WebP se descargan (three.js): si la red no responde, error con Reintentar
@@ -56,7 +58,8 @@ export function mount(root, ctx) {
       name: course.name, previewSrc: previews.get(course) ?? '', alt: t('maps.previewAlt', { name: course.name }), play: String(idx),
     }));
     // la ruleta del casino y el modo carrera (circuito de karting): primeras tarjetas, con su portada
-    list.unshift(`<article class="map-card map-card--roulette">
+    // portal: sin ruleta de casino (los portales son para todos los públicos y no quieren nada que recuerde al juego de azar)
+    if (!PORTAL) list.unshift(`<article class="map-card map-card--roulette">
         <h2 class="map-name"><span class="map-new">${esc(t('maps.rouletteNew'))}</span> ${esc(t('maps.rouletteName'))}</h2>
         <div class="map-preview"><img class="map-img" src="${esc(ROULETTE_PREVIEW)}" alt="${esc(t('maps.rouletteAlt'))}" loading="lazy" /></div>
         <p class="map-race-sub">${esc(t('maps.rouletteSub'))}</p>

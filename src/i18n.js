@@ -23,6 +23,8 @@ export const LANG = IS_PORTAL ? pickLang() : 'es';
 const EN = {
   // marca
   'Golf Cash Battle': BRAND,
+  // compartir resultado (src/ui/share.js)
+  'Compartir': 'Share', 'Enlace copiado: pégalo donde quieras': 'Link copied: paste it anywhere', 'No se pudo compartir': "Couldn't share",
   // barra y navegación
   'Nivel': 'Level', 'Jugar': 'Play', 'Juego Libre': 'Free Play', 'Libre': 'Free', 'Skins': 'Skins',
   'Sonido': 'Sound', 'Mudo': 'Muted', 'Silenciar / Activar sonido (M)': 'Mute / unmute (M)',
@@ -295,6 +297,9 @@ const EN_PATTERNS = [
   [/^¡Marco de prestigio (.+) desbloqueado!$/, 'Prestige frame $1 unlocked!'],
   [/^Nv\. ?(\d+)$/, 'Lv. $1'],
   [/^“(.+)”$/, (_, q) => (EN[q] ? `“${EN[q]}”` : null)],
+  [/^¡Acabo de hacer un hoyo en uno en (.+)! ¿Lo superas\?$/, 'I just hit a hole in one in $1! Can you beat it?'],
+  [/^¡He ganado una partida de (.+) con (\d+) golpes! ¿Me ganas\?$/, 'I won a game of $1 with $2 strokes! Can you beat me?'],
+  [/^He quedado (\d+)\.º de (\d+) en (.+) con (\d+) golpes\. ¿Me ganas\?$/, (_, n, total, g, k) => `I finished #${n} of ${total} in ${g} with ${k} strokes. Can you beat me?`],
   [/^Jugando · (\d+) hoyos?$/, (_, n) => `Playing · ${n} hole${n === '1' ? '' : 's'}`],
 ];
 

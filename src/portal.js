@@ -6,7 +6,7 @@
 // online (todo es local en el navegador). El SDK del portal se usa para
 // avisar de carga/juego y para los anuncios entre partidas.
 
-export const PORTAL = import.meta.env.VITE_PORTAL || '';
+export const PORTAL = import.meta.env?.VITE_PORTAL || '';
 export const IS_PORTAL = Boolean(PORTAL);
 
 const SDK_URL = {

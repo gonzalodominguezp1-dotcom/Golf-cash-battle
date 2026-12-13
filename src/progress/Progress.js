@@ -142,6 +142,8 @@ export class Progress {
 
   challenge(id) {
     const c = CHALLENGES.find((x) => x.id === id);
+    // en el portal algunos retos no existen (ranking, mesas de Oro): un marco que los pida no se consigue, sin romper nada
+    if (!c) return { id, goal: 1, value: 0, done: false };
     const value = Math.min(c.goal, this.#stat(c.stat));
     return { ...c, value, done: value >= c.goal };
   }

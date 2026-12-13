@@ -102,7 +102,7 @@ test('la pausa, «atrás» y la espera en vivo salen de los mismos datos', () =>
 });
 
 test('la revancha no cierra el resultado antes de empezar: si falla, los botones siguen ahí', () => {
-  assert.match(body('localFinalModel'), /onAgain: \(\) => startMatch\(match\.tier\)/);
+  assert.match(body('localFinalModel'), /onAgain: \(\) => \{ gameplayStop\(\); return midgameAd\(\)\.then\(\(\) => startMatch\(match\.tier\)\); \}/); // portal: anuncio entre partidas antes
   assert.match(body('liveFinalModel'), /onAgain: \(\) => replayAgain\(tier, match\.id\)/);
 });
 
