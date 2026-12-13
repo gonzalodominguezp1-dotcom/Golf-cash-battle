@@ -96,6 +96,11 @@ import { peekJustVerified, takeJustVerified } from './account/verifiedChannel.js
 import { createWelcome } from './ui/welcomeFlow.js';
 import { deviceFromPointer, canShowNow } from './screens/tutorialRules.js';
 import { progressKey } from './screens/guidedTourRules.js';
+import { inject as injectAnalytics } from '@vercel/analytics';
+
+// Visitas de la web (Vercel Web Analytics, sin cookies). Solo en la web propia: las builds de portal no lo llevan.
+// Hay que activarlo una vez en Vercel (proyecto > Analytics > Enable); hasta entonces no cuenta nada.
+if (!import.meta.env.VITE_PORTAL) injectAnalytics();
 
 // build de portal: nombre Golfito Loco e interfaz en inglés si el navegador no está en español
 installI18n();
