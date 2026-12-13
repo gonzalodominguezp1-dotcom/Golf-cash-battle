@@ -79,6 +79,16 @@ export class AccountService {
     return this.#rpc('remove_friend', { p_username: username });
   }
 
+  /** Perfil público de otro jugador: { name, avatar, level, frame }. Falla con code 'not_found' si no existe. */
+  publicProfile(username) {
+    return this.#rpc('public_profile', { p_username: username });
+  }
+
+  /** Reporta a un jugador. reason: harassment | cheating | inappropriate_name | other. Un reporte por jugador y día. */
+  reportPlayer(username, reason, note = '') {
+    return this.#rpc('report_player', { p_username: username, p_reason: reason, p_note: note });
+  }
+
   changePassword(current, next) {
     return this.auth.changePassword(current, next);
   }

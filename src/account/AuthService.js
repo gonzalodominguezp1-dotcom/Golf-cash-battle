@@ -1,6 +1,9 @@
-import { authErrorCode, normalizeEmail } from './authRules.js';
+import { authErrorCode, buildReturnUrl, mapLinkError, normalizeEmail, RETURN_FLOWS } from './authRules.js';
+import { adoptSignup, forgetSignup, rememberSignup } from './verifiedChannel.js';
 
 const LAST_EMAIL_KEY = 'gcb.lastEmail';
+// PKCE deja el verifier en localStorage como `sb-<ref>-auth-token-code-verifier`
+const PKCE_VERIFIER_SUFFIX = '-code-verifier';
 
 /**
  * Entrar, registrarse y recuperar la contraseña. Va antes de tener sesión, así que no
@@ -14,16 +17,74 @@ export class AuthService {
     this.db = db;
   }
 
-  /** Sin hash ni query: tiene que coincidir con una URL permitida en Supabase → Authentication → URL Configuration. */
+  /** Vuelta del enlace de confirmación. Tiene que estar en Supabase → Authentication → URL Configuration. */
   get redirectTo() {
-    return location.origin + location.pathname;
+    return buildReturnUrl(location.origin, RETURN_FLOWS.confirm);
+  }
+
+  /**
+   * Entrar o registrarse con Google. Sin paso de verificación: Google ya trae el email confirmado,
+   * y Supabase lo marca así al crear la cuenta.
+   * Un invitado (sesión anónima) vincula Google a su misma cuenta: conserva saldo, nivel y skins.
+   * Redirige a la web de Google; al volver, connectSupabase canjea el código (flow 'oauth').
+   */
+  async signInWithGoogle() {
+    const redirectTo = buildReturnUrl(location.origin, RETURN_FLOWS.oauth);
+    const {
+      data: { session },
+    } = await this.db.auth.getSession();
+    const options = { redirectTo };
+    const result = session?.user?.is_anonymous
+      ? await this.db.auth.linkIdentity({ provider: 'google', options })
+      : await this.db.auth.signInWithOAuth({ provider: 'google', options });
+    if (result.error) throw fail(result.error);
+    // supabase-js ya redirige a Google en el navegador; la URL se devuelve por si el llamador quiere hacerlo a mano
+    return result.data?.url ?? null;
+  }
+
+  /** Vuelta del enlace de recuperar contraseña (distinta para que la app sepa qué pantalla mostrar). */
+  get recoveryRedirectTo() {
+    return buildReturnUrl(location.origin, RETURN_FLOWS.recovery);
+  }
+
+  /**
+   * Canjea el `code` del enlace por una sesión. Solo funciona en el navegador que pidió el correo
+   * (PKCE). Si falla, borra el verifier sobrante para no arrastrarlo al siguiente intento.
+   * Devuelve { ok: true } o { ok: false, code } con un código de authRules.
+   */
+  async exchangeCode(code) {
+    const { data, error } = await this.db.auth.exchangeCodeForSession(code);
+    // uid: la cuenta que acaba de verificar (ata la marca del popup de bienvenida a ella)
+    if (!error) return { ok: true, uid: data?.session?.user?.id ?? data?.user?.id ?? null };
+    this.clearPkceLeftovers();
+    const msg = String(error.message ?? '').toLowerCase();
+    if (error.code === 'flow_state_not_found' || /code verifier|flow state|pkce/.test(msg)) return { ok: false, code: 'confirm_elsewhere' };
+    const mapped = authErrorCode(error);
+    return { ok: false, code: mapped === 'link_expired' ? 'link_used' : (mapped ?? 'unknown') };
+  }
+
+  /** Quita los verifier de PKCE de localStorage (los de esta app; el resto de claves no se tocan). */
+  clearPkceLeftovers() {
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith('sb-') && key.endsWith(PKCE_VERIFIER_SUFFIX)) localStorage.removeItem(key);
+      }
+    } catch { }
+  }
+
+  /** Error del enlace en la URL (hash de Supabase) → código de la app. */
+  linkErrorCode(errorCode) {
+    return mapLinkError(errorCode);
   }
 
   async signIn(email, password) {
     const e = normalizeEmail(email);
-    const { error } = await this.db.auth.signInWithPassword({ email: e, password });
+    const { data, error } = await this.db.auth.signInWithPassword({ email: e, password });
     if (error) throw fail(error);
     remember(e);
+    // alta hecha en esta pestaña y confirmada en otro navegador (móvil): al entrar con contraseña se ofrece el tutorial.
+    // Cualquier otra cuenta (antigua) descarta el alta pendiente y no lo recibe.
+    if (!adoptSignup(data?.user)) forgetSignup();
   }
 
   /**
@@ -49,6 +110,8 @@ export class AuthService {
     const { data, error } = await this.db.auth.signUp({ email: e, password, options: { emailRedirectTo: this.redirectTo } });
     if (error && authErrorCode(error) !== 'email_taken') throw fail(error);
     remember(e);
+    // solo un alta real: con el email ya registrado Supabase responde sin error y con `identities` vacío
+    if (!error && data?.user?.identities?.length > 0) rememberSignup(e); // al entrar la cuenta nueva se ofrece el tutorial (R7)
     return data?.session ? 'signed_in' : 'confirm';
   }
 
@@ -59,7 +122,7 @@ export class AuthService {
 
   /** Siempre parece que funcionó, salvo límite de envíos o falta de red. */
   async requestPasswordReset(email) {
-    const { error } = await this.db.auth.resetPasswordForEmail(normalizeEmail(email), { redirectTo: this.redirectTo });
+    const { error } = await this.db.auth.resetPasswordForEmail(normalizeEmail(email), { redirectTo: this.recoveryRedirectTo });
     if (!error) return;
     const code = authErrorCode(error);
     if (code === 'rate_limited' || code === 'network') throw fail(error);

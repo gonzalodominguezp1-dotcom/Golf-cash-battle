@@ -122,7 +122,10 @@ export async function mount(root, ctx) {
     </nav>
     <footer class="hub-bottom">
       ${big('maps', 'hub-maps')}
-      <button type="button" class="hub-play" data-hub="play" data-focus-key="play"><span class="hub-shine" aria-hidden="true"></span>${icon('play', { size: 34 })}<span class="hub-play-t">${esc(t('hub.play'))}</span></button>
+      <div class="hub-play-slot" data-hub-slot="1">
+        <button type="button" class="hub-room-tab" data-hub="room" data-focus-key="room" hidden>${icon('users', { size: 24 })}<span class="hub-room-tab-t">${esc(t('hub.room'))}</span></button>
+        <button type="button" class="hub-play" data-hub="play" data-focus-key="play"><span class="hub-shine" aria-hidden="true"></span>${icon('play', { size: 34 })}<span class="hub-play-t" data-hub-play-label="1">${esc(t('hub.play'))}</span></button>
+      </div>
       ${portal ? big('chest', 'hub-practice hub-chest') : big('practice', 'hub-practice')}
     </footer>
   </main>`;
@@ -136,6 +139,8 @@ export async function mount(root, ctx) {
     face: root.querySelector('[data-hub-face="1"]'),
     pic: root.querySelector('[data-hub-pic="1"]'),
     wallet: root.querySelector('[data-hub="wallet"]'),
+    slot: root.querySelector('[data-hub-slot="1"]'),
+    roomTab: root.querySelector('[data-hub="room"]'),
     balance: root.querySelector('[data-hub-balance="1"]'),
     nav: Object.fromEntries(Object.keys(NAV).filter((k) => root.querySelector(`[data-lock="${k}"]`)).map((k) => [k, { btn: root.querySelector(`[data-hub="${k}"]`), layer: root.querySelector(`[data-lock="${k}"]`) }])),
   };
@@ -158,6 +163,15 @@ export async function mount(root, ctx) {
     readBalance();
     try { scope.sub(ctx.wallet.subscribe((n) => { fresh = true; paintBalance(n); })); } catch { /* idem */ }
   }
+  // Acceso a la sala: con 2 o más miembros, un borde dorado rodea JUGAR y encima nace la pestaña «Sala» (va a #/sala); JUGAR sigue yendo a Mesas.
+  // El dato sale del notifier (que ya sondea parties.mine()) y de partyWatch: ningún sondeo nuevo.
+  const roomOn = () => (ctx.notifier?.room ?? 0) >= 2;
+  const paintRoom = () => {
+    const on = roomOn();
+    if (refs.roomTab) refs.roomTab.hidden = !on;
+    refs.slot?.classList?.toggle?.('hub-play-slot--room', on);
+  };
+  paintRoom();
   const paintBadge = (key) => {
     const el = refs[key];
     if (el) el.innerHTML = badges[key] ? badge(badges[key]) : '';
@@ -190,6 +204,7 @@ export async function mount(root, ctx) {
     badges.achievements = achievementsNow();
     paintBadge('friends');
     paintBadge('achievements');
+    paintRoom();
     paintLocks();
     if (refs.user) {
       refs.user.style?.setProperty?.('--pct', String(r.pct));
@@ -203,7 +218,7 @@ export async function mount(root, ctx) {
   };
 
   const go = (id) => { ctx.sfx?.tap?.(); router.push(id); };
-  const ACTIONS = { play: () => go('tables'), account: () => go(portal ? 'achievements' : 'account'), wallet: () => { ctx.sfx?.tap?.(); router.push('wallet'); }, settings: () => go('settings'), news: () => go('novedades'), fullscreen: () => ctx.actions.toggleFullscreen() };
+  const ACTIONS = { play: () => go('tables'), room: () => go('room'), account: () => go(portal ? 'achievements' : 'account'), wallet: () => { ctx.sfx?.tap?.(); router.push('wallet'); }, settings: () => go('settings'), news: () => go('novedades'), fullscreen: () => ctx.actions.toggleFullscreen() };
   for (const [key, n] of Object.entries(NAV)) ACTIONS[key] = n.go ? () => go(n.go) : () => { ctx.sfx?.tap?.(); ctx.actions[n.act](); };
   // portal: JUGAR entra directo en una partida rápida gratis (sin pantalla de mesas) y el cofre ocupa el sitio de Práctica
   const chestBtn = portal ? root.querySelector('[data-hub="chest"]') : null;
@@ -257,7 +272,7 @@ export async function mount(root, ctx) {
   }
 
   if (notifier) {
-    scope.sub(notifier.subscribe((c) => { badges.friends = friendsNow(c); paintBadge('friends'); }));
+    scope.sub(notifier.subscribe((c) => { badges.friends = friendsNow(c); paintBadge('friends'); paintRoom(); }));
   }
   // Vídeo de fondo: se reproduce solo con el hub visible (ni tapado ni pestaña oculta) y sin movimiento reducido.
   const video = root.querySelector('[data-hub-video="1"]');

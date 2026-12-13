@@ -22,7 +22,8 @@ y controles que se puedan editar.
 - `src/game/audio.js`: volumen general y volumen del ambiente, además de silenciar.
 - `src/game/GolfGame.js`: aplica los controles: invertir la cámara (horizontal y vertical), invertir
   el ángulo de tiro, invertir la fuerza (empujar en vez de tirar), sensibilidad de la cámara y del
-  apuntado, rueda del ratón para fuerza o zoom, y vibración.
+  apuntado y vibración. (Hasta la tarea 7 también «rueda del ratón para fuerza o zoom»; ese ajuste
+  se quitó: la rueda siempre hace zoom, ver [zoom-pellizco-rueda](zoom-pellizco-rueda.md).)
 - `src/progress/avatar.js`: si la subida falla, el avatar queda pendiente y se reintenta al entrar, en
   vez de que el servidor lo pise.
 - `src/main.js` + `src/style.css`: pantalla Ajustes (secciones Controles, Calidad, Sonido), con menú
@@ -62,6 +63,8 @@ y controles que se puedan editar.
   - La barra del escritorio, con seis secciones, se compacta entre 900 y 1439 px. Medido sin desbordar de 900 a 1920 px.
   - Resultado: 212 tests en verde, build correcto, y las pruebas de Playwright repetidas sin errores.
 - Decisión aceptada y no cambiada: gana el último guardado del documento entero, no campo a campo. Una sesión abierta durante horas en otro dispositivo puede pisar un cambio más nuevo al guardar.
+
+- 2026-11-28 (tarea 7): se quitó el ajuste `controls.wheel` (`WHEEL_MODES`, `wheelPower`) y su selector. Sin migración SQL: `sanitizeSettings` descarta un `wheel` viejo de `profiles.settings` o del dispositivo sin errores y conserva el resto (test «migración suave» en `tests/settings.test.js`). El JSON del servidor se limpia en el siguiente guardado.
 
 ## Next
 Push a `main` aprobado por el usuario el 2026-11-06. Falta que el equipo apruebe las capturas como referencia y aplique la migración `20261106140000_player_settings.sql` en Supabase. Hasta que se aplique, los ajustes se guardan solo en el dispositivo; nada falla.

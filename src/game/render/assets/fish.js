@@ -121,6 +121,7 @@ export function fishPaletteName(theme) {
   if (!theme) return 'temperate';
   if (theme.neon || theme.cyberCity || theme.lava || theme.caldera) return null;
   if (theme.frozen || theme.ice || theme.snowSand) return null;
+  if (theme.fishPalette && FISH_PALETTES[theme.fishPalette]) return theme.fishPalette;
   if (theme.snowfall) return 'cold';
   if (theme.trees?.includes('palm')) return 'tropical';
   if (theme.lowClouds && theme.stoneWalls) return 'jungle';
@@ -924,7 +925,8 @@ export function makeFish(opts) {
     // el renderer llama a scene.updateMatrixWorld() en cada render: el pez se mueve sin que nadie
     // llame a update (la pose es una función pura del tiempo: llamarla de más no cambia nada)
     group.updateMatrixWorld = function (force) {
-      update(undefined, lastCam);
+      // oculto (p. ej. bajo el modelo del circuito de carrera) no hace falta moverlo: al volver a verse sale igual
+      if (this.visible) update(undefined, lastCam);
       THREE.Object3D.prototype.updateMatrixWorld.call(this, force);
     };
   }

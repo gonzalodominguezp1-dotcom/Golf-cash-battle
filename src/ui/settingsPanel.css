@@ -64,14 +64,6 @@
 .sp-slider input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid var(--sp-gold); }
 .sp-slider output { min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 800; color: var(--sp-gold); }
 
-/* selector segmentado */
-.sp-seg { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); }
-.sp-seg button {
-  min-width: 82px; min-height: 36px; padding: 0 14px; border-radius: 9px; border: 0; cursor: pointer;
-  background: none; color: var(--muted); font-weight: 800; font-size: 13px;
-}
-.sp-seg button.on { background: rgba(16, 185, 129, 0.25); color: #a7f3d0; box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.6) inset; }
-
 /* calidad */
 .sp-quality { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .sp-qcard {
@@ -135,8 +127,6 @@
   .sp-quality { grid-template-columns: minmax(0, 1fr); }
   .sp-keys-grid { grid-template-columns: minmax(0, 1fr); }
   .sp-slider { max-width: none; }
-  .sp-row-seg .sp-seg { flex: 1 1 100%; }
-  .sp-row-seg .sp-seg button { flex: 1 1 0; }
 }
 
 /* ---------- menú de pausa: pestañas arriba ---------- */

@@ -1,15 +1,18 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { roughTone, softDotTexture } from './textures.js';
 import { bakeStatic } from './batch.js';
+import { flattenZones, inZones, modelZonesOf, tagLayer } from './courseModelRules.js';
 import { applyWind, setWindField, updateWind, windUniforms as windShared } from './assets/wind.js';
 import { quality } from './quality.js';
 import { makeRoundTree } from './assets/roundTree.js';
+import { detailOak, setOakSight } from './assets/oakDetail.js';
+import { oakSightFocus } from './assets/oakSight.js';
 import { makePine } from './assets/pine.js';
 import { makePalm } from './assets/palm.js';
 import { makeShrub } from './assets/shrub.js';
 import { makeSnowPine, makeCactus, makeDeadTree } from './assets/specials.js';
 import { addGrass, grassGroundColor, grassMixOf } from './assets/grass.js';
+import { addAsh } from './assets/ash.js';
 import { addFlowers } from './assets/flower.js';
 import { makeRock as makeStoneRock } from './assets/rock.js';
 import { lavaMaterial } from './lava.js';
@@ -24,7 +27,20 @@ import {
 import { floraOf, groundDetailTexture, makeRiver, TERRAIN_FOCUS, warpCoord } from './flora.js';
 import { addWater, makeLilyPad, makeReeds, waterSupported, WATER_RIPPLES, WATER_TIME_WRAP } from './assets/water.js';
 import { addFish, FISH_REACH } from './assets/fish.js';
-import { lushMountains, makeGrassClump, makeLushCloud, makeLushTree, meadowGroundTexture } from './lushEnvironment.js';
+import { addAsciiNeon } from './assets/asciiNeon.js';
+import { makeEruption } from './assets/eruption.js';
+import { makeVolcanicLake, setVolcanicLakeTime, VOLCANIC_SMOKE_MARGIN } from './assets/volcanicLake.js'; // lago de lava (V3)
+import { makeVolcanicTree, makeVolcanicRock } from './assets/volcanic.js'; // árbol calcinado y roca volcánica (V2)
+// decorado por tema (theme.decor, themeDecor.js)
+import { lanternHang, makeFestoon, makeLanterns } from './assets/farolillos.js';
+import { makeTorches } from './assets/antorchas.js';
+import { BACK_VOLCANO_MOUTH, makeBackVolcano } from './assets/volcanFondo.js';
+import { makeStars } from './assets/estrellas.js';
+import { makeMotes } from './assets/motas.js';
+import { makeDecorClouds } from './assets/nubesDecor.js';
+import { makeMountains } from './assets/montanas.js';
+import { neonGlowAttribute, neonRelief, neonTerrainMaterial } from './assets/neonTerrain.js';
+import { lushMountains, makeGrassClump, makeLushCloud, meadowGroundTexture } from './lushEnvironment.js';
 
 // tiempo compartido por los sombreadores animados del agua (el viento va en assets/wind.js)
 const windUniforms = { uTime: { value: 0 } };
@@ -32,6 +48,10 @@ const RIPPLE_WINDOW = WATER_RIPPLES.life; // s de vida de un anillo del agua
 const WIND_WRAP = WATER_TIME_WRAP; // vuelta de la hora del viento (3600 s)
 // altura del terreno junto a una pista a ras de suelo (el green está a 0)
 const GROUND_Y = -0.04;
+// antorchas: cuánto sobresale del agua (m) el suelo bajo su base
+const TORCH_DRY = 0.3;
+// altura de la lava de los canales de la pista (buildLava, course.js)
+const LAVA_CHANNEL_Y = -0.09;
 
 // Cielo, terreno, agua y decorado low-poly alrededor del hoyo.
 
@@ -86,7 +106,11 @@ export function buildEnvironment(scene, course, theme, rng) {
     z: (bounds.minZ + bounds.maxZ) / 2,
     radius: Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) / 2 + 40,
   });
-  const q = quality();
+  // modo carrera: el circuito de Blender sustituye el terreno (course.model.hide), pero el decorado del tema (árboles con
+  // viento, arbustos, rocas) y el césped los pone el motor alrededor, con la calidad del dispositivo; las zonas del
+  // modelo (course.model.zones) quedan libres. La capa de fondo (montañas y nubes) y el cielo siguen
+  // interior (theme.indoor, el casino): la sala es del modelo; fuera de la pista no se planta decorado ni hierba
+  const q = course.race ? { ...quality(), terrainSeg: 0.25, grass: quality().grass * 0.4 } : theme.indoor ? { ...quality(), decor: 0, grass: 0 } : quality();
   // todo lo que no se mueve va aquí y al final se junta en pocas mallas
   const decor = new THREE.Group();
   const isNeon = !!theme.neon;
@@ -108,37 +132,73 @@ export function buildEnvironment(scene, course, theme, rng) {
         horizon: { value: new THREE.Color(theme.skyHorizon) },
         sunColor: { value: new THREE.Color(theme.sunColor) },
         sunDir: { value: sunDir },
+        away: { value: new THREE.Color(theme.skyAway ?? theme.skyHorizon) },
+        glow: { value: theme.sunGlow ?? 1 },
       },
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunColor; uniform vec3 sunDir; varying vec3 vDir;
+      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunColor; uniform vec3 sunDir; uniform vec3 away; uniform float glow; varying vec3 vDir;
         void main(){
-          float h = clamp(vDir.y, 0.0, 1.0);
-          vec3 col = mix(horizon, top, pow(h, 0.55));
-          float s = max(dot(normalize(vDir), sunDir), 0.0);
-          col += sunColor * (pow(s, 600.0) * 1.5 + pow(s, 12.0) * 0.25);
+          vec3 d = normalize(vDir);
+          float h = clamp(d.y, 0.0, 1.0);
+          // el horizonte vira de cálido (lado del sol) a azul-violeta (el opuesto): away = horizon no cambia nada
+          vec2 sh = normalize(sunDir.xz + 1e-5);
+          float side = 0.5 - 0.5 * dot(normalize(d.xz + 1e-5), sh);
+          vec3 hor = mix(horizon, away, smoothstep(0.15, 0.95, side));
+          vec3 col = mix(hor, top, pow(h, 0.55));
+          float s = max(dot(d, sunDir), 0.0);
+          col += sunColor * (pow(s, 600.0) * 1.5 + pow(s, 12.0) * 0.25 * glow + pow(s, 3.0) * 0.12 * (glow - 1.0));
           gl_FragColor = vec4(col, 1.0);
         }`,
     }),
   );
   scene.add(sky);
-  // hoyo 15: niebla magenta a media distancia (theme.cyberFog); el resto de temas, sin cambios
-  scene.fog = new THREE.Fog(theme.cyberFog ?? theme.skyHorizon, 40, 120);
+  // hoyo 15: niebla magenta a media distancia (theme.cyberFog); el estadio la lleva lejos (fogNear/fogFar: sus gradas
+  // están a 30-60 m); el resto de temas, sin cambios
+  // course.fog { near, far }: el circuito de karting (modo carrera) mide 65 m y la vista del mapa se aleja mucho
+  scene.fog = new THREE.Fog(theme.cyberFog ?? theme.fogColor ?? theme.skyHorizon, course.fog?.near ?? theme.fogNear ?? 40, course.fog?.far ?? theme.fogFar ?? 120);
 
   // --- luces ---
-  scene.add(new THREE.HemisphereLight(theme.skyHorizon, theme.groundMid, theme.ambient));
+  scene.add(new THREE.HemisphereLight(theme.hemiSky ?? theme.skyHorizon, theme.hemiGround ?? theme.groundMid, theme.ambient));
   const sun = new THREE.DirectionalLight(theme.sunColor, theme.sunIntensity);
   sun.castShadow = q.shadows;
-  sun.shadow.mapSize.set(q.shadowRes, q.shadowRes);
-  sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.02;
+  // carrera: el mapa de sombras cubre solo el circuito (~65x40 m) y no pasa de 2048: más nítido y mucho más barato
+  const shadowRes = course.race ? Math.min(q.shadowRes, 2048) : q.shadowRes;
+  sun.shadow.mapSize.set(shadowRes, shadowRes);
+  // con el sol bajo las sombras rozan el suelo: más sesgo normal contra el acné
+  sun.shadow.bias = course.race ? -0.0003 : -0.0005;
+  sun.shadow.normalBias = course.race ? 0.05 : 0.02;
   // la sombra cubre el hoyo entero (y no más: cuanto más ajustada, más nítida)
   const span = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
   // a ras de suelo la sombra se queda fija sobre el centro de la pista (shadowAnchor):
   // con una pista larga, centrada en la bola dejaba sin sombras el otro extremo
   const half = grounded ? Math.max(8, span * 0.5 + 2.5) : Math.max(8, span * 0.6 + 2);
-  const shadowAnchor = grounded ? { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2 } : null;
-  Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 80 });
+  const shadowAnchor = grounded || course.race ? { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2 } : null;
+  let sunDist = 30; // a qué distancia de su objetivo se coloca el sol (GolfGame)
+  if (course.race) {
+    // caja de la cámara de sombras ajustada al circuito: se proyectan las 8 esquinas de su caja (0..4 m de alto)
+    // sobre los ejes de la luz. Con el sol bajo hay que dejar mucho margen hacia el sol (sombras largas de lo alto)
+    sunDist = 100;
+    const cx = (bounds.minX + bounds.maxX) / 2, cz = (bounds.minZ + bounds.maxZ) / 2;
+    const f = sunDir.clone().negate();
+    const right = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize();
+    const up = new THREE.Vector3().crossVectors(right, f);
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity, d0 = Infinity, d1 = -Infinity;
+    const p = new THREE.Vector3();
+    for (const x of [bounds.minX, bounds.maxX]) for (const z of [bounds.minZ, bounds.maxZ]) for (const y of [0, 4]) {
+      p.set(x - cx, y, z - cz);
+      const u = p.dot(right), v = p.dot(up), d = sunDist - p.dot(sunDir);
+      u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); d0 = Math.min(d0, d); d1 = Math.max(d1, d);
+    }
+    const m = 2;
+    Object.assign(sun.shadow.camera, { left: u0 - m, right: u1 + m, bottom: v0 - m, top: v1 + m, near: Math.max(1, d0 - 40), far: d1 + 10 });
+  } else Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 80 });
   scene.add(sun, sun.target);
+  // luz de relleno del lado opuesto al sol (azul-violeta en la hora dorada): sin sombras
+  if (theme.fill) {
+    const fill = new THREE.DirectionalLight(theme.fill.color, theme.fill.intensity);
+    fill.position.set(...theme.fill.dir);
+    scene.add(fill);
+  }
   // contraluces de color a ambos lados: dan los bordes rosa/cian que hacen vibrar la escena
   if (theme.rim) {
     const night = theme.sunIntensity < 2;
@@ -149,6 +209,8 @@ export function buildEnvironment(scene, course, theme, rng) {
     });
   }
 
+  // capas que un modelo glTF del hoyo puede ocultar (course.model.hide): terreno con su agua, decorado y fondo
+  let mark = scene.children.length;
   // --- terreno: colinas suaves con color por altura ---
   const flora = floraOf(theme);
   const size = 220, seg = Math.round((lush ? 180 : 130) * q.terrainSeg);
@@ -173,9 +235,13 @@ export function buildEnvironment(scene, course, theme, rng) {
     }
   }
   // río que cruza el paisaje (solo en los temas donde pega): se excava en el terreno
-  const river = makeRiver(bounds, theme, rng, { grounded, enabled: flora.river && !volcano && !theme.lava });
+  const river = makeRiver(bounds, theme, rng, { grounded, enabled: flora.river && !volcano && !theme.lava && !theme.indoor });
   const waterY = river?.grounded ? river.y : theme.waterLevel;
+  // neón (N4, assets/neonTerrain.js): la misma forma de crestas, con los cerros bajo la línea de vista de la ciudad
+  const relief = isNeon ? neonRelief(bounds, theme) : null;
   const baseHeight = (x, z) => {
+    // modo carrera: el campo del modelo es plano a y = 0; árboles, hierba y rocas se plantan a esa altura
+    if (course.race) return 0;
     // fuera del volcán: llanura de ceniza con lomas al pie de la montaña
     if (volcano) return FOOT - 0.4 + fbm(x * 0.05, z * 0.05) * 5 * THREE.MathUtils.smoothstep(volcano.q(x, z), 2.8, 4.5);
     const d = distToBounds(bounds, x, z);
@@ -190,7 +256,9 @@ export function buildEnvironment(scene, course, theme, rng) {
       const ridge2 = 1.0 - Math.abs(n2 * 2 - 1);
       // Exponencial para culminar en picos angulares y agujas puntiagudas estilo cyberpunk
       const sharpPeak = Math.pow(ridge1, 2.6) * 16.0 + Math.pow(ridge2, 2.2) * 6.0;
-      return theme.terrainOffset - 0.6 + (sharpPeak - 4.5) * ramp;
+      // N4: lo que sobresale se baja para no tapar el pie de la ciudad; la sierra vuelve detrás de ella. Con d < 8
+      // (pista y 5 m alrededor) ramp = 0 y la altura es la de antes, exacta
+      return relief.height(x, z, (sharpPeak - 4.5) * ramp, ramp);
     }
     if (grounded) {
       // meseta plana junto a la pista (la rejilla es de 2 m: con margen para no
@@ -207,9 +275,15 @@ export function buildEnvironment(scene, course, theme, rng) {
     const ramp = THREE.MathUtils.smoothstep(d, 2, 16);
     return theme.terrainOffset * (1 - ramp * 0.3) - 0.55 + fbm(x * 0.06, z * 0.06) * 9 * ramp - 2.2 * ramp + ramp * ramp * 1.5;
   };
-  const heightAt = river ? (x, z) => river.carve(x, z, baseHeight(x, z)) : baseHeight;
+  // zonas del modelo glTF del hoyo (course.model.zones): el terreno se allana bajo sus estructuras y el decorado
+  // no sale dentro. Sin zonas (todos los demás hoyos) no cambia nada
+  const zones = modelZonesOf(course);
+  const blocked = (x, z, margin) => zones.length > 0 && inZones(zones, x, z, margin);
+  const heightAt = flattenZones(river ? (x, z) => river.carve(x, z, baseHeight(x, z)) : baseHeight, zones);
+  // el modelo glTF del hoyo asienta sus estructuras (nodos vis_struct_*) en este terreno (courseModel.js)
+  scene.userData.terrainHeightAt = heightAt;
   for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
-  if (grounded && !course.noCup) {
+  if (grounded && !course.noCup && !course.race) {
     // sin losa debajo, el terreno se vería dentro del agujero: se hunden los
     // vértices de las celdas que tocan el hoyo (quedan tapados por el green)
     const [hx, hz] = course.cup, cell = (size / seg) * (focus ? TERRAIN_FOCUS : 1) + CUP_R + 0.02;
@@ -249,46 +323,38 @@ export function buildEnvironment(scene, course, theme, rng) {
     c.toArray(colors, i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  // neón: el brillo de la rejilla se apaga bajo la pista y junto a ella (assets/neonTerrain.js)
+  if (isNeon) geo.setAttribute('aGlow', neonGlowAttribute(pos, (x, z) => distToBounds(bounds, x, z)));
   geo.computeVertexNormals();
   const terrainMat = isNeon
-    ? new THREE.MeshStandardMaterial({
-        map: getCyberGridTexture(theme.neon[0], theme.groundLow ?? 0x070814),
-        color: 0x14182a,
-        roughness: 0.45,
-        metalness: 0.65,
-        flatShading: true,
-        vertexColors: true,
-      })
+    ? neonTerrainMaterial(getCyberGridTexture(theme.neon[0], theme.groundLow ?? 0x070814))
     : lush
     ? new THREE.MeshStandardMaterial({ vertexColors: true, map: meadowGroundTexture(), roughness: 0.95 })
     : new THREE.MeshLambertMaterial({ vertexColors: true, map: flora.ground ? groundDetailTexture(flora.ground) : null });
   // la textura de detalle se repite cada ~3 m (con la malla deformada, las UV van en metros)
   if (terrainMat.map && !isNeon) terrainMat.map.repeat.set(size / 3, size / 3);
-  const terrain = new THREE.Mesh(geo, terrainMat);
+  let terrain = new THREE.Mesh(geo, terrainMat);
   terrain.receiveShadow = true;
+  if (isNeon) terrain.name = 'neon-terrain';
   scene.add(terrain);
 
   // --- agua ---
   let water = null, fish = null;
   if (volcano) {
-    // dentro del volcán hay un lago de lava de verdad (costra que se mueve y se
-    // rompe); fuera, nada de agua
-    const lake = lavaMaterial({ flow: [0.15, 0.1], scale: 0.35, heat: -0.08 });
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.12, 64), lake);
-    disc.rotation.x = -Math.PI / 2;
-    disc.scale.set(volcano.rx, volcano.rz, 1);
-    disc.position.set(volcano.cx, theme.waterLevel, volcano.cz);
-    scene.add(disc);
-    animated.push((t) => (lake.uniforms.uTime.value = t));
+    // lago de lava (V3, assets/volcanicLake.js): se crea al final, con su tirada del rng
   } else if (waterSupported(theme)) {
     // agua nueva (assets/water.js): rejilla con la MISMA malla que el terreno (seg y warp) para que la espuma caiga en la
     // orilla, cinta para el río, un material compartido; el tiempo es el del viento. A ras de suelo solo se dibuja con río.
     // rng: 0 tiradas (el agua es determinista por el terreno).
+    // neón (2026-11-23): agua tóxica con motas y vapor (assets/neonWater.js, rng propio: 0 tiradas), repartidos cerca de
+    // la pista (`area`); sin peces (y sin su tirada del rng: el decorado neón no cambia de sitio). La física no cambia.
     if (!grounded || river) {
-      water = addWater(scene, { size, y: waterY, heightAt, river, level: q.lod, theme, warp: focus ? warpCoord : null, seg });
+      const cxF = (bounds.minX + bounds.maxX) / 2, czF = (bounds.minZ + bounds.maxZ) / 2;
+      const reach = Math.max((bounds.maxX - bounds.minX) / 2, (bounds.maxZ - bounds.minZ) / 2);
+      const area = isNeon ? { x: cxF, z: czF, r: reach + 12 } : null;
+      water = addWater(scene, { size, y: waterY, heightAt, river, level: q.lod, theme, warp: focus ? warpCoord : null, seg, area });
       // peces (assets/fish.js): solo con agua dibujada; 1 tirada fija del rng del hoyo (también sin sitios)
-      if (water) {
-        const cxF = (bounds.minX + bounds.maxX) / 2, czF = (bounds.minZ + bounds.maxZ) / 2;
+      if (water && !isNeon) {
         fish = addFish(scene, {
           rng,
           y: waterY,
@@ -296,35 +362,51 @@ export function buildEnvironment(scene, course, theme, rng) {
           river,
           courseDist: (x, z) => distToBounds(bounds, x, z),
           tee: course.tee,
-          area: { x: cxF, z: czF, r: Math.max((bounds.maxX - bounds.minX) / 2, (bounds.maxZ - bounds.minZ) / 2) + FISH_REACH },
+          area: { x: cxF, z: czF, r: reach + FISH_REACH },
           theme,
           level: q.lod,
         });
       }
     }
+  } else if (theme.lava) {
+    // lava (sin caldera): plano de lava de V3, se crea al final con su tirada del rng
   } else if (!isNeon) {
-    // neón/cyber2078 (2026-11-19): sin agua en el entorno (la física no cambia; los canales `water` los dibuja course.js).
-    // plano viejo: solo ciudad y lava. Las olas se mueven en la tarjeta gráfica (antes se recalculaban en el procesador)
+    // (neón entra arriba con waterSupported desde 2026-11-23; los canales `water` del hoyo 15 los sigue dibujando course.js.)
+    // plano viejo: solo ciudad sin neón y lava. Las olas se mueven en la tarjeta gráfica (antes se recalculaban en el procesador)
     const waterGeo = new THREE.PlaneGeometry(size, size, 90, 90);
     waterGeo.rotateX(-Math.PI / 2);
-    const waterMat = theme.lava
-      ? new THREE.MeshPhongMaterial({ color: theme.water, emissive: 0xff3a0a, emissiveIntensity: 0.9, shininess: 30, flatShading: true })
-      : new THREE.MeshPhongMaterial({ color: theme.water ?? (theme.sunIntensity < 2 ? 0x1b5f86 : 0x2bb3e6), shininess: 110, specular: 0xffffff, transparent: true, opacity: 0.86, flatShading: true });
-    waterShader(waterMat, theme);
+    const waterMat = new THREE.MeshPhongMaterial({ color: theme.water ?? (theme.sunIntensity < 2 ? 0x1b5f86 : 0x2bb3e6), shininess: 110, specular: 0xffffff, transparent: true, opacity: 0.86, flatShading: true });
+    waterShader(waterMat);
     const water = new THREE.Mesh(waterGeo, waterMat); // (plano viejo: solo ciudad y lava)
     water.position.y = theme.waterLevel;
     // a ras de suelo el terreno no baja hasta el agua: no se dibuja (salvo por el cauce del río)
     if (river?.grounded) water.position.y = river.y;
     if (!grounded || river) scene.add(water);
-    if (theme.lava) animated.push((t) => (water.material.emissiveIntensity = 0.9 + Math.sin(t * 1.7) * 0.25));
   }
 
+  mark = tagLayer(scene, mark, 'terrain');
   // --- decorado ---
+  // aspecto de farolillos, guirnalda, estrellas, motas y nubes de este tema (themeDecor.js)
+  const look = theme.decor ?? {};
+  const decorParts = [];
+  const addDecor = (part) => {
+    if (!part) return; // sin postes o sin tramos de guirnalda: no hay nada que dibujar
+    scene.add(part.group);
+    if (part.update) animated.push((t) => part.update(t));
+    decorParts.push(part);
+  };
+  // El decorado nuevo ocupa las `n` tiradas del antiguo: gasta n - 1 sin usarlas y la última es su semilla. Así el
+  // total no cambia y lo que viene detrás (nieve, erupción, lago de lava) sale igual.
+  const replaceDraws = (n, make) => {
+    skipDraws(rng, make ? n - 1 : n);
+    if (make) addDecor(make());
+  };
+  const lanternSpots = [], festoonPosts = [];
   // lo que queda lejos de la pista no proyecta sombra (no entra en la caja de la sombra)
   // y, en los temas lisos, se dibuja con menos detalle
   const FAR = 15;
   const place = (minD, maxD, tries, fn) => {
-    for (let i = 0; i < Math.round(tries * q.decor); i++) {
+    for (let i = 0; i < Math.round(tries * q.decor * (course.race ? 1.2 : 1)); i++) { // carrera: el circuito es abierto, más arbolado
       const x = (bounds.minX + bounds.maxX) / 2 + (rng() - 0.5) * 2 * (maxD + 8);
       const z = (bounds.minZ + bounds.maxZ) / 2 + (rng() - 0.5) * 2 * (maxD + 12);
       const d = distToBounds(bounds, x, z);
@@ -333,6 +415,9 @@ export function buildEnvironment(scene, course, theme, rng) {
       // nada bajo el agua, ni dentro o encima del volcán, ni en el cauce del río
       if (volcano ? volcano.q(x, z) < 2.9 : y < waterY + 0.25) continue;
       if (river && river.dist(x, z) < river.w + 1.1) continue;
+      if (blocked(x, z, 1.2)) continue; // dentro de una estructura del modelo (templo, ruinas...)
+      // claro alrededor de los árboles del hoyo (los que tocan la bola)
+      if (course.trees?.some((t) => Math.hypot(x - t.x, z - t.z) < 5)) continue;
       const before = decor.children.length;
       fn(x, y, z, d);
       if (d > FAR) for (let k = before; k < decor.children.length; k++) decor.children[k].traverse((o) => (o.castShadow = false));
@@ -340,40 +425,50 @@ export function buildEnvironment(scene, course, theme, rng) {
   };
   const detail = (d) => (d > FAR ? Math.max(0, q.lod - 1) : q.lod);
 
+  let ascii = null, cyber = null;
   if (isNeon) {
     // Props perimetrales minimalistas, elegantes y bien separados del campo
     place(3.0, 12, 12, (x, y, z) => {
-      decor.add(makeCyberPylon(x, y, z, theme.neon, rng() > 0.7));
+      decor.add(makeCyberPylon(x, y, z, theme.neon, rng() > 0.7, { level: q.lod, animated }));
     });
     place(3.5, 14, 8, (x, y, z) => {
-      decor.add(makeHoloCrystal(x, y, z, theme.neon, rng, animated));
+      decor.add(makeHoloCrystal(x, y, z, theme.neon, rng, animated, { level: q.lod }));
     });
 
-    // Megaciudad de rascacielos lejanos, searchlights y tráfico aéreo limpio
-    setupCyberpunkEnvironment(scene, decor, bounds, theme, rng, animated, q);
+    // nubes, pilares de energía y naves con textura ASCII, lejos (assets/asciiNeon.js, 2026-11-23): ≤ 3 llamadas,
+    // rng propio (0 tiradas: el decorado neón no se mueve), se mueven en el sombreador. Sin física.
+    ascii = addAsciiNeon(scene, { bounds, theme, level: q.lod, animated });
+    // ciudad lejana (assets/neonCity.js, N2: deja libres los pilares ASCII), searchlights y tráfico aéreo.
+    // rng propio: las tiradas de la ciudad vieja se conservan (se descartan) y el decorado no se mueve
+    cyber = setupCyberpunkEnvironment(scene, decor, bounds, theme, rng, animated, q, { ascii: ascii.group });
     // ciudad propia del hoyo 15 (cables y letreros); los demás neón no la reciben
     if (theme.cyberCity) buildCyberCity(scene, decor, bounds, theme, rng, animated, q);
   } else if (lush) {
     // copas y rocas lisas, arbustos y matas de hierba curvas
-    const leaves = (theme.leaves ?? [0x3bb54a]).map((color) => applyWind(new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.8 }), { layer: 'canopy' }));
     const grass = applyWind(new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.groundHigh).multiplyScalar(0.9), vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), { layer: 'grass' });
     const [tx, tz] = course.tee;
     const clear = (x, z) => !grounded || Math.hypot(x - tx, z - tz) > 9;
-    place(grounded ? 4.5 : 2.2, 40, 140, (x, y, z, d) => {
+    // carrera: árboles a escala real junto a los edificios del circuito (copas de ~8-12 m) y más lejos de la pista
+    place(course.race ? 9 : grounded ? 4.5 : 2.2, 40, 140, (x, y, z, d) => {
       if (!clear(x, z)) return;
       const kind = theme.trees[Math.floor(rng() * theme.trees.length)];
       if (kind === 'rockpile' && d < ROCK_PILE_MIN_D) return; // el montón es ancho (radio hasta ~2,7 m): más lejos de la pista
-      const tree = natureTree(kind, rng, x, y, z, theme, detail(d)) ?? makeLushTree(kind, rng, x, y, z, leaves, detail(d));
+      const tree = natureTree(kind, rng, x, y, z, theme, detail(d));
+      if (course.race) tree.scale.multiplyScalar(RACE_TREE_SCALE * (0.85 + rng() * 0.35));
       tree.userData.swayRoot = true;
       decor.add(tree);
     });
-    place(grounded ? 3.2 : 2, 22, 60, (x, y, z, d) => clear(x, z) && decor.add(makeNatureShrub(rng, x, y, z, theme, detail(d))));
+    place(course.race ? 6 : grounded ? 3.2 : 2, 22, 60, (x, y, z, d) => {
+      if (!clear(x, z)) return;
+      const shrub = makeNatureShrub(rng, x, y, z, theme, detail(d));
+      if (course.race) shrub.scale.multiplyScalar(RACE_SHRUB_SCALE);
+      decor.add(shrub);
+    });
     place(grounded ? 2.8 : 1.8, 30, 34, (x, y, z, d) => clear(x, z) && decor.add(makeNatureRock(rng, x, y, z, theme, detail(d))));
     // las flores (assets/flower.js) se añaden con el césped, más abajo
     // matas sueltas de hoy: solo si el césped nuevo no las sustituye (addGrass ya lleva matas altas)
     if (!newGrass) place(grounded ? 1.6 : 1, 16, 220, (x, y, z) => decor.add(makeGrassClump(rng, x, y, z, grass)));
   } else {
-    const leaves = theme.leaves?.map((color) => applyWind(new THREE.MeshLambertMaterial({ color, flatShading: true }), { layer: 'canopy' }));
     // a ras de suelo nada pisa el antegreen, y detrás del tee queda un claro para la cámara
     const [tx, tz] = course.tee;
     const clear = (x, z) => !grounded || Math.hypot(x - tx, z - tz) > 9;
@@ -381,7 +476,7 @@ export function buildEnvironment(scene, course, theme, rng) {
       if (!clear(x, z)) return;
       const kind = theme.trees[Math.floor(rng() * theme.trees.length)];
       if (kind === 'rockpile' && d < ROCK_PILE_MIN_D) return; // el montón es ancho (radio hasta ~2,7 m): más lejos de la pista
-      const tree = natureTree(kind, rng, x, y, z, theme, detail(d)) ?? makeTree(kind, rng, x, y, z, leaves);
+      const tree = natureTree(kind, rng, x, y, z, theme, detail(d));
       // los árboles se mecen con el viento (en el sombreador, ver assets/wind.js)
       tree.userData.swayRoot = true;
       decor.add(tree);
@@ -391,26 +486,49 @@ export function buildEnvironment(scene, course, theme, rng) {
     if (flora.ground === 'grass') place(grounded ? 2.2 : 1.4, 14, 55, (x, y, z, d) => clear(x, z) && decor.add(makeNatureShrub(rng, x, y, z, theme, detail(d))));
     place(grounded ? 2.2 : 1.9, 10, 16, (x, y, z, d) => clear(x, z) && decor.add(makeNatureRock(rng, x, y, z, theme, detail(d), 'group')));
     // matas sueltas de hoy: solo en los temas sin césped nuevo (lava y caldera siguen como estaban)
-    if (!newGrass) place(grounded ? 1.6 : 1, 14, 90, (x, y, z) => decor.add(makeTuft(rng, x, y, z, theme)));
-    if (theme.lanterns) {
-      // farolillos alrededor de la pista; solo unos pocos llevan luz real (cada luz cuesta en el móvil)
-      const spots = theme.lanterns === 'many' ? perimeterSpots(course, grounded ? 1.7 : 1.3, 3.2) : [];
+    // lava y caldera: sus matas son de ceniza (addAsh, más abajo); las de hoy ya no se usan allí
+    if (!newGrass && !theme.lava && !theme.caldera) place(grounded ? 1.6 : 1, 14, 90, (x, y, z) => decor.add(makeTuft(rng, x, y, z, theme)));
+    if ((theme.lanterns && look.lanterns) || (theme.festoon && look.festoon)) {
+      // postes alrededor de la pista (con farolillo o con la guirnalda; sunset: hasta 4 farolillos sueltos); solo unos pocos llevan luz real (cada luz cuesta en el móvil)
+      const spots = theme.lanterns !== true ? perimeterSpots(course, grounded ? 1.7 : 1.3, 3.2) : [];
       if (!spots.length) place(grounded ? 1.7 : 1.2, grounded ? 3.5 : 3, 30, (x, y, z) => spots.length < 4 && spots.push([x, z]));
-      const lamps = spots.map(([x, z], i) => {
-        const lamp = theme.torches && i % 2 ? makeTorch(x, heightAt(x, z), z, i < 6) : makeLantern(x, heightAt(x, z), z, i, i < 6);
-        decor.add(lamp);
-        return lamp;
+      const lamps = [];
+      spots.forEach(([x, z], i) => {
+        const y = heightAt(x, z), lit = i < 6;
+        if (theme.festoon) festoonPosts.push({ x, y, z });
+        if (theme.lanterns) {
+          // mira hacia la pista, y su luz va con él
+          const spot = { x, y, z, i, face: faceCourse(course, x, z) };
+          lanternSpots.push(spot);
+          if (lit) lamps.push(lanternLight(spot, look.lanterns.colors));
+        }
       });
-      if (theme.festoon) decor.add(festoon(lamps));
+      if (lamps.length) decor.add(...lamps);
       animated.push((t) => {
         for (const l of lamps) {
           const f = 1 + Math.sin(t * 9 + l.userData.phase) * 0.06 + Math.sin(t * 23 + l.userData.phase * 3) * 0.04;
-          if (l.userData.light) l.userData.light.intensity = l.userData.base * f;
-          l.userData.halo.material.opacity = 0.55 * f;
-          if (l.userData.flame) l.userData.flame.scale.set(1, f * 1.1, 1);
+          l.userData.light.intensity = l.userData.base * f;
         }
       });
     }
+  }
+  // --- los árboles del hoyo (course.trees): fuera del campo, la bola que salta rebota en ellos ---
+  if (course.trees && !isNeon) {
+    // el árbol redondo del decorado (assets/roundTree.js), variante «ancho» (copa en paraguas) a lo grande: su tronco
+    // mide ~t.r a la altura a la que vuela la bola. Semilla fija y sin girar: el tronco queda centrado en (t.x, t.z).
+    // Con su propio rng: no gasta tiradas del decorado (lo de detrás sale igual)
+    const { leaves, bark } = roundTreePalette(theme);
+    course.trees.forEach((t, i) => {
+      // siempre en Alto (con las tarjetas de hojas que rompen la silueta): es un solo árbol y se ve de cerca
+      const oak = detailOak(makeRoundTree(mulberry32(OAK_SEED + i), 'high', bark === undefined ? { leaves, variant: 2 } : { leaves, bark, variant: 2 }));
+      oak.scale.setScalar(t.r * OAK_SCALE_PER_R);
+      oak.position.set(t.x, heightAt(t.x, t.z) - 0.05, t.z);
+      decor.add(oak);
+    });
+    // la copa no tapa el rincón del hoyo ni la bola (assets/oakSight.js): el foco se pone en cada frame, así manda
+    // el hoyo que se juega aunque haya otro montado (los materiales del roble son compartidos)
+    const sight = oakSightFocus(course, bounds, heightAt);
+    animated.push((t, dt, ball) => setOakSight(sight, ball));
   }
   // --- orillas del río: piedras, juncos y nenúfares (solo cerca: de lejos no se ven) ---
   if (river) {
@@ -423,10 +541,12 @@ export function buildEnvironment(scene, course, theme, rng) {
         const lat = sideK * (river.w + 0.15 + rng() * 1.1);
         const [x, z] = river.along(t + (rng() - 0.5), lat);
         const d = distToBounds(bounds, x, z);
-        if (d < 1.5 || r > 0.62 * q.decor + 0.15) continue;
+        if (d < 1.5 || r > 0.62 * q.decor + 0.15 || blocked(x, z, 0.6)) continue;
         const y = heightAt(x, z);
         const before = decor.children.length;
-        if (r < 0.22) decor.add(rockAt(x, Math.max(y, river.y - 0.1), z));
+        // a ras de suelo, las piedras de la orilla tampoco pisan el claro del tee (salida pegada al borde: El Viejo Roble)
+        const teeClear = grounded && Math.hypot(x - course.tee[0], z - course.tee[1]) < 7.5;
+        if (r < 0.22) { if (!teeClear) decor.add(rockAt(x, Math.max(y, river.y - 0.1), z)); }
         else if (greenBank && y > river.y - 0.05) decor.add(makeReeds(rng, x, y, z, { level: detail(d) }));
         if (d > FAR) for (let k = before; k < decor.children.length; k++) decor.children[k].traverse((o) => (o.castShadow = false));
       }
@@ -452,7 +572,21 @@ export function buildEnvironment(scene, course, theme, rng) {
         reach: GRASS_REACH,
         tint: grassTint,
         // fuera del agua y del cauce, y sin tapar el tee (la cámara está ahí detrás)
-        ok: (x, z, y) => y > waterY + 0.18 && (!river || river.dist(x, z) > river.w + 0.3) && Math.hypot(x - tx0, z - tz0) > 1.2,
+        ok: (x, z, y) => y > waterY + 0.18 && (!river || river.dist(x, z) > river.w + 0.3) && Math.hypot(x - tx0, z - tz0) > 1.2 && !blocked(x, z, 0.2),
+      })
+    : null;
+
+  // --- ceniza (lava y caldera, assets/ash.js): matas grises sobre el suelo de ceniza; sustituye a makeTuft ---
+  const ashField = theme.lava || theme.caldera
+    ? addAsh(scene, {
+        bounds,
+        heightAt,
+        rng,
+        level: q.lod,
+        theme,
+        reach: 8,
+        // fuera del cráter (el lago de lava del volcán) y sin tapar el tee
+        ok: (x, z, y) => (volcano ? volcano.q(x, z) >= 2.9 : y > waterY + 0.18) && Math.hypot(x - tx0, z - tz0) > 1.2,
       })
     : null;
 
@@ -469,46 +603,32 @@ export function buildEnvironment(scene, course, theme, rng) {
           reach: FLOWER_REACH,
           // como las flores de antes: ni bajo el agua ni en el cauce, y a ras de suelo algo más lejos de la pista
           ok: (x, z, y, d) =>
-            d >= (grounded ? 1.6 : 1.2) && y >= waterY + 0.25 && (!river || river.dist(x, z) >= river.w + 1.1) && Math.hypot(x - tx0, z - tz0) > 1.2,
+            d >= (grounded ? 1.6 : 1.2) && y >= waterY + 0.25 && (!river || river.dist(x, z) >= river.w + 1.1) && Math.hypot(x - tx0, z - tz0) > 1.2 && !blocked(x, z, 0.3),
         })
       : null;
 
+  mark = tagLayer(scene, mark, 'decor');
+  // volcán de fondo (lava sin caldera): su sitio y su luz. De su boca sale la erupción; la montaña se crea al final
+  let backVolcano = null;
   if (volcano) volcanoShell(scene, course, volcano, animated);
-  else if (theme.lava) volcanoBackdrop(scene, course, bounds, heightAt, animated, rng);
-  if (theme.mountains) lush ? lushMountains(scene, theme.mountains, theme.skyHorizon, rng) : distantMountains(scene, theme.mountains, rng);
+  else if (theme.lava) backVolcano = backVolcanoSite(scene, bounds, heightAt, animated);
+  // montañas lejanas: las de la familia lush (meadowDay) como antes; el resto, con su ficha (themeDecor.js) y las 96 tiradas del antiguo
+  mark = scene.children.length;
+  if (lush && theme.mountains) lushMountains(scene, theme.mountains, theme.skyHorizon, rng);
+  else if (theme.mountains) replaceDraws(96, look.mountains && (() => makeMountains({ rng, level: q.lod, style: look.mountains })));
+  tagLayer(scene, mark, 'backdrop');
 
   // --- nubes ---
-  // nubes de algodón (solo para temas naturales, no en neón cyberpunk)
-  if (theme.clouds && !isNeon) {
+  // las lisas de la familia lush; las del resto de temas son las de assets/nubesDecor.js
+  if (theme.clouds && lush) {
     const cloudDetail = [2, 3, 4][q.lod];
-    // de día (lowClouds): más bajas, más gordas y de un blanco que apenas se sombrea
-    const low = !!theme.lowClouds;
-    const cloudMat = new THREE.MeshLambertMaterial({ color: theme.clouds, emissive: theme.clouds, emissiveIntensity: low ? 0.45 : 0.3 });
     const clouds = [];
     // decorado suave: nubes lisas y altas, que no se apoyan en el horizonte
-    const lushCloudMat = lush ? new THREE.MeshLambertMaterial({ color: theme.clouds, emissive: theme.clouds, emissiveIntensity: 0.55, vertexColors: true }) : null;
-    for (let i = 0; i < 12 && lush; i++) {
+    const lushCloudMat = new THREE.MeshLambertMaterial({ color: theme.clouds, emissive: theme.clouds, emissiveIntensity: 0.55, vertexColors: true });
+    for (let i = 0; i < 12; i++) {
       const g = makeLushCloud(rng, lushCloudMat, cloudDetail);
       const a = rng() * Math.PI * 2, r = 55 + rng() * 55;
       g.position.set(Math.cos(a) * r, 24 + rng() * 16, Math.sin(a) * r);
-      g.userData.speed = 0.4 + rng() * 0.6;
-      clouds.push(g);
-      scene.add(g);
-    }
-    for (let i = 0; i < 12 && !lush; i++) {
-      const n = 3 + Math.floor(rng() * 4);
-      const parts = [];
-      for (let k = 0; k < n; k++) {
-        const r = (1.5 + rng() * 2) * (low ? 1.5 : 1);
-        const geo = new THREE.IcosahedronGeometry(r, 2);
-        geo.scale(1, 0.62, 1);
-        // la parte central más alta: forma de cúmulo
-        geo.translate(k * 2 - n, rng() * 1 + (k > 0 && k < n - 1 ? 0.6 : 0), rng() * 1.5);
-        parts.push(geo);
-      }
-      const g = new THREE.Mesh(mergeGeometries(parts), cloudMat);
-      const a = rng() * Math.PI * 2, r = low ? 45 + rng() * 55 : 50 + rng() * 60;
-      g.position.set(Math.cos(a) * r, low ? 11 + rng() * 14 : 18 + rng() * 22, Math.sin(a) * r);
       g.userData.speed = 0.4 + rng() * 0.6;
       clouds.push(g);
       scene.add(g);
@@ -519,67 +639,103 @@ export function buildEnvironment(scene, course, theme, rng) {
         if (cl.position.x > 120) cl.position.x = -120;
       }
     });
+  } else if (theme.clouds && !isNeon) {
+    // tiradas de cada una de las 12 nubes de antes: cuántos bultos, 3 por bulto, y ángulo, radio, altura y velocidad
+    const oldDraws = () => 3 * (3 + Math.floor(rng() * 4)) + 4;
+    for (let i = 0; i < 11; i++) skipDraws(rng, oldDraws());
+    replaceDraws(oldDraws(), look.clouds && (() => makeDecorClouds({
+      rng, level: q.lod, style: look.clouds, sunDir: theme.sunDir,
+      center: [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2],
+    })));
   }
 
   if (theme.stars) {
-    const n = 500;
-    const pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      const a = rng() * Math.PI * 2, y = 0.12 + rng() * 0.88, r = Math.sqrt(1 - y * y);
-      pos.set([Math.cos(a) * r * 170, y * 170, Math.sin(a) * r * 170], i * 3);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, sizeAttenuation: true, fog: false, transparent: true }));
-    scene.add(stars);
+    // las 500 estrellas de antes: 2 tiradas cada una
+    replaceDraws(1000, look.stars && (() => makeStars({ rng, level: q.lod, style: look.stars })));
     if (!isNeon) {
       const moon = new THREE.Mesh(new THREE.SphereGeometry(6, 24, 16), new THREE.MeshBasicMaterial({ color: 0xf4f1dc, fog: false }));
       moon.position.copy(sunDir).multiplyScalar(160);
       scene.add(moon);
     }
-    animated.push((t) => (stars.material.opacity = 0.75 + Math.sin(t * 2) * 0.2));
   }
 
-  // nieve que cae, hojas, luciérnagas o brasas que suben
-  const fl = theme.floaters ?? (theme.snowfall ? { color: 0xffffff, count: 600, size: 0.07, speed: -0.6 } : null);
-  if (fl) {
-    const n = fl.count, H = 14;
-    const pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) pos.set([(rng() - 0.5) * 40, rng() * H, (rng() - 0.5) * 40], i * 3);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const mat = new THREE.PointsMaterial({ color: fl.color, size: fl.size, transparent: true, opacity: 0.9, depthWrite: false });
-    if (fl.glow) mat.blending = THREE.AdditiveBlending;
-    const pts = new THREE.Points(g, mat);
-    pts.frustumCulled = false;
-    scene.add(pts);
-    animated.push((t, dt) => {
-      const p = g.attributes.position;
-      for (let i = 0; i < n; i++) {
-        let y = p.getY(i) + dt * fl.speed * (1 + (i % 5) * 0.2);
-        if (y < 0) y += H;
-        if (y > H) y -= H;
-        p.setY(i, y);
-        p.setX(i, p.getX(i) + Math.sin(t + i) * dt * 0.25);
-        p.setZ(i, p.getZ(i) + Math.cos(t * 0.7 + i) * dt * 0.15);
-      }
-      p.needsUpdate = true;
-      if (fl.glow) mat.opacity = 0.7 + Math.sin(t * 3) * 0.25;
-    });
+  // motas: luciérnagas, neón, brasas u hojas; sin motas, la nieve que cae (los de antes: 3 tiradas por punto)
+  if (theme.floaters) {
+    replaceDraws(3 * theme.floaters.count, look.motes && (() => makeMotes({ rng, level: q.lod, style: look.motes })));
+  } else if (theme.snowfall) {
+    replaceDraws(3 * 600, look.snow && (() => makeMotes({ rng, level: q.lod, style: look.snow })));
   }
+
+  // montañas de los temas sin fondo de antes (propuestas aprobadas): una tirada, al final, para no mover el decorado de antes
+  mark = scene.children.length;
+  if (!theme.mountains && look.mountains) addDecor(makeMountains({ rng, level: q.lod, style: look.mountains }));
+  tagLayer(scene, mark, 'backdrop');
+
+  // erupción (assets/eruption.js): columna de ceniza y brasas sobre el cráter; solo volcán y caldera.
+  // Va al final: su única tirada del rng no mueve el decorado de antes. Sin luces ni física.
+  let eruption = null;
+  if (theme.eruption) {
+    const from = volcano ? { center: [volcano.cx, volcano.cz], radius: 9, base: RIM } : backVolcano.eruption;
+    eruption = makeEruption({ rng, ...from, level: q.lod, wind: [1, 0.3] });
+    scene.add(eruption.group);
+    animated.push((t) => eruption.update(t));
+  }
+  // lago de lava (V3): disco del cráter (caldera) o plano de la lava (volcano). Va al final, tras la erupción, para
+  // que su tirada no mueva el decorado de antes. Una malla y el humo de puntos (2 llamadas).
+  let lavaLake = null;
+  if (volcano) {
+    // humo solo sobre lava: el lago que asoma alrededor de la pista y los canales de lava de la pista
+    const smokeAt = (x, z) => lavaSurfaceAt(course, x + volcano.cx, z + volcano.cz, theme.waterLevel);
+    lavaLake = makeVolcanicLake(rng, q.lod, { shape: 'disc', rx: volcano.rx, rz: volcano.rz, smokeAt });
+    lavaLake.position.set(volcano.cx, theme.waterLevel, volcano.cz);
+  } else if (theme.lava && (!grounded || river)) {
+    // aquí la lava asoma donde el terreno baja de su altura
+    const smokeAt = (x, z) => (heightAt(x, z) < theme.waterLevel - 0.1 ? lavaSurfaceAt(course, x, z, theme.waterLevel) : null);
+    lavaLake = makeVolcanicLake(rng, q.lod, { shape: 'plane', rx: size / 2, rz: size / 2, smokeAt });
+    lavaLake.position.y = theme.waterLevel;
+  }
+  if (lavaLake) {
+    scene.add(lavaLake);
+    animated.push((t) => setVolcanicLakeTime(t));
+  }
+
+  mark = scene.children.length;
+  // farolillos y guirnalda: los de antes no tiraban, así que su tirada (una cada uno) va lo último
+  if (theme.lanterns && look.lanterns) addDecor(makeLanterns({ rng, spots: lanternSpots, level: q.lod, style: look.lanterns }));
+  // antorchas: sitios fijos en tierra firme (0 tiradas) y una tirada del rng; sin luces (fase F2)
+  if (theme.torches && look.torches) {
+    const dry = (x, z) => heightAt(x, z) >= waterY + TORCH_DRY && (!river || river.dist(x, z) > river.w + 0.8) && !blocked(x, z, 0.8);
+    const spots = torchSpots(course, look.torches, dry).map(([x, z]) => ({ x, y: heightAt(x, z), z }));
+    addDecor(makeTorches({ rng, spots, level: q.lod, style: look.torches }));
+  }
+  // volcán de fondo: su tirada va lo último, para que la erupción y el lago de lava salgan igual
+  if (backVolcano && look.backVolcano) {
+    const mountain = makeBackVolcano({ rng, level: q.lod, style: look.backVolcano });
+    mountain.group.position.set(...backVolcano.at);
+    mountain.group.userData.gcbLayer = 'backdrop';
+    addDecor(mountain);
+  }
+  if (theme.festoon && look.festoon) addDecor(makeFestoon({ rng, spots: festoonPosts, level: q.lod, style: look.festoon }));
 
   bakeStatic(decor, scene, { center: new THREE.Vector3((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2) });
+  tagLayer(scene, mark, 'decor'); // farolillos, antorchas, guirnalda y el decorado horneado
   return {
     sun,
     sunDir,
+    sunDist,
     shadowAnchor,
     river,
-    update: (t, dt) => animated.forEach((f) => f(t, dt)),
+    // altura del terreno dibujado (solo dibujo y decorado; la física no la usa)
+    heightAt,
+    // ball: posición dibujada de la bola (la usa el recorte de la copa del roble; sin ella, solo el rincón)
+    update: (t, dt, ball) => animated.forEach((f) => f(t, dt, ball)),
     // trozos de hierba y de flores lejanos: fuera
     lod: (cam) => {
       grassField?.update(cam);
+      ashField?.update(cam);
       flowerField?.update(cam);
-      if (fish) {
+      // carrera: el agua y los peces quedan bajo el modelo (capa 'terrain' oculta): no se mueven para nadie
+      if (fish && (!course.race || fish.group.visible)) {
         // oculta el pez a > FISH_FAR y, con la cámara, el gancho automático la reutiliza
         fish.update(undefined, cam);
         // ondas de salpicadura: los saltos de los últimos RIPPLE_WINDOW s de todos los grupos de peces, UNA llamada
@@ -593,8 +749,31 @@ export function buildEnvironment(scene, course, theme, rng) {
       water?.setRipples([]); // el material es compartido: sin anillos colgados del hoyo anterior
       water?.dispose();
       fish = water = null;
+      ascii?.dispose(); // sus geometrías y materiales; el atlas de glifos es compartido
+      ascii = null;
+      cyber?.city.dispose(); // sus geometrías y materiales; la fachada es compartida
+      cyber = null;
+      // terreno neón: su material es de este hoyo (la rejilla es compartida y se queda)
+      if (isNeon && terrain) {
+        terrain.geometry.dispose();
+        terrain.material.dispose();
+        terrain = null;
+      }
+      decorParts.forEach((part) => part.dispose());
+      decorParts.length = 0;
       grassField?.dispose();
+      ashField?.dispose();
       flowerField?.dispose();
+      if (lavaLake) {
+        lavaLake.parent?.remove(lavaLake);
+        lavaLake.traverse((o) => o.geometry?.dispose());
+        lavaLake = null;
+      }
+      if (eruption) {
+        eruption.group.parent?.remove(eruption.group);
+        eruption.dispose();
+        eruption = null;
+      }
     },
   };
 }
@@ -604,7 +783,7 @@ export function buildEnvironment(scene, course, theme, rng) {
  * franja de espuma clara donde toca la orilla (agua poco profunda = cerca de
  * la costa, que aquí se aproxima con el ruido de las olas).
  */
-function waterShader(material, theme) {
+function waterShader(material) {
   material.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = windUniforms.uTime;
     sh.vertexShader = sh.vertexShader
@@ -624,10 +803,10 @@ function waterShader(material, theme) {
         '#include <dithering_fragment>',
         `#include <dithering_fragment>
         // crestas más claras
-        gl_FragColor.rgb += vec3(${theme.lava ? '0.25, 0.08, 0.0' : '0.12, 0.16, 0.18'}) * smoothstep(0.35, 0.8, vWave);`,
+        gl_FragColor.rgb += vec3(0.12, 0.16, 0.18) * smoothstep(0.35, 0.8, vWave);`,
       );
   };
-  material.customProgramCacheKey = () => 'water' + (theme.lava ? 'lava' : '');
+  material.customProgramCacheKey = () => 'water';
 }
 
 // viento (assets/wind.js): el tronco se dobla, la copa además se balancea y aletea;
@@ -653,7 +832,13 @@ function shadowAll(g) {
 // de ancho; el nuevo sin escalar mide ~2,4 m de alto (1,9-3,3 según variante) y ~2,2 m de ancho.
 // ROUND_TREE_SCALE x (0,8..1,25) lo deja en ~2,2 m de alto de media (1,5-4,1 m): el mismo
 // peso visual en el paisaje, con menos dispersión (las variantes ya varían la altura).
+/** Modo carrera: los árboles se agrandan a la escala de sus edificios (el árbol del motor mide ~4 m; un árbol real de parque, 9-12 m). */
+export const RACE_TREE_SCALE = 2.3;
+export const RACE_SHRUB_SCALE = 1.6;
 export const ROUND_TREE_SCALE = 0.95;
+// los robles del hoyo (course.trees): con la semilla 9173 y la escala 3,2 el tronco mide ~0,48 m de radio a 0,5 m de altura
+const OAK_SEED = 9173;
+const OAK_SCALE_PER_R = 6.4;
 const NATURE_LEAVES = [0x2f9e44, 0x3bb54a, 0x25803a, 0x4cc25a]; // hojas del decorado viejo cuando el tema no trae paleta
 
 /** Paleta del árbol redondo para un tema: sus hojas (o las verdes de siempre) y la corteza por defecto. */
@@ -845,6 +1030,9 @@ export const makeNatureSnowPine = makeNatureSpecial(makeSnowPine, SNOW_PINE_SCAL
 export const makeNatureCactus = makeNatureSpecial(makeCactus, CACTUS_SCALE, () => ({}));
 /** Coloca un árbol seco. Gasta SIEMPRE tres tiradas del rng del hoyo. */
 export const makeNatureDeadTree = makeNatureSpecial(makeDeadTree, DEAD_TREE_SCALE, () => ({}));
+/** Árbol calcinado y roca volcánica (V2, assets/volcanic.js): en lava y caldera sustituyen al árbol seco y al montón. */
+export const makeNatureVolcanicTree = makeNatureSpecial(makeVolcanicTree, 1, () => ({}));
+export const makeNatureVolcanicRock = makeNatureSpecial(makeVolcanicRock, 2.2, () => ({}));
 
 /** Árbol nuevo para el tipo pedido ('round', 'pine', 'palm', 'snowpine', 'cactus', 'deadtree' o el montón 'rockpile'); null si el tipo sigue siendo el viejo. */
 export function natureTree(kind, rng, x, y, z, theme, level) {
@@ -853,8 +1041,8 @@ export function natureTree(kind, rng, x, y, z, theme, level) {
   if (kind === 'palm') return makeNaturePalm(rng, x, y, z, theme, level);
   if (kind === 'snowpine') return makeNatureSnowPine(rng, x, y, z, theme, level);
   if (kind === 'cactus') return makeNatureCactus(rng, x, y, z, theme, level);
-  if (kind === 'deadtree') return makeNatureDeadTree(rng, x, y, z, theme, level);
-  if (kind === 'rockpile') return makeNatureRock(rng, x, y, z, theme, level, 'pile');
+  if (kind === 'deadtree') return theme.lava ? makeNatureVolcanicTree(rng, x, y, z, theme, level) : makeNatureDeadTree(rng, x, y, z, theme, level);
+  if (kind === 'rockpile') return theme.lava ? makeNatureVolcanicRock(rng, x, y, z, theme, level) : makeNatureRock(rng, x, y, z, theme, level, 'pile');
   return null;
 }
 
@@ -971,44 +1159,6 @@ export function makeTree(kind, rng, x, y, z, leaves = leafMats) {
   return shadowAll(g);
 }
 
-const rockMat = new THREE.MeshLambertMaterial({ color: 0x9aa3a0, flatShading: true });
-export function makeRock(rng, x, y, z, size = 1) {
-  const m = new THREE.Mesh(lumpy(new THREE.IcosahedronGeometry((0.3 + rng() * 0.6) * size, 1), rng, 0.22), rockMat);
-  m.position.set(x, y + 0.1, z);
-  m.scale.set(1, 0.6 + rng() * 0.4, 1 + rng() * 0.4);
-  m.rotation.set(rng(), rng() * 3, rng());
-  m.castShadow = m.receiveShadow = true;
-  return m;
-}
-
-// la flor entera (tallo, pétalos y botón) se mece junta: capa 'flower'
-const petalMats = [0xff5e7e, 0xffd23f, 0xffffff, 0xb27cff, 0xff8a3d].map((color) => applyWind(new THREE.MeshLambertMaterial({ color, flatShading: true }), { layer: 'flower' }));
-const stemMat = applyWind(new THREE.MeshLambertMaterial({ color: 0x2f8f3a }), { layer: 'flower' });
-const heartMat = applyWind(new THREE.MeshLambertMaterial({ color: 0xffc93d }), { layer: 'flower' });
-export function makeFlower(rng, x, y, z) {
-  const g = new THREE.Group();
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.3, 4), stemMat);
-  stem.position.y = 0.15;
-  g.add(stem);
-  // cinco pétalos alrededor de un botón
-  const petal = petalMats[Math.floor(rng() * petalMats.length)];
-  for (let k = 0; k < 5; k++) {
-    const p = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), petal);
-    const a = (k / 5) * Math.PI * 2;
-    p.position.set(Math.cos(a) * 0.055, 0.31, Math.sin(a) * 0.055);
-    p.scale.set(1, 0.35, 0.7);
-    p.rotation.y = -a;
-    g.add(p);
-  }
-  const heart = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), heartMat);
-  heart.position.y = 0.32;
-  g.add(heart);
-  g.position.set(x, y, z);
-  g.rotation.y = rng() * 6;
-  g.userData.swayRoot = true;
-  return g;
-}
-
 // Matas de hierba alta alrededor de la pista: varias hojas finas
 const tuftMats = new Map();
 function makeTuft(rng, x, y, z, theme) {
@@ -1060,11 +1210,11 @@ function lumpy(geo, rng, amount) {
   return geo;
 }
 
-const LANTERN_COLORS = [0xff4a3d, 0xffb020, 0xff5fb0, 0xffe066, 0x5fd8ff];
-const lampPostMat = new THREE.MeshLambertMaterial({ color: 0x2a2a33 });
-const paperMats = new Map();
-const torchPoleMat = new THREE.MeshLambertMaterial({ color: 0x7a4a24, flatShading: true });
-const torchCupMat = new THREE.MeshLambertMaterial({ color: 0x4a2c14, flatShading: true });
+/** Gasta `n` tiradas del rng del hoyo sin usarlas (las de un decorado retirado): lo que viene detrás no cambia. */
+function skipDraws(rng, n) {
+  for (let i = 0; i < n; i++) rng();
+}
+
 
 // Puntos alrededor del contorno de la pista, separados `gap` y a `off` del borde.
 function perimeterSpots(course, off, gap) {
@@ -1088,103 +1238,90 @@ function haloSprite(color, size) {
   return halo;
 }
 
-// Farol de jardín con farolillo de papel de color colgando
-function makeLantern(x, y, z, i = 0, lit = true) {
-  const g = new THREE.Group();
-  const color = LANTERN_COLORS[i % LANTERN_COLORS.length];
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.5, 8), lampPostMat);
-  post.position.y = 0.75;
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.04), post.material);
-  arm.position.set(0.18, 1.48, 0);
-  if (!paperMats.has(color)) paperMats.set(color, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.6, roughness: 0.6 }));
-  const paper = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), paperMats.get(color));
-  paper.scale.y = 1.25;
-  paper.position.set(0.34, 1.26, 0);
-  const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.05, 10), post.material);
-  capTop.position.set(0.34, 1.48, 0);
-  const halo = haloSprite(color, 1.3);
-  halo.position.copy(paper.position);
-  g.add(post, arm, paper, capTop, halo);
-  g.userData = { halo, phase: i * 1.7 };
-  if (lit) {
-    const light = new THREE.PointLight(color, 3.2, 6.5, 1.4);
-    light.position.copy(paper.position);
-    g.add(light);
-    Object.assign(g.userData, { light, base: light.intensity });
+/** Punto más cercano del contorno `poly` a (x, z): { x, z, d (distancia), inside (si el punto está dentro) }. */
+function nearestOnPoly(poly, x, z) {
+  let best = { x, z, d: Infinity }, inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, az] = poly[j], [bx, bz] = poly[i];
+    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+    const len2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
+    const k = THREE.MathUtils.clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / len2, 0, 1);
+    const px = ax + (bx - ax) * k, pz = az + (bz - az) * k, d = Math.hypot(x - px, z - pz);
+    if (d < best.d) best = { x: px, z: pz, d };
   }
-  g.position.set(x, y, z);
-  return g;
+  return { ...best, inside };
 }
 
-// Antorcha tiki con llama que parpadea
-function makeTorch(x, y, z, lit = true) {
-  const g = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 1.4, 6), torchPoleMat);
-  pole.position.y = 0.7;
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.07, 0.22, 8), torchCupMat);
-  cup.position.y = 1.45;
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.32, 8), new THREE.MeshBasicMaterial({ color: 0xffb030 }));
-  flame.geometry.translate(0, 0.16, 0);
-  flame.position.y = 1.55;
-  flame.userData.keep = true; // se anima: no se junta con el resto
-  const halo = haloSprite(0xff7a20, 1.4);
-  halo.position.y = 1.7;
-  g.add(pole, cup, flame, halo);
-  g.userData = { halo, flame, phase: x * 3 + z };
-  if (lit) {
-    const light = new THREE.PointLight(0xff8a30, 3, 6, 1.4);
-    light.position.y = 1.7;
-    g.add(light);
-    Object.assign(g.userData, { light, base: light.intensity });
-  }
-  g.position.set(x, y, z);
-  return g;
-}
-
-// Guirnalda de bombillas colgando entre farolillo y farolillo
-function festoon(lamps) {
-  const g = new THREE.Group();
-  const bulbGeo = new THREE.SphereGeometry(0.045, 6, 4);
-  const mats = LANTERN_COLORS.map((color) => new THREE.MeshBasicMaterial({ color }));
-  const wire = [];
-  for (let i = 0; i < lamps.length; i++) {
-    const a = lamps[i].position, b = lamps[(i + 1) % lamps.length].position;
-    if (a.distanceTo(b) > 6) continue;
-    const n = 7;
-    for (let k = 0; k <= n; k++) {
-      const t = k / n;
-      const p = new THREE.Vector3().lerpVectors(a, b, t);
-      p.y += 1.5 - Math.sin(t * Math.PI) * 0.35;
-      wire.push(p);
-      if (k > 0 && k < n) {
-        const bulb = new THREE.Mesh(bulbGeo, mats[(i + k) % mats.length]);
-        bulb.position.copy(p).y -= 0.05;
-        g.add(bulb);
-      }
+/**
+ * Sitios [x, z] para antorchas: uno cada `gap` metros de contorno. Desde el borde se sale hacia fuera y se toma el
+ * primer sitio seco (dry(x, z), también a 0,35 m alrededor) entre `near` y `far` metros. Ninguno queda a menos de
+ * `near` de la pista, ni pegado a otro, ni junto al tee (la cámara va detrás). Sin rng: iguales en todas las calidades.
+ */
+function torchSpots(course, { gap, near, far }, dry) {
+  const { outline, tee } = course;
+  const firm = (x, z) => [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]].every(([a, b]) => dry(x + a, z + b));
+  const edges = outline.map(([ax, az], i) => {
+    const [bx, bz] = outline[(i + 1) % outline.length];
+    return { ax, az, bx, bz, len: Math.hypot(bx - ax, bz - az) };
+  });
+  const total = edges.reduce((n, e) => n + e.len, 0);
+  const count = Math.max(1, Math.round(total / gap));
+  const spots = [];
+  for (let k = 0; k < count; k++) {
+    let s = ((k + 0.5) / count) * total;
+    const e = edges.find((edge) => (s <= edge.len ? true : ((s -= edge.len), false))) ?? edges[edges.length - 1];
+    const ux = (e.bx - e.ax) / e.len, uz = (e.bz - e.az) / e.len;
+    const px = e.ax + ux * s, pz = e.az + uz * s;
+    // hacia fuera: el lado de la arista que no es pista
+    const side = nearestOnPoly(outline, px - uz * 0.05, pz + ux * 0.05).inside ? -1 : 1;
+    for (let d = near; d <= far; d += 0.5) {
+      const x = px - uz * side * d, z = pz + ux * side * d;
+      const edge = nearestOnPoly(outline, x, z);
+      if (edge.inside) break; // ha llegado a otro brazo de la pista
+      if (edge.d < near - 1e-6 || !firm(x, z)) continue;
+      const crowded = spots.some(([a, b]) => Math.hypot(a - x, b - z) < gap * 0.7);
+      if (!crowded && Math.hypot(x - tee[0], z - tee[1]) > 4.5) spots.push([x, z]);
+      break;
     }
   }
-  const segs = [];
-  for (let i = 0; i + 1 < wire.length; i++) if (wire[i].distanceTo(wire[i + 1]) < 1.2) segs.push(wire[i], wire[i + 1]);
-  g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(segs), new THREE.LineBasicMaterial({ color: 0x222222 })));
+  return spots;
+}
+
+/** Dirección unitaria [dx, dz] de (x, z) al borde de la pista más cercano. */
+function faceCourse(course, x, z) {
+  const p = nearestOnPoly(course.outline, x, z);
+  return p.d > 1e-6 ? [(p.x - x) / p.d, (p.z - z) / p.d] : [1, 0];
+}
+
+/**
+ * Altura de la lava que se ve en (x, z), medida desde el lago (que está en `lakeY`), o null si ahí no hay lava o está a
+ * menos de VOLCANIC_SMOKE_MARGIN de algo que no lo es: el lago, fuera de la pista; y los canales, dentro de ella.
+ */
+function lavaSurfaceAt(course, x, z, lakeY) {
+  const onTier = (course.tiers ?? []).some((t) => {
+    const p = nearestOnPoly(t.poly, x, z);
+    return p.inside || p.d < VOLCANIC_SMOKE_MARGIN;
+  });
+  if (onTier) return null;
+  const edge = nearestOnPoly(course.outline, x, z);
+  if (!edge.inside) return edge.d >= VOLCANIC_SMOKE_MARGIN ? 0 : null;
+  const inChannel = (course.lava ?? []).some((l) => {
+    const p = nearestOnPoly(l.poly, x, z);
+    return p.inside && p.d >= VOLCANIC_SMOKE_MARGIN;
+  });
+  return inChannel ? LAVA_CHANNEL_Y - lakeY : null;
+}
+
+// Luz de un farolillo (fase F2: la misma de siempre), donde cuelga el papel (assets/farolillos.js)
+function lanternLight(spot, colors) {
+  const g = new THREE.Group();
+  const light = new THREE.PointLight(colors[spot.i % colors.length], 3.2, 6.5, 1.4);
+  g.add(light);
+  g.userData = { light, base: light.intensity, phase: spot.i * 1.7 };
+  g.position.set(...lanternHang(spot));
   return g;
 }
 
-// Montañas lejanas de un solo color (sin sombreado: así no parecen nevadas), difuminadas por la niebla: una sola malla
-function distantMountains(scene, color, rng) {
-  const parts = [];
-  const n = 16;
-  for (let i = 0; i < n; i++) {
-    const a = ((i + rng() * 0.6) / n) * Math.PI * 2, r = 88 + rng() * 22;
-    const h = 16 + rng() * 14, w = 16 + rng() * 14;
-    const cone = new THREE.ConeGeometry(w, h, 6, 1);
-    cone.rotateY(rng() * 3);
-    cone.scale(1 + rng() * 0.6, 1, 1);
-    cone.translate(Math.cos(a) * r, h / 2 - 3, Math.sin(a) * r);
-    parts.push(cone);
-  }
-  const mountains = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ color }));
-  scene.add(mountains);
-}
 
 // El volcán del hoyo de la caldera: pared de dentro (que se ve desde la cámara
 // de magma) con cascadas de lava, borde del cráter y ladera de fuera, recortada
@@ -1282,24 +1419,11 @@ function volcanoShell(scene, course, v, animated) {
   glow.material.opacity = 0.3;
   const under = new THREE.PointLight(0xff5a14, 8, 40, 1.4);
   under.position.set(cx, -0.2, cz);
-  // humo que sale del cráter
-  const puffs = [];
-  const smokeMat = new THREE.MeshLambertMaterial({ color: 0x3a3036, transparent: true, opacity: 0.45, flatShading: true, depthWrite: false });
-  for (let i = 0; i < 10; i++) {
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(2 + (i % 3) * 0.8, 0), smokeMat);
-    m.userData.t = i / 10;
-    puffs.push(m);
-  }
-  scene.add(glow, under, ...puffs);
+  // (el humo viejo de 10 icosaedros se quitó: lo sustituye la erupción nueva, eruption.js)
+  scene.add(glow, under);
   animated.push((t) => {
     under.intensity = 8 + Math.sin(t * 1.9) * 1.5 + Math.sin(t * 5.3) * 0.6;
     glow.material.opacity = 0.26 + Math.sin(t * 0.8) * 0.05;
-    for (const p of puffs) {
-      const k = (p.userData.t + t * 0.03) % 1;
-      const a = p.userData.t * 9;
-      p.position.set(cx + Math.cos(a) * rx * 0.7 + k * 8, RIM + 6 + k * 22, cz + Math.sin(a) * rz * 0.7);
-      p.scale.setScalar(0.6 + k * 2.6);
-    }
   });
 }
 
@@ -1325,73 +1449,15 @@ function distPoly(poly, x, z) {
   return best;
 }
 
-// Volcán de verdad detrás del hoyo: cono de roca, cráter de lava, coladas y humo
-function volcanoBackdrop(scene, course, bounds, heightAt, animated, rng) {
-  const cx = (bounds.minX + bounds.maxX) / 2 + 4, cz = bounds.minZ - 26;
-  const H = 15, R = 17, rTop = 3;
-  const geo = new THREE.CylinderGeometry(rTop, R, H, 28, 8, true).toNonIndexed();
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const k = 1 + (noise(x * 0.5 + 9, z * 0.5 + y * 0.3) - 0.5) * 0.35;
-    if (y < H / 2 - 0.01) pos.setXYZ(i, x * k, y, z * k);
-  }
-  // coladas: franjas que bajan desde el cráter y brillan
-  const flows = [0.6, 2.2, 3.9, 4.75, 5.5];
-  const colors = new Float32Array(pos.count * 3);
-  const rock = new THREE.Color(0x2a2022), hot = new THREE.Color(0xff5a14), c = new THREE.Color();
-  for (let i = 0; i < pos.count; i += 3) {
-    const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3, y = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3, z = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
-    const a = Math.atan2(z, x) + Math.PI;
-    const h = (y + H / 2) / H;
-    const inFlow = flows.some((f) => Math.abs(((a - f + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.05 + (1 - h) * 0.07);
-    c.copy(rock).offsetHSL(0, 0, (hash(i, 7) - 0.5) * 0.06);
-    if (inFlow && h > 0.15) c.copy(hot).lerp(new THREE.Color(0xffc040), h * 0.6);
-    else if (h > 0.9) c.lerp(hot, (h - 0.9) * 6);
-    for (let k = 0; k < 3; k++) c.toArray(colors, (i + k) * 3);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  // las coladas emiten luz propia: emisivo = color del vértice solo donde es lava
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 });
-  mat.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace(
-      '#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n totalEmissiveRadiance += vColor * smoothstep(0.35, 0.6, vColor.r - vColor.b) * 2.2;',
-    );
-  };
-  const cone = new THREE.Mesh(geo, mat);
-  const baseY = heightAt(cx, cz) - 3;
-  cone.position.set(cx, baseY + H / 2, cz);
-  scene.add(cone);
-  // lago de lava en el cráter
-  const crater = new THREE.Mesh(new THREE.CircleGeometry(rTop * 0.95, 24), new THREE.MeshBasicMaterial({ color: 0xff6a1a }));
-  crater.rotation.x = -Math.PI / 2;
-  crater.position.set(cx, baseY + H - 0.4, cz);
-  const glow = haloSprite(0xff5a14, 12);
-  glow.position.set(cx, baseY + H + 1.5, cz);
-  glow.material.opacity = 0.5;
+/**
+ * Sitio del volcán de fondo, al otro lado del hoyo, y su luz (fase F2: la misma de siempre). Devuelve { at (pie de la
+ * montaña), eruption (de dónde sale la ceniza: dentro de la boca; makeEruption la reparte en 0,3 veces el radio) }.
+ */
+function backVolcanoSite(scene, bounds, heightAt, animated) {
+  const x = (bounds.minX + bounds.maxX) / 2 + 4, z = bounds.minZ - 26, y = heightAt(x, z) - 3;
   const light = new THREE.PointLight(0xff5a14, 30, 45, 1.4);
-  light.position.set(cx, baseY + H + 2, cz);
-  scene.add(crater, glow, light);
-  // humo que sale del cráter
-  const puffs = [];
-  const smokeMat = new THREE.MeshLambertMaterial({ color: 0x3a3036, transparent: true, opacity: 0.55, flatShading: true, depthWrite: false });
-  for (let i = 0; i < 9; i++) {
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6 + rng() * 1.2, 0), smokeMat);
-    m.userData.t = i / 9;
-    puffs.push(m);
-    scene.add(m);
-  }
-  animated.push((t) => {
-    light.intensity = 30 + Math.sin(t * 2.3) * 6;
-    glow.material.opacity = 0.45 + Math.sin(t * 2.3) * 0.1;
-    crater.material.color.setHSL(0.05 + Math.sin(t * 1.3) * 0.015, 1, 0.55);
-    for (const p of puffs) {
-      const k = (p.userData.t + t * 0.04) % 1;
-      p.position.set(cx + Math.sin(k * 6 + p.userData.t * 9) * 2 + k * 6, baseY + H + k * 18, cz + Math.cos(k * 5) * 1.5);
-      p.scale.setScalar(0.6 + k * 2.4);
-    }
-    smokeMat.opacity = 0.5;
-  });
+  light.position.set(x, y + BACK_VOLCANO_MOUTH.light, z);
+  scene.add(light);
+  animated.push((t) => (light.intensity = 30 + Math.sin(t * 2.3) * 6));
+  return { at: [x, y, z], eruption: { center: [x, z], radius: BACK_VOLCANO_MOUTH.radius * 3, base: y + BACK_VOLCANO_MOUTH.y } };
 }

@@ -10,20 +10,24 @@
 // Además guarda las señales del antibots (cuánto tarda en tirar, si arrastra
 // el dedo) y recalcula la nota de riesgo del jugador antes de apuntar el hoyo.
 //
-// Hasta 20 golpes: los hoyos largos tienen su propio máximo (replayHole lo comprueba).
+// Cada hoyo tiene su máximo de golpes (course.maxStrokes, hasta 30 en El Gran Estadio); replayHole lo comprueba.
+// MAX_SHOTS_PER_HOLE solo limita el tamaño de la petición.
+// Todas las respuestas llevan sim_version: el sello de la física con la que se repitió el hoyo (game/version.js).
+// Si no coincide con el de src/game/simVersion.js, la función desplegada está desactualizada: redesplegar submit-hole.
 //
 // Las carpetas game/ y antibot/ son copias de src (pnpm run sync:functions).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { COURSES, TIEBREAK_COURSE } from './game/courses.js';
-import { replayHole } from './game/replay.js';
+import { replayHole, MAX_SHOTS_PER_HOLE } from './game/replay.js';
+import { SIM_VERSION } from './game/version.js';
 import { assessRisk, holeSignals } from './antibot/risk.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+const json = (body: Record<string, unknown>, status = 200) =>
+  new Response(JSON.stringify({ ...body, sim_version: SIM_VERSION }), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -31,7 +35,7 @@ Deno.serve(async (req) => {
 
   const body = await req.json().catch(() => null);
   const { tournament, hole, shots, aim, end } = body ?? {};
-  if (typeof tournament !== 'string' || !Number.isInteger(hole) || hole < 0 || !Array.isArray(shots) || shots.length > 20 ||
+  if (typeof tournament !== 'string' || !Number.isInteger(hole) || hole < 0 || !Array.isArray(shots) || shots.length > MAX_SHOTS_PER_HOLE ||
       (end != null && !Number.isInteger(end))) {
     return json({ error: 'bad_request' }, 400);
   }
@@ -56,7 +60,7 @@ Deno.serve(async (req) => {
 
   // el antibots no debe impedir apuntar el hoyo si falla
   try {
-    await checkRisk(admin, auth.user.id, tournament, hole, courseIndex, r, Array.isArray(aim) ? aim.slice(0, 20) : []);
+    await checkRisk(admin, auth.user.id, tournament, hole, courseIndex, r, Array.isArray(aim) ? aim.slice(0, MAX_SHOTS_PER_HOLE) : []);
   } catch (e) {
     console.error('antibot', e);
   }

@@ -16,6 +16,11 @@ const ICE_FACTOR = 0.3;
 const RESTITUTION = 0.72;
 const STOP_SPEED = 0.06;
 const BOOST_ACCEL = 40;
+// modo carrera (course.race): el turbo es un empujón de verdad. Fija la velocidad al menos a RACE_BOOST_SPEED
+// (por encima del golpe máximo, MAX_SHOT_SPEED) casi de golpe. 20 m/s son 0,17 m por paso, menos que el grosor
+// de pared + bola (0,28 m): no atraviesa muros.
+const RACE_BOOST_SPEED = 20;
+const RACE_BOOST_ACCEL = 500;
 // en una pendiente más fuerte que el rozamiento la bola nunca se queda quieta:
 // rueda hasta llano (las pendientes siempre acaban en llano, nunca en pared)
 export const MIN_SLOPE_ACCEL = 1.5;
@@ -65,9 +70,51 @@ export function wallSegmentsOf(course) {
   return segs.concat(course.walls);
 }
 
-/** Todo contra lo que choca la bola: las paredes y la estructura de los loopings (que ya dibuja su carril). */
+/**
+ * Todo contra lo que choca la bola: las paredes, la estructura de los loopings (que ya dibuja su carril) y las
+ * paredes invisibles (`hitWalls`: la heatbox de las porterías, que ya llevan sus palos y su red en el modelo).
+ */
 export function segmentsOf(course) {
-  return wallSegmentsOf(course).concat((course.loops ?? []).flatMap(loopWalls));
+  return wallSegmentsOf(course).concat(course.hitWalls ?? [], (course.loops ?? []).flatMap(loopWalls));
+}
+
+// Con muchas paredes (el circuito de carrera tiene ~480) probar la bola contra todas en cada paso era lo que más CPU
+// gastaba (8 bolas x 120 pasos/s x 480 paredes: un móvil Android medio no llegaba y se veían tirones). Con 64 o más
+// paredes se indexan en una rejilla de celdas de 4 m (cada pared en las celdas que toca su caja ampliada 1,2 m, de sobra
+// para el grosor de la pared más el empuje de un paso) y solo se prueban las de la celda de la bola, en su orden de
+// siempre: el resultado es el mismo que con todas, porque las lejanas no tocan. Con menos paredes no cambia nada.
+export const WALL_GRID_MIN = 64;
+const WALL_GRID_CELL = 4;
+const WALL_GRID_PAD = 1.2;
+const NO_SEGS = [];
+const wallGrids = new WeakMap();
+const gridKey = (cx, cz) => cx * 65536 + cz;
+
+function wallGridOf(segs) {
+  let grid = wallGrids.get(segs);
+  if (grid) return grid;
+  grid = new Map();
+  for (const seg of segs) {
+    const [[ax, az], [bx, bz]] = seg;
+    const x0 = Math.floor((Math.min(ax, bx) - WALL_GRID_PAD) / WALL_GRID_CELL), x1 = Math.floor((Math.max(ax, bx) + WALL_GRID_PAD) / WALL_GRID_CELL);
+    const z0 = Math.floor((Math.min(az, bz) - WALL_GRID_PAD) / WALL_GRID_CELL), z1 = Math.floor((Math.max(az, bz) + WALL_GRID_PAD) / WALL_GRID_CELL);
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cz = z0; cz <= z1; cz++) {
+        const k = gridKey(cx, cz);
+        const list = grid.get(k);
+        if (list) list.push(seg);
+        else grid.set(k, [seg]);
+      }
+    }
+  }
+  wallGrids.set(segs, grid);
+  return grid;
+}
+
+/** Paredes que pueden tocar una bola en (x, z): todas si son pocas; si no, las de su celda (en su orden). */
+export function nearWalls(segs, x, z) {
+  if (segs.length < WALL_GRID_MIN) return segs;
+  return wallGridOf(segs).get(gridKey(Math.floor(x / WALL_GRID_CELL), Math.floor(z / WALL_GRID_CELL))) ?? NO_SEGS;
 }
 
 export function spinnerSegment(sp, t) {
@@ -83,25 +130,30 @@ function closestOnSegment(px, pz, [[ax, az], [bx, bz]]) {
   return [ax + vx * t, az + vz * t];
 }
 
-function bounce(ball, nx, nz, overlap, surfVx = 0, surfVz = 0) {
+function bounce(ball, nx, nz, overlap, surfVx = 0, surfVz = 0, rest = RESTITUTION) {
   ball.x += nx * overlap;
   ball.z += nz * overlap;
   const rvx = ball.vx - surfVx, rvz = ball.vz - surfVz;
   const vn = rvx * nx + rvz * nz;
   if (vn < 0) {
-    ball.vx -= (1 + RESTITUTION) * vn * nx;
-    ball.vz -= (1 + RESTITUTION) * vn * nz;
+    ball.vx -= (1 + rest) * vn * nx;
+    ball.vz -= (1 + rest) * vn * nz;
     return Math.abs(vn);
   }
   return 0;
 }
 
-function collideSegment(ball, seg, surfVx, surfVz) {
-  const [cx, cz] = closestOnSegment(ball.x, ball.z, seg);
+function collideSegment(ball, seg, surfVx, surfVz, rest, half = WALL_HALF) {
+  // el punto más cercano de closestOnSegment, con las mismas cuentas pero sin crear arrays (se llama miles de veces por
+  // segundo: el recolector de basura metía tirones en el móvil)
+  const a = seg[0], b = seg[1];
+  const ax = a[0], az = a[1], vx = b[0] - ax, vz = b[1] - az;
+  const u = Math.max(0, Math.min(1, ((ball.x - ax) * vx + (ball.z - az) * vz) / (vx * vx + vz * vz)));
+  const cx = ax + vx * u, cz = az + vz * u;
   const dx = ball.x - cx, dz = ball.z - cz;
   const d = hyp(dx, dz);
-  const minD = BALL_R + WALL_HALF;
-  if (d < minD && d > 1e-6) return bounce(ball, dx / d, dz / d, minD - d, surfVx, surfVz);
+  const minD = BALL_R + half;
+  if (d < minD && d > 1e-6) return bounce(ball, dx / d, dz / d, minD - d, surfVx, surfVz, rest);
   return 0;
 }
 
@@ -127,20 +179,59 @@ function collideBox(ball, cx, cz, hw, hd, svx, svz) {
 }
 
 const inRect = (r, x, z) => Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2;
-export const onBoost = (course, x, z) => (course.boosts ?? []).find((b) => inRect(b, x, z));
+// (bucles simples en lugar de find/some: se llaman en cada paso de cada bola y no deben crear cierres)
+/** Punto dentro de un cuadrilátero convexo `poly` ([[x, z] x 4], cualquier sentido de giro; el borde cuenta como dentro). */
+const inConvex = (poly, x, z) => {
+  let pos = false, neg = false;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[i === poly.length - 1 ? 0 : i + 1];
+    const c = (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]);
+    if (c > 0) pos = true;
+    else if (c < 0) neg = true;
+    if (pos && neg) return false;
+  }
+  return true;
+};
+// Los aceleradores curvos (modo carrera) llevan `pieces`: cuadriláteros convexos {p, dir, speed} que siguen la pista, cada
+// uno con su propia dirección de empuje, y `r`, el radio de un círculo centrado en (x, z) que los contiene (descarte rápido).
+// Devuelve el acelerador, o la pieza si lo tiene por piezas (ambos tienen dir y speed).
+export function onBoost(course, x, z) {
+  const list = course.boosts;
+  if (list) {
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i], ps = b.pieces;
+      if (ps) {
+        const dx = x - b.x, dz = z - b.z;
+        if (dx * dx + dz * dz > b.r * b.r) continue;
+        for (let k = 0; k < ps.length; k++) if (inConvex(ps[k].p, x, z)) return ps[k];
+      } else if (inRect(b, x, z)) return b;
+    }
+  }
+  return undefined;
+}
 
 export function inSand(course, x, z) {
-  return course.sand.some((s) => inRect(s, x, z));
+  const list = course.sand;
+  for (let i = 0; i < list.length; i++) if (inRect(list[i], x, z)) return true;
+  return false;
 }
 
 /** Placas de hielo: rectángulos como la arena, pero casi sin rozamiento. */
-export const onIce = (course, x, z) => (course.ice ?? []).some((r) => inRect(r, x, z));
+export function onIce(course, x, z) {
+  const list = course.ice;
+  if (list) for (let i = 0; i < list.length; i++) if (inRect(list[i], x, z)) return true;
+  return false;
+}
 
 // cuánto frena el suelo: la arena mucho, el hielo casi nada
 const grip = (course, x, z) => (inSand(course, x, z) ? SAND_FACTOR : course.ice && onIce(course, x, z) ? ICE_FACTOR : 1);
 
 /** Pendientes: rectángulos que empujan la bola cuesta abajo (dir) con aceleración accel. */
-export const onSlope = (course, x, z) => (course.slopes ?? []).find((s) => inRect(s, x, z));
+export function onSlope(course, x, z) {
+  const list = course.slopes;
+  if (list) for (let i = 0; i < list.length; i++) if (inRect(list[i], x, z)) return list[i];
+  return undefined;
+}
 
 // Las cuestas no empiezan de golpe: en los bordes (EASE metros) la inclinación
 // sube suave, como un césped de verdad. smooth es el smoothstep de 0 a 1.
@@ -197,13 +288,76 @@ export const WINDMILL_GATE_HALF = 0.08;
 // pero hacia arriba). Si la bola pasa por el labio de arriba sale volando con
 // el ángulo del labio (lift, la tangente; más empinado que la cuña):
 // ball.air = { y, vy } mientras está en el aire, sin rozamiento y por encima
-// de la lava, las setas y las aspas. Al caer bota una vez y sigue rodando.
+// de la lava y las aspas (las setas solo si va
+// más alta que su sombrero). Al caer bota una vez y sigue rodando.
 
 // altura (de la parte de abajo de la bola) a la que pasa por encima de una pared
 export const WALL_TOP = 0.36;
 const LAND_KEEP = 0.8; // velocidad que conserva al tocar el suelo tras un salto
 const HOP_KEEP = 0.3; // el bote: parte de la velocidad vertical que devuelve el suelo
 const HOP_MIN = 1.6; // por debajo de esta velocidad de caída ya no bota
+// la bola en el aire que choca con una pared baja casi no rebota: cae junto a
+// ella en vez de salir disparada hacia atrás (y volver rampa abajo)
+const AIR_WALL_RESTITUTION = 0.12;
+/** Altura del sombrero de una seta: la bola que vuela más baja choca con ella. */
+export const bumperTop = (b) => 0.3 + 0.75 * b.r;
+// Árboles (trees): troncos fuera del campo con los que choca la bola que salta
+// por encima del contorno. Paran la bola por debajo de su copa (h) y la
+// madera devuelve menos que una seta.
+const TREE_RESTITUTION = 0.6;
+
+// Tubos 3D (rods): el aro de luz y sus alas del Santuario Celestial. { a: [x, z, h], b: [x, z, h], r }.
+// La bola los choca con su esfera (BALL_R + r): rebota en el tubo con su vector completo, no solo en el plano.
+const RODS_RESTITUTION = 0.55;
+
+/** Choca la bola en el aire con los tubos (rods): devuelve la altura y la velocidad vertical corregidas. */
+function collideRods(course, ball, y, vy) {
+  let hit = 0;
+  for (const rd of course.rods ?? []) {
+    const [ax, az, ay] = rd.a, [bx, bz, by] = rd.b;
+    const ex = bx - ax, ez = bz - az, ey = by - ay;
+    const L2 = ex * ex + ez * ez + ey * ey;
+    const t = L2 ? Math.max(0, Math.min(1, ((ball.x - ax) * ex + (ball.z - az) * ez + (y - ay) * ey) / L2)) : 0;
+    const dx = ball.x - (ax + ex * t), dz = ball.z - (az + ez * t), dy = y - (ay + ey * t);
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const minD = BALL_R + rd.r;
+    if (d >= minD || d < 1e-6) continue;
+    const nx = dx / d, ny = dy / d, nz = dz / d;
+    const pen = minD - d;
+    ball.x += nx * pen;
+    ball.z += nz * pen;
+    y += ny * pen;
+    const vn = ball.vx * nx + vy * ny + ball.vz * nz;
+    if (vn < 0) {
+      const k = (1 + RODS_RESTITUTION) * vn;
+      ball.vx -= k * nx;
+      vy -= k * ny;
+      ball.vz -= k * nz;
+      hit = Math.max(hit, -vn);
+    }
+  }
+  return { hit, y, vy };
+}
+
+/** Choca la bola con los troncos (solo si va más baja que h); el índice del tronco tocado o -1. */
+function collideTrees(course, ball, y) {
+  const ts = course.trees;
+  if (!ts) return { hit: 0, tree: -1 };
+  let hit = 0, tree = -1;
+  for (let i = 0; i < ts.length; i++) {
+    const t = ts[i];
+    if (y >= t.h) continue;
+    const dx = ball.x - t.x, dz = ball.z - t.z;
+    const d = hyp(dx, dz);
+    const minD = BALL_R + t.r;
+    if (d < minD && d > 1e-6) {
+      const h = bounce(ball, dx / d, dz / d, minD - d, 0, 0, TREE_RESTITUTION);
+      if (h > 0) tree = i;
+      hit = Math.max(hit, h);
+    }
+  }
+  return { hit, tree };
+}
 
 /** ¿Está (x, z) dentro del polígono? (regla par-impar, solo + - * /). */
 export function insidePoly(poly, x, z) {
@@ -224,7 +378,11 @@ export const inLava = (course, x, z) => (course.lava ?? []).find((l) => insidePo
 export const inPit = (course, x, z) => (course.pits ?? []).find((p) => insidePoly(p.poly, x, z));
 const hasHazards = (course) => !!(course.lava || course.pits);
 
-export const onRamp = (course, x, z) => (course.ramps ?? []).find((r) => inRect(r, x, z));
+export function onRamp(course, x, z) {
+  const list = course.ramps;
+  if (list) for (let i = 0; i < list.length; i++) if (inRect(list[i], x, z)) return list[i];
+  return undefined;
+}
 const rampLen = (r) => (r.dir[0] !== 0 ? r.w : r.d);
 /** Lo recorrido desde el pie de la rampa (0) hasta el labio (su largo). */
 export const rampAlong = (r, x, z) => (x - r.x) * r.dir[0] + (z - r.z) * r.dir[1] + rampLen(r) / 2;
@@ -261,6 +419,29 @@ function rampLaunch(course, ball, px, pz) {
   return null;
 }
 
+/**
+ * Cara de atrás de las rampas: el labio visto desde detrás es una pared vertical de h. La bola que llega por detrás
+ * (su centro venía del otro lado del labio) choca como contra una pared y no entra en la cuña. Solo la cara de atrás:
+ * los lados ya llevan sus paredes (courses.js, ramp) y por el pie se entra. En el aire solo choca si va más baja que
+ * la rampa (y < h); por encima la salta. El salto hacia delante (rampLaunch) no pasa por aquí.
+ */
+function rampBack(course, ball, px, pz, y = 0) {
+  let hit = 0;
+  const ramps = course.ramps ?? [];
+  for (let i = 0; i < ramps.length; i++) {
+    const r = ramps[i];
+    if (y >= r.h) continue;
+    const len = rampLen(r);
+    if (rampAlong(r, px, pz) < len) continue; // venía por la cubierta o por el pie
+    const lat = (ball.x - r.x) * r.dir[1] - (ball.z - r.z) * r.dir[0];
+    const across = r.dir[0] !== 0 ? r.d : r.w;
+    if (lat > across / 2 || lat < -across / 2) continue; // por fuera: lo cubren las paredes laterales y sus extremos
+    const pen = len + BALL_R - rampAlong(r, ball.x, ball.z);
+    if (pen > 0) hit = Math.max(hit, bounce(ball, r.dir[0], r.dir[1], pen));
+  }
+  return hit;
+}
+
 /** La bola cae en la lava: vuelve parada al sitio del golpe. */
 function burn(course, ball) {
   const at = [ball.x, ball.z];
@@ -276,13 +457,37 @@ function burn(course, ball) {
  */
 function airStep(course, segs, ball, dt) {
   const a = ball.air;
-  const vy = a.vy - GRAVITY * dt;
-  const y = a.y + vy * dt;
+  let vy = a.vy - GRAVITY * dt;
+  let y = a.y + vy * dt;
+  const px = ball.x, pz = ball.z;
   ball.x += ball.vx * dt;
   ball.z += ball.vz * dt;
   let hit = 0;
-  if (y < WALL_TOP) for (const seg of segs) hit = Math.max(hit, collideSegment(ball, seg, 0, 0));
-  const out = { sunk: false, hit, bumper: -1, portal: -1, air: true, landed: false };
+  if (y < WALL_TOP) for (const seg of nearWalls(segs, ball.x, ball.z)) hit = Math.max(hit, collideSegment(ball, seg, 0, 0, AIR_WALL_RESTITUTION));
+  if (course.ramps) hit = Math.max(hit, rampBack(course, ball, px, pz, Math.max(0, y)));
+  // las setas también paran la bola que vuela más baja que su sombrero
+  let bumper = -1;
+  const bs = course.bumpers ?? [];
+  for (let i = 0; i < bs.length; i++) {
+    const b = bs[i];
+    if (y >= bumperTop(b)) continue;
+    const dx = ball.x - b.x, dz = ball.z - b.z;
+    const d = hyp(dx, dz);
+    const minD = BALL_R + b.r;
+    if (d < minD && d > 1e-6) {
+      const h = bounce(ball, dx / d, dz / d, minD - d);
+      if (h > 0) bumper = i;
+      hit = Math.max(hit, h);
+    }
+  }
+  const tr = collideTrees(course, ball, y);
+  hit = Math.max(hit, tr.hit);
+  // aros y alas (rods): tubos en 3D; la bola que los toca en el aire rebota en cualquier dirección
+  const rd = collideRods(course, ball, y, vy);
+  y = rd.y;
+  vy = rd.vy;
+  hit = Math.max(hit, rd.hit);
+  const out = { sunk: false, hit, bumper, portal: -1, air: true, landed: false, tree: tr.tree };
   if (y > 0) {
     ball.air = { y, vy };
     return out;
@@ -670,8 +875,9 @@ export function step(course, segs, ball, t, dt) {
   if (boost) {
     // los aceleradores empujan la bola hasta su velocidad en su dirección
     const along = ball.vx * boost.dir[0] + ball.vz * boost.dir[1];
-    if (along < boost.speed) {
-      const a = Math.min(BOOST_ACCEL * dt, boost.speed - along);
+    const target = course.race ? Math.max(boost.speed, RACE_BOOST_SPEED) : boost.speed;
+    if (along < target) {
+      const a = Math.min((course.race ? RACE_BOOST_ACCEL : BOOST_ACCEL) * dt, target - along);
       ball.vx += boost.dir[0] * a;
       ball.vz += boost.dir[1] * a;
     }
@@ -708,6 +914,9 @@ export function step(course, segs, ball, t, dt) {
     return { sunk: false, hit, bumper, portal, launch: true, ramp: air.ramp };
   }
 
+  // por detrás, la rampa es una pared (su labio): ni se atraviesa ni se entra en la cuña
+  if (course.ramps) hit = Math.max(hit, rampBack(course, ball, px, pz));
+
   const loop = course.loops ? enterLoop(course, ball, px, pz) : null;
   if (loop) {
     ball.track = loop;
@@ -715,13 +924,14 @@ export function step(course, segs, ball, t, dt) {
     return { sunk: false, hit, bumper, portal, track: 'loop', trackExit: false };
   }
 
-  for (const seg of segs) hit = Math.max(hit, collideSegment(ball, seg, 0, 0));
+  for (const seg of nearWalls(segs, ball.x, ball.z)) hit = Math.max(hit, collideSegment(ball, seg, 0, 0));
   for (const sp of course.spinners) {
     const seg = spinnerSegment(sp, t);
     // velocidad de la superficie del aspa en el punto de contacto
     const [cx, cz] = closestOnSegment(ball.x, ball.z, seg);
     const svx = -sp.speed * (cz - sp.z), svz = sp.speed * (cx - sp.x);
-    hit = Math.max(hit, collideSegment(ball, seg, svx, svz));
+    // medio grueso de la barra: el de las paredes salvo que el aspa traiga el suyo (`half`: la barra de futbolín)
+    hit = Math.max(hit, collideSegment(ball, seg, svx, svz, RESTITUTION, sp.half));
   }
   for (const m of course.movers ?? []) {
     const p = moverPos(m, t);
@@ -760,12 +970,14 @@ export function step(course, segs, ball, t, dt) {
   if (course.pits && inPit(course, ball.x, ball.z)) return { sunk: false, hit, bumper, portal, pit: true, lava: burn(course, ball) };
 
   // el hoyo tiene boca y canto: la bola cae al pasar por encima y, si va rápida, choca con el borde
-  if (!course.noCup) {
+  // (el modo carrera no tiene hoyo: se acaba al cruzar la meta, src/game/race/raceRules.js)
+  if (!course.noCup && !course.race) {
     const cup = cupStep(course, ball, dt);
     if (cup) return { sunk: cup.sunk, hit, bumper, portal, lip: cup.lip };
   }
   const v = hyp(ball.vx, ball.vz);
-  const rolls = incline > ROLL_DECEL * grip(course, ball.x, ball.z);
+  // en cuesta (también la de un embudo, que tira hacia dentro: incline < 0) no se para
+  const rolls = Math.abs(incline) > ROLL_DECEL * grip(course, ball.x, ball.z);
   if (v < STOP_SPEED && !rolls) ball.vx = ball.vz = 0;
   if (ball.from && ball.vx === 0 && ball.vz === 0) ball.from = null;
   return { sunk: false, hit, bumper, portal };

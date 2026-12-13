@@ -10,3 +10,18 @@
 - Instalar: `pnpm install`. Tests: `pnpm test`. Binarios (Supabase CLI, vite): `pnpm exec <bin>` o `pnpm dlx <paquete>`.
 - El único lockfile válido es `pnpm-lock.yaml`. No se crea ni se commitea `package-lock.json`.
 - Motivo: `npm install` generó un `package-lock.json` redundante junto al `pnpm-lock.yaml` ya versionado.
+
+## Decorado: obstáculos y bordes del hoyo, en el juego
+
+- Decisión del usuario (2026-12-01): acepta los obstáculos y los bordes del hoyo por tema y pide integrarlos. Lo siguiente, por el orden que
+  ya había aprobado, son las montañas lejanas.
+- Detalle, medidas y pendientes: [Rediseño 1 a 1 de los assets de entorno](../ftd/assets-entorno-1a1.md), «Tercer bloque».
+
+## 2026-12-08 — Sala de grupo, ajustes 2
+- Sin «Ahora no» en «Volver a jugar»: se rechaza dejando caducar (15 s) o yendo al Lobby.
+- La Sala ya no gestiona amistades; solo invita a conectados desde el «+». Añadir/quitar amigos, en Amigos.
+- La partida del grupo se abre también desde el hub (sondeo `hubWatch`).
+
+## 2026-12-10 — Capas planas del suelo en modelos de Blender
+- Decisión del usuario: el parpadeo de dibujos planos (alfombras, filetes de oro) ocurre siempre y se arregla mal de primeras; se documenta la receta para aplicarla desde el principio: [Capas planas que parpadean](capas-planas-parpadeo.md).
+- Regla corta: un nodo `nocast_floor_<capa>` por capa, el suelo base como `nocast_floor_field`, 1-2 cm entre capas.

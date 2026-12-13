@@ -2,7 +2,8 @@ import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeEnv } from './helpers/fakeEnv.js';
 import { createScope } from '../src/screens/lifecycle.js';
-import { mount } from '../src/screens/matchmaking.js';
+import { readFileSync } from 'node:fs';
+import { mount, defaultInfo } from '../src/screens/matchmaking.js';
 import { createSearch, resetSearches } from '../src/match/matchmakingController.js';
 import { TIERS } from '../src/config.js';
 
@@ -211,4 +212,16 @@ test('emparejar: 20 ciclos de montar, rellenar y destruir no dejan listeners ni 
     assert.equal(env.liveListeners(), base, `ciclo ${n}: sin fugas tras destroy`);
     assert.equal(env.liveTimers(), 0);
   }
+});
+
+test('emparejar: la nota del bote apila el premio principal arriba y los puestos debajo, en dos elementos', () => {
+  const html = defaultInfo(tier).potNote;
+  const main = html.indexOf('class="mm-pot-note-main"');
+  const sub = html.indexOf('class="mm-pot-note-sub"');
+  assert.ok(main >= 0 && sub > main, 'primero el principal, luego el secundario');
+  assert.match(html, /mm-pot-note-main">Gana hasta [\d.,\s]+monedas</);
+  assert.match(html, /mm-pot-note-sub">2\.º hasta[^<]*3\.º hasta/);
+  assert.doesNotMatch(html.slice(main, sub), /2\.º hasta/); // los puestos no se mezclan en la línea principal
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+  assert.match(css, /@media \(max-width: 560px\)[^{]*\{[^@]*\.mm-pot-note \{[^}]*flex-direction:\s*column/);
 });

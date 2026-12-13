@@ -112,9 +112,20 @@ export const GRASS_MIXES = {
   beach: { weights: { dry: 0.55, fine: 0.2, seed: 0.15, broad: 0.1 }, tall: 'dry', muted: 0.1 },
   desert: { weights: { dry: 0.6, seed: 0.25, fine: 0.15 }, tall: 'dry', muted: 0.2 },
   snow: { weights: { fine: 0.45, dry: 0.35, seed: 0.2 }, tall: 'dry', muted: 0.55 },
+  // césped de estadio: hierba fina y segada, casi sin otras especies (tema stadium)
+  stadium: { weights: { fine: 0.72, broad: 0.18, clover: 0.1 }, tall: 'fine', muted: 0 },
+  // paño de ruleta (tema casino): el suelo de la pista es fieltro (felt, lo pinta course.js con feltMaps de textures.js:
+  // fieltro verde casino de tejido fino con fibras y motas de pelusa, sin franjas de corte, algo más claro en el centro
+  // de la mesa). Es interior (theme.indoor): fuera de la pista no se planta hierba; el reparto queda por coherencia
+  // con los demás (pelo corto y apagado, si algún día se sembrara).
+  casino: {
+    weights: { fine: 0.6, broad: 0.25, seed: 0.15 }, tall: 'fine', muted: 0.4,
+    felt: { color: 0x0b6b3a, fiber: 0.11, lint: 0.06, center: 0.12, centerR: [3, 16] },
+  },
 };
 for (const [name, m] of Object.entries(GRASS_MIXES)) {
   m.name = name;
+  if (m.felt) Object.freeze(m.felt);
   Object.freeze(m.weights);
   Object.freeze(m);
 }
@@ -137,7 +148,12 @@ export function grassMixOf(theme) {
   return GRASS_MIXES.meadow;
 }
 
-/** mix: nombre de GRASS_MIXES, un reparto { weights, tall, muted } o solo los pesos. */
+/**
+ * mix: nombre de GRASS_MIXES, un reparto { weights, tall, muted, ochre } o solo los pesos.
+ * ochre (opcional, por defecto 1) multiplica el tirón al ocre (el de la especie y el de
+ * las zonas secas del mundo): 0 = sin ocre (la ceniza, assets/ash.js). Los repartos de
+ * GRASS_MIXES no lo llevan: su color no cambia.
+ */
 function resolveMix(theme, mix) {
   if (mix == null) return grassMixOf(theme);
   if (typeof mix === 'string') return GRASS_MIXES[mix] ?? grassMixOf(theme);
@@ -145,7 +161,9 @@ function resolveMix(theme, mix) {
   const list = GRASS_SPECIES.filter((s) => weights[s] > 0).slice(0, GRASS_MAX_CALLS);
   if (!list.length) return grassMixOf(theme);
   const tall = list.includes(mix.tall) ? mix.tall : list.reduce((a, b) => (weights[b] > weights[a] ? b : a));
-  return { name: mix.name ?? 'custom', weights, tall, muted: mix.muted ?? 0 };
+  const out = { name: mix.name ?? 'custom', weights, tall, muted: mix.muted ?? 0 };
+  if (mix.ochre != null) out.ochre = mix.ochre;
+  return out;
 }
 
 // ---------- color: manchas según el mundo ----------
@@ -168,12 +186,12 @@ function vnoise(x, z) {
 
 const DRY = new THREE.Color(0xc9b458); // ocre de la hierba seca
 const palettes = new Map();
-function paletteOf(tint) {
+function paletteOf(tint, ochre = 1) {
   const base = new THREE.Color(tint?.[0] ?? 0x4f9a3a), tip = new THREE.Color(tint?.[1] ?? 0x9fd36a);
-  const key = `${base.getHex()}-${tip.getHex()}`;
+  const key = `${base.getHex()}-${tip.getHex()}-${ochre}`;
   let p = palettes.get(key);
   if (!p) {
-    p = { base, tip, dry: tip.clone().lerp(DRY, 0.6) };
+    p = { base, tip, dry: tip.clone().lerp(DRY, 0.6 * ochre) };
     palettes.set(key, p);
   }
   return p;
@@ -185,10 +203,11 @@ const bigPatch = (x, z) => vnoise(x / 21 - 7.1, z / 21 + 5.9);
 /**
  * Color del césped en un punto del mundo (sin rng: siempre el mismo). tint = [base, punta]
  * como en addGrassField. Manchas de ~8 m (más claras/oscuras) y de ~20 m (zonas secas,
- * más amarillas, y zonas más oscuras).
+ * más amarillas, y zonas más oscuras). ochre (por defecto 1) = cuánto tiran al ocre las
+ * zonas secas (0 en la ceniza: solo más claras).
  */
-export function grassColorAt(x, z, tint, out = new THREE.Color()) {
-  const p = paletteOf(tint);
+export function grassColorAt(x, z, tint, out = new THREE.Color(), ochre = 1) {
+  const p = paletteOf(tint, ochre);
   const n1 = vnoise(x / 8 + 3.7, z / 8 - 1.3);
   const n2 = bigPatch(x, z);
   out.copy(p.base).lerp(p.tip, 0.25 + 0.5 * n1);
@@ -717,6 +736,7 @@ export function makeGrassField({ bounds, heightAt, ok = () => true, rng, density
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
   const mat = grassMaterial(level);
+  const ochre = M.ochre ?? 1;
   const rowStep = GRASS_ATLAS.tileH / GRASS_ATLAS.height;
   const meshes = [];
   for (const sp of GRASS_SPECIES) {
@@ -732,8 +752,8 @@ export function makeGrassField({ bounds, heightAt, ok = () => true, rng, density
       q.setFromAxisAngle(up, t.rot);
       m4.compose(v.set(t.x, t.y - 0.01, t.z), q, sc.set(t.sxz, t.sy, t.sxz));
       mesh.setMatrixAt(i, m4);
-      grassColorAt(t.x, t.z, tint, c).multiplyScalar(lerp(0.92, 1.08, t.shade) * (t.tall ? GRASS_TALL.shade : 1));
-      toward(c, DRY, info.dry);
+      grassColorAt(t.x, t.z, tint, c, ochre).multiplyScalar(lerp(0.92, 1.08, t.shade) * (t.tall ? GRASS_TALL.shade : 1));
+      toward(c, DRY, info.dry * ochre);
       toward(c, GREY, M.muted);
       c.multiplyScalar(info.lum);
       mesh.setColorAt(i, c);

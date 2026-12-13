@@ -1,33 +1,32 @@
-import { HOLES_PER_MATCH, MAX_STROKES_PER_HOLE, PLATFORM_COMMISSION, PLAYERS_PER_MATCH, potFor, round2 } from '../config.js';
+import { HOLES_PER_MATCH, MAX_STROKES_PER_HOLE, PLAYERS_PER_MATCH, potFor, settleCents } from '../config.js';
 
 const BOT_NAMES = ['Lucía', 'Marco', 'Sofía', 'Diego', 'Valen', 'Hugo', 'Nora', 'Iker', 'Alba', 'Leo', 'Carla', 'Mateo', 'Vera', 'Pablo'];
 
 /**
- * Reparto del bote: gana quien menos golpes totales haga (pura habilidad,
- * sin elementos de azar en el resultado). Si hay empate en cabeza, decide el
+ * Reparto del bote por puestos (ver config.js): gana quien menos golpes totales haga (pura
+ * habilidad, sin elementos de azar en el resultado). Si hay empate en cabeza, decide el
  * hoyo de desempate (distancia al objetivo, menor gana); si aun así siguen
- * empatados, el premio se divide.
+ * empatados, se reparten a partes iguales los premios de los puestos que ocupan.
+ * La mesa local simula las 8 entradas (los bots representan jugadores): solo se paga a 'me'.
  */
 export function settle(players, tier, tiebreak = {}) {
   const pot = potFor(tier);
-  const commission = round2(pot * PLATFORM_COMMISSION);
-  const prize = round2(pot - commission);
   const td = (p) => tiebreak[p.id] ?? Infinity;
   const key = (p) => [p.total, p.total === best ? td(p) : 0];
   const best = Math.min(...players.map((p) => p.total));
   const same = (a, b) => key(a)[0] === key(b)[0] && key(a)[1] === key(b)[1];
   const ranked = [...players].sort((a, b) => key(a)[0] - key(b)[0] || key(a)[1] - key(b)[1]);
-  const winners = ranked.filter((p) => same(p, ranked[0]));
-  const share = round2(prize / winners.length);
+  const positions = ranked.map((p) => ranked.findIndex((q) => same(q, p)) + 1);
+  const money = settleCents(tier.entryFee, positions);
   return {
     pot,
-    commission,
-    prize,
-    ranking: ranked.map((p) => ({
+    commission: money.commission / 100,
+    prize: money.paid / 100,
+    ranking: ranked.map((p, i) => ({
       ...p,
       tiebreak: tiebreak[p.id],
-      position: ranked.findIndex((q) => same(q, p)) + 1,
-      payout: winners.includes(p) ? share : 0,
+      position: positions[i],
+      payout: money.payouts[i] / 100,
     })),
   };
 }

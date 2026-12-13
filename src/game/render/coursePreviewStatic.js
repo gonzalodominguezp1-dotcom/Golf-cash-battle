@@ -26,6 +26,10 @@ export const STATIC_COURSE_PREVIEWS = {
   'Cyberpunk2078': BASE + 'courses/course-15.webp',
   'El Templo de la Selva': BASE + 'courses/course-16.webp',
   'El Glaciar': BASE + 'courses/course-17.webp',
+  'El Viejo Roble': BASE + 'courses/course-18.webp',
+  'La Selva Esmeralda': BASE + 'courses/course-19.webp',
+  'El Santuario Celestial': BASE + 'courses/course-20.webp',
+  'El Gran Estadio': BASE + 'courses/course-21.webp',
   'Desempate': BASE + 'courses/tiebreak.webp',
 };
 

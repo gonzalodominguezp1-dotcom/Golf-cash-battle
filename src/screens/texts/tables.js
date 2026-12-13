@@ -10,7 +10,8 @@ register('tables', {
   esports: 'Torneo Esports',
   free: 'Gratis',
   entry: 'Entrada',
-  guaranteed: 'Premio Garantizado',
+  upTo: 'Gana hasta {n} monedas',
+  places: '2.º hasta {second} · 3.º hasta {third}',
   pot: 'Bote',
   practiceNote: 'Entrena sin arriesgar créditos',
   noFunds: 'Saldo insuficiente',
@@ -29,5 +30,5 @@ register('tables', {
 
 register('tables', {
   legalLive: 'Las mesas de pago son partidas en vivo contra jugadores reales: todos jugáis los mismos hoyos a la vez y el servidor repite cada golpe para validarlo. Los huecos libres los ocupan bots, que nunca cuentan para el premio. La práctica es contra rivales simulados. ',
-  legalRules: 'El resultado depende solo de la habilidad: mismo campo para todos y sin elementos aleatorios. En empate, tiro de desempate: gana quien deje la bola más cerca. Comisión de la plataforma: {pct}% del bote.',
+  legalRules: 'El resultado depende solo de la habilidad: mismo campo para todos y sin elementos aleatorios. En empate, tiro de desempate: gana quien deje la bola más cerca. Comisión de la plataforma: {pct}% del bote. Premios con 4 o más jugadores: el 3.º recupera su entrada menos comisión, el 2.º gana un {bonus}% más menos comisión y el 1.º se lleva el resto. Con menos jugadores, el 1.º se lleva todo el bote menos la comisión. En empate, se reparten los premios de los puestos que ocupan.',
 });

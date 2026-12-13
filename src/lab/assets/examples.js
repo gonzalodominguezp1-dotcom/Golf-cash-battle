@@ -1,210 +1,351 @@
-// Asset de ejemplo: el decorado actual del juego como «antes» y «después» vacío.
-// Los pasos siguientes del plan (02-DOCS/wiki/ftd/assets-entorno-1a1.md) sustituyen el null
-// de makeNew por el diseño nuevo.
+// Entradas del laboratorio de assets. Solo lo que aún NO está en producción (origin/main).
+// Los assets ya subidos a main (árbol redondo, pino, palmera, arbustos, césped, flores, rocas,
+// agua, pez, especiales y neón) salieron de aquí el 2026-11-25; su historia está en git.
+// Cada entrada tiene un «antes» (lo que hay hoy en el juego) y un «después» (el diseño nuevo).
 import { registerAsset } from '../assetRegistry.js';
-import { makeTree, makeRock } from '../../game/render/environment.js';
-import { makeRoundTree } from '../../game/render/assets/roundTree.js';
-import { makePine } from '../../game/render/assets/pine.js';
-import { makePalm } from '../../game/render/assets/palm.js';
-import { makeSnowPine, makeCactus, makeDeadTree } from '../../game/render/assets/specials.js';
-import { makeShrub } from '../../game/render/assets/shrub.js';
-import { makeRock as makeNewRock, ROCK_TYPES, ROCK_TYPE_INFO } from '../../game/render/assets/rock.js';
-import { makeBush } from '../../game/render/flora.js';
-import { oldGrassPatch, newGrassPatch, oldFlowerPatch, newFlowerPatch } from './grassPatch.js';
-import { oldLakePatch, newLakePatch, oldRiverPatch, newRiverPatch } from './waterPatch.js';
-import { fishLakePatch, fishRiverPatch } from './fishPatch.js';
-import { FLOWER_SPECIES, FLOWER_INFO } from '../../game/render/assets/flower.js';
-import { GRASS_SPECIES, GRASS_SPECIES_INFO } from '../../game/render/assets/grass.js';
-import { applyWind } from '../../game/render/assets/wind.js';
+import './decorExamples.js'; // farolillos, guirnalda, estrellas, motas y nubes por tema
+import './atraccionesEjemplos.js'; // molinos y loopings por tema
+import './rampasEjemplos.js'; // detalles de pista: rampas por tema
+import './aceleradoresEjemplos.js'; // detalles de pista: aceleradores por tema
+import './huecosEjemplos.js'; // detalles de pista: huecos por tema
+import './bunkeresEjemplos.js'; // detalles de pista: búnkeres por tema
+import { makeStoneWall } from '../../game/render/assets/stoneWall.js';
+import { makeFenceWall } from '../../game/render/assets/fenceWall.js';
+import { makeVolcanicWall } from '../../game/render/assets/volcanicWall.js';
+import { makeAsciiNeonWall } from '../../game/render/assets/neonWalls.js';
+import { makeStadiumWall } from '../../game/render/assets/stadiumWalls.js';
+import { makeCasinoWall } from '../../game/render/assets/casinoWalls.js';
+import { makeIceWall } from '../../game/render/assets/iceWalls.js';
+import { makeWallCorner } from '../../game/render/assets/wallCorners.js';
+import { oldAshPatch, newAshPatch } from './grassPatch.js';
+import { makeAsciiClouds, makeAsciiPillars, makeAsciiFlyers } from '../../game/render/assets/asciiNeon.js';
+import { makeEruption } from '../../game/render/assets/eruption.js';
+import { makeVolcanicTree, makeVolcanicRock } from '../../game/render/assets/volcanic.js';
+import { makeVolcanicLake, setVolcanicLakeTime } from '../../game/render/assets/volcanicLake.js';
+import { oldLavaDisc, oldLavaPlane } from './lavaPatch.js';
+import { calderaShapeOf, calderaLakeRadius, CALDERA_SHAPE } from '../../game/render/assets/caldera.js';
+import { oldCaldera } from './calderaPatch.js';
+import { COURSES } from '../../game/courses.js';
+import { makeDeadTree } from '../../game/render/assets/specials.js';
+import { makeRock } from '../../game/render/assets/rock.js';
+import { woodMaps, rockFloorMaps } from '../../game/render/textures.js';
+import { THEMES } from '../../game/themes.js';
+import { WALL_HALF } from '../../game/physics.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import * as THREE from 'three';
 
-// «Antes» del arbusto: las mismas hojas facetadas que usa environment.js (leafMats no se exporta)
-const OLD_LEAVES = [0x2f9e44, 0x3bb54a, 0x25803a, 0x4cc25a].map((color) => applyWind(new THREE.MeshLambertMaterial({ color, flatShading: true }), { layer: 'canopy' }));
+// Muro: alto y longitud de la maqueta del laboratorio (un tramo de 6 m, como un segmento de pista).
+const WALL_LAB_LEN = 6;
+const WALL_LAB_H = 0.32; // = WALL_H de course.js
+
+const themeIdOf = (theme) => Object.keys(THEMES).find((k) => THEMES[k] === theme) ?? null;
+
+function withLab(group, extra = {}) {
+  group.userData.lab = { keepShadows: false, dist: 9, target: [0, 0.2, 0], ...extra };
+  return group;
+}
+
+/**
+ * «Antes»: el muro que se ve hoy en el juego. Copia de los materiales de course.js (~186-220),
+ * con la misma geometría de cuerpo y remate, para que la comparación sea con lo real de cada tema.
+ */
+function currentWall(len, theme) {
+  const H = WALL_LAB_H;
+  const wood = woodMaps();
+  const rockWall = theme.rockFloor ? rockFloorMaps(theme.grass) : null;
+  const glowColor = theme.glowWalls && theme.rim ? theme.rim[0] : null;
+  const neon = theme.neon ? theme.neon[0] : null;
+  let bodyMat, capMat;
+  if (neon !== null) {
+    bodyMat = new THREE.MeshStandardMaterial({ color: 0x0d0c1c, roughness: 0.4, metalness: 0.5, transparent: true });
+    capMat = new THREE.MeshStandardMaterial({ color: neon, emissive: neon, emissiveIntensity: 0.35, roughness: 0.3, transparent: true });
+  } else if (glowColor !== null) {
+    bodyMat = new THREE.MeshStandardMaterial({ normalMap: wood.normalMap, color: 0x23724f, roughness: 0.6, transparent: true });
+    capMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(glowColor).multiplyScalar(0.12), emissive: glowColor, emissiveIntensity: 0.85, roughness: 0.3, transparent: true });
+  } else if (theme.iceWalls) {
+    bodyMat = new THREE.MeshStandardMaterial({ normalMap: wood.normalMap, color: 0x8fcbe8, roughness: 0.15, metalness: 0.1, transparent: true });
+    capMat = new THREE.MeshStandardMaterial({ color: 0xfafdff, roughness: 0.9, transparent: true });
+  } else if (theme.rockFloor) {
+    bodyMat = new THREE.MeshStandardMaterial({ ...rockWall, color: 0x8a7470, roughness: 0.95, transparent: true });
+    capMat = new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.75, envMapIntensity: 0.4, transparent: true });
+  } else if (theme.stoneWalls) {
+    bodyMat = new THREE.MeshStandardMaterial({ normalMap: wood.normalMap, color: 0xd99a4e, roughness: 0.9, transparent: true });
+    capMat = new THREE.MeshStandardMaterial({ color: 0xf0bb6e, roughness: 0.85, transparent: true });
+  } else {
+    bodyMat = new THREE.MeshStandardMaterial({ ...wood, roughness: 0.75, transparent: true });
+    capMat = new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.75, envMapIntensity: 0.4, transparent: true });
+  }
+  const body = new THREE.Mesh(new RoundedBoxGeometry(len, H, WALL_HALF * 2, 2, 0.03).translate(0, H / 2, 0), bodyMat);
+  const cap = new THREE.Mesh(new RoundedBoxGeometry(len + 0.02, 0.06, WALL_HALF * 2 + 0.04, 2, 0.025).translate(0, H + 0.02, 0), capMat);
+  const g = new THREE.Group();
+  g.add(body, cap);
+  return g;
+}
+
+// Diseño nuevo por tema (familias del Paso M). Los temas sin familia muestran «Sin diseño nuevo».
+// cada familia recibe (tema, preset); preset.level da la calidad (Bajo/Medio/Alto)
+const WALL_FAMILY = {
+  meadowDay: (t) => makeStoneWall(WALL_LAB_LEN, t),
+  meadow: (t) => makeStoneWall(WALL_LAB_LEN, t),
+  jungle: (t) => makeStoneWall(WALL_LAB_LEN, t),
+  sunset: (t) => makeStoneWall(WALL_LAB_LEN, t),
+  canyon: (t) => makeStoneWall(WALL_LAB_LEN, t),
+  night: (t) => makeStoneWall(WALL_LAB_LEN, t),
+  gardenNight: (t) => makeStoneWall(WALL_LAB_LEN, t),
+  beach: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'beach' }),
+  beachNight: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'beach' }),
+  autumn: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'autumn' }),
+  caldera: (t) => makeVolcanicWall(WALL_LAB_LEN, t),
+  volcano: (t) => makeVolcanicWall(WALL_LAB_LEN, t),
+  neon: (t, p) => makeAsciiNeonWall(WALL_LAB_LEN, t, { level: p.level }),
+  neonPink: (t, p) => makeAsciiNeonWall(WALL_LAB_LEN, t, { level: p.level }),
+  cyber2078: (t, p) => makeAsciiNeonWall(WALL_LAB_LEN, t, { level: p.level }),
+  // vallas LED de estadio (familia propia del tema)
+  stadium: (t, p) => makeStadiumWall(WALL_LAB_LEN, t, { level: p.level }),
+  // barandilla de mesa de casino (familia propia del tema)
+  casino: (t, p) => makeCasinoWall(WALL_LAB_LEN, t, { level: p.level }),
+  snow: (t, p) => makeIceWall(WALL_LAB_LEN, t, { level: p.level }),
+  glacier: (t, p) => makeIceWall(WALL_LAB_LEN, t, { level: p.level }),
+};
 
 registerAsset({
-  id: 'tree-round',
-  label: 'Árbol redondo',
-  makeOld: (rng) => makeTree('round', rng, 0, 0, 0),
-  // Paso 1: tronco curvo con ramas, copa de racimos lisos; tarjetas de hojas en Alto
-  makeNew: (rng, preset) => makeRoundTree(rng, preset),
+  id: 'wall-new',
+  label: 'Muro · diseño nuevo por tema (Paso M)',
+  makeOld: (rng, preset) => withLab(currentWall(WALL_LAB_LEN, preset.sceneTheme)),
+  makeNew: (rng, preset) => {
+    const make = WALL_FAMILY[themeIdOf(preset.sceneTheme)];
+    return make ? withLab(make(preset.sceneTheme, preset)) : null;
+  },
 });
-registerAsset({
-  id: 'pine',
-  label: 'Pino',
-  makeOld: (rng) => makeTree('pine', rng, 0, 0, 0),
-  // Paso 2: pisos lisos con borde ondulado, tronco a la vista, punta fina (paleta: preset.theme si viene)
-  makeNew: (rng, preset) => makePine(rng, preset),
-});
-registerAsset({
-  id: 'palm',
-  label: 'Palmera',
-  makeOld: (rng) => makeTree('palm', rng, 0, 0, 0),
-  // Paso 3: tronco curvo con anillos, hojas arqueadas con foliolos que aletean (paleta: preset.theme si viene)
-  makeNew: (rng, preset) => makePalm(rng, preset),
-});
-// Paso 9: especiales. El «antes» es makeTree('snowpine'|'cactus'|'deadtree') de hoy (ya con su escala x0,8-1,7).
-// Escala del «después» para ir a la par con el juego: medido sobre 100 semillas (Medio), el viejo mide de media
-// 3,36 m de alto y 3,32 de ancho (pino nevado), 2,23 x 1,15 (cactus) y 2,31 x 1,34 (árbol seco); el nuevo sin escalar,
-// 3,94 x 2,52, 2,39 x 1,25 y 2,14 x 1,25. Se escalan por la altura media: x0,85, x0,93 y x1,08.
-const SNOW_PINE_LAB_SCALE = 0.85, CACTUS_LAB_SCALE = 0.93, DEAD_TREE_LAB_SCALE = 1.08;
-const scaled = (g, s) => (g.scale.setScalar(s), g);
-registerAsset({
-  id: 'snowpine',
-  label: 'Pino nevado',
-  makeOld: (rng) => makeTree('snowpine', rng, 0, 0, 0),
-  // nieve de verdad (capa por piso, borde que cae, gorra) sobre el pino del Paso 2; no se mece
-  makeNew: (rng, preset) => scaled(makeSnowPine(rng, preset), SNOW_PINE_LAB_SCALE),
-});
-registerAsset({
-  id: 'cactus',
-  label: 'Cactus',
-  makeOld: (rng) => makeTree('cactus', rng, 0, 0, 0),
-  // saguaro de 1-3 brazos con costillas suaves y flor opcional, o nopal de palas; casi rígido
-  makeNew: (rng, preset) => scaled(makeCactus(rng, preset), CACTUS_LAB_SCALE),
-});
-registerAsset({
-  id: 'cactus-nopal',
-  label: 'Cactus · nopal (solo palas)',
-  // el juego de hoy no tiene nopal: el «antes» es su único cactus (un saguaro) solo como referencia de tamaño, no es comparable forma a forma
-  makeOld: (rng) => makeTree('cactus', rng, 0, 0, 0),
-  makeNew: (rng, preset) => scaled(makeCactus(rng, preset, { variant: 3 }), CACTUS_LAB_SCALE),
-});
-registerAsset({
-  id: 'deadtree',
-  label: 'Árbol seco',
-  makeOld: (rng) => makeTree('deadtree', rng, 0, 0, 0),
-  // muerto en pie, retorcido, partido o tocón con raíces; sin hojas, casi rígido
-  makeNew: (rng, preset) => scaled(makeDeadTree(rng, preset), DEAD_TREE_LAB_SCALE),
-});
-registerAsset({
-  id: 'deadtree-stump',
-  label: 'Árbol seco · tocón con raíces',
-  // el juego de hoy no tiene tocón: el «antes» es su único árbol seco (de pie) solo como referencia de tamaño, no es comparable forma a forma
-  makeOld: (rng) => makeTree('deadtree', rng, 0, 0, 0),
-  makeNew: (rng, preset) => scaled(makeDeadTree(rng, preset, { variant: 3 }), DEAD_TREE_LAB_SCALE),
-});
-registerAsset({
-  id: 'shrub',
-  label: 'Arbusto',
-  makeOld: (rng) => makeBush(rng, 0, 0, 0, OLD_LEAVES),
-  // Paso 4: 2-4 racimos lisos bajos y anchos, viento suave (paleta: preset.theme si viene)
-  makeNew: (rng, preset) => makeShrub(rng, preset),
-});
-registerAsset({
-  id: 'grass',
-  label: 'Césped (parche 19 x 22 m)',
-  // «Antes»: addGrassField + makeTuft/makeGrassClump de hoy; Paso 5 bis: 6 especies x 3
-  // variantes con atlas de hojas (Medio/Alto), reparto según el tema, manchas de color según
-  // el mundo, matas altas junto a la pista, como mucho 5 llamadas de dibujo (assets/grass.js)
-  makeOld: (rng, preset) => oldGrassPatch(rng, preset),
-  makeNew: (rng, preset) => newGrassPatch(rng, preset),
-});
-// cada especie sola, en los mismos sitios (para mirarla de cerca frente al césped de hoy)
-for (const sp of GRASS_SPECIES) {
-  registerAsset({
-    id: `grass-${sp}`,
-    label: `Césped · solo ${GRASS_SPECIES_INFO[sp].label}`,
-    makeOld: (rng, preset) => oldGrassPatch(rng, preset),
-    makeNew: (rng, preset) => newGrassPatch(rng, preset, { only: sp }),
-  });
+
+// Esquinas sin pivote: hoy cada extremo de muro lleva un poste redondo y una bola (course.js, antes del
+// cambio del 2026-11-28). Su forma y su radio no coinciden con el muro. «Después»: la esquina propia de la
+// familia del muro (wallCorners.js): cuadrado 2·WALL_HALF y alto WALL_H + 0.05. Solo visual; la física no cambia.
+// El extremo del segmento (donde va la esquina) queda WALL_HALF dentro del final del muro: en el juego cada muro
+// mide el segmento + 2·WALL_HALF (course.js), así que la esquina tapa justo el último tramo de 2·WALL_HALF.
+const CORNER_X = WALL_LAB_LEN / 2 - WALL_HALF;
+
+// colores de la esquina por tema, como en course.js
+function cornerMatOf(theme) {
+  if (theme.neon) return new THREE.MeshStandardMaterial({ color: 0x1a1830, roughness: 0.3, metalness: 0.6, transparent: true });
+  if (theme.stoneWalls) return new THREE.MeshStandardMaterial({ color: 0xc88a48, roughness: 0.9, transparent: true });
+  if (theme.iceWalls) return new THREE.MeshStandardMaterial({ color: 0xb4dcf0, roughness: 0.15, metalness: 0.1, transparent: true });
+  return new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.4, transparent: true });
 }
-// Paso 7: tres tipos lisos con color por capas (musgo arriba solo en temas verdes, base oscura),
-// una llamada de dibujo por roca y sin viento (assets/rock.js). El «antes» es la roca facetada
-// de hoy; el montón de rocas de hoy; el montón grande de hoy (rockpile) se compara con el montón nuevo (`pile`) en tres piedras.
-// Aún NO sustituyen nada en environment.js (decisión pendiente tras el visto bueno).
-for (const type of ROCK_TYPES.filter((t) => t !== 'pile')) {
-  registerAsset({
-    id: type === 'boulder' ? 'rock' : `rock-${type}`,
-    label: `Roca · ${ROCK_TYPE_INFO[type].label.toLowerCase()}`,
-    // tamaño 1 = el representativo de environment.js (usa 1, 0.7 y 0.45): diámetro medio
-    // 2*(0.3+0.9u) = 1.5 m. Las rocas nuevas miden de media (30 semillas, Medio): canto 1.02 x 0.64 x
-    // 0.87 m, losa 1.52 x 0.18 x 1.00 m, grupo 1.60 x 0.54 x 1.47 m.
-    makeOld: (rng) => makeRock(rng, 0, 0, 0, 1),
-    makeNew: (rng, preset) => makeNewRock(rng, preset, { type }),
-  });
+
+function ballMatOf(theme) {
+  if (theme.neon) return new THREE.MeshStandardMaterial({ color: theme.neon[0], emissive: theme.neon[0], emissiveIntensity: 0.35, transparent: true });
+  if (theme.stoneWalls) return new THREE.MeshStandardMaterial({ color: 0xe6b46a, roughness: 0.85, transparent: true });
+  if (theme.iceWalls) return new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, transparent: true });
+  return new THREE.MeshStandardMaterial({ color: 0xff5a4e, emissive: 0xff3a2e, emissiveIntensity: 0.15, transparent: true });
 }
-// Rocas sueltas de arenisca (canto rodado y losa): mismo «antes» y misma escala que `rock` / `rock-slab`.
-for (const type of ['boulder', 'slab']) {
-  registerAsset({
-    id: type === 'boulder' ? 'rock-sandstone' : 'rock-slab-sandstone',
-    label: `Roca · ${ROCK_TYPE_INFO[type].label.toLowerCase()} · arenisca`,
-    makeOld: (rng) => makeRock(rng, 0, 0, 0, 1),
-    makeNew: (rng, preset) => makeNewRock(rng, preset, { type, material: 'sandstone' }),
-  });
+
+// «Antes»: poste cilíndrico y bola sobre cada extremo, con las medidas de course.js de antes
+function pivotCorners(group, theme) {
+  const postMat = cornerMatOf(theme), ballMat = ballMatOf(theme);
+  for (const x of [-CORNER_X, CORNER_X]) {
+    const ph = WALL_LAB_H + 0.12;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(WALL_HALF * 1.25, WALL_HALF * 1.3, ph, 20), postMat);
+    post.position.set(x, ph / 2, 0);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(WALL_HALF * 1.1, 20, 14), ballMat);
+    ball.position.set(x, WALL_LAB_H + 0.17, 0);
+    group.add(post, ball);
+  }
+  return group;
 }
-// Rediseño del rockpile (montón grande de makeTree): `pile` de rock.js, 5-8 piedras apiladas.
-// makeTree escala cada montón al azar con 0.8 + rng()*0.9 (0.8 a 1.7, media 1.25), lo que haría el
-// «antes» incomparable entre semillas: se fija en 1.25 (la media del juego). Medido (30 semillas): el viejo
-// a 1.25 mide 2.5-3.3 m de alto (media 2.9) y 3.1-4.9 m de ancho (media 3.9) (sin escalar: ~2.3 x 3.1 m de
-// media, con las bolas desordenadas). El nuevo se muestra SIN escalar: 1.8-2.4 m de alto y 2.0-3.0 m de ancho
-// (30 semillas, 3 variantes, 3 calidades), así que junto al viejo a 1.25 se ve ~25 % menor; al sustituir en
-// environment.js hará falta una escala medida (~1.2 para igualar la media). Tres piedras: gris (musgo según
-// el tema), sin musgo y arenisca.
-const PILE_ENTRIES = [
-  { id: 'rockpile', label: 'Montón de rocas (antes: rockpile)', material: 'gray' },
-  { id: 'rockpile-bare', label: 'Montón de rocas · sin musgo', material: 'bare' },
-  { id: 'rockpile-sandstone', label: 'Montón de rocas · arenisca', material: 'sandstone' },
-];
-for (const { id, label, material } of PILE_ENTRIES) {
-  registerAsset({
-    id,
-    label,
-    makeOld: (rng) => {
-      const g = makeTree('rockpile', rng, 0, 0, 0);
-      g.scale.setScalar(1.25);
-      return g;
-    },
-    makeNew: (rng, preset) => makeNewRock(rng, preset, { type: 'pile', material }),
+
+// «Después»: la esquina de la familia del muro en cada extremo (planta cuadrada)
+function familyCorners(group, theme, preset) {
+  [-CORNER_X, CORNER_X].forEach((x, k) => {
+    const corner = makeWallCorner(theme, { level: preset.level, colorIndex: k, seed: k });
+    corner.position.set(x, 0, 0);
+    group.add(corner);
   });
+  return group;
 }
+
+const familyBody = (preset) => {
+  const make = WALL_FAMILY[themeIdOf(preset.sceneTheme)];
+  return make ? make(preset.sceneTheme, preset) : currentWall(WALL_LAB_LEN, preset.sceneTheme);
+};
+
 registerAsset({
-  id: 'flower',
-  label: 'Flores (parche 19 x 22 m)',
-  // «Antes»: makeFlower de hoy suelto; Paso 6: margarita, tulipán y campanilla instanciados
-  // (una malla por especie, como mucho 3 llamadas), manchas por especie, paleta del tema y
-  // tallo que se dobla con el viento (assets/flower.js). Los temas sin flores salen vacíos.
-  makeOld: (rng, preset) => oldFlowerPatch(rng, preset),
-  makeNew: (rng, preset) => newFlowerPatch(rng, preset),
+  id: 'wall-corner',
+  label: 'Esquina · por familia de muro (sin pivote)',
+  // antes: el muro de hoy con sus pivotes; después: el muro nuevo de la familia con su esquina propia (esquinas vivas)
+  makeOld: (rng, preset) => withLab(pivotCorners(currentWall(WALL_LAB_LEN, preset.sceneTheme), preset.sceneTheme)),
+  makeNew: (rng, preset) => withLab(familyCorners(familyBody(preset), preset.sceneTheme, preset)),
 });
-// Paso 8: agua lisa con normal-map que se desplaza, reflejo del cielo (fresnel), brillo del sol,
-// espuma en la orilla por distancia a la costa y río que corre por su cauce; lago y río con un
-// material compartido; juncos y nenúfares con el viento compartido (assets/water.js). El «antes»
-// es el agua de hoy (plano facetado con olas de seno) con los juncos/nenúfares de flora.js.
-// Aún NO sustituye nada en environment.js / flora.js (va tras el visto bueno).
+
+// Matas de ceniza (Paso V1): solo la lava (`volcano`) y la caldera tienen diseño nuevo.
+const ASH_THEMES = new Set(['volcano', 'caldera']);
+
 registerAsset({
-  id: 'water-lake',
-  label: 'Agua · lago (parche 44 x 44 m)',
-  makeOld: (rng, preset) => oldLakePatch(rng, preset),
-  makeNew: (rng, preset) => newLakePatch(rng, preset),
+  id: 'ash-tuft',
+  label: 'Mata · ceniza (lava y caldera, V1)',
+  makeOld: (rng, preset) => oldAshPatch(rng, preset),
+  makeNew: (rng, preset) => (ASH_THEMES.has(themeIdOf(preset.sceneTheme)) ? newAshPatch(rng, preset) : null),
+});
+
+// Erupción (Paso V1, eruption.js): columna de ceniza y brasas sobre el cráter. Solo volcán y caldera (como en el juego).
+// Se anima con el reloj del laboratorio (userData.wall.update). El nivel de calidad llega como texto: se pasa a número.
+const ERUPTION_THEMES = new Set(['volcano', 'caldera']);
+const LEVEL_NUM = { low: 0, medium: 1, high: 2 };
+registerAsset({
+  id: 'eruption',
+  label: 'Volcán · erupción (columna de ceniza y brasas, V1)',
+  makeOld: () => null,
+  makeNew: (rng, preset) => {
+    if (!ERUPTION_THEMES.has(themeIdOf(preset.sceneTheme))) return null;
+    const level = typeof preset.level === 'string' ? LEVEL_NUM[preset.level] ?? 1 : preset.level;
+    const e = makeEruption({ rng, center: [0, 0], radius: 14, base: 2, level, wind: [1, 0.3] });
+    const g = new THREE.Group();
+    g.add(e.group);
+    g.userData.wall = { update: (t) => e.update(t) };
+    return withLab(g, { dist: 30, target: [0, 8, 0], keepShadows: true });
+  },
+});
+
+// Elementos ASCII del cielo neón (assets/asciiNeon.js, 2026-11-30): solo temas neón. En el juego están a 100-146 m;
+// aquí se ven a escala 1:4 (el grupo se escala) para caber en la maqueta. Sin «antes»: no existían.
+const ASCII_LAB_SCALE = 0.25;
+const asciiLab = (make) => (rng, preset) => {
+  if (!preset.sceneTheme?.neon) return null;
+  const g = new THREE.Group();
+  g.add(make({ level: preset.level, theme: preset.sceneTheme }));
+  g.scale.setScalar(ASCII_LAB_SCALE);
+  return withLab(g, { dist: 14, target: [0, 10, 0], keepShadows: true });
+};
+
+registerAsset({
+  id: 'ascii-clouds',
+  label: 'Cielo neón · nubes ASCII (profundidad 3D)',
+  makeOld: () => null,
+  makeNew: asciiLab(makeAsciiClouds),
+});
+
+registerAsset({
+  id: 'ascii-pillars',
+  label: 'Cielo neón · pilares de energía ASCII (profundidad 3D)',
+  makeOld: () => null,
+  makeNew: asciiLab(makeAsciiPillars),
+});
+
+registerAsset({
+  id: 'ascii-flyers',
+  label: 'Cielo neón · naves ASCII (profundidad 3D)',
+  makeOld: () => null,
+  makeNew: asciiLab(makeAsciiFlyers),
+});
+
+// Árboles y rocas volcánicas (Paso V2, assets/volcanic.js): solo lava (`volcano`) y caldera.
+// «Antes» = lo que hay hoy en el juego para esos temas: el árbol seco (makeDeadTree, specials.js) y el montón de
+// piedras (makeRock tipo `pile`, rock.js). Copia de las llamadas que hace environment.js, sin tocarlo.
+const VOLCANIC_THEMES = new Set(['volcano', 'caldera']);
+const volcanicLevel = (preset) => (typeof preset.level === 'string' ? preset.level : 'medium');
+
+registerAsset({
+  id: 'volcanic-tree',
+  label: 'Lava y caldera · árbol calcinado (V2)',
+  makeOld: (rng, preset) => (VOLCANIC_THEMES.has(themeIdOf(preset.sceneTheme)) ? makeDeadTree(rng, volcanicLevel(preset)) : null),
+  makeNew: (rng, preset) => (VOLCANIC_THEMES.has(themeIdOf(preset.sceneTheme)) ? withLab(makeVolcanicTree(rng, volcanicLevel(preset)), { dist: 9, target: [0, 1.2, 0] }) : null),
+});
+
+registerAsset({
+  id: 'volcanic-rock',
+  label: 'Lava y caldera · roca volcánica (basalto y escoria, V2)',
+  makeOld: (rng, preset) => (VOLCANIC_THEMES.has(themeIdOf(preset.sceneTheme)) ? makeRock(rng, volcanicLevel(preset), { type: 'pile' }) : null),
+  makeNew: (rng, preset) => (VOLCANIC_THEMES.has(themeIdOf(preset.sceneTheme)) ? withLab(makeVolcanicRock(rng, volcanicLevel(preset)), { dist: 5, target: [0, 0.2, 0] }) : null),
+});
+
+// Lago de lava (Paso V3, volcanicLake.js). «Antes»: el plano de lava (volcano) y el disco del cráter (caldera) de hoy.
+// «Después»: malla con orilla incandescente. La maqueta usa semilados de 3 m (el juego los saca de su terreno).
+const LAKE_LAB_R = 3;
+const LAVA_LAKE_THEMES = { volcano: 'plane', caldera: 'disc' };
+// el lago va 2 cm sobre el suelo de la maqueta (a y=0 lucha con el suelo)
+const lift = (g) => ((g.position.y = 0.02), g);
+// el reloj del laboratorio mueve la lava y el humo del lago nuevo
+const lakeWall = (g) => ((g.userData.wall = { update: (t) => setVolcanicLakeTime(t) }), g);
+registerAsset({
+  id: 'volcanic-lake',
+  label: 'Lava y caldera · lago de lava (plano de lava y disco del cráter, V3)',
+  makeOld: (rng, preset) => {
+    const id = themeIdOf(preset.sceneTheme);
+    if (id === 'volcano') return lift(withLab(oldLavaPlane(2 * LAKE_LAB_R), { dist: 7, target: [0, 0, 0], noPad: true }));
+    if (id === 'caldera') return lift(withLab(oldLavaDisc(1.12 * LAKE_LAB_R), { dist: 8, target: [0, 0, 0], noPad: true }));
+    return null;
+  },
+  makeNew: (rng, preset) => {
+    const shape = LAVA_LAKE_THEMES[themeIdOf(preset.sceneTheme)];
+    if (!shape) return null;
+    return lakeWall(lift(withLab(makeVolcanicLake(rng, volcanicLevel(preset), { shape, rx: LAKE_LAB_R, rz: LAKE_LAB_R }), { dist: 7, target: [0, 0, 0], noPad: true })));
+  },
+});
+
+// Caldera (Paso V4, caldera.js): pared de dentro, labio, ladera de fuera y halo, solo para el tema caldera.
+// Maqueta con el contorno y la zona elevada reales de «Dentro del Volcán» (courses.js) y un suelo de ceniza a la altura
+// del terreno de fuera (FOOT - 0,4); el suelo del laboratorio (y = 0) se quita: cortaría el volcán. Todo va centrado en
+// el cráter. Los contadores miden solo la caldera y su lago (userData.lab.measure), no la maqueta.
+// «Antes»: calderaPatch.js (volcanoShell + el disco del lago de hoy, sin la PointLight), con la erupción nueva. «Después»: lo mismo sin el disco, con el lago de V3 (2026-12-01).
+// lago de V3 (forma disco) con el radio de la base de la pared. El reloj del laboratorio mueve lava, grietas, halo y lago.
+const CALDERA_COURSE = COURSES.find((c) => c.theme === 'caldera');
+const calderaMaqueta = (course, theme) => {
+  const g = new THREE.Group();
+  const lambert = (color) => new THREE.MeshLambertMaterial({ color });
+  // suelo de la pista (y = 0) con el contorno del hoyo; ShapeGeometry en (x, -z) y girada: queda en el plano xz
+  const floor = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(course.outline.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2), lambert(theme.grass?.[0] ?? theme.groundHigh));
+  g.add(floor);
+  // zonas elevadas (el sendero): losa de 0,4 m con la cara de arriba a t.h
+  for (const t of course.tiers ?? []) {
+    const shape = new THREE.Shape(t.poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.4, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, t.h - 0.4, 0), lambert(0x7a6a60));
+    g.add(slab);
+  }
+  // terreno de fuera: llano de ceniza en FOOT - 0,4 (el mínimo del terreno del juego)
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(70, 48).rotateX(-Math.PI / 2), lambert(theme.groundLow));
+  ground.position.y = CALDERA_SHAPE.foot - 0.4;
+  g.add(ground);
+  g.traverse((n) => n.isMesh && (n.receiveShadow = true));
+  return g;
+};
+const calderaLab = (content, v, theme, update) => {
+  const root = new THREE.Group();
+  const world = new THREE.Group();
+  world.position.set(-v.cx, 0, -v.cz); // el cráter en el centro de la maqueta
+  world.add(calderaMaqueta(CALDERA_COURSE, theme), content);
+  root.add(world);
+  root.userData.wall = { update };
+  return withLab(root, { dist: 55, target: [0, 3, 0], noPad: true, noGround: true, keepShadows: true, measure: content });
+};
+// Caldera (Paso V4). El usuario descartó el rediseño de la envoltura (2026-12-01): se queda el volcán de antes.
+// La erupción nueva (eruption.js) va en los dos lados, como en el juego; el «después» cambia el disco de hoy por el
+// lago de V3 (misma base que la pared). Solo el tema caldera; el hoyo es «Dentro del Volcán».
+const calderaEruption = (rng, preset, v) => makeEruption({
+  rng, center: [v.cx, v.cz], radius: CALDERA_SHAPE.rim, base: CALDERA_SHAPE.rim, level: LEVEL_NUM[volcanicLevel(preset)] ?? 1, wind: [1, 0.3],
 });
 registerAsset({
-  id: 'water-river',
-  label: 'Agua · río (parche 44 x 44 m)',
-  makeOld: (rng, preset) => oldRiverPatch(rng, preset),
-  makeNew: (rng, preset) => newRiverPatch(rng, preset),
+  id: 'caldera',
+  label: 'Caldera · volcán de antes + erupción nueva (V4 integrada)',
+  makeOld: (rng, preset) => {
+    if (themeIdOf(preset.sceneTheme) !== 'caldera' || !CALDERA_COURSE) return null;
+    const v = calderaShapeOf(CALDERA_COURSE);
+    const old = oldCaldera(CALDERA_COURSE, v, preset.sceneTheme.waterLevel ?? CALDERA_SHAPE.lakeY);
+    const e = calderaEruption(rng, preset, v);
+    const content = new THREE.Group();
+    content.add(old, e.group);
+    return calderaLab(content, v, preset.sceneTheme, (t) => { old.userData.wall.update(t); e.update(t); });
+  },
+  makeNew: (rng, preset) => {
+    if (themeIdOf(preset.sceneTheme) !== 'caldera' || !CALDERA_COURSE) return null;
+    const v = calderaShapeOf(CALDERA_COURSE);
+    const level = volcanicLevel(preset);
+    const lakeY = preset.sceneTheme.waterLevel ?? CALDERA_SHAPE.lakeY;
+    const old = oldCaldera(CALDERA_COURSE, v, lakeY, { withLake: false });
+    const lake = makeVolcanicLake(rng, level, { shape: 'disc', ...calderaLakeRadius(v) });
+    lake.position.set(v.cx, lakeY, v.cz);
+    const e = calderaEruption(rng, preset, v);
+    const content = new THREE.Group();
+    content.add(old, lake, e.group);
+    return calderaLab(content, v, preset.sceneTheme, (t) => { old.userData.wall.update(t); e.update(t); setVolcanicLakeTime(t); });
+  },
 });
-// Pez (entre los pasos 8 y 9): 1–2 peces que asoman la aleta y saltan con salpicadura sobre el agua
-// actual; en el laboratorio saltan cada 2–3 s (fast) para no esperar (en el juego, cada 6–19 s).
-// «Antes» = el mismo parche sin peces. Temas sin peces (neón, lava, caldera, glaciar): el agua sola.
-// Aún NO está en environment.js (va tras el visto bueno).
-registerAsset({
-  id: 'fish',
-  label: 'Pez · lago (salta cada 2–3 s)',
-  makeOld: (rng, preset) => fishLakePatch(rng, preset, { fish: false }),
-  makeNew: (rng, preset) => fishLakePatch(rng, preset),
-});
-registerAsset({
-  id: 'fish-river',
-  label: 'Pez · río (salta cada 2–3 s)',
-  makeOld: (rng, preset) => fishRiverPatch(rng, preset, { fish: false }),
-  makeNew: (rng, preset) => fishRiverPatch(rng, preset),
-});
-// cada especie sola, en los mismos sitios (para mirarla de cerca)
-for (const sp of FLOWER_SPECIES) {
-  registerAsset({
-    id: `flower-${sp}`,
-    label: `Flores · solo ${FLOWER_INFO[sp].label}`,
-    makeOld: (rng, preset) => oldFlowerPatch(rng, preset),
-    makeNew: (rng, preset) => newFlowerPatch(rng, preset, { only: sp }),
-  });
-}

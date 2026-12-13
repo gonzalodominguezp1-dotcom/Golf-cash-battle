@@ -120,7 +120,9 @@ function losSegs(course, segs) {
 function chooseTarget(ball, course, allSegs, from = 0) {
   const segs = losSegs(course, allSegs);
   const targets = [...(course.waypoints ?? []), course.cup];
-  for (let i = targets.length - 1; i >= from; i--) {
+  // course.lookahead (modo carrera): solo los próximos puntos de paso; en un circuito se verían los de otro tramo
+  const last = course.lookahead ? Math.min(targets.length - 1, from + course.lookahead) : targets.length - 1;
+  for (let i = last; i >= from; i--) {
     const [x, z] = targets[i];
     if (i < targets.length - 1 && Math.hypot(x - ball.x, z - ball.z) < 0.8) continue;
     if (!segBlocked(ball.x, ball.z, x, z, segs, course)) return { x, z, isCup: i === targets.length - 1, index: i };
@@ -280,7 +282,8 @@ export class Bot {
       if (this.next.search && !this.next.search.done) this.next.search.advance();
       this.wait -= dt;
       if (this.wait <= 0 && !(this.next.search && !this.next.search.done)) {
-        this.wait = 1 + this.rng() * 1.8;
+        // modo carrera: el ritmo depende del nivel (los flojos se lo piensan más entre golpe y golpe)
+        this.wait = (1 + this.rng() * 1.8) * (this.course.race ? 1 + (1 - this.player.skill) * 1.6 : 1);
         return { shot: this.shoot(), ...step(this.course, this.segs, this.ball, t, dt) };
       }
     } else this.next = null; // un aspa o un bloque la ha movido: hay que volver a apuntar

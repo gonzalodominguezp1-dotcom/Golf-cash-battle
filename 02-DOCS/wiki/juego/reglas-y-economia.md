@@ -9,7 +9,7 @@ Estado actual: prototipo jugable con créditos demo. No hay dinero real (ver [pe
 - 8 jugadores por mesa (`PLAYERS_PER_MATCH` en `src/config.js`).
 - 3 hoyos por partida (`HOLES_PER_MATCH`), iguales para todos.
 - Máximo 8 golpes por hoyo (`MAX_STROKES_PER_HOLE`).
-- Contador de 20 s (`HOLE_TIME_LIMIT`): cuando el primero emboca, los demás tienen 20 s. Quien no emboca queda descalificado en ese hoyo y se le apunta el máximo de golpes.
+- Contador de 30 s (`HOLE_TIME_LIMIT`; en el servidor, `20261112120000_hole_timer_30.sql`): cuando el primero emboca, los demás tienen 30 s. Quien no emboca queda descalificado en ese hoyo y se le apunta el máximo de golpes.
 - Los rivales juegan el mismo hoyo a la vez, con la misma física, y ven la clasificación en vivo.
 - Las puntuaciones de los rivales se ocultan hasta terminar la ronda. Al final, todos hacen un tiro de desempate, que solo cuenta si hay empate en cabeza.
 

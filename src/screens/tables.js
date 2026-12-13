@@ -1,14 +1,14 @@
 // Mesas (T028): la lista de mesas del lobby de siempre, ahora como pantalla del router. Saldo en la cabecera, última mesa
-// destacada y acceso al grupo. El panel de grupo vive en partyPanel.js (T030).
+// destacada y acceso a la Sala. El grupo se gestiona solo desde la Sala (sala.js).
 // El CSS (tables.css) lo importa el arranque, no este módulo, para poder probarlo en Node.
-import { PLATFORM_COMMISSION, TIERS, potFor, prizeFor } from '../config.js';
+import { PLATFORM_COMMISSION, SECOND_PLACE_BONUS, TIERS, potFor, podiumFor } from '../config.js';
 import { bindHeader, bindLobby, header, listState, lobbyButton } from './components.js';
 import { lastTier, rememberTier } from './hubRules.js';
-import { mountPartyPanel } from './partyPanel.js';
 import { coin, esc, fmt } from './shared.js';
 import { t } from './texts/index.js';
 import './texts/common.js';
 import './texts/tables.js';
+import './texts/sala.js';
 
 const BALANCE_TIMEOUT_MS = 8000; // un monedero que no responde no deja la pantalla colgada: error con Reintentar
 
@@ -18,9 +18,11 @@ export async function mount(root, ctx) {
   const icon = (n, o = {}) => ctx.icon(n, o);
   const storage = ctx.storage ?? globalThis.localStorage;
   const device = t(scope.win?.matchMedia?.('(pointer: coarse)')?.matches ? 'tables.deviceMobile' : 'tables.deviceComputer');
-  let gone = false, run = 0, sc = null, party = null; // sc: scope hijo de lo pintado; party: panel de grupo montado
+  let gone = false, run = 0, sc = null; // sc: scope hijo de lo pintado
 
   ctx.leavePlay?.(); // al entrar: cerrar final y sala en vivo, liberar la partida
+  // sin panel de grupo, Mesas sigue sondeando el grupo: si la sala entra en un torneo mientras se mira esta pantalla, se abre
+  const releaseWatch = backend?.account?.profile?.username ? ctx.partyWatch?.start?.() : null;
 
   const paidBlock = backend?.account?.profile?.paid_block;
   const tierCard = (tier, balance, last) => {
@@ -41,15 +43,13 @@ export async function mount(root, ctx) {
           <span class="tier-fee">${free ? esc(t('tables.free')) : `${esc(t('tables.entry'))} ${coin(tier.entryFee)}`}</span>
         </div>
         <div class="tier-mid">
-          ${free ? `<span class="tier-prize small">${esc(t('tables.practiceNote'))}</span>` : `<span class="tier-label">${esc(t('tables.guaranteed'))}</span><span class="tier-prize">${coin(prizeFor(tier))}</span><span class="tier-pot">${esc(t('tables.pot'))} ${fmt(potFor(tier))}</span>`}
+          ${free ? `<span class="tier-prize small">${esc(t('tables.practiceNote'))}</span>` : `<span class="tier-prize">${esc(t('tables.upTo', { n: fmt(podiumFor(tier)[0]) }))}</span><span class="tier-pot">${esc(t('tables.pot'))} ${fmt(potFor(tier))} · ${esc(t('tables.places', { second: fmt(podiumFor(tier)[1]), third: fmt(podiumFor(tier)[2]) }))}</span>`}
         </div>
         <button type="button" class="play" data-tier="${tier.id}" data-label="${esc(label)}" ${enough ? '' : 'disabled'}>${esc(enough ? label : t('tables.noFunds'))}</button>
       </div>`;
   };
 
   function paint(state, balance = 0) {
-    party?.destroy(); // para el sondeo del grupo; el panel nuevo lo vuelve a arrancar
-    party = null;
     sc?.dispose();
     sc = scope.child();
     const last = lastTier(storage, TIERS);
@@ -60,9 +60,9 @@ export async function mount(root, ctx) {
       <div class="tables-body" data-tables-body="1">${ready ? `
       ${backend?.mode === 'local' ? `<p class="offline">${esc(t('tables.offline', { device }))}</p>` : ''}
       ${paidBlock ? `<button type="button" class="notice account-hint" data-go="account">${esc(t(`tables.paid_block_${paidBlock}`))} ${icon('next')}</button>` : ''}
-      ${backend?.parties ? '<section class="party-box" data-party-box="1"></section>' : ''}
+      ${backend?.parties ? `<button type="button" class="notice room-link" data-go="room" data-room-link="1"><b>${esc(t('room.link'))}</b><small>${esc(t('room.linkHint'))}</small>${icon('next')}</button>` : ''}
       <div class="tiers" data-tier-list="1">${TIERS.map((tier) => tierCard(tier, balance, last)).join('')}</div>
-      <p class="legal">${backend?.tournaments ? esc(t('tables.legalLive')) : ''}${esc(t('tables.legalRules', { pct: Math.round(PLATFORM_COMMISSION * 100) }))}</p>` : ''}</div>
+      <p class="legal">${backend?.tournaments ? esc(t('tables.legalLive')) : ''}${esc(t('tables.legalRules', { pct: Math.round(PLATFORM_COMMISSION * 100), bonus: Math.round(SECOND_PLACE_BONUS * 100) }))}</p>` : ''}</div>
       ${lobbyButton()}
     </main>`;
     bindHeader(root, { ...ctx, scope: sc });
@@ -75,15 +75,13 @@ export async function mount(root, ctx) {
     for (const btn of root.querySelectorAll('[data-tier]')) {
       const tier = TIERS.find((x) => x.id === btn.dataset.tier);
       sc.on(btn, 'click', () => {
-        const watch = ctx.partyWatch;
-        const entering = tier.entryFee > 0 && watch?.state?.party ? watch.pickTier(tier) : ctx.actions.startMatch(tier);
+        // con sala activa una mesa de pago no se juega suelta: el líder la elige en la Sala y todos confirman allí
+        if (tier.entryFee > 0 && ctx.partyWatch?.state?.party) { router.replace('room'); return; }
         // «última mesa» = la última cuya entrada se inició sin error
-        Promise.resolve(entering).then(() => rememberTier(storage, tier.id), () => {});
+        Promise.resolve(ctx.actions.startMatch(tier)).then(() => rememberTier(storage, tier.id), () => {});
       });
     }
     for (const btn of root.querySelectorAll('[data-go]')) sc.on(btn, 'click', () => router.push(btn.dataset.go));
-    const box = root.querySelector('[data-party-box]');
-    if (box) party = mountPartyPanel(box, root.querySelector('[data-tier-list]'), balance, { ...ctx, scope: sc });
   }
 
   async function load() {
@@ -114,8 +112,7 @@ export async function mount(root, ctx) {
     destroy() {
       gone = true;
       run++;
-      party?.destroy(); // para el sondeo del grupo, como hacía releasePlay al salir del lobby
-      party = null;
+      releaseWatch?.(); // suelta el sondeo del grupo
       scope.dispose();
     },
   };

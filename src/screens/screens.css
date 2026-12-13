@@ -104,3 +104,8 @@
 @media (prefers-reduced-motion: reduce) {
   .reason-overlay, .reason-card { animation: none; }
 }
+
+/* Ajustes: entrada «Ver tutorial» (src/screens/settings.js) */
+.settings-tutorial { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 14px; }
+.settings-tutorial-btn { min-height: 44px; }
+.settings-tutorial small { color: var(--muted, rgba(255, 255, 255, 0.7)); font-size: 13px; }

@@ -10,6 +10,11 @@ const MESSAGES = {
   no_party: 'Ya no estás en ese grupo.',
   not_leader: 'La mesa la elige el líder del grupo.',
   party_paid_only: 'En grupo solo se juegan torneos: la práctica es contra rivales simulados.',
+  room_not_available: 'Esa sala ya no está disponible. Busca otra.',
+  kicked: 'El líder te expulsó de esa sala hace poco. Espera unos minutos para volver.',
+  kicked_user: 'Lo expulsaron de esta sala hace poco: no se le puede invitar todavía.',
+  not_in_party: 'Ya no está en la sala.',
+  cannot_kick_self: 'No puedes expulsarte a ti mismo.',
   no_tier: 'El líder tiene que elegir antes una mesa.',
 };
 

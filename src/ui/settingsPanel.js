@@ -10,7 +10,7 @@ import { sfx, unlockAudio } from '../game/audio.js';
 export const SECTIONS = [
   { id: 'controls', name: 'Controles', icon: '🎮', blurb: 'Cámara, apuntado y fuerza del tiro.' },
   { id: 'quality', name: 'Calidad', icon: '✨', blurb: 'Cómo se dibuja el juego. Nunca cambia la física.' },
-  { id: 'sound', name: 'Sonido', icon: '🔊', blurb: 'Volumen del juego y del ambiente.' },
+  { id: 'sound', name: 'Sonido', icon: '🔊', blurb: 'Volumen general, música, efectos y ambiente.' },
 ];
 
 const QUALITY_HINTS = {
@@ -37,14 +37,6 @@ const slider = (key, label, hint, value, { min, max, step, fmt }) => `
     </div>
   </div>`;
 
-const segmented = (key, label, hint, options, value) => `
-  <div class="sp-row sp-row-seg">
-    <div class="sp-label"><strong id="sp-l-${key}">${label}</strong><small>${hint}</small></div>
-    <div class="sp-seg" role="radiogroup" aria-labelledby="sp-l-${key}">
-      ${options.map((o) => `<button role="radio" aria-checked="${o.id === value}" class="${o.id === value ? 'on' : ''}" data-seg="${key}" data-v="${o.id}">${o.name}</button>`).join('')}
-    </div>
-  </div>`;
-
 const times = (v) => `${Number(v).toFixed(2)}×`;
 const pct = (v) => `${Math.round(v)} %`;
 
@@ -52,22 +44,20 @@ function controlsHtml(c, desktop) {
   return `
     <h4 class="sp-group">Cámara</h4>
     ${toggle('invertCameraX', 'Invertir cámara (horizontal)', 'Al arrastrar a un lado, la cámara gira hacia el otro.', c.invertCameraX)}
-    ${toggle('invertCameraY', 'Invertir cámara (vertical)', desktop ? 'Arriba y abajo inclinan la vista del mapa al revés.' : 'Arriba y abajo acercan o alejan al revés, y la vista del mapa se inclina al revés.', c.invertCameraY)}
+    ${toggle('invertCameraY', 'Invertir cámara (vertical)', 'Arriba y abajo inclinan la vista del mapa al revés.', c.invertCameraY)}
     ${slider('cameraSensitivity', 'Sensibilidad de la cámara', 'Cuánto gira la cámara por cada movimiento.', c.cameraSensitivity, { min: 0.4, max: 2.5, step: 0.05, fmt: times })}
     <h4 class="sp-group">Tiro</h4>
     ${toggle('invertAim', 'Invertir ángulo de tiro', 'Mover a la derecha apunta a la izquierda.', c.invertAim)}
     ${toggle('invertPower', 'Cargar empujando', desktop ? 'La fuerza sube al mover el ratón hacia delante en vez de hacia atrás.' : 'La fuerza sube al empujar el dedo hacia delante en vez de tirar hacia atrás.', c.invertPower)}
     ${slider('aimSensitivity', 'Sensibilidad del apuntado', 'Más bajo = apuntado más fino.', c.aimSensitivity, { min: 0.4, max: 2.5, step: 0.05, fmt: times })}
-    ${desktop
-      ? segmented('wheel', 'Rueda del ratón', 'Con la bola parada: ajustar la fuerza o hacer zoom.', [{ id: 'power', name: 'Fuerza' }, { id: 'zoom', name: 'Zoom' }], c.wheel)
-      : toggle('vibration', 'Vibración', 'Pequeños toques al tocar la bola, cargar y embocar.', c.vibration)}
+    ${desktop ? '' : toggle('vibration', 'Vibración', 'Pequeños toques al tocar la bola, cargar, cancelar y embocar.', c.vibration)}
     ${desktop ? `
     <div class="sp-keys">
       <div class="sp-keys-title">Teclas</div>
       <div class="sp-keys-grid">
         <span><kbd>Ratón</kbd> Apuntar · clic izquierdo y soltar para tirar</span>
         <span><kbd>Clic der.</kbd> Girar la cámara</span>
-        <span><kbd>Rueda</kbd> ${c.wheel === 'power' ? 'Fuerza (Ctrl + rueda: zoom)' : 'Zoom'}</span>
+        <span><kbd>Rueda</kbd> Zoom</span>
         <span><kbd>Espacio</kbd> Vista del mapa</span>
         <span><kbd>Esc</kbd> Pausa y ajustes</span>
         <span><kbd>M</kbd> Silenciar</span>
@@ -93,7 +83,9 @@ function qualityHtml(device) {
 function soundHtml(s) {
   return `
     ${toggle('muted', 'Silenciar', 'Quita todo el sonido. Atajo en el ordenador: M.', s.muted)}
-    ${slider('master', 'Volumen general', 'Golpes, rebotes, música de victoria.', s.master, { min: 0, max: 100, step: 1, fmt: pct })}
+    ${slider('master', 'Volumen general', 'Sube o baja todo a la vez: música, efectos y ambiente.', s.master, { min: 0, max: 100, step: 1, fmt: pct })}
+    ${slider('music', 'Música', 'La canción del lobby, las pantallas y la partida.', s.music, { min: 0, max: 100, step: 1, fmt: pct })}
+    ${slider('sfx', 'Efectos', 'Golpes, rebotes, hoyo, skins y la hinchada.', s.sfx, { min: 0, max: 100, step: 1, fmt: pct })}
     ${slider('ambient', 'Ambiente', 'Pájaros, olas, lluvia, grillos…', s.ambient, { min: 0, max: 100, step: 1, fmt: pct })}
     <div class="sp-row"><div class="sp-label"><strong>Probar</strong><small>Suena un golpe con el volumen elegido.</small></div><button class="sp-btn sp-test">Probar sonido</button></div>`;
 }
@@ -101,8 +93,8 @@ function soundHtml(s) {
 // a qué sección del almacén pertenece cada control
 const SECTION_OF = {
   invertCameraX: 'controls', invertCameraY: 'controls', invertAim: 'controls', invertPower: 'controls',
-  cameraSensitivity: 'controls', aimSensitivity: 'controls', wheel: 'controls', vibration: 'controls',
-  muted: 'sound', master: 'sound', ambient: 'sound',
+  cameraSensitivity: 'controls', aimSensitivity: 'controls', vibration: 'controls',
+  muted: 'sound', master: 'sound', music: 'sound', sfx: 'sound', ambient: 'sound',
 };
 
 /**
@@ -205,12 +197,6 @@ export function mountSettingsPanel(root, { layout = 'screen', section = 'control
       input.addEventListener('input', () => put(key, paint()));
       if (!isSens) input.addEventListener('change', () => { unlockAudio(); sfx.hit?.(0.5); });
     });
-    body.querySelectorAll('[data-seg]').forEach((b) =>
-      b.addEventListener('click', () => {
-        put(b.dataset.seg, b.dataset.v);
-        render(`[data-seg="${b.dataset.seg}"][data-v="${b.dataset.v}"]`);
-      }),
-    );
     body.querySelectorAll('[data-quality]').forEach((b) =>
       b.addEventListener('click', () => {
         mine(() => setQuality(b.dataset.quality === 'auto' ? null : b.dataset.quality));

@@ -281,55 +281,6 @@ export function addGrassField(scene, { bounds, heightAt, ok, rng, density, tint,
   };
 }
 
-// ---------- orillas ----------
-
-// juncos y espadañas se mecen juntos (capa 'flower', hasta 1 m de alto): la espadaña no se despega del tallo
-const reedMat = applyWind(new THREE.MeshLambertMaterial({ color: 0x6f8f3a, flatShading: true }), { layer: 'flower', height: 1 });
-const cattailMat = applyWind(new THREE.MeshLambertMaterial({ color: 0x6b4423, flatShading: true }), { layer: 'flower', height: 1 });
-const padMat = new THREE.MeshLambertMaterial({ color: 0x3f9a3a, flatShading: true, side: THREE.DoubleSide });
-const lotusMat = new THREE.MeshLambertMaterial({ color: 0xffb6d5, flatShading: true });
-
-/** Juncos con espadañas en la orilla. */
-export function makeReeds(rng, x, y, z) {
-  const g = new THREE.Group();
-  const n = 4 + Math.floor(rng() * 4);
-  for (let k = 0; k < n; k++) {
-    const h = 0.55 + rng() * 0.5;
-    const a = rng() * 6.28, r = rng() * 0.25;
-    const stem = new THREE.Mesh(new THREE.ConeGeometry(0.025, h, 3), reedMat);
-    stem.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r);
-    stem.rotation.set((rng() - 0.5) * 0.3, 0, (rng() - 0.5) * 0.3);
-    g.add(stem);
-    if (rng() < 0.45) {
-      const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.14, 5), cattailMat);
-      tail.position.set(stem.position.x, h * 0.85, stem.position.z);
-      g.add(tail);
-    }
-  }
-  g.userData.swayRoot = true;
-  g.position.set(x, y - 0.03, z);
-  g.traverse((o) => o.isMesh && (o.castShadow = true));
-  return g;
-}
-
-/** Nenúfar flotando en el agua (a veces con flor). */
-export function makeLilyPad(rng, x, y, z) {
-  const g = new THREE.Group();
-  const r = 0.22 + rng() * 0.2;
-  const pad = new THREE.Mesh(new THREE.CircleGeometry(r, 9, 0.3, Math.PI * 2 - 0.5), padMat);
-  pad.rotation.x = -Math.PI / 2;
-  g.add(pad);
-  if (rng() < 0.3) {
-    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.1, 6, 1, true), lotusMat);
-    fl.rotation.x = Math.PI;
-    fl.position.y = 0.05;
-    g.add(fl);
-  }
-  g.position.set(x, y + 0.02, z);
-  g.rotation.y = rng() * 6.28;
-  return g;
-}
-
 /** Arbusto bajo de bolas facetadas (para los temas low-poly). */
 export function makeBush(rng, x, y, z, leaves) {
   const g = new THREE.Group();

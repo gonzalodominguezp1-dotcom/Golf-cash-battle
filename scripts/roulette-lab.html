@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Laboratorio de La Ruleta</title>
+  <style>html,body{margin:0;height:100%;background:#000}#stage{position:fixed;inset:0}</style>
+</head>
+<body>
+  <!-- Laboratorio de La Ruleta con el juego real (sin cuenta ni partida). Con el servidor de Vite:
+       /scripts/roulette-lab.html?mode=game&zone=2&number=17      el hoyo con el motor y el modelo del casino
+       /scripts/roulette-lab.html?mode=select                     el selector de franja
+       /scripts/roulette-lab.html?mode=spin&zone=2&number=17      el giro y el resultado
+       En la consola (mode=game): lab.overview(true|false), lab.ball(x, z), lab.cam([x, y, z], [x, y, z]) cámara fija. -->
+  <div id="stage"></div>
+  <script type="module">
+    import '/src/style.css';
+    import '/src/screens/screens.css';
+    import { rouletteCourse } from '/src/game/roulette/rouletteCourse.js';
+    const q = new URLSearchParams(location.search);
+    const mode = q.get('mode') ?? 'game';
+    const zone = Number(q.get('zone') ?? 2), number = Number(q.get('number') ?? 17);
+    if (mode === 'game') {
+      const { GolfGame } = await import('/src/game/GolfGame.js');
+      const { preloadCourseModels } = await import('/src/game/render/coursePreview.js');
+      const course = rouletteCourse({ zone, number, cine: q.get('cine') ? { text: { spinning: 'No va más…', falls: 'Rojo', line: 'Prueba del laboratorio', color: '#ff5560' } } : null });
+      await preloadCourseModels([course], 60000);
+      const game = new GolfGame(document.getElementById('stage'), {});
+      game.load(course, { timeLimit: null });
+      window.lab = {
+        game,
+        overview: (on) => game.setOverview(on),
+        // salta la secuencia de entrada (?cine=1) al segundo t
+        seek: (t) => { const c = game.cine; if (c) c.update(Math.max(0, t - c.time)); return c ? c.time : null; },
+        ball: (x, z) => { const b = game.ball ?? game.balls?.[0]; if (b) Object.assign(b, { x, z, vx: 0, vz: 0 }); },
+        cam: (pos, look) => { lab.fixed = pos ? { pos, look } : null; },
+        stats: () => new Promise((ok) => {
+          const info = game.renderer.info;
+          info.autoReset = false; info.reset();
+          let frames = 0; const t0 = performance.now();
+          const tick = () => { frames++; if (performance.now() - t0 < 1000) return requestAnimationFrame(tick); info.autoReset = true; ok({ calls: Math.round(info.render.calls / frames), triangles: Math.round(info.render.triangles / frames), frames }); };
+          requestAnimationFrame(tick);
+        }),
+      };
+      const draw = game.renderer.render.bind(game.renderer);
+      game.renderer.render = (scene, camera) => {
+        if (window.lab.fixed && camera === game.camera) {
+          camera.position.set(...window.lab.fixed.pos);
+          camera.lookAt(...window.lab.fixed.look);
+          camera.updateMatrixWorld(true);
+        }
+        draw(scene, camera);
+      };
+    } else {
+      const { rouletteSelectView } = await import('/src/ui/rouletteUi.js');
+      const view = rouletteSelectView({ onPick: (z) => console.log('pick', z), onBack: () => console.log('back') });
+      document.body.append(view);
+    }
+    document.title = 'listo';
+  </script>
+</body>
+</html>

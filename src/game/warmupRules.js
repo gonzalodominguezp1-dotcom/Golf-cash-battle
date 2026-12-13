@@ -26,8 +26,7 @@ export async function runSteps(steps, { signal, yieldFn = yieldToMain, onProgres
 }
 
 /** Resuelve { ok: true, value } o { ok: false, timeout: true } si pasan `ms`. */
-// los temporizadores van envueltos: llamar a setTimeout como método de otro objeto da «Illegal invocation» en Chrome
-export function withCap(promise, ms, timers = { setTimeout: (f, t) => setTimeout(f, t), clearTimeout: (id) => clearTimeout(id) }) {
+export function withCap(promise, ms, timers = globalThis) {
   return new Promise((resolve, reject) => {
     const id = timers.setTimeout(() => resolve({ ok: false, timeout: true }), ms);
     Promise.resolve(promise).then(

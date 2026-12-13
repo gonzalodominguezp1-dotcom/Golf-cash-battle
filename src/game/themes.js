@@ -1,5 +1,11 @@
 // Ambientación de cada hoyo: cielo, luz, terreno y decorado. Solo visual:
 // cambiar el tema de un hoyo no toca la física ni el replay del servidor.
+// flagTint (opcional, hex): tiñe el banderín del hoyo (el logo queda igual); sin él, el banderín va tal cual.
+//
+// Cada tema lleva escrito todo lo suyo y no hereda de otro. grassMix, flowerPalette, fishPalette y attractions
+// fijan césped, flores, peces y atracciones: stars y lanterns ya solo deciden si hay estrellas o farolillos.
+import { THEME_DECOR } from './themeDecor.js';
+
 export const THEMES = {
   meadow: {
     rim: [0x00f076, 0x38bdf8], // contraluces esmeralda y cian
@@ -19,6 +25,7 @@ export const THEMES = {
     trees: ['round', 'pine'],
     flowers: true,
     clouds: 0x182c38,
+    grassMix: 'meadow', flowerPalette: 'night', fishPalette: 'temperate', attractions: 'day',
   },
   // pradera de día: cielo azul, sol cálido arriba a la izquierda, colinas en terrazas y
   // montañas lejanas; las paredes brillan esmeralda (izquierda) y cian (derecha)
@@ -46,8 +53,44 @@ export const THEMES = {
     mountains: 0x5b8f95,
     glowWalls: true,
     woodMill: true, // molino de madera en lugar de torre blanca con tejado rojo
-    teePad: { color: 0xff2bd6, w: 1.8, d: 2.2 },
     lushEnv: true, // árboles, rocas y montañas lisos (ver lushEnvironment.js)
+    grassMix: 'lush', flowerPalette: 'day', fishPalette: 'temperate', attractions: 'day',
+  },
+  // hora dorada (modo carrera, el motor la usa siempre que course.race existe): sol bajo y naranja dorado que da
+  // sombras largas, cielo y niebla anaranjados con el horizonte azul-violeta del lado opuesto, hemisférica cálida
+  // y un relleno violeta sin sombras. sunIntensity >= 2: sin resplandor (bloom) ni imagen intermedia (noBloom).
+  goldenHour: {
+    sound: 'birds',
+    skyTop: 0x3b4f9c,
+    skyHorizon: 0xffa65c,
+    skyAway: 0x6f6fc4, // horizonte del lado opuesto al sol
+    fogColor: 0xf0a87a,
+    sunColor: 0xffa24a,
+    sunIntensity: 3.1,
+    sunGlow: 3.2, // halo ancho del sol en el cielo
+    sunDir: [-0.74, 0.3, 0.6], // ~17 grados sobre el horizonte
+    ambient: 0.8,
+    hemiSky: 0xffc89a,
+    hemiGround: 0x7a4f3c,
+    fill: { color: 0x7d7bff, intensity: 0.45, dir: [14, 6, -9] },
+    exposure: 1,
+    noBloom: true,
+    groundLow: 0x56742e,
+    groundMid: 0x7c9a3a,
+    groundHigh: 0xa0b648,
+    grass: ['#93a73f', '#7a9034'],
+    terrainOffset: -0.4,
+    waterLevel: -1.6,
+    trees: ['round', 'pine', 'round'],
+    leaves: [0xb8a23a, 0x8f9a3a, 0xd0a040, 0x6f8a3a],
+    flowers: false,
+    clouds: 0xffc79a,
+    lowClouds: true,
+    terraces: true,
+    mountains: 0x6a5a9a,
+    woodMill: true,
+    lushEnv: true,
+    grassMix: 'lush', flowerPalette: 'day', fishPalette: 'temperate', attractions: 'day',
   },
   // selva: cielo verdoso de mediodía, césped a cuadros y muros de piedra arenisca
   jungle: {
@@ -72,6 +115,8 @@ export const THEMES = {
     lowClouds: true,
     mountains: 0x4f8a72,
     stoneWalls: true, // muros de piedra arenisca, como un templo
+    torches: true,
+    grassMix: 'jungle', flowerPalette: 'jungle', fishPalette: 'jungle', attractions: 'day',
   },
   beach: {
     rim: [0xff007f, 0x00f5d4], // contraluces magenta y turquesa bioluminiscente
@@ -92,6 +137,7 @@ export const THEMES = {
     trees: ['palm'],
     flowers: false,
     clouds: 0x12233a,
+    grassMix: 'beach', fishPalette: 'tropical', attractions: 'day',
   },
   sunset: {
     rim: [0xff2bd6, 0xffb703], // contraluces fucsia y ámbar synthwave
@@ -112,6 +158,7 @@ export const THEMES = {
     flowers: true,
     clouds: 0x381448,
     lanterns: true,
+    grassMix: 'meadow', flowerPalette: 'sunset', fishPalette: 'temperate', attractions: 'night',
   },
   snow: {
     rim: [0x00ffa3, 0x9d4edd], // contraluces aurora verde y violeta
@@ -133,6 +180,7 @@ export const THEMES = {
     flowers: false,
     clouds: 0x112338,
     snowfall: true,
+    grassMix: 'snow', fishPalette: 'cold', attractions: 'day',
   },
   // glaciar: mañana fría de cielo azul pálido, pista nevada, placas de hielo
   // azul, muros de hielo con remate de nieve, pinos nevados y montañas blancas
@@ -159,6 +207,7 @@ export const THEMES = {
     snowfall: true,
     iceWalls: true, // muros de hielo azul con remate de nieve
     snowSand: true, // la "arena" es nieve polvo
+    grassMix: 'snow', attractions: 'day',
   },
   canyon: {
     rim: [0xff2a6d, 0xffa000], // contraluces carmesí y ámbar cósmico
@@ -178,6 +227,7 @@ export const THEMES = {
     trees: ['cactus', 'cactus', 'rockpile'],
     flowers: false,
     clouds: 0x260d1c,
+    grassMix: 'desert', fishPalette: 'temperate', attractions: 'day',
   },
   autumn: {
     rim: [0xff7b00, 0x9d4edd], // contraluces fuego y amatista
@@ -199,6 +249,7 @@ export const THEMES = {
     flowers: false,
     clouds: 0x221124,
     floaters: { color: 0xffa200, count: 90, size: 0.09, speed: -0.35 },
+    grassMix: 'autumn', fishPalette: 'temperate', attractions: 'day',
   },
   night: {
     rim: [0x00f0ff, 0x9d4edd],
@@ -222,6 +273,7 @@ export const THEMES = {
     lanterns: 'many',
     stars: true,
     floaters: { color: 0xd6ff7a, count: 60, size: 0.08, speed: 0.05, glow: true },
+    grassMix: 'meadow', fishPalette: 'temperate', attractions: 'night',
   },
   volcano: {
     rim: [0xff2200, 0xffae00],
@@ -236,7 +288,7 @@ export const THEMES = {
     groundMid: 0x1e0b0e,
     groundHigh: 0x2a1014,
     grass: ['#ff4800', '#d82200'], // pista magma incandescente de máximo contraste
-    terrainOffset: -0.8,
+    terrainOffset: -1.8, // por debajo de la lava: un lago rodea la pista (con -0.8 la tapaba toda)
     waterLevel: -1.9,
     water: 0xff2a00,
     lava: true,
@@ -244,6 +296,8 @@ export const THEMES = {
     flowers: false,
     clouds: 0x24080a,
     floaters: { color: 0xff7a2a, count: 140, size: 0.07, speed: 0.9, glow: true },
+    eruption: true, // columna de ceniza y brasas (assets/eruption.js)
+    attractions: 'day',
   },
   // dentro del volcán: cámara de magma con paredes de roca, lago de lava
   // alrededor y la boca del cráter arriba (caldera: se construye la cueva)
@@ -270,6 +324,7 @@ export const THEMES = {
     flowers: false,
     clouds: 0x4a2a2a,
     floaters: { color: 0xff8a3a, count: 180, size: 0.06, speed: 0.7, glow: true },
+    eruption: true, // columna de ceniza y brasas (assets/eruption.js)
   },
   // neón: pista oscura con bordes de luz (neon son los colores de las luces)
   neon: {
@@ -338,12 +393,12 @@ export const THEMES = {
     trees: ['round', 'pine'],
     flowers: true,
     clouds: 0x241d4a,
-    lanterns: 'many',
     festoon: true,
     stars: true,
     floaters: { color: 0xd6ff7a, count: 90, size: 0.08, speed: 0.05, glow: true },
+    grassMix: 'meadow', flowerPalette: 'night', fishPalette: 'koi', attractions: 'night',
   },
-  // playa de noche con antorchas tiki y luna sobre el mar
+  // playa de noche con luna sobre el mar y antorchas en la orilla (sin farolillos: salían del agua)
   beachNight: {
     rim: [0xff7a00, 0x00f5d4],
     sound: 'waves',
@@ -363,12 +418,131 @@ export const THEMES = {
     trees: ['palm'],
     flowers: false,
     clouds: 0x162445,
-    lanterns: 'many',
-    torches: true,
     stars: true,
     floaters: { color: 0x7affea, count: 50, size: 0.07, speed: 0.04, glow: true },
+    torches: true,
+    grassMix: 'beach', fishPalette: 'tropical', attractions: 'night',
+  },
+  // cielo angelical (El Santuario Celestial): amanecer dorado sobre un mar de nubes. La isla flotante, el aro de luz,
+  // el Árbol de la Vida y las nubes de abajo son del modelo de Blender (course.model): el hoyo oculta el terreno, el
+  // decorado y el fondo del motor. Muros de mármol (piedra clara), nubes que frenan en lugar de arena y motas de luz.
+  heaven: {
+    sound: 'wind',
+    skyTop: 0x6fa8ec,
+    skyHorizon: 0xffe9cf,
+    sunColor: 0xfff0c8,
+    sunIntensity: 2.6,
+    sunDir: [0.5, 0.7, -0.5],
+    ambient: 1.05,
+    groundLow: 0xcbb89a,
+    groundMid: 0xe6dcc6,
+    groundHigh: 0xfff6e4,
+    grass: ['#9fd98a', '#8acb78'], // césped claro del paraíso; la bola blanca sigue viéndose
+    terrainOffset: -0.4,
+    waterLevel: -6,
+    trees: ['round'],
+    leaves: [0xfff1b8, 0xffe08a, 0xf8f4e8, 0xffd27a],
+    bark: 0xf2ead8,
+    flowers: false,
+    clouds: 0xffffff,
+    floaters: { color: 0xfff1b0, count: 90, size: 0.06, speed: 0.12, glow: true },
+    // la isla mide 42 m y en horizontal la cámara queda lejos: con la niebla por defecto (40-120 m) el hoyo se lava
+    fogNear: 70, fogFar: 190,
+    grassMix: 'lush', attractions: 'day',
+  },
+  // noche de partido (El Gran Estadio): cielo azul marino con el último naranja del ocaso sobre la cubierta, focos
+  // blancos y frescos desde lo alto de la cubierta. El estadio, las gradas y el césped del campo son del modelo de
+  // Blender (course.model): el hoyo oculta el césped, el terreno, el decorado y el fondo del motor. La niebla empieza
+  // lejos (fogNear/fogFar): las gradas están a 30-60 m y tienen que verse nítidas. Confeti blanco y dorado. Los
+  // assets del juego (vallas, balones, aspersores, rampa, calvas, hoyo...) son los del tema: ficha stadium de themeDecor.js.
+  stadium: {
+    sound: 'stadium',
+    skyTop: 0x0b1a3c,
+    skyHorizon: 0xf09a5a,
+    sunColor: 0xf4f6ff,
+    sunIntensity: 2.4,
+    sunDir: [-0.35, 0.85, 0.3],
+    ambient: 0.95,
+    groundLow: 0x1f5a2a,
+    groundMid: 0x2e7a36,
+    groundHigh: 0x3f9444,
+    grass: ['#3f9a3c', '#2f8a33'],
+    terrainOffset: -0.4,
+    waterLevel: -6,
+    water: 0x3fa9e0,
+    trees: ['round'],
+    flowers: false,
+    stars: true,
+    // confeti que cae (decor.motes 'stadium'): velocidad negativa
+    floaters: { color: 0xffffff, count: 70, size: 0.06, speed: -0.35, glow: true },
+    // las vallas de publicidad LED y sus postes son la familia de muro 'stadium' (WALL_FAMILY, stadiumWalls.js), con
+    // los colores de decor.walls
+    fogNear: 150,
+    fogFar: 420,
+    grassMix: 'stadium', attractions: 'night',
+  },
+  // casino cerrado (La Ruleta, src/game/roulette/rouletteCourse.js): el campo es el paño de una mesa de ruleta. La sala,
+  // el techo, las lámparas y los dibujos del paño son del modelo de Blender (course.model): el hoyo oculta el terreno, el
+  // decorado y el fondo del motor. Luz principal cenital (las lámparas del techo), blanca y cálida, con la sombra corta;
+  // relleno cálido sin sombras y hemisférica de sala (techo crema, moqueta burdeos). Niebla propia, lejos: la sala mide
+  // ~35 x 70 m y no se puede lavar. Interior: sin estrellas, nubes, árboles, flores ni montañas (indoor: el entorno no
+  // planta decorado). Los assets del juego (barandillas, fichas, rastrillos, dados, terciopelo, hoyo) son los del
+  // tema: ficha casino de themeDecor.js; el paño (fieltro) es GRASS_MIXES.casino.felt.
+  casino: {
+    sound: 'casino',
+    skyTop: 0x120a07,
+    skyHorizon: 0x3a2216,
+    sunColor: 0xfff0d6,
+    sunIntensity: 2.2,
+    sunDir: [0.12, 1, 0.18],
+    ambient: 0.7,
+    hemiSky: 0xffe2bc,
+    hemiGround: 0x4a1418,
+    fill: { color: 0xffc98a, intensity: 0.35, dir: [-8, 5, 10] },
+    groundLow: 0x2a0c10,
+    groundMid: 0x3a1218,
+    groundHigh: 0x4a1a1e,
+    grass: ['#0d7442', '#0a6238'], // paño de ruleta (fieltro verde casino)
+    terrainOffset: -0.4,
+    waterLevel: -6,
+    trees: ['round'],
+    flowers: false,
+    indoor: true,
+    // bruma cálida de sala: la vista del mapa (~67 m de la mesa de 45 m) quedaba toda de niebla con 14-60
+    fogNear: 45,
+    fogFar: 130,
+    grassMix: 'casino', attractions: 'night',
+  },
+  // Cyberpunk2078 (hoyo 15): ficha propia. Empezó igual que neon, pero no hereda nada: cambiar uno no toca al otro
+  cyber2078: {
+    rim: [0x00f0ff, 0xff007f],
+    sound: 'crickets',
+    skyTop: 0x04010a,
+    skyHorizon: 0x200742,
+    sunColor: 0x00f0ff,
+    sunIntensity: 1.2,
+    sunDir: [-0.3, 0.8, 0.4],
+    ambient: 0.5,
+    groundLow: 0x0a0417,
+    groundMid: 0x14082b,
+    groundHigh: 0x1e0d3d,
+    grass: ['#00f0ff', '#0099cc'],
+    terrainOffset: -0.6,
+    waterLevel: -1.6,
+    water: 0x00b8ff,
+    trees: ['rockpile'],
+    flowers: false,
+    clouds: 0x200a3d,
+    stars: true,
+    floaters: { color: 0x00f0ff, count: 120, size: 0.07, speed: 0.25, glow: true },
+    neon: [0x00f0ff, 0xff007f, 0xffd23f],
+    cyberCity: true,
+    cyberFog: 0x6a1758,
   },
 };
 
-// Cyberpunk2078 (hoyo 15): clon de neon con clave propia, para que el entorno de ciudad no toque «Looping Neón»
-THEMES.cyber2078 = { ...THEMES.neon, cyberCity: true, cyberFog: 0x6a1758 };
+/** Tema de un hoyo: el modo carrera (course.race) usa siempre la hora dorada, sea cual sea su course.theme. */
+export const themeOf = (course) => (course?.race ? THEMES.goldenHour : THEMES[course?.theme]) ?? THEMES.meadow;
+
+// Aspecto del decorado (farolillos, guirnalda, estrellas, motas y nubes): una ficha por tema en themeDecor.js
+for (const [id, theme] of Object.entries(THEMES)) theme.decor = THEME_DECOR[id] ?? null;

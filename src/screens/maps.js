@@ -9,6 +9,8 @@ import { t } from './texts/index.js';
 import './texts/common.js';
 import './texts/maps.js';
 
+const ROULETTE_PREVIEW = `${import.meta.env?.BASE_URL ?? '/'}courses/ruleta-casino.webp`;
+const RACE_PREVIEW = `${import.meta.env?.BASE_URL ?? '/'}courses/carrera-karting.webp`;
 const NET_TIMEOUT_MS = 8000; // las vistas previas sin WebP se descargan (three.js): si la red no responde, error con Reintentar
 
 const defaultLoadPreviews = () => import('../game/render/coursePreview.js');
@@ -53,6 +55,19 @@ export function mount(root, ctx) {
     const list = courses.map((course, idx) => card({
       name: course.name, previewSrc: previews.get(course) ?? '', alt: t('maps.previewAlt', { name: course.name }), play: String(idx),
     }));
+    // la ruleta del casino y el modo carrera (circuito de karting): primeras tarjetas, con su portada
+    list.unshift(`<article class="map-card map-card--roulette">
+        <h2 class="map-name"><span class="map-new">${esc(t('maps.rouletteNew'))}</span> ${esc(t('maps.rouletteName'))}</h2>
+        <div class="map-preview"><img class="map-img" src="${esc(ROULETTE_PREVIEW)}" alt="${esc(t('maps.rouletteAlt'))}" loading="lazy" /></div>
+        <p class="map-race-sub">${esc(t('maps.rouletteSub'))}</p>
+        <button type="button" class="primary map-play" data-play="roulette">${esc(t('maps.roulettePlay'))}</button>
+      </article>`);
+    list.unshift(`<article class="map-card map-card--race">
+        <h2 class="map-name"><span class="map-new">${esc(t('maps.raceNew'))}</span> ${esc(t('maps.raceName'))}</h2>
+        <div class="map-preview"><img class="map-img" src="${esc(RACE_PREVIEW)}" alt="${esc(t('maps.raceAlt'))}" loading="lazy" /></div>
+        <p class="map-race-sub">${esc(t('maps.raceSub'))}</p>
+        <button type="button" class="primary map-play" data-play="race">${esc(t('maps.racePlay'))}</button>
+      </article>`);
     list.push(card({ name: t('maps.tbName'), previewSrc: previews.get(tiebreak) ?? '', alt: t('maps.tbAlt'), play: 'tiebreak' }));
     return list.join('');
   };
@@ -65,6 +80,8 @@ export function mount(root, ctx) {
       const el = ev.target?.closest?.('[data-play]');
       if (!el || gone) return;
       const v = el.dataset.play;
+      if (v === 'race') return ctx.actions.playRace?.();
+      if (v === 'roulette') return ctx.actions.playRoulette?.();
       ctx.actions.playFreePlay(v === 'tiebreak' ? 'tiebreak' : Number(v));
     });
   }
@@ -77,6 +94,8 @@ export function mount(root, ctx) {
     for (const c of all) previews.set(c, staticCoursePreview(c) ?? '');
     if (missing.length) {
       const mod = await timed((ctx.loadPreviews ?? defaultLoadPreviews)());
+      // hoyos con modelo glTF (course.model): se dibujan con él (espera con tope; si falla, la pista de siempre)
+      await mod.preloadCourseModels?.(missing.filter((c) => c.model)).catch(() => {});
       for (const c of missing) previews.set(c, mod.getCoursePreview(c));
     }
     return previews;

@@ -178,3 +178,20 @@ test('ajustes: sin texto «desafío» en la pantalla ni sus textos', () => {
   const src = readFileSync(new URL('../src/screens/settings.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/screens/texts/settings.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /desaf[ií]o/i);
 });
+
+test('ajustes: «Ver tutorial» abre el tutorial; sin la acción no se pinta', async () => {
+  const env = fakeEnv();
+  const root = fakeRoot(env);
+  const { ctx } = makeCtx(env);
+  let opened = 0;
+  ctx.actions = { openTutorial: () => { opened++; } };
+  mount(root, ctx, {});
+  assert.match(root.innerHTML, /Ver tutorial/);
+  root.querySelector('[data-tutorial]').emit('click');
+  assert.equal(opened, 1);
+
+  const env2 = fakeEnv();
+  const root2 = fakeRoot(env2);
+  mount(root2, makeCtx(env2).ctx, {});
+  assert.equal(root2.querySelector('[data-tutorial]'), null);
+});

@@ -224,3 +224,344 @@ Open     — decisión de diseño del usuario: las zonas `water` jugables del ho
 - **Medido** (`buildEnvironment`, mediana de 3 semillas x hoyos del tema, ms; árboles nuevos en triángulos medios): nieve (2 hoyos) Bajo 31 → 40 ms, Medio 43 → 62, Alto 71 → 135; cañón (2) Bajo 32 → 28, Medio 44 → 44, Alto 86 → 111; volcán (1) Bajo 25 → 41, Medio 30 → 42, Alto 49 → 58. Triángulos de árboles nuevos por hoyo: pino nevado (pino+nieve) 9 743 / 20 362 / 61 939 (el viejo contado solo como pino 2 522 / 5 264 / 16 076: no incluye cono nevado viejo); cactus 5 116 / 12 017 / 42 101; árbol seco 2 467 / 4 277 / 15 332 (viejo 521 / 1 133 / 1 632). El cactus viejo no se pudo aislar (su color coincide con otras mallas). El coste en triángulos es varias veces el viejo: son los presupuestos 250/600/1200 por árbol del paso 9 con muchos árboles por hoyo.
 - **Tests:** `tests/specials-env.test.js` (14). Mutaciones rojas y restauradas con `cmp`: sin rama snowpine/cactus/deadtree en `natureTree`, escala de cada uno (1,2 / 1,3 / 0,7), sin paleta del tema en el pino nevado, una tirada extra, cactus→árbol seco. `rock-env.test.js` ya no espera `null` de cactus/deadtree.
 - **Abierto:** sin ver en pantalla ni en GPU; `pnpm test` falla 3 tests de `specials.test.js` (pino nevado, trabajo en curso de otro agente) y 5 de VFX ajenos.
+
+## 2026-11-23 — Neón con agua tóxica: cuerpo pútrido, capa radiactiva, motas y vapor (feature: assets-entorno-1a1, deroga «neón sin agua» de N0)
+
+- **Qué:** el usuario decide que `neon`, `neonPink` y `cyber2078` SÍ llevan agua (solo dibujo; física, pista, atracciones y canales del hoyo 15 de `course.js` intactos). `waterSupported` pasa a `!lava && !caldera && (neon || !cyberCity)` (una ciudad sin neón seguiría sin agua). El lago usa la misma rejilla que el terreno (sin enfoque, como el terreno neón) al `theme.waterLevel`.
+- **Color:** `waterPalette` del neón ignora el `water` del tema: `NEON_WATER` (assets/neonWater.js) fondo pútrido 0x26300a, somero 0x4d5f12, capa radiactiva 0x44ff3a, espuma 0xc6ff4d. Sombreador `waterShaderSource(level, { neon: true })`: mismo vértice (oleaje y ondas iguales), reflejo del cielo al 45 %, capa `uSurface * (0,05 + 0,7·(1-cosV)^2,2) * (1 - 0,55·hondo)` rota por el ruido del normal-map (espejo JS `neonGlow`), espuma con brillo propio, transparencia 0,4-0,78 (antes 0,5-0,9) para ver las motas. Material propio por calidad (`water-neon-<calidad>`, clave `neon:cielo`); el natural no cambia (mismo texto GLSL).
+- **Motas y vapor:** `makeNeonWaterFx` (assets/neonWater.js), una `THREE.Points` + `ShaderMaterial` cada uno; movimiento entero en el sombreador con el tiempo y la dirección del viento compartido (vidas con vueltas enteras por hora: sin salto). Motas bajo la superficie (8 cm a 1,4 m, siempre sobre el fondo), `renderOrder` -3 (antes que el agua: se ven a través), sin escribir profundidad. Vapor aditivo desde la superficie, `renderOrder` 1: sube frenando (1,4-2,6 m), se ensancha (0,35 → 1,9 m), se inclina con el viento y se desvanece. Tope de tamaño en píxeles por calidad (motas 6/8/10, vapor 48/64/110) para el relleno en móvil; sin texturas. Reparto por área de triángulo x cercanía a la pista (`area` desde environment.js), rng propio `mulberry32(0x7a11c3)`.
+- **Presupuesto:** `NEON_FX_BUDGET` motas 90/240/560 y vapor 24/60/140 puntos (Bajo/Medio/Alto); llamadas +2 (`NEON_WATER_MAX_CALLS` = 4; hoy 3: lago + motas + vapor). Lago neón medido en los 4 hoyos: 3 451 / 5 867 / 9 700 triángulos (bajo los 16 200 del plano viejo que se quitó en N0; tope del test 4 300 / 7 300 / 12 100).
+- **Rng del hoyo:** 0 tiradas; en neón NO se añade pez (su tirada movería el decorado neón). Test por pila de llamadas (`tests/neon-water.test.js`).
+- **Dispose:** `addWater().dispose()` libera también geometría y material de motas y vapor y es idempotente.
+- **Tests:** `tests/neon-water.test.js` (8). `water-env.test.js` y `water.test.js` actualizados a la decisión nueva (neón fuera de «natural»/«sin agua»). Mutaciones rojas y restauradas con `cmp`: `waterSupported` viejo, sin `fx.dispose()`, pez en neón, capa radiactiva quitada del GLSL.
+- **Abierto:** sin ver en pantalla ni GLSL compilado en GPU real; el laboratorio (`assetsLab.js`) sigue sin temas neón en su selector (filtro anterior), así que el agua tóxica solo se ve en el juego.
+
+## 2026-11-23 — Neón con elementos ASCII lejanos: nubes, pilares de energía y naves (feature: assets-entorno-1a1, N7)
+
+- **Qué:** `assets/asciiNeon.js` con `makeAsciiClouds`, `makeAsciiPillars`, `makeAsciiFlyers` y `addAsciiNeon(scene, { bounds, theme, level, animated })` → `{ group, update, dispose, stats }`. Se llama desde `environment.js` en la rama neón, justo después de `setupCyberpunkEnvironment` (no dentro: así `env.dispose()` lo libera sin cambiar la firma del entorno cyberpunk). Solo temas con `theme.neon` (neon, neonPink, cyber2078). Pista, atracciones, `course.js` y la ciudad del hoyo 15 intactos; nada en el suelo de juego.
+- **Cómo se dibuja (no obvio):** un cuadrilátero por elemento y la rejilla de caracteres en el sombreador de fragmentos (celda = floor(uv x rejilla), glifo por celda), no un cuadrilátero por carácter. Así el texto del pilar se desplaza suave (desfase de uv) y el conjunto cuesta 2 triángulos por elemento. La muestra del atlas usa `textureGrad` con el gradiente de la rejilla continua: sin costuras en el borde de las celdas al bajar de mip (con `texture2D` el salto de `fract` elegiría el mip más pequeño en esa línea).
+- **Atlas:** DataTexture 256 x 128 pintada en JS con una fuente propia de 5 x 7 (24 glifos: ASCII + `║ ░ ▒ ▓ █ ■`), R = trazo, G = halo difuminado. Sin canvas: igual en node y en el navegador, y los bloques no dependen de la fuente del sistema. Una sola textura compartida entre hoyos; el `dispose` del hoyo no la libera (como el atlas del césped). Si `#retireScene` la libera con la escena vieja, three la vuelve a subir.
+- **Tiempo:** el del viento (`uWind.w`, vuelve a 0 cada hora). Órbitas con vueltas enteras por hora; texto de los pilares con filas/s = 64 x k / 3600 (k entero) y secuencia de periodo 64: sin salto a la hora. `update` no hace nada (todo en el sombreador).
+- **Sin niebla** (como sol y estrellas): están a 96-146 m, más allá de la niebla del hoyo (40-120 m); la opacidad baja por tipo hace de bruma. Radios escalados (`fit`) para quedar dentro de la cúpula del cielo si el hoyo no estuviera centrado.
+- **Presupuesto:** `ASCII_BUDGET` nubes 4/7/10, pilares 2/4/6, naves 1/2/2. 3 llamadas de dibujo; triángulos 14 / 26 / 36 (Bajo/Medio/Alto), tope `ASCII_MAX_TRIS` = 64; 0 puntos. El coste real es de relleno (cuadriláteros aditivos grandes con muchos píxeles vacíos), no medido en GPU.
+- **Rng del hoyo:** 0 tiradas (`mulberry32(0xa5c11e)` propio); el decorado neón no se mueve.
+- **Tests:** `tests/ascii-neon.test.js` (8). Mutaciones rojas y restauradas: sin `ascii?.dispose()` en environment.js; vueltas por hora no enteras.
+- **Abierto:** sin ver en pantalla ni GLSL compilado en GPU real.
+
+## 2026-11-23 — Neón: ciudad lejana rediseñada (feature: assets-entorno-1a1, N2)
+
+- **Qué:** `assets/neonCity.js` con `makeNeonCity({ level, theme, bounds, keepOut })`, `addNeonCity(scene, { bounds, theme, level, animated, ascii })` → `{ group, update, dispose, stats, towers, beamBases }`, `facadeTexture(neon)` y `asciiKeepOut(grupoAscii)`. Sustituye a los 12 monolitos de `buildCyberSkyline` en `neon`, `neonPink` y `cyber2078` (hoyo 15). Torres de 1-3 cuerpos que se estrechan y retranquean hacia atrás, remate de aguja (con aristas de neón), antena con baliza o helipuerto volado con borde de neón; coronas de neón en lo alto de cada cuerpo, aristas y franja central en la fachada que mira al hoyo; carteles holográficos de barras en Alto. Pista, atracciones, física, `course.js`, los cables y letreros del hoyo 15 (`buildCyberCity`) y `asciiNeon.js` intactos.
+- **Carteles flotantes «NEON CITY / CYBER GOLF» fuera:** flotaban a 26-34 m, dentro de la franja del tráfico y bajo las nubes ASCII; con el tope de altura nuevo no caben. Sus texturas de lienzo (`getHoloBannerTexture`) y `getSkyscraperTexture` se borran (sin usos). Si el usuario los echa de menos, se pueden volver a poner pegados a una fachada.
+- **Fachada sin lienzo:** `drawSkyscraperFacade` (N0) se mueve a `neonCity.js` (`cyberpunkEnvironment.js` la reexporta: `tests/cyberpunk-env.test.js` igual) y pinta en un contexto mínimo de píxeles (fillRect + trazos rectos) a 128 x 128 → DataTexture sRGB con mipmaps, una por paleta (neon y cyber2078 comparten la suya), compartida entre hoyos y no liberada por el `dispose` del hoyo. Funciona en node sin `document`. UV en metros (tesela = 8 x 14 m: ventanas de ~1 m), desfase por torre; agujas, antenas, techos y helipuertos usan un punto oscuro de la misma textura (una sola malla de fachadas). La ciudad vieja iba a `decor` y `bakeStatic` le borraba las uv: la fachada no se veía bien; la nueva va ya junta con `userData.keep`.
+- **Sitio (no obvio):** anillo de 69-87 m del centro del hoyo (≥ 45 m de la pista, medido ≥ 55 m; por detrás de los letreros del hoyo 15 a 52-62 m), por delante del anillo de pilares ASCII (≥ 3 m antes de su radio mínimo) y fuera de sus ángulos (± medio ancho del pilar + radio de la torre + 0,05 rad): los pilares nacen en el horizonte y se ven entre las torres. Los ángulos se leen del grupo ASCII real del hoyo (`environment.js` crea ahora el ASCII antes que el entorno cyberpunk y se lo pasa); sin él (laboratorio) se usa un ASCII de prueba del mismo nivel. Todo por debajo de `CITY_LAYOUT.maxY` = 30 m: bajo las nubes ASCII (≥ 32 m) y sus naves (≥ 36 m). Para eso el tráfico aéreo sube de 28/31/34 m a `SKYWAY_Y` 33/35,5/38 m (mismo radio 76 m). Los dos focos (`buildLaserSearchlights`, parámetro nuevo `bases`) nacen en la cima de las dos torres más altas y separadas (antes, a 36 m en el aire).
+- **Interpretación de «no tapa el ASCII»:** la ciudad no se cruza con ninguna pieza ASCII y deja libres los pilares; las nubes ASCII (32-70 m a 122-146 m) sí pueden pasar por detrás de las torres más altas vistas desde la pista (paralaje normal). Las montañas neón (d > 30 m) ya tapan la base de la ciudad: medido desde el centro a 2 m de altura, su línea mediana está a tan 0,25 (≈ 17-22 m a la distancia de la ciudad); se ve sobre todo la mitad alta de las torres. Revisar en N4 (suelo y montañas).
+- **Niebla:** todos los materiales con `fog` (por defecto): la niebla del hoyo (40-120 m; `cyberFog` magenta en el hoyo 15) tiñe la ciudad, que queda a < 100 m del centro (nunca desaparece del todo).
+- **Presupuesto (`CITY_BUDGET`):** torres 9/14/20; llamadas 2/3/4 (fachadas + neón; + balizas que parpadean; + carteles holo); triángulos medidos 432 / 856 / 1363 en los 4 hoyos neón (tope 500/1000/1600). La ciudad vieja: ~1540 triángulos y 17 llamadas (3 tras `bakeStatic` + 12 balizas con material propio + 2 carteles). Las balizas parpadean a la vez (una malla: `visible` en `update`, nada se crea por fotograma).
+- **Rng del hoyo:** la ciudad usa `mulberry32(CITY_SEED + nivel)` propio: 0 tiradas. La vieja tiraba 3 por torre (36 = `CITY_LEGACY_DRAWS`); `buildCyberSkyline` las sigue tirando y descartando, así el resto del decorado (cables del hoyo 15 incluidos) no se mueve. Totales del hoyo idénticos a los de antes (medido: Looping Neón 1419/1434/1447, Doble Looping 1418/1434/1447, Tubos Neón 1419/1434/1445, Cyberpunk2078 1435/1449/1475), fijados en el test.
+- **Dispose:** `env.dispose()` llama a `cyber.city.dispose()` (idempotente; quita el grupo y libera geometrías y materiales; la fachada compartida se queda). `setupCyberpunkEnvironment` ahora devuelve `{ city }`.
+- **Tests:** `tests/neon-city.test.js` (11; el de presupuesto también exige color de neón saturado en cada vértice: cazó que `new THREE.Color([r, g, b])` deja el color en blanco). Mutaciones rojas y restauradas con `cmp`: sin las 36 tiradas heredadas; sin `cyber?.city.dispose()`; sin sectores de pilares; `fog: false` en las fachadas; `maxY` 34; una tirada del rng del hoyo dentro de la ciudad.
+- **Abierto:** sin ver en pantalla ni en GPU real (iluminación Lambert de las fachadas con las contraluces, legibilidad con la niebla, relleno de los carteles aditivos en móvil).
+
+## 2026-11-23 — N3 pilones y cristales de neón (feature: assets-entorno-1a1)
+- Módulo nuevo `src/game/render/assets/neonProps.js`; `makeCyberPylon`/`makeHoloCrystal` de `cyberpunkEnvironment.js` son ahora re-exportaciones (mismas firmas, con un último parámetro `opts` con `level` y `animated`). `environment.js` solo añade ese parámetro; las llamadas a `rng()` no cambian (pilón: `rng() > 0.7` de fuera, 0 propias; cristal: 1 tirada para el color, `floor(rng() * n)` igual que antes).
+- Geometrías por (variante, calidad) y materiales por color, compartidos por todos los objetos: `bakeStatic` junta los pilones en 3 mallas (metal, neón, halo) y las bases de cristal en la del metal. Antes: materiales nuevos por objeto (3 llamadas por pilón y 3 por cristal). Nada se crea por objeto, así que no hay nada que liberar por hoyo; `disposeNeonProps()` libera las cachés (se rehacen solas).
+- Variantes del pilón sin rng: `beacon` si `lit`; apagado, `lamp` o `post` según un hash de (x, z).
+- Animación con el reloj compartido: el cristal gira y flota (dt) y un único latido del neón por hoyo (`WeakSet` por lista `animated`); sin objetos por fotograma.
+- Topes de triángulos (código y `tests/neon-pylons.test.js`): pilón 120/200/260, cristal 70/100/130 (Bajo/Medio/Alto).
+
+## 2026-11-23 — N4 suelo y montañas de neón (feature: assets-entorno-1a1)
+- **Problema:** las montañas neón (d > 30 m, hasta 17,5 m sobre el llano) tapaban la mitad baja de la ciudad lejana (torres ≤ 30 m a 69-87 m del centro). Medido desde el centro del hoyo con el ojo a 1,3 m: tapaban el pie de las torres hasta 14-17 m de alto.
+- **Qué:** módulo nuevo `src/game/render/assets/neonTerrain.js` (`NEON_TERRAIN`, `neonRelief`, `neonGlowAttribute`, `neonTerrainMaterial`); `environment.js` solo cambia la rama `isNeon` del terreno, el material, el nombre de la malla (`neon-terrain`) y el `dispose`. `neonCity.js` exporta `cityRing(bounds)` (el mismo cálculo que hacía `placeTowers`, sin cambiar las torres).
+- **Por qué así (de las tres opciones del encargo, las tres a la vez y sin tocar la forma):** la forma de crestas de antes se conserva y solo se escala lo que sobresale del llano (p > 0): queda bajo la línea de vista del ojo (1,4 m sobre la pista, la cámara que sigue va a 1,45-1,6) al pie de la torre más cercana posible (69 − 3,5 − 1,5 = 64 m), con 0,3 m de margen. Cerca de la pista los cerros bajos no cambian (el escalado es 1 donde no tapan); a media distancia quedan lomas suaves (como mucho 1,6 m sobre el llano a 15-30 m del centro, 1 m a 30-45 m y 0,5 m a 45-60 m); el anillo de la ciudad (64-94 m) es llano (también se rellenan sus hoyos: el pie de las torres no cae en un charco), y la sierra entera vuelve detrás de la ciudad (pie a 94-100 m según el rumbo, entera 14 m después; picos de ~15 m). Con un ojo tan bajo no hay sitio para montañas delante de la ciudad.
+- **Física y rng:** con d < 8 la rampa vieja es 0 y la altura es exactamente la de antes (test contra una copia literal de la fórmula vieja en la pista y la banda de 5 m, y en los vértices de la malla). Los hoyos por debajo del llano (agua de neón) no cambian salvo en el anillo de la ciudad, y los cerros escalados nunca bajan del llano: el filtro `y < waterY + 0.25` de `place` acepta los mismos pilones y cristales y el rng del hoyo tira lo mismo (Looping Neón 1419/1434/1447; los 4 hoyos fijados en el test). Los pilones y cristales entre 8 y 14 m de la pista pueden quedar algo más bajos (siguen apoyados en el suelo). Sin rng propio: todo sale de la posición.
+- **Suelo:** la rejilla de `getCyberGridTexture` es también el mapa de brillo (emisivo blanco x rejilla = neón del tema, intensidad 0,45); la cuadrícula fina pasa de blanco al 5 % al neón del tema al 16 %. Atributo `aGlow` por vértice (0 hasta 1,5 m de la pista, 1 desde 8 m) que multiplica `totalEmissiveRadiance` en el sombreador: la rejilla no brilla bajo la pista. Misma malla, misma textura compartida (caché), mismas llamadas.
+- **Presupuesto:** la malla del terreno no cambia: 2 x seg², 10368/19208/33800 triángulos (Bajo/Medio/Alto), tope 10500/19500/34000 en `NEON_TERRAIN.tris` y en `tests/neon-terrain.test.js`. Objetos que se dibujan por hoyo, iguales a los medidos antes de N4.
+- **Dispose:** `env.dispose()` libera la geometría y el material del terreno neón (una vez); la rejilla es compartida y se queda.
+- **Tests:** `tests/neon-terrain.test.js` (7). El de la línea de vista falló antes del cambio (15,45 m tapados) y pasa ahora en los 4 hoyos x 3 calidades (peor caso −0,02 m: el llano justo delante del pie, rasante).
+- **Abierto:** sin ver en pantalla ni en GPU real. Los pilares ASCII (96-114 m) nacen ahora detrás de la sierra: su parte baja queda tapada. Con el ojo en otro punto de la pista (no en el centro) el margen cambia algo.
+
+## 2026-11-28 — «Ya vio el tutorial» en la cuenta (feature: tutorial-bienvenida)
+- **Problema:** `save_progress` rehace `profiles.progress` con una lista fija de claves, así que un `tutorialDone` dentro de progress se perdería en el servidor.
+- **Qué:** migración `20261128120000_welcome_tutorial.sql`, con la columna `profiles.tutorial_seen_at` y la RPC `claim_welcome_tutorial()`. La RPC marca y devuelve true solo la primera vez, de forma atómica.
+- **Por qué así:** una sola llamada, sin carreras entre pestañas o dispositivos, sin redefinir `save_progress` ni `my_profile`. Se descartó `profiles.settings`: es de último cambio gana, y un dispositivo con ajustes más nuevos podría borrar la marca.
+- **Respaldo:** si la RPC falla (sin desplegar, o red), el cliente lo enseña igual y lo marca en `localStorage` (`gcb.tutorialSeen.<uid>`). Solo pasa con `takeJustVerified()` true, es decir, con una cuenta recién verificada.
+- **Abierto:** la migración está sin aplicar y no se ha probado contra Postgres.
+
+## 2026-11-28 — Diseño del popup de bienvenida y del tutorial (feature: tutorial-bienvenida)
+- **Cuándo sale:** `peekJustVerified()` true (lo pone `announceVerified()` en la pestaña que canjea el enlace) y sin `gcb.tutorialSeen.<uid>` en `localStorage`. Cuentas antiguas y recargas no lo ven solas.
+- **Marca de la pestaña:** se lee sin borrarla y se borra (`takeJustVerified`) solo tras cargar la vista y reclamar. Si la espera de 2 min caduca o la vista no carga, `createWelcome().start()` lo reintenta al volver a montar el hub (`reviveHubScene()`, que el hub llama al montarse) en la misma sesión. Se añadió `peekJustVerified` en vez de cambiar `takeJustVerified`.
+- **Momento:** sondeo cada 400 ms hasta tener ruta `hub`, sin partida ni sala en vivo, `#splash` oculto y sin `.sr-root`, `.overlay`, `[role=dialog]` ni transición del host.
+- **Orden:** primero se carga la vista (`import()`); si falla, no se marca nada ni en el servidor ni en local. Después `claim_welcome_tutorial()` con plazo de 8 s; si vence o falla, mismo respaldo: se enseña y se marca en local.
+- **Teclado:** oyente `keydown` en `document` en captura con `stopPropagation`, como `skinReveal.js`. Los atajos de `main.js` (en `window`) no reciben ninguna tecla mientras está abierto, aunque el foco haya caído en `body`. `#app` queda `inert`, y un `focusin` fuera del diálogo devuelve el foco a la tarjeta. La decisión por tecla es pura: `tutorialKey` en `tutorialRules.js`.
+- **Sonido y vibración:** el `AudioContext` no existe hasta el primer gesto (`unlockAudio` en `main.js`). La celebración se intenta al abrir y, si no sonó, en el primer `pointerdown`/`touchend`/tecla dentro del popup (no con «Saltar» ni Esc). Vibración solo en táctil con `settings.controls.vibration`; si el navegador la rechaza por falta de gesto, se reintenta igual.
+- **Partida en vivo:** `playLiveHole` llama a `closeTutorial()`. Cierra como «Saltar» y ya cuenta como visto.
+- **Final:** el último botón siempre lleva a Modo Libre (`go('freeplay')`). Mapas nunca se bloquea, así que no hay rama alternativa a Mesas.
+- **Movimiento reducido:** un solo bloque CSS en `.tut-calm`, que `tutorial.js` pone con `(prefers-reduced-motion: reduce)` al abrir.
+- **Piezas reutilizadas:** `.sr-rays` de `skinReveal.css`, `/splash/coin.png`, `icons.js`, `sfx.reward.reveal` y `sfx.coins`.
+- **Ronda 2 (marca por cuenta):** `gcb.justVerified` guarda el uid que canjeó el enlace. El uid sale de `exchangeCodeForSession` (`AuthService.exchangeCode` devuelve `{ ok, uid }`) y `supabase.js` lo pasa a `announceVerified(uid)`; es el cambio mínimo, porque ahí aún no se ha leído la sesión. Sin uid no se escribe marca y una marca vieja `'1'` no vale.
+- **Ronda 2 (pendiente):** si el servidor dice «enséñalo» pero el jugador ya no está en el hub, o `open` lanza, se guarda `gcb.tutorialPending = uid` en sessionStorage. El siguiente montaje del hub lo abre sin reclamar; al abrirse se borra. La marca local de visto solo se escribe cuando se abre de verdad o el servidor dice que ya lo vio.
+- **Ronda 2 (cierres):** `closeTutorial()` también en `launchLive` (la sala vuelve delante con su «Reintentar»), `beginLive` y `liveAfterRound`. `canShowNow` no ofrece el popup con `searching`.
+
+## 2026-11-24 — Respuestas del usuario: luces aplazadas, lava y temas únicos (feature: assets-entorno-1a1)
+
+- **Luces:** quedan igual por ahora. F2 pasa a fase posterior, con shaders y optimización. Tope de `PointLight` por hoyo 6/4/2 (Alto/Medio/Bajo) aprobado para esa fase.
+- **Lava:** entra en el rediseño 1 a 1 (Paso V). Sus luces (`course.js` ~694, ~773, ~859) quedan para la fase de luces.
+- **Temas:** cada mapa debe tener un tema distinto (Paso T). Hay 18 hoyos y 17 temas en `themes.js`: falta al menos un tema nuevo. Repetidos hoy: sunset, canyon, night, neonPink. Sin usar: meadow, autumn, volcano.
+- **Muros y postes de pista:** se rediseñan solo en lo visual; la física no cambia.
+
+## 2026-11-25 — Laboratorio limpio y primer muro nuevo (feature: assets-entorno-1a1, paso M1)
+
+- **Limpieza:** `src/lab/assets/examples.js` deja de listar los assets ya subidos a origin/main (árbol redondo, pino, palmera, arbustos, césped, flores, rocas, agua, pez, especiales y neón). Su código sigue en main; no se borra nada del juego. Los tests de neón que leían la lista dejan de comprobar el laboratorio y comprueban sus módulos.
+- **Por qué:** el laboratorio tiene que mostrar solo lo que aún no está en producción.
+- **Muro M1:** `src/game/render/assets/walls.js`, familia madera. Mismo presupuesto que hoy (600 triángulos por segmento, dos llamadas) y mismo ancho (`WALL_HALF`). Textura de tablones pintada en JS (sin canvas, igual en node y en el navegador).
+- **Abierto:** visto bueno del usuario en `assets-lab.html`; después se sustituye en `course.js`.
+
+## 2026-11-25 — Muros nuevos sin losa superior ni esquinas redondeadas (feature: assets-entorno-1a1, paso M)
+
+- **Qué pidió el usuario:** quitar la losa superior de casi todos los muros y eliminar las esquinas redondeadas. Las esquinas cambian la heatbox y en algunos casos dan errores visuales y bugs. La piedra necesita más realismo.
+- **Qué hace el código:** todos los muros nuevos son cajas de caras planas (`BoxGeometry`), sin remate como malla aparte. La piedra (`stoneWall.js`) usa la misma caja con las caras trabajadas: juntas hundidas, sillares con bulto, coronación irregular y todo dentro de `WALL_HALF`.
+- **Por qué no toca física:** `WALL_HALF` sigue siendo la mitad del ancho de colisión. Las caras visuales no salen de esa franja.
+- **Abierto:** el agente de neón ASCII e hielo recibe la misma regla. Visto bueno del usuario en `assets-lab.html`.
+
+## 2026-11-25 — Muros de neón ASCII y de hielo (feature: assets-entorno-1a1, paso M)
+
+- **Qué hace el código:** `src/game/render/assets/neonWalls.js` (`makeAsciiNeonWall`) y `src/game/render/assets/iceWalls.js` (`makeIceWall`). Los dos siguen la regla de arriba: una `BoxGeometry` de esquinas vivas y sin remate aparte. Altura `WALL_BODY_H_NEW`, ancho `2·WALL_HALF`. La física no cambia.
+- **Neón, la tira de luz va dentro del cuerpo:** la cara de arriba y los 3 cm más altos de las caras usan el `emissive` del material. Así `course.js` la puede atenuar con `emissiveIntensity` igual que el remate de hoy.
+- **Neón, un material por muro:** el golpe (`uNwHits`) y la transparencia van por tramo. El programa de GPU es uno por nivel (`customProgramCacheKey`) y el atlas es el de `asciiNeon.js`.
+- **Hielo:** es opaco, como pidió el usuario. El cuerpo y las esquirlas usan materiales compartidos por paleta, como la madera. La malla de grietas tiene un material por muro, porque su `alphaTest` guarda el estado del golpe. Las grietas se abren bajando `alphaTest`, así que no hay transparencia ni hay que recompilar. Las esquirlas son un `InstancedMesh` con un número fijo de piezas (6, 10 y 12 según el nivel) que se reutilizan.
+- **Abierto:** los parches GLSL no se han compilado en una GPU real (solo se comprobaron los anclajes contra `ShaderLib`). Falta el visto bueno del usuario en el laboratorio.
+
+## 2026-11-25 — Piedra corregida y en seis temas más (feature: assets-entorno-1a1, paso M)
+
+- **Fallo corregido:** la textura de sillares se estiraba a lo largo de los 6 m del muro (las uv de la caja iban de 0 a 1). Ahora hay una tesela por metro en x; en y la tesela cubre el cuerpo entero (dos hiladas).
+- **Temas con piedra (reemplaza el diseño anterior donde lo había):** meadowDay, meadow, jungle, sunset, canyon, night y gardenNight. La madera de tablones (`walls.js`) ya no la usa ningún tema; el módulo se queda por si se necesita después.
+- **Abierto:** visto bueno del usuario en `assets-lab.html`. Sin commit ni cambios en `course.js`.
+
+## 2026-11-25 — Piedra: causa del estiramiento y corrección (feature: assets-entorno-1a1, paso M)
+
+- **Causa:** la uv iba de 0 a 6 en x y de 0 a 1 en y sobre una textura cuadrada de 128 px: el texel salía 2,7 veces más ancho que alto. El muro de hielo pone la uv en metros en los dos ejes y por eso se ve bien.
+- **Además:** las juntas se multiplicaban por 0,45 y se emborronaban (bandas oscuras), los cortes de la geometría no coincidían con la textura y el color efectivo era gris oscuro teñido del horizonte (tono verdoso).
+- **Cambio:** uv en metros por cara, textura de arenisca de 512 × 64, un mismo despiece para color, mapa de normales y bulto de la malla, juntas no alineadas entre hiladas y coronación coherente entre cara y tapa. Sigue en 256 triángulos, una malla y un material transparente por paleta.
+- **Abierto:** visto bueno del usuario en `assets-lab.html`.
+
+## 2026-11-25 — Muro de hielo también en glacier (feature: assets-entorno-1a1, paso M)
+
+- **Qué pidió el usuario:** que el muro del tema snow vaya también en glacier.
+- **Qué hace el código:** `glacier` usa `makeIceWall`, igual que `snow` (laboratorio, `wall-new`).
+- **Abierto:** visto bueno del usuario en `assets-lab.html`.
+
+## 2026-11-25 — Matas de ceniza para lava y caldera (feature: assets-entorno-1a1, paso V1)
+
+- **Qué hace el código:** `src/game/render/assets/ash.js` (`makeAshField`, `addAsh`) reutiliza `makeGrassField` de `grass.js` con una paleta de ceniza (`ASH_TINT`: carbón `0x1c1917` a punta ceniza `0xb9b1a8`) y un reparto propio (`ASH_MIX`: hierba fina, seca y espigas, sin ocre). Mismo presupuesto por mata que el césped, mismo material, mismo viento (capa grass) y una sola tirada del rng del hoyo.
+- **Cambio en grass.js:** campo opcional `ochre` en el reparto (por defecto 1, así los repartos actuales no cambian) y quinto argumento opcional en `grassColorAt`. Sumas de control de pradera, playa y nieve iguales a antes.
+- **Por qué ceniza con reparto aparte y no el césped de hoy:** el verde y el ocre no existen en lava y caldera; con `ochre` 0 la ceniza no tira al amarillo.
+- **Mallas con nombre propio (`ash`, `ash-<especie>`):** no cuentan como césped cuando entren en el entorno.
+- **Contraste:** la primera paleta (gris medio) casi no se veía sobre el suelo oscuro; el usuario pidió más contraste y colores realistas. Se pasó a carbón y punta ceniza clara (luminosidad media ~0,20). Pendiente de visto bueno en `assets-lab.html`.
+- **Abierto:** no se sustituye `makeTuft` en `environment.js` hasta el visto bueno. Las puntas de las especies secas en Medio/Alto pueden verse algo beis por el atlas.
+
+## 2026-11-25 — Erupción de volcán y caldera (feature: assets-entorno-1a1, paso V1)
+
+- **Qué pidió el usuario:** más contraste en la ceniza y partículas de ceniza y fuego en el aire en volcán y caldera, para que se lea un volcán en erupción.
+- **Qué hace el código:** `src/game/render/assets/eruption.js` (`makeEruption`): columna de ceniza gris que sube y la empuja el viento, y brasas aditivas que saltan del cráter. Dos `THREE.Points`, dos llamadas. Presupuesto por calidad `ERUPTION_BUDGET` (ceniza 60/140/240, brasas 24/50/90), medido y comprobado en `tests/eruption.test.js`.
+- **Dónde se enchufa:** `theme.eruption: true` en `volcano` y `caldera` (`themes.js`); `buildEnvironment` la añade al final, después de todo el decorado, para que su única tirada del rng no mueva nada de antes. Se quita en `dispose`.
+- **Por qué no toca física ni luces:** las partículas son solo dibujo; las luces de la lava siguen para la fase de luces.
+- **Contraste de la ceniza:** carbón `0x0c0a09` a punta `0xe6e0d6` (segunda subida tras la de ayer).
+- **Abierto:** sin verificar en pantalla (tamaño y opacidad de los puntos). Las brasas flotantes de siempre (`floaters`) siguen.
+
+## 2026-11-25 — Muros por familia y ceniza en el juego (feature: assets-entorno-1a1, pasos M y V1)
+
+- **Qué pidió el usuario:** visto bueno de los muros del laboratorio, de la ceniza y de la erupción, y aplicarlo en el juego.
+- **Muros:** `course.js` construye los muros de los 17 temas con el módulo de su familia (`wallFamilyOf`, `WALL_MAKERS`). `WALL_HALF` y `wallSegmentsOf` no cambian (huella de segmentos comprobada). Los postes no cambian. `GolfGame.js` llama `hitWall` en el golpe contra pared y libera la vista vieja con `dispose`.
+- **Clones por tramo:** los materiales en caché se clonan por tramo y se marcan transparentes; si no, aclarar un muro aclararía todos. El cuerpo del hielo deja de ser opaco a nivel de material para que el aclarado funcione. Pendiente de verlo en pantalla.
+- **Grietas fuera de `mats`:** van por alphaTest; el bucle de transparencia les pondría el emissive a 0.
+- **Altura del aclarado:** `wallBlocksBall` usa `WALL_BODY_H_NEW` (0,37) + 0,04. La familia volcánica tiene picos de hasta ~0,48 m y la piedra ±2,5 cm; aceptado por el encargo.
+- **Coste en relieve:** cortar cada 0,2 m sube los triángulos. La Herradura (valla) ~38,7k y El Molino del Prado ~21,7k; el resto, entre 60 y 9k por hoyo. Las llamadas de dibujo no cambian.
+- **Ceniza en el juego:** lava y caldera usan `addAsh` (`environment.js`) en lugar de `makeTuft`. Excluye el cráter del volcán (`volcano.q < 2.9`).
+- **Abierto:** aspecto en pantalla (costuras del recorte, orden de dibujo de muros transparentes, sombras), GLSL del neón en GPU real, golpe en partida real.
+
+## 2026-11-28 · Esquinas de muro sin pivote
+- **Qué:** `course.js` (`src/game/render/course.js`): los postes redondos y las bolas de esquina salen; en cada extremo de muro va un bloque `RoundedBoxGeometry` de la anchura del muro (`2·WALL_HALF`) y alto `WALL_H + 0.05`. Sale también el fundido de postes al tapar la bola y `postBlocksBall`.
+- **Por qué:** el poste tenía forma y radio distintos al muro; la bola rebotaba de forma distinta al pasar cerca de la esquina.
+- **Física:** sin cambios. `wallSegmentsOf` y el choque por segmento siguen igual.
+- **Pruebas:** `tests/walls-course.test.js` 13/13; `pnpm build` correcto.
+- **Abierto:** revisión visual en pantalla (color del bloque de esquina, neón sin bolas de colores). Los bloques no se funden al tapar la bola, a diferencia de los muros.
+
+## 2026-11-28 · Esquinas de muro por familia (solo laboratorio)
+- **Qué:** módulo nuevo `src/game/render/assets/wallCorners.js` con `makeWallCorner(theme, { radius, level, family, colorIndex, seed })`, `cornerFamilyOf`, `cornerFootprint`, `CORNER_SIZE`, `CORNER_H`, `CORNER_FAMILIES`. Una esquina propia por familia (madera, piedra, valla playa/otoño, volcán, neón, hielo) y el bloque genérico de hoy para temas sin familia. Laboratorio: `wall-corner` usa las esquinas nuevas en «después» y se añade `wall-corner-round` (radio WALL_HALF/2 y WALL_HALF).
+- **Regla de forma:** cada esquina llena el cuadrado `2·WALL_HALF` del extremo y no se sale; alto `WALL_H + 0.05` (0,37). El radio se acota a `[0, WALL_HALF]`; con `WALL_HALF` la planta es el círculo de la tapa de la cápsula de choque.
+- **Materiales:** los del módulo de cada muro, clonados una vez con `polygonOffset` para ganar a las caras del muro con las que coinciden. El neón lleva materiales propios (sin el sombreador ASCII).
+- **Tabla tema→familia copiada** de `WALL_FAMILY` de `course.js` para no importar `course.js` desde un asset; el test compara las dos.
+- **Laboratorio:** la esquina se coloca a `WALL_HALF` del final del muro, como en el juego (el muro mide el segmento + `2·WALL_HALF`). Antes estaba en el final y se veía medio fuera.
+- **Física y juego:** sin cambios. `course.js` y `GolfGame.js` no se tocan hasta el visto bueno.
+- **Pruebas:** `tests/wall-corners.test.js` 7/7; `tests/walls-course.test.js` 13/13; `pnpm build` correcto.
+- **Abierto:** revisión visual en `assets-lab.html`. Ningún tema usa hoy la familia madera: su esquina solo sale con `family: 'wood'`.
+
+## 2026-11-28 · Esquinas sin redondeo y variante «hiper top» (solo laboratorio)
+- **Qué:** el usuario descarta las esquinas redondeadas. Se quitan el parámetro `radius`, `cornerFootprint` y el redondeo de `wallCorners.js`, y la entrada `wall-corner-round` del laboratorio. Las esquinas normales de cada familia quedan iguales (mismos vértices que antes con radio 0). El bloque genérico sigue siendo el RoundedBox de canto 3 cm de `course.js`.
+- **Nuevo:** `makeWallCorner(theme, { variant: 'top' })` y `CORNER_VARIANTS = ['normal', 'top']`, para los 17 temas. La pieza lleva zócalo de grafito con chaflán, cuerpo del material de la familia, collar de oro en bocel y corona de facetas en color de acento (neón del tema, si no su contraluz, si no ámbar) que brilla. La corona lleva puntas de diamante en los lados (2, 3 o 4 por lado según la calidad) y en la tapa una talla de gema (pirámide, o mesa con 8 o 16 facetas). Laboratorio: `wall-corner-top` (antes = esquina normal, después = hiper top).
+- **Por qué facetas planas:** el muro llena el mismo cuadrado hasta 0,37, así que cualquier relieve hacia dentro quedaría tapado. Las facetas son caras planas sobre los lados y la tapa, con la normal inclinada y un tono propio por faceta. La semilla varía un poco la inclinación y el tono.
+- **Pruebas:** `tests/wall-corners.test.js` 7/7; `tests/wall-corners-top.test.js` 7/7; `tests/walls-course.test.js` 13/13; `pnpm build` correcto. La física no cambia. `course.js` y `GolfGame.js` no se tocan.
+- **Abierto:** revisión visual en `assets-lab.html`. Si gusta, falta decidir si la top sustituye a la normal en el juego.
+
+## 2026-11-28 · Esquinas: sin valla, más altas
+- **Qué:** `wallCorners.js`: las vallas de playa y otoño (`fence-beach`, `fence-autumn`) no llevan esquina (`makeWallCorner` devuelve un grupo vacío con `userData.corner.none = true`). `CORNER_H` pasa de 0,37 a 0,5 m. Sale el código de la valla que ya no se usa.
+- **Pruebas:** `wall-corners`, `wall-corners-top` y `walls-course` pasan 28/28. `pnpm build` correcto.
+- **Abierto:** revisar en assets-lab si 0,5 m queda bien en cada familia; sobre todo el cuerpo de la corona y la piedra, que escalan con la altura.
+
+## 2026-11-28 · Sin hiper top; neón de color fijo; profundidad en el ASCII
+- **Hiper top fuera:** el usuario no la quiere. Salen de `wallCorners.js` la variante `top`, `CORNER_VARIANTS` y el parámetro `variant` (si llega, se ignora). Sale la entrada `wall-corner-top` del laboratorio y se borra `tests/wall-corners-top.test.js`. La esquina normal por familia, `CORNER_H = 0,5` y `NO_CORNER_FAMILIES` siguen igual.
+- **Neón de color fijo:** `fixedNeonColor(theme)` (en `neonWalls.js`) da un solo color por tema, sacado de su paleta `neon[0]` en `themes.js`: `neon` azul `#00f0ff`, `neonPink` rosa `#ff007f`. Lo usan el muro (caracteres, tira y tinte del golpe), la esquina neón (tira y línea) y el remate antiguo de `course.js`. El tema se reconoce por identidad en `THEMES`. `cyber2078` copia la paleta de `neon`, pero no entra: sigue con un neón por segmento.
+- **Profundidad ASCII:** se hace solo en el sombreador (`NEON_WALL_DEPTH`). Detrás de cada glifo van copias desplazadas abajo a la derecha (hasta 0,16 × 0,115 celdas): Bajo 1, Medio 2, Alto 3. Cada copia es más tenue, brilla al 30 % del mismo neón (cara lateral) y oscurece el panel un 60 % (sombra). El trazo de delante las tapa. Añade 0 triángulos y 0 llamadas: la caja sigue en 12 triángulos y la altura no cambia. Es determinista.
+- **Pruebas:** `wall-corners` 10/10, `walls-course` 14/14 (una prueba nueva: color fijo en el hoyo), `neon-walls` 11/11, `neon-city` 11/11, `neon-pylons` 11/11. `pnpm build` correcto. La física no cambia.
+- **Abierto:** revisión visual en `assets-lab.html`. Las nubes, pilares y naves ASCII del cielo (`asciiNeon.js`) siguen mezclando dos neones del tema: no son del muro y no se tocan.
+
+## 2026-11-28 · Integración en el juego (esquinas y neón)
+- **Qué:** `course.js` usa `makeWallCorner` (esquina por familia, 0,5 m, sin pivote) en cada extremo de muro; sale el bloque genérico. El neón usa el color fijo del tema (`fixedNeonColor`). Vallas de playa y otoño sin esquina.
+- **Pruebas:** 86/86 en los tests de muros, esquinas y neón; `pnpm build` ok.
+- **Abierto:** visto bueno visual del usuario; nubes y naves ASCII del cielo con dos neones; GLSL de la profundidad sin compilar en GPU.
+
+## 2026-11-28 · Templo de la Selva con vallas de playa
+- **Qué:** `courses.js`: el Templo lleva `wallTheme: 'beach'`; sigue en tema `jungle`. `course.js` usa el tema de `wallTheme` para los muros y sus esquinas (las vallas no llevan esquina).
+- **Pruebas:** `tests/templo-vallas.test.js` 3/3; `tests/walls-course.test.js` ajustado a `wallTheme` (60/60 con los de esquinas y neón); `pnpm build` ok.
+
+## 2026-11-28 · cyber2078 con un solo color (azul)
+- **Qué:** `neonWalls.js` (`FIXED_NEON_THEMES`) suma `cyber2078`: caracteres, glitch, tira, remate del muro y esquina en su `neon[0]` (#00f0ff). Antes repartía el neón por segmento. Las nubes y pilares del cielo no cambian.
+- **Pruebas:** `neon-walls`, `walls-course`, `wall-corners`, `templo-vallas`, `neon-city`, `neon-pylons`: 60/60; `pnpm build` ok.
+
+## 2026-11-30 · Cierre de estado: arbustos, agua, muros y Templo (feature: assets-entorno-1a1)
+- **Qué pidió el usuario:** dar por hechos arbustos (Paso 4) y agua (Paso 8); visto bueno a los muros; el Templo de la Selva mantiene `wallTheme: 'beach'`; borrar registros que confundan.
+- **Cerrado:** Paso 4 (arbustos, `makeShrub` en `environment.js`) y Paso 8 (agua, `addWater` en `environment.js`) hechos. Muros aprobados e integrados en `course.js`. Los «Abierto» de las entradas de muros de 2026-11-25 y 2026-11-28 quedan cerrados por esta entrada.
+- **No cerrado:** ceniza y erupción (V1) están en código sin commit y el usuario aún no los ha visto. V2, V3 y V4 sin empezar. Paso 9 (especiales) aprobado en la entrada siguiente del mismo día.
+- **Nombres:** «Paso M» pasa a llamarse «Muros» en el FTD.
+- **Pruebas:** se quita del FTD la cifra antigua de `pnpm test`; no hay ejecución completa registrada hoy.
+
+## 2026-11-30 · Visto bueno de especiales y neón; profundidad 3D de los ASCII (feature: assets-entorno-1a1)
+- **Qué pidió el usuario:** visto bueno de Paso 9 (especiales) y del neón (N2 ciudad, N3 pilones y cristales, N4 suelo y montañas, N6 agua). Los elementos con apariencia ASCII del cielo neón (nubes, pilares y naves) deben verse con efecto 3D y profundidad.
+- **Cerrado:** Paso 9 y N2, N3, N4, N6 aprobados. Borradas del FTD las evidencias de los pasos aprobados, el estado de laboratorio de 2026-11-25 y el «Next step» antiguo.
+- **Decisión (profundidad ASCII):** `ASCII_DEPTH` en `assets/asciiNeon.js`. Detrás de cada texto van 1, 2 o 3 copias (Bajo, Medio, Alto) desplazadas abajo a la derecha, más tenues cuanto más atrás y en un tono más oscuro del neón. La mezcla es aditiva y no puede oscurecer: el relieve sale del halo lateral. Sin triángulos ni llamadas extra.
+- **Pruebas:** `tests/ascii-neon.test.js` 9/9 (incluye el test de profundidad). `neon-city`, `neon-pylons` y `neon-walls` pasan. `pnpm build` ok. `tests/determinism.test.js` fallaba: `scripts/sync-functions.mjs` no había copiado `courses.js` (Templo con muros de playa) a `supabase/functions/submit-hole`; se ha copiado y el test pasa. La suite completa antes de esa copia tenía 7 fallos: 6 VFX ajenos y el de determinism. No se ha vuelto a correr la suite completa.
+- **Pendiente:** ver en pantalla la profundidad de N7 y la ceniza y erupción (V1). Decidir si las nubes y naves van en un solo color. Desplegar `submit-hole` en Supabase para que el servidor use la copia nueva: no está hecho, y no se despliega sin tu permiso.
+- **Corrección (2026-11-30, misma fecha):** los tres sombreadores ASCII no compilaban desde la profundidad 3D: `depthMain` cerraba `main()` y `FRAG_TAIL` añadía otra llave. El elemento no se dibujaba. Corregido, y comprobado compilando los 9 sombreadores (3 tipos x 3 calidades) en el navegador. Las pruebas anteriores no lo detectaban: se añade un test de llaves equilibradas (`tests/ascii-neon.test.js`, 10/10). En el laboratorio, la cámara de los elementos ASCII se aleja (dist 75) para verlos enteros.
+
+## 2026-11-30 · Volumen 3D de los caracteres ASCII (feature: assets-entorno-1a1)
+- **Superada** por «Grosor, bisel y halo del volumen ASCII» (misma fecha, más abajo). Se deja como historia.
+- **Qué pidió el usuario:** que el ASCII del cielo neón parezca un diseño 3D de three.js (bloques con grosor), no copias planas.
+- **Decisión:** cada carácter es un bloque. El sombreador lanza un rayo desde la cámara por el bloque (`ASCII_EXTRUDE` en `assets/asciiNeon.js`): primer punto con tinta = cara de delante (brillante) o lateral (más oscuro cuanto más hondo). Pasos por calidad: 4 / 6 / 9. Mezcla normal con alfa (antes aditiva, que no podía dar volumen). Alfas del layout subidos (nubes 0,85; pilares 0,9; naves 0,95).
+- **Coste:** 0 triángulos y 0 llamadas más. Coste de fragmento: hasta 9 muestras por píxel en Alto; no medido en GPU real ni en móvil.
+- **Corrección:** el intento anterior (copias traseras) no era lo que pedía el usuario y se quita.
+- **Pruebas:** `tests/ascii-neon.test.js` 10/10. Los 9 sombreadores compilan en el navegador. Revisión visual: solo a escala pequeña en el laboratorio; el ajuste fino de luz y grosor sale de ver el laboratorio a tamaño real.
+- **Pendiente:** visto bueno del usuario del volumen; decidir si el grosor y la luz se ajustan.
+
+## 2026-11-30 · Grosor, bisel y halo del volumen ASCII (feature: assets-entorno-1a1)
+- **Qué pidió el usuario:** el primer volumen se veía plano y el grosor no se notaba. Quiere texto extruido 3D de three.js en el color del neón del tema.
+- **Por qué no se veía:** el rayo solo se desplazaba por paralaje. Con la cámara cerca del centro de la órbita, el desplazamiento era de 0,1 a 0,2 celdas. Así el lateral casi no asomaba.
+- **Decisión:** `ASCII_EXTRUDE` sube `depth` de 0,7 a 1,5 y añade una extrusión oblicua fija (`bias` -0,16 / 0,26 celdas). Así el lateral asoma abajo a la derecha también de frente. El recorrido tiene un tope (`maxShift` 1,1 celdas). La luz es fija (`light` 0,55 / 0,45 / 0,7). La cara frontal lleva bisel (`bevel` 1,6), centro del trazo vivo, borde claro, brillo especular y un gradiente vertical dentro de cada carácter. El lateral tiene dos tonos: el iluminado es el neón al 72 % y el de sombra se tiñe del otro neón del tema. El lateral se oscurece con la profundidad y tiene una arista viva junto a la cara. Fuera del trazo va un halo neón (`glow` 0,65) con el canal G del atlas.
+- **Sin muestras extra:** la profundidad del impacto se afina interpolando la tinta entre la muestra anterior y la que corta el umbral. Las normales del bisel y del lateral salen de `dFdx`/`dFdy` de la tinta y de la profundidad del impacto. Se calculan tras el bucle y antes de `discard`. Sigue habiendo una lectura del atlas por paso: 4 / 6 / 9.
+- **Coste:** 0 triángulos y 0 llamadas más; `ASCII_BUDGET` y los alfas del layout sin cambios.
+- **Abierto:** sin ver a tamaño real ni medir en GPU o móvil. En Bajo (4 pasos), con 1,1 celdas de recorrido, el lateral puede verse escalonado.
+
+## 2026-11-30 · Visto bueno del volumen ASCII e integración en el juego (feature: assets-entorno-1a1)
+- **Qué pidió el usuario:** que el volumen ASCII (versión final de «Grosor, bisel y halo») quede aprobado e integrado en el juego, y que la feature se actualice.
+- **Aprobado:** N7 (nubes, pilares y naves ASCII del cielo neón, versión con bisel y halo).
+- **Integrado:** `environment.js` crea los elementos con `addAsciiNeon` solo en temas neón, y los libera en `dispose`. Presupuesto sin cambios (ASCII_BUDGET, ≤ 3 llamadas).
+- **Comprobado:** carga del juego y del laboratorio sin errores de sombreador; los 9 sombreadores enlazan. No se ha entrado en un hoyo neón desde aquí: el volumen dentro del juego lo revisa el usuario.
+- **Pendiente:** decidir si las nubes y naves van en un solo color; ceniza y erupción (V1); desplegar `submit-hole` si se quiere el servidor al día.
+
+## 2026-11-30 · Erupción en el laboratorio (feature: assets-entorno-1a1, V1)
+- **Qué pidió el usuario:** ver la ceniza y la erupción en el laboratorio, porque no las veía en el juego.
+- **Hecho:** entrada `eruption` en `src/lab/assets/examples.js` (temas `volcano` y `caldera`, animada con el reloj del laboratorio). La ceniza ya estaba en `ash-tuft`.
+- **Nota:** un error de sombreador que aparecía en la consola venía de la caché del servidor de desarrollo; al reiniciarlo desapareció. El código fuente no lo tenía.
+- **Pendiente:** visto bueno de ceniza y erupción. Sin commit de este cambio.
+
+## 2026-11-30 · Visto bueno de ceniza y erupción (feature: assets-entorno-1a1, V1)
+- **Qué pidió el usuario:** visto bueno de la ceniza (`ash-tuft`) y de la erupción (`eruption`), y que se integre y se haga commit.
+- **Aprobado:** V1 completo. Ya estaba integrado en el juego: ceniza en lava y caldera (`environment.js`, en lugar de `makeTuft`) y erupción en volcán y caldera. Pendiente de Paso V: V2 (árboles y rocas volcánicas), V3 (lago de lava), V4 (caldera).
+- **Pendiente:** decidir si las nubes y naves ASCII van en un solo color; Paso T; Paso F; `submit-hole` sin desplegar.
+
+## 2026-11-30 · Decisiones del usuario: colores, V2 en otra sesión, orden final y Supabase (feature: assets-entorno-1a1)
+- **Colores:** las nubes y naves ASCII del cielo neón se quedan con sus colores actuales. Se cierra la pregunta de un solo color.
+- **Paso V2:** se hace en la sesión `paso-v2-volcan` (worktree propio desde `la-chaqueta-bionica`).
+- **Paso T y Paso F:** se hacen cuando todo lo demás esté hecho.
+- **Supabase:** no se toca `submit-hole` ni se despliega hasta terminar todos los assets.
+
+## 2026-11-28 — Skins de los rivales en partida (feature: skins-rivales)
+- **Desbloqueada en el servidor:** una skin cuenta como desbloqueada si tiene instancia en `profiles.progress.inventory`; `classic` es de serie. No se replican en SQL las reglas de nivel, victorias y retos. Si no hay instancia: `classic`.
+- **Lo público:** solo `{ id, seed }`, sin contadores, `variant` ni `unlockedAt`. `low` (calidad de los rivales) no necesita más.
+- **Bots:** `seededRng('skin:<partida>:<bot>')`, una serie aparte de `roster:<partida>` para no mover nombres ni nivel. El pool excluye las skins secretas por código (`unlock.code`).
+- **Caché:** `ghostHandles` con clave `id:seed`. `ghostSkins` desaparece: `#buildBots` busca en la caché por la skin de cada jugador, y la preparación (sala y hoyo siguiente) recibe la lista real de skins. Un número (llamada antigua) se prepara como `classic`.
+- **Módulo nuevo** `src/game/rivalSkins.js` (puro), en vez de meter la lógica en `GolfGame.js`, para probarla en Node sin GPU.
+- **Abierto:** la migración no se ha probado en Postgres. Con calidad `low` el seed aún no cambia el aspecto (mapa horneado).
+- **Ronda 1 (trofeos validados en el servidor):** «tiene instancia» no es «la ha ganado» (`save_progress` crea instancias para cualquier clave). `_public_skin(progress, uid)` valida aparte las dos colecciones de estatus: `ranking` con el premio en `ranking_awards` (skin -> `kind`: `rank_semanal`=`weekly_top10`, `rank_semanal_oro`=`weekly_first`, `rank_mensual`=`monthly_top10`, `rank_mensual_oro`=`monthly_first`, `rank_historico`=`hist_top100`) y `prestigio` con `_level_of_xp` (la curva que ya replica el cliente) sobre la XP guardada, con cast seguro, contra el `goal` del reto (25/50/75/100). Un id `rank_*`/`prestigio_*` sin regla: `classic` (falla cerrada). El resto, `huevo_mio` incluido, sigue con el inventario. Los tests comprueban que la tabla del SQL cubre todo el catálogo.
+- **Ronda 1 (sin security definer en `_public_skin`):** ya no es pura (lee `ranking_awards`) y pasa a `stable`, pero solo la llama `_tournament_json`, que es security definer: lee como su dueño. Llamada con otro rol, RLS deja la tabla vacía y sale `classic`. Firma nueva `(jsonb, uuid)`; se borra la de `(jsonb)` y se revoca la nueva.
+- **Ronda 1 (bots sin trofeos):** `BOT_SKINS` excluye también `ranking` y `prestigio`, para que un bot no luzca algo que en un humano significa haberlo ganado.
+- **Ronda 1 (limpieza en la frontera):** `skinLook` solo en `toPlayer`, `buildRoster` y `botLook`; `withBotSkins` y `ghostLooks` se fían de lo que llega. `ghostHandleFor` sigue limpiando porque recibe también la skin del rival del desempate en vivo. `ghostLooks` ya no acepta un número (por defecto `[]`).
+- **Ronda 1 (F3 comprobable):** `botSkinsOf` pasa de `main.js` a `liveRules.js` y la preparación de los rivales a `prepareGhostHandles` (puro, en `rivalSkins.js`); `#prepareGhosts` y `#nextProbes` comparten `#ghostProbes`.
+
+## 2026-12-01 · Molinos y loopings nuevos en el laboratorio (feature: assets-entorno-1a1)
+- **Hecho:** `molinos.js`, `loopings.js` y `atraccionesKit.js` (src/game/render/assets/), fichas `mill` y `loop` en `themeDecor.js` (solo night, meadowDay, cyber2078, neon y neonPink), «antes» en `src/lab/assets/atraccionesPatch.js` y entradas `attraction-mill` y `attraction-loop`. Sin integrar en el juego: `attractions.js` y `course.js` no cambian.
+- **Suelo del looping 2 mm más arriba (LOOP_BED_LIFT):** antes iba a y = 0 en los tramos rectos, en el mismo plano que el césped. Los cheurones suben lo mismo (3 mm u 8 mm en el hoyo 15, como antes).
+- **Bolardos y no pórticos en las bocas:** en el looping grande (radio 1,2, hoyo 15) la vuelta pasa por encima de las bocas a unos 30 cm; un pórtico de 60 cm la atravesaba. Los bolardos miden 20 cm y van dentro del grueso de las paredes de choque.
+- **Suelo partido por el centro:** el carril va girado (la espiral inclina el lateral) y en Bajo un tramo ancho se combaba 6 mm hacia la bola entre dos cortes. Partido, como mucho 3,6 mm en Bajo, 2,6 en Medio y 2 en Alto (medido; los tests fallan por encima de 4 mm).
+- **Placa del hoyo 15 sin polygonOffset:** va en la malla común, lisa y con la cara de arriba a 1,6 cm (como antes). Hay que mirarla en el juego.
+- **Pendiente:** visto bueno del usuario e integración (course.js: makeWindmill / makeLoop en vez de buildWindmill / buildLoop).
+
+## 2026-12-02 · Detalles de pista en el laboratorio (feature: assets-entorno-1a1)
+- **Hecho:** `rampas.js`, `aceleradores.js`, `huecos.js` y `bunkeres.js` (src/game/render/assets/), con su «antes», su entrada de laboratorio y su test. Sin integrar: `course.js` no cambia.
+- **Fichas en themeDecor.js como única fuente:** `ramp`, `boost`, `pit` y `bunker`. Los módulos calculan `*_FICHAS` a partir de `THEME_DECOR`; `themeDecor.js` no importa ningún módulo (evita el ciclo con `themes.js`).
+- **Una malla por pieza:** rampa 16 tri (antes 368 en 4 mallas), acelerador 2 tri (antes 4 en 2), hueco 1 malla (antes hasta 8 llamadas, pero con más triángulos), búnker con malla en anillos densa solo en el lomo (los 24: 83.830 → 17.854 / 30.332 / 48.582).
+- **Búnker: un solo programa** (`bunker-v2`) para todos los temas; las diferencias van en uniformes.
+- **Búnkeres de Turbo (`snow`): arena**, como en el juego. La nieve polvo solo en `glacier` (decidido al leer «arena/barro según el tema»).
+- **Segunda vuelta por revisión del usuario:** acelerador nuevo en `neon` (LED ASCII), `neonPink` (rótulo de tubos) y `meadowDay` (pista de feria); `snow`, `beachNight` y `cyber2078` fijados sin cambios por test. Búnkeres sin destellos: arena o barro, con adornos solo de la lista (piedrecitas, conchas en playa, hojas en `autumn` y `jungle`, glitch en neón).
+- **Choque por detrás de la rampa (petición del usuario; cambia physics.js):** `rampBack` en el paso en el suelo y en el aire (solo con y < h). No es un muro de courses.js porque pararía el salto (sale a 32 cm < WALL_TOP 36 cm) y se dibujaría. La copia del servidor no se toca: hay que sincronizarla antes de publicar.
+- **Acelerador elevado (revisión del usuario):** placa de 8 mm con bisel enterrado 6 mm en lugar de un plano a ras. El plano sin grosor parpadeaba con el suelo según la cámara. 10 triángulos en vez de 2; la bola se hunde 8 mm al cruzarla (la física sigue plana).
+- **Integrados en el juego (visto bueno del usuario):** course.js usa makeRamp, makeBoost, makePit y makeBunker; se retiran buildRamp, buildPits, pulseAlong y el búnker viejo. Hueco sin ficha: la de volcano.
+- **Copia del servidor sincronizada (petición del usuario):** `pnpm run sync:functions`; solo cambia `supabase/functions/submit-hole/game/physics.js` (rampBack). El test de sincronía deja de fallar: `pnpm test` 2127 de 2127. Pendiente: desplegar `submit-hole` en Supabase.
+
+## 2026-12-04 · Tutorial guiado (feature: tutorial-guiado)
+- **Hecho:** reglas puras en `src/screens/guidedTourRules.js` (fases, pasos, cumplimiento por eventos, guardar/retomar, elementos del hoyo, geometría del foco, teclado). Vistas `src/ui/guidedTour.js` (bienvenida, Parte 1, Mapas, confirmación), `guidedPlay.js` (panel de la Parte 2 y final), `spotlight.js` (foco). `tutorial.js` queda como entrada con la misma API (`openTutorial`, `closeTutorial`) más `resumeTutorial`, `playHooks`, `blocksNav`, `onRoute`.
+- **Sin eventos nuevos en GolfGame:** girar la cámara, el zoom y el cambio de dirección al apuntar no tienen aviso. El panel lee cada fotograma campos públicos (`orbiting/orbitYaw`, `drag.shoot`, `yaw`, `zoomLevel`, `overview`, `charging`, `ball`) y `sampleEvents` los convierte en eventos. Solo cuenta «mirar» con la bola parada y la intro acabada (la cámara sigue sola a la bola en marcha, y `orbitYaw` vuelve a 0 al soltar el clic derecho). La física no se toca.
+- **Avisos del juego envueltos, no cambiados:** `playScreen` recibe `tutorial` y pasa a GolfGame `tutorial.wrap(handlers)` (`tapHandlers`). El tutorial puede retener `onSunk`: el resultado del hoyo sale al pulsar «Seguir practicando».
+- **Fuera de orden:** se puede tirar en cualquier paso. Soltar tras cargar más del 50 % manda `onAim(0)` y luego `onStroke`, así que «Intensidad» y «Tira» pueden cumplirse en un gesto. Embocar antes de «Tira» vuelve a la salida (`retee`, como Reiniciar); desde «Tira» en adelante termina (el paso de elementos puede quedar sin ver).
+- **Desempate fuera:** no tiene hoyo, así que el paso «Emboca» sería imposible. En Mapas su tarjeta se oculta mientras dura el tutorial y `playHooks('tiebreak')` no lo engancha.
+- **Botones bloqueados del hub:** la spec dice «se omite el paso si el botón no existe o está bloqueado; el texto lo dice si está bloqueado». Se omite el que no existe (p. ej. sin Monedero) y el bloqueado se enseña con su motivo (sale del nombre accesible del botón). Si se omitiera, el texto no podría decirlo.
+- **Mesas sin botón propio:** el paso «Mesas» apunta a JUGAR (que abre Mesas). Se añade «Práctica» (botón real del hub que la spec no nombra). 13 focos en total.
+- **Esc en la Parte 2 es del juego:** el juego ya usa Esc (cierra la vista general o abre la pausa). La spec pide que las teclas del juego sigan, así que en partida Esc no abre «¿Saltar?»; el botón «Saltar tutorial» del panel sí, y el panel queda por encima del menú de pausa (que libera el ratón). En la Parte 1 y en Mapas, Esc abre la confirmación.
+- **Ratón capturado (pointer lock):** en los pasos con botón (HUD, elementos, final) se suelta el ratón y Enter pulsa el botón del panel. En el paso del HUD el juego queda `locked` y el oscuro tapa el HUD: se explica, no se pulsa.
+- **Contador de 30 s:** el Modo Libre ya va con `timeLimit: null` y `onTimeUp` no hace nada con `freePlay`; no hace falta pausarlo.
+- **Retomar:** solo con `gcb.tutorialProgress.<uid>` (el reclamo del servidor es de una vez). El progreso guarda ids y versión, no índices. Una partida a medias se retoma desde Mapas. Disparo: suscripción al router al llegar al hub (y al arrancar), con el hub libre (`canShowNow`). El hub ya no llamaba a `ctx.actions.reviveHubScene`, así que el reintento del popup (`welcome.start()`) tampoco saltaba al volver: ahora va en la misma suscripción.
+- **Partida en vivo:** `closeTutorial()` suspende y conserva el progreso (antes cerraba y contaba como visto). Se retoma al volver al hub.
+- **Foco:** el hueco se mueve con `transform`; su tamaño cambia con una transición de `width/height` en un solo elemento fijo. Escalar con `transform` una sombra de 200vmax obligaría a rasterizar una capa enorme. Es una capa DOM; el render 3D no cambia.
+
+## 2026-12-07 · Tutorial guiado: revisión 2 (pausa, salir, «Mira»)
+- **Salir al inicio = a Mapas al momento.** El tutorial guarda la ruta en la que se juega (`playRoute`). `onRoute('hub')` en la fase de juego pasa a Mapas al momento (estado síncrono; navegación en una microtarea para no navegar dentro del aviso del router) y deja `#app` inert hasta que la ruta es Mapas (si no llega en 15 s, se suspende). Otra ruta (p. ej. `matchmaking` cuando el grupo entra en un torneo) suspende el tutorial en vez de arrastrar al jugador a Mapas. La pantalla desconectada sin ruta nueva (Mapas del HUD) sale en el siguiente fotograma. Regla pura `playGone`.
+- **Reiniciar no es salir:** `playHooks` en fase de juego marca un reinicio pendiente; se espera la pantalla nueva como mucho `REATTACH_MS` = 3 s (el motor carga de forma asíncrona). Sustituye a la ventana fija de 900 ms.
+- **Pausa:** con `game.paused` se ocultan panel, bocadillo, foco y diana; al reanudar se repinta el paso. Las teclas con el juego en pausa o con destino dentro de `.pause`/`.sp` son del menú de pausa.
+- **«Mira» sin teclas de cámara:** GolfGame solo atiende Espacio y Esc. Se acepta también girar la vista general (`overviewYaw`, arrastrando); con solo teclado el paso no se cumple (se salta con «Saltar tutorial»).
+
+## 2026-12-04 · R4 «Volver a jugar» en sala (antes «Revancha»)
+- **Plazo en el servidor:** migración `20261204130000_volver_a_jugar_sala.sql` (tablas `party_replays` y `party_replay_votes`). `expires_at = clock_timestamp() + 10 s` al abrir; «caducada» se calcula en cada llamada (`expires_at <= clock_timestamp()`), sin cron: quien consulte después la ve caducada aunque nadie más llame. Un voto tardío nunca abre una votación nueva.
+- **Tres RPC en vez de una:** `party_replay_start` (abre o acepta la abierta), `party_replay_vote(bool)` (acepta o «ahora no», solo sobre una abierta) y `party_replay_status` (solo lee). Separar «abrir» de «votar» es lo que impide que un clic a las 10,01 s cree otra votación.
+- **Al aceptar el último** el servidor llama a `_party_queue` (lo mismo que «Listo»): todos entran en el mismo torneo. Cobra la entrada de la mesa del GRUPO, así que el cliente solo vota si `party.tier_id` es la mesa que se acaba de jugar; si no, flujo directo.
+- **Jugador sin sala:** flujo de siempre (solo cambia el texto). Constante `SOLO_REPLAY_MODE = 'direct'` en `src/match/replayRules.js` (único valor implementado).
+- **Modo local:** no hay grupos, así que el botón va directo; `LocalReplay` es un doble del servidor para pruebas.
+- **Límite conocido:** quien está en la sala pero no mira la pantalla de resultado no ve la propuesta y la votación caduca (vuelven todos a la sala).
+
+## 2026-12-07 · R5 Pantalla de sala en grupo (ruta `#/sala`, id `room`)
+- **Sin spec propia:** se trabajó desde el encargo del orquestador y la spec `amigos-mesas-grupo-conectados` (invitar y formar grupo solo con amigos conectados; no se contradice).
+- **Pantalla propia (U6.3):** Mesas es la lista de mesas; la sala suma buscar sala, mesa del grupo, votación de «Volver a jugar» y gestión de amigos, y es el destino de `goRoom()` cuando la votación falla. Mesas y Amigos solo enseñan un enlace. Hub → Mesas → Sala → elegir mesa = 3 toques.
+- **Buscar sala = solo amigos conectados:** constante `ROOM_SEARCH_SCOPE = 'friends'` (`src/screens/salaRules.js`). Salas públicas de desconocidos: decisión abierta, no implementada.
+- **Visible/unible si AL MENOS UN miembro es amigo mío y está conectado (latido de 90 s)**, no solo el líder: coherente con `party_invite`, que deja invitar a cualquier miembro. Migración `20261204140000_sala_grupo.sql` (`party_find_rooms`, `party_join_friend`), sin tablas nuevas (sin RLS que añadir), sin aplicar.
+- **Unirse** sigue las reglas de aceptar invitación (sale de mi grupo, todos vuelven a «Listo»); con sala de 2 o más pide confirmación en cliente.
+- **Sondeo del grupo:** el host monta la pantalla nueva antes de destruir la vieja, y `partyWatch.stop()` de la vieja mata el sondeo que arrancó la nueva. La Sala lo reengancha cada 1,5 s y, al destruirse, lo reanuda si la siguiente pantalla lo usa (`keepsPartyWatch`). El mismo riesgo existe entre Mesas y Amigos (no tocado).
+- **«Volver a jugar» en Sala:** controlador propio (`createReplayController`); `onRoom` solo avisa (no navega) para no hacer bucle de remontaje. Solo sondea con sala de 2 o más.
+
+### R5 · ronda de revisión (decisiones de la persona)
+- **Expulsar (A):** el líder expulsa con `party_kick(p_user)`; veto de 10 min (`app_config.party_kick_minutes`) en la tabla nueva `party_kicks` (RLS activado, sin políticas) que bloquean `party_join_friend`, `party_respond`, `party_invite` y `party_find_rooms`. El expulsado se entera por `my_party().kicked` (2 min). `my_party` da el id de cada miembro solo al líder.
+- **`_party_leave` redefinida:** copia literal de la anterior + borrado de los votos de «volver a jugar» pendientes del que sale. Aplica a salir, unirse a otra sala, aceptar invitación y expulsar.
+- **Buscar sala (B):** se mantiene solo amigos conectados.
+- **Hub (C):** JUGAR no se reemplaza: sigue diciendo «JUGAR» y yendo a Mesas. Con sala de 2 o más, un borde dorado rodea JUGAR (en el slot, `hub-play-slot--room`) y encima nace una pestaña del mismo oro, unida al borde, con icono de grupo y el texto «Sala» (`data-hub="room"`, ≥44 px, foco visible) que va a `#/sala`. Sin sala, la pestaña está `hidden`. Decisión de la persona (08-12), sustituye a «Volver a sala». El dato lo publica el notifier (`notifier.room`, del `parties.mine()` que ya hace + partyWatch): sin sondeos nuevos.
+- **Privacidad de Buscar sala (opción B, 08-12):** `party_find_rooms` devuelve en `members` solo los miembros que son amigos de quien busca y en `others` (int) el número del resto; el cliente pinta «Bea, Luis +2 jugadores» (sin «+0»). Se cambió la migración `20261204140000_sala_grupo.sql` directamente porque aún no está aplicada.
+- **Sondeo del grupo:** `partyWatch` cuenta usuarios (`start` suma, `stop` resta, `stop({force:true})` en main al empezar partida/salir). Se quita el reenganche periódico y `keepsPartyWatch`. Arregla también Mesas↔Amigos.
+
+- 2026-12-07 · tutorial guiado · «Continuar» a los 15 s en los pasos que no se hacen solo con teclado (decisión de la persona). Se aplica a Mira, Zoom, Apunta e Intensidad. No a Vista general: Espacio la abre y la cierra. Tira y Emboca nunca se saltan, por mandato. El plazo cuenta desde que se ve el paso y no se para con la pausa.
+- 2026-12-08 · tutorial guiado · el plazo de «Continuar» se pone a cero al salir de la pausa (decisión de la persona), salvo que ya se estuviera ofreciendo antes de pausar; sustituye el «no se para con la pausa» del 2026-12-07.

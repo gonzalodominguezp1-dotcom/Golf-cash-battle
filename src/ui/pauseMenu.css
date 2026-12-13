@@ -1,0 +1,205 @@
+/* Menú de pausa (src/ui/pauseMenu.js). «Vestuario del caddie»: cristal oscuro con el acento de la mesa.
+   Capa propia, no .overlay. Rendimiento: solo se anima transform y opacity, nada de backdrop-filter, y las animaciones
+   infinitas se pausan con la pestaña oculta (html.doc-hidden). */
+
+.pause {
+  --pz-a: var(--edge, #6dffb5);
+  --pz-g: var(--glow, rgba(16, 185, 129, 0.55));
+  --pz-foil: var(--foil, linear-gradient(135deg, #0c4a24, #2fb865 34%, #0a3d1d));
+  --pz-ink: var(--ink, #03210e);
+  --pz-glass: rgba(10, 12, 20, 0.94);
+  --pz-gold: #ffd03b;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  color: var(--text);
+  font-family: var(--body);
+}
+.pause-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 6, 12, 0.66);
+  animation: pause-fade 0.22s var(--ease-out) both;
+}
+.pause.is-closing .pause-scrim { animation: pause-fade-out 0.16s ease-in both; }
+
+.pause-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 92vw);
+  max-height: 92dvh;
+  box-sizing: border-box;
+  background: var(--pz-glass);
+  border: 1px solid color-mix(in srgb, var(--pz-a) 45%, transparent);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 40px color-mix(in srgb, var(--pz-g) 35%, transparent);
+  animation: pause-in 0.22s var(--ease-out) both;
+}
+.pause.is-closing .pause-panel { animation: pause-out 0.16s ease-in both; }
+.pause-grip { display: none; }
+
+.pause-main { flex: none; display: flex; flex-direction: column; gap: 14px; padding: 18px 18px 14px; }
+.pause-side { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 0 18px 14px; }
+
+/* ---------- cabecera ---------- */
+.pause-head { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-right: 52px; }
+.pause-kicker {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--pz-foil);
+  color: var(--pz-ink);
+  font: 900 12px/1.4 var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.pause-head h2 { margin: 0; font: 900 28px/1.1 var(--display); letter-spacing: -0.02em; color: #fff; }
+.pause-context { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pause-context li {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 10px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07); border: 1px solid var(--line);
+  font: 700 13px/1.3 var(--display); font-variant-numeric: tabular-nums; color: var(--text-dim);
+}
+.pause-context .coin { width: 14px; height: 14px; }
+.pause-close {
+  position: absolute; top: -4px; right: -4px;
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border-radius: 50%; border: 1px solid var(--line-light); background: rgba(255, 255, 255, 0.06); color: #fff; cursor: pointer;
+}
+.pause-close svg { width: 20px; height: 20px; }
+.pause-close:hover { background: rgba(255, 255, 255, 0.14); }
+
+.pause-clock {
+  margin: 0; padding: 10px 12px; border-radius: 12px;
+  background: rgba(255, 61, 110, 0.12); border: 1px solid rgba(255, 61, 110, 0.4);
+  color: #ffd9e2; font: 700 13px/1.4 var(--body); font-variant-numeric: tabular-nums;
+}
+.pause-clock[hidden] { display: none; }
+
+/* ---------- seguir jugando ---------- */
+.pause-resume {
+  position: relative; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; min-height: 58px; padding: 0 20px; border: 0; border-radius: 16px; cursor: pointer;
+  background: var(--pz-foil); color: var(--pz-ink);
+  font: 900 20px/1 var(--display); letter-spacing: 0.01em;
+  box-shadow: 0 0 22px color-mix(in srgb, var(--pz-g) 55%, transparent), 0 6px 18px rgba(0, 0, 0, 0.4);
+  transition: transform 0.15s;
+}
+.pause-resume:active { transform: scale(0.98); }
+.pause-resume svg { width: 22px; height: 22px; }
+.pause-resume::after {
+  content: ''; position: absolute; inset: 0 auto 0 0; width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: translateX(-120%) skewX(-18deg);
+  animation: pause-sheen 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+.pause button:focus-visible, .pause summary:focus-visible { outline: 2px solid var(--pz-a); outline-offset: 3px; }
+
+/* ---------- accesos rápidos ---------- */
+.pause-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; }
+.pause-q {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: 80px; padding: 10px 6px; border-radius: 16px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line-light); color: var(--text-dim);
+  font: 800 13px/1.2 var(--display); text-align: center;
+  transition: transform 0.15s, background 0.2s, border-color 0.2s;
+}
+.pause-q:hover { background: rgba(255, 255, 255, 0.1); }
+.pause-q:active { transform: scale(0.96); }
+.pause-q-ico svg { width: 26px; height: 26px; display: block; }
+.pause-q.on, .pause-q[aria-pressed='true'] {
+  color: #fff; border-color: var(--pz-a);
+  background: color-mix(in srgb, var(--pz-a) 16%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--pz-g) 40%, transparent) inset;
+}
+
+/* ---------- ajustes ---------- */
+.pause-settings { flex: 1 1 auto; min-height: 0; overflow: auto; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); }
+.pause-settings > summary {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; cursor: pointer; list-style: none;
+  font: 800 15px/1 var(--display); color: #fff;
+}
+.pause-settings > summary::-webkit-details-marker { display: none; }
+.pause-settings > summary svg { width: 20px; height: 20px; color: var(--pz-a); }
+.pause-settings > summary::after { content: ''; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); }
+.pause-settings[open] > summary::after { transform: rotate(-135deg); }
+.pause-sp-host { padding: 4px 12px 12px; }
+/* el panel de Ajustes, con el acento de la mesa (solo aquí dentro) */
+.pause .sp { --sp-gold: var(--pz-a); --sp-on: var(--pz-a); }
+.pause .sp-nav button.on {
+  color: var(--pz-a);
+  background: color-mix(in srgb, var(--pz-a) 14%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pz-a) 45%, transparent) inset;
+}
+
+/* ---------- pie ---------- */
+.pause-foot { flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 12px; }
+.pause-quit {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 18px; border-radius: 12px; cursor: pointer;
+  background: transparent; border: 1px solid rgba(255, 120, 135, 0.35); color: #ff9aa6;
+  font: 700 14px/1 var(--display);
+}
+.pause-quit:hover { background: rgba(255, 90, 110, 0.12); }
+.pause-quit svg { width: 18px; height: 18px; }
+.pause-foot.is-confirm { align-items: stretch; }
+.pause-foot.is-confirm > * { animation: pause-fade 0.16s ease-out both; }
+.pause-warn { margin: 0; text-align: center; font: 700 15px/1.45 var(--body); color: #ffe3e7; }
+.pause-confirm { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pause-confirm button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 52px; padding: 0 14px; border-radius: 14px; border: 0; cursor: pointer; font: 900 16px/1 var(--display);
+}
+.pause-confirm button svg { width: 18px; height: 18px; }
+.pause-keep { background: var(--pz-foil); color: var(--pz-ink); }
+.pause-confirm .danger { background: #c2263f; color: #fff; }
+
+/* tarjeta suelta (atrás del navegador, sin juego abierto) */
+.pause.is-standalone .pause-panel { width: min(440px, 92vw); padding: 18px; }
+.pause.is-standalone .pause-foot { padding-top: 0; }
+
+/* ---------- móvil vertical: hoja inferior ---------- */
+@media (max-width: 899px) and (min-height: 501px) {
+  .pause { place-items: end center; padding: 0; }
+  .pause-panel {
+    width: 100%; max-height: 92dvh; border-radius: var(--radius-lg) var(--radius-lg) 0 0; border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pause.is-standalone .pause-panel { width: 100%; }
+  .pause-grip { display: block; align-self: center; width: 44px; height: 5px; margin-top: 8px; border-radius: 3px; background: rgba(255, 255, 255, 0.25); }
+}
+
+/* ---------- móvil horizontal: dos columnas ---------- */
+@media (max-height: 500px) {
+  .pause { padding: 8px; }
+  .pause-panel { display: grid; grid-template-columns: 1fr 1fr; width: min(900px, 96vw); max-height: 96dvh; }
+  .pause-main { padding: 12px; gap: 10px; overflow: auto; }
+  .pause-side { padding: 12px 12px 8px 0; }
+  .pause-head h2 { font-size: 22px; }
+  .pause-resume { min-height: 52px; }
+  .pause-q { min-height: 64px; }
+  .pause.is-standalone .pause-panel { display: block; width: min(440px, 92vw); }
+}
+
+/* ---------- animaciones (solo transform y opacity) ---------- */
+@keyframes pause-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes pause-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(16px); } }
+@keyframes pause-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pause-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes pause-sheen { 0%, 62% { transform: translateX(-120%) skewX(-18deg); } 100% { transform: translateX(320%) skewX(-18deg); } }
+
+.doc-hidden .pause-resume::after { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pause-panel { animation-name: pause-fade; }
+  .pause.is-closing .pause-panel { animation-name: pause-fade-out; }
+  .pause-resume::after { animation: none; display: none; }
+  .pause-resume, .pause-q { transition: none; }
+}

@@ -1,14 +1,11 @@
 // Parches de agua del laboratorio (44 x 44 m): una meseta de tierra con un lago (orilla de
 // pendiente distinta a cada lado) o con un río que la cruza serpenteando, y juncos y
-// nenúfares en la orilla. «Antes» = el agua de hoy (plano de Phong con facetas y olas de seno,
-// copiado de environment.js, que no se toca) con los juncos/nenúfares de flora.js; «Después»
-// = assets/water.js (lago/río con material compartido, normal-map, fresnel, espuma) con los
-// juncos y nenúfares nuevos. En los dos lados la orilla se junta con bakeStatic, como en el juego.
+// nenúfares en la orilla: assets/water.js (lago/río con material compartido, normal-map, fresnel,
+// espuma) con sus juncos y nenúfares. La orilla se junta con bakeStatic, como en el juego.
 // Solo desarrollo: no entra en el build.
 import * as THREE from 'three';
 import { addWater, makeReeds, makeLilyPad, waterSupported } from '../../game/render/assets/water.js';
-import { floraOf, makeLilyPad as oldLilyPad, makeReeds as oldReeds, warpCoord } from '../../game/render/flora.js';
-import { windUniforms } from '../../game/render/assets/wind.js';
+import { floraOf, warpCoord } from '../../game/render/flora.js';
 import { bakeStatic } from '../../game/render/batch.js';
 import { seededRng } from '../assetRegistry.js';
 
@@ -17,7 +14,6 @@ export const LAB_WATER_Y = 0.8; // nivel del agua (encima del suelo del laborato
 const GROUND = 1.35; // la meseta (0,55 m sobre el agua, como la orilla del juego: lejos del umbral de seco)
 const BED = 0.05; // fondo del lago
 const DRY = GROUND + 1; // fuera del parche: seco (el agua nueva no dibuja nada ahí)
-const OLD_CELL = 220 / 90; // celda del agua de hoy (plano de 220 m con 90 x 90)
 
 // ---------- terreno ----------
 
@@ -74,46 +70,11 @@ function ground(theme, heightAt) {
   return m;
 }
 
-// ---------- el agua de hoy (copia de environment.js: Phong con facetas + waterShader) ----------
-
-const oldTime = { get value() { return windUniforms.uWind.value.w; } };
-function oldWaterMaterial(theme) {
-  const m = new THREE.MeshPhongMaterial({ color: theme.water ?? (theme.sunIntensity < 2 ? 0x1b5f86 : 0x2bb3e6), shininess: 110, specular: 0xffffff, transparent: true, opacity: 0.86, flatShading: true });
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = oldTime;
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying float vWave;')
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-        float w1 = sin(position.x * 0.35 + uTime * 1.3) * 0.08;
-        float w2 = cos(position.z * 0.4 + uTime * 1.1) * 0.08;
-        float w3 = sin((position.x + position.z) * 0.9 + uTime * 2.1) * 0.025;
-        transformed.y += w1 + w2 + w3;
-        vWave = (w1 + w2 + w3) * 5.0;`,
-      );
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vWave;')
-      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb += vec3(0.12, 0.16, 0.18) * smoothstep(0.35, 0.8, vWave);');
-  };
-  m.customProgramCacheKey = () => 'lab-old-water';
-  return m;
-}
-/** El plano de hoy recortado al parche, con su tamaño de celda del juego (2,44 m). */
-function oldWater(theme) {
-  const seg = Math.round((2 * HALF) / OLD_CELL);
-  const geo = new THREE.PlaneGeometry(2 * HALF, 2 * HALF, seg, seg);
-  geo.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(geo, oldWaterMaterial(theme));
-  m.position.y = LAB_WATER_Y;
-  return m;
-}
-
 // ---------- orilla ----------
 
 const greenBank = (theme) => floraOf(theme).ground === 'grass';
 
-/** Sitios de juncos y nenúfares (los mismos antes y después: salen del rng del parche). */
+/** Sitios de juncos y nenúfares (salen del rng del parche). */
 function lakeSpots(rng) {
   const reeds = [], pads = [];
   for (let i = 0; i < 26; i++) {
@@ -163,15 +124,6 @@ function patch(theme, heightAt, content) {
   return g;
 }
 
-function oldPatch(kind, rng, preset) {
-  const theme = preset.sceneTheme;
-  const heightAt = kind === 'lake' ? lakeHeight : riverHeight;
-  const spots = kind === 'lake' ? lakeSpots(rng) : riverSpots(rng);
-  const content = new THREE.Group();
-  content.add(oldWater(theme), shore(spots, heightAt, theme, oldReeds, oldLilyPad));
-  return patch(theme, heightAt, content);
-}
-
 function newPatch(kind, rng, preset) {
   const theme = preset.sceneTheme;
   if (!waterSupported(theme)) return null; // lava y caldera no cambian
@@ -193,7 +145,5 @@ function newPatch(kind, rng, preset) {
   return patch(theme, heightAt, content);
 }
 
-export const oldLakePatch = (rng, preset) => oldPatch('lake', rng, preset);
 export const newLakePatch = (rng, preset) => newPatch('lake', rng, preset);
-export const oldRiverPatch = (rng, preset) => oldPatch('river', rng, preset);
 export const newRiverPatch = (rng, preset) => newPatch('river', rng, preset);

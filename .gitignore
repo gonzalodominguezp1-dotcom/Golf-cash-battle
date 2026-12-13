@@ -71,3 +71,10 @@ dist-prof
 
 # rsc local state (hooks, seals, logs) and managed skill links — machine-local
 .claude/skills/asdd
+
+# copias de seguridad automáticas de Blender
+*.blend1
+
+# texturas intermedias de los scripts de Blender (se empaquetan en el glb)
+01-TOOLS/blender/*/.tmp/
+__pycache__/

@@ -21,6 +21,11 @@ export class Particles {
     this.soft.frustumCulled = false;
     this.soft.count = 0;
     scene.add(this.soft);
+    // color por instancia desde el principio: si no, el primer setColorAt (el primer polvo del hoyo, p. ej. la
+    // salida de los bots en la carrera) cambia el sombreador y se compila a mitad de partida (tirón en Android).
+    // Así lo compila la preparación del hoyo con todo lo demás; el dibujo no cambia (cada partícula pone su color)
+    this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+    this.soft.setColorAt(0, new THREE.Color(1, 1, 1));
     this.dummy = new THREE.Object3D();
     this.color = new THREE.Color();
   }
@@ -97,6 +102,10 @@ export class Particles {
     }
     this.mesh.count = hard;
     this.soft.count = soft;
+    // vacías no se dibujan: la de confeti es transparente y de dos caras, y three la pasaba dos veces por fotograma
+    // (buscando su programa cada vez) aunque no tuviera ninguna partícula. Ya están compiladas (compile ve las ocultas)
+    this.mesh.visible = hard > 0;
+    this.soft.visible = soft > 0;
     this.mesh.instanceMatrix.needsUpdate = true;
     this.soft.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;

@@ -33,12 +33,12 @@ const versionJsonPlugin = {
   },
 };
 
-// Builds para portales de juegos (CrazyGames, Poki...): `vite build --mode crazygames`
+// Builds para portales de juegos (CrazyGames, Poki, itch.io): `vite build --mode crazygames`
 // lee .env.crazygames (VITE_PORTAL, VITE_BACKEND=local). Rutas relativas (el portal
 // sirve el juego desde su CDN dentro de un iframe) y sin panel de administración.
 const PORTAL_MODES = ['crazygames', 'poki', 'itch'];
 
-// Dos páginas: el juego (index.html) y el panel de administración (admin.html).
+// Páginas: el juego (index.html), el panel de administración (admin.html) y el laboratorio de audio.
 export default defineConfig(({ mode }) => {
   const define = { __APP_BUILD__: JSON.stringify(buildId) };
   if (PORTAL_MODES.includes(mode)) {
@@ -71,6 +71,7 @@ export default defineConfig(({ mode }) => {
         input: {
           main: resolve(import.meta.dirname, 'index.html'),
           admin: resolve(import.meta.dirname, 'admin.html'),
+          audioLab: resolve(import.meta.dirname, 'audio-lab.html'),
         },
       },
     },

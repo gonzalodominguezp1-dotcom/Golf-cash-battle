@@ -17,8 +17,8 @@ else console.warn('[assets-lab] wind.js incompleto; sin viento');
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
 
-// temas naturales (neón y cyberpunk no se tocan)
-const themeIds = Object.keys(THEMES).filter((k) => !THEMES[k].neon && !THEMES[k].cyberCity);
+// temas del laboratorio: naturales y neón (con agua pútrida). La ciudad cyberpunk no entra.
+const themeIds = Object.keys(THEMES).filter((k) => !THEMES[k].cyberCity);
 const state = {
   assetId: getAssets()[0]?.id,
   themeId: themeIds.includes('meadowDay') ? 'meadowDay' : themeIds[0],
@@ -96,6 +96,8 @@ function buildScene(theme, preset) {
   pad.position.y = 0.005;
   pad.receiveShadow = true;
   scene.add(ground, pad);
+  scene.userData.pad = pad; // el asset puede ocultarlo (userData.lab.noPad)
+  scene.userData.ground = ground; // y el suelo de 60 m (userData.lab.noGround)
   return scene;
 }
 
@@ -150,6 +152,10 @@ function rebuild() {
       }
     }
     s.asset = obj;
+    // assets que van al nivel del suelo (lago de lava): sin el disco central, que los taparía
+    if (obj?.userData.lab?.noPad && s.scene.userData.pad) s.scene.userData.pad.visible = false;
+    // assets que bajan del suelo (caldera: la ladera llega a y = -7): sin el suelo circular de 60 m en y = 0
+    if (obj?.userData.lab?.noGround && s.scene.userData.ground) s.scene.userData.ground.visible = false;
     if (obj) {
       // obj.userData.lab (parches como el césped): { measure, keepShadows, dist, target }
       if (!obj.userData.lab?.keepShadows) obj.traverse((n) => {
@@ -286,11 +292,15 @@ function measure(s, r, canvasH) {
 }
 
 let last = performance.now();
+let labT = 0; // reloj del laboratorio para los muros animados (neón, golpe)
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  labT += dt;
   if (windOk) wind.updateWind(dt);
+  // muros con animación propia (neón ASCII, hielo con esquirlas): contrato wall.update(t, dt)
+  for (const s of sides) s.asset?.userData.wall?.update?.(labT, dt);
   const canvasH = stage.clientHeight;
   const doMeasure = measureNow || frame % 30 === 0;
   measureNow = false;
@@ -341,6 +351,10 @@ $('angle').addEventListener('input', () => {
 });
 $('gust').addEventListener('click', () => {
   if (windOk) wind.triggerGust();
+});
+// golpe de bola contra el muro (solo visual): contrato wall.hit(x, fuerza) en el centro del tramo
+$('hit').addEventListener('click', () => {
+  for (const s of sides) s.asset?.userData.wall?.hit?.(0, 1);
 });
 
 applyWindUi();

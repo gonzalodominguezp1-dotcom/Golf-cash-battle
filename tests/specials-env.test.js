@@ -6,7 +6,8 @@ import * as THREE from 'three';
 const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
-const { buildEnvironment, courseBounds, makeNatureSnowPine, makeNatureCactus, makeNatureDeadTree, natureTree, makeTree, SNOW_PINE_SCALE, CACTUS_SCALE, DEAD_TREE_SCALE } = await import('../src/game/render/environment.js');
+const { buildEnvironment, courseBounds, makeNatureSnowPine, makeNatureCactus, makeNatureVolcanicTree, natureTree, makeTree, SNOW_PINE_SCALE, CACTUS_SCALE } = await import('../src/game/render/environment.js');
+const { volcanicTreeMaterial } = await import('../src/game/render/assets/volcanic.js'); // el «árbol seco» de lava y caldera es el calcinado (V2)
 const { cactusMaterial, deadTreeMaterial } = await import('../src/game/render/assets/specials.js');
 const { pineMaterials } = await import('../src/game/render/assets/pine.js');
 const { COURSES } = await import('../src/game/courses.js');
@@ -57,7 +58,7 @@ function build(course, seed = 7) {
 const KINDS = {
   snowpine: { make: makeNatureSnowPine, scale: SNOW_PINE_SCALE, theme: 'snow', mats: () => [pineMaterials().canopy] },
   cactus: { make: makeNatureCactus, scale: CACTUS_SCALE, theme: 'canyon', mats: () => [cactusMaterial()] },
-  deadtree: { make: makeNatureDeadTree, scale: DEAD_TREE_SCALE, theme: 'volcano', mats: () => [deadTreeMaterial()] },
+  deadtree: { make: makeNatureVolcanicTree, scale: 1, theme: 'volcano', mats: () => [volcanicTreeMaterial()] },
 };
 const coursesWith = (kind) => COURSES.filter((c) => THEMES[c.theme]?.trees?.includes(kind) && !THEMES[c.theme].neon);
 const mine = (kind, meshes) => meshes.filter((m) => KINDS[kind].mats().includes(m.material));
