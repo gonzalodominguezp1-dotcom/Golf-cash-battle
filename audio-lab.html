@@ -45,11 +45,11 @@
     </div>
     <label class="note"><input id="use-samples" type="checkbox" checked /> Usar samples (desmárcalo para oír la síntesis original)</label>
 
-    <h2>Sonidos por tema</h2>
-    <p class="note">Cada conjunto lo usan los temas indicados. Al pulsar ▶ se activa ese conjunto y suena el efecto.</p>
-    <div id="sets"></div>
+    <h2>Efectos del juego (iguales en todos los temas)</h2>
+    <p class="note">▶ suena el efecto. En los que tienen alternativas (a, b, c), pulsa ▶ en cada una y marca 👍 la que quieras.</p>
+    <div id="fx"></div>
 
-    <h2>Sonidos compartidos (interfaz y monedas)</h2>
+    <h2>Interfaz y monedas</h2>
     <div id="ui"></div>
 
     <h2>Ambiente (síntesis; sin archivos todavía)</h2>
@@ -75,32 +75,24 @@
       import {
         unlockAudio, setAmbient, stopAmbient, crowdCheer, sfx, setMusic, stopMusic,
         setVolume, setMusicVolume, setSfxVolume, setAmbientVolume, setUseSamples,
-        setSoundSet, audioStatus,
+        audioStatus, previewFile,
       } from '/src/game/audio.js';
 
-      const SETS = {
-        grass: ['meadow, meadowDay, goldenHour, jungle, autumn, canyon'],
-        beach: ['beach, sunset'],
-        ice: ['snow, glacier, heaven'],
-        night: ['night, gardenNight, beachNight'],
-        volcano: ['volcano, caldera'],
-        neon: ['neon, neonPink, cyber2078'],
-        stadium: ['stadium'],
-        casino: ['casino'],
-      };
-      const SET_SFX = {
+      // efectos del juego: principal (archivo del juego) y alternativas (candidates/<efecto>/<x>.ogg)
+      const FX = {
         putt: () => sfx.hit(0.7),
         cup: () => sfx.cup(),
         wall: () => sfx.wall(6),
-        sand: () => sfx.sand(),
+        bumper: () => sfx.bumper(),
         lip: () => sfx.lip(),
+        sand: () => sfx.sand(),
         lava: () => sfx.lava(),
         boost: () => sfx.boost(),
         portal: () => sfx.portal(),
         fall: () => sfx.fall(),
-        bumper: () => sfx.bumper(),
         rivalCup: () => sfx.rivalCup(0),
       };
+      const ALTS = ["cup", "wall", "bumper", "lip", "sand", "lava"];
       const UI_SFX = { coins: () => sfx.coins(), tap: () => sfx.tap(), tick: () => sfx.tick(), full: () => sfx.full() };
       const AMBIENTS = ['stadium', 'casino', 'waves', 'birds', 'crickets', 'wind'];
 
@@ -111,43 +103,47 @@
         const s = audioStatus();
         $('#st').textContent = `contexto: ${s.ctx} · samples cargados: ${s.loaded}/${s.total}`;
       };
-      const play = (fn, setName) => {
+      const play = (fn) => {
         unlockAudio();
-        if (setName) setSoundSet(setName);
         try { fn(); } catch (e) { console.error(e); }
         status();
       };
-
-      // botones de voto para una clave (set/efecto)
-      function voteRow(label, key, fn, setName) {
-        const row = document.createElement('div');
-        row.className = 'row';
+      // fila con ▶ y votos; key = clave guardada, fn = función que suena
+      function voteRow(label, key, fn) {
+        const row = document.createElement("div");
+        row.className = "row";
         row.innerHTML = `<span>${label}</span>`;
-        const p = document.createElement('button');
-        p.textContent = '▶';
-        p.onclick = () => play(fn, setName);
-        const up = document.createElement('button');
-        up.textContent = '👍';
-        const down = document.createElement('button');
-        down.textContent = '👎';
+        const p = document.createElement("button");
+        p.textContent = "▶";
+        p.onclick = () => play(fn);
+        const up = document.createElement("button");
+        up.textContent = "👍";
+        const down = document.createElement("button");
+        down.textContent = "👎";
         const paint = () => {
-          up.className = votes[key] === 'like' ? 'like on' : 'like';
-          down.className = votes[key] === 'dislike' ? 'dislike off-on' : 'dislike';
+          up.className = votes[key] === "like" ? "like on" : "like";
+          down.className = votes[key] === "dislike" ? "dislike off-on" : "dislike";
         };
-        up.onclick = () => { votes[key] = votes[key] === 'like' ? undefined : 'like'; save(); paint(); };
-        down.onclick = () => { votes[key] = votes[key] === 'dislike' ? undefined : 'dislike'; save(); paint(); };
+        up.onclick = () => { votes[key] = votes[key] === "like" ? undefined : "like"; save(); paint(); };
+        down.onclick = () => { votes[key] = votes[key] === "dislike" ? undefined : "dislike"; save(); paint(); };
         paint();
         row.append(p, up, down);
         return row;
       }
 
-      for (const [set, themes] of Object.entries(SETS)) {
-        const box = document.createElement('div');
-        box.innerHTML = `<h3>${set} <span class="status">(${themes[0]})</span></h3>`;
-        for (const k of Object.keys(SET_SFX)) box.append(voteRow(k, `${set}/${k}`, SET_SFX[k], set));
-        $('#sets').append(box);
+      for (const k of Object.keys(FX)) {
+        if (ALTS.includes(k)) {
+          $("#fx").insertAdjacentHTML("beforeend", `<h3>${k} · principal (el que usa el juego)</h3>`);
+          $("#fx").append(voteRow(k, k, FX[k]));
+          for (const x of ["a", "b", "c"]) {
+            const path = `/audio/sfx/candidates/${k}/${x}.ogg`;
+            $("#fx").append(voteRow(`${k} · ${x}`, `${k}/${x}`, () => previewFile(path)));
+          }
+        } else {
+          $("#fx").append(voteRow(k, k, FX[k]));
+        }
       }
-      for (const k of Object.keys(UI_SFX)) $('#ui').append(voteRow(k, `ui/${k}`, UI_SFX[k], null));
+      for (const k of Object.keys(UI_SFX)) $("#ui").append(voteRow(k, `ui/${k}`, UI_SFX[k]));
 
       for (const k of AMBIENTS) {
         const b = document.createElement('button');
