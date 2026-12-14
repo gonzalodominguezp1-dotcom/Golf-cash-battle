@@ -1844,6 +1844,43 @@ export function playRace() {
   });
 }
 
+// Carrera con el grupo: mismo circuito y salida para todos, sin bots; al acabar cada uno manda su tiempo y sale la clasificación.
+function playRaceRoom({ room, seed, members }) {
+  const players = members.map((m, i) => ({ id: m.me ? 'me' : `p:${m.name}`, name: m.me ? 'Tú' : m.name, realName: m.name, me: !!m.me, color: PLAYER_COLORS[i % PLAYER_COLORS.length], isBot: false }));
+  const course = raceCourse({ slot: Math.floor(seed % (RACE_RIVALS + 1)) });
+  const match = { id: `race-room-${seed}`, tier: null, players };
+  const others = players.filter((p) => !p.me);
+  let closed = false;
+  const close = () => { if (!closed) { closed = true; room.close(); } };
+  playScreen(match, {
+    course, race: true, title: 'Carrera con amigos', subtitle: 'Carrera con amigos',
+    players, rivals: [], timeLimit: null,
+    onDone: (g) => {
+      const mine = g.raceResults().find((r) => r.me);
+      const me = players.find((p) => p.me);
+      room.finish({ time: mine?.time ?? null, strokes: mine?.strokes ?? 0 });
+      g.locked = true;
+      game = null;
+      const build = () => [
+        { me: true, name: me.name, color: me.color, time: mine?.time ?? null, strokes: mine?.strokes ?? 0 },
+        ...others.map((p) => { const f = room.finishes.get(p.realName); return { name: p.name, color: p.color, time: f?.time ?? null, strokes: f?.strokes ?? 0 }; }),
+      ].sort((a, b) => (a.time ?? Infinity) - (b.time ?? Infinity));
+      const show = () => {
+        close();
+        paintApp(raceResultView({ trackName: course.name, results: build(), record: null, newRecord: false, onRetry: () => go('room'), onMaps: () => go('freeplay'), onExit: () => goHome() }));
+        if (build()[0]?.me && mine?.time != null) sfx.cup();
+      };
+      const allIn = () => others.every((p) => room.finishes.has(p.realName));
+      if (allIn()) return show();
+      // esperando al resto (tope 90 s tras acabar tú: quien no haya llegado cuenta como no terminado)
+      const wait = h('<main class="screen loading"><h1>Carrera con amigos</h1><p class="sub">Esperando a que acaben los demás…</p></main>');
+      paintApp(wait);
+      const timer = setTimeout(show, 90000);
+      room.onFinish = () => { if (allIn()) { clearTimeout(timer); show(); } };
+    },
+  });
+}
+
 function raceDone(g, course, players) {
   const byId = new Map(players.map((p) => [p.id, p]));
   const results = g.raceResults().map((r) => ({ ...r, name: byId.get(r.id)?.name ?? r.id, color: byId.get(r.id)?.color }));
@@ -2060,6 +2097,7 @@ function startRouting(b) {
       reviveHubScene: () => { gamePreloader.release(); reviveHubScene(); },
       playFreePlay: (i) => playFreePlay(i),
       playRace: () => playRace(),
+      playRaceRoom: (o) => playRaceRoom(o),
       playRoulette: () => playRoulette(),
       openTutorial: () => openTutorialNow(), // «Ver tutorial» de Ajustes
     },
