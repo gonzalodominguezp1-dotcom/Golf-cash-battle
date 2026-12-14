@@ -12,7 +12,12 @@ export const IS_PORTAL = Boolean(PORTAL);
 const SDK_URL = {
   crazygames: 'https://sdk.crazygames.com/crazygames-sdk-v3.js',
   poki: 'https://game-cdn.poki.com/scripts/v2/poki-sdk.js',
+  gamedistribution: 'https://html5.api.gamedistribution.com/main.min.js',
 };
+
+// GameDistribution: el id del juego sale del panel de GD al subirlo (VITE_GD_GAME_ID).
+const GD_GAME_ID = import.meta.env?.VITE_GD_GAME_ID || '';
+let gdRewarded = false;
 
 let sdk = null; // adaptador listo, o null si no hay SDK (local, adblock, dominio no permitido)
 let playing = false;
@@ -83,11 +88,62 @@ function pokiAdapter() {
   };
 }
 
+// GameDistribution pausa/reanuda el juego con eventos (SDK_GAME_PAUSE/START) alrededor de cada anuncio.
+function gdOptions(ready) {
+  return {
+    gameId: GD_GAME_ID,
+    onEvent: (event) => {
+      switch (event?.name) {
+        case 'SDK_READY': ready(); break;
+        case 'SDK_GAME_PAUSE': adHooks.mute(); break;
+        case 'SDK_GAME_START': adHooks.unmute(); break;
+        case 'SDK_REWARDED_WATCH_COMPLETE': gdRewarded = true; break;
+        default: break;
+      }
+    },
+  };
+}
+
+function gdAdapter() {
+  const G = window.gdsdk;
+  if (!G) return null;
+  return {
+    loadingStart: () => {},
+    loadingStop: () => {},
+    gameplayStart: () => {},
+    gameplayStop: () => {},
+    happytime: () => {},
+    midgame: () => Promise.resolve(G.showAd()).catch(() => {}).finally(() => adHooks.unmute()),
+    rewarded: async () => {
+      gdRewarded = false;
+      try {
+        await G.preloadAd('rewarded');
+        await G.showAd('rewarded');
+      } catch {
+        return 'unavailable';
+      } finally {
+        adHooks.unmute();
+      }
+      return gdRewarded ? 'ok' : 'unavailable';
+    },
+    onMuteSetting: () => {},
+  };
+}
+
 /** Carga e inicia el SDK del portal. Nunca falla: sin SDK el juego va igual, sin anuncios. */
 export async function initPortal(hooks = {}) {
   adHooks = { ...adHooks, ...hooks };
   if (!IS_PORTAL || !SDK_URL[PORTAL]) return;
   try {
+    if (PORTAL === 'gamedistribution') {
+      // GD_OPTIONS tiene que existir antes de cargar el script
+      const ready = new Promise((resolve) => { window.GD_OPTIONS = gdOptions(resolve); });
+      await withTimeout(loadScript(SDK_URL[PORTAL]), 8000);
+      await withTimeout(ready, 8000).catch(() => {});
+      sdk = gdAdapter();
+      if (sdk && hooks.setMuted) sdk.onMuteSetting(hooks.setMuted);
+      return;
+    }
     await withTimeout(loadScript(SDK_URL[PORTAL]), 8000);
     if (PORTAL === 'crazygames') {
       await withTimeout(window.CrazyGames.SDK.init(), 8000);

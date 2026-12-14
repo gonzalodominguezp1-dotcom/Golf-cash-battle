@@ -8,6 +8,7 @@
     "build:crazygames": "vite build --mode crazygames && node scripts/zip-portal.mjs crazygames",
     "build:poki": "vite build --mode poki && node scripts/zip-portal.mjs poki",
     "build:itch": "vite build --mode itch && node scripts/zip-portal.mjs itch",
+    "build:gamedistribution": "vite build --mode gamedistribution && node scripts/zip-portal.mjs gamedistribution",
     "preview": "vite preview --host",
     "test": "node --test tests/*.test.js",
     "sync:functions": "node scripts/sync-functions.mjs",

@@ -78,3 +78,4 @@ dist-prof
 # texturas intermedias de los scripts de Blender (se empaquetan en el glb)
 01-TOOLS/blender/*/.tmp/
 __pycache__/
+dist-gamedistribution

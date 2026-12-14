@@ -36,7 +36,7 @@ const versionJsonPlugin = {
 // Builds para portales de juegos (CrazyGames, Poki, itch.io): `vite build --mode crazygames`
 // lee .env.crazygames (VITE_PORTAL, VITE_BACKEND=local). Rutas relativas (el portal
 // sirve el juego desde su CDN dentro de un iframe) y sin panel de administración.
-const PORTAL_MODES = ['crazygames', 'poki', 'itch'];
+const PORTAL_MODES = ['crazygames', 'poki', 'itch', 'gamedistribution'];
 
 // Páginas: el juego (index.html), el panel de administración (admin.html) y el laboratorio de audio.
 export default defineConfig(({ mode }) => {
