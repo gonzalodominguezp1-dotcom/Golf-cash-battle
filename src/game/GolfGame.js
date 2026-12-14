@@ -97,6 +97,8 @@ export class GolfGame {
   #touches = new Map();
   /** Zoom al que va la cámara con suavizado (rueda y pellizco); null = quieto. */
   #zoomTarget = null;
+  /** Última potencia que llegó al tono de carga (ver #chargeTone). */
+  #toneLast = -1;
   /** Quita los gestos de iOS del canvas (blockPageGestures); null = no puestos. */
   #unblockGestures = null;
   #loadToken = 0;
@@ -455,6 +457,16 @@ export class GolfGame {
   }
 
   /** Curso, tema, resplandor, calidad y skin propia: lo visual del hoyo, sin estado de juego. */
+  /**
+   * Tono de la potencia al apuntar. Solo suena cuando la potencia cambia de verdad (arrastrar arriba/abajo):
+   * mover la mano a los lados mueve la potencia unas milésimas y no debe sonar al girar la vista.
+   */
+  #chargeTone() {
+    if (this.power > 0 && Math.abs(this.power - this.#toneLast) < 0.01) return;
+    this.#toneLast = this.power;
+    setCharge(this.power);
+  }
+
   #applyCourseVisuals(course, skin, instance) {
     this.skin = skin;
     // instance: { seed, ... } de la skin equipada (progress.instance(id)); sin ella, el acabado base
@@ -1916,7 +1928,7 @@ export class GolfGame {
           }
           // sin sonido al girar mientras apuntas con el ratón (la vista también gira)
           ca.lastTick = this.yaw;
-          setCharge(this.power);
+          this.#chargeTone();
           if (this.power >= 1 && !this.fullPower) {
             sfx.full();
           }
@@ -1996,7 +2008,7 @@ export class GolfGame {
         this.yaw = d.yaw;
         // sin sonido al girar mientras apuntas con el dedo (móvil)
         d.lastTick = this.yaw;
-        setCharge(this.power);
+        this.#chargeTone();
         if (this.power >= 1 && !this.fullPower) {
           sfx.full();
           this.#vibrate(12);
