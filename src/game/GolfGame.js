@@ -1914,10 +1914,8 @@ export class GolfGame {
             ca.px = e.clientX;
             this.yaw = ca.baseYaw;
           }
-          if (Math.abs(this.yaw - ca.lastTick) > 0.08) {
-            ca.lastTick = this.yaw;
-            sfx.tick();
-          }
+          // sin sonido al girar mientras apuntas con el ratón (la vista también gira)
+          ca.lastTick = this.yaw;
           setCharge(this.power);
           if (this.power >= 1 && !this.fullPower) {
             sfx.full();
@@ -1996,10 +1994,8 @@ export class GolfGame {
         d.yaw += (dx * 2.4 * (1 - 0.65 * this.power) * f.aim) / w;
         d.px = e.clientX;
         this.yaw = d.yaw;
-        if (Math.abs(this.yaw - d.lastTick) > 0.08) {
-          d.lastTick = this.yaw;
-          sfx.tick();
-        }
+        // sin sonido al girar mientras apuntas con el dedo (móvil)
+        d.lastTick = this.yaw;
         setCharge(this.power);
         if (this.power >= 1 && !this.fullPower) {
           sfx.full();
