@@ -213,7 +213,7 @@ function impulse(seconds = 1.4) {
 // se queda la síntesis de DEFS, que sirve de respaldo.
 // Efectos con sample CC0 (Kenney): public/audio/sfx/<efecto>.ogg. Alternativas para comparar en el
 // laboratorio: public/audio/sfx/candidates/<efecto>/{a,b,c}.ogg. Si un archivo falla, queda la síntesis de DEFS.
-const SAMPLE_SFX = ['putt', 'cup', 'wall', 'sand', 'lip', 'lava', 'boost', 'portal', 'fall', 'bumper', 'rivalCup', 'coins', 'tick', 'full'];
+const SAMPLE_SFX = ['putt', 'cup', 'wall', 'sand', 'lip', 'lava', 'portal', 'fall', 'bumper', 'rivalCup', 'coins', 'tick', 'full'];
 const samples = {}; // efecto -> AudioBuffer
 const synthBuffers = {}; // síntesis de DEFS, respaldo y comparación
 let useSamples = true; // ajustable desde el laboratorio de audio

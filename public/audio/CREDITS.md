@@ -11,7 +11,7 @@ Archivo de origen exacto de cada efecto: `sfx/SOURCES.txt`.
 | efecto | origen |
 |---|---|
 | putt, cup, wall, sand, lip, lava, bumper | Impact Sounds (y Sci-Fi Sounds para lava) |
-| boost, portal, fall, rivalCup | Digital Audio |
+| portal, fall, rivalCup | Digital Audio (boost: síntesis, como antes) |
 | coins | Casino Audio |
 | tick, full | Interface Sounds (tap de menús: síntesis, como antes) |
 
