@@ -1971,11 +1971,7 @@ export class GolfGame {
           d.yaw -= (dx * 3.2 * f.camX) / w;
           d.px = e.clientX;
           this.yaw = d.yaw;
-          if (Math.abs(this.yaw - d.lastTick) > 0.12) {
-            d.lastTick = this.yaw;
-            sfx.tick();
-          }
-          return;
+          return; // mover la cámara no hace sonido
         }
         const canShoot = !isMoving(this.ball);
         // zona muerta y «suelta aquí para cancelar»: fuera de la fase de apuntar la fuerza es 0
