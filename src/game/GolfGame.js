@@ -1937,10 +1937,8 @@ export class GolfGame {
             }
             const sens = 0.0032 * f.aim;
             this.yaw += dx * sens;
-            if (Math.abs(this.yaw - this.lastMouseTick) > 0.08) {
-              this.lastMouseTick = this.yaw;
-              sfx.tick();
-            }
+            // sin sonido: girar la vista moviendo el ratón (apuntado libre) no suena
+            this.lastMouseTick = this.yaw;
           }
         }
       } else {
