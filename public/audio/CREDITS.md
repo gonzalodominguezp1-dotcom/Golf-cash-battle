@@ -20,3 +20,7 @@ Archivo de origen exacto de cada efecto: `sfx/SOURCES.txt`.
 Las alternativas de cup, wall, bumper, lip, sand y lava. Sirven solo para escuchar en el laboratorio y elegir; el juego usa `sfx/<efecto>.ogg`.
 
 Licencia de todo: CC0 (https://kenney.nl).
+
+## Cánticos de la grada (`ambient/chants/01..12.ogg`)
+
+Grabaciones propias (carpeta "Cánticos mapa estadio"), convertidas a Ogg Vorbis mono y normalizadas en volumen. Sin licencia externa: son del autor del proyecto.

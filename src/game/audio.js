@@ -1100,8 +1100,54 @@ export function setAmbient(kind) {
       s.start();
       amb.file = s;
     } else {
-      synthAmbient(kind, g, amb);
+      if (kind === 'stadium') playChants(amb, g, seq);
+      else synthAmbient(kind, g, amb);
     }
+  });
+}
+
+// Cánticos de la grada: public/audio/ambient/chants/01..12.ogg (grabaciones propias), uno detrás de otro.
+// El orden es aleatorio una vez por sesión y se repite igual cuando se acaban los doce.
+const CHANT_COUNT = 12;
+let chantBufs = null; // Promise<AudioBuffer[]|null>
+let chantOrder = null; // permutación aleatoria, fija en la sesión
+function loadChants() {
+  if (!chantBufs) {
+    chantBufs = Promise.all(
+      Array.from({ length: CHANT_COUNT }, (_, i) =>
+        fetch(`/audio/ambient/chants/${String(i + 1).padStart(2, '0')}.ogg`)
+          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sin cántico'))))
+          .then((a) => ctx.decodeAudioData(a)),
+      ),
+    ).catch(() => null);
+  }
+  return chantBufs;
+}
+function shuffledOrder(n) {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function playChants(amb, g, seq) {
+  loadChants().then((bufs) => {
+    if (seq !== ambientSeq || ambient !== amb || !ctx || finale) return;
+    if (!bufs) return synthAmbient('stadium', g, amb); // sin archivos: síntesis de siempre
+    if (!chantOrder) chantOrder = shuffledOrder(bufs.length);
+    let pos = 0;
+    const next = () => {
+      if (ambient !== amb || !ctx) return; // parado o cambiado de sitio
+      const s = ctx.createBufferSource();
+      s.buffer = bufs[chantOrder[pos]];
+      pos = (pos + 1) % chantOrder.length; // al acabar el último vuelve al primero, mismo orden
+      s.connect(g);
+      s.onended = next;
+      s.start();
+      amb.file = s;
+    };
+    next();
   });
 }
 
