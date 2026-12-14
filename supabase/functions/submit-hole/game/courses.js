@@ -861,11 +861,8 @@ export const COURSES = [
       { x: 5.5, z: -5.2, w: 2.4, d: 1.2, dir: [-1, 0], speed: 10 },
       { x: -11, z: -7.2, w: 1.2, d: 1.8, dir: [0, -1], speed: 10 },
     ],
-    // dos estanques ante la portería: dejan libre el pasillo central
-    lava: [
-      { poly: [[-11, -19], [-2.4, -19], [-2.4, -14.2], [-11, -14.2]], flow: [1, 0], water: true },
-      { poly: [[2.4, -19], [11, -19], [11, -14.2], [2.4, -14.2]], flow: [-1, 0], water: true },
-    ],
+    // sin agua: el hoyo queda libre (antes había dos estanques ante la portería)
+    lava: [],
     waypoints: [[-11, 6], [10.5, 1], [11, -6], [-11, -6.5], [-11, -12], [0, -12.5]],
   },
 ];
