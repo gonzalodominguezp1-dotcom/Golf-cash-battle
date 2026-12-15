@@ -14,7 +14,8 @@
    "backdrop",
    "banks"
   ],
-  "far": 2500
+  "far": 2500,
+  "ceilingY": 7
  },
  "aimYaw": 0,
  "tee": [
