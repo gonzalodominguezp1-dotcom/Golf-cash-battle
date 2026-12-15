@@ -1928,7 +1928,7 @@ if (skinLab) {
   createBackend().then(async (b) => {
     if (b.mode === 'auth') {
       // sin sesión: pantallas de entrada. Al entrar se recarga para arrancar limpio con la cuenta
-      mountAuth(app, b.auth, { recovery: b.recovery, guest: b.guest, onDone: () => location.replace(location.origin + location.pathname + location.hash) });
+      mountAuth(app, b.auth, { recovery: b.recovery, guest: b.guest, linkError: b.linkError, onDone: () => location.replace(location.origin + location.pathname + location.hash) });
       boot.noSession();
       return;
     }
