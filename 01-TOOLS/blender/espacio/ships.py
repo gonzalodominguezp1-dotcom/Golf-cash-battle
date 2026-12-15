@@ -102,7 +102,7 @@ def _panel_maps(n=512, seed=7):
     for (x0, y0, x1, y1) in rects:
         X0, Y0, X1, Y1 = x0 * g, y0 * g, x1 * g, y1 * g
         sl = (slice(Y0, Y1), slice(X0, X1))
-        tone[sl] = rng.normal(0.0, 0.07)
+        tone[sl] = rng.normal(0.0, 0.11)
         kind = pr.random()
         area = (x1 - x0) * (y1 - y0)
         if kind < 0.18:
@@ -146,7 +146,7 @@ def _panel_maps(n=512, seed=7):
     base *= 1.0 - 0.08 * np.clip(streak - 0.5, 0, None)
     base *= 1.0 - 0.35 * np.clip(scorch, 0, 1)
     base += 0.10 * wear + 0.12 * np.clip(detail, 0, None) + 0.18 * np.clip(detail, None, 0)
-    base = np.where(seam > 0, base * 0.42, base)
+    base = np.where(seam > 0, base * 0.3, base)
     base = np.clip(base, 0.04, 1.0)
     # un pelín de color: suciedad cálida, gris frío en lo limpio
     col = np.stack([base * (1.0 + 0.04 * grime.clip(0)), base, base * (1.02 - 0.05 * grime.clip(0))], axis=2)
@@ -241,21 +241,21 @@ def _srgb(c):
 
 # clave: (tinte, metálico, rugosidad, imagen, normal, emisión (color, fuerza) o None, imagen de emisión)
 MAT_SPECS = {
-    'hull': (0xd9d6cf, 0.55, 0.52, 'panel', True, None, None),
-    'dark': (0x5a5e63, 0.7, 0.45, 'panel', True, None, None),
-    'accent': (0xa8432a, 0.35, 0.55, 'panel', True, None, None),
-    'accent2': (0xc8a03c, 0.4, 0.5, 'panel', True, None, None),
-    'blue': (0x4a6788, 0.45, 0.5, 'panel', True, None, None),
-    'greeble': (0x8c8f92, 0.8, 0.4, 'panel', True, None, None),
+    'hull': (0xe4ded0, 0.2, 0.55, 'panel', True, None, None),
+    'dark': (0x4a4f56, 0.35, 0.5, 'panel', True, None, None),
+    'accent': (0xa8432a, 0.2, 0.55, 'panel', True, None, None),
+    'accent2': (0xc8a03c, 0.2, 0.5, 'panel', True, None, None),
+    'blue': (0x4a6788, 0.25, 0.5, 'panel', True, None, None),
+    'greeble': (0x8c8f92, 0.45, 0.45, 'panel', True, None, None),
     'cont_a': (0xc56a28, 0.3, 0.6, 'panel', True, None, None),
     'cont_b': (0x3f6f8f, 0.3, 0.6, 'panel', True, None, None),
     'cont_c': (0xb8b4a8, 0.3, 0.6, 'panel', True, None, None),
     'cont_d': (0x5d7a3c, 0.3, 0.6, 'panel', True, None, None),
-    'window': (0xffffff, 0.3, 0.4, 'win', False, (0xffffff, 6.0), 'win_e'),
-    'glass': (0x0b1822, 0.2, 0.05, None, False, (0x1f5a70, 0.35), None),
-    'engine': (0x9fd4ff, 0.0, 0.3, None, False, (0x8fd0ff, 30.0), None),
-    'engine_hot': (0xffd9a0, 0.0, 0.3, None, False, (0xffb86a, 30.0), None),
-    'hangar': (0xfff0d0, 0.0, 0.5, None, False, (0xffe2b0, 8.0), None),
+    'window': (0xffffff, 0.3, 0.4, 'win', False, (0xffffff, 12.0), 'win_e'),
+    'glass': (0x081219, 0.3, 0.04, None, False, (0x1f5a70, 0.15), None),
+    'engine': (0x9fd4ff, 0.0, 0.3, None, False, (0x8fd0ff, 60.0), None),
+    'engine_hot': (0xffd9a0, 0.0, 0.3, None, False, (0xffb86a, 50.0), None),
+    'hangar': (0xffc890, 0.0, 0.5, None, False, (0xffb870, 3.0), None),
     'light_r': (0xff2a1a, 0.0, 0.3, None, False, (0xff2a1a, 25.0), None),
     'light_g': (0x2aff5a, 0.0, 0.3, None, False, (0x2aff5a, 25.0), None),
     'light_w': (0xffffff, 0.0, 0.3, None, False, (0xf2f6ff, 25.0), None),
@@ -314,7 +314,7 @@ def material(key):
     return m
 
 
-def trail_material(key='trail', tint=0x9fd4ff, strength=4.0):
+def trail_material(key='trail', tint=0x9fd4ff, strength=9.0):
     """Estela translúcida (mezcla con alfa en el glb), con la imagen de degradado como color, alfa y emisión."""
     name = 'nave_' + key
     m = bpy.data.materials.get(name)
@@ -326,6 +326,7 @@ def trail_material(key='trail', tint=0x9fd4ff, strength=4.0):
     bsdf = nt.nodes.get('Principled BSDF')
     t = nt.nodes.new('ShaderNodeTexImage')
     t.image = textures()['trail']
+    t.extension = 'EXTEND'  # sin repetir: la cola (V = 1) no toma el borde opaco de la tobera (CLAMP_TO_EDGE en el glb)
     mix = nt.nodes.new('ShaderNodeMix')
     mix.data_type = 'RGBA'
     mix.blend_type = 'MULTIPLY'
@@ -631,7 +632,6 @@ def _mesh_obj(key, name, acc_fn, coll, parent):
         acc = acc_fn()
         ob = acc.build(key, _coll(coll), parent)
         ob.name = name
-        ob['nave_tris'] = acc.tris()
         return ob
     ob = bpy.data.objects.new(name, me)
     _coll(coll).objects.link(ob)
@@ -646,7 +646,7 @@ def _trail_mesh(r, L, n=8):
     if me:
         return me
     verts, faces, uvs = [], [], []
-    rings = [(r, 0.0, 0.0), (r * 0.75, -L * 0.35, 0.35), (r * 0.35, -L, 1.0)]
+    rings = [(r, 0.0, 0.02), (r * 0.75, -L * 0.35, 0.35), (r * 0.35, -L, 0.98)]
     for rr, y, _ in rings:
         for k in range(n + 1):
             a = 2 * math.pi * k / n
@@ -674,7 +674,7 @@ def add_trails(root, nozzles, length_k=6.0, coll=None, prefix='nocast_'):
     out = []
     for i, (x, y, z, r) in enumerate(nozzles):
         me = _trail_mesh(round(r * 0.9, 2), round(r * length_k, 1))
-        ob = bpy.data.objects.new(f'{prefix}estela_{root.name}_{i}', me)
+        ob = bpy.data.objects.new(f'{prefix}estela_{_bare(root.name)}_{i}', me)
         _coll(coll).objects.link(ob)
         ob.parent = root
         ob.location = (x, y, z)
@@ -682,9 +682,19 @@ def add_trails(root, nozzles, length_k=6.0, coll=None, prefix='nocast_'):
     return out
 
 
+def _bare(name):
+    """Nombre sin los prefijos del motor (nocast_, nofog_, vis_), para no repetirlos al componer el de los hijos."""
+    while True:
+        for p in ('nocast_', 'nofog_', 'vis_'):
+            if name.lower().startswith(p):
+                name = name[len(p):]
+                break
+        else:
+            return name
+
+
 def _finish(root, body, prefix, nozzles, trails, trail_k, coll):
-    body.name = f'{prefix}{root.name}_casco' if prefix else f'{root.name}_casco'
-    root['nave_toberas'] = len(nozzles)
+    body.name = f'{prefix}{_bare(root.name)}_casco'
     if trails:
         add_trails(root, nozzles, trail_k, coll, 'nocast_')
     return root
@@ -947,7 +957,7 @@ def make_shuttle(name='lanzadera', seed=1, coll=None, prefix='', trails=False, g
     body = _mesh_obj(f'nave_lanzadera_{seed}_{int(gear)}', name + '_casco', lambda: _shuttle_body(seed, gear), coll, root)
     ang = -8.0 + 86.0 * max(0.0, min(1.0, fold))  # ligero anhedro en vuelo; casi vertical plegada
     for side, tag in ((1, 'der'), (-1, 'izq')):
-        w = _mesh_obj(f'nave_lanzadera_ala_{seed}_{side}', f'{prefix}{name}_ala_{tag}', lambda: _shuttle_wing(seed, side), coll, root)
+        w = _mesh_obj(f'nave_lanzadera_ala_{seed}_{side}', f'{prefix}{_bare(name)}_ala_{tag}', lambda: _shuttle_wing(seed, side), coll, root)
         w.location = (2.45 * side, 1.0, 2.55)
         w.rotation_euler = (0.0, math.radians(-ang * side), 0.0)
     return _finish(root, body, prefix, SHUTTLE_NOZZLES, trails, 9.0, coll)
@@ -1114,6 +1124,11 @@ def _cruiser_acc(seed):
         acc.add(v, f, 'hangar', T((16.7, 4.0, -5.5)))
         v, f = cbox(1.2, 13.4, 0.5, 0.1)
         acc.add(v, f, 'dark', T((16.8, 4.0, -3.7)))
+        v, f = cbox(1.2, 13.4, 0.5, 0.1)
+        acc.add(v, f, 'dark', T((16.8, 4.0, -7.3)))
+        for dy in (-4.5, -1.5, 1.5, 4.5):
+            v, f = box(1.3, 0.5, 3.4)
+            acc.add(v, f, 'dark', T((16.75, 4.0 + dy, -5.5)))
     a.mirror(side)
     # la luz de la barquilla de babor (-X) es roja: se añade otra encima para distinguirla
     light(a, (-25.0, -40.0, -3.0), 0.55, 'light_r')
@@ -1140,131 +1155,286 @@ def make_cruiser(name='crucero', seed=1, coll=None, prefix='', trails=False):
 # nave capital (600–900 m): trimarán en forma de lanza
 # ---------------------------------------------------------------------------------------------------------------------
 
-CAPITAL_NOZZLES = [(0.0, -372.0, 6.0, 15.0), (-24.0, -370.0, 6.0, 11.0), (24.0, -370.0, 6.0, 11.0),
-                   (-96.0, -348.0, -14.0, 8.0), (96.0, -348.0, -14.0, 8.0)]
+CAPITAL_NOZZLES = [(-15.0, -384.0, 14.0, 17.0), (15.0, -384.0, 14.0, 17.0), (0.0, -384.0, -14.0, 13.0),
+                   (-60.0, -372.0, 0.0, 11.0), (60.0, -372.0, 0.0, 11.0)]
+
+
+def _band(acc, stations, shape, mat, grow=1.012):
+    """Anillo algo mayor que el casco en ese tramo (franja de color, blindaje o ventanas): nunca coplanario."""
+    v, f = hull([(y, w * grow, h * grow, z, x) for y, w, h, z, x in stations], shape)
+    acc.add(v, f, mat)
 
 
 def _capital_acc(seed):
     rng = random.Random(seed)
-    a = Acc(tile=44.0, win_tile=26.0)
+    a = Acc(tile=40.0, win_tile=22.0)
     a.rng = random.Random(seed + 1)
-    # lanza central
-    v, f = hull([(410.0, 2.0, 2.0, 0.0), (330.0, 17.0, 11.0, 0.0), (200.0, 36.0, 22.0, 1.0), (40.0, 50.0, 30.0, 3.0),
-                 (-200.0, 55.0, 34.0, 4.0), (-330.0, 53.0, 34.0, 4.0), (-360.0, 45.0, 30.0, 4.0)], HULL8)
+    # lanza central (hueso claro)
+    core = [(410.0, 2.0, 2.0, 0.0), (330.0, 16.0, 11.0, 0.0), (200.0, 32.0, 20.0, 1.0), (40.0, 44.0, 28.0, 3.0),
+            (-200.0, 48.0, 32.0, 4.0), (-340.0, 46.0, 32.0, 4.0), (-372.0, 40.0, 28.0, 4.0)]
+    v, f = hull(core, HULL8)
     a.add(v, f, 'hull')
-    # bandas de ventanas a lo largo del casco (anillos algo mayores que el casco en ese tramo, sin caras coplanarias)
-    for y0, y1 in ((160.0, 60.0), (20.0, -120.0), (-150.0, -300.0)):
-        def w_at(y):
-            # medio ancho del casco interpolado
-            pts = [(410.0, 2.0, 2.0), (330.0, 17.0, 11.0), (200.0, 36.0, 22.0), (40.0, 50.0, 30.0), (-200.0, 55.0, 34.0), (-330.0, 53.0, 34.0)]
-            for (ya, wa, ha), (yb, wb, hb) in zip(pts, pts[1:]):
-                if yb <= y <= ya:
-                    t = (ya - y) / (ya - yb)
-                    return wa + (wb - wa) * t, ha + (hb - ha) * t
-            return pts[-1][1], pts[-1][2]
-        wa, ha = w_at(y0)
-        wb, hb = w_at(y1)
-        v, f = hull([(y0, wa * 1.01, ha * 0.2, 3.0), (y1, wb * 1.01, hb * 0.2, 3.0)], chamfer_rect(0.1))
-        a.add(v, f, 'window')
-    # franjas de color de la proa
-    v, f = hull([(262.0, 27.5, 17.0, 0.5), (250.0, 29.5, 18.0, 0.6)], HULL8)
-    a.add(v, f, 'accent', T(s=(1.02, 1, 1.02)))
-    v, f = hull([(240.0, 31.0, 19.0, 0.6), (234.0, 32.0, 19.6, 0.7)], HULL8)
-    a.add(v, f, 'accent', T(s=(1.02, 1, 1.02)))
+
+    def core_at(y):
+        for (ya, wa, ha, za), (yb, wb, hb, zb) in zip(core, core[1:]):
+            if yb <= y <= ya:
+                t = (ya - y) / (ya - yb)
+                return wa + (wb - wa) * t, ha + (hb - ha) * t, za + (za - za) * t
+        return core[-1][1], core[-1][2], core[-1][3]
+    # cinturones de blindaje oscuro y franjas de ventanas a lo largo de la lanza
+    for y0, y1, mat, k in ((300.0, 286.0, 'accent', 1.02), (270.0, 262.0, 'accent', 1.02), (232.0, 180.0, 'dark', 1.012),
+                           (150.0, 70.0, 'dark', 1.012), (30.0, -60.0, 'dark', 1.012), (-120.0, -220.0, 'dark', 1.012)):
+        w0, h0, z0 = core_at(y0)
+        w1, h1, z1 = core_at(y1)
+        _band(a, [(y0, w0, h0, z0, 0.0), (y1, w1, h1, z1, 0.0)], HULL8, mat, k)
+    for y0, y1 in ((176.0, 154.0), (66.0, 34.0), (-64.0, -116.0), (-224.0, -330.0)):
+        for zf in (0.15, -0.3):
+            w0, h0, z0 = core_at(y0)
+            w1, h1, z1 = core_at(y1)
+            v, f = hull([(y0, w0 * 1.016, h0 * 0.09, z0 + h0 * zf, 0.0), (y1, w1 * 1.016, h1 * 0.09, z1 + h1 * zf, 0.0)], chamfer_rect(0.1))
+            a.add(v, f, 'window')
+    # trinchera dorsal en la proa con luces al fondo
+    for s in (-1, 1):
+        v, f = loft([[(s * 5.0, 320.0, 9.0), (s * 7.0, 320.0, 9.0), (s * 7.0, 320.0, 11.0), (s * 5.0, 320.0, 11.0)],
+                     [(s * 5.0, 120.0, 25.5), (s * 8.0, 120.0, 25.5), (s * 8.0, 120.0, 31.0), (s * 5.0, 120.0, 31.0)]])
+        a.add(v, f, 'dark')
+    v, f = loft([[(-5.0, 318.0, 8.6), (5.0, 318.0, 8.6), (5.0, 318.0, 9.6), (-5.0, 318.0, 9.6)],
+                 [(-5.0, 122.0, 26.0), (5.0, 122.0, 26.0), (5.0, 122.0, 27.4), (-5.0, 122.0, 27.4)]])
+    a.add(v, f, 'engine')
+
+    # costados (sponsons) pegados a la lanza: escalón lateral con tres franjas de ventanas, trinchera y bahías
+    def sponson(acc):
+        x0 = 54.0
+        st = [(130.0, 2.0, 2.0, -2.0, x0 - 10), (90.0, 12.0, 14.0, -2.0, x0 - 4), (-40.0, 18.0, 20.0, -2.0, x0),
+              (-330.0, 18.0, 20.0, -2.0, x0), (-360.0, 15.0, 17.0, -2.0, x0)]
+        v, f = hull(st, chamfer_rect(0.3))
+        acc.add(v, f, 'hull')
+        for zz in (8.0, -0.5, -9.0):
+            v, f = hull([(70.0, 16.3, 1.6, zz, x0 - 1.5), (-345.0, 18.35, 1.6, zz, x0)], chamfer_rect(0.2))
+            acc.add(v, f, 'window')
+        v, f = hull([(20.0, 18.4, 20.4, -2.0, x0), (-6.0, 18.4, 20.4, -2.0, x0)], chamfer_rect(0.3))
+        acc.add(v, f, 'dark')
+        # trinchera en el lomo: dos muros y un fondo con luz
+        for dx in (-6.0, 6.0):
+            v, f = box(2.4, 380.0, 6.0)
+            acc.add(v, f, 'dark', T((x0 + dx, -155.0, 19.0)))
+        v, f = box(9.0, 376.0, 0.8)
+        acc.add(v, f, 'hangar', T((x0, -155.0, 18.3)))
+        greebles(acc, rng, (x0 - 4.5, -340.0, 18.8), (1, 0, 0), (0, 1, 0), (0, 0, 1), 9.0, 370.0, 14, 2.4, ('dark', 'greeble'))
+        greebles(acc, rng, (x0 + 8.0, -340.0, 18.2), (1, 0, 0), (0, 1, 0), (0, 0, 1), 9.0, 380.0, 12, 3.5)
+        # bahías de hangar: marco que sobresale y luz cálida dentro
+        for yc in (-80.0, -170.0, -260.0):
+            v, f = box(2.0, 34.0, 10.0)
+            acc.add(v, f, 'hangar', T((x0 + 18.4, yc, -4.5)))
+            for dz, hz in ((6.0, 2.0), (-15.0, 2.0)):
+                v, f = cbox(5.0, 40.0, hz, 0.4)
+                acc.add(v, f, 'dark', T((x0 + 18.5, yc, -4.5 + dz + (hz / 2 if dz > 0 else hz / 2 + 4.0))))
+            for dy in (-19.0, -9.0, 0.0, 9.0, 19.0):
+                v, f = box(4.0 if abs(dy) < 19 else 5.0, 3.0 if abs(dy) == 19 else 1.2, 14.0)
+                acc.add(v, f, 'dark', T((x0 + 18.5, yc + dy, -4.5)))
+            v, f = box(3.4, 34.0, 0.8)
+            acc.add(v, f, 'dark', T((x0 + 18.6, yc, -1.5)))
+        # torres laterales con ventanas y bulbo de sensores
+        for yc, h in ((-30.0, 34.0), (-210.0, 44.0)):
+            v, f = hull([(yc + 10, 7.0, h / 2, 18.0 + h / 2, x0), (yc - 10, 7.0, h / 2, 18.0 + h / 2, x0)], chamfer_rect(0.3))
+            acc.add(v, f, 'hull')
+            for zz in (18.0 + h * 0.55, 18.0 + h * 0.8):
+                v, f = hull([(yc + 10.3, 7.2, 1.6, zz, x0), (yc - 10.3, 7.2, 1.6, zz, x0)], chamfer_rect(0.3))
+                acc.add(v, f, 'window')
+            v, f = ico(5.0)
+            acc.add(v, f, 'hull', T((x0, yc, 18.0 + h + 3.0)))
+            v, f = cyl(0.8, 0.3, 26.0, 6)
+            acc.add(v, f, 'greeble', T((x0 + 3.0, yc - 4.0, 18.0 + h), (-90, 0, 0)))
+            light(acc, (x0 + 3.0, yc - 4.0, 18.0 + h + 26.5), 1.6, 'light_w')
+        turret(acc, T((x0, 60.0, 14.0)), 3.6, 'dark', 2)
+        tube(acc, [(x0 + 17.5, 60.0, 12.0), (x0 + 18.6, -340.0, 12.0)], 1.4, 6)
+        v, f = cbox(34.0, 10.0, 38.0, 3.0)
+        acc.add(v, f, 'dark', T((x0, -364.0, -2.0)))
+    a.mirror(sponson)
+    light(a, (73.0, 100.0, -2.0), 2.6, 'light_g')
+    light(a, (-73.0, 100.0, -2.0), 2.6, 'light_r')
+
     # terrazas dorsales escalonadas (banda de ventanas hundida bajo un techo que vuela)
-    z = 30.0
-    for y0, y1, hw, h in ((250.0, 90.0, 14.0, 7.0), (190.0, -40.0, 24.0, 8.0), (60.0, -170.0, 32.0, 9.0), (-110.0, -300.0, 36.0, 9.0)):
+    z = 28.0
+    for y0, y1, hw, h in ((250.0, 120.0, 12.0, 8.0), (200.0, 0.0, 22.0, 9.0), (80.0, -130.0, 32.0, 10.0),
+                          (-40.0, -230.0, 38.0, 10.0), (-150.0, -330.0, 30.0, 12.0)):
         v, f = hull([(y0, hw - 1.5, h * 0.5, z + h * 0.5), (y1, hw - 1.5, h * 0.5, z + h * 0.5)], chamfer_rect(0.15))
         a.add(v, f, 'window')
-        v, f = hull([(y0 + 2.0, hw * 0.6, 1.5, z + h + 1.5), (y0 - 4.0, hw, 1.5, z + h + 1.5), (y1 - 2.0, hw, 1.5, z + h + 1.5)], chamfer_rect(0.4))
+        v, f = hull([(y0 + 2.0, hw * 0.6, 1.6, z + h + 1.6), (y0 - 6.0, hw, 1.6, z + h + 1.6), (y1 - 2.0, hw, 1.6, z + h + 1.6)], chamfer_rect(0.4))
         a.add(v, f, 'hull')
-        greebles(a, rng, (-hw + 3, y1 + 4, z + h + 3.0), (1, 0, 0), (0, 1, 0), (0, 0, 1), hw * 2 - 6, y0 - y1 - 14, 14, 4.5)
-        for k in range(3):
-            yy = y1 + (y0 - y1) * (0.2 + 0.3 * k)
-            turret(a, T((rng.choice((-1, 1)) * hw * 0.55, yy, z + h + 3.0)), 3.0, 'dark', 2)
-        z += h * 0.55
-    # torre de mando a popa con puente ancho y dos mástiles en horquilla
-    v, f = hull([(-215.0, 10.0, 18.0, 62.0), (-245.0, 14.0, 22.0, 64.0), (-268.0, 12.0, 20.0, 62.0)], chamfer_rect(0.35))
+        # placas oscuras en el techo
+        v, f = box(hw * 0.9, (y0 - y1) * 0.35, 0.8)
+        a.add(v, f, 'dark', T((0, y1 + (y0 - y1) * 0.4, z + h + 3.4)))
+        greebles(a, rng, (-hw + 3, y1 + 4, z + h + 3.2), (1, 0, 0), (0, 1, 0), (0, 0, 1), hw * 2 - 6, y0 - y1 - 14, 10, 4.5)
+        turret(a, T((rng.choice((-1, 1)) * hw * 0.6, y1 + (y0 - y1) * 0.7, z + h + 3.2)), 3.2, 'dark', 2)
+        z += h * 0.6
+    # torre de mando a popa: dos pisos de ventanas, puente ancho, mástiles en horquilla y bulbos de sensores
+    v, f = hull([(-235.0, 12.0, 16.0, 72.0), (-262.0, 16.0, 20.0, 74.0), (-290.0, 14.0, 18.0, 72.0)], chamfer_rect(0.35))
     a.add(v, f, 'hull')
-    v, f = hull([(-222.0, 30.0, 3.5, 86.0), (-260.0, 34.0, 4.0, 86.0)], chamfer_rect(0.45))
+    for zz in (66.0, 78.0):
+        v, f = hull([(-236.0, 12.6, 1.8, zz), (-289.0, 14.6, 1.8, zz)], chamfer_rect(0.35))
+        a.add(v, f, 'window')
+    v, f = hull([(-240.0, 28.0, 4.0, 96.0), (-282.0, 32.0, 4.5, 96.0)], chamfer_rect(0.45))
     a.add(v, f, 'window')
-    v, f = hull([(-220.0, 33.0, 2.0, 91.0), (-262.0, 37.0, 2.4, 91.0)], chamfer_rect(0.5))
+    v, f = hull([(-238.0, 31.0, 2.0, 101.5), (-284.0, 35.0, 2.4, 101.5)], chamfer_rect(0.5))
     a.add(v, f, 'dark')
-    v, f = hull([(-218.0, 31.0, 1.6, 81.0), (-262.0, 35.0, 1.6, 81.0)], chamfer_rect(0.5))
+    v, f = hull([(-236.0, 29.0, 1.6, 90.5), (-284.0, 33.0, 1.6, 90.5)], chamfer_rect(0.5))
     a.add(v, f, 'dark')
     for s in (-1, 1):
-        v, f = cyl(2.2, 0.6, 46.0, 8)
-        a.add(v, f, 'greeble', T((s * 22.0, -248.0, 92.0), (-90, s * 14, 0)))
-        light(a, (s * 33.2, -248.0, 136.6), 2.4, 'light_r')
-    v, f = lathe([(0.0001, 4.0), (11.0, 0.0), (11.8, -1.8), (1.4, -3.0)], 16, cap1=True)
-    a.add(v, f, 'greeble', T((0, -275.0, 80.0), (40, 0, 0)))
-    greebles(a, rng, (-30.0, -262.0, 93.4), (1, 0, 0), (0, 1, 0), (0, 0, 1), 60.0, 38.0, 10, 3.0)
-
-    # cascos laterales (trimarán) unidos por pilones, con hangares iluminados
-    def outrigger(acc):
-        x0 = 96.0
-        v, f = hull([(110.0, 1.5, 1.5, -14.0, x0), (60.0, 14.0, 11.0, -14.0, x0), (-40.0, 20.0, 16.0, -14.0, x0),
-                     (-320.0, 21.0, 17.0, -14.0, x0), (-342.0, 17.0, 14.0, -14.0, x0)], HULL8)
-        acc.add(v, f, 'hull')
-        v, f = hull([(30.0, 18.0, 3.0, -14.0, x0), (-300.0, 21.3, 3.2, -14.0, x0)], chamfer_rect(0.1))
-        acc.add(v, f, 'window')
-        v, f = hull([(76.0, 12.2, 9.6, -14.0, x0), (70.0, 13.0, 10.2, -14.0, x0)], HULL8)
-        acc.add(v, f, 'accent', Matrix.Translation((x0, 0, -14.0)) @ T(s=(1.03, 1, 1.03)) @ Matrix.Translation((-x0, 0, 14.0)))
-        # hangares en la cara exterior: boca iluminada y marco
-        for yc in (-60.0, -150.0, -240.0):
-            v, f = cbox(4.0, 46.0, 13.0, 0.5)
-            acc.add(v, f, 'hangar', T((x0 + 19.6, yc, -12.0)))
-            v, f = cbox(5.0, 50.0, 2.0, 0.4)
-            acc.add(v, f, 'dark', T((x0 + 20.0, yc, -4.6)))
-            v, f = cbox(5.0, 50.0, 2.0, 0.4)
-            acc.add(v, f, 'dark', T((x0 + 20.0, yc, -19.4)))
-        # pilones
-        for yc, ch in ((-95.0, 70.0), (-270.0, 80.0)):
-            v, f = loft([[(40.0, yc + ch / 2, 4.0), (40.0, yc + ch / 2 - 8, 8.0), (40.0, yc - ch / 2, 6.0), (40.0, yc - ch / 2 + 4, 0.0)],
-                         [(80.0, yc + ch / 2 - 12, -8.0), (80.0, yc + ch / 2 - 18, -4.0), (80.0, yc - ch / 2 + 6, -5.0), (80.0, yc - ch / 2 + 10, -10.0)]])
-            acc.add(v, f, 'dark')
-            greebles(acc, rng, (48.0, yc - ch / 2 + 10, 4.0), (1, 0, -0.3), (0, 1, 0), (0.25, 0, 1), 30.0, ch - 22, 6, 3.5)
-        # lomo del casco lateral
-        greebles(acc, rng, (x0 - 10.0, -320.0, 3.0), (1, 0, 0), (0, 1, 0), (0, 0, 1), 20.0, 340.0, 16, 4.5)
-        greebles(acc, rng, (x0 - 10.0, -320.0, -31.0), (1, 0, 0), (0, 1, 0), (0, 0, -1), 20.0, 340.0, 10, 4.5)
-        turret(acc, T((x0, 20.0, 1.8)), 3.4, 'dark', 2)
-        turret(acc, T((x0, -200.0, 3.0)), 3.4, 'dark', 2)
-        tube(acc, [(x0 + 16.0, 40.0, 2.0), (x0 + 20.0, -30.0, 2.5), (x0 + 20.5, -320.0, 3.0)], 1.4, 6)
-        light(acc, (x0, 111.0, -14.0), 2.2, 'light_w')
-        v, f = cbox(30.0, 8.0, 26.0, 2.0)
-        acc.add(v, f, 'dark', T((x0, -342.0, -14.0)))
-    a.mirror(outrigger)
-    light(a, (117.0, 40.0, -14.0), 2.6, 'light_g')
-    light(a, (-117.0, 40.0, -14.0), 2.6, 'light_r')
-    # vientre: hangar central y quilla
-    v, f = cbox(40.0, 120.0, 6.0, 1.0)
-    a.add(v, f, 'hangar', T((0, -120.0, -28.6)))
-    v, f = cbox(48.0, 128.0, 4.0, 1.0)
-    a.add(v, f, 'dark', T((0, -120.0, -25.8)))
-    greebles(a, rng, (-38.0, -330.0, -31.0), (1, 0, 0), (0, 1, 0), (0, 0, -1), 76.0, 150.0, 12, 4.5)
-    greebles(a, rng, (-30.0, 0.0, -28.0), (1, 0, 0), (0, 1, 0), (0, 0, -1), 60.0, 180.0, 10, 4.5)
-    for yy in (120.0, 30.0, -280.0):
-        turret(a, T((0, yy, -30.0 + (yy > 0) * 4.0), (0, 180, 0)), 3.4, 'dark', 3)
-    # costados: tuberías largas
-    def flank(acc):
-        tube(acc, [(30.0, 220.0, -12.0), (48.0, 40.0, -14.0), (54.0, -200.0, -14.0), (53.0, -330.0, -14.0)], 1.8, 6)
-        tube(acc, [(40.0, 120.0, 14.0), (50.0, 20.0, 18.0), (55.0, -320.0, 20.0)], 1.2, 6, 'dark')
-        greebles(acc, rng, (54.0, -330.0, -20.0), (0, 1, 0), (0, 0, 1), (1, 0, 0), 340.0, 36.0, 16, 5.0)
-    a.mirror(flank)
-    # popa y toberas
-    v, f = cbox(100.0, 14.0, 66.0, 6.0)
-    a.add(v, f, 'dark', T((0, -360.0, 4.0)))
-    for x, y, z, r in CAPITAL_NOZZLES:
-        nozzle(a, T((x, y + 6.0, z)), r, 8.0, 18, 'greeble', 'engine')
-    greebles(a, rng, (-48.0, -367.5, -26.0), (1, 0, 0), (0, 0, 1), (0, -1, 0), 96.0, 60.0, 12, 4.0)
+        v, f = cyl(2.2, 0.6, 46.0, 6)
+        a.add(v, f, 'greeble', T((s * 18.0, -268.0, 103.0), (-90, s * 14, 0)))
+        light(a, (s * 29.2, -268.0, 147.6), 2.4, 'light_r')
+        v, f = ico(6.5)
+        a.add(v, f, 'hull', T((s * 30.0, -248.0, 106.0)))
+    v, f = lathe([(0.0001, 4.0), (11.0, 0.0), (11.8, -1.8), (1.4, -3.0)], 14, cap1=True)
+    a.add(v, f, 'greeble', T((0, -292.0, 90.0), (40, 0, 0)))
+    v, f = cyl(0.6, 0.2, 40.0, 5)
+    a.add(v, f, 'greeble', T((4.0, -262.0, 103.0), (-90, 0, 0)))
+    greebles(a, rng, (-28.0, -282.0, 103.6), (1, 0, 0), (0, 1, 0), (0, 0, 1), 56.0, 40.0, 8, 3.0)
+    # vientre: quilla con hangar central y bulbos
+    v, f = hull([(150.0, 2.0, 2.0, -30.0), (90.0, 16.0, 8.0, -32.0), (-300.0, 22.0, 10.0, -34.0), (-340.0, 16.0, 8.0, -32.0)], HEX)
+    a.add(v, f, 'dark')
+    v, f = box(26.0, 90.0, 3.0)
+    a.add(v, f, 'hangar', T((0, -120.0, -42.2)))
+    for yy in (40.0, -220.0):
+        v, f = ico(7.0)
+        a.add(v, f, 'hull', T((0, yy, -43.0)))
+    greebles(a, rng, (-30.0, -330.0, -30.0), (1, 0, 0), (0, 1, 0), (0, 0, -1), 60.0, 320.0, 14, 4.5)
+    for yy in (180.0, -10.0):
+        turret(a, T((0, yy, -36.0), (0, 180, 0)), 3.4, 'dark', 3)
+    # popa: bloque de motores con grandes toberas azules
+    v, f = cbox(90.0, 16.0, 70.0, 6.0)
+    a.add(v, f, 'dark', T((0, -372.0, 0.0)))
+    for x, y, z_, r in CAPITAL_NOZZLES:
+        nozzle(a, T((x, y + 8.0, z_)), r, 9.0, 16, 'greeble', 'engine')
+    greebles(a, rng, (-44.0, -380.5, -34.0), (1, 0, 0), (0, 0, 1), (0, -1, 0), 88.0, 68.0, 8, 4.0)
     light(a, (0, 411.0, 0.0), 2.4, 'light_w')
     return a
 
 
 def make_capital_ship(name='capital', seed=1, coll=None, prefix='', trails=False):
-    """Nave capital (≈790 m): lanza central con terrazas escalonadas y cientos de ventanas, torre de mando a popa con
-    mástiles en horquilla, dos cascos laterales (trimarán) unidos por pilones con hangares iluminados, hangar ventral,
-    torretas y cinco toberas encendidas. Pocos polígonos: el detalle va en la textura (está lejos)."""
+    """Nave capital (≈800 m): lanza central hueso claro con cinturones de blindaje oscuro, cinco terrazas escalonadas,
+    costados (sponsons) con tres franjas de ventanas, trinchera iluminada y bahías de hangar, torres laterales con
+    bulbos de sensores, torre de mando a popa con mástiles en horquilla y cinco grandes toberas azules."""
     root = _root(name, coll)
     body = _mesh_obj(f'nave_capital_{seed}', name + '_casco', lambda: _capital_acc(seed), coll, root)
-    return _finish(root, body, prefix, [(x, y - 2.0, z, r) for x, y, z, r in CAPITAL_NOZZLES], trails, 3.0, coll)
+    return _finish(root, body, prefix, [(x, y - 1.0, z, r) for x, y, z, r in CAPITAL_NOZZLES], trails, 3.0, coll)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# flota alrededor de la estación
+# ---------------------------------------------------------------------------------------------------------------------
+
+def _empty(name, coll, loc=(0, 0, 0), yaw=0.0, parent=None, **props):
+    ob = bpy.data.objects.new(name, None)
+    ob.empty_display_type = 'PLAIN_AXES'
+    ob.empty_display_size = 10.0
+    _coll(coll).objects.link(ob)
+    ob.parent = parent
+    ob.location = loc
+    ob.rotation_euler = (0.0, 0.0, math.radians(yaw))
+    for k, v in props.items():
+        ob[k] = float(v)
+    return ob
+
+
+def _place(ob, loc, yaw=0.0, roll=0.0, pitch=0.0, parent=None):
+    ob.parent = parent
+    ob.location = loc
+    ob.rotation_euler = Euler((math.radians(pitch), math.radians(roll), math.radians(yaw)), 'ZXY')
+    return ob
+
+
+def heading_yaw(dx, dy):
+    """Yaw (grados, giro sobre Z) que lleva el morro (+Y) a la dirección (dx, dy)."""
+    return math.degrees(math.atan2(-dx, dy))
+
+
+def populate_traffic(collection=None, rng=None, sun_dir=None):
+    """Flota alrededor de la estación (en el origen; la pista ocupa ~25×50 m y la cámara de juego mira a -Y).
+    Devuelve la lista de nodos raíz creados. Todo queda a ≥ 60 m de la pista y a < 560 m del origen (los planetas
+    están a 600–1500 m), salvo la nave capital, lejos al fondo (-Y), quieta con un balanceo lento.
+
+    - `nofog_nocast_anim_bob_capital`: nave capital a ~850 m (alta, al fondo), bob_amp 4 m, bob_period 40 s.
+    - `anim_orbit_patrulla` (pivote en el origen, orbit_speed 0,012 rad/s): dos cruceros `nofog_crucero_1/2` a 330 y
+      420 m de radio (z +70 / +35), con el morro en la tangente (sentido antihorario visto desde arriba).
+    - `nocast_anim_fly_escuadron`: 4 cazas en flecha cruzando el cielo de -X a +X a y = -150, z ≈ 45 (por delante
+      de la cámara de juego), fly_speed 55 m/s, fly_dist 1000 m (el salto ocurre a 500 m, fuera de la vista).
+    - `nocast_anim_fly_pareja`: 2 cazas más altos en sentido contrario (y = -260, z ≈ 95), fly_speed 70, fly_dist 1100,
+      fly_offset 500.
+    - `nofog_nocast_anim_fly_carguero_1/2`: cargueros lentos (7 y 5 m/s, fly_dist 1000), uno por debajo de la cubierta
+      al fondo y otro por encima a la espalda de la salida.
+    - `anim_orbit_lanzadera` (pivote en el origen, 0,035 rad/s): una lanzadera dando vueltas a 110 m, z +28.
+    Las estelas (`nocast_estela_*`) van como hijas de cada nave que se mueve."""
+    coll = _coll(collection)
+    rng = rng or random.Random(22)
+    out = []
+    # si el sol cae justo detrás de la capital, se refleja la escena en X (que no quede a contraluz del disco solar)
+    flip = 1.0
+    cap_pos = Vector((40.0, -820.0, 230.0))
+    if sun_dir is not None and Vector(sun_dir).normalized().dot(cap_pos.normalized()) > 0.9:
+        flip = -1.0
+    cap_pos.x *= flip
+
+    # 1) nave capital lejana, casi quieta
+    cap_root = _empty('nofog_nocast_anim_bob_capital', coll, cap_pos, heading_yaw(flip * 1.0, 0.25), bob_amp=4.0, bob_period=40.0)
+    cap = make_capital_ship('capital_ship', seed=5, coll=coll, prefix='nofog_nocast_', trails=True)
+    _place(cap, (0, 0, 0), 0.0, roll=-4.0 * flip, parent=cap_root)
+    out.append(cap_root)
+
+    # 2) cruceros patrullando (hijos de un pivote que gira)
+    piv = _empty('anim_orbit_patrulla', coll, (0, 0, 0), 0.0, orbit_speed=0.012)
+    for i, (ang, R, z, seed) in enumerate(((-132.0, 330.0, 60.0, 2), (-42.0, 420.0, 30.0, 2))):
+        a = math.radians(ang)
+        cr = make_cruiser(f'nofog_crucero_{i + 1}', seed=seed, coll=coll, prefix='nofog_nocast_', trails=True)
+        _place(cr, (R * math.cos(a), R * math.sin(a), z), ang, roll=-6.0, parent=piv)
+    out.append(piv)
+
+    # 3) escuadrón de cazas en flecha (un solo nodo que vuela; los cazas son hijos y comparten malla)
+    sq = _empty('nocast_anim_fly_escuadron', coll, (-500.0 * flip, -150.0, 45.0), heading_yaw(flip, 0.0),
+                fly_speed=55.0, fly_dist=1000.0, fly_offset=0.0)
+    for j, (dx, dy, dz) in enumerate(((0, 0, 0), (-9, -14, -2.5), (9, -14, 1.5), (-18, -28, -4))):
+        f = make_fighter(f'nocast_caza_{j + 1}', seed=3, coll=coll, prefix='nocast_', trails=True)
+        _place(f, (dx, dy, dz), 0.0, roll=rng.uniform(-6, 6), pitch=rng.uniform(-2, 2), parent=sq)
+    out.append(sq)
+    pair = _empty('nocast_anim_fly_pareja', coll, (550.0 * flip, -260.0, 95.0), heading_yaw(-flip, 0.05),
+                  fly_speed=70.0, fly_dist=1100.0, fly_offset=500.0)
+    for j, (dx, dy, dz) in enumerate(((0, 0, 0), (11, -16, 3))):
+        f = make_fighter(f'nocast_caza_p{j + 1}', seed=3, coll=coll, prefix='nocast_', trails=True)
+        _place(f, (dx, dy, dz), 0.0, roll=25.0 * flip, parent=pair)
+    out.append(pair)
+
+    # 4) cargueros lentos
+    for i, (p, d, sp, off) in enumerate((((520.0, -380.0, -55.0), (-1.0, 0.1), 7.0, 0.0),
+                                         ((-500.0, 330.0, 120.0), (1.0, -0.05), 5.0, 600.0))):
+        root = _empty(f'nofog_nocast_anim_fly_carguero_{i + 1}', coll, (p[0] * flip, p[1], p[2]), heading_yaw(d[0] * flip, d[1]),
+                      fly_speed=sp, fly_dist=1000.0, fly_offset=off)
+        fr = make_freighter(f'nofog_carguero_{i + 1}', seed=6, coll=coll, prefix='nofog_nocast_', trails=True)
+        _place(fr, (0, 0, 0), 0.0, roll=rng.uniform(-5, 5), parent=root)
+        out.append(root)
+
+    # 5) lanzadera en órbita corta alrededor de la estación
+    piv2 = _empty('anim_orbit_lanzadera', coll, (0, 0, 0), 0.0, orbit_speed=0.035)
+    ang = -70.0
+    a = math.radians(ang)
+    sh = make_shuttle('nocast_lanzadera_1', seed=4, coll=coll, prefix='nocast_', trails=True, fold=0.0)
+    _place(sh, (110.0 * math.cos(a), 110.0 * math.sin(a), 28.0), ang, roll=-12.0, parent=piv2)
+    out.append(piv2)
+    return out
+
+
+def stats(objs):
+    """(triángulos de mallas únicas, triángulos dibujados, nº de mallas) de los nodos dados y sus hijos."""
+    seen, uniq, drawn = set(), 0, 0
+    for r in objs:
+        for o in [r] + list(r.children_recursive):
+            if o.type != 'MESH':
+                continue
+            me = o.data
+            me.calc_loop_triangles()
+            t = len(me.loop_triangles)
+            drawn += t
+            if me.name not in seen:
+                seen.add(me.name)
+                uniq += t
+    return uniq, drawn, len(seen)

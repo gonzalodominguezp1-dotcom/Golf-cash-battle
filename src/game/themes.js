@@ -541,7 +541,7 @@ export const THEMES = {
   },  // La Estación Orbital (hoyo 22): una estación en el espacio. Cielo negro azulado, el Sol blanco y duro desde la
   // izquierda y algo por delante (el Sol del modelo de Blender está en esa dirección: sunDir apunta hacia él), luz de
   // relleno azul de la Tierra desde la derecha y detrás, y muros de neón cian y blanco (wallNeon: solo los muros, sin
-  // el entorno neón). Todo lo de fuera de la pista es del modelo (indoor: el motor no planta decorado ni hierba)
+  // el entorno neón). Todo lo de fuera de la pista es del modelo
   space: {
     sound: 'wind',
     skyTop: 0x010208,
@@ -564,7 +564,8 @@ export const THEMES = {
     trees: ['rockpile'],
     flowers: false,
     stars: true,
-    indoor: true,
+    // sin suelo natural: ni hierba ni río (el terreno, el decorado y el fondo del motor los oculta el modelo)
+    flora: { ground: null, grass: 0, river: false },
     wallNeon: [0x3ff4ff, 0xeafcff],
     // casi sin niebla: el espacio no tiene aire. Los planetas y las naves del modelo están a cientos de metros
     fogColor: 0x02040c,
