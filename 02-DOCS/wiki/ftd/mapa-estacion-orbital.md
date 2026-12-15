@@ -56,7 +56,7 @@ Coordenadas del juego (x, z); -z es hacia delante. Pista de 20 x 44,6 m.
   (búnkeres violetas), propulsores, rampa, orbes, radar y grúa (aspas), droide y caja (bloques), portal y el hoyo.
 - **Luz del tema** (coordenadas del juego, hacia la fuente): Sol `sunDir = [-0.6, 0.45, -0.35]` (izquierda, por
   delante y alto; en Blender (-0.6, 0.35, 0.45)), blanco cálido 0xfff3e0, intensidad 3,1. Relleno azul de la Tierra
-  desde `[9, 3, 11]` (derecha y detrás), 0x6fa8ff, 0,7. Hemisferio 0x5a78b8 / 0x161c2c. Exposición 1,15. Niebla
+  desde `[9, 1.5, -4.6]` (el azimut de la Tierra del modelo, (0,882; -0,139; -0,450), un poco por encima del horizonte), 0x6fa8ff, 0,7. Hemisferio 0x5a78b8 / 0x161c2c. Exposición 1,15. Niebla
   0x02040c de 400 a 2200 m. El cielo del motor (esfera de 180 m, sin niebla) queda detrás del modelo.
 
 ## Checklist

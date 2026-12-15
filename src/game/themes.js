@@ -540,7 +540,7 @@ export const THEMES = {
     cyberFog: 0x6a1758,
   },  // La Estación Orbital (hoyo 22): una estación en el espacio. Cielo negro azulado, el Sol blanco y duro desde la
   // izquierda y algo por delante (el Sol del modelo de Blender está en esa dirección: sunDir apunta hacia él), luz de
-  // relleno azul de la Tierra desde la derecha y detrás, y muros de neón cian y blanco (wallNeon: solo los muros, sin
+  // relleno azul de la Tierra desde la derecha y algo por delante, y muros de neón cian y blanco (wallNeon: solo los muros, sin
   // el entorno neón). Todo lo de fuera de la pista es del modelo
   space: {
     sound: 'wind',
@@ -554,7 +554,9 @@ export const THEMES = {
     ambient: 0.6,
     hemiSky: 0x5a78b8,
     hemiGround: 0x161c2c,
-    fill: { color: 0x6fa8ff, intensity: 0.7, dir: [9, 3, 11] },
+    // relleno azul de la Tierra: su azimut en el modelo es (0,882; -0,139; -0,450), a la derecha y algo por delante. La
+    // luz va algo por encima del horizonte (y 1,5, no por debajo como la Tierra) para que alcance la cubierta
+    fill: { color: 0x6fa8ff, intensity: 0.7, dir: [9, 1.5, -4.6] },
     groundLow: 0x1a1f2b,
     groundMid: 0x2a3140,
     groundHigh: 0x3c4556,
