@@ -37,6 +37,22 @@ const masterGain = () => (muted ? 0 : MASTER * volume);
 const buffers = {};
 let roll = null;
 let ambient = null;
+// Sin aire (tema `space`): efectos amortiguados como dentro de un casco
+const SPACE_LP = 1800; // Hz del paso bajo en el espacio
+const SPACE_SFX_GAIN = 0.8; // un poco más bajo que en el resto de temas
+const REVERB_WET = 0.22;
+let muffle = null;
+let muffleGain = null;
+let reverbWet = null;
+let muffled = false;
+function applyMuffle(now = false) {
+  if (!ctx || !muffle) return;
+  const t = ctx.currentTime;
+  const set = (p, v) => (now ? (p.cancelScheduledValues(t), (p.value = v)) : p.setTargetAtTime(v, t, 0.05));
+  set(muffle.frequency, muffled ? SPACE_LP : 22000);
+  set(muffleGain.gain, muffled ? SPACE_SFX_GAIN : 1);
+  if (reverbWet) set(reverbWet.gain, muffled ? 0 : REVERB_WET); // sin aire no hay reverb de exterior
+}
 let finale = false; // fin de partida: solo suena la melodía final
 
 const SR = 44100;
@@ -272,15 +288,22 @@ export function unlockAudio() {
       master.connect(comp).connect(ctx.destination);
       sfxBus = ctx.createGain();
       sfxBus.gain.value = sfxVolume;
-      sfxBus.connect(master);
+      // casco: los efectos pasan por un paso bajo + ganancia que solo se cierran en el tema `space` (sin aire)
+      muffle = ctx.createBiquadFilter();
+      muffle.type = 'lowpass';
+      muffle.Q.value = 0.5;
+      muffleGain = ctx.createGain();
+      sfxBus.connect(muffle).connect(muffleGain).connect(master);
       musicBus = ctx.createGain();
       musicBus.gain.value = MUSIC * musicVolume;
       musicBus.connect(master);
       reverb = ctx.createConvolver();
       reverb.buffer = impulse();
       const wet = ctx.createGain();
-      wet.gain.value = 0.22;
+      wet.gain.value = REVERB_WET;
       reverb.connect(wet).connect(sfxBus);
+      reverbWet = wet;
+      applyMuffle(true);
       for (const [k, make] of Object.entries(DEFS)) {
         const data = make();
         const b = ctx.createBuffer(1, data.length, SR);
@@ -1082,6 +1105,8 @@ function duckAmbient(secs) {
 export function setAmbient(kind) {
   stopAmbient();
   const seq = ++ambientSeq;
+  muffled = kind === 'space';
+  applyMuffle();
   if (!ctx || !kind || finale) return;
   const g = ctx.createGain();
   g.gain.value = 0;
@@ -1319,6 +1344,28 @@ function synthAmbient(kind, g, amb) {
       timers.push(setTimeout(clack, 3000 + Math.random() * 6000));
     };
     timers.push(setTimeout(clack, 1500));
+  } else if (kind === 'space') {
+    // cabina de la estación: zumbido muy grave y casi inaudible (sin viento ni aire), con un leve vaivén
+    const hum = ctx.createBiquadFilter();
+    hum.type = 'lowpass';
+    hum.frequency.value = 220;
+    const bed = ctx.createGain();
+    bed.gain.value = 0.5;
+    hum.connect(bed).connect(g);
+    for (const [f, a] of [[48, 0.7], [96.5, 0.25]]) {
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.frequency.value = f;
+      og.gain.value = a;
+      o.connect(og).connect(hum);
+      o.start();
+      lfos.push(o);
+    }
+    const sw = ctx.createOscillator(), sa = ctx.createGain();
+    sw.frequency.value = 0.07;
+    sa.gain.value = 0.15;
+    sw.connect(sa).connect(bed.gain);
+    sw.start();
+    lfos.push(sw);
   } else if (kind === 'birds') {
     const loop = () => {
       chirp();
