@@ -31,7 +31,8 @@ import { enterFinale, isMuted, leaveFinale, setAmbientVolume, setMusicVolume, se
 import { settings } from './settings/settings.js';
 import { lastSection, mountSettingsPanel } from './ui/settingsPanel.js';
 import { Progress } from './progress/Progress.js';
-import { AvatarStore, toWire } from './progress/avatar.js';
+import { AvatarStore, fromWire, toWire } from './progress/avatar.js';
+import { frameById } from './progress/prestige.js';
 import { framesUnlocked, frameStyle } from './progress/prestige.js';
 import { ballPreview } from './game/render/ballPaint.js';
 import { showSkinReveal } from './ui/skinReveal.js';
@@ -1844,37 +1845,52 @@ export function playRace() {
   });
 }
 
-// Carrera con el grupo: mismo circuito y salida para todos, sin bots; al acabar cada uno manda su tiempo y sale la clasificación.
-function playRaceRoom({ room, seed, members }) {
-  const players = members.map((m, i) => ({ id: m.me ? 'me' : `p:${m.name}`, name: m.me ? 'Tú' : m.name, realName: m.name, me: !!m.me, color: PLAYER_COLORS[i % PLAYER_COLORS.length], isBot: false }));
-  const course = raceCourse({ slot: Math.floor(seed % (RACE_RIVALS + 1)) });
+// Carrera con el grupo: mismo circuito y salida para todos. Los rivales son los demás de la sala en directo (sus tiros
+// llegan por LiveRoom y esta pantalla los repite con la física, con la skin que llevan ahora); al acabar cada uno manda
+// su tiempo y sale la clasificación con la foto y el marco de cada uno.
+function playRaceRoom({ room, seed, order, members }) {
+  const mine = members.find((m) => m.me);
+  const mySeat = Math.max(0, order.indexOf(mine?.name));
+  const live = new LiveRoom(backend.db, `race-${seed}-${order.join('_')}`, mySeat, order.map((_, i) => i).filter((i) => i !== mySeat));
+  const look = (name) => members.find((m) => m.name === name) ?? {};
+  const players = order.map((name, seat) => {
+    const m = look(name);
+    const base = { name: seat === mySeat ? 'Tú' : name, realName: name, seat, color: PLAYER_COLORS[seat % PLAYER_COLORS.length], isBot: false, avatar: m.avatar ?? null, frame: m.frame ?? null };
+    return seat === mySeat ? { ...base, id: 'me', me: true } : { ...base, id: `p:${name}`, skin: room.skinOf(name), remote: live.feed(seat, 0) };
+  });
+  const me = players[mySeat];
+  const rivals = players.filter((p) => !p.me);
+  const course = raceCourse({ slot: mySeat });
   const match = { id: `race-room-${seed}`, tier: null, players };
-  const others = players.filter((p) => !p.me);
-  let closed = false;
-  const close = () => { if (!closed) { closed = true; room.close(); } };
+  let closed = false, gRef = null;
+  const close = () => { if (!closed) { closed = true; room.close(); live.close(); } };
   playScreen(match, {
     course, race: true, title: 'Carrera con amigos', subtitle: 'Carrera con amigos',
-    players, rivals: [], timeLimit: null,
+    players, rivals, timeLimit: null,
+    onGame: (g) => { gRef = g; },
+    // los tiros van contados desde la salida (cada uno sale en su momento): así se repiten en el mismo punto de la carrera
+    onShots: (shots) => {
+      const go = gRef?.race?.goTick;
+      if (go != null) live.sendShots(0, shots.map((s) => ({ tick: s.tick - go, yaw: s.yaw, power: s.power })));
+    },
     onDone: (g) => {
-      const mine = g.raceResults().find((r) => r.me);
-      const me = players.find((p) => p.me);
-      room.finish({ time: mine?.time ?? null, strokes: mine?.strokes ?? 0 });
+      const res = g.raceResults().find((r) => r.me);
+      room.finish({ time: res?.time ?? null, strokes: res?.strokes ?? 0 });
       g.locked = true;
       game = null;
-      const build = () => [
-        { me: true, name: me.name, color: me.color, time: mine?.time ?? null, strokes: mine?.strokes ?? 0 },
-        ...others.map((p) => { const f = room.finishes.get(p.realName); return { name: p.name, color: p.color, time: f?.time ?? null, strokes: f?.strokes ?? 0 }; }),
-      ].sort((a, b) => (a.time ?? Infinity) - (b.time ?? Infinity));
+      const entry = (p, f) => ({ me: !!p.me, name: p.name, color: p.color, av: fromWire(p.avatar), frame: frameById(p.frame), time: f?.time ?? null, strokes: f?.strokes ?? 0 });
+      const build = () => [entry(me, res), ...rivals.map((p) => entry(p, room.finishes.get(p.realName)))]
+        .sort((a, b) => (a.time ?? Infinity) - (b.time ?? Infinity));
       const show = () => {
+        const results = build();
         close();
-        paintApp(raceResultView({ trackName: course.name, results: build(), record: null, newRecord: false, onRetry: () => go('room'), onMaps: () => go('freeplay'), onExit: () => goHome() }));
-        if (build()[0]?.me && mine?.time != null) sfx.cup();
+        paintApp(raceResultView({ trackName: course.name, results, record: null, newRecord: false, onRetry: () => go('room'), onMaps: () => go('freeplay'), onExit: () => goHome() }));
+        if (results[0]?.me && res?.time != null) sfx.cup();
       };
-      const allIn = () => others.every((p) => room.finishes.has(p.realName));
+      const allIn = () => rivals.every((p) => room.finishes.has(p.realName));
       if (allIn()) return show();
       // esperando al resto (tope 90 s tras acabar tú: quien no haya llegado cuenta como no terminado)
-      const wait = h('<main class="screen loading"><h1>Carrera con amigos</h1><p class="sub">Esperando a que acaben los demás…</p></main>');
-      paintApp(wait);
+      paintApp(h('<main class="screen loading"><h1>Carrera con amigos</h1><p class="sub">Esperando a que acaben los demás…</p></main>'));
       const timer = setTimeout(show, 90000);
       room.onFinish = () => { if (allIn()) { clearTimeout(timer); show(); } };
     },
@@ -2141,6 +2157,7 @@ function startRouting(b) {
   }
   ctx.notifier = notifier;
   ctx.partyWatch = partyWatch;
+  ctx.mySkin = () => ({ id: progress.skin.id, seed: progress.instance(progress.skin.id)?.seed ?? 0 });
   partyWatch?.subscribe((st) => notifier?.noteRoom?.(st)); // el hub sabe si hay sala sin sondear más
   router.setBackGuard(backGuard);
   // aviso flotante de la búsqueda en segundo plano: tocarlo vuelve a la sala; su X cancela (como en la sala)

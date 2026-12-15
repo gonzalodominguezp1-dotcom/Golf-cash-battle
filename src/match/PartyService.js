@@ -22,6 +22,11 @@ export class PartyService {
     return this.#rpc('my_party');
   }
 
+  /** Sala nueva contigo solo (sales de la que tuvieras con más gente). Si ya estás solo en una, la misma. */
+  create() {
+    return this.#rpc('party_create');
+  }
+
   invite(username) {
     return this.#rpc('party_invite', { p_username: username });
   }

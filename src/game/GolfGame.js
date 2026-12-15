@@ -1390,6 +1390,7 @@ export class GolfGame {
       this.bots.forEach((b, i) => {
         const [x, z] = race.grid[i % race.grid.length];
         Object.assign(b.ball, { x, z, vx: 0, vz: 0 });
+        if (b.remote) b.start = { x, z };
         b.lap = createLapTracker(race.center, { x, z, laps: race.laps });
         b.finishTick = null;
         b.dnf = false;

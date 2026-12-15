@@ -22,6 +22,7 @@ import './texts/hub.js';
 import './texts/friends.js';
 import './texts/replay.js';
 import './texts/sala.js';
+import './texts/race.js';
 
 const NET_TIMEOUT_MS = 8000;
 let lastKickSeen = null; // instante de la última expulsión ya avisada (entre montajes: no repetir el aviso)
@@ -280,11 +281,11 @@ export async function mount(root, ctx) {
 
   // ---------- carrera en sala ----------
   // un canal por sala; cualquiera pulsa «Empezar» y todos arrancan la misma carrera (misma semilla)
-  const startRace = (seed, members) => {
+  const startRace = (seed, order) => {
     const room = raceRoom;
     if (!room || !ctx.actions.playRaceRoom) return;
     raceRoom = null; raceFor = null; room.onStart = null; // el canal pasa a la carrera, que lo cierra al acabar
-    ctx.actions.playRaceRoom({ room, seed, members });
+    ctx.actions.playRaceRoom({ room, seed, order, members: party()?.members ?? [] });
   };
   function syncRace() {
     const p = party();
@@ -294,18 +295,19 @@ export async function mount(root, ctx) {
       raceRoom?.close();
       const me = p.members.find((m) => m.me);
       raceFor = p.id;
-      raceRoom = new RaceRoom(backend.db, p.id, me?.name ?? '');
-      raceRoom.onStart = ({ seed }) => { if (!gone) startRace(seed, party()?.members ?? []); };
+      raceRoom = new RaceRoom(backend.db, p.id, me?.name ?? '', ctx.mySkin?.());
+      raceRoom.onStart = ({ seed, order }) => { if (!gone) startRace(seed, order); };
     }
     const many = p.members.length >= 2;
-    repaint('race', box, section('race', t('room.raceTitle'), `<p class="sub">${esc(t(many ? 'room.raceHint' : 'room.raceNeed'))}</p><button type="button" class="primary" data-sala-race-go="1"${many ? '' : ' disabled'}>${esc(t('room.raceGo'))}</button>`), (el, bsc) => {
+    repaint('race', box, section('race', t('room.raceTitle'), `<p class="sub">${esc(t(many ? 'room.raceHint' : 'room.raceNeed'))}</p><ul class="sala-race-players">${p.members.map((m) => `<li>${avatarHtml({ size: 'sm', frame: frameById(m.frame), av: fromWire(m.avatar), initial: m.name })}<b>${esc(m.me ? t('race.you') : m.name)}</b></li>`).join('')}</ul><button type="button" class="primary" data-sala-race-go="1"${many ? '' : ' disabled'}>${esc(t('room.raceGo'))}</button>`), (el, bsc) => {
       const b = el.querySelector('[data-sala-race-go]');
       if (b) bsc.on(b, 'click', () => {
         const seed = Date.now();
-        raceRoom.start(seed);
-        startRace(seed, party()?.members ?? []);
+        const order = (party()?.members ?? []).map((m) => m.name);
+        raceRoom.start(seed, order);
+        startRace(seed, order);
       });
-    }, `${p.id}|${many}`);
+    }, `${p.id}|${p.members.map((m) => `${m.name}:${m.frame?.id ?? m.frame ?? ''}`).join(',')}`);
   }
 
   // ---------- pintado inicial ----------

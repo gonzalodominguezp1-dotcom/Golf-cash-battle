@@ -81,7 +81,13 @@ export function mount(root, ctx) {
       const el = ev.target?.closest?.('[data-play]');
       if (!el || gone) return;
       const v = el.dataset.play;
-      if (v === 'race-friends') { ctx.sfx?.tap?.(); return ctx.router?.push('room'); } // sala: crear e invitar amigos
+      if (v === 'race-friends') { // sala nueva con 1 jugador, lista para invitar (si el servidor no la crea, se entra en la sala igualmente)
+        ctx.sfx?.tap?.();
+        const parties = ctx.backend?.parties;
+        const go = () => { if (!gone) ctx.router?.push('room'); };
+        if (!parties || !ctx.partyWatch) return go();
+        return ctx.partyWatch.apply(() => parties.create()).then(go, go);
+      }
       if (v === 'race') return ctx.actions.playRace?.();
       if (v === 'roulette') return ctx.actions.playRoulette?.();
       ctx.actions.playFreePlay(v === 'tiebreak' ? 'tiebreak' : Number(v));
