@@ -80,13 +80,11 @@ Cada vez que cambian el contorno, la copa o los pits en `courses.js`, hay que re
     - El plano del Sol de cosmos (disco + corona con alfa) se cambia por un disco opaco sin halo (`sun_disc`): r 6,6 m a
       150 m (2,5 grados, como r 60 m a 1380 m), emisión 6. Va delante de la «luna» del motor (r 6 en sunDir x 160 m).
     - La cúpula (`cosmos_sky`) se oscurece hasta x0,35 a menos de 28 grados del Sol (`sky_dark_sun`).
-    - El carguero de la salida va a 160 m, x1,25 (~85 m), 3 grados sobre el horizonte y con luz propia suave en el casco
-      (`lit_hull`). Tiene que ir a menos de ~180 m: el cielo del motor (esfera r 180, sin escritura de profundidad) se
-      pinta después de lo opaco del modelo (three.js ordena por material.id antes que por distancia) y tapa lo opaco que
-      esté más lejos. El velo gris marrón de la salida es el halo de ese cielo (sunGlow); se quita en el motor con
-      `sky.renderOrder = -1` en environment.js.
+    - El carguero de la salida (~85 m, x1,25) está quieto y se mece (`nofog_nocast_anim_bob_carguero_vista`): a 460 m,
+      acimut 29 y 1,6 grados de elevación, a la derecha y por debajo del gigante anillado, entero en el encuadre. Lleva luz
+      propia suave en el casco (`lit_hull`). Necesita que el cielo del motor se pinte primero (tema space: `skyFirst`).
   - `frame_cosmos` lleva la Tierra (con su atmósfera y sus satélites) a acimut 26 y elevación 4, a 1280 m y a escala 0,4 (radio 188 m). Su dirección en el juego es (0,437; 0,07; -0,897).
   - El gigante anillado va a acimut -3 y elevación 8.
-  - `flypast` añade un carguero de `ships.py` (68 m, con estelas) que cruza el cielo de delante a ~290 m. Es `anim_fly`, y `fly_offset` lo pone a la vista desde el primer fotograma, en acimut 10. El salto queda fuera del encuadre.
+  - `flypast` añade el carguero de `ships.py` (68 m x 1,25, con estelas) que se mece a la derecha de la salida (`anim_bob`).
   - Lo alto de la estación está a más de ~40 grados de acimut desde la salida. La torre queda a la izquierda, a media pista. La bahía queda a la derecha, hacia atrás. Los módulos habitables y las comunicaciones quedan detrás de la salida. El anillo habitable queda lejos, a la derecha.
 - **Diseño.** Todo el diseño es original: no hay naves, logos ni nombres de ninguna franquicia.
