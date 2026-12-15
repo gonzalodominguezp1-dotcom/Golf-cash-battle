@@ -2120,11 +2120,14 @@ def build_station(S, M, ships=None, sun=(-0.6, 0.35, 0.45)):
     gl = Acc()
     gaps = []
     # plataformas satélite y sus pasarelas (lo alto va ahí, lejos de la pista)
+    # Desde la salida (cámara 3,5 m detrás de la bola mirando a +Y, campo vertical de 55 grados) el cielo de delante
+    # queda libre para el Sol (arriba a la izquierda), el gigante anillado y la Tierra (a la derecha): lo alto va a
+    # los lados y detrás (acimut de más de ~40 grados desde la salida).
     pods = {
-        'tower': (x0 - 11.0, y1 - 8.0, 7.0),
-        'bay': (x1 + 14.0, cy + 2.0, 11.5),
-        'habitat': (x0 - 13.0, cy - 6.0, 8.0),
-        'comms': (x1 + 9.0, y1 + 3.0, 6.0),
+        'tower': (x0 - 11.0, cy - 6.0, 7.0),
+        'bay': (x1 + 14.0, cy - 14.0, 11.5),
+        'habitat': (x0 - 13.0, y0 + 4.0, 8.0),
+        'comms': (x1 + 12.0, y0 - 6.0, 6.0),
     }
     report = []
     for name, (px, py, r) in pods.items():
@@ -2168,6 +2171,6 @@ def build_station(S, M, ships=None, sun=(-0.6, 0.35, 0.45)):
     build_docking(S, M, (x0 + 6.0, yf - 1.5 * front), (-0.75, front), 18.0, ships, 'n')
     build_docking(S, M, (x1 - 6.0, yf - 1.5 * front), (0.45, front), 13.0, ships, 'e')
     # anillo habitable a lo lejos, por delante y a la derecha; dron de mantenimiento junto a la bahía
-    build_ring(S, M, (cx + 55.0, yf + front * 70.0, 14.0), 26.0)
+    build_ring(S, M, (cx + 110.0, yf + front * 20.0, 12.0), 26.0)
     build_drone(S, M, x1 + 4.0, cy - 9.0, 5.5)
     return report
