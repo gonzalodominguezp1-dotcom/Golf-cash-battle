@@ -1,7 +1,7 @@
 ---
 author: Chakets (compañero, rama la-chaqueta-bionica)
 branch: la-chaqueta-bionica-mapas
-status: in-progress
+status: en-revision
 ---
 
 # La Estación Orbital (hoyo 22, índice 21)
@@ -74,9 +74,15 @@ Coordenadas del juego (x, z); -z es hacia delante. Pista de 20 x 44,6 m.
   aceleradores actualizados y en verde.
 - [x] `mapsOnly: true` — prueba: `tests/maps-only.test.js` (las partidas siguen en 21 hoyos).
 - [x] Espejo del servidor (`pnpm run sync:functions`).
-- [x] Modelo glb — `public/models/espacio-blender.glb` (agentes de Blender, 3,68 MB).
+- [x] Modelo glb — `public/models/espacio-blender.glb` (3,96 MB, ~135k triángulos dibujados).
 - [x] Huecos sin fondo en `space` (`pit.floor.open` en `huecos.js`) — prueba: `tests/huecos.test.js`.
 - [x] Vista previa `public/courses/course-22.webp` — prueba: `CHROME_PATH=/usr/bin/google-chrome pnpm previews:capture "La Estación Orbital"` (68 KB; como las demás, solo la pista del motor).
+- [x] Cielo de la salida (captura dentro del juego, iteración 7): cielo negro con estrellas, Sol como disco,
+  Tierra con nubes, gigante anillado con cinturón, planeta tipo Neptuno detrás de la salida y una nave de carga a la
+  derecha, sin tapar el cielo. Causa del velo: el cielo del motor se dibujaba encima de los objetos lejanos del
+  modelo; en `space` se dibuja primero (`skyFirst`, `environment.js`).
+- [ ] Calidad «espectacular, cerca de AAA»: NO confirmada. Quedan detalles (nave pequeña desde la salida, disco del
+  Sol algo plano, etiquetas de jugadores sobre la vista). Lo decide el usuario tras probarlo.
 - [ ] Prueba en el juego — la hace el usuario.
 - [ ] Activar online (migración `course_count` 22) — pide permiso aparte.
 
@@ -85,7 +91,12 @@ Coordenadas del juego (x, z); -z es hacia delante. Pista de 20 x 44,6 m.
 - Planificador: mínimo 4 golpes; 5 sin el salto de hiperespacio.
 - Bots: medias 11,1–14,0; todos terminan (24/24) salvo casos sueltos en el nivel bajo.
 - `pnpm test`: 2512 pass, 0 fail (2026-12-15).
+- Capturas dentro del juego (Haiku, `renders/iter1`…`iter7`): 7 iteraciones. Iteración 1 sin Tierra ni Sol
+  desde la salida; 2 con Tierra y gigante pero velo; 5 con Sol como disco; 6 con cielo negro al quitar el velo del
+  motor; 7 con la nave de carga fuera de la Tierra y el gigante. Las 5 iteraciones eran orientativas; se hicieron 7 a
+  petición del usuario.
 
 ## Siguiente
 
-Generar el glb, capturar `course-22.webp` y que el usuario lo pruebe en el juego.
+El usuario prueba el hoyo en el juego y decide: darlo por bueno o retocar (nave pequeña desde la salida, disco del
+Sol, etiquetas de jugadores). Después, si lo pide, migración `course_count` 22 para activarlo online (con permiso aparte).
