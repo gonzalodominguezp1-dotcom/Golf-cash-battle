@@ -549,7 +549,8 @@ export const THEMES = {
     skyAway: 0x03060f,
     sunColor: 0xfff3e0,
     sunIntensity: 3.1,
-    sunGlow: 1.6,
+    // 0,8 (no 1,6): con 1,6 el halo ancho del cielo velaba todo el fondo de beige en la salida
+    sunGlow: 0.8,
     // hacia el Sol del modelo (PLATAFORMA, 2026-12-15): a la izquierda y por delante, bajo; se ve desde la salida
     sunDir: [-0.405, 0.105, -0.909],
     ambient: 0.6,
