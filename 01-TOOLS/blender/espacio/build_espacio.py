@@ -57,13 +57,11 @@ SUN_AZ_EL = (-24.0, 6.0)       # el Sol, arriba a la izquierda pero por debajo d
 EARTH_AZ_EL = (26.0, 4.0)      # la Tierra, a la derecha
 EARTH_DIST, EARTH_SCALE = 1280.0, 0.4   # radio 470 x 0,4 = 188 m a 1280 m: ~8,4 grados, casi entera en el cielo
 SATURN_AZ_EL = (-3.0, 8.0)     # el gigante anillado, arriba en el centro, a la derecha del Sol
-FLY_AZ = 50.0                  # carguero que cruza el cielo de -50 a +50 grados (el salto, fuera del encuadre)
-FLY_START_AZ = -12.0           # dónde está en el primer fotograma (fly_offset): a la izquierda del centro, hacia la Tierra
-# Carguero de la salida: a 160 m y x1,25 (~85 m) se ve igual de grande que uno de ~185 m a 350 m. Va DENTRO de la
-# esfera del cielo del motor (r 180 en el origen): el motor la pinta después de lo opaco del modelo (three.js ordena
-# lo opaco por material.id antes que por distancia) y tapa todo lo opaco que quede más lejos (lo dejaba negro).
-FLY_PERP, FLY_EL = 160.0, 3.0  # la cuerda pasa a 160 m de la salida, 3 grados sobre el horizonte (bajo los botones)
-FLY_SCALE, FLY_SPEED = 1.25, 10.0  # ~20 s dentro de los 60 grados centrales
+# Carguero de la salida (~85 m): quieto (se mece, anim_bob) a la derecha, entre la Tierra y el borde del encuadre,
+# bajo, por debajo del gigante anillado. A 460 m ocupa ~11 grados y queda entero dentro del encuadre (medido en el juego).
+# El cielo del motor ya se pinta primero (tema space: skyFirst), así que puede ir más allá de 180 m.
+SHIP_AZ, SHIP_EL, SHIP_DIST = 29.0, 1.6, 460.0
+FLY_SCALE = 1.25
 # Sol: disco opaco sin corona. Va a 150 m (dentro del cielo del motor, r 180) y tapa la «luna» del motor, que el tema
 # pone en sunDir x 160 m (esfera r 6, color crema). r 6,6 m a 150 m = 2,5 grados, como r 60 m a 1380 m.
 SUN_NEAR, SUN_R, SUN_GLOW = 150.0, 6.6, 6.0
@@ -172,25 +170,18 @@ def frame_cosmos(coll, info):
 
 
 def flypast(ships, coll):
-    """Un carguero que cruza el cielo de delante de la salida, lejos (anim_fly: avanza por su +Y y vuelve)."""
+    """Carguero a la vista de la salida: a la derecha, bajo, de perfil (morro hacia fuera) y meciéndose."""
     fn = getattr(ships, 'make_freighter', None)
     if fn is None:
         return
-    half_len = FLY_PERP / math.cos(math.radians(FLY_AZ))
-    up = Vector((0, 0, FLY_PERP * math.tan(math.radians(FLY_EL))))
-    p0 = TEE_CAM + sky((-FLY_AZ, 0.0)) * half_len + up
-    p1 = TEE_CAM + sky((FLY_AZ, 0.0)) * half_len + up
-    d = (p1 - p0)
-    piv = bpy.data.objects.new('nofog_nocast_anim_fly_carguero_vista', None)
+    d = sky((SHIP_AZ, 0.0))
+    piv = bpy.data.objects.new('nofog_nocast_anim_bob_carguero_vista', None)
     coll.objects.link(piv)
-    piv.location = p0
-    piv.rotation_euler = (0.0, 0.0, math.atan2(-d.x, d.y))
-    piv['fly_speed'] = FLY_SPEED
-    piv['fly_dist'] = round(d.length, 1)
-    # que esté a la vista desde el primer fotograma: el punto de la cuerda en el acimut FLY_START_AZ
-    half = math.sin(math.radians(FLY_AZ))
-    f = (math.cos(math.radians(FLY_AZ)) * math.tan(math.radians(FLY_START_AZ)) + half) / (2 * half)
-    piv['fly_offset'] = round(d.length * f, 1)
+    piv.location = TEE_CAM + d * SHIP_DIST + Vector((0, 0, SHIP_DIST * math.tan(math.radians(SHIP_EL))))
+    side = Vector((d.y, -d.x, 0.0))  # perpendicular a la visual, hacia la derecha
+    piv.rotation_euler = (0.0, 0.0, math.atan2(-side.x, side.y))
+    piv['bob_amp'] = 1.5
+    piv['bob_period'] = 14.0
     try:
         ob = fn(name='carguero_vista', seed=1, coll=coll, prefix='nofog_nocast_', trails=True)  # estelas encendidas: se ve a contraluz
     except TypeError:
