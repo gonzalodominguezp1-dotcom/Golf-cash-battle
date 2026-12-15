@@ -155,7 +155,12 @@ test('layout.json de Blender está al día con courses.js', () => {
 test('tema space: Sol duro desde la izquierda, relleno azul de la Tierra, muros de neón cian y blanco, niebla lejana', () => {
   const t = THEMES.space;
   const [x, y, z] = t.sunDir;
-  assert.ok(x < 0 && y > 0 && z < 0, 'el Sol a la izquierda, por delante y alto');
+  assert.ok(x < 0 && y > 0 && z < 0, 'el Sol a la izquierda, por delante y sobre el horizonte');
+  // el Sol y la Tierra del modelo de Blender (PLATAFORMA): misma dirección que las luces
+  const unit = (v) => v.map((k) => k / Math.hypot(...v));
+  unit(t.sunDir).forEach((k, i) => assert.ok(Math.abs(k - unit([-0.565, 0.174, -0.807])[i]) < 1e-3, 'Sol'));
+  unit(t.fill.dir).forEach((k, i) => assert.ok(Math.abs(k - unit([0.437, 0.07, -0.897])[i]) < 1e-3, 'Tierra'));
+  assert.ok(t.fill.dir[1] > 0, 'relleno por encima del horizonte');
   assert.ok(t.sunIntensity >= 2.5);
   assert.ok(t.fill && t.fill.dir[0] > 0, 'relleno desde la derecha');
   assert.deepEqual(t.wallNeon, [0x3ff4ff, 0xeafcff]);

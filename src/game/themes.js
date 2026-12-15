@@ -550,13 +550,14 @@ export const THEMES = {
     sunColor: 0xfff3e0,
     sunIntensity: 3.1,
     sunGlow: 1.6,
-    sunDir: [-0.6, 0.45, -0.35],
+    // hacia el Sol del modelo (PLATAFORMA, 2026-12-15): a la izquierda y por delante, bajo; se ve desde la salida
+    sunDir: [-0.565, 0.174, -0.807],
     ambient: 0.6,
     hemiSky: 0x5a78b8,
     hemiGround: 0x161c2c,
-    // relleno azul de la Tierra: su azimut en el modelo es (0,882; -0,139; -0,450), a la derecha y algo por delante. La
-    // luz va algo por encima del horizonte (y 1,5, no por debajo como la Tierra) para que alcance la cubierta
-    fill: { color: 0x6fa8ff, intensity: 0.7, dir: [9, 1.5, -4.6] },
+    // relleno azul desde la Tierra del modelo, dirección (0,437; 0,07; -0,897): a la derecha y por delante, algo por
+    // encima del horizonte para que alcance la cubierta
+    fill: { color: 0x6fa8ff, intensity: 0.7, dir: [8.74, 1.4, -17.94] },
     groundLow: 0x1a1f2b,
     groundMid: 0x2a3140,
     groundHigh: 0x3c4556,
