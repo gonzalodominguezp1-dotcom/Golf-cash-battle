@@ -50,6 +50,79 @@ PROVISIONAL = {
 }
 
 
+# Encuadre desde la salida (cámara del juego: 55 grados verticales, unos 14,6 grados mirando hacia abajo; ve el cielo
+# de 0 a ~13 grados de elevación y +-43 grados de acimut). Acimut desde +Y de Blender (eje de tiro) hacia +X.
+SUN_AZ_EL = (-35.0, 10.0)      # el Sol, arriba a la izquierda (cosmos lo pone y hornea su luz con esta dirección)
+EARTH_AZ_EL = (26.0, 5.0)      # la Tierra, a la derecha
+EARTH_DIST, EARTH_SCALE = 1280.0, 0.4   # radio 470 x 0,4 = 188 m a 1280 m: ~8,4 grados, casi entera en el cielo
+SATURN_AZ_EL = (-12.0, 8.0)    # el gigante anillado, arriba en el centro-izquierda
+FLY_AZ = 55.0                  # carguero que cruza el cielo de -55 a +55 grados (el salto, fuera del encuadre)
+FLY_DIST_R, FLY_EL = 520.0, 4.0
+TEE_CAM = Vector((0.0, -24.5, 1.6))
+
+
+def sky(az_el):
+    a, e = (math.radians(v) for v in az_el)
+    return Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))
+
+
+def to_game(v):
+    return (round(v.x, 3), round(v.z, 3), round(-v.y, 3))
+
+
+def _move_group(obs, c_old, c_new, s=1.0):
+    """Mueve un grupo rígido: lo gira alrededor del origen de c_old a c_new (así lo que mira a la pista sigue
+    mirándola), lo escala s alrededor de su centro y lo lleva a c_new."""
+    from mathutils import Matrix
+    R = c_old.normalized().rotation_difference(c_new.normalized()).to_matrix().to_4x4()
+    M = Matrix.Translation(c_new) @ Matrix.Diagonal((s, s, s, 1.0)) @ R @ Matrix.Translation(-c_old)
+    for ob in obs:
+        ob.matrix_world = M @ ob.matrix_world
+
+
+def frame_cosmos(coll, info):
+    """Coloca la Tierra (con sus satélites y su atmósfera) y el gigante anillado en el cielo de la salida."""
+    bpy.context.view_layer.update()
+    root = info.get('root')
+    tops = [o for o in coll.all_objects if o.parent == root]
+    ec = Vector(info['earth_center'])
+    earth = [o for o in tops if 'earth' in o.name or o.name.startswith('nofog_sat')]
+    _move_group(earth, ec, sky(EARTH_AZ_EL) * EARTH_DIST, EARTH_SCALE)
+    sc = Vector(info['saturn_center'])
+    sat = [o for o in tops if 'saturn' in o.name]
+    _move_group(sat, sc, sky(SATURN_AZ_EL) * sc.length, 1.0)
+    info['earth_center'] = sky(EARTH_AZ_EL) * EARTH_DIST
+    info['earth_radius'] = info.get('earth_radius', 470.0) * EARTH_SCALE
+    info['saturn_center'] = sky(SATURN_AZ_EL) * sc.length
+    print('cosmos encuadrado: Tierra', [o.name for o in earth], 'gigante', [o.name for o in sat])
+
+
+def flypast(ships, coll):
+    """Un carguero que cruza el cielo de delante de la salida, lejos (anim_fly: avanza por su +Y y vuelve)."""
+    fn = getattr(ships, 'make_freighter', None)
+    if fn is None:
+        return
+    p0 = TEE_CAM + sky((-FLY_AZ, FLY_EL)) * FLY_DIST_R
+    p1 = TEE_CAM + sky((FLY_AZ, FLY_EL)) * FLY_DIST_R
+    d = (p1 - p0)
+    piv = bpy.data.objects.new('nofog_nocast_anim_fly_carguero_vista', None)
+    coll.objects.link(piv)
+    piv.location = p0
+    piv.rotation_euler = (0.0, 0.0, math.atan2(-d.x, d.y))
+    piv['fly_speed'] = 16.0
+    piv['fly_dist'] = round(d.length, 1)
+    piv['fly_offset'] = round(d.length * 0.45, 1)  # que empiece ya a la vista
+    try:
+        ob = fn(name='carguero_vista', seed=1, coll=coll, prefix='nofog_nocast_')
+    except TypeError:
+        ob = fn()
+    if isinstance(ob, (list, tuple)):
+        ob = ob[0]
+    ob.parent = piv
+    ob.location = (0, 0, 0)
+    ob.rotation_euler = (0, 0, 0)
+
+
 def optional(name):
     try:
         mod = importlib.import_module(name)
@@ -233,7 +306,7 @@ def render_checks(S, outdir, only='', samples=24, res=(1280, 720), gpu=False, su
     mx, my = S.deck_center()
     pit = S.pits[0] if S.pits else None
     shots = [
-        ('tee', Vector((tx - d.x * 3.5, ty - d.y * 3.5, 1.6)), Vector((tx + d.x * 8, ty + d.y * 8, 0.3)), 60),
+        ('tee', Vector((tx - d.x * 3.5, ty - d.y * 3.5, 1.6)), Vector((tx - d.x * 3.5 + d.x * 10, ty - d.y * 3.5 + d.y * 10, 1.6 - 10 * math.tan(math.radians(14.6)))), 'v55'),
         ('side', Vector((x0 - 50, my - 22, -5.0)), Vector((mx, my, -1.5)), 55),
         ('overview', Vector((mx + 55, my - 75, 60)), Vector((mx, my, -2)), 50),
         ('cup', Vector((cx + 1.5, cy + 3.5, 1.6)), Vector((tx, ty, 0.3)), 60),
@@ -253,7 +326,12 @@ def render_checks(S, outdir, only='', samples=24, res=(1280, 720), gpu=False, su
             if ob.name.startswith('nocast_ceil_'):
                 ob.hide_render = pos.z > CEILING_Y - 0.3
         cam.lens_unit = 'FOV'
-        cam.angle = math.radians(fov)
+        if isinstance(fov, str):  # 'v55': campo vertical, como la cámara del juego
+            cam.sensor_fit = 'VERTICAL'
+            cam.angle = math.radians(float(fov[1:]))
+        else:
+            cam.sensor_fit = 'AUTO'
+            cam.angle = math.radians(fov)
         cam.clip_start = 0.05
         cam.clip_end = 5000
         sc.render.filepath = os.path.join(outdir, f'espacio_{name}.png')
@@ -510,11 +588,12 @@ def main():
     coll, root = reset()
     cosmos = None if a.no_cosmos else optional('cosmos')
     ships = None if a.no_ships else optional('ships')
-    sun = Vector((-0.6, 0.35, 0.45)).normalized()
+    sun = sky(SUN_AZ_EL)
     info = None
     if cosmos is not None:
         try:
-            info = cosmos.build_cosmos(collection=coll, seed=22, tmp_dir=a.tmp)
+            info = cosmos.build_cosmos(collection=coll, seed=22, sun_dir=tuple(sun), tmp_dir=a.tmp)
+            frame_cosmos(coll, info)
             sun = Vector(info.get('sun_dir', sun))
         except Exception:  # noqa: BLE001
             traceback.print_exc()
@@ -525,6 +604,7 @@ def main():
     if ships is not None and hasattr(ships, 'populate_traffic'):
         try:
             ships.populate_traffic(coll, random.Random(22), sun_dir=sun)
+            flypast(ships, coll)
             # la nave capital (40, -820, 230) se veía delante de Neptuno (641, -1111, 135) desde el hoyo mirando
             # atrás: se corre 200 m hacia -X (separación angular ~40 grados desde la salida)
             for ob in list(coll.all_objects):
@@ -534,6 +614,7 @@ def main():
             traceback.print_exc()
             print('aviso: ships.populate_traffic ha fallado; sin tráfico')
     print('plataformas satélite (distancia libre a la pista, debe ser >= 4,5 m):', report)
+    print('sunDir (juego, hacia el sol):', to_game(sun), ' Tierra (juego, dirección desde la salida):', to_game(sky(EARTH_AZ_EL)))
     bad = check_low(S, coll)
     print('comprobación de la cámara (nada > 0,6 m a menos de 4,5 m del contorno):', 'bien' if not bad else bad[:12])
     st_tris = sum(station.STATS.values())
