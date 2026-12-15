@@ -58,9 +58,16 @@ EARTH_AZ_EL = (26.0, 4.0)      # la Tierra, a la derecha
 EARTH_DIST, EARTH_SCALE = 1280.0, 0.4   # radio 470 x 0,4 = 188 m a 1280 m: ~8,4 grados, casi entera en el cielo
 SATURN_AZ_EL = (-3.0, 8.0)     # el gigante anillado, arriba en el centro, a la derecha del Sol
 FLY_AZ = 50.0                  # carguero que cruza el cielo de -50 a +50 grados (el salto, fuera del encuadre)
-FLY_START_AZ = 10.0            # dónde está en el primer fotograma (fly_offset): entre el gigante y la Tierra
-SUN_SCALE, SUN_GLOW = 0.6, 4.0  # Sol: disco opaco sin corona (el halo velaba el cielo) y su brillo propio
-FLY_DIST_R, FLY_EL = 450.0, 3.0   # la cuerda pasa a ~290 m de la salida
+FLY_START_AZ = -12.0           # dónde está en el primer fotograma (fly_offset): a la izquierda del centro, hacia la Tierra
+# Carguero de la salida: a 160 m y x1,25 (~85 m) se ve igual de grande que uno de ~185 m a 350 m. Va DENTRO de la
+# esfera del cielo del motor (r 180 en el origen): el motor la pinta después de lo opaco del modelo (three.js ordena
+# lo opaco por material.id antes que por distancia) y tapa todo lo opaco que quede más lejos (lo dejaba negro).
+FLY_PERP, FLY_EL = 160.0, 3.0  # la cuerda pasa a 160 m de la salida, 3 grados sobre el horizonte (bajo los botones)
+FLY_SCALE, FLY_SPEED = 1.25, 10.0  # ~20 s dentro de los 60 grados centrales
+# Sol: disco opaco sin corona. Va a 150 m (dentro del cielo del motor, r 180) y tapa la «luna» del motor, que el tema
+# pone en sunDir x 160 m (esfera r 6, color crema). r 6,6 m a 150 m = 2,5 grados, como r 60 m a 1380 m.
+SUN_NEAR, SUN_R, SUN_GLOW = 150.0, 6.6, 6.0
+SKY_DARK_R, SKY_DARK_MIN = 28.0, 0.35  # la cúpula se oscurece hasta x0,35 a menos de 28 grados del Sol
 TEE_CAM = Vector((0.0, -24.5, 1.6))
 
 
@@ -86,15 +93,15 @@ def _move_group(obs, c_old, c_new, s=1.0):
 def sun_disc(coll, plane, root):
     """Cambia el plano del Sol de cosmos (disco + corona con alfa) por un disco opaco sin halo.
 
-    La corona del plano, mezclada por alfa, dejaba un velo gris marrón en el cielo de la salida. El disco tiene el
-    mismo tamaño que el de la textura (r 0,16 del plano de 460 m, por SUN_SCALE) y brilla con color propio.
+    La corona del plano, mezclada por alfa, dejaba un velo gris marrón en el cielo de la salida. El disco va a
+    SUN_NEAR m del centro, delante de la «luna» del motor (ver SUN_NEAR), con borde nítido y color propio.
     """
-    c = plane.matrix_world.translation.copy()
+    c = plane.matrix_world.translation.normalized() * SUN_NEAR
     n = (-c).normalized()  # mira al centro de la escena
     a = n.orthogonal().normalized()
     b = n.cross(a).normalized()
-    r = 0.16 * 230.0 * SUN_SCALE
-    seg = 40
+    r = SUN_R
+    seg = 64
     verts = [c] + [c + (a * math.cos(2 * math.pi * k / seg) + b * math.sin(2 * math.pi * k / seg)) * r
                    for k in range(seg)]
     faces = [(0, 1 + k, 1 + (k + 1) % seg) for k in range(seg)]
@@ -108,7 +115,7 @@ def sun_disc(coll, plane, root):
     m.use_nodes = True
     bs = m.node_tree.nodes.get('Principled BSDF')
     bs.inputs['Base Color'].default_value = (0, 0, 0, 1)
-    bs.inputs['Emission Color'].default_value = (1.0, 0.93, 0.80, 1)
+    bs.inputs['Emission Color'].default_value = (1.0, 0.96, 0.88, 1)
     bs.inputs['Emission Strength'].default_value = SUN_GLOW
     bs.inputs['Roughness'].default_value = 1.0
     m.use_backface_culling = True
@@ -120,6 +127,28 @@ def sun_disc(coll, plane, root):
     ob.parent = root
     ob.matrix_world = Matrix.Translation(c)
     return ob
+
+
+def sky_dark_sun(sun):
+    """Oscurece la textura de la cúpula (cosmos_sky) alrededor del Sol: que el fondo no sume claridad allí."""
+    img = bpy.data.images.get('cosmos_sky')
+    if img is None:
+        return
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    lon = (np.arange(w) + 0.5) / w * 2 * np.pi
+    lat = -np.pi / 2 + (np.arange(h) + 0.5) / h * np.pi  # fila 0 de Blender = abajo (sur)
+    LON, LAT = np.meshgrid(lon, lat)
+    d = np.stack([np.cos(LAT) * np.cos(LON), np.cos(LAT) * np.sin(LON), np.sin(LAT)], -1)
+    ang = np.degrees(np.arccos(np.clip(d @ np.array(sun.normalized()), -1, 1)))
+    t = np.clip(ang / SKY_DARK_R, 0, 1)
+    k = SKY_DARK_MIN + (1 - SKY_DARK_MIN) * (t * t * (3 - 2 * t))
+    px[..., :3] *= k[..., None]
+    img.pixels.foreach_set(px.ravel())
+    img.update()
+    img.pack()
 
 
 def frame_cosmos(coll, info):
@@ -147,14 +176,16 @@ def flypast(ships, coll):
     fn = getattr(ships, 'make_freighter', None)
     if fn is None:
         return
-    p0 = TEE_CAM + sky((-FLY_AZ, FLY_EL)) * FLY_DIST_R
-    p1 = TEE_CAM + sky((FLY_AZ, FLY_EL)) * FLY_DIST_R
+    half_len = FLY_PERP / math.cos(math.radians(FLY_AZ))
+    up = Vector((0, 0, FLY_PERP * math.tan(math.radians(FLY_EL))))
+    p0 = TEE_CAM + sky((-FLY_AZ, 0.0)) * half_len + up
+    p1 = TEE_CAM + sky((FLY_AZ, 0.0)) * half_len + up
     d = (p1 - p0)
     piv = bpy.data.objects.new('nofog_nocast_anim_fly_carguero_vista', None)
     coll.objects.link(piv)
     piv.location = p0
     piv.rotation_euler = (0.0, 0.0, math.atan2(-d.x, d.y))
-    piv['fly_speed'] = 16.0
+    piv['fly_speed'] = FLY_SPEED
     piv['fly_dist'] = round(d.length, 1)
     # que esté a la vista desde el primer fotograma: el punto de la cuerda en el acimut FLY_START_AZ
     half = math.sin(math.radians(FLY_AZ))
@@ -169,6 +200,39 @@ def flypast(ships, coll):
     ob.parent = piv
     ob.location = (0, 0, 0)
     ob.rotation_euler = (0, 0, 0)
+    ob.scale = (FLY_SCALE,) * 3
+    lit_hull(ob)
+
+
+def lit_hull(root):
+    """Casco del carguero de la salida con luz propia suave (focos del casco): a contraluz del Sol se leía negro.
+    Copia sus materiales con textura y lleva esa misma textura a la emisión (x0,35); la imagen se comparte en el glb."""
+    done = {}
+    for o in [root] + list(root.children_recursive):
+        if o.type != 'MESH':
+            continue
+        if o.data.users > 1:
+            o.data = o.data.copy()
+        for i, m in enumerate(o.data.materials):
+            if m is None or not m.use_nodes:
+                continue
+            bs = m.node_tree.nodes.get('Principled BSDF')
+            if bs is None or bs.inputs['Emission Strength'].default_value > 0 and bs.inputs['Emission Color'].is_linked:
+                continue  # ventanas, toberas y estelas ya brillan
+            tex = next((n for n in m.node_tree.nodes if n.type == 'TEX_IMAGE'), None)
+            if tex is None or bs.inputs['Emission Strength'].default_value > 0:
+                continue
+            if m.name not in done:
+                c = m.copy()
+                c.name = m.name + '_vista'
+                nt = c.node_tree
+                t = next(n for n in nt.nodes if n.type == 'TEX_IMAGE')
+                b = nt.nodes.get('Principled BSDF')
+                nt.links.new(t.outputs['Color'], b.inputs['Emission Color'])
+                b.inputs['Emission Strength'].default_value = 0.35
+                done[m.name] = c
+            o.data.materials[i] = done[m.name]
+    print('carguero de la salida: materiales con luz propia', sorted(done))
 
 
 def optional(name):
@@ -646,6 +710,7 @@ def main():
         try:
             info = cosmos.build_cosmos(collection=coll, seed=22, sun_dir=tuple(sun), tmp_dir=a.tmp)
             frame_cosmos(coll, info)
+            sky_dark_sun(Vector(info.get('sun_dir', sun)))
             sun = Vector(info.get('sun_dir', sun))
         except Exception:  # noqa: BLE001
             traceback.print_exc()
