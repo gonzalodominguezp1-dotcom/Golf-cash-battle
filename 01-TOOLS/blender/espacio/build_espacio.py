@@ -265,6 +265,32 @@ def render_checks(S, outdir, only='', samples=24, res=(1280, 720), gpu=False, su
 # =====================================================================================================================
 # glb ligero (sin WebAssembly): normales a BYTE y colores a UNSIGNED_BYTE
 # =====================================================================================================================
+def shrink_image(data, mime, min_bytes=24_000):
+    """Recomprime las imágenes grandes: JPEG a calidad 80 (si sale más pequeño) y PNG con alfa a paleta de 256
+    colores (con alfa). Sin WebP: el motor no carga EXT_texture_webp."""
+    if len(data) < min_bytes:
+        return data
+    try:
+        import io
+        from PIL import Image
+        im = Image.open(io.BytesIO(data))
+        buf = io.BytesIO()
+        if mime == 'image/jpeg':
+            im.convert('RGB').save(buf, 'JPEG', quality=80, optimize=True, progressive=False)
+        elif mime == 'image/png':
+            if im.mode in ('RGBA', 'LA', 'P'):
+                im.convert('RGBA').quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG).save(buf, 'PNG', optimize=True)
+            else:
+                im.convert('RGB').quantize(256, dither=Image.Dither.FLOYDSTEINBERG).save(buf, 'PNG', optimize=True)
+        else:
+            return data
+        out = buf.getvalue()
+        return out if len(out) < len(data) * 0.9 else data
+    except Exception as e:  # noqa: BLE001
+        print('aviso: no se ha podido recomprimir una imagen:', e)
+        return data
+
+
 def pack_glb(path):
     import struct
     raw = open(path, 'rb').read()
@@ -301,6 +327,56 @@ def pack_glb(path):
         mesh_q[mi] = (c, h)
         for a in pas:
             pos_q[a] = (c, h)
+    # UV: si el material no tiene texturas, fuera; si salen de 0..1, a UNSIGNED_SHORT con KHR_texture_transform
+    # (offset y escala por material, la caja de todas sus UV)
+    mats = j.get('materials', [])
+
+    def tex_infos(m):
+        out_ = []
+        pbr = m.get('pbrMetallicRoughness', {})
+        for k in ('baseColorTexture', 'metallicRoughnessTexture'):
+            if k in pbr:
+                out_.append(pbr[k])
+        for k in ('normalTexture', 'occlusionTexture', 'emissiveTexture'):
+            if k in m:
+                out_.append(m[k])
+        for ext in m.get('extensions', {}).values():
+            if isinstance(ext, dict):
+                for v in ext.values():
+                    if isinstance(v, dict) and 'index' in v:
+                        out_.append(v)
+        return out_
+    uv_drop, uv_box = set(), {}
+    mat_uv = {}
+    for m in j.get('meshes', []):
+        for p in m['primitives']:
+            a = p['attributes'].get('TEXCOORD_0')
+            if a is None or j['accessors'][a]['componentType'] != 5126:
+                continue
+            mi = p.get('material')
+            if mi is None or not tex_infos(mats[mi]) or any(t.get('texCoord', 0) != 0 for t in tex_infos(mats[mi])):
+                if mi is None or not tex_infos(mats[mi]):
+                    uv_drop.add(a)
+                continue
+            uv = view_arr(a)
+            lo, hi = uv.min(0), uv.max(0)
+            b = mat_uv.get(mi)
+            mat_uv[mi] = (np.minimum(b[0], lo), np.maximum(b[1], hi)) if b else (lo, hi)
+            uv_box[a] = mi
+    for m in j.get('meshes', []):
+        for p in m['primitives']:
+            for k in [k for k, a in p['attributes'].items() if a in uv_drop and k == 'TEXCOORD_0']:
+                del p['attributes'][k]
+    used_tt = False
+    for mi, (lo, hi) in mat_uv.items():
+        if lo.min() >= 0 and hi.max() <= 1:
+            mat_uv[mi] = (np.zeros(2), np.ones(2))
+            continue
+        lo, hi = np.floor(lo * 64) / 64, np.ceil(hi * 64) / 64
+        mat_uv[mi] = (lo, np.maximum(hi - lo, 1e-6))
+        for t in tex_infos(mats[mi]):
+            t.setdefault('extensions', {})['KHR_texture_transform'] = {'offset': [float(lo[0]), float(lo[1])], 'scale': [float(hi[0] - lo[0]), float(hi[1] - lo[1])]}
+        used_tt = True
     out = bytearray()
     views = []
 
@@ -331,6 +407,20 @@ def pack_glb(path):
             acc['min'] = [int(v) for v in q[:, :3].min(0)]
             acc['max'] = [int(v) for v in q[:, :3].max(0)]
             acc['bufferView'] = add_view(q.tobytes(), 8, 34962)
+        elif ai in uv_drop:
+            acc['bufferView'] = add_view(bytes(8), None, None)  # ya no lo usa nadie: un solo valor
+            acc['count'] = 1
+            acc.pop('min', None)
+            acc.pop('max', None)
+            acc.pop('byteOffset', None)
+            continue
+        elif ai in uv_box:
+            off_, sc_ = mat_uv[uv_box[ai]]
+            q = np.round(np.clip((arr - off_) / sc_, 0, 1) * 65535).astype(np.uint16)
+            acc.update(componentType=5123, normalized=True)
+            acc.pop('min', None)
+            acc.pop('max', None)
+            acc['bufferView'] = add_view(q.tobytes(), 4, 34962)
         elif r and r.startswith('TEXCOORD_') and acc['componentType'] == 5126 and arr.min() >= 0 and arr.max() <= 1:
             q = np.round(arr * 65535).astype(np.uint16)
             acc.update(componentType=5123, normalized=True)
@@ -361,7 +451,8 @@ def pack_glb(path):
             continue
         bv = j['bufferViews'][img['bufferView']]
         o = bv.get('byteOffset', 0)
-        img['bufferView'] = add_view(bin_[o:o + bv['byteLength']])
+        data = shrink_image(bin_[o:o + bv['byteLength']], img.get('mimeType', ''))
+        img['bufferView'] = add_view(data)
     nodes = j.get('nodes', [])
     for ni in range(len(nodes)):
         nd = nodes[ni]
@@ -379,6 +470,8 @@ def pack_glb(path):
     j['buffers'] = [{'byteLength': len(out)}]
     for key in ('extensionsUsed', 'extensionsRequired'):
         j[key] = sorted(set(j.get(key, [])) | {'KHR_mesh_quantization'})
+    if used_tt:
+        j['extensionsUsed'] = sorted(set(j['extensionsUsed']) | {'KHR_texture_transform'})
     js = json.dumps(j, separators=(',', ':')).encode()
     js += b' ' * (-len(js) % 4)
     total = 12 + 8 + len(js) + 8 + len(out)
