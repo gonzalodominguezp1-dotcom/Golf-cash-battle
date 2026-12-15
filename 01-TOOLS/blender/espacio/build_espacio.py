@@ -52,12 +52,15 @@ PROVISIONAL = {
 
 # Encuadre desde la salida (cámara del juego: 55 grados verticales, unos 14,6 grados mirando hacia abajo; ve el cielo
 # de 0 a ~13 grados de elevación y +-43 grados de acimut). Acimut desde +Y de Blender (eje de tiro) hacia +X.
-SUN_AZ_EL = (-35.0, 10.0)      # el Sol, arriba a la izquierda (cosmos lo pone y hornea su luz con esta dirección)
+SUN_AZ_EL = (-24.0, 6.0)       # el Sol, arriba a la izquierda pero por debajo de los botones del HUD (a -35/10 quedaba
+#                                detrás de «FPS» y «Pantalla» y solo se veía su halo)
 EARTH_AZ_EL = (26.0, 4.0)      # la Tierra, a la derecha
 EARTH_DIST, EARTH_SCALE = 1280.0, 0.4   # radio 470 x 0,4 = 188 m a 1280 m: ~8,4 grados, casi entera en el cielo
-SATURN_AZ_EL = (-12.0, 8.0)    # el gigante anillado, arriba en el centro-izquierda
-FLY_AZ = 55.0                  # carguero que cruza el cielo de -55 a +55 grados (el salto, fuera del encuadre)
-FLY_DIST_R, FLY_EL = 400.0, 5.0
+SATURN_AZ_EL = (-3.0, 8.0)     # el gigante anillado, arriba en el centro, a la derecha del Sol
+FLY_AZ = 50.0                  # carguero que cruza el cielo de -50 a +50 grados (el salto, fuera del encuadre)
+FLY_START_AZ = 10.0            # dónde está en el primer fotograma (fly_offset): entre el gigante y la Tierra
+SUN_SCALE, SUN_GLOW = 0.6, 1.6  # disco y corona del Sol más pequeños y menos intensos (el halo velaba el cielo)
+FLY_DIST_R, FLY_EL = 450.0, 3.0   # la cuerda pasa a ~290 m de la salida
 TEE_CAM = Vector((0.0, -24.5, 1.6))
 
 
@@ -91,6 +94,13 @@ def frame_cosmos(coll, info):
     sc = Vector(info['saturn_center'])
     sat = [o for o in tops if 'saturn' in o.name]
     _move_group(sat, sc, sky(SATURN_AZ_EL) * sc.length, 1.0)
+    for o in tops:
+        if o.name.startswith('nofog_nocast_sun'):
+            o.scale = o.scale * SUN_SCALE
+            for slot in o.material_slots:
+                bs = slot.material.node_tree.nodes.get('Principled BSDF') if slot.material and slot.material.node_tree else None
+                if bs:
+                    bs.inputs['Emission Strength'].default_value = SUN_GLOW
     info['earth_center'] = sky(EARTH_AZ_EL) * EARTH_DIST
     info['earth_radius'] = info.get('earth_radius', 470.0) * EARTH_SCALE
     info['saturn_center'] = sky(SATURN_AZ_EL) * sc.length
@@ -111,9 +121,12 @@ def flypast(ships, coll):
     piv.rotation_euler = (0.0, 0.0, math.atan2(-d.x, d.y))
     piv['fly_speed'] = 16.0
     piv['fly_dist'] = round(d.length, 1)
-    piv['fly_offset'] = round(d.length * 0.62, 1)  # que empiece ya a la vista, entre el gigante y la Tierra
+    # que esté a la vista desde el primer fotograma: el punto de la cuerda en el acimut FLY_START_AZ
+    half = math.sin(math.radians(FLY_AZ))
+    f = (math.cos(math.radians(FLY_AZ)) * math.tan(math.radians(FLY_START_AZ)) + half) / (2 * half)
+    piv['fly_offset'] = round(d.length * f, 1)
     try:
-        ob = fn(name='carguero_vista', seed=1, coll=coll, prefix='nofog_nocast_')
+        ob = fn(name='carguero_vista', seed=1, coll=coll, prefix='nofog_nocast_', trails=True)  # estelas encendidas: se ve a contraluz
     except TypeError:
         ob = fn()
     if isinstance(ob, (list, tuple)):
