@@ -63,10 +63,15 @@ Cada vez que cambian el contorno, la copa o los pits en `courses.js`, hay que re
   - posiciones a SHORT normalizado, con escala uniforme en un nodo hijo `q`;
   - normales a BYTE;
   - colores a UNSIGNED_BYTE;
-  - UV de 0 a 1 a UNSIGNED_SHORT;
-  - índices a 16 bits.
+  - UV a UNSIGNED_SHORT; si salen de 0 a 1 (naves), con `KHR_texture_transform` (offset y escala por material);
+  - fuera las UV de los materiales sin textura;
+  - índices a 16 bits;
+  - imágenes: JPEG a calidad 80 y PNG con alfa a paleta de 256 colores, solo si así pesan menos (sin WebP: el motor
+    no lo carga).
 - **Caras.** Cada cara mira hacia donde se ve, con `oface` o con primitivas orientadas.
 - **Capas planas.** Cada capa va en su nodo `nocast_floor_*`, separada por 1,2 cm o más (ver `02-DOCS/wiki/harness/capas-planas-parpadeo.md`).
 - **Cámara.** A menos de 4,5 m del contorno nada pasa de ~0,55 m. El script comprueba y escribe la distancia libre de cada plataforma satélite.
 - **Presupuesto.** El glb entero debe quedar en ≤ 150k triángulos y ≤ 4 MB. El script escribe las cifras en cada pasada y avisa si se pasa.
+  A 2026-12-15: 3,68 MB (0,86 MB de imágenes), 130k triángulos dibujados (92k únicos); la estación, 33,8k.
+- **Ensamblado.** La nave capital de `populate_traffic` se corre 200 m hacia -X: desde el hoyo mirando atrás tapaba Neptuno.
 - **Diseño.** Todo el diseño es original: no hay naves, logos ni nombres de ninguna franquicia.
