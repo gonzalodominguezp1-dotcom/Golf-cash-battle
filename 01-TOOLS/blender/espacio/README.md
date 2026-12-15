@@ -72,12 +72,13 @@ Cada vez que cambian el contorno, la copa o los pits en `courses.js`, hay que re
 - **Capas planas.** Cada capa va en su nodo `nocast_floor_*`, separada por 1,2 cm o más (ver `02-DOCS/wiki/harness/capas-planas-parpadeo.md`).
 - **Cámara.** A menos de 4,5 m del contorno nada pasa de ~0,55 m. El script comprueba y escribe la distancia libre de cada plataforma satélite.
 - **Presupuesto.** El glb entero debe quedar en ≤ 150k triángulos y ≤ 4 MB. El script escribe las cifras en cada pasada y avisa si se pasa.
-  A 2026-12-15: 3,85 MB (0,86 MB de imágenes), 135k triángulos dibujados (97k únicos); la estación, 34,2k.
+  A 2026-12-15: 3,81 MB (0,82 MB de imágenes), 135,5k triángulos dibujados (97k únicos); la estación, 34,2k.
 - **Ensamblado.** La nave capital de `populate_traffic` se corre 200 m hacia -X: desde el hoyo mirando atrás tapaba Neptuno.
 - **Encuadre desde la salida.** La cámara del juego tiene 55 grados verticales y mira ~14,6 grados hacia abajo, así que solo ve el cielo de 0 a ~13 grados de elevación.
   - `build_espacio.py` pasa a `cosmos.build_cosmos` el Sol en acimut -24 y elevación 6. El acimut se mide desde +Y de Blender (el eje de tiro) hacia +X. En coordenadas del juego, `sunDir` es (-0,405; 0,105; -0,909).
     - Más arriba o más a la izquierda, el Sol queda detrás de los botones del HUD.
-    - El plano del Sol va a 0,6 de tamaño y con emisión 1,6: si no, su corona velaba el cielo.
+    - El plano del Sol de cosmos (disco + corona con alfa) se cambia por un disco opaco sin halo (`sun_disc`,
+      r 22 m, emisión 4): la corona velaba de gris marrón el cielo de la salida. La cúpula no está aclarada hacia el Sol.
   - `frame_cosmos` lleva la Tierra (con su atmósfera y sus satélites) a acimut 26 y elevación 4, a 1280 m y a escala 0,4 (radio 188 m). Su dirección en el juego es (0,437; 0,07; -0,897).
   - El gigante anillado va a acimut -3 y elevación 8.
   - `flypast` añade un carguero de `ships.py` (68 m, con estelas) que cruza el cielo de delante a ~290 m. Es `anim_fly`, y `fly_offset` lo pone a la vista desde el primer fotograma, en acimut 10. El salto queda fuera del encuadre.

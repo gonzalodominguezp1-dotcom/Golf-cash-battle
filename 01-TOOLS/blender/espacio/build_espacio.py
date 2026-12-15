@@ -32,7 +32,7 @@ import traceback
 
 import bpy  # antes que bmesh/mathutils
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
@@ -59,7 +59,7 @@ EARTH_DIST, EARTH_SCALE = 1280.0, 0.4   # radio 470 x 0,4 = 188 m a 1280 m: ~8,4
 SATURN_AZ_EL = (-3.0, 8.0)     # el gigante anillado, arriba en el centro, a la derecha del Sol
 FLY_AZ = 50.0                  # carguero que cruza el cielo de -50 a +50 grados (el salto, fuera del encuadre)
 FLY_START_AZ = 10.0            # dónde está en el primer fotograma (fly_offset): entre el gigante y la Tierra
-SUN_SCALE, SUN_GLOW = 0.6, 1.6  # disco y corona del Sol más pequeños y menos intensos (el halo velaba el cielo)
+SUN_SCALE, SUN_GLOW = 0.6, 4.0  # Sol: disco opaco sin corona (el halo velaba el cielo) y su brillo propio
 FLY_DIST_R, FLY_EL = 450.0, 3.0   # la cuerda pasa a ~290 m de la salida
 TEE_CAM = Vector((0.0, -24.5, 1.6))
 
@@ -83,6 +83,45 @@ def _move_group(obs, c_old, c_new, s=1.0):
         ob.matrix_world = M @ ob.matrix_world
 
 
+def sun_disc(coll, plane, root):
+    """Cambia el plano del Sol de cosmos (disco + corona con alfa) por un disco opaco sin halo.
+
+    La corona del plano, mezclada por alfa, dejaba un velo gris marrón en el cielo de la salida. El disco tiene el
+    mismo tamaño que el de la textura (r 0,16 del plano de 460 m, por SUN_SCALE) y brilla con color propio.
+    """
+    c = plane.matrix_world.translation.copy()
+    n = (-c).normalized()  # mira al centro de la escena
+    a = n.orthogonal().normalized()
+    b = n.cross(a).normalized()
+    r = 0.16 * 230.0 * SUN_SCALE
+    seg = 40
+    verts = [c] + [c + (a * math.cos(2 * math.pi * k / seg) + b * math.sin(2 * math.pi * k / seg)) * r
+                   for k in range(seg)]
+    faces = [(0, 1 + k, 1 + (k + 1) % seg) for k in range(seg)]
+    me = bpy.data.meshes.new('sun_disc')
+    me.from_pydata([tuple(v - c) for v in verts], [], faces)
+    me.update()
+    # la cara debe mirar al centro (hay culling de caras traseras)
+    if me.polygons[0].normal.dot(n) < 0:
+        me.flip_normals()
+    m = bpy.data.materials.new('sol_disco')
+    m.use_nodes = True
+    bs = m.node_tree.nodes.get('Principled BSDF')
+    bs.inputs['Base Color'].default_value = (0, 0, 0, 1)
+    bs.inputs['Emission Color'].default_value = (1.0, 0.93, 0.80, 1)
+    bs.inputs['Emission Strength'].default_value = SUN_GLOW
+    bs.inputs['Roughness'].default_value = 1.0
+    m.use_backface_culling = True
+    me.materials.append(m)
+    ob = bpy.data.objects.new('nofog_nocast_sun', me)
+    bpy.data.objects.remove(plane, do_unlink=True)
+    ob.name = 'nofog_nocast_sun'
+    coll.objects.link(ob)
+    ob.parent = root
+    ob.matrix_world = Matrix.Translation(c)
+    return ob
+
+
 def frame_cosmos(coll, info):
     """Coloca la Tierra (con sus satélites y su atmósfera) y el gigante anillado en el cielo de la salida."""
     bpy.context.view_layer.update()
@@ -96,11 +135,7 @@ def frame_cosmos(coll, info):
     _move_group(sat, sc, sky(SATURN_AZ_EL) * sc.length, 1.0)
     for o in tops:
         if o.name.startswith('nofog_nocast_sun'):
-            o.scale = o.scale * SUN_SCALE
-            for slot in o.material_slots:
-                bs = slot.material.node_tree.nodes.get('Principled BSDF') if slot.material and slot.material.node_tree else None
-                if bs:
-                    bs.inputs['Emission Strength'].default_value = SUN_GLOW
+            sun_disc(coll, o, root)
     info['earth_center'] = sky(EARTH_AZ_EL) * EARTH_DIST
     info['earth_radius'] = info.get('earth_radius', 470.0) * EARTH_SCALE
     info['saturn_center'] = sky(SATURN_AZ_EL) * sc.length
