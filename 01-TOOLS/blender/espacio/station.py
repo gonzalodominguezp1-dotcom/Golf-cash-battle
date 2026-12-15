@@ -1714,12 +1714,9 @@ def place_ship(ships, kind, loc, yaw, scale, name):
         return None
     try:
         try:
-            ob = fn(CTX['coll'], random.Random(7))
+            ob = fn(name=name, seed=7, coll=CTX['coll'], prefix='nocast_', gear=True)
         except TypeError:
-            try:
-                ob = fn(collection=CTX['coll'])
-            except TypeError:
-                ob = fn()
+            ob = fn(coll=CTX['coll'])
         if isinstance(ob, (list, tuple)):
             ob = ob[0]
         if ob is None:
@@ -1731,7 +1728,6 @@ def place_ship(ships, kind, loc, yaw, scale, name):
         ob.location = loc
         ob.rotation_euler = (0, 0, yaw)
         ob.scale = (scale, scale, scale)
-        ob.name = name
         ob.parent = CTX['root']
         return ob
     except Exception as e:  # noqa: BLE001
@@ -1795,7 +1791,7 @@ def build_bay(S, M, x, y, face, ships=None):
                  Mb @ Vector((r1 * math.cos(a1), r1 * math.sin(a1), z0 + 0.012)), Mb @ Vector((r1 * math.cos(a0), r1 * math.sin(a0), z0 + 0.012))]
             oface(dk, q, 0xf2c014, (0, 0, 1))
     # nave aparcada
-    ob = place_ship(ships, 'make_fighter', Mb @ Vector((0, 0.5, z0 + 1.0)), yaw, 1.0, 'nocast_bay_ship')
+    ob = place_ship(ships, 'make_fighter', Mb @ Vector((0, 0.5, z0 + 1.6)), yaw, 1.0, 'nocast_bay_ship')
     if ob is None:
         fallback_ship(st, th, Mb @ Matrix.Translation((0, 0.5, z0 + 0.6)), 1.0)
     # grúa pórtico delante de la boca

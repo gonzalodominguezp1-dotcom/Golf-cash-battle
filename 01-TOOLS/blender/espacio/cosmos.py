@@ -619,7 +619,8 @@ def tex_clouds(seed):
     v = c + 0.25 * streaks + belt
     a = smoothstep(0.02, 0.42, v) * 0.95
     a *= smoothstep(84, 70, np.abs(alat)) * 0.5 + 0.5
-    rgb = np.ones((len(p), 3)) * (0.92 + 0.08 * smoothstep(0.2, 0.6, v))[:, None]
+    a = np.round(a * 48) / 48  # menos niveles: el PNG pesa mucho menos y no se nota
+    rgb = np.ones((len(p), 3))
     arr = np.concatenate([rgb, a[:, None]], 1).reshape(H, W, 4)
     return make_image('cosmos_clouds', arr, 'PNG')
 
