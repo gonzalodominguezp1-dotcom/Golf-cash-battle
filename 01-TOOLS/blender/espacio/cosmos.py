@@ -849,7 +849,7 @@ def build_sky(coll, root, M, rng):
             d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1)))
         d.normalize()
         m = rng.random() ** 2.6  # brillo (pocas brillantes)
-        size = 1.5 + 3.0 * m
+        size = 1.3 + 2.6 * m
         tint = rng.choice([0, 1, 1, 2, 2, 2, 3, 3, 4, 5, 6, 7])
         lvl = min(7, int(m * 9.5 + rng.random() * 1.5))
         ui = ((lvl * 8 + tint) + 0.5) / 64
@@ -863,7 +863,7 @@ def build_sky(coll, root, M, rng):
         # la cara mira al centro
         stars.add([pts[0], pts[2], pts[1]], [(0, 1, 2)], [[(ui, 0.5)] * 3])
     # estrellas brillantes con cuatro destellos
-    for k in range(90):
+    for k in range(36):
         d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))).normalized()
         tint = rng.choice([0, 1, 2, 2, 3, 4, 6, 7])
         ui = ((7 * 8 + tint) + 0.5) / 64
@@ -872,8 +872,8 @@ def build_sky(coll, root, M, rng):
         aa = a * math.cos(rot) + b * math.sin(rot)
         bb = d.cross(aa).normalized()
         c = d * (STAR_R - 25)
-        core = 3.0 + 3.5 * rng.random()
-        spike = core * (3.0 + 2.5 * rng.random())
+        core = 2.4 + 2.4 * rng.random()
+        spike = core * (2.2 + 1.6 * rng.random())
         thin = core * 0.28
         for ax1, ax2 in ((aa, bb), (bb, -aa)):
             pts = [c - ax1 * spike, c - ax2 * thin, c + ax1 * spike, c + ax2 * thin]
