@@ -843,7 +843,7 @@ class Site:
                 if mouth is None or d < abs(mouth - ty):
                     mouth = ay
         mouth = mouth if mouth is not None else ty - back * 6
-        ix0, ix1 = wx0 - CLEAR - 0.1, wx1 + CLEAR + 0.1     # caras de dentro de las paredes
+        ix0, ix1 = wx0 - CLEAR - 0.5, wx1 + CLEAR + 0.5     # caras de dentro de las paredes (costillas de 0,35 m)
         iyb = edge + back * (CLEAR + 0.1)                    # cara de dentro del fondo
         wall_front = mouth - back * (-CLEAR - 0.1)            # las paredes empiezan a CLEAR de la boca
         roof_front = mouth - back * (-1.5)                    # el techo vuela hasta 1,5 m de la boca
