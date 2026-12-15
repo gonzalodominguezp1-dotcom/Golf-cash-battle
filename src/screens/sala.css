@@ -1,6 +1,13 @@
 /* Sala (R5). Las clases .friend*, .party-*, .chip-btn y .overlay vienen de style.css y screens.css; aquí solo lo propio de la pantalla.
    Ancho de escritorio: el mismo que el de matchmaking (--screen-wide, en :root de style.css). */
 .screen.sala { max-width: var(--screen-wide); }
+
+/* Escritorio (≥900 px): la sala ocupa toda la ventana, igual que matchmaking (screens.css). El fondo cubre
+   el alto completo y las cajas usan el mismo ancho que la pantalla de matchmaking. Móvil no cambia. */
+@media (min-width: 900px) {
+  .screen.sala { max-width: none; width: 100%; min-height: 100dvh; margin: 0; box-sizing: border-box; padding: 24px 32px calc(env(safe-area-inset-bottom, 0px) + 100px); }
+  .sala .sala-body { padding-left: 0; padding-right: 0; }
+}
 .sala .sala-body { display: grid; gap: 14px; align-content: start; min-width: 0; padding: 8px calc(env(safe-area-inset-right, 0px) + 12px) calc(env(safe-area-inset-bottom, 0px) + 72px) calc(env(safe-area-inset-left, 0px) + 12px); box-sizing: border-box; min-height: 100%; }
 .sala .sala-body > * { min-width: 0; }
 .sala .sala-card { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: rgba(8, 16, 30, 0.72); border: 1px solid rgba(255, 255, 255, 0.12); min-width: 0; box-sizing: border-box; }
