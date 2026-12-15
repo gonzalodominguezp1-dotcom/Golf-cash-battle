@@ -551,7 +551,7 @@ export const THEMES = {
     sunIntensity: 3.1,
     sunGlow: 1.6,
     // hacia el Sol del modelo (PLATAFORMA, 2026-12-15): a la izquierda y por delante, bajo; se ve desde la salida
-    sunDir: [-0.565, 0.174, -0.807],
+    sunDir: [-0.405, 0.105, -0.909],
     ambient: 0.6,
     hemiSky: 0x5a78b8,
     hemiGround: 0x161c2c,

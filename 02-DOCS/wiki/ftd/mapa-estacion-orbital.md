@@ -56,8 +56,8 @@ Coordenadas del juego (x, z); -z es hacia delante. Pista de 20 x 44,6 m.
 - **Motor**: muros de neón cian y blanco, las paredes y el borde de rayas de peligro de los huecos (sin fondo:
   `pit.floor.open`, por el hueco se ve el espacio del modelo), placas de gravedad
   (búnkeres violetas), propulsores, rampa, orbes, radar y grúa (aspas), droide y caja (bloques), portal y el hoyo.
-- **Luz del tema** (coordenadas del juego, hacia la fuente): Sol `sunDir = [-0.565, 0.174, -0.807]` (izquierda, por
-  delante y bajo; en Blender (-0.565, 0.807, 0.174)), blanco cálido 0xfff3e0, intensidad 3,1. Relleno azul de la Tierra
+- **Luz del tema** (coordenadas del juego, hacia la fuente): Sol `sunDir = [-0.405, 0.105, -0.909]` (izquierda, por
+  delante y bajo; en Blender (-0.405, 0.909, 0.105)), blanco cálido 0xfff3e0, intensidad 3,1. Relleno azul de la Tierra
   desde la Tierra del modelo, dirección (0,437; 0,07; -0,897) (`[8.74, 1.4, -17.94]`), por encima del horizonte, 0x6fa8ff, 0,7. Hemisferio 0x5a78b8 / 0x161c2c. Exposición 1,15. Niebla
   0x02040c de 400 a 2200 m. El cielo del motor (esfera de 180 m, sin niebla) queda detrás del modelo.
 
