@@ -543,7 +543,7 @@ export const THEMES = {
   // relleno azul de la Tierra desde la derecha y algo por delante, y muros de neón cian y blanco (wallNeon: solo los muros, sin
   // el entorno neón). Todo lo de fuera de la pista es del modelo
   space: {
-    sound: 'wind',
+    sound: 'space',
     skyTop: 0x010208,
     skyHorizon: 0x070d22,
     skyAway: 0x03060f,
