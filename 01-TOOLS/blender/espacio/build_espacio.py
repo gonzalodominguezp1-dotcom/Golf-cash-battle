@@ -70,6 +70,24 @@ def reset():
     return coll, root
 
 
+def check_low(S, coll, h=0.6, near=station.CLEAR - 0.05):
+    """Vértices a más de h m de alto y a menos de near m del contorno (sin contar el techo, que va alto)."""
+    bpy.context.view_layer.update()  # matrix_world al día (piezas colocadas después de construirlas)
+    x0, x1, y0, y1 = S.box
+    bad = {}
+    for ob in coll.all_objects:
+        if ob.type != 'MESH' or ob.name.startswith('nocast_ceil_'):
+            continue
+        Mw = ob.matrix_world
+        for v in ob.data.vertices:
+            p = Mw @ v.co
+            if p.z <= h or p.z > 40 or not (x0 - near <= p.x <= x1 + near and y0 - near <= p.y <= y1 + near):
+                continue
+            if S.track_dist(p.x, p.y) < near:
+                bad[ob.name] = max(bad.get(ob.name, 0), round(p.z, 2))
+    return sorted(bad.items())
+
+
 def count_tris(coll):
     """Triángulos por nodo de primer nivel (las mallas enlazadas cuentan una vez por objeto: es lo que se dibuja)."""
     total = 0
@@ -196,6 +214,14 @@ def render_checks(S, outdir, only='', samples=24, res=(1280, 720), gpu=False, su
     fo = bpy.data.objects.new('earthfill', fl)
     sc.collection.objects.link(fo)
     fo.rotation_euler = Vector((0.5, 0.6, -0.2)).normalized().to_track_quat('Z', 'Y').to_euler()
+    # lo lejano (cúpula del cielo, planetas, naves lejanas: nofog_) no tapa el sol en Cycles
+    for ob in bpy.data.objects:
+        chain, o = [], ob
+        while o:
+            chain.append(o.name)
+            o = o.parent
+        if any(n.startswith('nofog_') for n in chain):
+            ob.visible_shadow = False
     cam = bpy.data.cameras.new('cam')
     co = bpy.data.objects.new('cam', cam)
     sc.collection.objects.link(co)
@@ -208,13 +234,13 @@ def render_checks(S, outdir, only='', samples=24, res=(1280, 720), gpu=False, su
     pit = S.pits[0] if S.pits else None
     shots = [
         ('tee', Vector((tx - d.x * 3.5, ty - d.y * 3.5, 1.6)), Vector((tx + d.x * 8, ty + d.y * 8, 0.3)), 60),
-        ('side', Vector((x1 + 45, my - 20, -3.0)), Vector((mx, my, -1.0)), 50),
+        ('side', Vector((x0 - 50, my - 22, -5.0)), Vector((mx, my, -1.5)), 55),
         ('overview', Vector((mx + 55, my - 75, 60)), Vector((mx, my, -2)), 50),
         ('cup', Vector((cx + 1.5, cy + 3.5, 1.6)), Vector((tx, ty, 0.3)), 60),
     ]
     if pit:
         px, py = (pit[0] + pit[1]) / 2, (pit[2] + pit[3]) / 2
-        shots.append(('pit', Vector((px + 1.0, pit[2] - 3.0, 2.2)), Vector((px, py + 1.0, -6.0)), 60))
+        shots.append(('pit', Vector((px + 0.5, pit[2] - 1.2, 1.6)), Vector((px, py + 2.0, -8.0)), 70))
     shots.append(('below', Vector((mx - 40, my - 30, -18)), Vector((mx, my, -3)), 55))
     out = []
     for name, pos, look, fov in shots:
@@ -410,6 +436,8 @@ def main():
             traceback.print_exc()
             print('aviso: ships.populate_traffic ha fallado; sin tráfico')
     print('plataformas satélite (distancia libre a la pista, debe ser >= 4,5 m):', report)
+    bad = check_low(S, coll)
+    print('comprobación de la cámara (nada > 0,6 m a menos de 4,5 m del contorno):', 'bien' if not bad else bad[:12])
     st_tris = sum(station.STATS.values())
     tris, per = count_tris(coll)
     for name, t in sorted(per.items(), key=lambda kv: -kv[1])[:24]:

@@ -481,7 +481,7 @@ def tex_sky(seed, gal_n, gal_c):
     band = np.exp(-(d / 0.11) ** 2) * (0.55 + 0.75 * clump) + 0.35 * np.exp(-(d / 0.3) ** 2)
     bulge = np.exp(-(ang_c / 0.45) ** 2) * np.exp(-(d / 0.16) ** 2)
     dust = smoothstep(0.05, 0.45, fbm(p * 5.0 + 3.1, 6, seed=seed + 2)) * np.exp(-(d / 0.06) ** 2)
-    glow = (band * 0.55 + bulge * 1.1) * (1 - 0.85 * dust)
+    glow = (band * 0.95 + bulge * 1.4) * (1 - 0.85 * dust)
     col = np.zeros((len(p), 3))
     col += C(0.010, 0.012, 0.026)  # fondo
     col += glow[:, None] * lerp(C(0.11, 0.13, 0.19), C(0.28, 0.22, 0.15), np.clip(bulge * 1.8, 0, 1))
@@ -531,12 +531,13 @@ def tex_sun():
     streak = (0.6 + 0.4 * fbm(pp * 2.5, 4, seed=5)).reshape(N, N)
     rays = 0.5 + 0.5 * np.cos(th * 6 + 0.4) ** 8
     ro = np.clip(r - rd, 0, None)
-    corona = 0.85 * np.exp(-ro / 0.035) + 0.40 * np.exp(-ro / 0.13) * streak + 0.18 * np.exp(-ro / 0.32) * (0.6 + 0.4 * rays)
-    corona *= smoothstep(1.0, 0.75, r)
-    a = np.clip(disc + corona * (1 - disc), 0, 1)
+    corona = 0.85 * np.exp(-ro / 0.035) + 0.40 * np.exp(-ro / 0.13) * streak + 0.18 * np.exp(-ro / 0.17) * (0.6 + 0.4 * rays)
+    corona *= smoothstep(0.98, 0.5, r)
+    # la corona va con color pleno y poca alfa: así solo SUMA luz y no oscurece las estrellas de detrás
+    a = np.clip(disc + 0.55 * corona * (1 - disc), 0, 1)
     c_disc = lerp(C(1.0, 0.86, 0.62), C(1.0, 0.99, 0.95), limb ** 0.4)
-    c_cor = lerp(C(1.0, 0.62, 0.30), C(1.0, 0.92, 0.75), np.clip(np.exp(-ro / 0.08), 0, 1))
-    rgb = c_disc * disc[..., None] + c_cor * (1 - disc[..., None]) * np.clip(0.35 + 0.65 * np.exp(-ro / 0.05), 0, 1)[..., None]
+    c_cor = lerp(C(1.0, 0.66, 0.36), C(1.0, 0.93, 0.78), np.clip(np.exp(-ro / 0.08), 0, 1))
+    rgb = c_disc * disc[..., None] + c_cor * (1 - disc[..., None])
     return make_image('cosmos_sun', np.concatenate([rgb, a[..., None]], 2), 'PNG')
 
 
@@ -602,7 +603,7 @@ def tex_earth(seed):
     city = np.clip(city * 1.6, 0, 1)
     ec = city[:, None] * C(1.0, 0.72, 0.38)
     img_e = make_image('cosmos_earth_lights', ec.reshape(H2, W2, 3), 'JPEG', 80)
-    return img_c, img_r, img_e
+    return img_c, img_r, img_e, land.reshape(H, W)
 
 
 def tex_clouds(seed):
@@ -613,11 +614,11 @@ def tex_clouds(seed):
     sw = np.stack([fbm(p * 2.0, 4, seed=seed + 40 + k) for k in range(3)], 1)
     q = p + 0.45 * sw
     q = q * np.array([1.0, 1.0, 1.7])
-    c = fbm(q * 2.6, 7, gain=0.55, seed=seed + 44)
-    streaks = fbm(q * np.array([7.0, 7.0, 20.0]), 4, seed=seed + 45)
+    c = fbm(q * 4.2, 7, gain=0.58, seed=seed + 44)
+    streaks = fbm(q * np.array([10.0, 10.0, 30.0]), 4, seed=seed + 45)
     belt = 0.12 * np.exp(-((np.abs(alat) - 55) / 12) ** 2) + 0.06 * np.exp(-(alat / 8) ** 2)
     v = c + 0.25 * streaks + belt
-    a = smoothstep(0.02, 0.42, v) * 0.95
+    a = smoothstep(0.0, 0.38, v) ** 1.3 * 0.95
     a *= smoothstep(84, 70, np.abs(alat)) * 0.5 + 0.5
     a = np.round(a * 48) / 48  # menos niveles: el PNG pesa mucho menos y no se nota
     rgb = np.ones((len(p), 3))
@@ -671,7 +672,7 @@ def tex_atmo(center, R, Rs, sun, view=Vector((0, 0, 0))):
         tint += (dens * light * ds)[:, None] * lerp(C(0.30, 0.55, 1.0), C(1.0, 0.55, 0.30), sunset * 0.7)
     g = glow / Hsc
     col = tint / np.maximum(glow, 1e-9)[:, None]
-    inten = 1 - np.exp(-g * 0.10)
+    inten = 1 - np.exp(-g * 0.075)
     alpha = np.clip(inten * 1.15, 0, 1) * 0.9
     rgb = col * np.clip(inten / np.maximum(alpha, 1e-6), 0, 1.5)[:, None]
     rgb = np.clip(rgb, 0, 1)
@@ -722,7 +723,7 @@ def tex_saturn(seed, M_world, center, R, ring_in, ring_out, ring_tex_alpha, sun)
     rr = np.linalg.norm(hitp, axis=1) / R
     shadow = np.where((tt > 0) & (rr > ring_in) & (rr < ring_out), ring_tex_alpha(rr), 0.0)
     lit = lit * (1 - 0.85 * shadow)
-    out = c * (0.035 + 0.965 * lit)[:, None] * 1.0
+    out = c * (0.07 + 0.93 * lit)[:, None]
     return make_image('cosmos_saturn', out.reshape(H, W, 3), 'JPEG', 86)
 
 
@@ -787,7 +788,7 @@ def tex_neptune(seed, M_world, sun):
     Rm = np.array(M_world.to_3x3())
     nw = p @ Rm.T
     lit = _lambert(nw, np.array(sun))
-    out = base * (0.03 + 0.97 * lit)[:, None]
+    out = base * (0.06 + 0.94 * lit)[:, None]
     return make_image('cosmos_neptune', out.reshape(H, W, 3), 'JPEG', 86)
 
 
@@ -902,15 +903,38 @@ def build_sun(coll, root, M, sun):
     return g.build('nofog_nocast_sun', [M['sun']], coll, root, loc=c, smooth=False)
 
 
-def build_earth(coll, root, M, rng, sun, seed):
-    c = sky_dir(62, -14) * EARTH_D
+def _best_face(land, tilt, c, sun):
+    """Giro inicial de la Tierra (rad, eje Z local) para que la pista vea continentes de día."""
+    if land is None:
+        return 0.0
+    H, W = land.shape
+    sub = land[::8, ::8]
+    p, _ = sphere_dirs(W // 8, H // 8)
+    Ri = np.array(tilt.to_matrix().inverted())
+    view = Ri @ np.array((-c).normalized())
+    sl = Ri @ np.array(sun)
+    best, ba = -1, 0.0
+    for k in range(72):
+        a = 2 * math.pi * k / 72
+        ca, sa = math.cos(a), math.sin(a)
+        # rotar la Tierra a: el punto local p queda en Rz(a) p
+        q = p @ np.array([[ca, sa, 0], [-sa, ca, 0], [0, 0, 1]])
+        w = np.clip(q @ view, 0, None) ** 2 * (0.3 + np.clip(q @ sl, 0, None))
+        score = (w * sub.ravel()).sum() / w.sum()
+        if score > best:
+            best, ba = score, a
+    return ba
+
+
+def build_earth(coll, root, M, rng, sun, seed, land=None):
+    c = sky_dir(63, -8) * EARTH_D
     # eje inclinado: el norte algo hacia la cámara y ladeado
     tilt = (Matrix.Rotation(math.radians(-24), 4, 'X') @ Matrix.Rotation(math.radians(18), 4, 'Y')).to_quaternion()
     et = empty('nofog_earth_tilt', coll, loc=c, parent=root, rot=tilt, size=50)
     g, nrm = uv_sphere(EARTH_R, 72, 36)
     earth = g.build('nofog_nocast_anim_orbit_earth', [M['earth']], coll, et, normals=nrm)
     orbit(earth, 0.004)
-    earth.rotation_euler = (0, 0, 0)
+    earth.rotation_euler = (0, 0, _best_face(land, tilt, c, sun))
     g, nrm = uv_sphere(EARTH_R * 1.012, 56, 28)
     clouds = g.build('nofog_nocast_anim_orbit_earth_clouds', [M['clouds']], coll, et, normals=nrm)
     orbit(clouds, 0.0065)
@@ -1055,7 +1079,7 @@ def build_satellites(coll, root, M, rng, earth_c):
 
 
 def build_saturn(coll, root, M, sun, seed):
-    c = sky_dir(-24, 17) * SATURN_D
+    c = sky_dir(21, 13) * SATURN_D
     view = (-c).normalized()
     up = Vector((0, 0, 1))
     up_p = (up - view * up.dot(view)).normalized()
@@ -1087,7 +1111,7 @@ def build_saturn(coll, root, M, sun, seed):
 
 
 def build_neptune(coll, root, M, sun, seed):
-    c = sky_dir(21, 8) * NEPTUNE_D
+    c = sky_dir(150, 6) * NEPTUNE_D
     q = (Matrix.Rotation(math.radians(28), 4, 'Y') @ Matrix.Rotation(math.radians(-15), 4, 'X')).to_quaternion()
     Mw = q.to_matrix().to_4x4()
     img = tex_neptune(seed, Mw, sun)
@@ -1149,7 +1173,7 @@ def rock_mesh(name, subdiv, seed, mat):
     return me
 
 
-def build_belt(coll, root, M, rng, seed):
+def build_belt(coll, root, M, rng, seed, keep_clear=()):
     """Cinturón de rocas alrededor de la estación (dos pivotes en sentidos y planos distintos)."""
     bases = [rock_mesh('cosmos_rock_a', 2, seed + 1, M['rock']), rock_mesh('cosmos_rock_b', 2, seed + 2, M['rock']),
              rock_mesh('cosmos_rock_c', 1, seed + 3, M['rock']), rock_mesh('cosmos_rock_d', 1, seed + 4, M['rock']),
@@ -1181,6 +1205,13 @@ def build_belt(coll, root, M, rng, seed):
             bi = rng.choice([0, 1]) if big else rng.choice([0, 1, 2, 3, 4])
             spin = rng.random() < 0.35
             nm = f'nocast_anim_orbit_rock{idx}' if spin else f'nocast_rock{idx}'
+            # que al empezar ninguna roca tape a los planetas lejanos (se gira la roca por su órbita)
+            Mt = Matrix.Translation((0, 0, -6)) @ tilt.to_matrix().to_4x4()
+            for _ in range(12):
+                w = (Mt @ Vector((math.cos(ang) * rad, math.sin(ang) * rad, z))).normalized()
+                if all(w.dot(kc.normalized()) < math.cos(math.radians(9)) for kc in keep_clear):
+                    break
+                ang += 0.35
             ob = bpy.data.objects.new(nm, bases[bi])
             coll.objects.link(ob)
             ob.parent = pv
@@ -1212,12 +1243,12 @@ def build_cosmos(collection=None, seed=22, sun_dir=None, tmp_dir=None):
     gal_n = Vector((0.55, -0.25, 0.80)).normalized()
     gal_c = _basis(gal_n)[0]
     cells, foil, hull, rock = tex_tiles(seed)
-    e_col, e_rough, e_lights = tex_earth(seed)
+    e_col, e_rough, e_lights, LAND = tex_earth(seed)
     M = {
         'sky': mat_glow('cosmos_sky', tex_sky(seed, tuple(gal_n), tuple(gal_c)), 1.0),
         'stars': mat_glow('cosmos_stars', tex_palette(), 2.2, closest=True),
         'stars_bright': mat_glow('cosmos_stars_bright', bpy.data.images['cosmos_star_palette'], 4.0, closest=True),
-        'sun': mat_glow('cosmos_sun', tex_sun(), 6.0, alpha=True),
+        'sun': mat_glow('cosmos_sun', tex_sun(), 3.0, alpha=True),
         'earth': mat_lit('cosmos_earth', e_col, rough_img=e_rough, emit_img=e_lights, emit_strength=1.0),
         'clouds': mat_lit('cosmos_clouds', tex_clouds(seed), rough=1.0, alpha=True),
         'foil': mat_lit('cosmos_foil', foil, rough=0.38, metal=0.5),
@@ -1228,11 +1259,11 @@ def build_cosmos(collection=None, seed=22, sun_dir=None, tmp_dir=None):
     }
     build_sky(coll, root, M, rng)
     sun_ob = build_sun(coll, root, M, sun)
-    earth_c, _ = build_earth(coll, root, M, rng, sun, seed)
+    earth_c, _ = build_earth(coll, root, M, rng, sun, seed, LAND)
     build_satellites(coll, root, M, rng, earth_c)
     saturn_c = build_saturn(coll, root, M, sun, seed)
     neptune_c = build_neptune(coll, root, M, sun, seed)
-    build_belt(coll, root, M, rng, seed)
+    build_belt(coll, root, M, rng, seed, keep_clear=(saturn_c, neptune_c))
 
     objs = {o.name: o for o in coll.objects if o.name.startswith(('nofog_', 'nocast_'))}
     imgs = [im for im in bpy.data.images if im.name.startswith('cosmos_')]

@@ -508,10 +508,11 @@ def rod(acc, p0, p1, r, col, n=6, caps=False):
         acc.add(cyl(r, L, n, caps=caps), col, M)
 
 
-def beam(acc, p0, p1, w, h, col):
+def beam(acc, p0, p1, w, h, col, caps=True):
     M, L = aim(p0, p1)
     if L > 1e-6:
-        acc.add(box(-w / 2, w / 2, -h / 2, h / 2, 0, L), col, M)
+        v, f = box(-w / 2, w / 2, -h / 2, h / 2, 0, L)
+        acc.add((v, f if caps else f[2:]), col, M)
 
 
 def truss(acc, p0, p1, w, col, bay=1.6, r=0.05, n=4):
@@ -678,7 +679,7 @@ def make_image(name, rgba, fmt='JPEG'):
     img.filepath_raw = path
     img.file_format = fmt
     sc = bpy.context.scene
-    sc.render.image_settings.quality = 86
+    sc.render.image_settings.quality = 80
     img.save()
     img.pack()
     return img
@@ -1468,20 +1469,20 @@ def build_rails(S, M, gaps=()):
         L = e.length
         if L < 0.05:
             continue
-        k = max(1, round(L / 1.8))
+        k = max(1, round(L / 2.4))
         pts = [a + e * (j / k) for j in range(k + 1)]
         for j in range(k):
             p, q = pts[j], pts[j + 1]
             if gapped(p) or gapped(q):
                 continue
-            beam(rl, (p.x, p.y, 0.47), (q.x, q.y, 0.47), 0.07, 0.06, 0xd7dbe0)
-            beam(rl, (p.x, p.y, 0.24), (q.x, q.y, 0.24), 0.04, 0.04, 0x9aa1ab)
-            # pie de chapa (zócalo) con aviso
-            beam(rl, (p.x, p.y, 0.05), (q.x, q.y, 0.05), 0.04, 0.1, 0xe0661a)
+            beam(rl, (p.x, p.y, 0.47), (q.x, q.y, 0.47), 0.07, 0.06, 0xd7dbe0, caps=False)
+            beam(rl, (p.x, p.y, 0.25), (q.x, q.y, 0.25), 0.035, 0.035, 0x9aa1ab, caps=False)
+            # pie de chapa (zócalo) naranja
+            beam(rl, (p.x, p.y, 0.05), (q.x, q.y, 0.05), 0.04, 0.1, 0xe0661a, caps=False)
         for j, p in enumerate(pts[:-1] if i < n else pts):
             if gapped(p):
                 continue
-            beam(rl, (p.x, p.y, 0.0), (p.x, p.y, 0.5), 0.06, 0.06, 0xb8bec8)
+            beam(rl, (p.x, p.y, 0.0), (p.x, p.y, 0.5), 0.06, 0.06, 0xb8bec8, caps=False)
     # balizas en los vértices de la cubierta
     for i, (x, y) in enumerate(offset_poly(D, -0.55)):
         if gapped((x, y)):
@@ -1523,7 +1524,7 @@ def build_rails(S, M, gaps=()):
                 # carro de mangueras
                 Mx = TRS((p.x, p.y, 0), yaw)
                 rl.add(cbox(0.9, 0.5, 0.18, 0.08), 0x5a616c, Mx)
-                rl.add(cyl(0.22, 0.4, 12, z0=-0.2), 0xd9661f, Mx @ Matrix.Translation((0, 0, 0.45)) @ Matrix.Rotation(math.pi / 2, 4, 'Y'))
+                rl.add(cyl(0.22, 0.4, 12, z0=-0.2), 0xd9661f, Mx @ Matrix.Translation((0, 0, 0.3)) @ Matrix.Rotation(math.pi / 2, 4, 'Y'))
                 for sx in (-0.35, 0.35):
                     rl.add(cyl(0.08, 0.06, 8, z0=-0.03), 0x22252a, Mx @ Matrix.Translation((sx, 0.27, 0.08)) @ Matrix.Rotation(math.pi / 2, 4, 'X'))
             else:
@@ -1760,7 +1761,7 @@ def place_ship(ships, kind, loc, yaw, scale, name):
         return None
     try:
         try:
-            kw = {'fold': 1.0} if kind == 'make_shuttle' else {}
+            kw = {'fold': 0.0} if kind == 'make_shuttle' else {}
             ob = fn(name=name, seed=7, coll=CTX['coll'], prefix='nocast_', gear=True, **kw)
         except TypeError:
             ob = fn(coll=CTX['coll'])
@@ -1993,12 +1994,15 @@ def build_solar(S, M, root, sun, length=30.0, side=-1, z=-1.0):
             n_up = Mx.to_3x3() @ Vector((0, 0, 1))
             uvs = [atlas_uv('solar', 0, 0), atlas_uv('solar', 1, 0), atlas_uv('solar', 1, 1), atlas_uv('solar', 0, 1)]
             oface(sp, q, WHITE, n_up, uvs)
-            # dorso
-            qb = [p - n_up * 0.04 for p in q]
+            # dorso y canto (un marco de chapa: la cara de las células va 1 cm por encima)
+            qb = [p - n_up * 0.06 for p in q]
             oface(st, qb, 0x9aa1ab, -n_up)
-            # marco
             for p0, p1 in zip(q, q[1:] + q[:1]):
-                beam(st, p0 - n_up * 0.02, p1 - n_up * 0.02, 0.07, 0.07, 0xb0b7c0)
+                out = (p1 - p0).cross(n_up).normalized()
+                ctr = sum(q, Vector()) / 4
+                if out.dot((p0 + p1) / 2 - ctr) < 0:
+                    out = -out
+                oface(st, [p0 + n_up * 0.0, p1, p1 - n_up * 0.06, p0 - n_up * 0.06], 0xb0b7c0, out)
             rod(st, Mx @ Vector((0, 0.0, 0)), Mx @ Vector((0, 0.7 * sg, 0)), 0.06, 0x8a919b, 4)
         t += pw + 0.5
         k += 1
@@ -2032,7 +2036,7 @@ def build_docking(S, M, start, direction, length, ships=None, tag='n'):
     # nave atracada: morro hacia fuera
     tip = Mt @ Vector((0, 0, L + 1.3))
     yaw = math.atan2(d.y, d.x) - math.pi / 2
-    ob = place_ship(ships, 'make_shuttle', tip + d * 4.0, yaw, 1.0, 'docked_ship_%s' % tag)
+    ob = place_ship(ships, 'make_shuttle', tip + d * 4.0 - Vector((0, 0, 1.2)), yaw, 1.0, 'docked_ship_%s' % tag)
     if ob is None:
         fallback_ship(st, th, TRS(tip + d * 3.6 - Vector((0, 0, 0.5)), yaw), 1.0)
     st.build('nocast_dock_%s' % tag, M['hull'])
@@ -2160,8 +2164,9 @@ def build_station(S, M, ships=None, sun=(-0.6, 0.35, 0.45)):
     # brazos de atraque por delante (más allá del hoyo)
     front = 1 if S.tee[1] < cy else -1
     yf = y1 if front > 0 else y0
-    build_docking(S, M, (cx - 4.0, yf - 1.0 * front), (-0.35, front), 20.0, ships, 'n')
-    build_docking(S, M, (cx + 5.0, yf - 1.0 * front), (0.5, front), 16.0, ships, 'e')
+    # en las esquinas de delante, abiertos hacia fuera: las naves atracadas no tapan el fondo desde la salida
+    build_docking(S, M, (x0 + 6.0, yf - 1.5 * front), (-0.75, front), 18.0, ships, 'n')
+    build_docking(S, M, (x1 - 6.0, yf - 1.5 * front), (0.45, front), 13.0, ships, 'e')
     # anillo habitable a lo lejos, por delante y a la derecha; dron de mantenimiento junto a la bahía
     build_ring(S, M, (cx + 55.0, yf + front * 70.0, 14.0), 26.0)
     build_drone(S, M, x1 + 4.0, cy - 9.0, 5.5)

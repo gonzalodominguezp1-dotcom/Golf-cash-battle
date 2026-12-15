@@ -561,7 +561,7 @@ export const THEMES = {
     grass: ['#5c6676', '#4c5566'], // chapa gris azulada (solo se ve si el modelo no carga: la cubierta es del modelo)
     terrainOffset: -0.4,
     waterLevel: -6,
-    trees: ['rockpile'],
+    trees: ['round'],
     flowers: false,
     stars: true,
     // sin suelo natural: ni hierba ni río (el terreno, el decorado y el fondo del motor los oculta el modelo)
@@ -573,7 +573,8 @@ export const THEMES = {
     fogFar: 2200,
     // un poco más de exposición: la cubierta de metal oscuro se lee bien con el Sol duro
     exposure: 1.15,
-    attractions: 'night',
+    // reparto fijo (no plantan hierba: flora.grass 0); así no depende de las estrellas
+    grassMix: 'meadow', attractions: 'night',
   },
 };
 
