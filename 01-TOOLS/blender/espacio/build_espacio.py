@@ -53,11 +53,11 @@ PROVISIONAL = {
 # Encuadre desde la salida (cámara del juego: 55 grados verticales, unos 14,6 grados mirando hacia abajo; ve el cielo
 # de 0 a ~13 grados de elevación y +-43 grados de acimut). Acimut desde +Y de Blender (eje de tiro) hacia +X.
 SUN_AZ_EL = (-35.0, 10.0)      # el Sol, arriba a la izquierda (cosmos lo pone y hornea su luz con esta dirección)
-EARTH_AZ_EL = (26.0, 5.0)      # la Tierra, a la derecha
+EARTH_AZ_EL = (26.0, 4.0)      # la Tierra, a la derecha
 EARTH_DIST, EARTH_SCALE = 1280.0, 0.4   # radio 470 x 0,4 = 188 m a 1280 m: ~8,4 grados, casi entera en el cielo
 SATURN_AZ_EL = (-12.0, 8.0)    # el gigante anillado, arriba en el centro-izquierda
 FLY_AZ = 55.0                  # carguero que cruza el cielo de -55 a +55 grados (el salto, fuera del encuadre)
-FLY_DIST_R, FLY_EL = 520.0, 4.0
+FLY_DIST_R, FLY_EL = 400.0, 5.0
 TEE_CAM = Vector((0.0, -24.5, 1.6))
 
 
@@ -86,7 +86,7 @@ def frame_cosmos(coll, info):
     root = info.get('root')
     tops = [o for o in coll.all_objects if o.parent == root]
     ec = Vector(info['earth_center'])
-    earth = [o for o in tops if 'earth' in o.name or o.name.startswith('nofog_sat')]
+    earth = [o for o in tops if 'earth' in o.name or (o.name.startswith('nofog_sat') and 'saturn' not in o.name)]
     _move_group(earth, ec, sky(EARTH_AZ_EL) * EARTH_DIST, EARTH_SCALE)
     sc = Vector(info['saturn_center'])
     sat = [o for o in tops if 'saturn' in o.name]
@@ -111,7 +111,7 @@ def flypast(ships, coll):
     piv.rotation_euler = (0.0, 0.0, math.atan2(-d.x, d.y))
     piv['fly_speed'] = 16.0
     piv['fly_dist'] = round(d.length, 1)
-    piv['fly_offset'] = round(d.length * 0.45, 1)  # que empiece ya a la vista
+    piv['fly_offset'] = round(d.length * 0.62, 1)  # que empiece ya a la vista, entre el gigante y la Tierra
     try:
         ob = fn(name='carguero_vista', seed=1, coll=coll, prefix='nofog_nocast_')
     except TypeError:
@@ -287,6 +287,10 @@ def render_checks(S, outdir, only='', samples=24, res=(1280, 720), gpu=False, su
     fo = bpy.data.objects.new('earthfill', fl)
     sc.collection.objects.link(fo)
     fo.rotation_euler = Vector((0.5, 0.6, -0.2)).normalized().to_track_quat('Z', 'Y').to_euler()
+    # naves anim_fly en su posición de t = 0 en el motor (adelantadas fly_offset por su +Y); solo en los renders
+    for ob in bpy.data.objects:
+        if 'anim_fly' in ob.name and ob.get('fly_offset'):
+            ob.location = ob.location + ob.matrix_world.to_3x3().normalized() @ Vector((0, float(ob['fly_offset']), 0))
     # lo lejano (cúpula del cielo, planetas, naves lejanas: nofog_) no tapa el sol en Cycles
     for ob in bpy.data.objects:
         chain, o = [], ob
