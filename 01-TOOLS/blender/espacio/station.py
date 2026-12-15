@@ -845,7 +845,7 @@ class Site:
         mouth = mouth if mouth is not None else ty - back * 6
         ix0, ix1 = wx0 - CLEAR - 0.5, wx1 + CLEAR + 0.5     # caras de dentro de las paredes (costillas de 0,35 m)
         iyb = edge + back * (CLEAR + 0.1)                    # cara de dentro del fondo
-        wall_front = mouth - back * (-CLEAR - 0.1)            # las paredes empiezan a CLEAR de la boca
+        wall_front = mouth - back * (-CLEAR - 0.5)            # las paredes (y sus costillas) empiezan pasado CLEAR
         roof_front = mouth - back * (-1.5)                    # el techo vuela hasta 1,5 m de la boca
         T = 0.8
         return {
