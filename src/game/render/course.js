@@ -50,6 +50,7 @@ export const WALL_FAMILY = Object.freeze({
   heaven: 'stone',
   stadium: 'stadium',
   casino: 'casino',
+  space: 'neon',
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.

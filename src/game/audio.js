@@ -2,6 +2,7 @@
 // madera, plástico y campanas, con una reverb suave. Cada sonido se
 // calcula una vez a un AudioBuffer y luego se reproduce con variaciones.
 
+
 let ctx = null;
 let master = null;
 let sfxBus = null; // efectos (golpes, rebotes, skins, rodar, hinchada)
@@ -210,15 +211,50 @@ function impulse(seconds = 1.4) {
 
 // Efectos con sample (public/audio/sfx/<nombre>.ogg, CC0 de Kenney Impact Sounds). Si el archivo falla,
 // se queda la síntesis de DEFS, que sirve de respaldo.
-const SAMPLE_SFX = ['putt', 'cup', 'wall', 'sand'];
-function loadSample(name) {
-  fetch(`/audio/sfx/${name}.ogg`)
-    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sin sample'))))
+// Efectos con sample CC0 (Kenney): public/audio/sfx/<efecto>.ogg. Alternativas para comparar en el
+// laboratorio: public/audio/sfx/candidates/<efecto>/{a,b,c}.ogg. Si un archivo falla, queda la síntesis de DEFS.
+const SAMPLE_SFX = ['putt', 'cup', 'wall', 'sand', 'lip', 'lava', 'portal', 'fall', 'bumper', 'rivalCup', 'coins', 'tick', 'full'];
+const samples = {}; // efecto -> AudioBuffer
+const synthBuffers = {}; // síntesis de DEFS, respaldo y comparación
+let useSamples = true; // ajustable desde el laboratorio de audio
+function loadSamples() {
+  for (const k of SAMPLE_SFX) {
+    fetch(`/audio/sfx/${k}.ogg`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("sin sample"))))
+      .then((a) => ctx.decodeAudioData(a))
+      .then((b) => {
+        if (!ctx) return;
+        samples[k] = b;
+        if (useSamples) buffers[k] = b;
+      })
+      .catch(() => {});
+  }
+}
+/** Cambia entre samples y síntesis en caliente (para comparar en el laboratorio). */
+export function setUseSamples(on) {
+  useSamples = !!on;
+  for (const k of SAMPLE_SFX) {
+    const pick = useSamples && samples[k] ? samples[k] : synthBuffers[k];
+    if (pick) buffers[k] = pick;
+  }
+}
+/** Reproduce un archivo de audio por el bus de efectos (para comparar alternativas en el laboratorio). */
+export function previewFile(path) {
+  if (!ctx || !sfxBus) return;
+  fetch(path)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("sin archivo"))))
     .then((a) => ctx.decodeAudioData(a))
     .then((b) => {
-      if (ctx) buffers[name] = b;
+      const s = ctx.createBufferSource();
+      s.buffer = b;
+      s.connect(sfxBus);
+      s.start();
     })
     .catch(() => {});
+}
+/** Estado para el laboratorio: contexto y samples cargados. */
+export function audioStatus() {
+  return { ctx: ctx ? ctx.state : "sin contexto", loaded: Object.keys(samples).length, total: SAMPLE_SFX.length };
 }
 
 export function unlockAudio() {
@@ -250,8 +286,9 @@ export function unlockAudio() {
         const b = ctx.createBuffer(1, data.length, SR);
         b.copyToChannel(data, 0);
         buffers[k] = b;
+        synthBuffers[k] = b;
       }
-      for (const k of SAMPLE_SFX) loadSample(k);
+      loadSamples();
     }
     // suspended o interrupted (iPhone al volver de otra app)
     if (ctx.state !== 'running') ctx.resume?.().catch(() => {});
@@ -1063,8 +1100,54 @@ export function setAmbient(kind) {
       s.start();
       amb.file = s;
     } else {
-      synthAmbient(kind, g, amb);
+      if (kind === 'stadium') playChants(amb, g, seq);
+      else synthAmbient(kind, g, amb);
     }
+  });
+}
+
+// Cánticos de la grada: public/audio/ambient/chants/01..12.ogg (grabaciones propias), uno detrás de otro.
+// El orden es aleatorio una vez por sesión y se repite igual cuando se acaban los doce.
+const CHANT_COUNT = 12;
+let chantBufs = null; // Promise<AudioBuffer[]|null>
+let chantOrder = null; // permutación aleatoria, fija en la sesión
+function loadChants() {
+  if (!chantBufs) {
+    chantBufs = Promise.all(
+      Array.from({ length: CHANT_COUNT }, (_, i) =>
+        fetch(`/audio/ambient/chants/${String(i + 1).padStart(2, '0')}.ogg`)
+          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sin cántico'))))
+          .then((a) => ctx.decodeAudioData(a)),
+      ),
+    ).catch(() => null);
+  }
+  return chantBufs;
+}
+function shuffledOrder(n) {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function playChants(amb, g, seq) {
+  loadChants().then((bufs) => {
+    if (seq !== ambientSeq || ambient !== amb || !ctx || finale) return;
+    if (!bufs) return synthAmbient('stadium', g, amb); // sin archivos: síntesis de siempre
+    if (!chantOrder) chantOrder = shuffledOrder(bufs.length);
+    let pos = 0;
+    const next = () => {
+      if (ambient !== amb || !ctx) return; // parado o cambiado de sitio
+      const s = ctx.createBufferSource();
+      s.buffer = bufs[chantOrder[pos]];
+      pos = (pos + 1) % chantOrder.length; // al acabar el último vuelve al primero, mismo orden
+      s.connect(g);
+      s.onended = next;
+      s.start();
+      amb.file = s;
+    };
+    next();
   });
 }
 

@@ -28,18 +28,18 @@ test('modelSpecOf: solo con url; hide por defecto vacío', () => {
 });
 
 test('nodeFlags: prefijos encadenados y tipos', () => {
-  assert.deepEqual(nodeFlags('vis_rock_01'), { cast: true, anim: false, kind: null });
-  assert.deepEqual(nodeFlags('nocast_fern'), { cast: false, anim: false, kind: null });
-  assert.deepEqual(nodeFlags('anim_leaves_03'), { cast: true, anim: true, kind: 'leaves' });
-  assert.deepEqual(nodeFlags('nocast_anim_leaves_03'), { cast: false, anim: true, kind: 'leaves' });
-  assert.deepEqual(nodeFlags('anim_water_01'), { cast: false, anim: true, kind: 'water' }, 'el agua no da sombra');
+  assert.deepEqual(nodeFlags('vis_rock_01'), { cast: true, anim: false, kind: null, fog: true });
+  assert.deepEqual(nodeFlags('nocast_fern'), { cast: false, anim: false, kind: null, fog: true });
+  assert.deepEqual(nodeFlags('anim_leaves_03'), { cast: true, anim: true, kind: 'leaves', fog: true });
+  assert.deepEqual(nodeFlags('nocast_anim_leaves_03'), { cast: false, anim: true, kind: 'leaves', fog: true });
+  assert.deepEqual(nodeFlags('anim_water_01'), { cast: false, anim: true, kind: 'water', fog: true }, 'el agua no da sombra');
   assert.equal(nodeFlags('vis_wall_07').kind, 'wall');
   assert.equal(nodeFlags('vis_wallcorner_02').kind, null, 'las esquinas no se transparentan');
   assert.equal(nodeFlags('nocast_wall_ao').kind, null, 'la franja de sombra del muro no es un muro');
   assert.equal(nodeFlags('vis_wall12').kind, 'wall');
   assert.equal(nodeFlags('vis_floor').cast, false, 'el suelo solo recibe sombra');
   assert.equal(nodeFlags('nocast_floor').cast, false);
-  assert.deepEqual(nodeFlags(''), { cast: true, anim: false, kind: null });
+  assert.deepEqual(nodeFlags(''), { cast: true, anim: false, kind: null, fog: true });
 });
 
 test('nearestSegment: el segmento más cercano y su distancia', () => {

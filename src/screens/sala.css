@@ -185,3 +185,6 @@
 .report-msg:empty { display: none; }
 .report-card [data-report-form][hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .member-overlay, .member-card, .report-overlay, .report-card { animation: none !important; } }
+
+.sala-race-players { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
+.sala-race-players li { display: flex; align-items: center; gap: 8px; }

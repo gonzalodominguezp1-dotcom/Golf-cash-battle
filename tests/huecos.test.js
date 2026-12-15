@@ -61,13 +61,13 @@ function faceNormal(p, i) {
   return [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
 }
 
-test('hay 4 huecos reales (El Abismo ×2, El Glaciar ×1, El Santuario Celestial ×1) y todos tienen ficha', () => {
-  assert.deepEqual(PITS.map((p) => p.course.theme), ['volcano', 'volcano', 'glacier', 'heaven']);
+test('hay 6 huecos reales (El Abismo ×2, El Glaciar ×1, El Santuario Celestial ×1, La Estación Orbital ×2) y todos tienen ficha', () => {
+  assert.deepEqual(PITS.map((p) => p.course.theme), ['volcano', 'volcano', 'glacier', 'heaven', 'space', 'space']);
   for (const p of PITS) assert.ok(p.style, p.name);
 });
 
-test('ficha: solo volcano, glacier y heaven, completas y sin objetos compartidos', () => {
-  assert.deepEqual(Object.keys(PIT_FICHAS).sort(), ['glacier', 'heaven', 'volcano']);
+test('ficha: solo volcano, glacier, heaven y space, completas y sin objetos compartidos', () => {
+  assert.deepEqual(Object.keys(PIT_FICHAS).sort(), ['glacier', 'heaven', 'space', 'volcano']);
   const keys = (o) => Object.keys(o).sort().join(',');
   assert.equal(keys(PIT_FICHAS.volcano), keys(PIT_FICHAS.glacier));
   const seen = new Set();
@@ -146,10 +146,11 @@ test('normales: paredes y vetas hacia dentro del hueco; pestaña, fondo y remate
       assert.ok(-(n[0] * c[0] + n[2] * c[2]) > 0, `${p.name} ${lv} ${name}: mira hacia fuera`);
     });
     for (const name of ['flange', 'floor', 'rim']) each(name, (i) => assert.ok(nor.getY(i) > 0.999, `${p.name} ${lv} ${name}`));
-    assert.ok(parts.walls[1] > 0 && parts.floor[1] === 2 && parts.flange[1] === 8, `${p.name} ${lv}`);
+    // space: sin fondo (floor.open), por el hueco se ve el espacio del modelo de Blender
+    assert.ok(parts.walls[1] > 0 && parts.floor[1] === (p.course.theme === 'space' ? 0 : 2) && parts.flange[1] === 8, `${p.name} ${lv}`);
     // heaven: sin vetas en calidad baja (el vacío es largo y el presupuesto de triángulos no da para ellas)
     if (p.course.theme === 'heaven' && lv === 'low') assert.ok(parts.veins[1] === 0 && parts.icicles[1] === 0);
-    else if (['volcano', 'heaven'].includes(p.course.theme)) assert.ok(parts.veins[1] > 0 && parts.icicles[1] === 0);
+    else if (['volcano', 'heaven', 'space'].includes(p.course.theme)) assert.ok(parts.veins[1] > 0 && parts.icicles[1] === 0);
     else assert.ok(parts.icicles[1] > 0 && parts.veins[1] === 0);
   }
 });
@@ -203,7 +204,7 @@ test('determinismo: igual en cada construcción, aunque Math.random cambie (thre
 test('laboratorio: 30 semillas, 0 tiradas del rng y la misma geometría con cualquier semilla', () => {
   const asset = getAsset('track-pit');
   assert.ok(asset);
-  for (const lv of LEVELS) for (const id of ['volcano', 'glacier', 'heaven']) {
+  for (const lv of LEVELS) for (const id of ['volcano', 'glacier', 'heaven', 'space']) {
     let ref = null;
     for (const seed of SEEDS) {
       let draws = 0;
@@ -218,7 +219,7 @@ test('laboratorio: 30 semillas, 0 tiradas del rng y la misma geometría con cual
       assert.ok(old.userData.lab.noGround && root.userData.lab.noGround);
     }
   }
-  for (const id of Object.keys(THEMES)) if (!['volcano', 'glacier', 'heaven'].includes(id)) {
+  for (const id of Object.keys(THEMES)) if (!['volcano', 'glacier', 'heaven', 'space'].includes(id)) {
     assert.equal(asset.makeNew(seededRng(1), { level: 'medium', sceneTheme: THEMES[id] }), null, id);
     assert.equal(asset.makeOld(seededRng(1), { level: 'medium', sceneTheme: THEMES[id] }), null, id);
   }

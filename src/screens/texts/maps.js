@@ -11,6 +11,7 @@ register('maps', {
   raceAlt: 'Circuito de karting Ángel Burgueño',
   raceSub: 'Circuito Ángel Burgueño · 1 vuelta contra 7 rivales · gana el mejor tiempo',
   racePlay: 'Correr',
+  raceFriends: 'Jugar con amigos',
   rouletteNew: 'NUEVO',
   rouletteName: 'La Ruleta',
   rouletteAlt: 'Mesa de ruleta de un casino con los números como hoyos',
