@@ -24,7 +24,7 @@ Contenido (cada pieza en su nodo, con prefijos que lee el motor):
 
 Convención de animación (agente MOTOR): `anim_orbit*` gira alrededor de su eje Z local de Blender con `orbit_speed`
 (rad/s, propiedad personalizada). Exporta con export_extras=True.
-Ejes: punto del juego (x, y, z) = Blender (x, -z... ) → juego = (bx, bz, -by).
+Ejes: Blender (x, y, z) -> juego (x, z, -y) (la altura del juego es la Z de Blender).
 """
 import math
 import os
@@ -532,11 +532,11 @@ def tex_sun():
     rays = 0.5 + 0.5 * np.cos(th * 6 + 0.4) ** 8
     ro = np.clip(r - rd, 0, None)
     corona = 0.85 * np.exp(-ro / 0.035) + 0.40 * np.exp(-ro / 0.13) * streak + 0.18 * np.exp(-ro / 0.17) * (0.6 + 0.4 * rays)
-    corona *= smoothstep(0.98, 0.5, r)
+    corona *= smoothstep(0.9, 0.4, r)
     # la corona va con color pleno y poca alfa: así solo SUMA luz y no oscurece las estrellas de detrás
     a = np.clip(disc + 0.55 * corona * (1 - disc), 0, 1)
     c_disc = lerp(C(1.0, 0.86, 0.62), C(1.0, 0.99, 0.95), limb ** 0.4)
-    c_cor = lerp(C(1.0, 0.66, 0.36), C(1.0, 0.93, 0.78), np.clip(np.exp(-ro / 0.08), 0, 1))
+    c_cor = lerp(C(1.0, 0.80, 0.56), C(1.0, 0.95, 0.84), np.clip(np.exp(-ro / 0.08), 0, 1))
     rgb = c_disc * disc[..., None] + c_cor * (1 - disc[..., None])
     return make_image('cosmos_sun', np.concatenate([rgb, a[..., None]], 2), 'PNG')
 
