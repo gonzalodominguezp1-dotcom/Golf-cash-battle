@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { bobOffset, createModelCache, crowdHop, flyDistance, modelSpecOf, motionParam, nearestSegment, nodeFlags, noFogInChain, orbitAngle, resolveHide, withTimeout } from './courseModelRules.js';
+import { NOFOG_ENV_INTENSITY, bobOffset, createModelCache, crowdHop, flyDistance, modelSpecOf, motionParam, nearestSegment, nodeFlags, noFogInChain, orbitAngle, resolveHide, withTimeout } from './courseModelRules.js';
 import { createHinchada, parseCrowd } from './assets/hinchada.js';
 import { quality } from './quality.js';
 import { reducedMotion } from './skins/fxRules.js';
@@ -89,8 +89,9 @@ function layerFlatFloors(root) {
 }
 
 /**
- * `nofog_`: los materiales del nodo y de sus descendientes pasan a fog = false. Un material compartido con mallas
- * que sí llevan niebla se clona (una copia por material original, compartida por las mallas sin niebla).
+ * `nofog_`: los materiales del nodo y de sus descendientes pasan a fog = false y, si son Standard/Physical, a un
+ * envMapIntensity bajo (NOFOG_ENV_INTENSITY: el entorno no aclara el lado de noche de los planetas lejanos). Un
+ * material compartido con mallas que sí llevan niebla (o con otra intensidad de entorno) se clona (una copia por material original, compartida por las mallas sin niebla).
  * Va una sola vez, al cargar el glb.
  */
 function applyNoFog(root) {
@@ -98,9 +99,11 @@ function applyNoFog(root) {
   const noFog = (m) => {
     let c = copies.get(m);
     if (!c) {
-      if (!m.fog) return m;
+      const envOk = !('envMapIntensity' in m) || m.envMapIntensity === NOFOG_ENV_INTENSITY;
+      if (!m.fog && envOk) return m;
       c = m.clone();
       c.fog = false;
+      if ('envMapIntensity' in c) c.envMapIntensity = NOFOG_ENV_INTENSITY;
       c.userData.gcbShared = true;
       copies.set(m, c);
     }

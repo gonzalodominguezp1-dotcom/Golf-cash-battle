@@ -180,10 +180,13 @@ export function modelFarOf(course, base) {
   return far && far > base ? far : base;
 }
 
+/** envMapIntensity de los materiales `nofog_` (Standard/Physical): bajo para que el entorno no aclare la noche de los planetas. */
+export const NOFOG_ENV_INTENSITY = 0.15;
+
 /**
  * Banderas de un nodo por los prefijos de su nombre, que pueden ir encadenados (`nocast_anim_water_01`):
  * nocast_ (sin sombra propia), nofog_ (sus materiales no reciben niebla: planetas, sol, estrellas, naves lejanas; vale
- * también para sus descendientes, ver noFogInChain), anim_ (lo anima el motor), vis_ (visual normal). Tras los
+ * también para sus descendientes, ver noFogInChain; además llevan envMapIntensity = NOFOG_ENV_INTENSITY), anim_ (lo anima el motor), vis_ (visual normal). Tras los
  * prefijos, el tipo:
  * water (agua que se desplaza; sin sombra), leaves (balanceo), wall (`wall_NN`: muro que se transparenta si tapa la bola),
  * spin (gira sobre su eje), crowd (público que salta) y los de movimiento de la estación espacial (ejes de Blender,

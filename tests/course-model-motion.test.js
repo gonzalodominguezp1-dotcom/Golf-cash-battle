@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { MOTION_DEFAULTS, bobOffset, flyDistance, modelFarOf, modelSpecOf, motionParam, noFogInChain, nodeFlags, orbitAngle } from '../src/game/render/courseModelRules.js';
+import { MOTION_DEFAULTS, NOFOG_ENV_INTENSITY, bobOffset, flyDistance, modelFarOf, modelSpecOf, motionParam, noFogInChain, nodeFlags, orbitAngle } from '../src/game/render/courseModelRules.js';
 import { attachCourseModel, primeCourseModel } from '../src/game/render/courseModel.js';
 
 test('nodeFlags: nofog_ se encadena con nocast_ y anim_', () => {
@@ -100,6 +100,11 @@ test('montaje: nofog_ clona el material compartido, hereda a los hijos y anim_* 
   assert.equal(get('nofog_anim_bob_sat').material.fog, false);
   assert.equal(get('vis_cerca').material.fog, true, 'el material compartido con niebla no se toca');
   assert.equal(shared.fog, true);
+  assert.equal(NOFOG_ENV_INTENSITY, 0.15);
+  assert.equal(get('cuerpo').material.envMapIntensity, NOFOG_ENV_INTENSITY, 'nofog_: entorno bajo');
+  assert.equal(get('nofog_anim_bob_sat').material.envMapIntensity, NOFOG_ENV_INTENSITY, 'también el descendiente');
+  assert.equal(get('vis_cerca').material.envMapIntensity, 1, 'el material con niebla conserva su entorno');
+  assert.equal(shared.envMapIntensity, 1);
   assert.equal(get('cuerpo').material, get('nofog_anim_bob_sat').material, 'una sola copia sin niebla');
   m.update(0);
   const sat0 = get('nofog_anim_bob_sat').position.y;
