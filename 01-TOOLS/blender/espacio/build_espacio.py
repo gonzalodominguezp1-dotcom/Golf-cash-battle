@@ -1,0 +1,388 @@
+# Modelo visual del hoyo 22 'La Estación Orbital' (tema space), hecho con bpy.
+#
+# Ensambla las tres partes y exporta el glb:
+# - station.py (este mismo agente): la estación. La cubierta de paneles es el suelo del hoyo (el motor oculta el suyo:
+#   hide floor/banks), con huecos exactos en la copa (r 0,26) y en los pits (el vacío); canto, panza y estructura de
+#   debajo; barandillas y balizas bajas en el borde; el hangar de la salida (techo nocast_ceil_*), la torre de control,
+#   la bahía con nave aparcada, los módulos habitables, parabólicas, radar, grúas, paneles solares, brazos de atraque,
+#   el anillo habitable que gira y un dron.
+# - cosmos.py (si está): sol, Tierra con satélites, gigante anillado con cinturón, planeta azul y cielo de estrellas.
+# - ships.py (si está): las naves (la aparcada y las atracadas, y el tráfico con populate_traffic).
+# Si cosmos.py o ships.py faltan o fallan, se avisa y el resto sale igual.
+#
+# Lee el trazado de layout.json (lo vuelca export_layout.mjs desde courses.js: la física manda). Sin layout.json usa
+# un rectángulo provisional de 20 x 45 m.
+#
+# Uso (dentro de Blender, sin interfaz):
+#   blender -b -P 01-TOOLS/blender/espacio/build_espacio.py -- [--layout x.json] [--glb out.glb] [--blend out.blend]
+#       [--render dir] [--only-render tee,side,overview,cup,pit] [--samples 24] [--res 1280x720] [--gpu]
+#       [--no-cosmos] [--no-ships]
+#
+# Ejes: punto del juego (x, z) = Blender (x, -z); la altura del juego es la Z de Blender.
+# Cámara del juego: 3,5 m detrás de la bola a 1,6 m. A menos de 4,5 m del contorno nada pasa de ~0,55 m (barandilla
+# y balizas); lo alto está en plataformas satélite y en el hangar, con las paredes a 4,6 m del contorno.
+import argparse
+import importlib
+import json
+import math
+import os
+import random
+import sys
+import traceback
+
+import bpy  # antes que bmesh/mathutils
+import numpy as np
+from mathutils import Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
+sys.path.insert(0, HERE)
+import station  # noqa: E402
+
+BUDGET_TRIS = 150_000
+BUDGET_BYTES = 4 * 1024 * 1024
+
+PROVISIONAL = {
+    'name': 'provisional', 'tee': [0, 19], 'cup': [0, -19],
+    'outline': [[-10, 22.5], [10, 22.5], [10, -22.5], [-10, -22.5]],
+    'pits': [{'poly': [[-6, 2], [6, 2], [6, -2], [-6, -2]]}],
+}
+
+
+def optional(name):
+    try:
+        mod = importlib.import_module(name)
+        return mod
+    except Exception as e:  # noqa: BLE001
+        print(f'aviso: {name}.py no está o no carga ({e}); sigo sin él')
+        return None
+
+
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    coll = bpy.data.collections.new('espacio')
+    bpy.context.scene.collection.children.link(coll)
+    root = bpy.data.objects.new('vis_espacio_root', None)
+    coll.objects.link(root)
+    station.CTX['coll'] = coll
+    station.CTX['root'] = root
+    return coll, root
+
+
+def count_tris(coll):
+    """Triángulos por nodo de primer nivel (las mallas enlazadas cuentan una vez por objeto: es lo que se dibuja)."""
+    total = 0
+    per = {}
+    for ob in coll.all_objects:
+        if ob.type != 'MESH':
+            continue
+        t = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+        total += t
+        per[ob.name] = t
+    return total, per
+
+
+def unique_tris(coll):
+    """Triángulos de datos (cada malla una vez): lo que pesa en el fichero."""
+    seen = set()
+    total = 0
+    for ob in coll.all_objects:
+        if ob.type == 'MESH' and ob.data.name not in seen:
+            seen.add(ob.data.name)
+            total += sum(len(p.vertices) - 2 for p in ob.data.polygons)
+    return total
+
+
+# =====================================================================================================================
+# Renders de comprobación (Cycles CPU, pocas muestras + denoise)
+# =====================================================================================================================
+def setup_gpu(sc):
+    try:
+        prefs = bpy.context.preferences.addons['cycles'].preferences
+        for kind in ('OPTIX', 'CUDA'):
+            prefs.compute_device_type = kind
+            prefs.get_devices()
+            if any(d.type == kind for d in prefs.devices):
+                for d in prefs.devices:
+                    d.use = d.type == kind
+                sc.cycles.device = 'GPU'
+                return
+    except Exception as e:  # noqa: BLE001
+        print('sin GPU:', e)
+    sc.cycles.device = 'CPU'
+
+
+def preview_engine(S):
+    """Piezas provisionales de lo que pone el motor (solo para los renders): muros de neón, bola, copa y bandera."""
+    from station import Acc, oface, lin, mat_glow
+    acc = Acc()
+    segs = [(S.outline[i], S.outline[(i + 1) % len(S.outline)]) for i in range(len(S.outline))]
+    segs += [((a[0], -a[1]), (b[0], -b[1])) for a, b in S.d.get('walls', [])]
+    for a, b in segs:
+        a, b = Vector((*a, 0)), Vector((*b, 0))
+        e = b - a
+        if e.length < 1e-3:
+            continue
+        n = Vector((-e.y, e.x, 0)).normalized() * 0.07
+        for s in (1, -1):
+            oface(acc, [a + n * s, b + n * s, b + n * s + Vector((0, 0, 0.22)), a + n * s + Vector((0, 0, 0.22))], 0xffffff, n * s)
+        oface(acc, [a + n, b + n, b - n, a - n], 0xffffff, (0, 0, 1)) if False else None
+        oface(acc, [a + n + Vector((0, 0, 0.22)), b + n + Vector((0, 0, 0.22)), b - n + Vector((0, 0, 0.22)), a - n + Vector((0, 0, 0.22))], 0xffffff, (0, 0, 1))
+    m = mat_glow('preview_neon', 0x7ff0ff, 1.6)
+    acc.build('preview_walls', m, smooth=0)
+    ball = station.Acc()
+    ball.add(station.sphere(0.07, 16, 8), 0xffffff, station.TRS((S.tee[0], S.tee[1], 0.07)))
+    ball.build('preview_ball', station.mat_vc('preview_ball', 0.3, 0.0))
+    cup = station.Acc()
+    cx, cy = S.cup
+    cup.add(station.cyl(0.24, 0.25, 24, z0=-0.25, caps=False), 0x111111, station.TRS((cx, cy, 0)))
+    cup.add(station.cyl(0.012, 1.4, 6), 0xeeeeee, station.TRS((cx, cy, 0)))
+    cup.add(station.box(0, 0.45, -0.01, 0.01, 1.1, 1.38), 0xff3030, station.TRS((cx, cy, 0)))
+    cup.build('preview_cup', station.mat_vc('preview_cup', 0.6, 0.0))
+
+
+def render_checks(S, outdir, only='', samples=24, res=(1280, 720), gpu=False, sun=None, has_cosmos=False):
+    sc = bpy.context.scene
+    sc.render.engine = 'CYCLES'
+    if gpu:
+        setup_gpu(sc)
+    else:
+        sc.cycles.device = 'CPU'
+    sc.cycles.samples = samples
+    sc.cycles.use_denoising = True
+    try:
+        sc.cycles.denoiser = 'OPENIMAGEDENOISE'
+    except Exception:  # noqa: BLE001
+        pass
+    sc.cycles.max_bounces = 4
+    sc.render.resolution_x, sc.render.resolution_y = res
+    sc.view_settings.view_transform = 'AgX'
+    preview_engine(S)
+    world = bpy.data.worlds.new('w')
+    sc.world = world
+    world.use_nodes = True
+    nt = world.node_tree
+    bg = nt.nodes['Background']
+    if has_cosmos:
+        bg.inputs['Color'].default_value = (0.004, 0.005, 0.01, 1)
+        bg.inputs['Strength'].default_value = 1.0
+    else:
+        # estrellas provisionales (ruido de Voronoi) si no está el cosmos
+        tc = nt.nodes.new('ShaderNodeTexCoord')
+        vo = nt.nodes.new('ShaderNodeTexVoronoi')
+        vo.inputs['Scale'].default_value = 400
+        ramp = nt.nodes.new('ShaderNodeValToRGB')
+        ramp.color_ramp.elements[0].position = 0.0
+        ramp.color_ramp.elements[0].color = (1, 1, 1, 1)
+        ramp.color_ramp.elements[1].position = 0.04
+        ramp.color_ramp.elements[1].color = (0.002, 0.003, 0.008, 1)
+        nt.links.new(tc.outputs['Generated'], vo.inputs['Vector'])
+        nt.links.new(vo.outputs['Distance'], ramp.inputs['Fac'])
+        nt.links.new(ramp.outputs['Color'], bg.inputs['Color'])
+        bg.inputs['Strength'].default_value = 1.0
+    sun = Vector(sun or (-0.6, 0.35, 0.45)).normalized()
+    li = bpy.data.lights.new('sun', 'SUN')
+    li.energy = 4.5
+    li.color = (1.0, 0.97, 0.92)
+    li.angle = math.radians(0.6)
+    lo = bpy.data.objects.new('sun', li)
+    sc.collection.objects.link(lo)
+    lo.rotation_euler = sun.to_track_quat('Z', 'Y').to_euler()
+    # relleno azulado de la Tierra (derecha, detrás y abajo)
+    fl = bpy.data.lights.new('earthfill', 'SUN')
+    fl.energy = 0.8
+    fl.color = (0.55, 0.7, 1.0)
+    fo = bpy.data.objects.new('earthfill', fl)
+    sc.collection.objects.link(fo)
+    fo.rotation_euler = Vector((0.5, 0.6, -0.2)).normalized().to_track_quat('Z', 'Y').to_euler()
+    cam = bpy.data.cameras.new('cam')
+    co = bpy.data.objects.new('cam', cam)
+    sc.collection.objects.link(co)
+    sc.camera = co
+    tx, ty = S.tee
+    cx, cy = S.cup
+    d = Vector((0, -S.hangar['back'])) if S.hangar else Vector((cx - tx, cy - ty)).normalized()
+    x0, x1, y0, y1 = S.dbox
+    mx, my = S.deck_center()
+    pit = S.pits[0] if S.pits else None
+    shots = [
+        ('tee', Vector((tx - d.x * 3.5, ty - d.y * 3.5, 1.6)), Vector((tx + d.x * 8, ty + d.y * 8, 0.3)), 60),
+        ('side', Vector((x1 + 45, my - 20, -3.0)), Vector((mx, my, -1.0)), 50),
+        ('overview', Vector((mx + 55, my - 75, 60)), Vector((mx, my, -2)), 50),
+        ('cup', Vector((cx + 1.5, cy + 3.5, 1.6)), Vector((tx, ty, 0.3)), 60),
+    ]
+    if pit:
+        px, py = (pit[0] + pit[1]) / 2, (pit[2] + pit[3]) / 2
+        shots.append(('pit', Vector((px + 1.0, pit[2] - 3.0, 2.2)), Vector((px, py + 1.0, -6.0)), 60))
+    shots.append(('below', Vector((mx - 40, my - 30, -18)), Vector((mx, my, -3)), 55))
+    out = []
+    for name, pos, look, fov in shots:
+        if only and name not in only.split(','):
+            continue
+        co.location = pos
+        co.rotation_euler = (look - pos).to_track_quat('-Z', 'Y').to_euler()
+        cam.lens_unit = 'FOV'
+        cam.angle = math.radians(fov)
+        cam.clip_start = 0.05
+        cam.clip_end = 5000
+        sc.render.filepath = os.path.join(outdir, f'espacio_{name}.png')
+        bpy.ops.render.render(write_still=True)
+        out.append(sc.render.filepath)
+    return out
+
+
+# =====================================================================================================================
+# glb ligero (sin WebAssembly): normales a BYTE y colores a UNSIGNED_BYTE
+# =====================================================================================================================
+def pack_glb(path):
+    import struct
+    raw = open(path, 'rb').read()
+    jlen = struct.unpack('<I', raw[12:16])[0]
+    j = json.loads(raw[20:20 + jlen])
+    bstart = 20 + jlen + 8
+    bin_ = raw[bstart:bstart + struct.unpack('<I', raw[20 + jlen:24 + jlen])[0]]
+    NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
+    DT = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
+    role = {}
+    for m in j.get('meshes', []):
+        for p in m['primitives']:
+            for k, a in p['attributes'].items():
+                role[a] = k
+            if 'indices' in p:
+                role[p['indices']] = 'indices'
+    out = bytearray()
+    views = []
+
+    def add_view(data, stride=None, target=None):
+        while len(out) % 4:
+            out.append(0)
+        v = {'buffer': 0, 'byteOffset': len(out), 'byteLength': len(data)}
+        if stride:
+            v['byteStride'] = stride
+        if target:
+            v['target'] = target
+        out.extend(data)
+        views.append(v)
+        return len(views) - 1
+
+    for ai, acc in enumerate(j.get('accessors', [])):
+        bv = j['bufferViews'][acc['bufferView']]
+        assert not bv.get('byteStride'), 'se esperaban vistas sin entrelazar'
+        n, nc = acc['count'], NC[acc['type']]
+        off = bv.get('byteOffset', 0) + acc.get('byteOffset', 0)
+        arr = np.frombuffer(bin_, DT[acc['componentType']], n * nc, off).reshape(n, nc)
+        r = role.get(ai)
+        if r == 'NORMAL' and acc['componentType'] == 5126:
+            q = np.zeros((n, 4), np.int8)
+            q[:, :3] = np.clip(np.round(arr * 127), -127, 127)
+            acc.update(componentType=5120, normalized=True)
+            acc['bufferView'] = add_view(q.tobytes(), 4, 34962)
+        elif r and r.startswith('COLOR_') and acc['componentType'] in (5126, 5123):
+            q = np.zeros((n, 4), np.uint8)
+            src = arr.astype(np.float32) / (65535.0 if acc['componentType'] == 5123 else 1.0)
+            q[:, :nc] = np.clip(np.round(src * 255), 0, 255)
+            if nc == 3:
+                q[:, 3] = 255
+            acc.update(componentType=5121, normalized=True, type='VEC4' if nc == 3 else acc['type'])
+            acc['bufferView'] = add_view(q.tobytes(), 4, 34962)
+        else:
+            acc['bufferView'] = add_view(arr.tobytes(), None, bv.get('target'))
+        acc.pop('byteOffset', None)
+    for img in j.get('images', []):
+        if 'bufferView' not in img:
+            continue
+        bv = j['bufferViews'][img['bufferView']]
+        o = bv.get('byteOffset', 0)
+        img['bufferView'] = add_view(bin_[o:o + bv['byteLength']])
+    while len(out) % 4:
+        out.append(0)
+    j['bufferViews'] = views
+    j['buffers'] = [{'byteLength': len(out)}]
+    for key in ('extensionsUsed', 'extensionsRequired'):
+        j[key] = sorted(set(j.get(key, [])) | {'KHR_mesh_quantization'})
+    js = json.dumps(j, separators=(',', ':')).encode()
+    js += b' ' * (-len(js) % 4)
+    total = 12 + 8 + len(js) + 8 + len(out)
+    with open(path, 'wb') as fh:
+        fh.write(struct.pack('<4sII', b'glTF', 2, total))
+        fh.write(struct.pack('<I4s', len(js), b'JSON') + js)
+        fh.write(struct.pack('<I4s', len(out), b'BIN\x00') + bytes(out))
+    imgs = sum(j['bufferViews'][i['bufferView']]['byteLength'] for i in j.get('images', []) if 'bufferView' in i)
+    return imgs
+
+
+def main():
+    argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--layout', default=os.path.join(HERE, 'layout.json'))
+    ap.add_argument('--glb', default=os.path.join(ROOT, 'public', 'models', 'espacio-blender.glb'))
+    ap.add_argument('--blend', default=os.path.join(HERE, 'espacio.blend'))
+    ap.add_argument('--render', default='')
+    ap.add_argument('--only-render', default='')
+    ap.add_argument('--samples', type=int, default=24)
+    ap.add_argument('--res', default='1280x720')
+    ap.add_argument('--gpu', action='store_true')
+    ap.add_argument('--no-cosmos', action='store_true')
+    ap.add_argument('--no-ships', action='store_true')
+    ap.add_argument('--tmp', default=os.path.join(HERE, '.tmp'))
+    a = ap.parse_args(argv)
+    os.makedirs(a.tmp, exist_ok=True)
+    station.CTX['tmp'] = a.tmp
+    if os.path.exists(a.layout):
+        with open(a.layout, encoding='utf-8') as fh:
+            data = json.load(fh)
+    else:
+        print(f'aviso: no hay {a.layout}; trazado provisional de 20 x 45 m')
+        data = PROVISIONAL
+    S = station.Site(data)
+    coll, root = reset()
+    cosmos = None if a.no_cosmos else optional('cosmos')
+    ships = None if a.no_ships else optional('ships')
+    sun = Vector((-0.6, 0.35, 0.45)).normalized()
+    info = None
+    if cosmos is not None:
+        try:
+            info = cosmos.build_cosmos(collection=coll, seed=22, tmp_dir=a.tmp)
+            sun = Vector(info.get('sun_dir', sun))
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+            print('aviso: cosmos.build_cosmos ha fallado; sigo sin cosmos')
+            info = None
+    M = station.setup_materials()
+    report = station.build_station(S, M, ships, tuple(sun))
+    if ships is not None and hasattr(ships, 'populate_traffic'):
+        try:
+            ships.populate_traffic(coll, random.Random(22), sun_dir=sun)
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+            print('aviso: ships.populate_traffic ha fallado; sin tráfico')
+    print('plataformas satélite (distancia libre a la pista, debe ser >= 4,5 m):', report)
+    st_tris = sum(station.STATS.values())
+    tris, per = count_tris(coll)
+    for name, t in sorted(per.items(), key=lambda kv: -kv[1])[:24]:
+        print(f'   {name:42s} {t:7d}')
+    print(f'triangulos estacion: {st_tris}  total dibujado: {tris}  datos unicos: {unique_tris(coll)}')
+    os.makedirs(os.path.dirname(a.glb), exist_ok=True)
+    bpy.ops.export_scene.gltf(
+        filepath=a.glb, export_format='GLB', export_yup=True, export_apply=True,
+        export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_lights=False, export_cameras=False,
+        export_draco_mesh_compression_enable=False, export_extras=True, export_image_format='AUTO', export_tangents=False,
+    )
+    img_bytes = pack_glb(a.glb)
+    size = os.path.getsize(a.glb)
+    print(f'glb {a.glb}: {size} bytes ({size / 1048576:.2f} MB; texturas {img_bytes / 1048576:.2f} MB)')
+    if tris > BUDGET_TRIS:
+        print(f'AVISO: {tris} triangulos > {BUDGET_TRIS}')
+    if size > BUDGET_BYTES:
+        print(f'AVISO: {size} bytes > {BUDGET_BYTES}')
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=a.blend, compress=True)
+    if a.render:
+        os.makedirs(a.render, exist_ok=True)
+        w, h = (int(v) for v in a.res.split('x'))
+        for p in render_checks(S, a.render, a.only_render, a.samples, (w, h), a.gpu, sun, info is not None):
+            print('render', p)
+
+
+if __name__ == '__main__':
+    main()
