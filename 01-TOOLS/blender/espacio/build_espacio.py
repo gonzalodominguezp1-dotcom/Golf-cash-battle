@@ -525,6 +525,11 @@ def main():
     if ships is not None and hasattr(ships, 'populate_traffic'):
         try:
             ships.populate_traffic(coll, random.Random(22), sun_dir=sun)
+            # la nave capital (40, -820, 230) se veía delante de Neptuno (641, -1111, 135) desde el hoyo mirando
+            # atrás: se corre 200 m hacia -X (separación angular ~40 grados desde la salida)
+            for ob in list(coll.all_objects):
+                if 'capital' in ob.name and not (ob.parent and 'capital' in ob.parent.name):
+                    ob.location.x -= 200.0
         except Exception:  # noqa: BLE001
             traceback.print_exc()
             print('aviso: ships.populate_traffic ha fallado; sin tráfico')
