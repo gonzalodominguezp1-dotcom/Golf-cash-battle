@@ -91,8 +91,9 @@ function boostPrint(id, level) {
 }
 
 test('hay 12 aceleradores, en los temas del inventario', () => {
-  assert.equal(BOOSTS.length, 14); // 6 + los 4 de El Santuario Celestial (heaven) + los 4 de El Gran Estadio (stadium)
-  assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'heaven', 'meadowDay', 'neonPink', 'snow', 'stadium'].sort());
+  // 6 + los 4 de El Santuario Celestial (heaven) + los 4 de El Gran Estadio (stadium) + los 2 de La Estación Orbital (space)
+  assert.equal(BOOSTS.length, 16);
+  assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'heaven', 'meadowDay', 'neonPink', 'snow', 'stadium', 'space'].sort());
 });
 
 test('fichas completas, una por tema, sin objetos compartidos', () => {

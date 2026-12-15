@@ -151,6 +151,9 @@ export function buildEnvironment(scene, course, theme, rng) {
         }`,
     }),
   );
+  // theme.skyFirst (el espacio): el cielo se dibuja antes que lo opaco. Si no, pinta por encima de los objetos lejanos del
+  // modelo (el Sol, la Tierra, el gigante y las naves a más de ~180 m) y los vela
+  if (theme.skyFirst) sky.renderOrder = -1;
   scene.add(sky);
   // hoyo 15: niebla magenta a media distancia (theme.cyberFog); el estadio la lleva lejos (fogNear/fogFar: sus gradas
   // están a 30-60 m); el resto de temas, sin cambios
