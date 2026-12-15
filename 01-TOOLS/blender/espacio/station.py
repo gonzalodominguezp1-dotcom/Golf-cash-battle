@@ -1760,7 +1760,8 @@ def place_ship(ships, kind, loc, yaw, scale, name):
         return None
     try:
         try:
-            ob = fn(name=name, seed=7, coll=CTX['coll'], prefix='nocast_', gear=True)
+            kw = {'fold': 1.0} if kind == 'make_shuttle' else {}
+            ob = fn(name=name, seed=7, coll=CTX['coll'], prefix='nocast_', gear=True, **kw)
         except TypeError:
             ob = fn(coll=CTX['coll'])
         if isinstance(ob, (list, tuple)):
