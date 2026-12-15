@@ -84,7 +84,7 @@ Coordenadas del juego (x, z); -z es hacia delante. Pista de 20 x 44,6 m.
 
 - Planificador: mínimo 4 golpes; 5 sin el salto de hiperespacio.
 - Bots: medias 11,1–14,0; todos terminan (24/24) salvo casos sueltos en el nivel bajo.
-- `pnpm test`: ver el informe de cierre de esta tarea.
+- `pnpm test`: 2512 pass, 0 fail (2026-12-15).
 
 ## Siguiente
 
