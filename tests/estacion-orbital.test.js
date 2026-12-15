@@ -32,10 +32,14 @@ test('La Estación Orbital es el hoyo 22 (índice 21), al final, solo en Mapas y
   assert.ok(c.maxStrokes >= 20 && c.maxStrokes <= 25);
 });
 
-test('modelo: el glb dibuja la cubierta y el espacio; el motor ve hasta 2,5 km', () => {
+test('modelo: el glb dibuja la cubierta y el espacio; el motor ve hasta 2,5 km, techo del hangar y vacío sin fondo', () => {
   assert.equal(c.model.url, '/models/espacio-blender.glb');
   assert.deepEqual([...c.model.hide].sort(), ['backdrop', 'banks', 'decor', 'floor', 'terrain']);
   assert.equal(c.model.far, 2500);
+  // el techo del hangar se oculta en la vista general
+  assert.equal(c.model.ceilingY, 7);
+  // los huecos del vacío no tienen fondo del motor: se ve el espacio del modelo
+  assert.equal(THEMES.space.decor.pit.floor.open, true);
 });
 
 test('tamaño: unos 20 x 45 m, como el Santuario', () => {

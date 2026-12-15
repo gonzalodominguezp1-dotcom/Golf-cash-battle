@@ -882,8 +882,9 @@ export const COURSES = [
     // (la cubierta del modelo, a altura 0, con los huecos del vacío y el del hoyo recortados), el terreno, el decorado,
     // el fondo y los laterales de tierra de la maqueta. Los muros de neón, los huecos del vacío (su pozo y su borde),
     // las placas, los propulsores, la rampa, los orbes, los radares, los droides, el portal y el hoyo son del motor.
-    // far: la cámara ve hasta 2,5 km (el Sol, la Tierra, los planetas y las naves del modelo están lejos)
-    model: { url: '/models/espacio-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop', 'banks'], far: 2500 },
+    // far: la cámara ve hasta 2,5 km (el Sol, la Tierra, los planetas y las naves del modelo están lejos). ceilingY: el
+    // techo del hangar (nocast_ceil_*) se oculta con la cámara por encima de 7 m (vista general)
+    model: { url: '/models/espacio-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop', 'banks'], far: 2500, ceilingY: 7 },
     aimYaw: 0,
     tee: [0, 21],
     cup: ESPACIO_CUP,

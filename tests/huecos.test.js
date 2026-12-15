@@ -146,7 +146,8 @@ test('normales: paredes y vetas hacia dentro del hueco; pestaña, fondo y remate
       assert.ok(-(n[0] * c[0] + n[2] * c[2]) > 0, `${p.name} ${lv} ${name}: mira hacia fuera`);
     });
     for (const name of ['flange', 'floor', 'rim']) each(name, (i) => assert.ok(nor.getY(i) > 0.999, `${p.name} ${lv} ${name}`));
-    assert.ok(parts.walls[1] > 0 && parts.floor[1] === 2 && parts.flange[1] === 8, `${p.name} ${lv}`);
+    // space: sin fondo (floor.open), por el hueco se ve el espacio del modelo de Blender
+    assert.ok(parts.walls[1] > 0 && parts.floor[1] === (p.course.theme === 'space' ? 0 : 2) && parts.flange[1] === 8, `${p.name} ${lv}`);
     // heaven: sin vetas en calidad baja (el vacío es largo y el presupuesto de triángulos no da para ellas)
     if (p.course.theme === 'heaven' && lv === 'low') assert.ok(parts.veins[1] === 0 && parts.icicles[1] === 0);
     else if (['volcano', 'heaven', 'space'].includes(p.course.theme)) assert.ok(parts.veins[1] > 0 && parts.icicles[1] === 0);

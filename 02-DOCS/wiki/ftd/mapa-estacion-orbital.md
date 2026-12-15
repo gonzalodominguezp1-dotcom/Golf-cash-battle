@@ -51,8 +51,10 @@ Coordenadas del juego (x, z); -z es hacia delante. Pista de 20 x 44,6 m.
 
 - **Blender (glb)**: la cubierta de chapa (suelo, a altura 0, con los dos huecos del vacío y el del hoyo recortados),
   el hangar, la estructura de la estación, antenas, tuberías y todo el espacio. `model.hide` =
-  `['floor', 'terrain', 'decor', 'backdrop', 'banks']`; `model.far` = 2500 m.
-- **Motor**: muros de neón cian y blanco, el pozo y el borde de rayas de peligro de los huecos, placas de gravedad
+  `['floor', 'terrain', 'decor', 'backdrop', 'banks']`; `model.far` = 2500 m; `model.ceilingY` = 7 (el techo del
+  hangar, `nocast_ceil_*`, se oculta en la vista general).
+- **Motor**: muros de neón cian y blanco, las paredes y el borde de rayas de peligro de los huecos (sin fondo:
+  `pit.floor.open`, por el hueco se ve el espacio del modelo), placas de gravedad
   (búnkeres violetas), propulsores, rampa, orbes, radar y grúa (aspas), droide y caja (bloques), portal y el hoyo.
 - **Luz del tema** (coordenadas del juego, hacia la fuente): Sol `sunDir = [-0.6, 0.45, -0.35]` (izquierda, por
   delante y alto; en Blender (-0.6, 0.35, 0.45)), blanco cálido 0xfff3e0, intensidad 3,1. Relleno azul de la Tierra
@@ -72,8 +74,9 @@ Coordenadas del juego (x, z); -z es hacia delante. Pista de 20 x 44,6 m.
   aceleradores actualizados y en verde.
 - [x] `mapsOnly: true` — prueba: `tests/maps-only.test.js` (las partidas siguen en 21 hoyos).
 - [x] Espejo del servidor (`pnpm run sync:functions`).
-- [ ] Modelo glb — lo hacen los agentes de Blender.
-- [ ] Vista previa `public/courses/course-22.webp` (`pnpm previews:capture "La Estación Orbital"`) cuando exista el glb.
+- [x] Modelo glb — `public/models/espacio-blender.glb` (agentes de Blender, 3,68 MB).
+- [x] Huecos sin fondo en `space` (`pit.floor.open` en `huecos.js`) — prueba: `tests/huecos.test.js`.
+- [x] Vista previa `public/courses/course-22.webp` — prueba: `CHROME_PATH=/usr/bin/google-chrome pnpm previews:capture "La Estación Orbital"` (68 KB; como las demás, solo la pista del motor).
 - [ ] Prueba en el juego — la hace el usuario.
 - [ ] Activar online (migración `course_count` 22) — pide permiso aparte.
 
