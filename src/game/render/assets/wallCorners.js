@@ -50,6 +50,7 @@ const THEME_FAMILY = Object.freeze({
   heaven: 'stone',
   stadium: 'stadium',
   casino: 'casino',
+  space: 'neon',
 });
 
 /** Familia de muro del tema (o null: el tema usa el bloque genérico). */
@@ -260,7 +261,7 @@ const NEON = { strip: 0.03, band: 0.012, panel: 0x0d0c1c, glow: 0.9 };
 const DEFAULT_NEON = [0x00f0ff, 0xff007f, 0xffd23f];
 const neonBodyMat = () => ownMat('neon-body', () => own({ color: NEON.panel, roughness: 0.4, metalness: 0.5, name: 'wall-corner-neon-body' }));
 function neonCorner(theme, colorIndex) {
-  const neon = theme?.neon?.length ? theme.neon : DEFAULT_NEON;
+  const neon = theme?.neon?.length ? theme.neon : theme?.wallNeon?.length ? theme.wallNeon : DEFAULT_NEON;
   const fixed = fixedNeonColor(theme);
   const a = fixed ?? neon[colorIndex % neon.length], b = fixed ?? neon[(colorIndex + 1) % neon.length];
   const glow = (c) => ownMat(`neon|${c}`, () => own({ color: new THREE.Color(c).multiplyScalar(0.2), emissive: c, emissiveIntensity: NEON.glow, roughness: 0.3, name: 'wall-corner-neon-glow' }));

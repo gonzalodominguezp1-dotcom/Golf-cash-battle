@@ -538,6 +538,41 @@ export const THEMES = {
     neon: [0x00f0ff, 0xff007f, 0xffd23f],
     cyberCity: true,
     cyberFog: 0x6a1758,
+  },  // La Estación Orbital (hoyo 22): una estación en el espacio. Cielo negro azulado, el Sol blanco y duro desde la
+  // izquierda y algo por delante (el Sol del modelo de Blender está en esa dirección: sunDir apunta hacia él), luz de
+  // relleno azul de la Tierra desde la derecha y detrás, y muros de neón cian y blanco (wallNeon: solo los muros, sin
+  // el entorno neón). Todo lo de fuera de la pista es del modelo (indoor: el motor no planta decorado ni hierba)
+  space: {
+    sound: 'wind',
+    skyTop: 0x010208,
+    skyHorizon: 0x070d22,
+    skyAway: 0x03060f,
+    sunColor: 0xfff3e0,
+    sunIntensity: 3.1,
+    sunGlow: 1.6,
+    sunDir: [-0.6, 0.45, -0.35],
+    ambient: 0.6,
+    hemiSky: 0x5a78b8,
+    hemiGround: 0x161c2c,
+    fill: { color: 0x6fa8ff, intensity: 0.7, dir: [9, 3, 11] },
+    groundLow: 0x1a1f2b,
+    groundMid: 0x2a3140,
+    groundHigh: 0x3c4556,
+    grass: ['#5c6676', '#4c5566'], // chapa gris azulada (solo se ve si el modelo no carga: la cubierta es del modelo)
+    terrainOffset: -0.4,
+    waterLevel: -6,
+    trees: ['rockpile'],
+    flowers: false,
+    stars: true,
+    indoor: true,
+    wallNeon: [0x3ff4ff, 0xeafcff],
+    // casi sin niebla: el espacio no tiene aire. Los planetas y las naves del modelo están a cientos de metros
+    fogColor: 0x02040c,
+    fogNear: 400,
+    fogFar: 2200,
+    // un poco más de exposición: la cubierta de metal oscuro se lee bien con el Sol duro
+    exposure: 1.15,
+    attractions: 'night',
   },
 };
 

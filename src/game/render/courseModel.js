@@ -4,13 +4,14 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { createModelCache, crowdHop, modelSpecOf, nearestSegment, nodeFlags, resolveHide, withTimeout } from './courseModelRules.js';
+import { bobOffset, createModelCache, crowdHop, flyDistance, modelSpecOf, motionParam, nearestSegment, nodeFlags, noFogInChain, orbitAngle, resolveHide, withTimeout } from './courseModelRules.js';
 import { createHinchada, parseCrowd } from './assets/hinchada.js';
 import { quality } from './quality.js';
 import { reducedMotion } from './skins/fxRules.js';
 
 /** Vueltas del aro de luz (rad/s): gira sobre su propio eje, así solo se mueven sus cuentas y sus rayos. */
 const SPIN_SPEED = 0.9;
+const AXIS_Y = new THREE.Vector3(0, 1, 0);
 
 /** Alto de los muros del modelo (WALL_TOP del contrato con el artista): para saber si tapan la bola. */
 const MODEL_WALL_H = 0.36;
@@ -88,6 +89,33 @@ function layerFlatFloors(root) {
 }
 
 /**
+ * `nofog_`: los materiales del nodo y de sus descendientes pasan a fog = false. Un material compartido con mallas
+ * que sí llevan niebla se clona (una copia por material original, compartida por las mallas sin niebla).
+ * Va una sola vez, al cargar el glb.
+ */
+function applyNoFog(root) {
+  const copies = new Map();
+  const noFog = (m) => {
+    let c = copies.get(m);
+    if (!c) {
+      if (!m.fog) return m;
+      c = m.clone();
+      c.fog = false;
+      c.userData.gcbShared = true;
+      copies.set(m, c);
+    }
+    return c;
+  };
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const names = [];
+    for (let p = o; p; p = p.parent) names.push(p.name);
+    if (!noFogInChain(names)) return;
+    o.material = Array.isArray(o.material) ? o.material.map(noFog) : noFog(o.material);
+  });
+}
+
+/**
  * Deja el glTF listo para clonar: sin luces ni cámaras, geometrías y texturas marcadas como compartidas (no las
  * libera la escena del hoyo al retirarse: sceneDisposal.js) y las banderas de cada malla según su nombre.
  */
@@ -112,6 +140,7 @@ function prepareGltf(gltf) {
   });
   drop.forEach((o) => o.removeFromParent());
   layerFlatFloors(root);
+  applyNoFog(root);
   return { scene: root, animations: gltf.animations ?? [] };
 }
 
@@ -268,12 +297,34 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
       spins.push({ o, rz: o.rotation.z });
     });
   }
+  // estación espacial: `anim_orbit*` (gira sobre su eje Z de Blender = Y local de three), `anim_fly*` (avanza por +Y de
+  // Blender = -Z local) y `anim_bob*` (sube y baja). Pueden anidarse (satélite que cabecea dentro de un pivote).
+  // Todo en función de t (determinista), sin crear objetos por fotograma.
+  const orbits = [], flies = [], bobs = [];
+  if (animate) {
+    root.traverse((o) => {
+      const f = nodeFlags(o.name);
+      if (!f.anim) return;
+      const u = o.userData ?? {};
+      if (f.kind === 'orbit') orbits.push({ o, q0: o.quaternion.clone(), qr: new THREE.Quaternion(), speed: motionParam(u, 'orbit_speed') });
+      else if (f.kind === 'fly') {
+        // la dirección (-Z local) en el espacio del padre, y la escala del padre para que los metros sean del mundo
+        o.parent?.updateMatrixWorld(true);
+        const k = o.parent ? o.parent.getWorldScale(center).length() / Math.sqrt(3) : 1;
+        flies.push({ o, p0: o.position.clone(), dir: new THREE.Vector3(0, 0, -1).applyQuaternion(o.quaternion).divideScalar(k || 1),
+          speed: motionParam(u, 'fly_speed'), dist: motionParam(u, 'fly_dist', true), offset: motionParam(u, 'fly_offset') });
+      } else if (f.kind === 'bob') {
+        const p = o.getWorldPosition(center);
+        bobs.push({ o, y: o.position.y, amp: motionParam(u, 'bob_amp'), period: motionParam(u, 'bob_period', true), phase: p.x * 0.37 + p.z * 0.61 + p.y * 0.23 });
+      }
+    });
+  }
   // techo (`nocast_ceil_*`): se oculta cuando la cámara queda por encima de spec.ceilingY (vista aérea de una sala cerrada)
   const ceiling = [];
   if (spec.ceilingY != null) root.traverse((o) => { if (/^nocast_ceil_/i.test(o.name) && !ceiling.some((c) => isAncestor(c, o))) ceiling.push(o); });
   let ceilingHidden = false;
   // lo que no se anima no recalcula su matriz local cada fotograma
-  const moving = new Set([...leaves, ...crowds, ...spins].map((l) => l.o));
+  const moving = new Set([...leaves, ...crowds, ...spins, ...orbits, ...flies, ...bobs].map((l) => l.o));
   root.traverse((o) => { if (!moving.has(o)) o.matrixAutoUpdate = false; });
   if (add) scene.add(root);
   // materiales propios (clonados para los muros): los de la caché no se liberan nunca
@@ -298,6 +349,9 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
         l.o.rotation.z = l.rz + Math.sin(t * 0.9 + l.phase * 1.7) * l.amp;
       }
       for (const s of spins) s.o.rotation.z = s.rz + t * SPIN_SPEED;
+      for (const r of orbits) r.o.quaternion.copy(r.q0).multiply(r.qr.setFromAxisAngle(AXIS_Y, orbitAngle(t, r.speed)));
+      for (const f of flies) f.o.position.copy(f.p0).addScaledVector(f.dir, flyDistance(t, f.speed, f.dist, f.offset));
+      for (const b of bobs) b.o.position.y = b.y + bobOffset(t, b.amp, b.period, b.phase);
       for (const c of crowds) c.o.position.y = c.y + crowdHop(t, c.phase);
       // agua: el mapa se desplaza despacio (sin crear objetos)
       for (const w of waters) {
@@ -313,6 +367,7 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
       for (const m of own) m.dispose();
       own.length = 0;
       leaves.length = 0;
+      orbits.length = flies.length = bobs.length = 0;
       crowds.length = 0;
       waters.length = 0;
     },

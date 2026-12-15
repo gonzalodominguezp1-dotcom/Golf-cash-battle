@@ -162,6 +162,12 @@ const polyline = (pts) => pts.slice(1).map((p, i) => [pts[i], p]);
 // Los arcos van redondeados a mano (sin Math.sin: la física tiene que dar lo mismo en el navegador y en el servidor).
 // el salto sobre la primera valla: sube de la zona de salida a la del medio sin dar la vuelta por la abertura
 const ESTADIO_SALTO = ramp({ x: -2, z: 11.3, w: 1.6, d: 1.6, dir: [0, -1], lift: 0.5, maxV: 7 });
+
+// La Estación Orbital: la rampa de lanzamiento salta el vacío desde la salida del hangar, a la derecha
+const ESPACIO_RAMPA = ramp({ x: 0.6, z: 11.8, w: 1.6, d: 1.6, dir: [0, -1], lift: 0.5 });
+// el hoyo, dentro del anillo de atraque (octógono de radio 1,5 abierto al este). Puntos a mano (sin Math.sin)
+const ESPACIO_CUP = [5.8, -18.4];
+const ESPACIO_ANILLO = [[7.19, -17.83], [6.37, -17.01], [5.23, -17.01], [4.41, -17.83], [4.41, -18.97], [5.23, -19.79], [6.37, -19.79], [7.19, -18.97]];
 // heatbox de una portería: palos y red de fondo (medio ancho 1,5; fondo 1 m): z = línea de gol, s = hacia dónde se aleja el fondo
 const goalWalls = (z, s) => [[[-1.5, z], [-1.5, z + s * 1]], [[-1.5, z + s * 1], [1.5, z + s * 1]], [[1.5, z + s * 1], [1.5, z]]];
 
@@ -864,6 +870,89 @@ export const COURSES = [
     // sin agua: el hoyo queda libre (antes había dos estanques ante la portería)
     lava: [],
     waypoints: [[-11, 6], [10.5, 1], [11, -6], [-11, -6.5], [-11, -12], [0, -12.5]],
+  },  {
+    name: 'La Estación Orbital',
+    tip: 'Sal del hangar y cruza el vacío por la pasarela de la izquierda. Atajos: la pasarela estrecha de la derecha o la rampa de lanzamiento. El salto de hiperespacio lleva a la cubierta de mando; el hoyo está dentro del anillo de atraque',
+    par: 10,
+    maxStrokes: 22,
+    theme: 'space',
+    mapsOnly: true,
+    // la estación (la cubierta de paneles de metal, el hangar, antenas, tuberías, la estructura bajo la cubierta) y el
+    // espacio (Sol, Tierra, planetas, naves) son del modelo de Blender (01-TOOLS/blender/espacio). Se ocultan el suelo
+    // (la cubierta del modelo, a altura 0, con los huecos del vacío y el del hoyo recortados), el terreno, el decorado,
+    // el fondo y los laterales de tierra de la maqueta. Los muros de neón, los huecos del vacío (su pozo y su borde),
+    // las placas, los propulsores, la rampa, los orbes, los radares, los droides, el portal y el hoyo son del motor.
+    // far: la cámara ve hasta 2,5 km (el Sol, la Tierra, los planetas y las naves del modelo están lejos)
+    model: { url: '/models/espacio-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop', 'banks'], far: 2500 },
+    aimYaw: 0,
+    tee: [0, 21],
+    cup: ESPACIO_CUP,
+    outline: [
+      // el hangar de salida (9,2 m de ancho)
+      [-4, 22.6], [4, 22.6], [4.6, 22], [4.6, 13],
+      // la cubierta principal (20 x 35 m)
+      [9.4, 13], [10, 12.4], [10, -21.4], [9.4, -22], [-9.4, -22], [-10, -21.4], [-10, 12.4], [-9.4, 13],
+      [-4.6, 13], [-4.6, 22],
+    ],
+    walls: [
+      // la rampa de lanzamiento, ante la puerta del hangar: salta el vacío
+      ...ESPACIO_RAMPA.walls,
+      // el nicho del salto de hiperespacio (abajo a la izquierda del módulo del radar): se entra por la derecha
+      [[-10.1, -4.8], [-7, -4.8]],
+      [[-7, -4.8], [-7, -5.9]],
+      // el módulo del radar se cierra abajo: solo se sigue por la esclusa de la derecha (x 6,4..10)
+      [[-10.1, -8], [6.4, -8]],
+      // la cubierta de carga se cierra abajo: se baja por la izquierda (x -10..-4,2) a la cubierta de mando
+      [[-4.2, -14.6], [10.1, -14.6]],
+      // el anillo de atraque alrededor del hoyo: solo se entra por el este
+      ...polyline(ESPACIO_ANILLO),
+    ],
+    // orbes de energía: rebotan
+    bumpers: [
+      { x: -5.2, z: 1.6, r: 0.4 },
+      { x: 6.4, z: 2.2, r: 0.4 },
+      { x: 3.2, z: -5.2, r: 0.36 },
+      { x: 1.6, z: -13.2, r: 0.36 },
+      { x: 1.4, z: -15.8, r: 0.34 },
+    ],
+    // placas de gravedad: frenan
+    sand: [
+      { x: -7.6, z: -2.6, w: 2.4, d: 1.6 },
+      { x: -6.8, z: -11.2, w: 2.2, d: 1.6 },
+      // el carril norte del anillo de atraque
+      { x: 3.8, z: -15.8, w: 2.2, d: 1.2 },
+    ],
+    // brazos de radar: aspas
+    spinners: [
+      // el radar guarda la entrada del nicho del salto de hiperespacio
+      { x: -4.2, z: -6.4, len: 2.6, speed: 1 },
+      { x: -1, z: -18.4, len: 2.2, speed: -1.2 },
+    ],
+    // droides de carga que patrullan
+    movers: [
+      // la esclusa: un droide que va de lado a lado
+      { x: 8.2, z: -8, w: 0.8, d: 0.5, axis: 'x', range: 1, speed: 1.2 },
+      // la cubierta de carga: una caja que sube y baja
+      { x: -1.6, z: -11.3, w: 0.7, d: 0.7, axis: 'z', range: 1.6, speed: 1.1 },
+    ],
+    // propulsores
+    boosts: [
+      // hacia la esclusa
+      { x: 3.4, z: -2.8, w: 1.2, d: 1.4, dir: [1, 0], speed: 8 },
+      // la cubierta de carga, de vuelta a la izquierda
+      { x: 4.8, z: -11.4, w: 1.8, d: 1.2, dir: [-1, 0], speed: 9 },
+    ],
+    ramps: [ESPACIO_RAMPA.ramp],
+    // el vacío del espacio entre el hangar y el módulo del radar (z 6,6..10,2): la bola que cae vuelve al sitio del golpe.
+    // Dos huecos dejan la pasarela segura de la izquierda (x -10..-7,6) y la estrecha de la derecha (x 2,2..3,4), sin
+    // barandillas. Rectángulos: el motor dibuja el pozo del recuadro
+    pits: [
+      { poly: [[-7.6, 10.2], [2.2, 10.2], [2.2, 6.6], [-7.6, 6.6]] },
+      { poly: [[3.4, 10.2], [9.94, 10.2], [9.94, 6.6], [3.4, 6.6]] },
+    ],
+    // el salto de hiperespacio: del nicho del módulo del radar a la cubierta de mando, a la izquierda
+    portals: [{ a: [-8.7, -6.6], b: [-7.6, -19.6], r: 0.42 }],
+    waypoints: [[-3.4, 12], [-8.8, 10.8], [-8.8, 5.6], [8.2, -5.6], [8.2, -10.6], [-7, -12.8], [-7, -16.4], [-2, -21], [8.6, -20.6], [8.8, -18.4]],
   },
 ];
 

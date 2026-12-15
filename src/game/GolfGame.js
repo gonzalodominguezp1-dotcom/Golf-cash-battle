@@ -7,6 +7,7 @@ import { THEMES, themeOf } from './themes.js';
 import { buildEnvironment, courseBounds } from './render/environment.js';
 import { buildCourse } from './render/course.js';
 import { preloadCourseModel, waitCourseModel } from './render/courseModel.js';
+import { modelFarOf } from './render/courseModelRules.js';
 import { createCyberFx } from './render/cyberpunkFx.js';
 import { ballPose, groundHeight } from './render/terrain.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -979,7 +980,7 @@ export class GolfGame {
     this.renderer.toneMappingExposure = this.theme?.exposure ?? 1.05;
     // plano cercano más lejos (0,05 -> 0,3): la profundidad de 24 bits da ~6 veces más precisión a 40 m y las capas
     // casi coplanares del circuito (asfalto, goma, líneas) dejan de parpadear; el lejano baja a 300 (el cielo, a 180 m)
-    const near = racing ? 0.3 : 0.05, far = racing ? 300 : 400;
+    const near = racing ? 0.3 : 0.05, far = modelFarOf(this.course, racing ? 300 : 400); // course.model.far: hoyos con astros lejanos
     if (this.camera.near !== near || this.camera.far !== far) {
       this.camera.near = near;
       this.camera.far = far;

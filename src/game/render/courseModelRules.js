@@ -166,19 +166,43 @@ export function modelSpecOf(course) {
   if (typeof m.crowd === 'string' && m.crowd) spec.crowd = m.crowd;
   // altura del techo (m): con la cámara por encima, los nodos `nocast_ceil_*` se ocultan (la vista aérea de una sala cerrada)
   if (Number.isFinite(m.ceilingY)) spec.ceilingY = m.ceilingY;
+  // plano lejano de la cámara (m): un hoyo con cielo o astros lejanos (tema espacial) pide ver más lejos
+  if (Number.isFinite(m.far) && m.far > 0) spec.far = m.far;
   return spec;
 }
 
 /**
+ * Plano lejano de la cámara para el hoyo: `course.model.far` (m) si es mayor que el de siempre (`base`), si no `base`.
+ * Los demás hoyos no cambian. Lo usan la cámara del juego (GolfGame) y la vista previa (coursePreview).
+ */
+export function modelFarOf(course, base) {
+  const far = modelSpecOf(course)?.far;
+  return far && far > base ? far : base;
+}
+
+/**
  * Banderas de un nodo por los prefijos de su nombre, que pueden ir encadenados (`nocast_anim_water_01`):
- * nocast_ (sin sombra propia), anim_ (lo anima el motor), vis_ (visual normal). Tras los prefijos, el tipo:
- * water (agua que se desplaza; sin sombra), leaves (balanceo), wall (`wall_NN`: muro que se transparenta si tapa la bola).
+ * nocast_ (sin sombra propia), nofog_ (sus materiales no reciben niebla: planetas, sol, estrellas, naves lejanas; vale
+ * también para sus descendientes, ver noFogInChain), anim_ (lo anima el motor), vis_ (visual normal). Tras los
+ * prefijos, el tipo:
+ * water (agua que se desplaza; sin sombra), leaves (balanceo), wall (`wall_NN`: muro que se transparenta si tapa la bola),
+ * spin (gira sobre su eje), crowd (público que salta) y los de movimiento de la estación espacial (ejes de Blender,
+ * Z arriba; el exportador glTF los pasa a Y arriba, así que Z de Blender = Y local de three y +Y de Blender = -Z local):
+ * - orbit (`anim_orbit*`): pivote que gira sobre su eje Z local de Blender por su origen, arrastrando a sus hijos.
+ *   userData.orbit_speed (rad/s, 0,05 por defecto; negativa = al revés). Ver orbitAngle.
+ * - fly (`anim_fly*`): avanza por su eje +Y local de Blender (el morro) a userData.fly_speed (m/s, 12) y al recorrer
+ *   userData.fly_dist (m, 400) vuelve al punto de partida. userData.fly_offset (m, 0) adelanta su salida. Ver flyDistance.
+ * - bob (`anim_bob*`): sube y baja userData.bob_amp (m, 0,3) con periodo userData.bob_period (s, 6); la fase
+ *   sale de su posición, así dos naves seguidas no suben a la vez. Ver bobOffset.
+ * Los userData salen de las propiedades personalizadas de Blender (export_extras=True). Con movimiento reducido
+ * o calidad baja no se animan (como spin), y la vista previa estática los deja en su pose del glb.
  */
 export function nodeFlags(name = '') {
   let rest = String(name).toLowerCase();
-  const flags = { cast: true, anim: false, kind: null };
+  const flags = { cast: true, anim: false, kind: null, fog: true };
   for (;;) {
     if (rest.startsWith('nocast_')) { flags.cast = false; rest = rest.slice(7); continue; }
+    if (rest.startsWith('nofog_')) { flags.fog = false; rest = rest.slice(6); continue; }
     if (rest.startsWith('anim_')) { flags.anim = true; rest = rest.slice(5); continue; }
     if (rest.startsWith('vis_')) { rest = rest.slice(4); continue; }
     break;
@@ -188,10 +212,43 @@ export function nodeFlags(name = '') {
   // giro: el nodo `anim_spin*` gira sobre su eje local Z alrededor de su origen (el aro de luz)
   else if (rest.startsWith('spin')) flags.kind = 'spin';
   else if (rest.startsWith('crowd')) flags.kind = 'crowd';
+  else if (rest.startsWith('orbit')) flags.kind = 'orbit';
+  else if (rest.startsWith('fly')) flags.kind = 'fly';
+  else if (rest.startsWith('bob')) flags.kind = 'bob';
   // muro: `wall_07` o `wall07` (uno por segmento); `wall_ao`, `wallcorner_*`... son otra cosa
   else if (/^wall_?\d/.test(rest) || rest === 'wall') flags.kind = 'wall';
   else if (rest.startsWith('floor') || rest.startsWith('sand')) flags.cast = false; // el suelo solo recibe
   return flags;
+}
+
+/** true si algún nombre de la cadena (el nodo y sus ancestros) lleva el prefijo `nofog_`: sin niebla por herencia. */
+export function noFogInChain(names) {
+  return (names ?? []).some((n) => !nodeFlags(n).fog);
+}
+
+/** Valores por defecto del movimiento de la estación espacial (ver nodeFlags). */
+export const MOTION_DEFAULTS = Object.freeze({ orbit_speed: 0.05, fly_speed: 12, fly_dist: 400, fly_offset: 0, bob_amp: 0.3, bob_period: 6 });
+
+/** Número finito de userData (o el de por defecto); con `positive`, solo si es > 0. */
+export function motionParam(userData, key, positive = false) {
+  const v = userData?.[key];
+  return typeof v === 'number' && Number.isFinite(v) && (!positive || v > 0) ? v : MOTION_DEFAULTS[key];
+}
+
+/** Ángulo (rad) de un pivote `anim_orbit*` en el tiempo t. */
+export function orbitAngle(t, speed = MOTION_DEFAULTS.orbit_speed) {
+  return t * speed;
+}
+
+/** Metros recorridos por una nave `anim_fly*` en el tiempo t: de 0 a dist, y vuelve a 0 (salto en seco, fuera de la vista). */
+export function flyDistance(t, speed = MOTION_DEFAULTS.fly_speed, dist = MOTION_DEFAULTS.fly_dist, offset = 0) {
+  const d = t * speed + offset;
+  return ((d % dist) + dist) % dist;
+}
+
+/** Desplazamiento vertical (m) de un `anim_bob*` en el tiempo t: amp·sin(2π·t/periodo + fase). */
+export function bobOffset(t, amp = MOTION_DEFAULTS.bob_amp, period = MOTION_DEFAULTS.bob_period, phase = 0) {
+  return amp * Math.sin((t * 2 * Math.PI) / period + phase);
 }
 
 /** Ritmo del público: amplitud del salto (m) y saltos por segundo. La hinchada del vertex shader usa estos mismos valores. */

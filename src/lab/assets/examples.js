@@ -102,6 +102,8 @@ const WALL_FAMILY = {
   cyber2078: (t, p) => makeAsciiNeonWall(WALL_LAB_LEN, t, { level: p.level }),
   // vallas LED de estadio (familia propia del tema)
   stadium: (t, p) => makeStadiumWall(WALL_LAB_LEN, t, { level: p.level }),
+  // La Estación Orbital: muros de neón cian y blanco (theme.wallNeon)
+  space: (t, p) => makeAsciiNeonWall(WALL_LAB_LEN, t, { level: p.level }),
   // barandilla de mesa de casino (familia propia del tema)
   casino: (t, p) => makeCasinoWall(WALL_LAB_LEN, t, { level: p.level }),
   snow: (t, p) => makeIceWall(WALL_LAB_LEN, t, { level: p.level }),
