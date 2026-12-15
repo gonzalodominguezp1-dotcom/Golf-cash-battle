@@ -471,6 +471,37 @@ def aim(p0, p1):
     return Matrix.Translation(p0) @ q.to_matrix().to_4x4(), L
 
 
+def pbox(acc, x0, x1, y0, y1, z0, z1, col, M=None, size=2.5):
+    """Caja con chapas: cada cara partida en paneles de ~size m con la tesela del panel del atlas (material deck).
+    col: color o función (i, centro, normal) -> color, como en Acc.add."""
+    M = M or Matrix.Identity(4)
+    R = M.to_3x3()
+    V = lambda x, y, z: M @ Vector((x, y, z))
+    faces = [  # (origen, eje u, eje v, normal local)
+        ((x0, y0, z1), (x1 - x0, 0, 0), (0, y1 - y0, 0), (0, 0, 1)),
+        ((x0, y1, z0), (x1 - x0, 0, 0), (0, y0 - y1, 0), (0, 0, -1)),
+        ((x0, y0, z0), (x1 - x0, 0, 0), (0, 0, z1 - z0), (0, -1, 0)),
+        ((x1, y1, z0), (x0 - x1, 0, 0), (0, 0, z1 - z0), (0, 1, 0)),
+        ((x1, y0, z0), (0, y1 - y0, 0), (0, 0, z1 - z0), (1, 0, 0)),
+        ((x0, y1, z0), (0, y0 - y1, 0), (0, 0, z1 - z0), (-1, 0, 0)),
+    ]
+    for fi, (o, u, v, nl) in enumerate(faces):
+        o, u, v = Vector(o), Vector(u), Vector(v)
+        nu = max(1, round(u.length / size))
+        nv = max(1, round(v.length / size))
+        nw = (R @ Vector(nl)).normalized()
+        for a in range(nu):
+            for b in range(nv):
+                p0 = o + u * (a / nu) + v * (b / nv)
+                du, dv = u / nu, v / nv
+                pts = [M @ p0, M @ (p0 + du), M @ (p0 + du + dv), M @ (p0 + dv)]
+                ctr = sum(pts, Vector()) / 4
+                cc = col(fi, ctr, nw) if callable(col) else col
+                cc = shade(cc, 0.94 + 0.1 * hsh(a, b, fi, ctr.x))
+                fu, fv = min(1.0, du.length / 2.0), min(1.0, dv.length / 2.0)
+                oface(acc, pts, cc, nw, [atlas_uv('plate', 0, 0), atlas_uv('plate', fu, 0), atlas_uv('plate', fu, fv), atlas_uv('plate', 0, fv)])
+
+
 def rod(acc, p0, p1, r, col, n=6, caps=False):
     M, L = aim(p0, p1)
     if L > 1e-6:
@@ -1557,6 +1588,8 @@ def build_hangar_tee(S, M):
     if not H:
         return
     wl = Acc()
+    wt = Acc()
+    ct = Acc()
     dk = Acc()
     ceil = Acc()
     cglow = Acc()
@@ -1572,9 +1605,9 @@ def build_hangar_tee(S, M):
     ylo, yhi = min(iyb, yf), max(iyb, yf)
     # paredes laterales y fondo (cajas gruesas: se ven por dentro, por fuera y por arriba)
     for x0, x1 in ((ix0 - T, ix0), (ix1, ix1 + T)):
-        wl.add(box(x0, x1, ylo - (T if back < 0 else 0), yhi + (T if back > 0 else 0), 0, Ht), lambda i, c, n: 0x8f96a0 if abs(n.x) > 0.5 and ((n.x > 0) == (x0 < 0)) else 0xc9ced6)
+        pbox(wt, x0, x1, ylo - (T if back < 0 else 0), yhi + (T if back > 0 else 0), 0, Ht, lambda i, c, n, x0=x0: 0x8f96a0 if abs(n.x) > 0.5 and ((n.x > 0) == (x0 < 0)) else 0xc9ced6)
     yb0, yb1 = (iyb - T, iyb) if back < 0 else (iyb, iyb + T)
-    wl.add(box(ix0, ix1, yb0, yb1, 0, Ht), lambda i, c, n: 0x8f96a0 if (n.y * -back) > 0.5 else 0xc9ced6)
+    pbox(wt, ix0, ix1, yb0, yb1, 0, Ht, lambda i, c, n: 0x8f96a0 if (n.y * -back) > 0.5 else 0xc9ced6)
     # costillas en la cara de dentro, con tiras de luz entre ellas, y puertas de servicio con luz cálida
     nrib = 5
     for k in range(nrib + 1):
@@ -1600,7 +1633,18 @@ def build_hangar_tee(S, M):
     # techo: losa con nervios y focos; vuela hasta la boca
     ry0, ry1 = (min(yr, iyb - back * 0 + (T if back > 0 else -T)), max(yr, iyb + (T if back > 0 else -T)))
     rx0, rx1 = ix0 - T - 0.4, ix1 + T + 0.4
-    ceil.add(box(rx0, rx1, ry0, ry1, Ht, Ht + 0.6), lambda i, c, n: 0x5a616c if n.z < -0.5 else 0xc9ced6)
+    pbox(ct, rx0, rx1, ry0, ry1, Ht, Ht + 0.6, lambda i, c, n: 0x5a616c if n.z < -0.5 else 0xc9ced6, size=3.0)
+    # techo: unidades técnicas, rejillas de ventilación y antenas
+    rng = random.Random(31)
+    for k in range(9):
+        gx = rx0 + 1.5 + (rx1 - rx0 - 3) * rng.random()
+        gy = ry0 + 1.5 + (ry1 - ry0 - 3) * rng.random()
+        sx_, sy_, sz_ = 1.0 + 2.0 * rng.random(), 1.0 + 1.5 * rng.random(), 0.4 + 0.8 * rng.random()
+        pbox(ct, gx - sx_ / 2, gx + sx_ / 2, gy - sy_ / 2, gy + sy_ / 2, Ht + 0.6, Ht + 0.6 + sz_, [0xb0b7c0, 0x8a919b, 0xd9661f][k % 3], size=1.5)
+    for k in range(3):
+        gx = rx0 + 2 + k * (rx1 - rx0 - 4) / 2
+        ceil.add(cyl(0.6, 0.3, 12, z0=Ht + 0.6), 0x5a616c, TRS((gx, ry0 + 1.5, 0)))
+        rod(ceil, (gx, ry0 + 1.5, Ht + 0.9), (gx, ry0 + 1.5, Ht + 3.5), 0.05, 0xc9ced6, 4)
     nb = 7
     for k in range(nb + 1):
         y = ry0 + (ry1 - ry0) * k / nb
@@ -1626,10 +1670,12 @@ def build_hangar_tee(S, M):
             wl.add(box(min(x0, x0 + sx * 1.6), max(x0, x0 + sx * 1.6), y - 0.9, y + 0.9, 2.0, 3.6), 0x8a919b)
             oface(glow, [(x0 + sx * 1.612, y - 0.6, 2.6), (x0 + sx * 1.612, y + 0.6, 2.6), (x0 + sx * 1.612, y + 0.6, 2.7), (x0 + sx * 1.612, y - 0.6, 2.7)], WHITE, (sx, 0, 0))
     wl.build('nocast_hangar_walls', M['hull'])
+    wt.build('nocast_hangar_plates', M['deck'], smooth=0)
     dk.build('nocast_hangar_dark', M['dark'])
     glow.build('nocast_hangar_glow', M['glow_cyan'], smooth=0)
     warm.build('nocast_hangar_windows', M['glow_warm'], smooth=0)
     ceil.build('nocast_ceil_hangar', M['hull'])
+    ct.build('nocast_ceil_hangar_plates', M['deck'], smooth=0)
     cglow.build('nocast_ceil_hangar_lights', M['glow_white'], smooth=0)
 
 
@@ -1759,9 +1805,20 @@ def build_bay(S, M, x, y, face, ships=None):
     # paredes (cajas) y techo
     T = 0.7
     for xa, xb in ((-W / 2 - T, -W / 2), (W / 2, W / 2 + T)):
-        st.add(box(xa, xb, -D_ / 2 - T, D_ / 2, z0, H), lambda i, c, n: 0x7d848e if (n.x * c.x < 0 and abs(n.x) > 0.5) else 0xd2d6dc, Mb)
-    st.add(box(-W / 2, W / 2, -D_ / 2 - T, -D_ / 2, z0, H), lambda i, c, n: 0x7d848e if n.y > 0.5 else 0xd2d6dc, Mb)
-    st.add(box(-W / 2 - T - 0.3, W / 2 + T + 0.3, -D_ / 2 - T - 0.3, D_ / 2 + 0.5, H, H + 0.9), lambda i, c, n: 0x5a616c if n.z < -0.5 else 0xd2d6dc, Mb)
+        pbox(pl, xa, xb, -D_ / 2 - T, D_ / 2, z0, H, lambda i, c, n, xa=xa: 0x7d848e if i in (4, 5) and ((i == 4) == (xa < 0)) else 0xd2d6dc, Mb)
+    pbox(pl, -W / 2, W / 2, -D_ / 2 - T, -D_ / 2, z0, H, lambda i, c, n: 0x7d848e if i == 3 else 0xd2d6dc, Mb)
+    pbox(pl, -W / 2 - T - 0.3, W / 2 + T + 0.3, -D_ / 2 - T - 0.3, D_ / 2 + 0.5, H, H + 0.9, lambda i, c, n: 0x5a616c if i == 1 else 0xd2d6dc, Mb, 3.0)
+    rng = random.Random(41)
+    for k in range(7):
+        gx, gy = (rng.random() - 0.5) * (W - 3), (rng.random() - 0.5) * (D_ - 3)
+        a_, b_, h_ = 1 + 2 * rng.random(), 1 + 1.5 * rng.random(), 0.4 + 0.9 * rng.random()
+        pbox(pl, gx - a_ / 2, gx + a_ / 2, gy - b_ / 2, gy + b_ / 2, H + 0.9, H + 0.9 + h_, [0xb0b7c0, 0x8a919b, 0xe0661a][k % 3], Mb, 1.5)
+    # aletas y unidades en los costados exteriores
+    for sx in (-1, 1):
+        xo = sx * (W / 2 + T)
+        for k in range(5):
+            yy = -D_ / 2 + 1.5 + k * (D_ - 3) / 4
+            st.add(box(min(xo, xo + sx * 0.45), max(xo, xo + sx * 0.45), yy - 0.15, yy + 0.15, z0 + 0.5, H - 0.3), 0xb0b7c0, Mb)
     # marco de la boca con franjas de aviso
     for sx in (-1, 1):
         xa = sx * W / 2
@@ -1791,7 +1848,7 @@ def build_bay(S, M, x, y, face, ships=None):
                  Mb @ Vector((r1 * math.cos(a1), r1 * math.sin(a1), z0 + 0.012)), Mb @ Vector((r1 * math.cos(a0), r1 * math.sin(a0), z0 + 0.012))]
             oface(dk, q, 0xf2c014, (0, 0, 1))
     # nave aparcada
-    ob = place_ship(ships, 'make_fighter', Mb @ Vector((0, 0.5, z0 + 1.6)), yaw, 1.0, 'nocast_bay_ship')
+    ob = place_ship(ships, 'make_fighter', Mb @ Vector((0, 0.5, z0 + 1.6)), yaw, 1.0, 'bay_ship')
     if ob is None:
         fallback_ship(st, th, Mb @ Matrix.Translation((0, 0.5, z0 + 0.6)), 1.0)
     # grúa pórtico delante de la boca
@@ -1974,7 +2031,7 @@ def build_docking(S, M, start, direction, length, ships=None, tag='n'):
     # nave atracada: morro hacia fuera
     tip = Mt @ Vector((0, 0, L + 1.3))
     yaw = math.atan2(d.y, d.x) - math.pi / 2
-    ob = place_ship(ships, 'make_shuttle', tip + d * 4.0, yaw, 1.0, 'nocast_docked_ship_%s' % tag)
+    ob = place_ship(ships, 'make_shuttle', tip + d * 4.0, yaw, 1.0, 'docked_ship_%s' % tag)
     if ob is None:
         fallback_ship(st, th, TRS(tip + d * 3.6 - Vector((0, 0, 0.5)), yaw), 1.0)
     st.build('nocast_dock_%s' % tag, M['hull'])

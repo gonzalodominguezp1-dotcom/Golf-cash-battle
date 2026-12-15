@@ -41,6 +41,7 @@ import station  # noqa: E402
 
 BUDGET_TRIS = 150_000
 BUDGET_BYTES = 4 * 1024 * 1024
+CEILING_Y = 7.0  # techo del hangar de la salida (model.ceilingY en courses.js)
 
 PROVISIONAL = {
     'name': 'provisional', 'tee': [0, 19], 'cup': [0, -19],
@@ -221,6 +222,10 @@ def render_checks(S, outdir, only='', samples=24, res=(1280, 720), gpu=False, su
             continue
         co.location = pos
         co.rotation_euler = (look - pos).to_track_quat('-Z', 'Y').to_euler()
+        # como el motor: el techo del hangar (nocast_ceil_*) se quita con la cámara por encima de ceilingY
+        for ob in bpy.data.objects:
+            if ob.name.startswith('nocast_ceil_'):
+                ob.hide_render = pos.z > CEILING_Y - 0.3
         cam.lens_unit = 'FOV'
         cam.angle = math.radians(fov)
         cam.clip_start = 0.05
@@ -250,6 +255,26 @@ def pack_glb(path):
                 role[a] = k
             if 'indices' in p:
                 role[p['indices']] = 'indices'
+    # posiciones a SHORT normalizado (KHR_mesh_quantization): por malla, centro c y semilado h (escala UNIFORME, así
+    # las normales no se tuercen); el nodo de la malla pasa a un hijo 'q' con la traslación c y la escala h
+    def view_arr(ai):
+        acc = j['accessors'][ai]
+        bv = j['bufferViews'][acc['bufferView']]
+        off = bv.get('byteOffset', 0) + acc.get('byteOffset', 0)
+        return np.frombuffer(bin_, DT[acc['componentType']], acc['count'] * NC[acc['type']], off).reshape(acc['count'], -1)
+    pos_q = {}
+    mesh_q = {}
+    for mi, m in enumerate(j.get('meshes', [])):
+        pas = [p['attributes']['POSITION'] for p in m['primitives'] if 'POSITION' in p['attributes']]
+        if not pas or any(j['accessors'][a]['componentType'] != 5126 for a in pas):
+            continue
+        allp = np.concatenate([view_arr(a) for a in pas])
+        lo, hi = allp.min(0).astype(np.float64), allp.max(0).astype(np.float64)
+        c = (lo + hi) / 2
+        h = max(float((hi - lo).max()) / 2, 1e-4)
+        mesh_q[mi] = (c, h)
+        for a in pas:
+            pos_q[a] = (c, h)
     out = bytearray()
     views = []
 
@@ -272,7 +297,24 @@ def pack_glb(path):
         off = bv.get('byteOffset', 0) + acc.get('byteOffset', 0)
         arr = np.frombuffer(bin_, DT[acc['componentType']], n * nc, off).reshape(n, nc)
         r = role.get(ai)
-        if r == 'NORMAL' and acc['componentType'] == 5126:
+        if ai in pos_q:
+            c, h = pos_q[ai]
+            q = np.zeros((n, 4), np.int16)
+            q[:, :3] = np.clip(np.round((arr - c) / h * 32767), -32767, 32767)
+            acc.update(componentType=5122, normalized=True)
+            acc['min'] = [int(v) for v in q[:, :3].min(0)]
+            acc['max'] = [int(v) for v in q[:, :3].max(0)]
+            acc['bufferView'] = add_view(q.tobytes(), 8, 34962)
+        elif r and r.startswith('TEXCOORD_') and acc['componentType'] == 5126 and arr.min() >= 0 and arr.max() <= 1:
+            q = np.round(arr * 65535).astype(np.uint16)
+            acc.update(componentType=5123, normalized=True)
+            acc.pop('min', None)
+            acc.pop('max', None)
+            acc['bufferView'] = add_view(q.tobytes(), 4, 34962)
+        elif r == 'indices' and acc['componentType'] == 5125 and int(arr.max(initial=0)) < 65536:
+            acc.update(componentType=5123)
+            acc['bufferView'] = add_view(arr.astype(np.uint16).tobytes(), None, 34963)
+        elif r == 'NORMAL' and acc['componentType'] == 5126:
             q = np.zeros((n, 4), np.int8)
             q[:, :3] = np.clip(np.round(arr * 127), -127, 127)
             acc.update(componentType=5120, normalized=True)
@@ -294,6 +336,17 @@ def pack_glb(path):
         bv = j['bufferViews'][img['bufferView']]
         o = bv.get('byteOffset', 0)
         img['bufferView'] = add_view(bin_[o:o + bv['byteLength']])
+    nodes = j.get('nodes', [])
+    for ni in range(len(nodes)):
+        nd = nodes[ni]
+        mi = nd.get('mesh')
+        if mi is None or mi not in mesh_q:
+            continue
+        c, h = mesh_q[mi]
+        child = {'name': 'q', 'mesh': mi, 'translation': [float(v) for v in c], 'scale': [h, h, h]}
+        del nd['mesh']
+        nodes.append(child)
+        nd.setdefault('children', []).append(len(nodes) - 1)
     while len(out) % 4:
         out.append(0)
     j['bufferViews'] = views
