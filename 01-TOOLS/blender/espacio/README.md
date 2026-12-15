@@ -75,9 +75,11 @@ Cada vez que cambian el contorno, la copa o los pits en `courses.js`, hay que re
   A 2026-12-15: 3,85 MB (0,86 MB de imágenes), 135k triángulos dibujados (97k únicos); la estación, 34,2k.
 - **Ensamblado.** La nave capital de `populate_traffic` se corre 200 m hacia -X: desde el hoyo mirando atrás tapaba Neptuno.
 - **Encuadre desde la salida.** La cámara del juego tiene 55 grados verticales y mira ~14,6 grados hacia abajo, así que solo ve el cielo de 0 a ~13 grados de elevación.
-  - `build_espacio.py` pasa a `cosmos.build_cosmos` el Sol en acimut -35 y elevación 10. El acimut se mide desde +Y de Blender (el eje de tiro) hacia +X. En coordenadas del juego, `sunDir` es (-0,565; 0,174; -0,807).
+  - `build_espacio.py` pasa a `cosmos.build_cosmos` el Sol en acimut -24 y elevación 6. El acimut se mide desde +Y de Blender (el eje de tiro) hacia +X. En coordenadas del juego, `sunDir` es (-0,405; 0,105; -0,909).
+    - Más arriba o más a la izquierda, el Sol queda detrás de los botones del HUD.
+    - El plano del Sol va a 0,6 de tamaño y con emisión 1,6: si no, su corona velaba el cielo.
   - `frame_cosmos` lleva la Tierra (con su atmósfera y sus satélites) a acimut 26 y elevación 4, a 1280 m y a escala 0,4 (radio 188 m). Su dirección en el juego es (0,437; 0,07; -0,897).
-  - El gigante anillado va a acimut -12 y elevación 8.
-  - `flypast` añade un carguero de `ships.py` que cruza el cielo de delante, a 400 m (`anim_fly`; el salto queda fuera del encuadre).
+  - El gigante anillado va a acimut -3 y elevación 8.
+  - `flypast` añade un carguero de `ships.py` (68 m, con estelas) que cruza el cielo de delante a ~290 m. Es `anim_fly`, y `fly_offset` lo pone a la vista desde el primer fotograma, en acimut 10. El salto queda fuera del encuadre.
   - Lo alto de la estación está a más de ~40 grados de acimut desde la salida. La torre queda a la izquierda, a media pista. La bahía queda a la derecha, hacia atrás. Los módulos habitables y las comunicaciones quedan detrás de la salida. El anillo habitable queda lejos, a la derecha.
 - **Diseño.** Todo el diseño es original: no hay naves, logos ni nombres de ninguna franquicia.
