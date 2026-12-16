@@ -33,3 +33,11 @@ test('la migración del estadio activa 21 hoyos y 30 golpes en el hoyo 20, como 
   assert.equal(count, 21); // registro histórico: la migración del estadio activó 21 hoyos
   assert.deepEqual(max, { 20: COURSES[20].maxStrokes });
 });
+
+test('la migración de La Estación Orbital activa 22 hoyos y 22 golpes en el hoyo 21, como el juego', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261216120000_estacion_orbital_online.sql', import.meta.url), 'utf8');
+  const max = JSON.parse(sql.match(/value \|\| '(\{[^']*\})'::jsonb where key = 'course_max_strokes'/)[1]);
+  const count = JSON.parse(sql.match(/value = '(\d+)'::jsonb where key = 'course_count'/)[1]);
+  assert.equal(count, MATCH_COURSE_COUNT);
+  assert.deepEqual(max, { 21: COURSES[21].maxStrokes });
+});
