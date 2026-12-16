@@ -69,6 +69,9 @@ GLARE_DEG = 5.0
 # La «luna» del motor (esfera r 6 en sunDir x 160 m, color crema) se ve desde la salida a ~3,5 grados del Sol lejano.
 # La tapa un disco negro a 150 m sobre la misma línea (r 6,6: 2,2 grados vistos desde la salida).
 MOON_MASK_D, MOON_MASK_R = 150.0, 6.6
+# La cúpula (r 1500) y las estrellas (r 1440) de cosmos.py se agrandan x1,6 (r 2400 y ~2300): el Sol, a 2200 m, queda
+# delante de ellas. Desde la salida (a 24,5 m del centro) lo más lejano de la cúpula está a ~2425 m, dentro del far 2500.
+SKY_SCALE = 1.6
 TEE_CAM = Vector((0.0, -24.5, 1.6))
 
 
@@ -215,6 +218,9 @@ def frame_cosmos(coll, info):
     sc = Vector(info['saturn_center'])
     sat = [o for o in tops if 'saturn' in o.name]
     _move_group(sat, sc, sky(SATURN_AZ_EL) * sc.length, 1.0)
+    for o in tops:
+        if o.name.startswith('nofog_nocast_sky'):
+            o.matrix_world = Matrix.Scale(SKY_SCALE, 4) @ o.matrix_world
     for o in tops:
         if o.name.startswith('nofog_nocast_sun'):
             sun_disc(coll, o, root)
@@ -505,9 +511,13 @@ def render_checks(S, outdir, only='', samples=24, res=(1280, 720), gpu=False, su
 # =====================================================================================================================
 # glb ligero (sin WebAssembly): normales a BYTE y colores a UNSIGNED_BYTE
 # =====================================================================================================================
-def shrink_image(data, mime, min_bytes=24_000):
+# calidad JPEG propia de algunas imágenes (llegan casi sin pérdida desde cosmos.py y se codifican aquí una sola vez)
+JPEG_Q = {'cosmos_sky': 52}
+
+
+def shrink_image(data, mime, min_bytes=24_000, name=''):
     """Recomprime las imágenes grandes: JPEG a calidad 80 (si sale más pequeño) y PNG con alfa a paleta de 256
-    colores (con alfa). Sin WebP: el motor no carga EXT_texture_webp."""
+    colores (con alfa). Sin WebP: el motor no carga EXT_texture_webp. Las de JPEG_Q van a su calidad (4:2:0)."""
     if len(data) < min_bytes:
         return data
     try:
@@ -516,7 +526,10 @@ def shrink_image(data, mime, min_bytes=24_000):
         im = Image.open(io.BytesIO(data))
         buf = io.BytesIO()
         if mime == 'image/jpeg':
-            im.convert('RGB').save(buf, 'JPEG', quality=80, optimize=True, progressive=False)
+            q = JPEG_Q.get(name, 80)
+            im.convert('RGB').save(buf, 'JPEG', quality=q, subsampling=2, optimize=True, progressive=False)
+            if name in JPEG_Q:
+                return buf.getvalue()
         elif mime == 'image/png':
             if im.mode in ('RGBA', 'LA', 'P'):
                 im.convert('RGBA').quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG).save(buf, 'PNG', optimize=True)
@@ -691,7 +704,7 @@ def pack_glb(path):
             continue
         bv = j['bufferViews'][img['bufferView']]
         o = bv.get('byteOffset', 0)
-        data = shrink_image(bin_[o:o + bv['byteLength']], img.get('mimeType', ''))
+        data = shrink_image(bin_[o:o + bv['byteLength']], img.get('mimeType', ''), name=img.get('name', ''))
         img['bufferView'] = add_view(data)
     nodes = j.get('nodes', [])
     for ni in range(len(nodes)):
