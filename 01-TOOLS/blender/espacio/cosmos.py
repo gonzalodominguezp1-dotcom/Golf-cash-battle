@@ -468,11 +468,9 @@ def T(loc=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
 
 
 # ================================================================ texturas horneadas
-def tex_sky(seed, gal_n, gal_c):
-    """Cúpula: fondo azul negro, Vía Láctea con polvo oscuro, nebulosas tenues y polvo de estrellas débiles."""
-    W, H = 2048, 1024
+def _sky_base(seed, gal_n, gal_c, W, H):
+    """Lo suave de la cúpula (fondo, Vía Láctea, nebulosas), sin estrellas. (H, W, 3), fila 0 = norte."""
     p, lat = sphere_dirs(W, H)
-    rng = np.random.default_rng(seed)
     gn = np.array(gal_n)
     gc = np.array(gal_c)
     d = p @ gn  # distancia al plano galáctico
@@ -495,14 +493,51 @@ def tex_sky(seed, gal_n, gal_c):
         sh = smoothstep(-0.1, 0.6, fbm(p * 4.0 + k * 7.7, 6, seed=seed + 10 + k))
         wisp = smoothstep(0.55, 0.95, fbm(p * 9.0 + k, 4, seed=seed + 20 + k, ridged=True))
         col += (env * (0.30 * sh + 0.22 * wisp * sh))[:, None] * nc
-    # polvo de estrellas débiles (más denso en la banda); densidad por ángulo sólido (cos lat)
-    dens = (0.010 + 0.06 * np.exp(-(d / 0.14) ** 2) + 0.05 * bulge) * np.cos(lat)
+    return col.reshape(H, W, 3)
+
+
+SKY_W, SKY_H = 4096, 2048  # 0,088 grados por píxel: estrellas de polvo finas (antes 2048 x 1024)
+SKY_Q = 95                 # casi sin pérdida aquí: build_espacio.pack_glb la codifica una vez a su calidad (JPEG_Q)
+
+
+def tex_sky(seed, gal_n, gal_c, sun=None):
+    """Cúpula 4096 x 2048: lo suave se calcula a 2048 y se dobla; a resolución plena van el grano fino y los carriles
+    de polvo de la Vía Láctea y unas 65 000 estrellas de un píxel. Alrededor del Sol (sun, Blender) se oscurece: el
+    fondo no suma claridad junto al disco."""
+    W, H = SKY_W, SKY_H
+    lo = _sky_base(seed, gal_n, gal_c, W // 2, H // 2)
+    # doblar con interpolación bilineal (desplazamiento de medio píxel)
+    up = np.repeat(np.repeat(lo, 2, 0), 2, 1)
+    up = 0.5 * up + 0.25 * np.roll(up, 1, 1) + 0.25 * np.roll(up, -1, 1)
+    up[1:-1] = 0.5 * up[1:-1] + 0.25 * up[:-2] + 0.25 * up[2:]
+    col = up.reshape(-1, 3)
+    p, lat = sphere_dirs(W, H)
+    gn = np.array(gal_n)
+    gc = np.array(gal_c)
+    d = p @ gn
+    rng = np.random.default_rng(seed)
+    # detalle fino en la banda: grano de nubes estelares y carriles oscuros estrechos
+    m = np.abs(d) < 0.3
+    pm = p[m]
+    env = np.exp(-(d[m] / 0.13) ** 2)
+    grain = fbm(pm * 28.0, 4, seed=seed + 40)
+    lanes = smoothstep(0.62, 0.92, fbm(pm * 16.0 + 5.3, 4, seed=seed + 41, ridged=True))
+    k = 1.0 + env * (0.45 * grain - 0.35 * lanes)
+    col[m] *= np.clip(k, 0.35, 1.6)[:, None]
+    # polvo de estrellas de un píxel, ~65 000 (más denso en la banda y el bulbo); densidad por ángulo sólido (cos lat)
+    bulge = np.exp(-(np.arccos(np.clip(p @ gc, -1, 1)) / 0.45) ** 2) * np.exp(-(d / 0.16) ** 2)
+    dens = (0.007 + 0.04 * np.exp(-(d / 0.14) ** 2) + 0.03 * bulge) * np.cos(lat)
     hit = rng.random(len(p)) < dens
-    br = rng.random(len(p)) ** 3 * 0.55 + 0.08
+    br = rng.random(len(p)) ** 3.5 * 0.75 + 0.06
     tint = lerp(C(0.75, 0.85, 1.0), C(1.0, 0.85, 0.65), rng.random(len(p)))
     col += (hit * br)[:, None] * tint
+    if sun is not None:
+        ang = np.degrees(np.arccos(np.clip(p @ np.array(sun), -1, 1)))
+        t = np.clip(ang / 28.0, 0, 1)
+        col *= (0.35 + 0.65 * (t * t * (3 - 2 * t)))[:, None]
     img = np.clip(col, 0, 1)
-    return make_image('cosmos_sky', img.reshape(H, W, 3), 'JPEG', 82)
+    print('cúpula: %d estrellas de polvo' % int(hit.sum()))
+    return make_image('cosmos_sky', img.reshape(H, W, 3), 'JPEG', SKY_Q)
 
 
 def tex_palette():
@@ -830,7 +865,27 @@ def tex_tiles(seed):
 
 
 # ================================================================ piezas
+def _skip_old_sky_rng(rng):
+    """Consume del rng compartido lo mismo que la versión anterior de las estrellas (2600 + 36): así la Tierra, los
+    satélites y el cinturón (que usan el mismo rng después) no cambian."""
+    for k in range(2600):
+        if rng.random() < 0.42:
+            rng.random(); rng.gauss(0, 0.12)
+        else:
+            rng.gauss(0, 1); rng.gauss(0, 1); rng.gauss(0, 1)
+        rng.random(); rng.choice([0] * 12); rng.random(); rng.random(); rng.uniform(-30, 30)
+    for k in range(36):
+        rng.gauss(0, 1); rng.gauss(0, 1); rng.gauss(0, 1)
+        rng.choice([0] * 8); rng.random(); rng.random(); rng.random()
+
+
+N_STARS, N_BRIGHT = 2600, 22  # estrellas de geometría (finas) y con destellos; el polvo fino va en la textura
+
+
 def build_sky(coll, root, M, rng):
+    shared = rng
+    rng = random.Random(9022)  # rng propio de las estrellas
+    _skip_old_sky_rng(shared)
     # cúpula invertida (se ve desde dentro)
     g, nrm = uv_sphere(SKY_R, 48, 24, inward=True)
     g.build('nofog_nocast_sky_dome', [M['sky']], coll, root, normals=nrm)
@@ -838,7 +893,7 @@ def build_sky(coll, root, M, rng):
     gal_n = Vector((0.55, -0.25, 0.80)).normalized()
     stars = Geo()
     bright = Geo()
-    n_st = 2600
+    n_st = N_STARS
     for k in range(n_st):
         if rng.random() < 0.42:
             # cerca del plano galáctico
@@ -849,8 +904,8 @@ def build_sky(coll, root, M, rng):
         else:
             d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1)))
         d.normalize()
-        m = rng.random() ** 2.6  # brillo (pocas brillantes)
-        size = 1.3 + 2.6 * m
+        m = rng.random() ** 3.2  # brillo (pocas brillantes)
+        size = 0.9 + 2.0 * m  # finas: 0,04-0,11 grados a 1440 m
         tint = rng.choice([0, 1, 1, 2, 2, 2, 3, 3, 4, 5, 6, 7])
         lvl = min(7, int(m * 9.5 + rng.random() * 1.5))
         ui = ((lvl * 8 + tint) + 0.5) / 64
@@ -864,7 +919,7 @@ def build_sky(coll, root, M, rng):
         # la cara mira al centro
         stars.add([pts[0], pts[2], pts[1]], [(0, 1, 2)], [[(ui, 0.5)] * 3])
     # estrellas brillantes con cuatro destellos
-    for k in range(36):
+    for k in range(N_BRIGHT):
         d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))).normalized()
         tint = rng.choice([0, 1, 2, 2, 3, 4, 6, 7])
         ui = ((7 * 8 + tint) + 0.5) / 64
@@ -1245,7 +1300,7 @@ def build_cosmos(collection=None, seed=22, sun_dir=None, tmp_dir=None):
     cells, foil, hull, rock = tex_tiles(seed)
     e_col, e_rough, e_lights, LAND = tex_earth(seed)
     M = {
-        'sky': mat_glow('cosmos_sky', tex_sky(seed, tuple(gal_n), tuple(gal_c)), 1.0),
+        'sky': mat_glow('cosmos_sky', tex_sky(seed, tuple(gal_n), tuple(gal_c), tuple(sun)), 1.0),
         'stars': mat_glow('cosmos_stars', tex_palette(), 2.2, closest=True),
         'stars_bright': mat_glow('cosmos_stars_bright', bpy.data.images['cosmos_star_palette'], 4.0, closest=True),
         'sun': mat_glow('cosmos_sun', tex_sun(), 3.0, alpha=True),

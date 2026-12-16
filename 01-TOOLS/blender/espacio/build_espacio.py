@@ -62,10 +62,16 @@ SATURN_AZ_EL = (-3.0, 8.0)     # el gigante anillado, arriba en el centro, a la 
 # El cielo del motor ya se pinta primero (tema space: skyFirst), así que puede ir más allá de 180 m.
 SHIP_AZ, SHIP_EL, SHIP_DIST = 29.0, 1.6, 460.0
 FLY_SCALE = 1.25
-# Sol: disco opaco sin corona. Va a 150 m (dentro del cielo del motor, r 180) y tapa la «luna» del motor, que el tema
-# pone en sunDir x 160 m (esfera r 6, color crema). r 6,6 m a 150 m = 2,5 grados, como r 60 m a 1380 m.
-SUN_NEAR, SUN_R, SUN_GLOW = 150.0, 6.6, 6.0
-SKY_DARK_R, SKY_DARK_MIN = 28.0, 0.35  # la cúpula se oscurece hasta x0,35 a menos de 28 grados del Sol
+# Sol: estrella pequeña y lejana. Disco opaco sin corona a 2200 m (dentro del far de 2500), 0,8 grados de diámetro,
+# blanco amarillento muy brillante y borde nítido; encima, un destello estrecho (sprite de ~5 grados con rayos finos).
+SUN_FAR, SUN_DIAM_DEG, SUN_GLOW = 2200.0, 0.8, 12.0
+GLARE_DEG = 5.0
+# La «luna» del motor (esfera r 6 en sunDir x 160 m, color crema) se ve desde la salida a ~3,5 grados del Sol lejano.
+# La tapa un disco negro a 150 m sobre la misma línea (r 6,6: 2,2 grados vistos desde la salida).
+MOON_MASK_D, MOON_MASK_R = 150.0, 6.6
+# La cúpula (r 1500) y las estrellas (r 1440) de cosmos.py se agrandan x1,6 (r 2400 y ~2300): el Sol, a 2200 m, queda
+# delante de ellas. Desde la salida (a 24,5 m del centro) lo más lejano de la cúpula está a ~2425 m, dentro del far 2500.
+SKY_SCALE = 1.6
 TEE_CAM = Vector((0.0, -24.5, 1.6))
 
 
@@ -88,65 +94,117 @@ def _move_group(obs, c_old, c_new, s=1.0):
         ob.matrix_world = M @ ob.matrix_world
 
 
-def sun_disc(coll, plane, root):
-    """Cambia el plano del Sol de cosmos (disco + corona con alfa) por un disco opaco sin halo.
-
-    La corona del plano, mezclada por alfa, dejaba un velo gris marrón en el cielo de la salida. El disco va a
-    SUN_NEAR m del centro, delante de la «luna» del motor (ver SUN_NEAR), con borde nítido y color propio.
-    """
-    c = plane.matrix_world.translation.normalized() * SUN_NEAR
-    n = (-c).normalized()  # mira al centro de la escena
+def _disc_mesh(name, c, r, seg=64):
+    """Disco plano centrado en c y mirando al origen (las caras traseras no se pintan)."""
+    n = (-c).normalized()
     a = n.orthogonal().normalized()
     b = n.cross(a).normalized()
-    r = SUN_R
-    seg = 64
-    verts = [c] + [c + (a * math.cos(2 * math.pi * k / seg) + b * math.sin(2 * math.pi * k / seg)) * r
-                   for k in range(seg)]
-    faces = [(0, 1 + k, 1 + (k + 1) % seg) for k in range(seg)]
-    me = bpy.data.meshes.new('sun_disc')
-    me.from_pydata([tuple(v - c) for v in verts], [], faces)
+    verts = [Vector()] + [(a * math.cos(2 * math.pi * k / seg) + b * math.sin(2 * math.pi * k / seg)) * r
+                          for k in range(seg)]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(v) for v in verts], [], [(0, 1 + k, 1 + (k + 1) % seg) for k in range(seg)])
     me.update()
-    # la cara debe mirar al centro (hay culling de caras traseras)
     if me.polygons[0].normal.dot(n) < 0:
         me.flip_normals()
-    m = bpy.data.materials.new('sol_disco')
+    return me, a, b
+
+
+def _glow_mat(name, color, strength, img=None):
+    m = bpy.data.materials.new(name)
     m.use_nodes = True
-    bs = m.node_tree.nodes.get('Principled BSDF')
+    nt = m.node_tree
+    bs = nt.nodes.get('Principled BSDF')
     bs.inputs['Base Color'].default_value = (0, 0, 0, 1)
-    bs.inputs['Emission Color'].default_value = (1.0, 0.96, 0.88, 1)
-    bs.inputs['Emission Strength'].default_value = SUN_GLOW
+    bs.inputs['Emission Color'].default_value = color
+    bs.inputs['Emission Strength'].default_value = strength
     bs.inputs['Roughness'].default_value = 1.0
+    if img is not None:
+        t = nt.nodes.new('ShaderNodeTexImage')
+        t.image = img
+        t.extension = 'EXTEND'
+        nt.links.new(t.outputs['Color'], bs.inputs['Emission Color'])
+        nt.links.new(t.outputs['Alpha'], bs.inputs['Alpha'])
+        if hasattr(m, 'surface_render_method'):
+            m.surface_render_method = 'BLENDED'
     m.use_backface_culling = True
-    me.materials.append(m)
-    ob = bpy.data.objects.new('nofog_nocast_sun', me)
-    bpy.data.objects.remove(plane, do_unlink=True)
-    ob.name = 'nofog_nocast_sun'
-    coll.objects.link(ob)
-    ob.parent = root
-    ob.matrix_world = Matrix.Translation(c)
-    return ob
+    return m
 
 
-def sky_dark_sun(sun):
-    """Oscurece la textura de la cúpula (cosmos_sky) alrededor del Sol: que el fondo no sume claridad allí."""
-    img = bpy.data.images.get('cosmos_sky')
-    if img is None:
-        return
-    w, h = img.size
-    px = np.empty(w * h * 4, dtype=np.float32)
-    img.pixels.foreach_get(px)
-    px = px.reshape(h, w, 4)
-    lon = (np.arange(w) + 0.5) / w * 2 * np.pi
-    lat = -np.pi / 2 + (np.arange(h) + 0.5) / h * np.pi  # fila 0 de Blender = abajo (sur)
-    LON, LAT = np.meshgrid(lon, lat)
-    d = np.stack([np.cos(LAT) * np.cos(LON), np.cos(LAT) * np.sin(LON), np.sin(LAT)], -1)
-    ang = np.degrees(np.arccos(np.clip(d @ np.array(sun.normalized()), -1, 1)))
-    t = np.clip(ang / SKY_DARK_R, 0, 1)
-    k = SKY_DARK_MIN + (1 - SKY_DARK_MIN) * (t * t * (3 - 2 * t))
-    px[..., :3] *= k[..., None]
-    img.pixels.foreach_set(px.ravel())
-    img.update()
+def _glare_image():
+    """Destello estrecho: núcleo pequeño y cuatro rayos finos (RGBA, 128 px; color pleno y alfa baja)."""
+    N = 128
+    ys, xs = np.mgrid[0:N, 0:N]
+    x = (xs + 0.5) / N * 2 - 1
+    y = (ys + 0.5) / N * 2 - 1
+    r = np.sqrt(x * x + y * y)
+    core = np.exp(-(r / 0.10) ** 2)
+    rays = (np.exp(-(y / 0.012) ** 2) * np.exp(-np.abs(x) / 0.30) + np.exp(-(x / 0.012) ** 2) * np.exp(-np.abs(y) / 0.22))
+    a = np.clip(0.9 * core + 0.7 * rays, 0, 1) * np.clip((1 - r) * 3, 0, 1)
+    rgb = np.stack([np.ones_like(a), np.full_like(a, 0.96), np.full_like(a, 0.86)], -1)
+    arr = np.concatenate([rgb, a[..., None]], -1).astype(np.float32)
+    img = bpy.data.images.new('sol_destello', N, N, alpha=True)
+    img.pixels.foreach_set(arr.ravel())
+    img.file_format = 'PNG'
     img.pack()
+    return img
+
+
+def sun_disc(coll, plane, root):
+    """Cambia el plano del Sol de cosmos (disco + corona con alfa) por una estrella pequeña y lejana.
+
+    - nofog_nocast_sun: disco opaco a SUN_FAR m, SUN_DIAM_DEG de diámetro, borde nítido, sin corona.
+    - nofog_nocast_sun_glare: destello estrecho (sprite de GLARE_DEG grados, alfa) justo delante del disco.
+    - nofog_nocast_sun_mask: disco negro a MOON_MASK_D m que tapa la «luna» del motor.
+    """
+    sdir = plane.matrix_world.translation.normalized()
+    bpy.data.objects.remove(plane, do_unlink=True)
+    made = []
+    # disco
+    c = sdir * SUN_FAR
+    me, _, _ = _disc_mesh('sun_disc', c, SUN_FAR * math.tan(math.radians(SUN_DIAM_DEG / 2)))
+    me.materials.append(_glow_mat('sol_disco', (1.0, 0.95, 0.82, 1), SUN_GLOW))
+    made.append(('nofog_nocast_sun', me, c))
+    # destello (un poco por delante del disco)
+    cg = sdir * (SUN_FAR - 30.0)
+    h = (SUN_FAR - 30.0) * math.tan(math.radians(GLARE_DEG / 2))
+    n = (-cg).normalized()
+    a = n.orthogonal().normalized()
+    b = n.cross(a).normalized()
+    # el eje horizontal del sprite, paralelo al horizonte
+    a = Vector((0, 0, 1)).cross(n).normalized()
+    b = n.cross(a).normalized()
+    mg = bpy.data.meshes.new('sun_glare')
+    pts = [(-a - b) * h, (a - b) * h, (a + b) * h, (-a + b) * h]
+    mg.from_pydata([tuple(p) for p in pts], [], [(0, 1, 2, 3)])
+    uv = mg.uv_layers.new(name='UVMap')
+    for li, (u, v) in zip(range(4), [(0, 0), (1, 0), (1, 1), (0, 1)]):
+        uv.data[li].uv = (u, v)
+    mg.update()
+    if mg.polygons[0].normal.dot(n) < 0:
+        mg.flip_normals()
+    mg.materials.append(_glow_mat('sol_destello', (1, 1, 1, 1), 2.0, _glare_image()))
+    made.append(('nofog_nocast_sun_glare', mg, cg))
+    # máscara de la luna del motor
+    cm = sdir * MOON_MASK_D
+    mm, _, _ = _disc_mesh('sun_moon_mask', cm, MOON_MASK_R, 48)
+    mm.materials.append(_glow_mat('sol_mascara_luna', (0.0, 0.0, 0.0, 1), 0.0))
+    made.append(('nofog_nocast_sun_mask', mm, cm))
+    out = []
+    for name, me, loc in made:
+        ob = bpy.data.objects.new(name, me)
+        ob.name = name
+        coll.objects.link(ob)
+        ob.parent = root
+        ob.matrix_world = Matrix.Translation(loc)
+        out.append(ob)
+    # comprobación desde la salida: separación entre la máscara y el Sol
+    vs = (c - TEE_CAM).normalized()
+    vm = (cm - TEE_CAM).normalized()
+    sep = math.degrees(vs.angle(vm))
+    rm = math.degrees(math.atan(MOON_MASK_R / (cm - TEE_CAM).length))
+    print('Sol: %.2f grados de diámetro a %.0f m; máscara de la luna a %.2f grados del Sol (radio %.2f): hueco %.2f grados'
+          % (SUN_DIAM_DEG, (c - TEE_CAM).length, sep, rm, sep - rm - SUN_DIAM_DEG / 2))
+    return out[0]
 
 
 def frame_cosmos(coll, info):
@@ -160,6 +218,9 @@ def frame_cosmos(coll, info):
     sc = Vector(info['saturn_center'])
     sat = [o for o in tops if 'saturn' in o.name]
     _move_group(sat, sc, sky(SATURN_AZ_EL) * sc.length, 1.0)
+    for o in tops:
+        if o.name.startswith('nofog_nocast_sky'):
+            o.matrix_world = Matrix.Scale(SKY_SCALE, 4) @ o.matrix_world
     for o in tops:
         if o.name.startswith('nofog_nocast_sun'):
             sun_disc(coll, o, root)
@@ -450,9 +511,13 @@ def render_checks(S, outdir, only='', samples=24, res=(1280, 720), gpu=False, su
 # =====================================================================================================================
 # glb ligero (sin WebAssembly): normales a BYTE y colores a UNSIGNED_BYTE
 # =====================================================================================================================
-def shrink_image(data, mime, min_bytes=24_000):
+# calidad JPEG propia de algunas imágenes (llegan casi sin pérdida desde cosmos.py y se codifican aquí una sola vez)
+JPEG_Q = {'cosmos_sky': 52}
+
+
+def shrink_image(data, mime, min_bytes=24_000, name=''):
     """Recomprime las imágenes grandes: JPEG a calidad 80 (si sale más pequeño) y PNG con alfa a paleta de 256
-    colores (con alfa). Sin WebP: el motor no carga EXT_texture_webp."""
+    colores (con alfa). Sin WebP: el motor no carga EXT_texture_webp. Las de JPEG_Q van a su calidad (4:2:0)."""
     if len(data) < min_bytes:
         return data
     try:
@@ -461,7 +526,10 @@ def shrink_image(data, mime, min_bytes=24_000):
         im = Image.open(io.BytesIO(data))
         buf = io.BytesIO()
         if mime == 'image/jpeg':
-            im.convert('RGB').save(buf, 'JPEG', quality=80, optimize=True, progressive=False)
+            q = JPEG_Q.get(name, 80)
+            im.convert('RGB').save(buf, 'JPEG', quality=q, subsampling=2, optimize=True, progressive=False)
+            if name in JPEG_Q:
+                return buf.getvalue()
         elif mime == 'image/png':
             if im.mode in ('RGBA', 'LA', 'P'):
                 im.convert('RGBA').quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG).save(buf, 'PNG', optimize=True)
@@ -636,7 +704,7 @@ def pack_glb(path):
             continue
         bv = j['bufferViews'][img['bufferView']]
         o = bv.get('byteOffset', 0)
-        data = shrink_image(bin_[o:o + bv['byteLength']], img.get('mimeType', ''))
+        data = shrink_image(bin_[o:o + bv['byteLength']], img.get('mimeType', ''), name=img.get('name', ''))
         img['bufferView'] = add_view(data)
     nodes = j.get('nodes', [])
     for ni in range(len(nodes)):
@@ -701,7 +769,6 @@ def main():
         try:
             info = cosmos.build_cosmos(collection=coll, seed=22, sun_dir=tuple(sun), tmp_dir=a.tmp)
             frame_cosmos(coll, info)
-            sky_dark_sun(Vector(info.get('sun_dir', sun)))
             sun = Vector(info.get('sun_dir', sun))
         except Exception:  # noqa: BLE001
             traceback.print_exc()
