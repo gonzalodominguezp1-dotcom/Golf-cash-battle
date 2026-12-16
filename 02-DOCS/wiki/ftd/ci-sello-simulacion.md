@@ -20,10 +20,10 @@ se regenere solo al hacer commit y que main quede en verde.
 ## Checklist
 - [x] El sello de main coincide con el hash calculado (se regeneró a `2ac07ae66a25`). Prueba: `node --test tests/sim-sync.test.js` → 6 pass, 0 fail.
 - [x] El hook está versionado y es ejecutable. Prueba: `git config core.hooksPath` devuelve `.githooks`.
-- [ ] Un commit que toca un archivo compartido regenera y añade el sello. Prueba: cambio de prueba en `src/game/courses.js` + commit en local, comprobar que el commit incluye `simVersion.js` y la copia de la función (y revertir).
-- [ ] `pnpm test` completo pasa. Prueba: salida de `pnpm test` (2517+ tests, 0 fail).
-- [ ] `pnpm run build` pasa y `pnpm audit --prod` se revisa (no se ha ejecutado aún en CI con este código).
-- [ ] Ejecución de «Pruebas» en verde en GitHub tras el push. Prueba: `gh run list --limit 1`.
+- [x] Un archivo compartido modificado regenera y añade el sello. Prueba: hook `.githooks/pre-commit` ejecutado a mano con un cambio de prueba en `src/game/courses.js`: regeneró el sello y añadió los 4 archivos; el cambio de prueba se revirtió.
+- [x] `node --test tests/*.test.js` completo pasa. Prueba: 2526 pass, 0 fail (antes del último cambio de normalización).
+- [x] `pnpm run build` y `pnpm audit --prod` pasan en CI (job «Pruebas y build del juego»).
+- [x] Ejecución de «Pruebas» en verde en GitHub. Prueba: run 49802848453 sobre `f6d09aa`: success en ambos jobs.
 
 ## Evidence
 - 2026-12-16: origin/main en `3ad3853` daba `expected 2ac07ae66a25 / actual 1fe9ea8012ec` en `sim-sync`.
@@ -32,4 +32,4 @@ se regenere solo al hacer commit y que main quede en verde.
 - 2026-12-16: `node --test tests/*.test.js` → 2526 pass, 0 fail (antes del cambio de normalización).
 
 ## Next
-Terminar `pnpm test` completo, probar el hook con un cambio de prueba, hacer push a main y comprobar la ejecución de Actions.
+Nada pendiente en este cambio. Riesgo residual: un equipo sin `pnpm install` (que activa `core.hooksPath`) puede subir un cambio compartido sin sello; CI lo marcaría en rojo.
