@@ -28,8 +28,8 @@ const EXPECTED = {
   stadium: 'stadium',
   // 2026-12-09: el casino (La Ruleta) estrena su barandilla de caoba, latón y cuero
   casino: 'casino',
-  // 2026-12-15: La Estación Orbital, muros de neón cian y blanco (theme.wallNeon)
-  space: 'neon',
+  // 2026-12-15: La Estación Orbital estrena sus mamparos de casco de estación espacial
+  space: 'space',
 };
 // material del cuerpo que pone cada módulo (nombre o rasgo)
 const BODY = {
@@ -41,6 +41,7 @@ const BODY = {
   ice: (m) => m.name === 'ice-wall',
   stadium: (m) => m.name === 'stadium-wall',
   casino: (m) => m.name === 'casino-wall',
+  space: (m) => m.name === 'space-wall',
 };
 
 const view = (course) => {

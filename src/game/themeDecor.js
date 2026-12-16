@@ -54,6 +54,8 @@
 //   walls    { kind ('stadium'), housing (carcasa), top (cara de arriba), trim (filo y tapa del poste), stripe (azul de los
 //              testeros y del poste), lane (línea de LED de arriba y anillo oro del poste), screens[3] (fondo de cada
 //              anuncio), ink[3] (texto de cada anuncio), glow } (vallas LED, stadiumWalls.js; y sus postes, wallCorners.js)
+//            { kind ('space'), hull y hullDark (casco), stripeA y stripeB (franja de aviso), led (tira del filo), glow }
+//              (mamparos de estación espacial, spaceWalls.js; y sus postes, wallCorners.js)
 //            { kind ('casino'), wood y woodDark (caoba), brass y brassHi (latón), leather (cuero), glow } (barandilla de mesa
 //              de casino, casinoWalls.js; y sus postes de latón, wallCorners.js)
 
@@ -313,6 +315,8 @@ export const THEME_DECOR = {
     pit: { wall: [[0, 0x5c6676, 0.05], [0.15, 0x3a4250, 0], [0.5, 0x1c2230, 0], [1, 0x0a1430, 0.15], [1.6, 0x0a1c4a, 0.35], [2.2, 0x10285a, 0.5]], shadeJitter: 0.08, floor: { color: 0x000000, glow: 0, open: true }, veins: { count: { low: 1, medium: 2, high: 4 }, len: 0.6, width: 0.02, color: 0x3ff4ff, glow: 0.9 }, icicles: { count: { low: 0, medium: 0, high: 0 }, len: [0.1, 0.2], radius: 0.03, color: 0x8a96aa, tip: 0xeafcff, glow: 0 }, rim: { width: 0.2, edgeW: 0.03, stripe: 0.3, slant: 0.14, jag: 0, a: 0xffc21f, aGlow: 0.25, b: 0x14161c, bGlow: 0, edge: 0x3ff4ff, edgeGlow: 0.8 }, pulse: { speed: 0.8, amount: 0.15 } },
     bunker: { snow: false, tint: 0x6a5acd, glow: 0.45, glowColor: 0x9a8cff, height: 0.02, rim: 0.8, damp: [0, 1], grain: [0.1, 120], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xb8b0ff, b: 0x8a80e0 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
     portal: { in: 0x3ff4ff, out: 0xeafcff },
+    // mamparos de casco (spaceWalls.js) y sus postes (wallCorners.js)
+    walls: { kind: 'space', hull: 0x3a4352, hullDark: 0x232a36, stripeA: 0xffc21f, stripeB: 0x15171c, led: 0x3ff4ff, glow: 1 },
   },
 };
 
