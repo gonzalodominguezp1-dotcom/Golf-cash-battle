@@ -27,7 +27,9 @@ se regenere solo al hacer commit y que main quede en verde.
 
 ## Evidence
 - 2026-12-16: origin/main en `3ad3853` daba `expected 2ac07ae66a25 / actual 1fe9ea8012ec` en `sim-sync`.
-- 2026-12-16: tras regenerar, `node --test tests/sim-sync.test.js` → 6 pass, 0 fail.
+- 2026-12-16: el primer push (`b13e805`) seguía en rojo en Actions: CI calcula `1fe9ea8012ec`, pero en Windows el hash sale `2ac07ae66a25` porque los archivos tienen CRLF. Causa: el hash depende de los saltos de línea.
+- 2026-12-16: `simVersion()` normaliza CRLF a LF antes de hashear; el sello vuelve a `1fe9ea8012ec` (igual en Windows y en CI). `node --test tests/sim-sync.test.js` → 6 pass, 0 fail.
+- 2026-12-16: `node --test tests/*.test.js` → 2526 pass, 0 fail (antes del cambio de normalización).
 
 ## Next
 Terminar `pnpm test` completo, probar el hook con un cambio de prueba, hacer push a main y comprobar la ejecución de Actions.

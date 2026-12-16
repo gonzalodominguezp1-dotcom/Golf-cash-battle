@@ -20,10 +20,17 @@ export const SHARED = [
 const root = new URL('../', import.meta.url);
 const dest = new URL('supabase/functions/submit-hole/', root);
 
-/** Hash corto de los archivos compartidos tal y como están en src/ (el mismo cálculo sirven los tests). */
+/**
+ * Hash corto de los archivos compartidos tal y como están en src/ (el mismo cálculo sirven los tests).
+ * Se normalizan los saltos de línea a LF: en Windows (core.autocrlf) los archivos llegan con CRLF
+ * y, sin esto, el hash sería distinto del de CI (Linux) y el test fallaría allí.
+ */
 export function simVersion(srcRoot = root) {
   const h = createHash('sha256');
-  for (const [from] of SHARED) h.update(`${from}\n`).update(readFileSync(new URL(`src/${from}`, srcRoot)));
+  for (const [from] of SHARED) {
+    const text = readFileSync(new URL(`src/${from}`, srcRoot), 'utf8').replace(/\r\n/g, '\n');
+    h.update(`${from}\n`).update(text);
+  }
   return h.digest('hex').slice(0, 12);
 }
 
