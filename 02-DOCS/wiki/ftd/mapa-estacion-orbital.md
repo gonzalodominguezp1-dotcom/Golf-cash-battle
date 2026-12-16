@@ -17,7 +17,7 @@ y el salto de hiperespacio (portal). Par 10, perfecto 4, rivales 11–14.
 ## Alcance
 
 - Física con piezas que ya existen (`courses.js`). No se toca `physics.js`.
-- Tema nuevo `space` (`themes.js`, `themeDecor.js`); muros de la familia neón con paleta propia (`wallNeon`).
+- Tema nuevo `space` (`themes.js`, `themeDecor.js`); muros propios, familia `space` (`render/assets/spaceWalls.js`): mamparos de casco.
 - Modelo de Blender en `01-TOOLS/blender/espacio/` → `public/models/espacio-blender.glb` (otros agentes: plataforma,
   cosmos, naves; motor para `anim_orbit`, `anim_fly`, `anim_bob`, `nofog_` y `model.far`).
 - Lo que lleva un hoyo nuevo: espejo del servidor, tests, vista previa `course-22.webp`.
@@ -53,7 +53,8 @@ Coordenadas del juego (x, z); -z es hacia delante. Pista de 20 x 44,6 m.
   el hangar, la estructura de la estación, antenas, tuberías y todo el espacio. `model.hide` =
   `['floor', 'terrain', 'decor', 'backdrop', 'banks']`; `model.far` = 2500 m; `model.ceilingY` = 7 (el techo del
   hangar, `nocast_ceil_*`, se oculta en la vista general).
-- **Motor**: muros de neón cian y blanco, las paredes y el borde de rayas de peligro de los huecos (sin fondo:
+- **Motor**: mamparos de casco (familia `space`: placas oscuras con juntas y remaches, franja de aviso amarilla y negra,
+  tira LED cian en el filo que destella al golpe; postes con collar de aviso y tapa LED), las paredes y el borde de rayas de peligro de los huecos (sin fondo:
   `pit.floor.open`, por el hueco se ve el espacio del modelo), placas de gravedad
   (búnkeres violetas), propulsores, rampa, orbes, radar y grúa (aspas), droide y caja (bloques), portal y el hoyo.
 - **Luz del tema** (coordenadas del juego, hacia la fuente): Sol `sunDir = [-0.405, 0.105, -0.909]` (izquierda, por
@@ -70,7 +71,9 @@ Coordenadas del juego (x, z); -z es hacia delante. Pista de 20 x 44,6 m.
   Sin el salto (`--avoid -10,-8,-7,-4.8`): 5.
 - [x] Rivales 11–14 — prueba: simulación de bots, 24 partidas por nivel: 14,0 / 12,6 / 11,7 / 11,3 / 11,1
   (habilidad .3/.5/.7/.85/.9); test de rivales (≤ par + 2,5) en verde.
-- [x] Tema `space` con muros de neón cian y blanco — prueba: tests de temas, muros, búnkeres, rampas, huecos y
+- [x] Muros propios del tema (2026-12-16, pedido del usuario: nada de neón de ciudad) — prueba: `tests/space-walls.test.js`,
+  `tests/walls-course.test.js`, `tests/wall-corners.test.js`.
+- [x] Tema `space` — prueba: tests de temas, muros, búnkeres, rampas, huecos y
   aceleradores actualizados y en verde.
 - [x] `mapsOnly: true` — prueba: `tests/maps-only.test.js` (las partidas siguen en 21 hoyos).
 - [x] Espejo del servidor (`pnpm run sync:functions`).
