@@ -44,7 +44,7 @@
 /* «Mesa elegida»: la capa del color anterior se retira en diagonal (tierWipe.js) */
 .sala .sala-chosen { position: relative; isolation: isolate; overflow: hidden; }
 .sala .sala-chosen > * { position: relative; z-index: 1; }
-.sala .sala-wipe { position: absolute; inset: -2px; z-index: 0; border-radius: inherit; background: var(--foil); pointer-events: none; will-change: clip-path; }
+.sala .sala-wipe { position: absolute; inset: -2px; z-index: 0; border-radius: inherit; background: var(--foil, rgba(255, 255, 255, 0.08)); pointer-events: none; will-change: mask-image; }
 .sala .sala-chosen { display: grid; gap: 2px; margin: 0; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--edge, rgba(255, 255, 255, 0.3)); background: var(--foil, rgba(255, 255, 255, 0.08)); color: var(--ink, #fff); box-shadow: 0 0 14px var(--glow, transparent); min-width: 0; }
 .sala .sala-chosen small { font-weight: 800; opacity: 0.8; }
 .sala .sala-chosen b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -88,11 +88,12 @@
 .sala .party-seat-add { display: grid; min-width: 0; }
 .sala .party-add { position: relative; display: grid; place-items: center; align-content: center; gap: 4px; width: 100%; min-width: 0; min-height: 96px; padding: 10px 8px; box-sizing: border-box; cursor: pointer; font: inherit; color: var(--edge, #6ee7b7); background: rgba(8, 16, 30, 0.55); border: 2px dashed var(--edge, #6ee7b7); border-radius: 14px; }
 /* el «+» se dibuja con dos barras: el glifo de texto cae por debajo del centro óptico según la fuente */
-.sala .party-plus { position: relative; display: block; width: 52px; height: 52px; border-radius: 50%; font-size: 0; color: transparent; background: var(--foil, linear-gradient(135deg, #6ee7b7, #10b981)); box-shadow: 0 0 14px var(--glow, rgba(16, 185, 129, 0.55)); animation: sala-beat 1.6s ease-in-out infinite; }
+.sala .party-plus-wrap { position: relative; display: block; width: 52px; height: 52px; }
+.sala .party-plus { position: relative; display: block; width: 100%; height: 100%; border-radius: 50%; font-size: 0; color: transparent; background: var(--foil, linear-gradient(135deg, #6ee7b7, #10b981)); box-shadow: 0 0 14px var(--glow, rgba(16, 185, 129, 0.55)); animation: sala-beat 1.6s ease-in-out infinite; }
 .sala .party-plus::before, .sala .party-plus::after { content: ""; position: absolute; left: 50%; top: 50%; background: var(--ink, #03210e); border-radius: 2px; transform: translate(-50%, -50%); }
 .sala .party-plus::before { width: 38%; height: 11%; }
 .sala .party-plus::after { width: 11%; height: 38%; }
-.sala .party-add::after { content: ""; position: absolute; left: 50%; top: 12px; width: 52px; height: 52px; margin-left: -26px; border-radius: 50%; border: 2px solid var(--edge, #6ee7b7); pointer-events: none; animation: sala-ping 1.6s ease-out infinite; }
+.sala .party-plus-wrap::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--edge, #6ee7b7); pointer-events: none; animation: sala-ping 1.6s ease-out infinite; }
 .sala .party-add small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
 .sala .party-add:active .party-plus { transform: scale(0.9); }
 .sala .party-add:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
@@ -133,8 +134,7 @@
   .sala .party-seats .party-member small { font-size: 13px; }
   .sala .party-crown { top: -14px; font-size: 26px; margin-left: -16px; width: 32px; }
   .sala .party-add { min-height: 148px; border-radius: 20px; }
-  .sala .party-plus { width: 68px; height: 68px; }
-  .sala .party-add::after { top: calc(50% - 34px - 11px); width: 68px; height: 68px; margin-left: -34px; }
+  .sala .party-plus-wrap { width: 68px; height: 68px; }
   .sala .party-add small { font-size: 14px; }
   .sala .party-ready { min-height: 56px; font-size: 18px; }
   .sala .party-leave { min-height: 48px; }
@@ -151,7 +151,7 @@
 @media (prefers-reduced-motion: reduce) {
   .sala *, .sala *::before, .sala *::after, .invite-overlay, .invite-card { animation: none !important; transition: none !important; }
 }
-.sala.is-calm .sala-glow, .sala.is-calm .party-crown, .sala.is-calm .party-member, .sala.is-calm .party-member::after, .sala.is-calm .party-seats::after, .sala.is-calm .party-plus, .sala.is-calm .party-add::after, .sala.is-calm .sala-burst, .sala-stage.is-calm * { animation: none !important; }
+.sala.is-calm .sala-glow, .sala.is-calm .party-crown, .sala.is-calm .party-member, .sala.is-calm .party-member::after, .sala.is-calm .party-seats::after, .sala.is-calm .party-plus, .sala.is-calm .party-plus-wrap::after, .sala.is-calm .sala-burst, .sala-stage.is-calm * { animation: none !important; }
 
 /* ---------- diálogo de invitar (cuelga del body: no lleva .sala delante) ---------- */
 .invite-card { width: min(420px, 100%); max-height: min(80dvh, 560px); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; box-sizing: border-box; }

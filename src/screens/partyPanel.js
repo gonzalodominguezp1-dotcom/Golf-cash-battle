@@ -111,7 +111,7 @@ export function mountPartyPanel(box, ctx, { friends: given, keepState = false, o
         </li>`; }).join('');
       if (stage) firstStage = false;
       const addSeat = stage && onAdd && openSeats(p) > 0
-        ? `<li class="party-seat-add"><button type="button" class="party-add" data-party-add="1" aria-label="${esc(t('room.seatAdd'))}"><span class="party-plus" aria-hidden="true">+</span><small>${esc(t('room.seatAddShort'))}</small></button></li>`
+        ? `<li class="party-seat-add"><button type="button" class="party-add" data-party-add="1" aria-label="${esc(t('room.seatAdd'))}"><span class="party-plus-wrap"><span class="party-plus" aria-hidden="true">+</span></span><small>${esc(t('room.seatAddShort'))}</small></button></li>`
         : '';
       const invitedInfo = new Map((p.invited_players ?? []).map((x) => [x.name, x]));
       const invited = p.invited.map((n) => {
