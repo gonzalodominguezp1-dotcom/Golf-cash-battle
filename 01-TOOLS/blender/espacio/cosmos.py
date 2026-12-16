@@ -497,12 +497,12 @@ def _sky_base(seed, gal_n, gal_c, W, H):
 
 
 SKY_W, SKY_H = 4096, 2048  # 0,088 grados por píxel: estrellas de polvo finas (antes 2048 x 1024)
-SKY_Q = 95                 # casi sin pérdida aquí: build_espacio.pack_glb la codifica una vez a su calidad (JPEG_Q)
+SKY_Q = 72                 # calidad JPEG de la cúpula (el glb entero va a <= 4 MB)
 
 
 def tex_sky(seed, gal_n, gal_c, sun=None):
     """Cúpula 4096 x 2048: lo suave se calcula a 2048 y se dobla; a resolución plena van el grano fino y los carriles
-    de polvo de la Vía Láctea y unas 65 000 estrellas de un píxel. Alrededor del Sol (sun, Blender) se oscurece: el
+    de polvo de la Vía Láctea y unas 120 000 estrellas de un píxel. Alrededor del Sol (sun, Blender) se oscurece: el
     fondo no suma claridad junto al disco."""
     W, H = SKY_W, SKY_H
     lo = _sky_base(seed, gal_n, gal_c, W // 2, H // 2)
@@ -524,9 +524,9 @@ def tex_sky(seed, gal_n, gal_c, sun=None):
     lanes = smoothstep(0.62, 0.92, fbm(pm * 16.0 + 5.3, 4, seed=seed + 41, ridged=True))
     k = 1.0 + env * (0.45 * grain - 0.35 * lanes)
     col[m] *= np.clip(k, 0.35, 1.6)[:, None]
-    # polvo de estrellas de un píxel, ~65 000 (más denso en la banda y el bulbo); densidad por ángulo sólido (cos lat)
+    # polvo de estrellas de un píxel (más denso en la banda y el bulbo); densidad por ángulo sólido (cos lat)
     bulge = np.exp(-(np.arccos(np.clip(p @ gc, -1, 1)) / 0.45) ** 2) * np.exp(-(d / 0.16) ** 2)
-    dens = (0.007 + 0.04 * np.exp(-(d / 0.14) ** 2) + 0.03 * bulge) * np.cos(lat)
+    dens = (0.0045 + 0.026 * np.exp(-(d / 0.14) ** 2) + 0.02 * bulge) * np.cos(lat)
     hit = rng.random(len(p)) < dens
     br = rng.random(len(p)) ** 3.5 * 0.75 + 0.06
     tint = lerp(C(0.75, 0.85, 1.0), C(1.0, 0.85, 0.65), rng.random(len(p)))
@@ -879,7 +879,7 @@ def _skip_old_sky_rng(rng):
         rng.choice([0] * 8); rng.random(); rng.random(); rng.random()
 
 
-N_STARS, N_BRIGHT = 2600, 22  # estrellas de geometría (finas) y con destellos; el polvo fino va en la textura
+N_STARS, N_BRIGHT = 4200, 22  # estrellas de geometría (finas) y con destellos; el polvo fino va en la textura
 
 
 def build_sky(coll, root, M, rng):
