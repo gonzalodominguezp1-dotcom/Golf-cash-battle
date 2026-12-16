@@ -83,8 +83,8 @@ export function spaceWallGeometry(len) {
     const x = sx * half;
     for (let i = 0; i + 1 < prof.length; i++) {
       let tri = [[x, 0, 0], [x, prof[i][1], prof[i][0]], [x, prof[i + 1][1], prof[i + 1][0]]];
-      // en +x la cara mira a +x: (z, y) en sentido contrario al de -x
-      if (sx < 0) tri = [tri[0], tri[2], tri[1]];
+      // el perfil va de +z a -z por arriba: en +x hay que darle la vuelta para que la tapa mire hacia fuera
+      if (sx > 0) tri = [tri[0], tri[2], tri[1]];
       for (const p of tri) {
         pos.push(...p);
         nor.push(sx, 0, 0);

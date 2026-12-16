@@ -15,11 +15,12 @@ test('space: ficha propia de mamparo (casco oscuro, aviso amarillo y negro, LED 
   assert.equal(s.kind, 'space');
   const lum = (c) => new THREE.Color(c).getHSL({}).l;
   assert.ok(lum(s.hull) < 0.35 && lum(s.hullDark) < lum(s.hull), 'casco oscuro');
-  const a = new THREE.Color(s.stripeA), b = new THREE.Color(s.stripeB);
-  assert.ok(a.r > 0.9 && a.g > 0.6 && a.b < 0.2, 'amarillo de aviso');
+  const rgb = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+  const [ar, ag, ab] = rgb(s.stripeA);
+  assert.ok(ar > 230 && ag > 150 && ab < 60, 'amarillo de aviso');
   assert.ok(lum(s.stripeB) < 0.1, 'negro de aviso');
-  const led = new THREE.Color(s.led);
-  assert.ok(led.g > 0.8 && led.b > 0.8 && led.r < 0.4, 'LED cian');
+  const [lr, lg, lb] = rgb(s.led);
+  assert.ok(lg > 200 && lb > 200 && lr < 100, 'LED cian');
   for (const [id, t] of Object.entries(THEMES)) if (id !== 'space') assert.notEqual(t.decor?.walls?.kind, 'space', id);
 });
 
