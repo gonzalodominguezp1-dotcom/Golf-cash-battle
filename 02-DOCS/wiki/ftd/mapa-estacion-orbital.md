@@ -1,7 +1,7 @@
 ---
 author: Chakets (compañero, rama la-chaqueta-bionica)
 branch: la-chaqueta-bionica-mapas
-status: en-revision
+status: done
 ---
 
 # La Estación Orbital (hoyo 22, índice 21)
@@ -84,10 +84,11 @@ Coordenadas del juego (x, z); -z es hacia delante. Pista de 20 x 44,6 m.
   Tierra con nubes, gigante anillado con cinturón, planeta tipo Neptuno detrás de la salida y una nave de carga a la
   derecha, sin tapar el cielo. Causa del velo: el cielo del motor se dibujaba encima de los objetos lejanos del
   modelo; en `space` se dibuja primero (`skyFirst`, `environment.js`).
-- [ ] Calidad «espectacular, cerca de AAA»: NO confirmada. Quedan detalles (nave pequeña desde la salida, disco del
-  Sol algo plano, etiquetas de jugadores sobre la vista). Lo decide el usuario tras probarlo.
-- [ ] Prueba en el juego — la hace el usuario.
-- [ ] Activar online (migración `course_count` 22) — pide permiso aparte.
+- [x] Calidad «espectacular, cerca de AAA»: el usuario la da por buena tras probar la ronda 1 (2026-12-16).
+- [x] Prueba en el juego — la hizo el usuario (2026-12-16).
+- [x] Entra en las partidas de mesa — prueba: `supabase/migrations/20261216120000_estacion_orbital_online.sql`
+  (`course_count` 22, golpes máximos 22 en el hoyo 21), `tests/maps-only.test.js` y `tests/estacion-orbital.test.js`.
+  Se quitó `mapsOnly`. Pedido por el usuario el 2026-12-16.
 
 ## Evidencia
 
@@ -101,5 +102,4 @@ Coordenadas del juego (x, z); -z es hacia delante. Pista de 20 x 44,6 m.
 
 ## Siguiente
 
-El usuario prueba el hoyo en el juego y decide: darlo por bueno o retocar (nave pequeña desde la salida, disco del
-Sol, etiquetas de jugadores). Después, si lo pide, migración `course_count` 22 para activarlo online (con permiso aparte).
+Nada pendiente en el hoyo. Cualquier retoque visual futuro va como ajuste nuevo, con su prueba.
