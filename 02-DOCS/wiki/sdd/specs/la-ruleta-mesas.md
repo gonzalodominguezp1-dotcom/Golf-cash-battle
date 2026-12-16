@@ -6,7 +6,7 @@ tags: [sdd, spec, mapas, mesas, ruleta]
 timestamp: 2026-12-16T18:00:00Z
 topic: sdd
 slug: la-ruleta-mesas
-status: draft
+status: approved
 branch: la-chaqueta-bionica
 ---
 
@@ -72,11 +72,22 @@ Jugadores de Golf Cash Battle en mesas locales (con bots) y online (con otros ju
 - Given un jugador con franja 1-12, When envía golpes válidos, Then `submit-hole` los acepta con el hoyo de su franja y el bolsillo guardado.
 - Given la pantalla Mapas, When se juega La Ruleta en local, Then sigue girando como ahora.
 
+## Decisiones (aprobadas, 2026-12-16)
+- **decidido** — **Par del hoyo: 3 fijo** para cualquier franja y bolsillo. Los bots y el marcador lo usan.
+- **decidido** — **Bots:** cada bot elige franja al azar.
+- **decidido** — **Máximo de golpes: 8** (el valor por defecto).
+- **decidido** — **Modos:** mesas locales, online y matchmaking, como el resto de hoyos.
+- **decidido** — **Franja del jugador:** la elige al entrar en el hoyo. En online, el servidor la guarda por jugador; en local, la guarda la propia partida.
+
+## Estado de la implementación
+- **Hecho:** resolutor puro del hoyo de mesa, [src/game/roulette/rouletteMatch.js](../../../../src/game/roulette/rouletteMatch.js) (`drawRoulettePocket`, `rouletteMatchHole`), con tests en `tests/roulette-match.test.js`. Par 3 y 8 golpes fijos. `pnpm test`: 2534 pass, 0 fail.
+- **Pendiente, en fases:**
+  1. Entrada en `COURSES` como índice 22 con marca de hoyo de ruleta, y resolverla en las 8 llamadas de `src/main.js` que leen `COURSES[match.courses[i]]` (incluido el inicio de hoyo y el marcador).
+  2. Cliente: pantalla de elección de franja al entrar en el hoyo de ruleta de mesa; bots con franja aleatoria.
+  3. Servidor: migración con el bolsillo y la franja por partida; el sorteo del bolsillo al crear la partida; `submit-hole` valida con la franja del jugador y el bolsillo guardado.
+  4. `pnpm run sync:functions` (añadir `rouletteCourse.js` y `rouletteMatch.js` a la lista compartida) y redespliegue de `submit-hole`, solo con permiso explícito.
+
 ## Points to clarify
-- **pendiente** — **Par del hoyo.** El par depende del bolsillo y de la franja, así que los bots y el marcador de golpes necesitan un par fijo para La Ruleta. Propuesta: par fijo de 3. ¿De acuerdo?
-- **pendiente** — **Bots en La Ruleta.** ¿Cada bot elige franja al azar o todos juegan la misma? Propuesta: franja al azar por bot.
-- **pendiente** — **Máximo de golpes.** Propuesta: 8 (el valor por defecto), salvo que prefieras otro.
-- **pendiente** — **Modos.** ¿Entra en mesas locales, online y matchmaking, o solo en locales? Propuesta: todos, como el resto de hoyos.
 - **suposición tomada** — El bolsillo se sortea al crear la partida, no al llegar al hoyo. *Riesgo:* si se quiere sortear al llegar, la validación cambia.
 - **suposición tomada** — El modo local de Mapas no cambia. *Riesgo:* ninguno; se mantiene como ahora.
 
