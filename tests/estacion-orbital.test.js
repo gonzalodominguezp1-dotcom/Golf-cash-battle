@@ -152,7 +152,7 @@ test('layout.json de Blender está al día con courses.js', () => {
   assert.deepEqual(layout.segments, JSON.parse(JSON.stringify(wallSegmentsOf(c))));
 });
 
-test('tema space: Sol duro desde la izquierda, relleno azul de la Tierra, muros de neón cian y blanco, niebla lejana', () => {
+test('tema space: Sol duro desde la izquierda, relleno azul de la Tierra, mamparos de casco propios, niebla lejana', () => {
   const t = THEMES.space;
   const [x, y, z] = t.sunDir;
   assert.ok(x < 0 && y > 0 && z < 0, 'el Sol a la izquierda, por delante y sobre el horizonte');
@@ -163,8 +163,8 @@ test('tema space: Sol duro desde la izquierda, relleno azul de la Tierra, muros 
   assert.ok(t.fill.dir[1] > 0, 'relleno por encima del horizonte');
   assert.ok(t.sunIntensity >= 2.5);
   assert.ok(t.fill && t.fill.dir[0] > 0, 'relleno desde la derecha');
-  assert.deepEqual(t.wallNeon, [0x3ff4ff, 0xeafcff]);
-  assert.ok(!t.neon, 'sin el entorno neón');
+  assert.equal(t.decor.walls.kind, 'space', 'mamparos de casco propios, no el neón de ciudad');
+  assert.ok(!t.neon && !t.wallNeon, 'sin el entorno neón ni sus muros');
   assert.ok(t.fogNear >= 300 && t.fogFar >= 2000);
   assert.equal(t.flora.grass, 0);
 });
