@@ -1,0 +1,15 @@
+#!/bin/sh
+# Si cambia la física, los hoyos, la repetición o el antibots compartidos, regenera
+# el sello de versión (src/game/simVersion.js y la copia de la función) y lo añade
+# al commit. Así sim-sync.test.js no falla en CI por un sello olvidado.
+SHARED='^src/(game/physics\.js|game/replay\.js|game/courses\.js|antibot/risk\.js)$'
+
+if git diff --cached --name-only | grep -qE "$SHARED"; then
+  pnpm run --silent sync:functions || exit 1
+  git add src/game/simVersion.js supabase/functions/submit-hole/game/version.js \
+    supabase/functions/submit-hole/game/physics.js \
+    supabase/functions/submit-hole/game/replay.js \
+    supabase/functions/submit-hole/game/courses.js \
+    supabase/functions/submit-hole/antibot/risk.js 2>/dev/null
+fi
+exit 0

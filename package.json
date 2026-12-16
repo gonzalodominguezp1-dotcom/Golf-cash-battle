@@ -8,6 +8,7 @@
     "preview": "vite preview --host",
     "test": "node --test tests/*.test.js",
     "sync:functions": "node scripts/sync-functions.mjs",
+    "prepare": "git config core.hooksPath .githooks || true",
     "previews:capture": "node scripts/capture-course-previews.mjs",
     "splash:capture": "node scripts/capture-splash-layers.mjs",
     "banderin:make": "node scripts/make-banderin.mjs",
