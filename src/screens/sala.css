@@ -7,6 +7,14 @@
 @media (min-width: 900px) {
   .screen.sala { max-width: none; width: 100%; min-height: 100dvh; margin: 0; box-sizing: border-box; padding: 24px 32px calc(env(safe-area-inset-bottom, 0px) + 100px); }
   .sala .sala-body { padding-left: 0; padding-right: 0; }
+  /* contenido en columna centrada (≤1280 px); zonas explícitas: la sala ya no se escalona */
+  .sala .sala-body { width: 100%; max-width: 1280px; margin: 0 auto; grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: "notice notice" "room search" "race search" "tables search"; column-gap: 24px; row-gap: 16px; align-content: center; }
+  .sala .sala-body > .sala-notice { grid-area: notice; }
+  .sala .sala-body > section[data-sala="room"] { grid-area: room; }
+  .sala .sala-body > [data-sala-race] { grid-area: race; }
+  .sala .sala-body > [data-sala-tables] { grid-area: tables; }
+  .sala .sala-body > section[data-sala="search"] { grid-area: search; align-self: start; }
+  [data-sala-race]:empty, [data-sala-tables]:empty { display: none; }
 }
 .sala .sala-body { display: grid; gap: 14px; align-content: start; min-width: 0; padding: 8px calc(env(safe-area-inset-right, 0px) + 12px) calc(env(safe-area-inset-bottom, 0px) + 72px) calc(env(safe-area-inset-left, 0px) + 12px); box-sizing: border-box; min-height: 100%; }
 .sala .sala-body > * { min-width: 0; }

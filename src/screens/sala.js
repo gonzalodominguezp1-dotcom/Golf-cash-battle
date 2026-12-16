@@ -156,7 +156,7 @@ export async function mount(root, ctx) {
     const list = joinableRooms(rooms, party(), ROOM_SEARCH_SCOPE);
     if (roomsState === 'loading' && !rooms) return `<p class="scr-state" role="status">${esc(t('room.searching'))}</p>`;
     if (roomsState === 'error' && !rooms) return `<div class="scr-state scr-state-error" role="alert"><p>${esc(t('room.searchError'))}</p></div>`;
-    if (!list.length) return `<p class="sub" data-sala-none="1">${esc(t('room.searchNone'))}</p>`;
+    if (!list.length) return `<p class="sub" data-sala-none="1">${esc(t('room.searchNone'))}</p><button type="button" class="chip-btn" data-go="friends">${esc(t('room.searchFriends'))}</button>`;
     return `<ul class="friend-list">${list.map((r) => { // i18n-ok
       const tier = TIERS.find((x) => x.id === r.tier_id);
       return `<li class="friend sala-room">
@@ -171,6 +171,7 @@ export async function mount(root, ctx) {
     const box = root.querySelector('[data-sala-rooms]');
     if (!box || gone) return;
     repaint('rooms', box, roomsHtml(), (el, bsc) => {
+      for (const b of el.querySelectorAll('[data-go]')) bsc.on(b, 'click', () => router.push(b.dataset.go));
       for (const b of el.querySelectorAll('[data-sala-join]')) {
         bsc.on(b, 'click', () => {
           const id = b.dataset.salaJoin, name = b.dataset.friend;

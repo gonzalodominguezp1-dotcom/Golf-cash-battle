@@ -75,6 +75,7 @@ export function mountPartyPanel(box, ctx, { friends: given, keepState = false, o
       body = `
         ${inviteRows ? `<ul class="friend-list">${inviteRows}</ul>` : ''}
         <p class="sub">${esc(t('friends.partyInvite'))}</p>
+        ${stage ? `<button type="button" class="primary" data-party-create="1">${esc(t('room.createParty'))}</button><p class="sub">${esc(t('room.createHint'))}</p>` : ''}
         ${stage ? '' : friends === null ? `<p class="sub">${esc(t('friends.loadingFriends'))}</p>` : friendRows || (friends.length
           ? `<p class="sub" data-no-online="1">${esc(t('friends.noOnlineFriends'))}</p>`
           : `<p class="sub">${esc(t('friends.noFriendsHere'))}</p>`)}`;
@@ -144,6 +145,7 @@ export function mountPartyPanel(box, ctx, { friends: given, keepState = false, o
         ${body}
       </div>`;
     box.querySelectorAll('[data-go]').forEach((b) => sc.on(b, 'click', () => router.push(b.dataset.go)));
+    box.querySelectorAll('[data-party-create]').forEach((b) => sc.on(b, 'click', () => apply(() => svc.create())));
     box.querySelectorAll('[data-invite]').forEach((b) => sc.on(b, 'click', () => apply(() => svc.invite(b.dataset.invite), t('friends.inviteSent', { name: b.dataset.invite }))));
     box.querySelectorAll('[data-join]').forEach((b) => sc.on(b, 'click', () => apply(() => svc.respond(b.dataset.join, true))));
     box.querySelectorAll('[data-no]').forEach((b) => sc.on(b, 'click', () => apply(() => svc.respond(b.dataset.no, false))));
