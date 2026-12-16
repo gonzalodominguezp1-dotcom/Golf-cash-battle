@@ -72,14 +72,18 @@ Cada vez que cambian el contorno, la copa o los pits en `courses.js`, hay que re
 - **Capas planas.** Cada capa va en su nodo `nocast_floor_*`, separada por 1,2 cm o más (ver `02-DOCS/wiki/harness/capas-planas-parpadeo.md`).
 - **Cámara.** A menos de 4,5 m del contorno nada pasa de ~0,55 m. El script comprueba y escribe la distancia libre de cada plataforma satélite.
 - **Presupuesto.** El glb entero debe quedar en ≤ 150k triángulos y ≤ 4 MB. El script escribe las cifras en cada pasada y avisa si se pasa.
-  A 2026-12-15: 3,78 MB (0,78 MB de imágenes), 135,5k triángulos dibujados (97k únicos); la estación, 34,2k.
+  A 2026-12-15: 3,88 MB (0,88 MB de imágenes), 135,5k triángulos dibujados (97k únicos); la estación, 34,2k.
 - **Ensamblado.** La nave capital de `populate_traffic` se corre 200 m hacia -X: desde el hoyo mirando atrás tapaba Neptuno.
 - **Encuadre desde la salida.** La cámara del juego tiene 55 grados verticales y mira ~14,6 grados hacia abajo, así que solo ve el cielo de 0 a ~13 grados de elevación.
   - `build_espacio.py` pasa a `cosmos.build_cosmos` el Sol en acimut -24 y elevación 6. El acimut se mide desde +Y de Blender (el eje de tiro) hacia +X. En coordenadas del juego, `sunDir` es (-0,405; 0,105; -0,909).
     - Más arriba o más a la izquierda, el Sol queda detrás de los botones del HUD.
-    - El plano del Sol de cosmos (disco + corona con alfa) se cambia por un disco opaco sin halo (`sun_disc`): r 6,6 m a
-      150 m (2,5 grados, como r 60 m a 1380 m), emisión 6. Va delante de la «luna» del motor (r 6 en sunDir x 160 m).
-    - La cúpula (`cosmos_sky`) se oscurece hasta x0,35 a menos de 28 grados del Sol (`sky_dark_sun`).
+    - Sol (`sun_disc`): disco opaco a 2200 m, 0,8 grados, blanco amarillento (emisión 12), borde nítido y sin corona,
+      con un destello estrecho de 5 grados (`nofog_nocast_sun_glare`, sprite con alfa). Un disco negro a 150 m
+      (`nofog_nocast_sun_mask`) tapa la «luna» del motor (sunDir x 160 m). La cúpula y las estrellas se agrandan x1,6
+      (r 2400) para que el Sol quede delante; lo más lejano queda a ~2425 m de la salida (far 2500).
+    - Cúpula (`cosmos.tex_sky`): 4096 x 2048, ~67 000 estrellas de un píxel, grano y carriles de polvo en la Vía Láctea,
+      oscurecida cerca del Sol. Se codifica una sola vez en `pack_glb` a JPEG 52 (`JPEG_Q`). 2600 estrellas de
+      geometría más finas y 22 con destellos.
     - El carguero de la salida (~85 m, x1,25) está quieto y se mece (`nofog_nocast_anim_bob_carguero_vista`): a 460 m,
       acimut 29 y 1,6 grados de elevación, a la derecha y por debajo del gigante anillado, entero en el encuadre. Lleva luz
       propia suave en el casco (`lit_hull`). Necesita que el cielo del motor se pinte primero (tema space: `skyFirst`).
