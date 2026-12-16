@@ -876,7 +876,6 @@ export const COURSES = [
     par: 10,
     maxStrokes: 22,
     theme: 'space',
-    mapsOnly: true,
     // la estación (la cubierta de paneles de metal, el hangar, antenas, tuberías, la estructura bajo la cubierta) y el
     // espacio (Sol, Tierra, planetas, naves) son del modelo de Blender (01-TOOLS/blender/espacio). Se ocultan el suelo
     // (la cubierta del modelo, a altura 0, con los huecos del vacío y el del hoyo recortados), el terreno, el decorado,
