@@ -173,6 +173,15 @@ const ESPACIO_ANILLO = [[7.19, -17.83], [6.37, -17.01], [5.23, -17.01], [4.41, -
 // heatbox de una portería: palos y red de fondo (medio ancho 1,5; fondo 1 m): z = línea de gol, s = hacia dónde se aleja el fondo
 const goalWalls = (z, s) => [[[-1.5, z], [-1.5, z + s * 1]], [[-1.5, z + s * 1], [1.5, z + s * 1]], [[1.5, z + s * 1], [1.5, z]]];
 
+
+// La Galaxia Arcoíris: una pista de arcoíris que flota en el espacio y serpentea en siete tramos. Barandillas
+// redondas de luz en todo el borde salvo en el puente sin barandilla (huecos a los lados). Dos saltos de atajo
+// sobre el vacío: el de la salida cae dos tramos más abajo y el del último tramo, en la plataforma del hoyo (con
+// el asteroide de detrás para rebotar, como el roble). Contorno sacado de 01-TOOLS/blender/arcoiris/layout.py
+// (tramo de 3 m con las curvas redondeadas, el puente y la plataforma del hoyo), con números a mano (sin Math.sin)
+const ARCOIRIS_SALTO = ramp({ x: -0.78, z: 15.4, w: 1.3, d: 1.6, dir: [0, -1], lift: 0.5 });
+const ARCOIRIS_COMETA = ramp({ x: 4.5, z: -9.45, w: 1.3, d: 1.5, dir: [0, -1], h: 0.42, lift: 0.5 });
+const ARCOIRIS_LOOP = { x: 3, z: 4.7, dir: [-1, 0], len: 4.4, w: 1.6, radius: 0.85 };
 // La Ruta de las Cascadas: un recorrido largo de montaña, no un triángulo. Una serpentina de cuatro tramos unidos por
 // curvas redondas que baja por terrazas: se sale arriba (3 m), se baja a 2,2 m, a 1,2 m y al valle (0 m), y al final
 // se sube una cuesta hasta la terraza del hoyo (1 m). Las alturas son terrazas (levels: solo se ven) unidas por cuestas
@@ -1007,6 +1016,69 @@ export const COURSES = [
     // el salto de hiperespacio: del nicho del módulo del radar a la cubierta de mando, a la izquierda
     portals: [{ a: [-8.7, -6.6], b: [-7.6, -19.6], r: 0.42 }],
     waypoints: [[-3.4, 12], [-8.8, 10.8], [-8.8, 5.6], [8.2, -5.6], [8.2, -10.6], [-7, -12.8], [-7, -16.4], [-2, -21], [8.6, -20.6], [8.8, -18.4]],
+  },
+  {
+    name: 'La Galaxia Arcoíris',
+    tip: 'Sigue la pista de arcoíris por el espacio: el looping, el puente sin barandilla y la plataforma del hoyo. Atajos: la rampa de la salida salta dos tramos y la del cometa cae en la plataforma (o rebota en el asteroide)',
+    par: 12,
+    maxStrokes: 24,
+    theme: 'rainbow',
+    // de momento solo en Mapas: el servidor sortea 22 hoyos (course_count). Para las mesas: redesplegar submit-hole y
+    // subir course_count y course_max_strokes con una migración
+    mapsOnly: true,
+    // la cinta de colores, su canto de luz, el asteroide del atajo, la cúpula de estrellas y nebulosas, los planetas,
+    // el arco iris del cielo, las cintas de debajo y los asteroides que flotan son del modelo de Blender
+    // (01-TOOLS/blender/arcoiris). Se ocultan el suelo, el terreno, el decorado, el fondo y los laterales del motor
+    model: { url: '/models/arcoiris-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop', 'banks'], far: 1300 },
+    aimYaw: 0,
+    tee: [0, 22.4],
+    cup: [6.1, -19.7],
+    outline: [[-10.89, 0.75], [-10.6, 1.1], [-10.5, 1.54], [-10.5, 3.95], [-10.41, 4.48], [-9.98, 5.12], [-9.48, 5.41], [-8.95, 5.5], [6.5, 5.5], [7, 5.63], [7.37, 6], [7.5, 6.5], [7.5, 9.5], [7.37, 10], [7, 10.37], [6.5, 10.5], [-0.05, 10.51], [-0.48, 10.59], [-0.98, 10.88], [-1.41, 11.52], [-1.5, 12.05], [-1.49, 23.05], [-1.33, 23.66], [-0.98, 24.12], [-0.66, 24.33], [-0.1, 24.48], [0.66, 24.33], [0.98, 24.12], [1.33, 23.66], [1.5, 22.95], [1.5, 14.5], [1.63, 14], [2, 13.63], [2.5, 13.5], [9.05, 13.49], [9.66, 13.33], [9.98, 13.12], [10.33, 12.66], [10.5, 11.95], [10.5, 4.05], [10.41, 3.52], [9.98, 2.88], [9.48, 2.59], [8.95, 2.5], [-6.36, 2.5], [-6.88, 2.35], [-7.25, 1.95], [-7.36, 1.42], [-7.17, 0.91], [-6.53, 0.47], [-6.4, 0.1], [-6.4, -5.3], [-6.48, -5.59], [-6.87, -6.05], [-6.97, -6.54], [-6.83, -7.02], [-6.46, -7.37], [-5.97, -7.5], [7.95, -7.5], [8.66, -7.67], [9.12, -8.02], [9.41, -8.52], [9.5, -9.05], [9.49, -16.05], [9.41, -16.48], [9.12, -16.98], [8.27, -17.61], [8.06, -18.04], [8.19, -19.34], [8.1, -20.16], [7.73, -21.05], [7.21, -21.7], [6.54, -22.2], [5.76, -22.5], [4.94, -22.59], [4.24, -22.5], [3.46, -22.2], [2.79, -21.7], [2.27, -21.05], [1.93, -20.29], [1.81, -19.46], [1.93, -18.51], [2.27, -17.75], [2.79, -17.1], [3.46, -16.6], [4.11, -16.33], [4.94, -16.21], [5.37, -16.25], [5.92, -16.16], [6.34, -15.79], [6.5, -15.26], [6.5, -11.5], [6.37, -11], [6, -10.63], [5.5, -10.5], [-8.95, -10.5], [-9.66, -10.33], [-10.12, -9.98], [-10.41, -9.48], [-10.5, -8.95], [-10.5, -6.74], [-10.6, -6.3], [-10.89, -5.95], [-11.3, -5.76], [-11.56, -5.5], [-11.6, -5.3], [-11.6, 0.1], [-11.56, 0.3], [-11.2, 0.61]],
+    walls: [
+      // el salto de la salida, en el carril izquierdo (por la derecha se sigue la pista)
+      ...ARCOIRIS_SALTO.walls,
+      // el cuarto tramo se parte en dos carriles: arriba el looping (1,6 m), abajo el carril del cometa
+      [[5.6, 3.9], [0.4, 3.9]],
+      // el salto del cometa, en el sexto tramo (se entra por arriba: el pie mira a z -8,8)
+      ...ARCOIRIS_COMETA.walls,
+    ],
+    // estrellas: rebotan
+    bumpers: [
+      { x: 0.8, z: 20.4, r: 0.3 },
+      { x: 5, z: 11, r: 0.3 },
+      { x: 9.6, z: 7.4, r: 0.3 },
+      { x: -3.4, z: 5, r: 0.3 },
+      { x: 3.4, z: -18.4, r: 0.32 },
+      { x: 7.3, z: -21.2, r: 0.3 },
+    ],
+    // polvo de estrellas: frena
+    sand: [
+      { x: -9, z: -9, w: 2.2, d: 2.2 },
+      { x: 5, z: -17.2, w: 1.6, d: 0.9 },
+    ],
+    // cometas: aspas
+    spinners: [
+      { x: -2, z: -9.7, len: 1.5, speed: -1.1 },
+    ],
+    movers: [],
+    // aceleradores de arcoíris
+    boosts: [
+      { x: 0.75, z: 18.2, w: 1.2, d: 1.4, dir: [0, -1], speed: 9 },
+      { x: 9, z: 9.2, w: 1.6, d: 1.2, dir: [0, -1], speed: 8 },
+      { x: -6.4, z: 4, w: 1.2, d: 1.6, dir: [-1, 0], speed: 7 },
+      { x: 1.2, z: -8.2, w: 1.4, d: 0.9, dir: [1, 0], speed: 8 },
+    ],
+    loops: [ARCOIRIS_LOOP],
+    ramps: [ARCOIRIS_SALTO.ramp, ARCOIRIS_COMETA.ramp],
+    // el puente sin barandilla: a los lados, el vacío (la bola que cae vuelve al sitio del golpe)
+    pits: [
+      // edges: sin remate en el lado de fuera (allí acaba la pista, aunque no sea el borde del recuadro)
+      { poly: [[-11.5, -0.1], [-9.8, -0.1], [-9.8, -5.2], [-11.5, -5.2]], edges: { x0: false } },
+      { poly: [[-8.2, -0.1], [-6.46, -0.1], [-6.46, -5.2], [-8.2, -5.2]], edges: { x1: false } },
+    ],
+    // el asteroide detrás de la plataforma del hoyo: rebota la bola del salto largo del cometa
+    trees: [{ x: 4.6, z: -23.5, r: 0.6, h: 2.5 }],
+    waypoints: [[0.6, 13.4], [7.6, 12.2], [8.6, 5.2], [6.4, 3.2], [-0.4, 3.2], [-8.4, 3.4], [-9, -6.6], [-6, -8.2], [3.2, -8.2], [7.6, -8.6], [8, -15.2], [5.4, -18.2]],
   },
   {
     name: 'La Ruta de las Cascadas',

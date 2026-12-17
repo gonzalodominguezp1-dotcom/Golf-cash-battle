@@ -5,8 +5,8 @@ import { DT, segmentsOf, step, isMoving, shotVelocity } from '../src/game/physic
 import { Progress } from '../src/progress/Progress.js';
 import { LocalWallet } from '../src/wallet/LocalWallet.js';
 
-test('catálogo completo de 23 hoyos para selector de juego libre', () => {
-  assert.equal(COURSES.length, 23, 'debe haber exactamente 23 hoyos disponibles');
+test('catálogo completo de 24 hoyos para selector de juego libre', () => {
+  assert.equal(COURSES.length, 24, 'debe haber exactamente 24 hoyos disponibles');
   for (let i = 0; i < COURSES.length; i++) {
     const c = COURSES[i];
     assert.ok(c.name && typeof c.name === 'string', `hoyo ${i + 1} debe tener nombre`);
