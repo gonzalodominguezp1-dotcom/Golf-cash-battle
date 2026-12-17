@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { closePartyOnEntry, createExitCloser } from '../src/match/partyExit.js';
+import { PARTY_CLOSE_WAIT_MS, closeOnPageHide, closePartyOnEntry, createExitCloser, keepAccessToken } from '../src/match/partyExit.js';
 
 const sql = readFileSync(new URL('../supabase/migrations/20261217120000_party_close.sql', import.meta.url), 'utf8');
 
@@ -43,4 +43,40 @@ test('al cerrar la pestaña: petición keepalive con la sesión; sin sesión, na
   assert.equal(init.keepalive, true);
   assert.equal(init.headers.Authorization, 'Bearer t');
   assert.equal(init.headers.apikey, 'k');
+});
+
+test('al entrar, la espera máxima es de 4 s', () => assert.equal(PARTY_CLOSE_WAIT_MS, 4000));
+
+test('pagehide cierra la sala, salvo si la página queda guardada para volver con «Atrás»', () => {
+  let handler;
+  let closed = 0;
+  closeOnPageHide({ addEventListener: (type, fn) => { assert.equal(type, 'pagehide'); handler = fn; } }, () => closed++);
+  handler({ persisted: true });
+  assert.equal(closed, 0);
+  handler({ persisted: false });
+  assert.equal(closed, 1);
+});
+
+test('el token se renueva con la sesión y se conserva al cerrar sesión', () => {
+  let notify;
+  const token = keepAccessToken({ onAuthStateChange: (fn) => { notify = fn; } }, 'a');
+  notify('TOKEN_REFRESHED', { access_token: 'b' });
+  assert.equal(token(), 'b');
+  notify('SIGNED_OUT', null);
+  assert.equal(token(), 'b');
+});
+
+test('el arranque cierra la sala antes de sondear el grupo y conecta el cierre de pestaña', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const close = main.indexOf('await closePartyOnEntry(b.parties);');
+  assert.ok(close > 0);
+  assert.ok(main.indexOf('closeOnPageHide(window, () => b.closePartyOnExit?.());') > close);
+  assert.ok(main.indexOf('startNotices(b);', close) > close);
+  assert.ok(main.indexOf('startPartyWatch(b);', close) > close);
+  assert.equal(main.slice(0, close).includes('    startPartyWatch(b);'), false);
+});
+
+test('party_close no toca torneos', () => {
+  const code = sql.replace(/--.*$/gm, '');
+  assert.doesNotMatch(code, /tournament/i);
 });

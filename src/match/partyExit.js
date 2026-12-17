@@ -11,6 +11,18 @@ export async function closePartyOnEntry(parties, waitMs = PARTY_CLOSE_WAIT_MS) {
   clearTimeout(timer);
 }
 
+/** Token de sesión siempre al día, legible sin esperar. Se conserva al cerrar sesión: sirve para la recarga que viene detrás. */
+export function keepAccessToken(auth, initial) {
+  let token = initial;
+  auth.onAuthStateChange((_event, session) => { if (session) token = session.access_token; });
+  return () => token;
+}
+
+/** Al irse la página se llama a `close`. Si queda guardada para volver con «Atrás» (`persisted`), la pestaña no se ha cerrado. */
+export function closeOnPageHide(win, close) {
+  win.addEventListener('pagehide', (e) => { if (!e.persisted) close(); });
+}
+
 /**
  * Petición de cierre para `pagehide`: con `keepalive` el navegador la termina aunque la pestaña ya no exista
  * (la llamada normal de supabase-js se cancelaría). El token va guardado: getSession() es asíncrono y llega tarde.

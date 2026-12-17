@@ -20,13 +20,19 @@ timestamp: 2026-12-17
 - [ ] Prueba en navegador con dos cuentas (la hace la persona)
 
 ## Evidencia (2026-12-17)
-- `pnpm test`: 2539 pasan, 0 fallan (incluye `tests/party-exit.test.js`; el SQL se comprueba solo como texto).
+- `pnpm test`: 2544 pasan, 0 fallan (incluye `tests/party-exit.test.js`; el SQL se comprueba solo como texto).
 - `pnpm build`: correcto.
 - Seguridad: la función solo actúa sobre la sala de `auth.uid()`; sin acceso anónimo.
 - **No ejecutado:** la migración contra una base de datos y el cierre real de pestaña.
+
+## Revisión (panel de 3, 2026-12-17)
+- Corregido: ir a otra web y volver con «Atrás» ya no deshace la sala.
+- Añadidas pruebas del token, del `pagehide`, del orden de arranque y de la espera de 4 s.
+- **Orden de publicación:** primero la migración, después el código. Sin ella, al entrar solo se sale de la sala (a propósito) y el mando pasa a otro.
+- Aceptado: el arranque espera a `party_close` (4 s como mucho).
 
 ## Límite conocido
 Si el móvil mata la app o el navegador se cuelga, no hay aviso de cierre: la sala sigue hasta que el dueño vuelva a entrar.
 
 ## Siguiente paso
-Subir la rama (bloqueado: falta el panel de revisión de `la-ruleta-mesas`), aplicar la migración y probar.
+Aplicar la migración, publicar y probar.

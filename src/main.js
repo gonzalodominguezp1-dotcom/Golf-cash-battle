@@ -46,7 +46,7 @@ import { createLiveClose } from './match/liveClose.js';
 import { notify } from './ui/notifyPopup.js';
 import { createNotifier } from './ui/notifier.js';
 import { createPartyWatch } from './match/partyWatch.js';
-import { closePartyOnEntry } from './match/partyExit.js';
+import { closeOnPageHide, closePartyOnEntry } from './match/partyExit.js';
 import { createHubWatch } from './match/hubWatch.js';
 import { createReplayController } from './match/replayController.js';
 import { inRoom, replayRoute } from './match/replayRules.js';
@@ -1967,7 +1967,7 @@ if (skinLab) {
     // cada entrada empieza sin sala (antes de sondear el grupo) y al cerrar la pestaña se deshace
     if (b.parties) {
       await closePartyOnEntry(b.parties);
-      addEventListener('pagehide', () => b.closePartyOnExit?.());
+      closeOnPageHide(window, () => b.closePartyOnExit?.());
     }
     startNotices(b);
     startPartyWatch(b);

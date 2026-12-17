@@ -3,7 +3,7 @@ import { SupabaseWallet } from '../wallet/SupabaseWallet.js';
 import { SupabaseMatchService } from '../match/SupabaseMatchService.js';
 import { TournamentService } from '../match/TournamentService.js';
 import { PartyService } from '../match/PartyService.js';
-import { createExitCloser } from '../match/partyExit.js';
+import { createExitCloser, keepAccessToken } from '../match/partyExit.js';
 import { AccountService } from '../account/AccountService.js';
 import { AuthService } from '../account/AuthService.js';
 import { authErrorCode, cleanReturnUrl, parseReturnUrl } from '../account/authRules.js';
@@ -87,10 +87,8 @@ export async function connectSupabase() {
     return { mode: 'auth', db, auth, recovery, guest: Boolean(session?.user.is_anonymous) && !recovery, linkError };
   }
   const uid = session.user.id;
-  // se conserva al cerrar sesión: sirve para deshacer la sala en la recarga que viene detrás
-  let accessToken = session.access_token;
+  const accessToken = keepAccessToken(db.auth, session.access_token);
   db.auth.onAuthStateChange((event, s) => {
-    if (s) accessToken = s.access_token;
     if (event === 'SIGNED_OUT' || (s && s.user.id !== uid)) setTimeout(() => location.reload(), 0);
   });
   const wallet = new SupabaseWallet(db, uid);
@@ -138,7 +136,7 @@ export async function connectSupabase() {
     matches: new SupabaseMatchService(db, wallet),
     tournaments: new TournamentService(db, wallet),
     parties: new PartyService(db),
-    closePartyOnExit: createExitCloser({ url: SUPABASE_URL, key: SUPABASE_KEY, token: () => accessToken }),
+    closePartyOnExit: createExitCloser({ url: SUPABASE_URL, key: SUPABASE_KEY, token: accessToken }),
     // latencia para el HUD: ida y vuelta de la petición más pequeña del servidor
     async ping() {
       const t0 = performance.now();
