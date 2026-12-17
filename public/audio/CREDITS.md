@@ -2,28 +2,25 @@
 
 Anota aquí el origen y la licencia de cada archivo de `public/audio/`.
 
-Todo lo de esta página viene de los packs de Kenney (https://kenney.nl), licencia **CC0** (dominio público, sin obligación de crédito; el crédito es opcional). Los archivos de cada conjunto son `sfx/<conjunto>/<efecto>.ogg`; los de `sfx/` directamente son efectos compartidos.
+Todos los efectos vienen de packs de Kenney (https://kenney.nl), licencia **CC0** (dominio público; el crédito es opcional).
 
-## Conjuntos por tema (`sfx/<conjunto>/`)
+## Efectos del juego (`sfx/<efecto>.ogg`)
 
-Mapeo de temas en `src/game/soundSets.js`. Cada fila indica el archivo de origen del pack.
+Archivo de origen exacto de cada efecto: `sfx/SOURCES.txt`.
 
-| conjunto | temas | origen de los archivos |
-|---|---|---|
-| grass | meadow, meadowDay, goldenHour, jungle, autumn, canyon | Impact Sounds (madera, metal, hierba), Digital Audio |
-| beach | beach, sunset | Impact Sounds (suave, cristal, placa), Digital Audio |
-| ice | snow, glacier, heaven | Impact Sounds (cristal, suave), Digital Audio |
-| night | night, gardenNight, beachNight | Impact Sounds (placa, metal), Sci-Fi Sounds, Digital Audio |
-| volcano | volcano, caldera | Impact Sounds (metal pesado), Sci-Fi Sounds (explosiones, motores) |
-| neon | neon, neonPink, cyber2078 | Sci-Fi Sounds (láseres), Digital Audio (power-ups, zaps) |
-| stadium | stadium | Impact Sounds (placa, hierba), Interface Sounds (campana), Sci-Fi Sounds |
-| casino | casino | Casino Audio (cartas, fichas, dados) |
+| efecto | origen |
+|---|---|
+| putt, cup, wall, sand, lip, lava, bumper | Impact Sounds (y Sci-Fi Sounds para lava) |
+| portal, fall, rivalCup | Digital Audio (boost: síntesis, como antes) |
+| coins | Casino Audio |
+| tick, full | Interface Sounds (tap de menús: síntesis, como antes) |
 
-Archivos de origen exacto, por conjunto y efecto: `sfx/SOURCES.txt`. Efectos: putt, cup, wall, sand, lip, lava, boost, portal, fall, bumper, rivalCup.
+## Alternativas para comparar (`sfx/candidates/<efecto>/{a,b,c}.ogg`)
 
-| archivo compartido | origen | URL | licencia |
-|---|---|---|---|
-| sfx/coins.ogg | Casino Audio (chips-stack-1) | https://kenney.nl/assets/casino-audio | CC0 |
-| sfx/tap.ogg | Interface Sounds (click_001) | https://kenney.nl/assets/interface-sounds | CC0 |
-| sfx/tick.ogg | Interface Sounds (tick_001) | https://kenney.nl/assets/interface-sounds | CC0 |
-| sfx/full.ogg | Interface Sounds (confirmation_001) | https://kenney.nl/assets/interface-sounds | CC0 |
+Las alternativas de cup, wall, bumper, lip, sand y lava. Sirven solo para escuchar en el laboratorio y elegir; el juego usa `sfx/<efecto>.ogg`.
+
+Licencia de todo: CC0 (https://kenney.nl).
+
+## Cánticos de la grada (`ambient/chants/01..12.ogg`)
+
+Grabaciones propias (carpeta "Cánticos mapa estadio"), convertidas a Ogg Vorbis mono y normalizadas en volumen. Sin licencia externa: son del autor del proyecto.

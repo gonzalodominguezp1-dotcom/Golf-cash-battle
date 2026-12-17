@@ -15,6 +15,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [Rediseño del decorado](ftd/assets-entorno-1a1.md): diseños, medidas, decisiones y pendientes (en curso). [Prompt para continuarlo](ftd/prompt-continuar-decorado.md).
 - [La Ruleta (casino)](ftd/mapa-ruleta-casino.md): campo circular de ruleta europea dentro de un casino, giro dentro del juego y hoyo que nace en el bolsillo ganador.
 - [El Gran Estadio](ftd/mapa-gran-estadio.md): hoyo 21 dentro de un estadio de fútbol de noche, modelo de Blender (en revisión).
+- [La Estación Orbital](ftd/mapa-estacion-orbital.md): hoyo 22 en una estación espacial (tema `space`), modelo de Blender; solo en Mapas (en curso).
 
 ## Gobierno y normas
 

@@ -2,6 +2,7 @@
 // y buscar sala entre amigos conectados. Añadir y quitar amigos vive en Amigos, no aquí. Destino de goRoom() cuando «Volver a jugar» no sale.
 // El CSS (sala.css) lo importa el arranque, no este módulo, para poder probarlo en Node.
 import { TIERS } from '../config.js';
+import { RaceRoom } from '../match/RaceRoom.js';
 import { createReplayController } from '../match/replayController.js';
 import { inRoom } from '../match/replayRules.js';
 import { avatarHtml, coin, esc } from './shared.js';
@@ -21,6 +22,7 @@ import './texts/hub.js';
 import './texts/friends.js';
 import './texts/replay.js';
 import './texts/sala.js';
+import './texts/race.js';
 
 const NET_TIMEOUT_MS = 8000;
 let lastKickSeen = null; // instante de la última expulsión ya avisada (entre montajes: no repetir el aviso)
@@ -34,7 +36,7 @@ export async function mount(root, ctx) {
   const watch = ctx.partyWatch;
   const hasName = Boolean(account?.profile?.username);
   let gone = false, sc = null, panel = null, replay = null;
-  let invite = null, menu = null, menuSig = '', reportDlg = null, rooms = null, roomsState = 'loading', roomsRun = 0, notice = '', sawPending = false;
+  let raceRoom = null, raceFor = null, invite = null, menu = null, menuSig = '', reportDlg = null, rooms = null, roomsState = 'loading', roomsRun = 0, notice = '', sawPending = false;
 
   ctx.leavePlay?.(); // al entrar: cerrar final y sala en vivo, liberar la partida (como Mesas)
 
@@ -154,7 +156,7 @@ export async function mount(root, ctx) {
     const list = joinableRooms(rooms, party(), ROOM_SEARCH_SCOPE);
     if (roomsState === 'loading' && !rooms) return `<p class="scr-state" role="status">${esc(t('room.searching'))}</p>`;
     if (roomsState === 'error' && !rooms) return `<div class="scr-state scr-state-error" role="alert"><p>${esc(t('room.searchError'))}</p></div>`;
-    if (!list.length) return `<p class="sub" data-sala-none="1">${esc(t('room.searchNone'))}</p>`;
+    if (!list.length) return `<p class="sub" data-sala-none="1">${esc(t('room.searchNone'))}</p><button type="button" class="chip-btn" data-go="friends">${esc(t('room.searchFriends'))}</button>`;
     return `<ul class="friend-list">${list.map((r) => { // i18n-ok
       const tier = TIERS.find((x) => x.id === r.tier_id);
       return `<li class="friend sala-room">
@@ -169,6 +171,7 @@ export async function mount(root, ctx) {
     const box = root.querySelector('[data-sala-rooms]');
     if (!box || gone) return;
     repaint('rooms', box, roomsHtml(), (el, bsc) => {
+      for (const b of el.querySelectorAll('[data-go]')) bsc.on(b, 'click', () => router.push(b.dataset.go));
       for (const b of el.querySelectorAll('[data-sala-join]')) {
         bsc.on(b, 'click', () => {
           const id = b.dataset.salaJoin, name = b.dataset.friend;
@@ -277,10 +280,42 @@ export async function mount(root, ctx) {
     });
   }
 
+  // ---------- carrera en sala ----------
+  // un canal por sala; cualquiera pulsa «Empezar» y todos arrancan la misma carrera (misma semilla)
+  const startRace = (seed, order) => {
+    const room = raceRoom;
+    if (!room || !ctx.actions.playRaceRoom) return;
+    raceRoom = null; raceFor = null; room.onStart = null; // el canal pasa a la carrera, que lo cierra al acabar
+    ctx.actions.playRaceRoom({ room, seed, order, members: party()?.members ?? [] });
+  };
+  function syncRace() {
+    const p = party();
+    const box = root.querySelector('[data-sala-race]');
+    if (!p || !backend?.db || !box || gone) { if (box) box.innerHTML = ''; return; }
+    if (raceFor !== p.id) {
+      raceRoom?.close();
+      const me = p.members.find((m) => m.me);
+      raceFor = p.id;
+      raceRoom = new RaceRoom(backend.db, p.id, me?.name ?? '', ctx.mySkin?.());
+      raceRoom.onStart = ({ seed, order }) => { if (!gone) startRace(seed, order); };
+    }
+    const many = p.members.length >= 2;
+    repaint('race', box, section('race', t('room.raceTitle'), `<p class="sub">${esc(t(many ? 'room.raceHint' : 'room.raceNeed'))}</p><ul class="sala-race-players">${p.members.map((m) => `<li>${avatarHtml({ size: 'sm', frame: frameById(m.frame), av: fromWire(m.avatar), initial: m.name })}<b>${esc(m.me ? t('race.you') : m.name)}</b></li>`).join('')}</ul><button type="button" class="primary" data-sala-race-go="1"${many ? '' : ' disabled'}>${esc(t('room.raceGo'))}</button>`), (el, bsc) => {
+      const b = el.querySelector('[data-sala-race-go]');
+      if (b) bsc.on(b, 'click', () => {
+        const seed = Date.now();
+        const order = (party()?.members ?? []).map((m) => m.name);
+        raceRoom.start(seed, order);
+        startRace(seed, order);
+      });
+    }, `${p.id}|${p.members.map((m) => `${m.name}:${m.frame?.id ?? m.frame ?? ''}`).join(',')}`);
+  }
+
   // ---------- pintado inicial ----------
   const body = shell(`
     <p class="sala-notice" role="status" data-sala-notice="1"></p>
     ${section('room', t('room.title'), '<div class="party-box" data-sala-party="1"></div><p class="sub" role="status" data-sala-status="1"></p>')}
+    <div data-sala-race="1"></div>
     <div data-sala-tables="1"></div>
     ${section('search', t('room.searchTitle'), `<p class="sub">${esc(t('room.searchHint'))}</p><div data-sala-rooms="1"></div>`, `<button type="button" class="chip-btn" data-sala-refresh="1">${icon('restart')}${esc(t('room.searchRefresh'))}</button>`)}
 `);
@@ -290,11 +325,13 @@ export async function mount(root, ctx) {
   panel = mountPartyPanel(root.querySelector('[data-sala-party]'), { ...ctx, scope: sc }, { keepState: true, onMember: openMember, onAdd: openInvite, stage: true });
   paintTables();
   paintRooms();
+  syncRace();
 
   scope.sub(watch.subscribe((_, info) => {
     if (gone) return;
     paintTables();
     paintRooms();
+    syncRace();
     syncReplay();
     syncMenu();
     const kick = newKick(state(), lastKickSeen);
@@ -312,6 +349,7 @@ export async function mount(root, ctx) {
     destroy() {
       gone = true;
       roomsRun++;
+      raceRoom?.close();
       replay?.stop();
       invite?.close({ restoreFocus: false });
       closeMenu({ restoreFocus: false });

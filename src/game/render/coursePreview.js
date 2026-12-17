@@ -6,6 +6,7 @@ import { THEMES, themeOf } from '../themes.js';
 import { groundHeight } from './terrain.js';
 import { STATIC_COURSE_PREVIEWS, getCourseDistance } from './coursePreviewStatic.js';
 import { preloadCourseModels } from './courseModel.js';
+import { modelFarOf } from './courseModelRules.js';
 
 // La parte sin three.js (catálogo de WebP y distancia) vive en coursePreviewStatic.js.
 export { STATIC_COURSE_PREVIEWS, getCourseDistance };
@@ -287,7 +288,7 @@ export function getCoursePreview(course, { width = 1600, height = 900, format = 
     // Ángulo isométrico elevado que mira desde detrás del Tee hacia el Hoyo
     const aspect = width / height;
     const fov = 36;
-    const camera = new THREE.PerspectiveCamera(fov, aspect, 0.1, 350);
+    const camera = new THREE.PerspectiveCamera(fov, aspect, 0.1, modelFarOf(course, 350));
 
     const yaw = -0.32; // ligera rotación diagonal (~-18.3°)
     const pitch = 0.94; // elevación isométrica (~53.8°)

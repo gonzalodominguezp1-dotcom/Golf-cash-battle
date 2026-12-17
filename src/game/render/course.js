@@ -21,6 +21,7 @@ import { fixedNeonColor, makeAsciiNeonWall } from './assets/neonWalls.js';
 import { makeIceWall } from './assets/iceWalls.js';
 import { makeStadiumWall } from './assets/stadiumWalls.js';
 import { makeCasinoWall } from './assets/casinoWalls.js';
+import { makeSpaceWall } from './assets/spaceWalls.js';
 import { makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
 import { makeCupRim } from './assets/bordeHoyo.js';
@@ -50,6 +51,8 @@ export const WALL_FAMILY = Object.freeze({
   heaven: 'stone',
   stadium: 'stadium',
   casino: 'casino',
+  // La Estación Orbital: mamparos de casco con franja de aviso y tira LED (spaceWalls.js)
+  space: 'space',
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
@@ -66,6 +69,8 @@ const WALL_MAKERS = {
   stadium: (len, theme, i, level) => makeStadiumWall(len, theme, { level, seed: i }),
   // barandillas de mesa de casino: semilla = índice del segmento (solo mueve las vetas y el acolchado)
   casino: (len, theme, i, level) => makeCasinoWall(len, theme, { level, seed: i }),
+  // mamparos de casco de estación espacial: semilla = índice del segmento (solo desplaza las juntas)
+  space: (len, theme, i, level) => makeSpaceWall(len, theme, { level, seed: i }),
 };
 
 /** Familia del muro nuevo del tema (por identidad en THEMES, como el laboratorio) o null. */
@@ -752,7 +757,7 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
   const k = (H + sink) / H;
   const crackMat = wall.crack?.material;
   // neón y estadio: su material ya es de un solo tramo (uniformes propios del golpe), no se clona
-  const perWall = new Set([...(family === 'neon' || family === 'stadium' || family === 'casino' ? wall.mats : []), crackMat].filter(Boolean));
+  const perWall = new Set([...(family === 'neon' || family === 'stadium' || family === 'casino' || family === 'space' ? wall.mats : []), crackMat].filter(Boolean));
   const clones = new Map();
   const own = new Set(perWall);
   const mine = (m) => {

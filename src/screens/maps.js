@@ -67,6 +67,7 @@ export function mount(root, ctx) {
         <div class="map-preview"><img class="map-img" src="${esc(RACE_PREVIEW)}" alt="${esc(t('maps.raceAlt'))}" loading="lazy" /></div>
         <p class="map-race-sub">${esc(t('maps.raceSub'))}</p>
         <button type="button" class="primary map-play" data-play="race">${esc(t('maps.racePlay'))}</button>
+        <button type="button" class="map-play map-friends" data-play="race-friends">${esc(t('maps.raceFriends'))}</button>
       </article>`);
     list.push(card({ name: t('maps.tbName'), previewSrc: previews.get(tiebreak) ?? '', alt: t('maps.tbAlt'), play: 'tiebreak' }));
     return list.join('');
@@ -80,6 +81,13 @@ export function mount(root, ctx) {
       const el = ev.target?.closest?.('[data-play]');
       if (!el || gone) return;
       const v = el.dataset.play;
+      if (v === 'race-friends') { // sala nueva con 1 jugador, lista para invitar (si el servidor no la crea, se entra en la sala igualmente)
+        ctx.sfx?.tap?.();
+        const parties = ctx.backend?.parties;
+        const go = () => { if (!gone) ctx.router?.push('room'); };
+        if (!parties || !ctx.partyWatch) return go();
+        return ctx.partyWatch.apply(() => parties.create()).then(go, go);
+      }
       if (v === 'race') return ctx.actions.playRace?.();
       if (v === 'roulette') return ctx.actions.playRoulette?.();
       ctx.actions.playFreePlay(v === 'tiebreak' ? 'tiebreak' : Number(v));
