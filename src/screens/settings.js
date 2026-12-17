@@ -23,9 +23,15 @@ export function mount(root, ctx) {
   const tutorialRow = openTutorial
     ? `<div class="settings-tutorial"><button type="button" class="ghost settings-tutorial-btn" data-tutorial>${esc(t('tutorial.replay'))}</button><small>${esc(t('tutorial.replayHint'))}</small></div>`
     : '';
-  root.innerHTML = `<main class="screen settings-screen" aria-label="${esc(t('settings.title'))}">${tutorialRow}<div class="settings-host" data-settings-host></div>${lobbyButton()}</main>`;
+  // «Reportar un error»: para cualquier jugador, no solo testers (ctx.actions.reportBug, ver src/ui/bugReport.js)
+  const reportBug = ctx.actions?.reportBug;
+  const reportRow = reportBug
+    ? `<div class="settings-tutorial settings-report"><button type="button" class="ghost settings-tutorial-btn" data-report-bug>${esc(t('settings.reportBug'))}</button><small>${esc(t('settings.reportBugHint'))}</small></div>`
+    : '';
+  root.innerHTML = `<main class="screen settings-screen" aria-label="${esc(t('settings.title'))}">${tutorialRow}${reportRow}<div class="settings-host" data-settings-host></div>${lobbyButton()}</main>`;
   bindLobby(root, { ...ctx, scope });
   if (openTutorial) scope.on(root.querySelector('[data-tutorial]'), 'click', () => { ctx.sfx?.tap?.(); openTutorial(); });
+  if (reportBug) scope.on(root.querySelector('[data-report-bug]'), 'click', () => { ctx.sfx?.tap?.(); reportBug(); });
   const host = root.querySelector('[data-settings-host]');
 
   const synced = () => !!backend?.account && !backend.account.profile?.is_anonymous;

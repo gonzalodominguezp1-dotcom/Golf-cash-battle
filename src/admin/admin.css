@@ -107,3 +107,16 @@ h3 { font-size: 14px; margin: 12px 0 6px; }
   padding: 12px 16px; border-radius: 12px; background: var(--pos); color: #04210f; font-weight: 600; text-align: center;
 }
 .a-toast.bad { background: var(--neg); color: #2a0610; }
+
+/* pestaña Testers */
+.a-body { white-space: pre-wrap; word-break: break-word; }
+.a-badge.b-new { background: #f59e0b; color: #1a1203; }
+.a-badge.b-seen { background: #38bdf8; color: #04161f; }
+.a-badge.b-fixed { background: var(--pos); color: #04210f; }
+.a-shots { display: flex; flex-wrap: wrap; gap: 8px; }
+.a-shot { width: calc(50% - 4px); border-radius: 8px; border: 1px solid var(--line); cursor: zoom-in; }
+.a-shot.big { width: 100%; cursor: zoom-out; }
+.a-log { font-family: ui-monospace, monospace; font-size: 11px; padding: 3px 0; border-bottom: 1px dashed var(--line); word-break: break-word; }
+.a-log.l-error { color: #fca5a5; }
+.a-log.l-warn { color: #fcd34d; }
+.a-log pre, .a-pre { white-space: pre-wrap; margin: 4px 0 0; font-size: 10px; color: var(--muted); max-height: 180px; overflow: auto; }
