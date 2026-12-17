@@ -80,3 +80,9 @@ test('party_close no toca torneos', () => {
   const code = sql.replace(/--.*$/gm, '');
   assert.doesNotMatch(code, /tournament/i);
 });
+
+test('el cierre de pestaña usa el token que se renueva, no el del arranque', () => {
+  const src = readFileSync(new URL('../src/backend/supabase.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('const accessToken = keepAccessToken(db.auth, session.access_token);'));
+  assert.ok(src.includes('createExitCloser({ url: SUPABASE_URL, key: SUPABASE_KEY, token: accessToken })'));
+});
