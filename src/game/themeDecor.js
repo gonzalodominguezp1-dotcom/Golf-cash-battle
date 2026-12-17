@@ -333,9 +333,9 @@ export const THEME_DECOR = {
     ramp: { kind: 'ice', slab: 0.04, inset: 0.04, speed: 1.1, deck: 0x2a1a48, edge: 0xffffff, under: 0x140a24, support: 0x8a5cff, arrow: 0xffe14d, arrowGlow: 0.9, accent: 0xff4fd8, accentGlow: 0.7, stripeA: 0x3ff4ff, stripeB: 0xff4fd8, seam: 0x3a2a5e },
     boost: { kind: 'sign', base: 0x120a24, baseAlt: 0x2a1048, arrow: 0xffe14d, arrowEdge: 0xffffff, frame: 0xff4fd8, frameAlt: 0x3ff4ff, accent: 0x7dff6a, speed: 1.8, glow: 0.95, pulse: false },
     pit: { wall: [[0, 0xf4eeff, 0.3], [0.15, 0x8a5cff, 0.25], [0.5, 0x2a1048, 0.1], [1, 0x120626, 0.15], [1.6, 0x1a0b3a, 0.3], [2.2, 0x2a1060, 0.45]], shadeJitter: 0.06, floor: { color: 0x000000, glow: 0, open: true }, veins: { count: { low: 1, medium: 2, high: 4 }, len: 0.6, width: 0.02, color: 0xff4fd8, glow: 0.9 }, icicles: { count: { low: 0, medium: 0, high: 0 }, len: [0.1, 0.2], radius: 0.03, color: 0x8a5cff, tip: 0xffffff, glow: 0 }, rim: { width: 0.18, edgeW: 0.03, stripe: 0.3, slant: 0.14, jag: 0, a: 0xff4fd8, aGlow: 0.5, b: 0x3ff4ff, bGlow: 0.5, edge: 0xffffff, edgeGlow: 0.9 }, pulse: { speed: 0.8, amount: 0.2 } },
-    bunker: { snow: false, tint: 0x8a5cff, glow: 0.55, glowColor: 0xd8b8ff, height: 0.02, rim: 0.8, damp: [0, 1], grain: [0.2, 140], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xffffff, b: 0xd8ccff }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+    bunker: { snow: false, tint: 0xc8a8ff, glow: 0.75, glowColor: 0xe8d8ff, height: 0.02, rim: 0.8, damp: [0, 1], grain: [0.2, 140], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xffffff, b: 0xd8ccff }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
     // barandillas redondas de arcoíris (rainbowWalls.js) y sus postes de estrella (wallCorners.js)
-    walls: { kind: 'rainbow', sat: 0.85, light: 0.58, pulse: 0xffffff, glow: 1 },
+    walls: { kind: 'rainbow', sat: 0.95, light: 0.5, pulse: 0xffffff, glow: 1 },
   },
 };
 

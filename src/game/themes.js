@@ -614,7 +614,7 @@ export const THEMES = {
     fogColor: 0x070316,
     fogNear: 400,
     fogFar: 2200,
-    exposure: 1.1,
+    exposure: 0.95,
     grassMix: 'meadow', attractions: 'night',
   },
 };

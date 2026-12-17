@@ -383,17 +383,20 @@ function spaceCorner(theme) {
   return [mesh(body, hull, 'wall-corner-space-hull'), mesh(finish([prism(c0, c1)]), warn, 'wall-corner-space-warn'), mesh(finish([prism(H - SPACE_POST.cap, H)]), led, 'wall-corner-space-led')];
 }
 
-// rainbow: poste redondo de cristal blanco (la caña de la barandilla) rematado con una estrella de luz: una esfera del
-// ancho del muro, que brilla blanca. Sin esquinas vivas: une los tramos de la barandilla redonda
+// rainbow: unión redonda de la barandilla de arcoíris: un poste de cristal claro del mismo perfil que el muro (cilindro
+// de radio WALL_HALF con media esfera arriba, a la altura del muro) y, encima, una estrella pequeña de luz que llega al
+// alto de las esquinas (CORNER_H). Así las curvas, con muchos tramos cortos, siguen siendo una barandilla redonda
 function rainbowCorner(theme, level) {
   const s = rainbowWallStyleOf(theme);
-  const seg = level === 'low' ? 10 : 16;
-  const post = ownMat('rainbow-post', () => own({ color: 0xf4f0ff, emissive: 0xd8d0ff, emissiveIntensity: 0.35, roughness: 0.2, name: 'wall-corner-rainbow-post' }));
-  const star = ownMat(`rainbow-star|${s.pulse}`, () => own({ color: 0xffffff, emissive: s.pulse, emissiveIntensity: 1.2 * s.glow, roughness: 0.15, name: 'wall-corner-rainbow-star' }));
-  // la estrella llega al alto de las esquinas (CORNER_H) y cabe en el cuadrado 2·WALL_HALF
-  const body = new THREE.CylinderGeometry(W, W, H - W, seg, 1, true).translate(0, (H - W) / 2, 0);
-  const top = new THREE.SphereGeometry(W, seg, Math.max(6, seg / 2)).translate(0, H - W, 0);
-  return [mesh(finish([body]), post, 'wall-corner-rainbow-post'), mesh(finish([top]), star, 'wall-corner-rainbow-star')];
+  const seg = level === 'low' ? 12 : 16;
+  const RH = 0.37; // alto del muro (WALL_BODY_H_NEW)
+  const post = ownMat('rainbow-post', () => own({ color: 0xf2ecff, emissive: 0xc8b8ff, emissiveIntensity: 0.3, roughness: 0.18, name: 'wall-corner-rainbow-post' }));
+  const star = ownMat(`rainbow-star|${s.pulse}`, () => own({ color: 0xffffff, emissive: s.pulse, emissiveIntensity: 1.3 * s.glow, roughness: 0.15, name: 'wall-corner-rainbow-star' }));
+  const body = new THREE.CylinderGeometry(W, W, RH - W, seg, 1, true).translate(0, (RH - W) / 2, 0);
+  const dome = new THREE.SphereGeometry(W, seg, seg / 2, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, RH - W, 0);
+  // estrella: octaedro alargado de RH - 0,02 a CORNER_H
+  const tip = new THREE.OctahedronGeometry(0.05, 0).scale(1, (H - RH + 0.02) / 0.1, 1).translate(0, (H + RH - 0.02) / 2, 0);
+  return [mesh(finish([body, dome]), post, 'wall-corner-rainbow-post'), mesh(finish([tip]), star, 'wall-corner-rainbow-star')];
 }
 
 // genérico: el bloque de hoy de course.js (RoundedBox de canto 3 cm, el muro de hoy también lo lleva)

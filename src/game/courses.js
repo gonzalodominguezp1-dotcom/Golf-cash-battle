@@ -973,6 +973,10 @@ export const COURSES = [
     // de momento solo en Mapas: el servidor sortea 22 hoyos (course_count). Para las mesas: redesplegar submit-hole y
     // subir course_count y course_max_strokes con una migración
     mapsOnly: true,
+    // la cinta de colores, su canto de luz, el asteroide del atajo, la cúpula de estrellas y nebulosas, los planetas,
+    // el arco iris del cielo, las cintas de debajo y los asteroides que flotan son del modelo de Blender
+    // (01-TOOLS/blender/arcoiris). Se ocultan el suelo, el terreno, el decorado, el fondo y los laterales del motor
+    model: { url: '/models/arcoiris-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop', 'banks'], far: 1300 },
     aimYaw: 0,
     tee: [0, 22.4],
     cup: [6.1, -19.7],

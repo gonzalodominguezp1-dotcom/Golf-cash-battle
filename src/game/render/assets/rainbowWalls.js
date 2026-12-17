@@ -23,14 +23,14 @@ const H = WALL_BODY_H_NEW;
 /** Media caña de arriba: radio = media anchura del muro; los lados rectos llegan hasta H - W. */
 export const RAINBOW_ROUND = W;
 /** Arcoíris: vueltas de color por metro a lo largo de la pista y velocidad (vueltas por segundo). */
-export const RAINBOW_HUE = Object.freeze({ perMeter: 0.045, speed: 0.06 });
+export const RAINBOW_HUE = Object.freeze({ perMeter: 0.012, speed: 0.06 });
 /** Destello del golpe: huecos simultáneos, vida (s), velocidad del frente (m/s), anchura y fuerza máxima. */
 export const RAINBOW_HIT = Object.freeze({ slots: 2, life: 0.9, speed: 5, k: 6, maxStrength: 1.5 });
 /** Brillo de base (emissiveIntensity). */
 export const RAINBOW_GLOW = 1;
 
 /** Colores por defecto (los de la ficha walls del tema rainbow). */
-const DEFAULT_STYLE = { kind: 'rainbow', sat: 0.85, light: 0.58, pulse: 0xffffff, glow: RAINBOW_GLOW };
+const DEFAULT_STYLE = { kind: 'rainbow', sat: 0.95, light: 0.5, pulse: 0xffffff, glow: RAINBOW_GLOW };
 
 /** Ficha del muro del tema (theme.decor.walls) o la de por defecto. */
 export const rainbowWallStyleOf = (theme) => (theme?.decor?.walls?.kind === 'rainbow' ? theme.decor.walls : DEFAULT_STYLE);
@@ -154,8 +154,8 @@ float rbFlash(float x) {
   float rbPulse = exp(-pow((rbRun - 0.5) * 18.0, 2.0)) * 0.7;` : 'float rbPulse = 0.0;'}
   ${q >= 2 ? `// franjas finas de cristal
   rbCol *= 0.9 + 0.1 * step(0.5, fract(rbS * 12.0));` : ''}
-  vec3 rbEmit = rbCol * (0.45 + 0.4 * rbUp) + uRbPulse * (rbPulse + 1.4 * rbFl);
-  diffuseColor.rgb = mix(rbCol, vec3(1.0), 0.15 * rbUp);
+  vec3 rbEmit = rbCol * (0.22 + 0.22 * rbUp) + uRbPulse * (rbPulse + 1.4 * rbFl);
+  diffuseColor.rgb = mix(rbCol, vec3(1.0), 0.08 * rbUp);
 }`;
   return { head, body };
 }
