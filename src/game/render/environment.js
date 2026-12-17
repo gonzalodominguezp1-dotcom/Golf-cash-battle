@@ -72,7 +72,7 @@ const fbm = (x, z) => noise(x, z) * 0.6 + noise(x * 2.1, z * 2.1) * 0.28 + noise
 export function courseBounds(course) {
   const pts = [course.outline, ...(course.tiers ?? []).map((t) => t.poly)].flat();
   const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
-  const maxY = Math.max(0, ...(course.tiers ?? []).map((t) => t.h));
+  const maxY = Math.max(0, ...(course.tiers ?? []).map((t) => t.h), ...(course.levels ?? []).map((l) => l.h));
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs), maxY };
 }
 
