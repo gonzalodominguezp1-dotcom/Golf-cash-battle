@@ -318,6 +318,25 @@ export const THEME_DECOR = {
     // mamparos de casco (spaceWalls.js) y sus postes (wallCorners.js)
     walls: { kind: 'space', hull: 0x3a4352, hullDark: 0x232a36, stripeA: 0xffc21f, stripeB: 0x15171c, led: 0x3ff4ff, glow: 1 },
   },
+  // La Galaxia Arcoíris (hoyo 23): estrellas de colores que rebotan, cometas de luz (aspas), el hoyo con aro de estrellas,
+  // aceleradores y rampas de cristal oscuro con flechas de arcoíris, el looping de neón en los siete colores, polvo de
+  // estrellas violeta que frena, el vacío sin fondo (se ve el espacio del modelo) y barandillas redondas de arcoíris
+  rainbow: {
+    obstacles: { kind: 'neon', colors: [0xffe14d, 0xff4fd8, 0x3ff4ff, 0x7dff6a, 0xff8a3d, 0xb07cff], body: 0x1c1030, trim: 0xf4eeff, warn: [0xff4fd8, 0xffffff], glow: 0.9, warnGlow: 0.5 },
+    cupRim: { kind: 'stars', ring: 0xffffff, ringGlow: 0.8, a: 0xffe14d, b: 0xff4fd8, c: 0x3ff4ff, tip: 0xffffff, glow: 0.7, pulse: 0.35 },
+    stars: { tints: [0xffffff, 0xffe2f6, 0xd8ccff, 0xc8f4ff], band: 0.35, tilt: 0.45, size: 0.9, twinkle: 0.55 },
+    motes: { kind: 'neon', count: 90, color: 0xff9ae8, accent: 0x8ae8ff, size: 0.12, rise: 0.2, sway: 0.3 },
+    loop: {
+      kind: 'neon', colors: [0xffc46b, 0x6bd5ff, 0xff7ad9], bed: 0x1a0f2e, line: 0xffffff, curb: 0xff3b5c, curbAlt: 0xffe14d, hull: 0x140a22,
+      rail: 0xffffff, accentRails: true, frame: 0x2e1d4a, spine: 0x8a5cff, plate: 0x221838, plateAlt: 0x3a2a5e, lip: 0x2e1d4a, sign: 0x120a1c, glow: 1,
+    },
+    ramp: { kind: 'ice', slab: 0.04, inset: 0.04, speed: 1.1, deck: 0x2a1a48, edge: 0xffffff, under: 0x140a24, support: 0x8a5cff, arrow: 0xffe14d, arrowGlow: 0.9, accent: 0xff4fd8, accentGlow: 0.7, stripeA: 0x3ff4ff, stripeB: 0xff4fd8, seam: 0x3a2a5e },
+    boost: { kind: 'sign', base: 0x120a24, baseAlt: 0x2a1048, arrow: 0xffe14d, arrowEdge: 0xffffff, frame: 0xff4fd8, frameAlt: 0x3ff4ff, accent: 0x7dff6a, speed: 1.8, glow: 0.95, pulse: false },
+    pit: { wall: [[0, 0xf4eeff, 0.3], [0.15, 0x8a5cff, 0.25], [0.5, 0x2a1048, 0.1], [1, 0x120626, 0.15], [1.6, 0x1a0b3a, 0.3], [2.2, 0x2a1060, 0.45]], shadeJitter: 0.06, floor: { color: 0x000000, glow: 0, open: true }, veins: { count: { low: 1, medium: 2, high: 4 }, len: 0.6, width: 0.02, color: 0xff4fd8, glow: 0.9 }, icicles: { count: { low: 0, medium: 0, high: 0 }, len: [0.1, 0.2], radius: 0.03, color: 0x8a5cff, tip: 0xffffff, glow: 0 }, rim: { width: 0.18, edgeW: 0.03, stripe: 0.3, slant: 0.14, jag: 0, a: 0xff4fd8, aGlow: 0.5, b: 0x3ff4ff, bGlow: 0.5, edge: 0xffffff, edgeGlow: 0.9 }, pulse: { speed: 0.8, amount: 0.2 } },
+    bunker: { snow: false, tint: 0x8a5cff, glow: 0.55, glowColor: 0xd8b8ff, height: 0.02, rim: 0.8, damp: [0, 1], grain: [0.2, 140], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xffffff, b: 0xd8ccff }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+    // barandillas redondas de arcoíris (rainbowWalls.js) y sus postes de estrella (wallCorners.js)
+    walls: { kind: 'rainbow', sat: 0.85, light: 0.58, pulse: 0xffffff, glow: 1 },
+  },
 };
 
 // goldenHour (modo carrera) lleva las mismas fichas que meadowDay (copia: ningun tema comparte objetos con otro)

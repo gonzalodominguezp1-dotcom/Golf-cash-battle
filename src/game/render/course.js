@@ -22,6 +22,7 @@ import { makeIceWall } from './assets/iceWalls.js';
 import { makeStadiumWall } from './assets/stadiumWalls.js';
 import { makeCasinoWall } from './assets/casinoWalls.js';
 import { makeSpaceWall } from './assets/spaceWalls.js';
+import { makeRainbowWall } from './assets/rainbowWalls.js';
 import { makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
 import { makeCupRim } from './assets/bordeHoyo.js';
@@ -53,6 +54,8 @@ export const WALL_FAMILY = Object.freeze({
   casino: 'casino',
   // La Estación Orbital: mamparos de casco con franja de aviso y tira LED (spaceWalls.js)
   space: 'space',
+  // La Galaxia Arcoíris: barandilla redonda de luz de arcoíris (rainbowWalls.js)
+  rainbow: 'rainbow',
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
@@ -71,6 +74,8 @@ const WALL_MAKERS = {
   casino: (len, theme, i, level) => makeCasinoWall(len, theme, { level, seed: i }),
   // mamparos de casco de estación espacial: semilla = índice del segmento (solo desplaza las juntas)
   space: (len, theme, i, level) => makeSpaceWall(len, theme, { level, seed: i }),
+  // barandilla redonda de arcoíris: el color sale de la posición en el mundo (los tramos casan)
+  rainbow: (len, theme, i, level) => makeRainbowWall(len, theme, { level, seed: i }),
 };
 
 /** Familia del muro nuevo del tema (por identidad en THEMES, como el laboratorio) o null. */
@@ -239,7 +244,9 @@ export function buildCourse(scene, course, theme) {
 
   // ríos y charcos de lava que corren por los canales
   const lavaMats = (course.lava ?? []).map((l) => buildLava(scene, l));
-  const pits = pitRects.map((r) => makePit(r, { level: getQuality(), style: pitStyleOf(theme) ?? pitStyleOf(THEMES.volcano), depth: PLATFORM_DEPTH - 0.2, edges: pitEdges(course.outline, r) }));
+  // un hueco puede quitar el remate de un lado (edges: { x0: false }): el que da a un borde de la pista que no es el del
+  // recuadro (La Galaxia Arcoíris: el puente sin barandilla)
+  const pits = pitRects.map((r, i) => makePit(r, { level: getQuality(), style: pitStyleOf(theme) ?? pitStyleOf(THEMES.volcano), depth: PLATFORM_DEPTH - 0.2, edges: { ...pitEdges(course.outline, r), ...course.pits[i].edges } }));
   pits.forEach((p) => scene.add(p.group));
 
   // arena: un montoncito con volumen que se deshace en granos sobre el césped,
@@ -757,7 +764,7 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
   const k = (H + sink) / H;
   const crackMat = wall.crack?.material;
   // neón y estadio: su material ya es de un solo tramo (uniformes propios del golpe), no se clona
-  const perWall = new Set([...(family === 'neon' || family === 'stadium' || family === 'casino' || family === 'space' ? wall.mats : []), crackMat].filter(Boolean));
+  const perWall = new Set([...(family === 'neon' || family === 'stadium' || family === 'casino' || family === 'space' || family === 'rainbow' ? wall.mats : []), crackMat].filter(Boolean));
   const clones = new Map();
   const own = new Set(perWall);
   const mine = (m) => {

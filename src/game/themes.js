@@ -582,6 +582,41 @@ export const THEMES = {
     // reparto fijo (no plantan hierba: flora.grass 0); así no depende de las estrellas
     grassMix: 'meadow', attractions: 'night',
   },
+  // La Galaxia Arcoíris (hoyo 23): una pista de arcoíris que flota en el espacio profundo. Cielo violeta oscuro con
+  // nebulosas (las pinta el modelo de Blender), luz blanca algo fría desde arriba a la derecha y relleno rosa desde la
+  // izquierda, barandillas redondas de arcoíris (familia de muro 'rainbow', rainbowWalls.js). La pista de colores, las
+  // estrellas, los planetas y los arcos de luz son del modelo (01-TOOLS/blender/arcoiris)
+  rainbow: {
+    sound: 'space',
+    skyTop: 0x05020f,
+    skyHorizon: 0x1a0b3a,
+    skyAway: 0x0a0520,
+    sunColor: 0xf4eeff,
+    sunIntensity: 2.4,
+    sunGlow: 0.5,
+    skyFirst: true,
+    sunDir: [0.35, 0.8, -0.5],
+    ambient: 0.75,
+    hemiSky: 0x8a6cff,
+    hemiGround: 0x2a1040,
+    fill: { color: 0xff6fd8, intensity: 0.6, dir: [-10, 4, 6] },
+    groundLow: 0x140a2a,
+    groundMid: 0x221040,
+    groundHigh: 0x301858,
+    grass: ['#8a5cff', '#ff4fd8'], // solo si el modelo no carga: la pista de arcoíris es del modelo
+    terrainOffset: -0.4,
+    waterLevel: -6,
+    trees: ['round'],
+    flowers: false,
+    stars: true,
+    floaters: { color: 0xffffff, count: 90, size: 0.06, speed: 0.2, glow: true },
+    flora: { ground: null, grass: 0, river: false },
+    fogColor: 0x070316,
+    fogNear: 400,
+    fogFar: 2200,
+    exposure: 1.1,
+    grassMix: 'meadow', attractions: 'night',
+  },
 };
 
 /** Tema de un hoyo: el modo carrera (course.race) usa siempre la hora dorada, sea cual sea su course.theme. */

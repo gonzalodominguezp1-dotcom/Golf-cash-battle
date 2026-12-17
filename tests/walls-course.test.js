@@ -30,6 +30,7 @@ const EXPECTED = {
   casino: 'casino',
   // 2026-12-15: La Estación Orbital estrena sus mamparos de casco de estación espacial
   space: 'space',
+  rainbow: 'rainbow',
 };
 // material del cuerpo que pone cada módulo (nombre o rasgo)
 const BODY = {
@@ -42,6 +43,7 @@ const BODY = {
   stadium: (m) => m.name === 'stadium-wall',
   casino: (m) => m.name === 'casino-wall',
   space: (m) => m.name === 'space-wall',
+  rainbow: (m) => m.name === 'rainbow-wall',
 };
 
 const view = (course) => {

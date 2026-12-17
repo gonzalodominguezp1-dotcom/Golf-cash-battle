@@ -22,7 +22,7 @@ function shoot(from, yaw, power) {
 
 test('La Estación Orbital es el hoyo 22 (índice 21), al final, en las mesas de torneo y con tema space', () => {
   assert.equal(c.name, 'La Estación Orbital');
-  assert.equal(COURSES.length, 22);
+  assert.ok(COURSES.length >= 22); // después van hoyos solo de Mapas (mapsOnly)
   assert.equal(c.theme, 'space');
   assert.ok(THEMES.space);
   assert.ok(!c.mapsOnly, 'entra en las partidas de mesa');

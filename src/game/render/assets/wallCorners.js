@@ -30,13 +30,14 @@ import { fixedNeonColor } from './neonWalls.js';
 import { stadiumWallStyleOf } from './stadiumWalls.js';
 import { CASINO_RAIL, casinoWallStyleOf } from './casinoWalls.js';
 import { spaceWallStyleOf } from './spaceWalls.js';
+import { rainbowWallStyleOf } from './rainbowWalls.js';
 
 /** Lado de la esquina (= grosor del muro). */
 export const CORNER_SIZE = WALL_HALF * 2;
 /** Alto de la esquina: 0,5 m (antes WALL_H + 0,05 = 0,37; el usuario pidió más altura el 2026-11-28). */
 export const CORNER_H = 0.5;
 /** Familias con esquina propia, más el bloque genérico. Las vallas de playa y otoño no llevan esquina (se conectan a seco). */
-export const CORNER_FAMILIES = Object.freeze(['wood', 'stone', 'volcanic', 'neon', 'ice', 'stadium', 'casino', 'space', 'generic']);
+export const CORNER_FAMILIES = Object.freeze(['wood', 'stone', 'volcanic', 'neon', 'ice', 'stadium', 'casino', 'space', 'rainbow', 'generic']);
 /** Familias sin esquina: makeWallCorner devuelve un grupo vacío para ellas. */
 export const NO_CORNER_FAMILIES = Object.freeze(['fence-beach', 'fence-autumn']);
 
@@ -52,6 +53,7 @@ const THEME_FAMILY = Object.freeze({
   stadium: 'stadium',
   casino: 'casino',
   space: 'space',
+  rainbow: 'rainbow',
 });
 
 /** Familia de muro del tema (o null: el tema usa el bloque genérico). */
@@ -381,6 +383,19 @@ function spaceCorner(theme) {
   return [mesh(body, hull, 'wall-corner-space-hull'), mesh(finish([prism(c0, c1)]), warn, 'wall-corner-space-warn'), mesh(finish([prism(H - SPACE_POST.cap, H)]), led, 'wall-corner-space-led')];
 }
 
+// rainbow: poste redondo de cristal blanco (la caña de la barandilla) rematado con una estrella de luz: una esfera del
+// ancho del muro, que brilla blanca. Sin esquinas vivas: une los tramos de la barandilla redonda
+function rainbowCorner(theme, level) {
+  const s = rainbowWallStyleOf(theme);
+  const seg = level === 'low' ? 10 : 16;
+  const post = ownMat('rainbow-post', () => own({ color: 0xf4f0ff, emissive: 0xd8d0ff, emissiveIntensity: 0.35, roughness: 0.2, name: 'wall-corner-rainbow-post' }));
+  const star = ownMat(`rainbow-star|${s.pulse}`, () => own({ color: 0xffffff, emissive: s.pulse, emissiveIntensity: 1.2 * s.glow, roughness: 0.15, name: 'wall-corner-rainbow-star' }));
+  // la estrella llega al alto de las esquinas (CORNER_H) y cabe en el cuadrado 2·WALL_HALF
+  const body = new THREE.CylinderGeometry(W, W, H - W, seg, 1, true).translate(0, (H - W) / 2, 0);
+  const top = new THREE.SphereGeometry(W, seg, Math.max(6, seg / 2)).translate(0, H - W, 0);
+  return [mesh(finish([body]), post, 'wall-corner-rainbow-post'), mesh(finish([top]), star, 'wall-corner-rainbow-star')];
+}
+
 // genérico: el bloque de hoy de course.js (RoundedBox de canto 3 cm, el muro de hoy también lo lleva)
 function genericCorner() {
   const geo = new RoundedBoxGeometry(W * 2, H, W * 2, 2, 0.03).translate(0, H / 2, 0);
@@ -396,6 +411,7 @@ const MAKERS = {
   stadium: (t) => stadiumCorner(t),
   casino: (t, l) => casinoCorner(t, l),
   space: (t) => spaceCorner(t),
+  rainbow: (t, l) => rainbowCorner(t, l),
 };
 
 /**

@@ -36,6 +36,7 @@ const BEFORE = {
   // 2026-12-15: La Estación Orbital (hoyo 22). El reparto de hierba queda el de la pradera, pero su flora no planta
   // hierba (flora.grass 0): fuera de la pista todo es del modelo
   space: ['meadow', null, 'temperate', 'night'],
+  rainbow: ['meadow', null, 'temperate', 'night'],
 };
 
 const pick = (theme) => {
@@ -83,7 +84,7 @@ const SHARED = { neonPink: ['Doble Looping', 'Tubos Neón'], meadowDay: ['El Mol
 
 test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la pareja acordada) y no sobra ninguno', () => {
   const all = [...COURSES, TIEBREAK_COURSE];
-  assert.equal(all.length, 23);
+  assert.equal(all.length, 24);
   const byTheme = {};
   for (const c of all) {
     assert.ok(THEMES[c.theme], `${c.name}: tema ${c.theme}`);
