@@ -16,14 +16,14 @@ timestamp: 2026-12-17
 - [x] Función `party_close()` en el servidor (migración `20261217120000_party_close.sql`)
 - [x] Al entrar se cierra la sala anterior, antes de sondear el grupo
 - [x] Al cerrar la pestaña, petición `keepalive`
-- [ ] Migración aplicada en producción (pide permiso)
+- [x] Migración aplicada en producción y código en `main` (`9531312`; CI y Vercel en verde)
 - [ ] Prueba en navegador con dos cuentas (la hace la persona)
 
 ## Evidencia (2026-12-17)
 - `pnpm test`: 2544 pasan, 0 fallan (incluye `tests/party-exit.test.js`; el SQL se comprueba solo como texto).
 - `pnpm build`: correcto.
 - Seguridad: la función solo actúa sobre la sala de `auth.uid()`; sin acceso anónimo.
-- **No ejecutado:** la migración contra una base de datos y el cierre real de pestaña.
+- **No ejecutado:** el cierre real de pestaña en el navegador.
 
 ## Revisión (panel de 3, 2026-12-17)
 - Corregido: ir a otra web y volver con «Atrás» ya no deshace la sala.
@@ -35,4 +35,4 @@ timestamp: 2026-12-17
 Si el móvil mata la app o el navegador se cuelga, no hay aviso de cierre: la sala sigue hasta que el dueño vuelva a entrar.
 
 ## Siguiente paso
-Aplicar la migración, publicar y probar.
+Probar en el juego con dos cuentas.
