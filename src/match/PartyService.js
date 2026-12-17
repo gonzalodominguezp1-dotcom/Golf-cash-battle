@@ -39,6 +39,11 @@ export class PartyService {
     return this.#rpc('party_leave');
   }
 
+  /** Se acabó la sesión de juego: si soy el líder la sala se deshace; si no, salgo. */
+  close() {
+    return this.#rpc('party_close');
+  }
+
   setTier(tierId) {
     return this.#rpc('party_set_tier', { p_tier: tierId });
   }
