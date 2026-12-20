@@ -31,6 +31,7 @@ export const PATTERN_IDS = [
   'cronometro_laton',
   'abyssal_tide',
   'huevo_mio',
+  'ojo_loco',
 ];
 
 function stub(id) {
