@@ -32,6 +32,7 @@ export const PATTERN_IDS = [
   'abyssal_tide',
   'huevo_mio',
   'ojo_loco',
+  'oro_diamante',
 ];
 
 function stub(id) {
