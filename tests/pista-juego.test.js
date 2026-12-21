@@ -10,11 +10,11 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 const { buildCourse } = await import('../src/game/render/course.js');
 const { BOOST_LIFT } = await import('../src/game/render/assets/aceleradores.js');
 const { groundHeight, hasRelief, tierHeight } = await import('../src/game/render/terrain.js');
-const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const { COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { QUALITY_LEVELS, setQuality } = await import('../src/game/render/quality.js');
 
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 const FAR = new THREE.Vector3(0, 60, 60);
 const liftOf = (c) => (hasRelief(c) ? (x, z) => groundHeight(c, x, z) : c.tiers ? (x, z) => tierHeight(c, x, z) : () => 0);
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} != ${b}`);

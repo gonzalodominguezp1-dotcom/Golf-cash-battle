@@ -4,7 +4,7 @@ import { BALL_R, DT, LOOP_LANE, LOOP_PAD, MIN_SLOPE_ACCEL, inLava, inPit, inSand
 import { ballPose } from '../src/game/render/terrain.js';
 import { groundHeight, hasRelief } from '../src/game/render/terrain.js';
 import { replayHole } from '../src/game/replay.js';
-import { COURSES } from '../src/game/courses.js';
+import { COURSES } from './helpers/catalog.js';
 import { Bot } from '../src/game/bots.js';
 import { THEMES } from '../src/game/themes.js';
 

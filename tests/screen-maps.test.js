@@ -51,7 +51,7 @@ function clickCardButton(root, n) {
   host(root).emit('click', { target: el });
 }
 
-test('mapas: mount devuelve al momento, pinta «Cargando» y luego los 18 hoyos y el desempate', async () => {
+test('mapas: mount devuelve al momento, pinta «Cargando» y luego todos los hoyos', async () => {
   const env = fakeEnv();
   const root = fakeRoot(env);
   const { ctx } = makeCtx(env);
@@ -62,8 +62,8 @@ test('mapas: mount devuelve al momento, pinta «Cargando» y luego los 18 hoyos 
   await flush();
   assert.equal(host(root).dataset.state, 'ready');
   const html = host(root).innerHTML;
-  assert.equal((html.match(/<article class="map-card">/g) || []).length, COURSES.length + 1);
-  assert.match(html, /Desempate: Diana/);
+  assert.equal((html.match(/<article class="map-card">/g) || []).length, COURSES.length);
+  assert.doesNotMatch(html, /Desempate|tiebreak/);
   assert.match(root.innerHTML, /Selector de Mapas/);
 });
 
@@ -75,7 +75,7 @@ test('mapas: cada tarjeta tiene imagen, nombre y botón «Practicar hoyo»; no h
   await flush();
   const html = host(root).innerHTML;
   const cards = html.split('<article class="map-card">').slice(1);
-  assert.equal(cards.length, COURSES.length + 1);
+  assert.equal(cards.length, COURSES.length);
   for (const c of cards) {
     assert.match(c, /<h2 class="map-name">/);
     assert.match(c, /<img class="map-img" src=/);
@@ -87,15 +87,15 @@ test('mapas: cada tarjeta tiene imagen, nombre y botón «Practicar hoyo»; no h
   assert.equal(/desaf|liga/i.test(html), false);
 });
 
-test('mapas: el botón practicar de cada tarjeta arranca su mapa (índice o desempate)', async () => {
+test('mapas: el botón practicar de cada tarjeta arranca su mapa', async () => {
   const env = fakeEnv();
   const root = fakeRoot(env);
   const { ctx, played } = makeCtx(env);
   mount(root, ctx, {});
   await flush();
   clickCardButton(root, 3);
-  clickCardButton(root, COURSES.length);
-  assert.deepEqual(played, [3, 'tiebreak']);
+  clickCardButton(root, COURSES.length - 1);
+  assert.deepEqual(played, [3, COURSES.length - 1]);
 });
 
 test('mapas: el lobby flotante existe y lleva al hub (router.reset), no atrás', async () => {

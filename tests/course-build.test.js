@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 
 // buildCourse se ejecuta en cada hoyo de la partida (GolfGame) y en cada vista previa. Este test lo llama en
-// todos los hoyos y el desempate, con su tema real, para que un error de ejecución (p. ej. una variable sin
+// todos los hoyos, con su tema real, para que un error de ejecución (p. ej. una variable sin
 // importar) salte aquí y no en el juego. Además comprueba que la salida es la misma alfombrilla circular.
 
 // canvas mínimo para las texturas procedurales (node puro no tiene document)
@@ -11,10 +11,10 @@ const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), 
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
 const { buildCourse } = await import('../src/game/render/course.js');
-const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const { COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 
 test('buildCourse construye todos los hoyos con su tema sin lanzar', () => {
   for (const course of ALL) {

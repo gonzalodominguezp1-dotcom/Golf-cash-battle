@@ -16,7 +16,7 @@ const { makeCyberPylon, makeHoloCrystal } = await import('../src/game/render/cyb
 const { buildEnvironment, courseBounds } = await import('../src/game/render/environment.js');
 const { bakeStatic } = await import('../src/game/render/batch.js');
 const { THEMES } = await import('../src/game/themes.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { COURSES } = await import('./helpers/catalog.js');
 const { setQuality, isAutoQuality, getQuality, qualityPreset } = await import('../src/game/render/quality.js');
 
 const LEVELS = ['low', 'medium', 'high'];

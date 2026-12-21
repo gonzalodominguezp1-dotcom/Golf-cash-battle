@@ -11,7 +11,7 @@ const {
 } = await import('../src/game/render/assets/obstaculos.js');
 const { CUP_RIM_BUDGET, CUP_RIM_CALLS, CUP_RIM_KINDS, CUP_RIM_REACH, CUP_RING_W, makeCupRim } = await import('../src/game/render/assets/bordeHoyo.js');
 const { BALL_R, CUP_R, WALL_HALF } = await import('../src/game/physics.js');
-const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const { COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { qualityPreset } = await import('../src/game/render/quality.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
@@ -21,7 +21,7 @@ await import('../src/lab/assets/decorExamples.js');
 const THREE = await import('three');
 const { mergeGeometries } = await import('three/examples/jsm/utils/BufferGeometryUtils.js');
 const LEVELS = ['low', 'medium', 'high'];
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 const RADII = [...new Set(ALL.flatMap((c) => c.bumpers.map((b) => b.r)))];
 const LENS = [...new Set(ALL.flatMap((c) => c.spinners.map((s) => s.len)))];
 const sizesOf = (courses) => [...new Set(courses.flatMap((c) => (c.movers ?? []).map((m) => `${m.w},${m.d}`)))].map((s) => s.split(',').map(Number));
@@ -370,14 +370,14 @@ test('cada hoyo, con sus obstáculos y su borde, gasta menos triángulos y llama
       ...course.bumpers.map((b, i) => old.oldBumper(b.r, theme, i)),
       ...course.spinners.map((s) => old.oldSpinner(s.len, theme)),
       ...(course.movers ?? []).map((m) => old.oldMover(m.w, m.d)),
-      ...(course.noCup ? [] : [old.oldCupRim(theme)]),
+      old.oldCupRim(theme),
     ]);
     for (const level of LEVELS) {
       const after = sum([
         ...course.bumpers.map((b, index) => makeBumper({ r: b.r, level, style, index })),
         ...course.spinners.map((s, index) => makeSpinner({ len: s.len, level, style, index })),
         ...(course.movers ?? []).map((m, index) => makeMover({ w: m.w, d: m.d, style, index })),
-        ...(course.noCup ? [] : [makeCupRim({ level, style: cupRim }).group]),
+        makeCupRim({ level, style: cupRim }).group,
       ]);
       assert.ok(after.tris < before.tris && after.calls < before.calls, `${course.name} ${level}: ${JSON.stringify({ before, after })}`);
     }

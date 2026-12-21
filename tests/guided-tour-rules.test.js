@@ -78,19 +78,16 @@ test('las funciones no mutan el estado', () => {
   assert.notEqual(n, s);
 });
 
-test('Mapas: elegir un hoyo normal empieza el juego; el desempate (sin hoyo) no vale', () => {
+test('Mapas: elegir un hoyo empieza el juego', () => {
   const maps = { phase: 'maps', ui: null, game: null, acc: {} };
-  assert.equal(canChooseMap('tiebreak'), false);
-  assert.equal(canChooseMap(0), true);
-  assert.equal(chooseMap(maps, 'tiebreak'), maps);
-  const g = chooseMap(maps, 3);
+  const g = chooseMap(maps);
   assert.equal(g.phase, 'game');
   assert.equal(g.game, 'look');
   assert.equal(gameView(g).current, 1);
   assert.equal(gameView(g).total, GAME_STEPS.length);
   // fuera de Mapas no hace nada
   const ui = { phase: 'ui', ui: 'play', game: null, acc: {} };
-  assert.equal(chooseMap(ui, 0), ui);
+  assert.equal(chooseMap(ui), ui);
 });
 
 test('Mapas bloquea la navegación (Lobby, atajos, atrás); en la Parte 2 y en la interfaz también', () => {
@@ -109,7 +106,7 @@ test('salir de la partida a medias vuelve a Mapas y recuerda el paso de juego', 
   s = leavePlay(s);
   assert.equal(s.phase, 'maps');
   assert.equal(s.game, 'zoom');
-  s = chooseMap(s, 2);
+  s = chooseMap(s);
   assert.equal(s.phase, 'game');
   assert.equal(s.game, 'zoom'); // continúa donde estaba
   assert.equal(leavePlay({ phase: 'ui', ui: 'play', game: null, acc: {} }).phase, 'ui');

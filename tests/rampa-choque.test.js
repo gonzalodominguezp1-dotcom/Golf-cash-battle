@@ -3,9 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BALL_R, DT, isMoving, segmentsOf, step } from '../src/game/physics.js';
-import { COURSES, TIEBREAK_COURSE } from '../src/game/courses.js';
+import { COURSES } from './helpers/catalog.js';
 
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 const len = (r) => (r.dir[0] !== 0 ? r.w : r.d);
 const across = (r) => (r.dir[0] !== 0 ? r.d : r.w);
 const along = (r, x, z) => (x - r.x) * r.dir[0] + (z - r.z) * r.dir[1] + len(r) / 2;

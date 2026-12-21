@@ -1,9 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Progress, levelOf, xpForLevel, xpToReach } from '../src/progress/Progress.js';
-import { TIEBREAK_COURSE } from '../src/game/courses.js';
-import { segmentsOf, step, isMoving } from '../src/game/physics.js';
-import { Bot } from '../src/game/bots.js';
 
 test('niveles por XP', () => {
   assert.equal(levelOf(0).level, 1);
@@ -94,17 +91,6 @@ test('nuevas skins de desafío desbloquean con sus hitos específicos', () => {
   assert.equal(p.state.birdies, 15);
   assert.equal(p.challenge('birdies15').done, true);
   assert.equal(p.equip('damascus_imperial'), true);
-});
-
-test('hoyo de desempate: la bola nunca entra y el bot tira una sola vez', () => {
-  const segs = segmentsOf(TIEBREAK_COURSE);
-  const ball = { x: 0, z: -6, vx: 0, vz: -0.5 };
-  assert.equal(step(TIEBREAK_COURSE, segs, ball, 0, 1 / 120).sunk, false);
-  const bot = new Bot({ id: 'b', skill: 0.9 }, TIEBREAK_COURSE, segs, Math.random);
-  bot.finishInstantly(0);
-  assert.equal(bot.strokes, 1);
-  assert.ok(!isMoving(bot.ball));
-  assert.ok(Math.hypot(bot.ball.x, bot.ball.z + 6) < 3);
 });
 
 test('el progreso de la cuenta gana si lleva más XP o el móvil era de otra cuenta', async () => {

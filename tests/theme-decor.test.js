@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSES, TIEBREAK_COURSE } from '../src/game/courses.js';
+import { COURSES } from './helpers/catalog.js';
 import { THEMES } from '../src/game/themes.js';
 import { THEME_DECOR } from '../src/game/themeDecor.js';
 import { GRASS_MIXES, grassMixOf } from '../src/game/render/assets/grass.js';
@@ -13,8 +13,6 @@ import { ROULETTE_THEME } from '../src/game/roulette/rouletteCourse.js';
 const BEFORE = {
   meadow: ['meadow', 'night', 'temperate', 'day'],
   meadowDay: ['lush', 'day', 'temperate', 'day'],
-  // La Ruta de las Cascadas estrena tema propio (su escenario es del modelo de Blender)
-  cascadas: ['lush', null, 'temperate', 'day'],
   jungle: ['jungle', 'jungle', 'jungle', 'day'],
   beach: ['beach', null, 'tropical', 'day'],
   sunset: ['meadow', 'sunset', 'temperate', 'night'],
@@ -38,9 +36,6 @@ const BEFORE = {
   // 2026-12-15: La Estación Orbital (hoyo 22). El reparto de hierba queda el de la pradera, pero su flora no planta
   // hierba (flora.grass 0): fuera de la pista todo es del modelo
   space: ['meadow', null, 'temperate', 'night'],
-  prisma: ['meadow', null, 'temperate', 'night'],
-  // 2026-12-21: Islas en las Nubes (hoyo 23): césped frondoso, sin flores del motor
-  skyIsles: ['lush', null, 'temperate', 'day'],
 };
 
 const pick = (theme) => {
@@ -86,9 +81,9 @@ test('temas: ninguno comparte objetos con otro (tampoco cyber2078 con neon)', ()
 // y La Selva Esmeralda (hoyo 19, de prueba con modelo de Blender) repite la selva del Templo
 const SHARED = { neonPink: ['Doble Looping', 'Tubos Neón'], meadowDay: ['El Molino del Prado', 'El Viejo Roble'], jungle: ['El Templo de la Selva', 'La Selva Esmeralda'] };
 
-test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la pareja acordada) y no sobra ninguno', () => {
-  const all = [...COURSES, TIEBREAK_COURSE];
-  assert.equal(all.length, 26);
+test('temas (Paso T): cada hoyo (también los retirados, cuyos temas siguen) tiene su tema (salvo la pareja acordada) y no sobra ninguno', () => {
+  const all = COURSES;
+  assert.equal(all.length, 22);
   const byTheme = {};
   for (const c of all) {
     assert.ok(THEMES[c.theme], `${c.name}: tema ${c.theme}`);
@@ -96,9 +91,10 @@ test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la parej
   }
   const repeated = Object.fromEntries(Object.entries(byTheme).filter(([, names]) => names.length > 1));
   assert.deepEqual(repeated, SHARED);
+  // autumn era el de la antigua diana: queda libre para hoyos nuevos
   // casino es el tema de La Ruleta (rouletteCourse), que no está en COURSES: tampoco sobra
   assert.equal(ROULETTE_THEME, 'casino');
-  assert.deepEqual(Object.keys(byTheme).sort(), Object.keys(THEMES).filter((k) => k !== 'goldenHour' && k !== 'casino').sort());
+  assert.deepEqual(Object.keys(byTheme).sort(), Object.keys(THEMES).filter((k) => !['goldenHour', 'casino', 'autumn'].includes(k)).sort());
 });
 
 test('temas: cada ficha de decorado es de un tema que existe y cuelga de él', () => {

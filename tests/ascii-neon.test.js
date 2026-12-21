@@ -19,7 +19,7 @@ const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), 
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
 const { buildEnvironment, courseBounds } = await import('../src/game/render/environment.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { setQuality, isAutoQuality, getQuality } = await import('../src/game/render/quality.js');
 const { windUniforms } = await import('../src/game/render/assets/wind.js');

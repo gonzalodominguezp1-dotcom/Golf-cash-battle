@@ -11,7 +11,9 @@ const { LOOP_BED_LIFT, LOOP_BUDGET, LOOP_CALLS, LOOP_KINDS, loopStyleOf, makeLoo
 const { attractionStyle } = await import('../src/game/render/attractions.js');
 const { BALL_R, LOOP_LANE_HALF, LOOP_PAD, loopTable, windmillBlocks } = await import('../src/game/physics.js');
 const { loopPoint } = await import('../src/game/render/terrain.js');
-const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const { COURSES } = await import('./helpers/catalog.js');
+// el laboratorio enseña solo hoyos en juego: los temas de los retirados se quedan sin maqueta
+const { COURSES: LIVE } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { qualityPreset } = await import('../src/game/render/quality.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
@@ -20,7 +22,7 @@ await import('../src/lab/assets/atraccionesEjemplos.js');
 
 const LEVELS = ['low', 'medium', 'high'];
 const SEEDS = Array.from({ length: 30 }, (_, i) => 1 + i * 7919);
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 const WITH_MILLS = ALL.filter((c) => c.windmills?.length);
 const WITH_LOOPS = ALL.filter((c) => c.loops?.length);
 // opciones del looping del hoyo 15, como en course.js
@@ -337,7 +339,7 @@ test('laboratorio: molino y looping salen en los temas que los tienen, con antes
   for (const id of ['attraction-mill', 'attraction-loop']) {
     const asset = getAsset(id), key = id === 'attraction-mill' ? 'windmills' : 'loops';
     for (const [themeId, sceneTheme] of Object.entries(THEMES)) {
-      const has = ALL.some((c) => c.theme === themeId && c[key]?.length);
+      const has = LIVE.some((c) => c.theme === themeId && c[key]?.length);
       for (const level of LEVELS) {
         const preset = { level, ...qualityPreset(level), sceneTheme };
         for (const make of [asset.makeOld, asset.makeNew]) {
@@ -368,7 +370,7 @@ test('laboratorio: el looping oculta el disco de césped (noPad) para que no tap
   const asset = getAsset('attraction-loop');
   let vistos = 0;
   for (const [themeId, sceneTheme] of Object.entries(THEMES)) {
-    if (!ALL.some((c) => c.theme === themeId && c.loops?.length)) continue;
+    if (!LIVE.some((c) => c.theme === themeId && c.loops?.length)) continue;
     for (const level of LEVELS) {
       const preset = { level, ...qualityPreset(level), sceneTheme };
       for (const make of [asset.makeOld, asset.makeNew]) {

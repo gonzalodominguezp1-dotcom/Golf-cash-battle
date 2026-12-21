@@ -11,10 +11,10 @@ const { buildCourse } = await import('../src/game/render/course.js');
 const { bumperHeight, MOVER_TOP, SPINNER_TOP } = await import('../src/game/render/assets/obstaculos.js');
 const { groundHeight, hasRelief, tierHeight } = await import('../src/game/render/terrain.js');
 const { BALL_R, CUP_R, moverPos } = await import('../src/game/physics.js');
-const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const { COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 const build = (course, theme = THEMES[course.theme]) => {
   const scene = new THREE.Scene();
   return { scene, view: buildCourse(scene, course, theme) };
@@ -142,13 +142,12 @@ test('transparencia: con dos setas separadas, la que no tapa sigue opaca', () =>
   assert.equal(view.bumpers[1].userData.mats[0].opacity, 1, 'la otra');
 });
 
-test('borde del hoyo: uno por hoyo con copa, en su sitio y por debajo de la sombra de la bola; en el Desempate, la diana', () => {
+test('borde del hoyo: uno por hoyo con copa, en su sitio y por debajo de la sombra de la bola', () => {
   for (const course of ALL) {
     const { scene } = build(course);
     const rims = [];
     scene.traverse((o) => o.name === 'cup-rim' && rims.push(o));
-    assert.equal(rims.length, course.noCup ? 0 : 1, course.name);
-    if (course.noCup) continue;
+    assert.equal(rims.length, 1, course.name);
     scene.updateMatrixWorld(true);
     const p = rims[0].getWorldPosition(new THREE.Vector3());
     const theme = THEMES[course.theme], hc = liftOf(course)(...course.cup);
