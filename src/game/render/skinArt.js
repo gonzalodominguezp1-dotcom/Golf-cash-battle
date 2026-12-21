@@ -1,5 +1,5 @@
 // Skins pintadas píxel a píxel en espacio de esfera (sin costuras ni distorsión en los polos):
-// Ojo Loco (y sus variantes Fumao y Drogao), Oro y Diamante, Bola Illuminati y El Culo del Chileno.
+// Ojo Loco (y sus variantes Fumao y Drogao), Oro y Diamante («Joya imperial»), Bola Illuminati y El Culo del Chileno.
 // El dibujo principal mira al frente de la miniatura (u = 0,5; v = 0,5), es decir, a la dirección (-1, 0, 0)
 // de `uvToSphere`. En ese frente: sx = -p.z crece hacia la derecha y sy = p.y hacia arriba.
 // Sin three.js: lo usa ballPaint.js (interfaz y textura de la bola).
@@ -78,22 +78,6 @@ function starPoly(cx, cy, R) {
   }
   return pts;
 }
-
-// Fibonacci + celda de Voronoi más cercana sobre la esfera (camuflaje)
-function fibPoints(n, jitter = 0.35) {
-  const pts = [];
-  const ga = Math.PI * (3 - Math.sqrt(5));
-  for (let i = 0; i < n; i++) {
-    const y = 1 - ((i + 0.5) / n) * 2;
-    const r = Math.sqrt(1 - y * y);
-    const a = i * ga + (hash3(i, 3, 7) - 0.5) * jitter;
-    const p = [Math.cos(a) * r, y + (hash3(i, 9, 1) - 0.5) * jitter * 0.3, Math.sin(a) * r];
-    const l = Math.hypot(...p);
-    pts.push(p.map((v) => v / l));
-  }
-  return pts;
-}
-const CAMO_PTS = fibPoints(42);
 
 // ---------------------------------------------------------------- ojo
 const VEIN = col('#c8394a'), VEIN_HOT = col('#c0182a');
@@ -307,51 +291,140 @@ function eyelidPass(p, c, L, red) {
   return eyeM > 0 ? lerp3(s, ec, eyeM) : s;
 }
 
-// ------------------------------------------------- oro y diamante (camo)
-function camoPixel(p) {
-  let best = -2, second = -2, bi = 0;
-  for (let i = 0; i < CAMO_PTS.length; i++) {
-    const q = CAMO_PTS[i];
-    const dt = p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
-    if (dt > best) {
-      second = best;
-      best = dt;
-      bi = i;
-    } else if (dt > second) second = dt;
-  }
-  const edge = Math.acos(Math.min(1, second)) - Math.acos(Math.min(1, best)); // distancia al borde de la celda
-  const q = CAMO_PTS[bi];
-  const isDiamond = hash3(bi, 5, 2) > 0.48;
-  // base tangente de la celda para trocearla en facetas
-  const up = Math.abs(q[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
-  let t1 = [up[1] * q[2] - up[2] * q[1], up[2] * q[0] - up[0] * q[2], up[0] * q[1] - up[1] * q[0]];
-  const l1 = Math.hypot(...t1);
-  t1 = t1.map((v) => v / l1);
-  const t2 = [q[1] * t1[2] - q[2] * t1[1], q[2] * t1[0] - q[0] * t1[2], q[0] * t1[1] - q[1] * t1[0]];
-  const dv = [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
-  const a = Math.atan2(dv[0] * t2[0] + dv[1] * t2[1] + dv[2] * t2[2], dv[0] * t1[0] + dv[1] * t1[1] + dv[2] * t1[2]);
-  const nf = isDiamond ? 6 : 4;
-  const fi = Math.floor(((a + Math.PI) / (2 * Math.PI)) * nf + hash3(bi, 1, 1));
-  const fh = hash3(bi, fi, 4);
-  let c;
-  if (isDiamond) {
-    // diamante: facetas blanco hielo y azul claro, alguna con destello de arcoíris
-    const hue = (fh * 37) % 6;
-    const prism = [clamp01(Math.abs(hue - 3) - 1), clamp01(2 - Math.abs(hue - 2)), clamp01(2 - Math.abs(hue - 4))];
-    c = lerp3(col('#8fc3ee'), [1, 1, 1], 0.15 + fh * 0.85);
-    if (fh > 0.86) c = lerp3(c, prism, 0.3);
-  } else {
-    // oro: caras de oro pulido, unas en sombra y otras al sol
-    const brushed = fbm(p[0] * 40, p[1] * 3, p[2] * 40, 2);
-    c = lerp3(col('#6e4304'), col('#ffe27a'), 0.15 + fh * 0.8 + (brushed - 0.5) * 0.2);
-  }
-  // juntas negras entre celdas y filo dorado (como el camuflaje de maestría)
-  const seam = 1 - sstep(0.012, 0.026, edge);
-  c = lerp3(c, col('#ffcf4a'), sstep(0.026, 0.04, edge) * (1 - sstep(0.04, 0.06, edge)) * 0.8);
-  c = lerp3(c, col('#0b0905'), seam);
-  return c;
+// ------------------------------------------------- oro y diamante («Joya imperial»)
+// Versión pintada (calidad Baja) del diseño de patterns/oro_diamante.js: huevo de joyería con enrejado de oro sobre las
+// 6 caras de un cubo, esmalte negro con torneado, pavé de diamantes, diamantes en los nodos, cinturones de platino en
+// las aristas y una gran joya en cada esquina. Misma geometría que el shader; el relieve se hornea como luz fija.
+const OG_K = 1.25, OG_RW = 0.11;
+const OG_LIGHT = [-0.4, 0.62, 0.68];
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const add3 = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const fireOf = (h) => [0.5 + 0.5 * Math.cos(6.2831853 * h), 0.5 + 0.5 * Math.cos(6.2831853 * (h + 0.33)), 0.5 + 0.5 * Math.cos(6.2831853 * (h + 0.67))];
+const hash2 = (a, b, c = 0) => hash3(Math.floor(a * 7.13 + 1000), Math.floor(b * 3.77 + 1000), Math.floor(c * 5.31 + 1000));
+
+/** Gema de talla brillante: devuelve { gem, bezel, nT, h, cut, rl } (d = distancias ≥ 0, r2 = vector del centro al punto). */
+function ogGem(d, r2, R, dA, dB, seed) {
+  const L = Math.hypot(d[0], d[1]), rl = L / R;
+  const gem = 1 - sstep(0.9, 1, rl);
+  const bezel = sstep(0.9, 1, rl) * (1 - sstep(1.3, 1.45, rl));
+  let o = add3(add3([0, 0, 0], dA, r2[0]), dB, r2[1]);
+  const ol = Math.hypot(...o) || 1;
+  o = [o[0] / ol, o[1] / ol, o[2] / ol];
+  const fa = Math.atan2(d[1], d[0]) * 1.2732395;
+  const fi = Math.floor(fa), ff = fa - fi;
+  const ring = rl > 0.52 ? 1 : 0;
+  const h = hash2(fi, ring, seed);
+  const table = 1 - sstep(0.3, 0.36, rl);
+  const k = (0.5 + 0.6 * ring) * (0.8 + 0.4 * h) * (1 - table);
+  const cut = Math.max(1 - sstep(0, 0.07, Math.min(ff, 1 - ff)), 1 - sstep(0, 0.05, Math.abs(rl - 0.52))) * (1 - 0.5 * table);
+  return { gem, bezel, nT: [o[0] * k, o[1] * k, o[2] * k], h, cut, rl, o };
 }
 
+function jewelPixel(p, skin) {
+  const ap = [Math.abs(p[0]), Math.abs(p[1]), Math.abs(p[2])];
+  const mx = Math.max(ap[0], ap[1], ap[2]);
+  let e1, e2, cu, cv;
+  if (ap[0] >= ap[1] && ap[0] >= ap[2]) { e1 = [0, 1, 0]; e2 = [0, 0, 1]; cu = p[1]; cv = p[2]; }
+  else if (ap[1] >= ap[2]) { e1 = [1, 0, 0]; e2 = [0, 0, 1]; cu = p[0]; cv = p[2]; }
+  else { e1 = [1, 0, 0]; e2 = [0, 1, 0]; cu = p[0]; cv = p[1]; }
+  const u = Math.atan(cu / mx) * 1.2732395, v = Math.atan(cv / mx) * 1.2732395;
+  const dA = [(e1[0] + e2[0]) * 0.70710678, (e1[1] + e2[1]) * 0.70710678, (e1[2] + e2[2]) * 0.70710678];
+  const dB = [(e1[0] - e2[0]) * 0.70710678, (e1[1] - e2[1]) * 0.70710678, (e1[2] - e2[2]) * 0.70710678];
+  const abx = (u + v) * OG_K, aby = (u - v) * OG_K;
+  const cx = Math.floor(abx), cy = Math.floor(aby);
+  const fx = abx - cx - 0.5, fy = aby - cy - 0.5;
+  const sgx = fx < 0 ? -1 : 1, sgy = fy < 0 ? -1 : 1;
+  const ndx = 0.5 - Math.abs(fx), ndy = 0.5 - Math.abs(fy);
+  const eRail = Math.min(ndx, ndy);
+  const par = (cx + cy) & 1;
+  const gold = col(skin.base), ice = col(skin.accent), enamel = col(skin.secondary), plat = [0.93, 0.95, 1];
+  let c = enamel, nrm = [0, 0, 0];
+
+  if (!par) {
+    const len = Math.hypot(fx, fy), th = Math.atan2(fy, fx);
+    const rays = Math.sin(th * 40), rings = Math.sin(len * 90);
+    const k = sstep(0.04, 0.16, len);
+    const gl = (0.6 * rays + 0.4 * rings) * k;
+    c = add3(mul3(enamel, 1 + 0.8 * gl), [0.012, 0.016, 0.03], 0.5 + 0.5 * rays);
+    c = add3(c, gold, 0.1 * (0.5 + 0.5 * rays) * k);
+    nrm = add3(add3([0, 0, 0], dA, -Math.sin(th) * 0.18 * rays * k), dB, Math.cos(th) * 0.18 * rays * k);
+  } else {
+    const gx = fx * 9, gy = fy * 9, ix = Math.floor(gx), iy = Math.floor(gy);
+    const lx = gx - ix - 0.5, ly = gy - iy - 0.5;
+    const inside = Math.max(Math.abs((ix + 0.5) / 9), Math.abs((iy + 0.5) / 9)) < 0.5 - OG_RW - 0.05 ? 1 : 0;
+    const sd = Math.hypot(lx, ly);
+    const stone = (1 - sstep(0.4, 0.47, sd)) * inside;
+    const hs = hash2(ix, iy, cx * 3 + cy * 7);
+    let sc = mul3(ice, (0.95 - 0.65 * hs) * (1.15 - 0.55 * sstep(0, 0.45, sd)));
+    sc = lerp3(sc, [1, 1, 1], sstep(0.88, 1, hs) * 0.6);
+    c = lerp3(mul3(gold, 0.32), sc, stone);
+    const k = (0.8 * sstep(0, 0.42, sd)) / (sd + 1e-3);
+    nrm = add3(add3([0, 0, 0], dA, lx * k * stone), dB, ly * k * stone);
+  }
+
+  // hilos de oro
+  const rail = 1 - sstep(OG_RW * 0.8, OG_RW, eRail);
+  if (rail > 0) {
+    let rn = [0, 0, 0];
+    if (ndx < OG_RW) rn = add3(rn, dA, -sgx * (ndx / OG_RW) * 0.95);
+    if (ndy < OG_RW) rn = add3(rn, dB, -sgy * (ndy / OG_RW) * 0.95);
+    const bead = 0.5 + 0.5 * Math.sin((ndx < ndy ? aby : abx) * 62);
+    const groove = 1 - sstep(0, 0.016, eRail);
+    const rc = mul3(gold, (0.82 + 0.3 * bead) * (0.7 + 0.5 * (1 - eRail / OG_RW)) * (1 - 0.5 * groove));
+    c = lerp3(c, rc, rail);
+    nrm = lerp3(nrm, rn, rail);
+  }
+
+  // diamantes en los nodos
+  {
+    const r2 = [-sgx * ndx, -sgy * ndy];
+    const g = ogGem([ndx, ndy], r2, 0.17, dA, dB, cx * 5 + cy * 13);
+    const fire = fireOf(g.h);
+    let gc = lerp3(mul3(ice, 0.8 - 0.7 * g.h * g.h), mul3(fire, 0.55), 0.03 + (g.h > 0.86 ? 0.1 : 0));
+    gc = lerp3(gc, [0.96, 0.98, 1], g.cut * 0.75);
+    c = lerp3(c, gc, g.gem);
+    c = lerp3(c, mul3(gold, 1.1), g.bezel);
+    nrm = lerp3(nrm, g.nT, g.gem);
+    const bo = add3(add3([0, 0, 0], dA, r2[0]), dB, r2[1]);
+    const bl = Math.hypot(...bo) || 1;
+    nrm = lerp3(nrm, mul3(bo, (-0.35 + 0.7 * sstep(1, 1.45, g.rl)) / bl), g.bezel);
+  }
+
+  // cinturones de platino en las aristas
+  const de = 1 - Math.max(Math.abs(u), Math.abs(v));
+  const bw = 0.078, bm = 1 - sstep(bw * 0.8, bw, de);
+  if (bm > 0) {
+    const uDom = Math.abs(u) > Math.abs(v);
+    const sAlong = uDom ? v : u, te = clamp01(de / bw);
+    const across = uDom ? mul3(e1, -Math.sign(u)) : mul3(e2, -Math.sign(v));
+    const along = uDom ? e2 : e1;
+    const pearl = 0.5 + 0.5 * Math.cos((sAlong * 6.2831853) / 0.13);
+    const bN = add3(mul3(across, te * 0.95), along, Math.sin((sAlong * 6.2831853) / 0.13) * -0.45 * (1 - te * 0.5));
+    c = lerp3(c, mul3(plat, (0.78 + 0.3 * pearl) * (0.85 + 0.3 * (1 - te))), bm);
+    nrm = lerp3(nrm, bN, bm);
+  }
+
+  // joyas de las esquinas
+  {
+    const cdx = 1 - Math.abs(u), cdy = 1 - Math.abs(v), cR = 0.3;
+    if (Math.hypot(cdx, cdy) < cR * 1.5) {
+      const r2 = [-Math.sign(u) * cdx, -Math.sign(v) * cdy];
+      const g = ogGem([cdx, cdy], r2, cR, e1, e2, 41 + Math.sign(p[0]) * 3 + Math.sign(p[1]) * 5 + Math.sign(p[2]) * 7);
+      const fire = fireOf(g.h);
+      let gc = lerp3(mul3(ice, 0.9 - 0.8 * g.h * g.h), mul3(fire, 0.6), 0.04 + (g.h > 0.8 ? 0.12 : 0));
+      gc = lerp3(gc, [0.97, 0.99, 1], g.cut * 0.8);
+      c = lerp3(c, gc, g.gem);
+      c = lerp3(c, mul3(plat, 0.7 + 0.4 * sstep(1, 1.45, g.rl)), g.bezel);
+      const bo = add3(add3([0, 0, 0], e1, r2[0]), e2, r2[1]);
+      const bl = Math.hypot(...bo) || 1;
+      nrm = lerp3(nrm, g.nT, g.gem);
+      nrm = lerp3(nrm, mul3(bo, (-0.35 + 0.8 * sstep(1, 1.45, g.rl)) / bl), g.bezel);
+    }
+  }
+
+  // relieve horneado como luz fija suave
+  return mul3(c, clampN(1 + 0.35 * dot3(nrm, OG_LIGHT), 0.7, 1.35));
+}
 // ------------------------------------------------------------ illuminati
 const ILL_APEX = 0.66, ILL_BASE = -0.52, ILL_HALF = 0.72;
 function illuminatiPixel(p) {
@@ -481,7 +554,7 @@ function buttPixel(p) {
   return c;
 }
 
-const PIXEL = { eyeball: eyeballPixel, camo_oro_diamante: camoPixel, illuminati: illuminatiPixel, butt: buttPixel };
+const PIXEL = { eyeball: eyeballPixel, camo_oro_diamante: jewelPixel, illuminati: illuminatiPixel, butt: buttPixel };
 
 /** Pinta la textura equirrectangular (w × h) de una skin de ART_PATTERNS. */
 export function paintSkinArt(g, w, h, skin) {

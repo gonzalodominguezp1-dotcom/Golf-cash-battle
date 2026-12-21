@@ -112,6 +112,8 @@ export function createSkinMaterial(skin, opts = {}, deps) {
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
     material = new THREE.MeshStandardMaterial({
       ...base,
+      // sin shader por píxel el metal sería uniforme y comería los colores de la textura: en Baja se modera
+      metalness: shiny ? Math.min(base.metalness, 0.55) : base.metalness,
       map,
       emissive: legacy.emissive ? new THREE.Color(legacy.emissive) : new THREE.Color(0),
       emissiveIntensity: legacy.emissiveIntensity ?? 0,
