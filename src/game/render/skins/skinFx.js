@@ -145,20 +145,6 @@ const SIG = {
     rmNoSinkBurst: true,
     c2: '#0DE0F8',
   },
-  cronometro_laton: {
-    // esfera de reloj que crece y gira + engranajes + chispas crema
-    hit: [P('glyph', 1, 0, 0, 0.8, 0.4, 'glow', { grow: 0.5, spin: 3, lift: 0.3 }), P('coin', 6, 3.5, 0.7, 0.09, 0.7, 'base', { grav: 7, spin: 7 }), P('spark', 4, 3, 0.9, 0.08, 0.35, 'glow', { grav: 4 })],
-    // estallido dorado en estrella + chispas
-    wall: [P('streak', 3, 0, 0, 0.7, 0.18, 'base', { rot: 'fan', grow: 0.4, flash: true }), P('spark', 8, 4, 0.5, 0.09, 0.35, 'glow', { dir: 'normal', grav: 6 })],
-    trail: P('coin', 1, 0.7, 1, 0.08, 0.7, 'base', { grav: 3, spin: 6 }), // engranajes que saltan
-    // el reloj de bolsillo que sale del hoyo + engranajes + chispas
-    sinkFountain: [P('glyph', 1, 1.2, 0, 0.6, 1, 'glow', { dir: 'up', up: 1, grav: 1, spin: 2 }), P('coin', 9, 3.5, 0.4, 0.1, 0.9, 'base', { dir: 'up', up: 4, grav: 7, spin: 8 }), P('spark', 2, 3, 0.5, 0.07, 0.5, 'glow', { dir: 'up', up: 2, grav: 4 })],
-    sinkEcho: { at: 0.25, size: 1.4, speed: 2 },
-    wallRing: { size: 0.55, speed: 3.5 },
-    rmDropHit: ['glyph'],
-    rmDropSink: ['glyph'],
-    c2: '#C46A2B', ring: 0xd4af37,
-  },
   abyssal_tide: {
     hit: [P('soft', 6, 1.8, 0.9, 0.1, 0.8, 'glow', { up: 1.2, drag: 2, grav: -0.4 })],
     hitEcho: { at: 0.15, size: 1, speed: 2.4 }, // ondas concéntricas

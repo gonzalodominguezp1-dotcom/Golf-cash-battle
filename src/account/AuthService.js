@@ -1,3 +1,4 @@
+import { createClient } from '@supabase/supabase-js';
 import { authErrorCode, buildReturnUrl, mapLinkError, normalizeEmail, RETURN_FLOWS } from './authRules.js';
 import { adoptSignup, forgetSignup, rememberSignup } from './verifiedChannel.js';
 
@@ -122,7 +123,13 @@ export class AuthService {
 
   /** Siempre parece que funcionó, salvo límite de envíos o falta de red. */
   async requestPasswordReset(email) {
-    const { error } = await this.db.auth.resetPasswordForEmail(normalizeEmail(email), { redirectTo: this.recoveryRedirectTo });
+    // Sin PKCE a propósito: el enlace lleva los tokens y se puede abrir en otro navegador o en la app de
+    // correo. Con PKCE solo canjeaba el navegador que pidió el correo y el resto caía en el login.
+    // Cliente aparte y sin sesión propia para no tocar el verifier ni la sesión del cliente principal.
+    const mail = createClient(this.db.supabaseUrl, this.db.supabaseKey, {
+      auth: { flowType: 'implicit', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    const { error } = await mail.auth.resetPasswordForEmail(normalizeEmail(email), { redirectTo: this.recoveryRedirectTo });
     if (!error) return;
     const code = authErrorCode(error);
     if (code === 'rate_limited' || code === 'network') throw fail(error);

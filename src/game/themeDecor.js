@@ -42,7 +42,7 @@
 //              support, arrow, arrowGlow, accent, accentGlow, stripeA y stripeB (labio), seam } (rampas.js; en laboratorio)
 //   boost    { kind ('ice' | 'planks' | 'cyber' | 'ascii' | 'sign' | 'fair' | 'stadium' | 'racing'), base, baseAlt, arrow, arrowEdge, frame, frameAlt, accent,
 //              speed, glow, pulse (pulso del hoyo 15) } (aceleradores.js; en laboratorio)
-//   pit      { wall (paradas [profundidad m, color, brillo]), shadeJitter, floor { color, glow }, veins { count por calidad, len,
+//   pit      { wall (paradas [profundidad m, color, brillo]), shadeJitter, floor { color, glow, open (sin fondo: se ve el modelo) }, veins { count por calidad, len,
 //              width, color, glow }, icicles { count por calidad, len [min, max], radius, color, tip, glow }, rim (remate de aviso:
 //              width, edgeW, stripe, slant, jag, a, b, edge y sus brillos), pulse } (huecos.js; en laboratorio)
 //   bunker   { snow (nieve polvo), tint, glow, glowColor, height (m, lomo), rim, damp [humedad o barro: cantidad, escala],
@@ -54,6 +54,8 @@
 //   walls    { kind ('stadium'), housing (carcasa), top (cara de arriba), trim (filo y tapa del poste), stripe (azul de los
 //              testeros y del poste), lane (línea de LED de arriba y anillo oro del poste), screens[3] (fondo de cada
 //              anuncio), ink[3] (texto de cada anuncio), glow } (vallas LED, stadiumWalls.js; y sus postes, wallCorners.js)
+//            { kind ('space'), hull y hullDark (casco), stripeA y stripeB (franja de aviso), led (tira del filo), glow }
+//              (mamparos de estación espacial, spaceWalls.js; y sus postes, wallCorners.js)
 //            { kind ('casino'), wood y woodDark (caoba), brass y brassHi (latón), leather (cuero), glow } (barandilla de mesa
 //              de casino, casinoWalls.js; y sus postes de latón, wallCorners.js)
 
@@ -300,6 +302,21 @@ export const THEME_DECOR = {
     clouds: { top: 0x4468a6, belly: 0x182a52, rim: 0x5fc8d8, y: [9, 15], r: [70, 92], puff: [2.4, 4.8], stretch: 2, height: 0.42, haze: 0.3 },
     boost: { kind: 'planks', base: 0x3a4652, baseAlt: 0x242e38, arrow: 0x7affea, arrowEdge: 0x1f8fff, frame: 0x6b4a2e, frameAlt: 0x3a2618, accent: 0xb8fff4, speed: 1.4, glow: 0.55, pulse: false },
     bunker: { snow: false, tint: 0xc6d0e8, glow: 0.34, glowColor: 0xb8d0ff, height: 0.03, rim: 0.76, damp: [0.08, 1.2], grain: [0.18, 100], deco: { shape: 'shell', density: 0.09, size: 0.04, scale: 3, a: 0xe4e0f0, b: 0xb8a8c8 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },  // La Estación Orbital (hoyo 22): metal gris azulado con luz cian y blanca. Orbes de energía (reactor con anillo),
+  // brazos de radar (barras de energía con avisos amarillo y negro), cajas de carga con circuitos; el hoyo con aro
+  // técnico; propulsores y rampa de chapa con flechas cian; el vacío, un pozo de metal que se apaga hacia el azul del
+  // espacio con borde de rayas de peligro; placas de gravedad violetas que frenan; el salto de hiperespacio, cian y blanco
+  space: {
+    obstacles: { kind: 'neon', colors: [0x3ff4ff, 0xeafcff, 0x7aa8ff], body: 0x2a3140, trim: 0x8a96aa, warn: [0xffc21f, 0x14161c], glow: 0.8, warnGlow: 0.5 },
+    cupRim: { kind: 'tech', ring: 0x3ff4ff, ringGlow: 0.7, a: 0xeafcff, b: 0x3ff4ff, c: 0x7aa8ff, tip: 0xffffff, glow: 0.6, pulse: 0.3 },
+    stars: { tints: [0xffffff, 0xdfe8ff, 0xfff0dc], band: 0.25, tilt: 0.5, size: 0.7, twinkle: 0.25 },
+    ramp: { kind: 'ice', slab: 0.04, inset: 0.04, speed: 0.9, deck: 0x5c6676, edge: 0x3ff4ff, under: 0x262c38, support: 0x8a96aa, arrow: 0x3ff4ff, arrowGlow: 0.8, accent: 0xeafcff, accentGlow: 0.5, stripeA: 0xffc21f, stripeB: 0x14161c, seam: 0x3a4250 },
+    boost: { kind: 'ice', base: 0x3a4250, baseAlt: 0x2a3140, arrow: 0x3ff4ff, arrowEdge: 0xeafcff, frame: 0x8a96aa, frameAlt: 0x5c6676, accent: 0x3ff4ff, speed: 1.8, glow: 0.7, pulse: false },
+    pit: { wall: [[0, 0x5c6676, 0.05], [0.15, 0x3a4250, 0], [0.5, 0x1c2230, 0], [1, 0x0a1430, 0.15], [1.6, 0x0a1c4a, 0.35], [2.2, 0x10285a, 0.5]], shadeJitter: 0.08, floor: { color: 0x000000, glow: 0, open: true }, veins: { count: { low: 1, medium: 2, high: 4 }, len: 0.6, width: 0.02, color: 0x3ff4ff, glow: 0.9 }, icicles: { count: { low: 0, medium: 0, high: 0 }, len: [0.1, 0.2], radius: 0.03, color: 0x8a96aa, tip: 0xeafcff, glow: 0 }, rim: { width: 0.2, edgeW: 0.03, stripe: 0.3, slant: 0.14, jag: 0, a: 0xffc21f, aGlow: 0.25, b: 0x14161c, bGlow: 0, edge: 0x3ff4ff, edgeGlow: 0.8 }, pulse: { speed: 0.8, amount: 0.15 } },
+    bunker: { snow: false, tint: 0x6a5acd, glow: 0.45, glowColor: 0x9a8cff, height: 0.02, rim: 0.8, damp: [0, 1], grain: [0.1, 120], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xb8b0ff, b: 0x8a80e0 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+    portal: { in: 0x3ff4ff, out: 0xeafcff },
+    // mamparos de casco (spaceWalls.js) y sus postes (wallCorners.js)
+    walls: { kind: 'space', hull: 0x3a4352, hullDark: 0x232a36, stripeA: 0xffc21f, stripeB: 0x15171c, led: 0x3ff4ff, glow: 1 },
   },
 };
 

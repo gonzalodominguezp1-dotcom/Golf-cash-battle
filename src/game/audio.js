@@ -2,7 +2,6 @@
 // madera, plástico y campanas, con una reverb suave. Cada sonido se
 // calcula una vez a un AudioBuffer y luego se reproduce con variaciones.
 
-import { SET_SFX, SOUND_SETS, UI_SFX } from './soundSets.js';
 
 let ctx = null;
 let master = null;
@@ -38,6 +37,22 @@ const masterGain = () => (muted ? 0 : MASTER * volume);
 const buffers = {};
 let roll = null;
 let ambient = null;
+// Sin aire (tema `space`): efectos amortiguados como dentro de un casco
+const SPACE_LP = 1800; // Hz del paso bajo en el espacio
+const SPACE_SFX_GAIN = 0.8; // un poco más bajo que en el resto de temas
+const REVERB_WET = 0.22;
+let muffle = null;
+let muffleGain = null;
+let reverbWet = null;
+let muffled = false;
+function applyMuffle(now = false) {
+  if (!ctx || !muffle) return;
+  const t = ctx.currentTime;
+  const set = (p, v) => (now ? (p.cancelScheduledValues(t), (p.value = v)) : p.setTargetAtTime(v, t, 0.05));
+  set(muffle.frequency, muffled ? SPACE_LP : 22000);
+  set(muffleGain.gain, muffled ? SPACE_SFX_GAIN : 1);
+  if (reverbWet) set(reverbWet.gain, muffled ? 0 : REVERB_WET); // sin aire no hay reverb de exterior
+}
 let finale = false; // fin de partida: solo suena la melodía final
 
 const SR = 44100;
@@ -212,66 +227,50 @@ function impulse(seconds = 1.4) {
 
 // Efectos con sample (public/audio/sfx/<nombre>.ogg, CC0 de Kenney Impact Sounds). Si el archivo falla,
 // se queda la síntesis de DEFS, que sirve de respaldo.
-// Samples CC0 (Kenney). Cada tema usa su conjunto (soundSets.js): public/audio/sfx/<conjunto>/<efecto>.ogg.
-// Si un archivo falla, queda la síntesis de DEFS, que sirve de respaldo.
-const sampleSets = {}; // conjunto -> { efecto: AudioBuffer }
-const uiSamples = {}; // efectos compartidos (monedas, tap...)
-const synthBuffers = {}; // síntesis de DEFS, siempre disponible como respaldo
+// Efectos con sample CC0 (Kenney): public/audio/sfx/<efecto>.ogg. Alternativas para comparar en el
+// laboratorio: public/audio/sfx/candidates/<efecto>/{a,b,c}.ogg. Si un archivo falla, queda la síntesis de DEFS.
+const SAMPLE_SFX = ['putt', 'cup', 'wall', 'sand', 'lip', 'lava', 'portal', 'fall', 'bumper', 'rivalCup', 'coins', 'tick', 'full'];
+const samples = {}; // efecto -> AudioBuffer
+const synthBuffers = {}; // síntesis de DEFS, respaldo y comparación
 let useSamples = true; // ajustable desde el laboratorio de audio
-let currentSet = "grass";
-function fetchBuffer(path) {
-  return fetch(path)
-    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("sin sample"))))
-    .then((a) => ctx.decodeAudioData(a));
-}
 function loadSamples() {
-  for (const set of SOUND_SETS) {
-    sampleSets[set] = {};
-    for (const k of SET_SFX) {
-      fetchBuffer(`/audio/sfx/${set}/${k}.ogg`)
-        .then((b) => {
-          if (!ctx) return;
-          sampleSets[set][k] = b;
-          if (set === currentSet && useSamples) buffers[k] = b;
-        })
-        .catch(() => {});
-    }
-  }
-  for (const k of UI_SFX) {
-    fetchBuffer(`/audio/sfx/${k}.ogg`)
+  for (const k of SAMPLE_SFX) {
+    fetch(`/audio/sfx/${k}.ogg`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("sin sample"))))
+      .then((a) => ctx.decodeAudioData(a))
       .then((b) => {
         if (!ctx) return;
-        uiSamples[k] = b;
+        samples[k] = b;
         if (useSamples) buffers[k] = b;
       })
       .catch(() => {});
   }
 }
-/** Pone el conjunto de sonidos de un tema (samples si están cargados, si no síntesis). */
-export function setSoundSet(set) {
-  currentSet = SOUND_SETS.includes(set) ? set : "grass";
-  applySamples();
-}
-function applySamples() {
-  for (const k of SET_SFX) {
-    const s = useSamples ? sampleSets[currentSet]?.[k] : null;
-    buffers[k] = s || synthBuffers[k] || buffers[k];
-  }
-  for (const k of UI_SFX) {
-    const s = useSamples ? uiSamples[k] : null;
-    if (s || synthBuffers[k]) buffers[k] = s || synthBuffers[k];
-  }
-}
 /** Cambia entre samples y síntesis en caliente (para comparar en el laboratorio). */
 export function setUseSamples(on) {
   useSamples = !!on;
-  applySamples();
+  for (const k of SAMPLE_SFX) {
+    const pick = useSamples && samples[k] ? samples[k] : synthBuffers[k];
+    if (pick) buffers[k] = pick;
+  }
 }
-/** Estado para el laboratorio: contexto y cuántos samples han cargado. */
+/** Reproduce un archivo de audio por el bus de efectos (para comparar alternativas en el laboratorio). */
+export function previewFile(path) {
+  if (!ctx || !sfxBus) return;
+  fetch(path)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("sin archivo"))))
+    .then((a) => ctx.decodeAudioData(a))
+    .then((b) => {
+      const s = ctx.createBufferSource();
+      s.buffer = b;
+      s.connect(sfxBus);
+      s.start();
+    })
+    .catch(() => {});
+}
+/** Estado para el laboratorio: contexto y samples cargados. */
 export function audioStatus() {
-  let loaded = Object.keys(uiSamples).length;
-  for (const set of SOUND_SETS) loaded += Object.keys(sampleSets[set] ?? {}).length;
-  return { ctx: ctx ? ctx.state : "sin contexto", loaded, total: SOUND_SETS.length * SET_SFX.length + UI_SFX.length };
+  return { ctx: ctx ? ctx.state : "sin contexto", loaded: Object.keys(samples).length, total: SAMPLE_SFX.length };
 }
 
 export function unlockAudio() {
@@ -289,15 +288,22 @@ export function unlockAudio() {
       master.connect(comp).connect(ctx.destination);
       sfxBus = ctx.createGain();
       sfxBus.gain.value = sfxVolume;
-      sfxBus.connect(master);
+      // casco: los efectos pasan por un paso bajo + ganancia que solo se cierran en el tema `space` (sin aire)
+      muffle = ctx.createBiquadFilter();
+      muffle.type = 'lowpass';
+      muffle.Q.value = 0.5;
+      muffleGain = ctx.createGain();
+      sfxBus.connect(muffle).connect(muffleGain).connect(master);
       musicBus = ctx.createGain();
       musicBus.gain.value = MUSIC * musicVolume;
       musicBus.connect(master);
       reverb = ctx.createConvolver();
       reverb.buffer = impulse();
       const wet = ctx.createGain();
-      wet.gain.value = 0.22;
+      wet.gain.value = REVERB_WET;
       reverb.connect(wet).connect(sfxBus);
+      reverbWet = wet;
+      applyMuffle(true);
       for (const [k, make] of Object.entries(DEFS)) {
         const data = make();
         const b = ctx.createBuffer(1, data.length, SR);
@@ -1099,6 +1105,8 @@ function duckAmbient(secs) {
 export function setAmbient(kind) {
   stopAmbient();
   const seq = ++ambientSeq;
+  muffled = kind === 'space';
+  applyMuffle();
   if (!ctx || !kind || finale) return;
   const g = ctx.createGain();
   g.gain.value = 0;
@@ -1117,8 +1125,54 @@ export function setAmbient(kind) {
       s.start();
       amb.file = s;
     } else {
-      synthAmbient(kind, g, amb);
+      if (kind === 'stadium') playChants(amb, g, seq);
+      else synthAmbient(kind, g, amb);
     }
+  });
+}
+
+// Cánticos de la grada: public/audio/ambient/chants/01..12.ogg (grabaciones propias), uno detrás de otro.
+// El orden es aleatorio una vez por sesión y se repite igual cuando se acaban los doce.
+const CHANT_COUNT = 12;
+let chantBufs = null; // Promise<AudioBuffer[]|null>
+let chantOrder = null; // permutación aleatoria, fija en la sesión
+function loadChants() {
+  if (!chantBufs) {
+    chantBufs = Promise.all(
+      Array.from({ length: CHANT_COUNT }, (_, i) =>
+        fetch(`/audio/ambient/chants/${String(i + 1).padStart(2, '0')}.ogg`)
+          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sin cántico'))))
+          .then((a) => ctx.decodeAudioData(a)),
+      ),
+    ).catch(() => null);
+  }
+  return chantBufs;
+}
+function shuffledOrder(n) {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function playChants(amb, g, seq) {
+  loadChants().then((bufs) => {
+    if (seq !== ambientSeq || ambient !== amb || !ctx || finale) return;
+    if (!bufs) return synthAmbient('stadium', g, amb); // sin archivos: síntesis de siempre
+    if (!chantOrder) chantOrder = shuffledOrder(bufs.length);
+    let pos = 0;
+    const next = () => {
+      if (ambient !== amb || !ctx) return; // parado o cambiado de sitio
+      const s = ctx.createBufferSource();
+      s.buffer = bufs[chantOrder[pos]];
+      pos = (pos + 1) % chantOrder.length; // al acabar el último vuelve al primero, mismo orden
+      s.connect(g);
+      s.onended = next;
+      s.start();
+      amb.file = s;
+    };
+    next();
   });
 }
 
@@ -1290,6 +1344,28 @@ function synthAmbient(kind, g, amb) {
       timers.push(setTimeout(clack, 3000 + Math.random() * 6000));
     };
     timers.push(setTimeout(clack, 1500));
+  } else if (kind === 'space') {
+    // cabina de la estación: zumbido muy grave y casi inaudible (sin viento ni aire), con un leve vaivén
+    const hum = ctx.createBiquadFilter();
+    hum.type = 'lowpass';
+    hum.frequency.value = 220;
+    const bed = ctx.createGain();
+    bed.gain.value = 0.5;
+    hum.connect(bed).connect(g);
+    for (const [f, a] of [[48, 0.7], [96.5, 0.25]]) {
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.frequency.value = f;
+      og.gain.value = a;
+      o.connect(og).connect(hum);
+      o.start();
+      lfos.push(o);
+    }
+    const sw = ctx.createOscillator(), sa = ctx.createGain();
+    sw.frequency.value = 0.07;
+    sa.gain.value = 0.15;
+    sw.connect(sa).connect(bed.gain);
+    sw.start();
+    lfos.push(sw);
   } else if (kind === 'birds') {
     const loop = () => {
       chirp();

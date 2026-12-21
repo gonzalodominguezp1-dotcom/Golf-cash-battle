@@ -79,3 +79,7 @@ dist-prof
 01-TOOLS/blender/*/.tmp/
 __pycache__/
 dist-gamedistribution
+
+# rsc local state (hooks, seals, logs) and managed skill links — machine-local
+.claude/skills/security-audit
+.claude/commands/rsc-ship.md

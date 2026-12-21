@@ -7,6 +7,7 @@ import { THEMES, themeOf } from './themes.js';
 import { buildEnvironment, courseBounds } from './render/environment.js';
 import { buildCourse } from './render/course.js';
 import { preloadCourseModel, waitCourseModel } from './render/courseModel.js';
+import { modelFarOf } from './render/courseModelRules.js';
 import { createCyberFx } from './render/cyberpunkFx.js';
 import { ballPose, groundHeight } from './render/terrain.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -38,8 +39,7 @@ import { collectSceneResources, disposeSceneResources } from './render/sceneDisp
 import { recoverEnvironment } from './render/contextRecovery.js';
 import { createRouletteCine } from './render/rouletteCine.js';
 import { setWindField } from './render/assets/wind.js';
-import { crowdCheer, setAmbient, setCharge, setRolling, setSoundSet, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
-import { soundSetOf } from './soundSets.js';
+import { crowdCheer, setAmbient, setCharge, setRolling, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
 
 // Interruptor de rollback: false devuelve la carga anterior (compileAsync sin esperar y bucle directo).
 export const WARM_GPU = true;
@@ -98,6 +98,8 @@ export class GolfGame {
   #touches = new Map();
   /** Zoom al que va la cámara con suavizado (rueda y pellizco); null = quieto. */
   #zoomTarget = null;
+  /** Última potencia que llegó al tono de carga (ver #chargeTone). */
+  #toneLast = -1;
   /** Quita los gestos de iOS del canvas (blockPageGestures); null = no puestos. */
   #unblockGestures = null;
   #loadToken = 0;
@@ -207,7 +209,6 @@ export class GolfGame {
    * que ya han jugado este hoyo (arranca el contador desde ese momento).
    */
   load(course, { bots = [], skin = SKINS[0], instance = null, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, live = false } = {}) {
-    setSoundSet(soundSetOf(course)); // sonidos propios del tema (ver soundSets.js)
     if (PERF) { perf.mark('load:start'); this.perfFirst = true; this.perfPlayable = true; }
     this.#sunkTimer.cancel(); // el final del hoyo anterior no acaba este
     // renderer reutilizado (F3): el sonido del hoyo anterior se corta como al liberar el juego
@@ -457,6 +458,16 @@ export class GolfGame {
   }
 
   /** Curso, tema, resplandor, calidad y skin propia: lo visual del hoyo, sin estado de juego. */
+  /**
+   * Tono de la potencia al apuntar. Solo suena cuando la potencia cambia de verdad (arrastrar arriba/abajo):
+   * mover la mano a los lados mueve la potencia unas milésimas y no debe sonar al girar la vista.
+   */
+  #chargeTone() {
+    if (this.power > 0 && Math.abs(this.power - this.#toneLast) < 0.01) return;
+    this.#toneLast = this.power;
+    setCharge(this.power);
+  }
+
   #applyCourseVisuals(course, skin, instance) {
     this.skin = skin;
     // instance: { seed, ... } de la skin equipada (progress.instance(id)); sin ella, el acabado base
@@ -969,7 +980,7 @@ export class GolfGame {
     this.renderer.toneMappingExposure = this.theme?.exposure ?? 1.05;
     // plano cercano más lejos (0,05 -> 0,3): la profundidad de 24 bits da ~6 veces más precisión a 40 m y las capas
     // casi coplanares del circuito (asfalto, goma, líneas) dejan de parpadear; el lejano baja a 300 (el cielo, a 180 m)
-    const near = racing ? 0.3 : 0.05, far = racing ? 300 : 400;
+    const near = racing ? 0.3 : 0.05, far = modelFarOf(this.course, racing ? 300 : 400); // course.model.far: hoyos con astros lejanos
     if (this.camera.near !== near || this.camera.far !== far) {
       this.camera.near = near;
       this.camera.far = far;
@@ -1380,6 +1391,7 @@ export class GolfGame {
       this.bots.forEach((b, i) => {
         const [x, z] = race.grid[i % race.grid.length];
         Object.assign(b.ball, { x, z, vx: 0, vz: 0 });
+        if (b.remote) b.start = { x, z };
         b.lap = createLapTracker(race.center, { x, z, laps: race.laps });
         b.finishTick = null;
         b.dnf = false;
@@ -1916,11 +1928,9 @@ export class GolfGame {
             ca.px = e.clientX;
             this.yaw = ca.baseYaw;
           }
-          if (Math.abs(this.yaw - ca.lastTick) > 0.08) {
-            ca.lastTick = this.yaw;
-            sfx.tick();
-          }
-          setCharge(this.power);
+          // sin sonido al girar mientras apuntas con el ratón (la vista también gira)
+          ca.lastTick = this.yaw;
+          this.#chargeTone();
           if (this.power >= 1 && !this.fullPower) {
             sfx.full();
           }
@@ -1939,10 +1949,8 @@ export class GolfGame {
             }
             const sens = 0.0032 * f.aim;
             this.yaw += dx * sens;
-            if (Math.abs(this.yaw - this.lastMouseTick) > 0.08) {
-              this.lastMouseTick = this.yaw;
-              sfx.tick();
-            }
+            // sin sonido: girar la vista moviendo el ratón (apuntado libre) no suena
+            this.lastMouseTick = this.yaw;
           }
         }
       } else {
@@ -1973,11 +1981,7 @@ export class GolfGame {
           d.yaw -= (dx * 3.2 * f.camX) / w;
           d.px = e.clientX;
           this.yaw = d.yaw;
-          if (Math.abs(this.yaw - d.lastTick) > 0.12) {
-            d.lastTick = this.yaw;
-            sfx.tick();
-          }
-          return;
+          return; // mover la cámara no hace sonido
         }
         const canShoot = !isMoving(this.ball);
         // zona muerta y «suelta aquí para cancelar»: fuera de la fase de apuntar la fuerza es 0
@@ -2004,11 +2008,9 @@ export class GolfGame {
         d.yaw += (dx * 2.4 * (1 - 0.65 * this.power) * f.aim) / w;
         d.px = e.clientX;
         this.yaw = d.yaw;
-        if (Math.abs(this.yaw - d.lastTick) > 0.08) {
-          d.lastTick = this.yaw;
-          sfx.tick();
-        }
-        setCharge(this.power);
+        // sin sonido al girar mientras apuntas con el dedo (móvil)
+        d.lastTick = this.yaw;
+        this.#chargeTone();
         if (this.power >= 1 && !this.fullPower) {
           sfx.full();
           this.#vibrate(12);

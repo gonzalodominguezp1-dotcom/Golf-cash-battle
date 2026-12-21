@@ -146,9 +146,9 @@ test('una skin guardada que ya no existe se sustituye por la de serie', () => {
 
 test('las skins nuevas se desbloquean con su desafío o nivel y no antes', () => {
   const p = new Progress(null);
-  for (const id of ['antimatter_void', 'tormenta_voltaica', 'anima_errante', 'cronometro_laton', 'abyssal_tide']) assert.equal(p.equip(id), false, id);
+  for (const id of ['antimatter_void', 'tormenta_voltaica', 'anima_errante', 'abyssal_tide']) assert.equal(p.equip(id), false, id);
   Object.assign(p.state, { bigWins: 5, matches: 150, birdies: 50, xp: 100000 });
-  for (const id of ['antimatter_void', 'tormenta_voltaica', 'anima_errante', 'cronometro_laton', 'abyssal_tide']) assert.equal(p.equip(id), true, id);
+  for (const id of ['antimatter_void', 'tormenta_voltaica', 'anima_errante', 'abyssal_tide']) assert.equal(p.equip(id), true, id);
   assert.equal(p.skin.id, 'abyssal_tide');
 });
 

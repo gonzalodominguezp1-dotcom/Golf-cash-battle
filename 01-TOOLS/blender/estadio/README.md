@@ -46,4 +46,4 @@ con un antepecho de 0,55 m. Presupuesto: ≤ 3 MB (hoy 2,88 MB, ~49k triángulos
 Sin Blender instalado vale el módulo `bpy` (`pip install bpy`, Python 3.13): `python build_estadio.py -- ...` hace lo mismo que
 `blender -b -P` (1-2 s). Hay que regenerar el glb cada vez que cambian el hoyo (`cup`) o las rías (`lava` con `water`) en
 `courses.js`: el césped del modelo lleva los huecos recortados en esos sitios. Regenerado el 2026-12-10 para el trazado
-del gol al gol (hoyo en el punto de penalti, dos estanques ante la portería norte).
+del gol al gol (hoyo en el punto de penalti). Desde entonces el trazado no tiene agua (`lava: []`): el césped va entero, sin huecos en la zona de la portería norte.

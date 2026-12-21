@@ -43,8 +43,21 @@ const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9a-z.-]+)?$/i;
  * nothing checks is just drift with a head start.
  */
 export const PROJECT_OPT_OUTS = [
-  'asdd-gate', 'audit', 'auto-update', 'claudemd-check', 'copy-guard', 'danger-guard', 'feature-gate', 'ftd-close', 'ftd-nudge', 'gitmoji', 'knowledge-sync', 'ship-guard', 'trunk-guard', 'trunk-open', 'worktree-cleanup', 'worktree-isolation',
+  'asdd-gate', 'audit', 'auto-update', 'claudemd-check', 'copy-guard', 'danger-guard', 'emoji', 'feature-gate', 'ftd-close', 'ftd-nudge', 'gitmoji', 'knowledge-sync', 'ship-guard', 'trunk-guard', 'trunk-open', 'worktree-cleanup', 'worktree-isolation',
 ];
+
+// Kept here so the standalone bootstrap and the installed doctor offer the same actions.
+export function optOutActions(names) {
+  const commands = {
+    'trunk-open': 'rsc main lock',
+    'trunk-guard': 'rsc main unlock',
+    'worktree-isolation': 'rsc isolation off',
+    'knowledge-sync': 'rsc knowledge-sync off',
+    emoji: 'rsc emoji off',
+  };
+  return Object.fromEntries(names.filter((name) => PROJECT_OPT_OUTS.includes(name))
+    .map((name) => [name, commands[name] ?? `Create .rsc/.no-${name}`]));
+}
 
 /**
  * Validated at the parse boundary AND again here, on purpose.
@@ -95,7 +108,7 @@ export function readManifest(root) {
   const ids = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && ID.test(x)) : []);
   // Retired skills read as their successors. Canonical map: scripts/lib/retired-skills.js — inlined
   // because this file cannot import anything, and tests/retired-skills.test.js holds the two equal.
-  const RETIRED = { eli5: 'orient', 'show-me': 'orient', bro: 'unslop', 'design-loop': 'design', 'design-dna': 'design', 'motion-craft': 'design', 'ui-engineering': 'ux', sdd: 'asdd' };
+  const RETIRED = { eli5: 'orient', 'show-me': 'orient', bro: 'unslop', 'design-loop': 'design', 'design-dna': 'design', 'motion-craft': 'design', 'ui-engineering': 'ux', sdd: 'asdd', 'secure-coding': 'security-audit', 'security-scan': 'security-audit' };
   const skills = [...new Set(ids(parsed.skills).map((id) => (Object.hasOwn(RETIRED, id) ? RETIRED[id] : id)))];
   const own = ids(parsed.ownSkills);
   // A manifest with nothing declared is not a clone waiting to be equipped; there is nothing to offer.
@@ -203,12 +216,12 @@ export function composeDivergence(manifest, evaluation) {
       `ALSO DECLARED, written by the team: ${evaluation.ownMissing.join(', ')} — these arrive through\n` +
       'git, not through any command, and rsc never installs or overwrites them.\n';
   }
-  return (
-    text +
-    'ACTION: mention it in one line and carry on with what the user asked. To converge, run:\n' +
-    `  ${command}\n` +
-    '===============\n'
-  );
+  text += 'ACTION: mention the difference and carry on with the request.\n';
+  if (evaluation.missing.length) text += `To restore missing catalog skills: ${command}\n`;
+  for (const [name, action] of Object.entries(optOutActions(evaluation.optOutsMissing || []))) {
+    text += `To adopt the team's decision for ${name}, if wanted: ${action}\n`;
+  }
+  return text + '===============\n';
 }
 
 /**

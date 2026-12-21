@@ -77,7 +77,7 @@ export function raceResultView({ trackName, results, record, newRecord, onRetry,
   const rows = results.map((r, i) => `
       <li class="rr-row${r.me ? ' is-me' : ''}${i === 0 ? ' is-winner' : ''}" style="--c:${esc(r.color ?? '#fff')};--rr-d:${300 + Math.round(((results.length - 1 - i) * 400) / Math.max(1, results.length - 1))}ms">
         <span class="rr-pos${medalCls[i] ? ` rr-pos--${medalCls[i]}` : ''}">${i + 1}</span>
-        <span class="rr-who"><span class="rr-av" aria-hidden="true">${avatarHtml({ size: 'xs', initial: r.name ?? '?' })}</span><span class="rr-dot" aria-hidden="true"></span><span class="rr-nm">${esc(r.me ? t('race.you') : r.name)}</span></span>
+        <span class="rr-who"><span class="rr-av" aria-hidden="true">${avatarHtml({ size: 'xs', frame: r.frame ?? null, av: r.av ?? null, initial: r.name ?? '?' })}</span><span class="rr-dot" aria-hidden="true"></span><span class="rr-nm">${esc(r.me ? t('race.you') : r.name)}</span></span>
         <span class="rr-strokes">${esc(t('race.strokes', { n: r.strokes }))}</span>
         <span class="rr-time">${esc(i === 0 ? (r.time == null ? t('race.dnf') : formatRaceTime(r.time)) : gap(r))}</span>
       </li>`).join('');

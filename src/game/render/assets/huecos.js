@@ -177,7 +177,9 @@ export function makePit(rect, { level = 'medium', style, depth = 2.2, edges = { 
     quad(b, [-X, y, Z], [-X, y, -Z], [-hx, y, -hz], [-hx, y, hz], UP, top);
   });
 
+  // floor.open (La Estación Orbital): sin fondo, por el hueco se ve el espacio del modelo de Blender
   mark('floor', () => {
+    if (style.floor.open) return;
     const f = paint(style.floor.color, style.floor.glow);
     quad(b, [-hx, -depth, -hz], [hx, -depth, -hz], [hx, -depth, hz], [-hx, -depth, hz], UP, f);
   });

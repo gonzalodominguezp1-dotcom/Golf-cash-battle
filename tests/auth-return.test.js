@@ -46,3 +46,11 @@ test('vuelta de Google: el flujo oauth se lee y se construye en la raíz', () =>
   assert.equal(buildReturnUrl('https://golf.example', 'oauth'), 'https://golf.example/?auth=oauth');
   assert.deepEqual(parseReturnUrl('https://g.example/?auth=oauth&code=g1'), { flow: 'oauth', code: 'g1', error: null });
 });
+
+test('vuelta del correo: recuperación con tokens en el hash (sin PKCE)', () => {
+  const r = parseReturnUrl('https://g.example/?auth=recovery#access_token=a1&refresh_token=r1&type=recovery');
+  assert.equal(r.flow, 'recovery');
+  assert.deepEqual(r.tokens, { access_token: 'a1', refresh_token: 'r1' });
+  // aunque Supabase caiga en otra ruta permitida, el type del hash decide
+  assert.equal(parseReturnUrl('https://g.example/#access_token=a1&refresh_token=r1&type=recovery').flow, 'recovery');
+});

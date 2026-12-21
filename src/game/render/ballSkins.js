@@ -52,6 +52,7 @@ function kintsugiEmissiveCanvas(skin) {
 /** Animación heredada por skin (hasta que cada una tenga su patrón de shader, P3). Devuelve update(t, dt) o null. */
 function setupSkinAnimation(material, skin, map, disposables = []) {
   const id = skin.id;
+  const shiny = !!skin.finish?.shiny; // sin `finish.shiny` la bola es mate: no se anima la iridiscencia
   let update = null;
 
   switch (id) {
@@ -126,7 +127,7 @@ function setupSkinAnimation(material, skin, map, disposables = []) {
     case 'holo': {
       update = (t, dt) => {
         map.offset.x = (map.offset.x + dt * 0.035) % 1;
-        material.iridescence = 0.8 + Math.sin(t * 1.6) * 0.2;
+        if (shiny) material.iridescence = 0.8 + Math.sin(t * 1.6) * 0.2;
         material.iridescenceIOR = 1.35 + Math.sin(t * 1.1) * 0.28;
       };
       break;
@@ -136,14 +137,14 @@ function setupSkinAnimation(material, skin, map, disposables = []) {
       material.emissive = new THREE.Color(skin.accent || '#10b981');
       update = (t, dt) => {
         material.emissiveIntensity = 0.14 + Math.sin(t * 2.0) * 0.1;
-        material.iridescence = 0.45 + Math.sin(t * 1.5) * 0.15;
+        if (shiny) material.iridescence = 0.45 + Math.sin(t * 1.5) * 0.15;
       };
       break;
     }
 
     case 'zephyr_nacre': {
       update = (t, dt) => {
-        material.iridescence = 0.88 + Math.sin(t * 1.5) * 0.12;
+        if (shiny) material.iridescence = 0.88 + Math.sin(t * 1.5) * 0.12;
         map.offset.y = Math.sin(t * 0.8) * 0.015;
       };
       break;

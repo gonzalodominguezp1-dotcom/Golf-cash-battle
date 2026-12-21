@@ -1,112 +1,78 @@
-// Kintsugi Neón (P3a): fibra de carbono tejida con grietas de oro
-// pulido y núcleo magenta emisivo. Las vetas son aristas de un Voronoi 3D (distancia d2 - d1) con el
-// dominio deformado; un pulso viaja a lo largo de ellas (fase = ruido espacial - tiempo) y hay un
-// «latido» idle cada 2.5 s. uImpact = destello blanco + micro-grietas extra que se «reparan».
-// uSeed desplaza el campo (cada instancia tiene sus propias grietas).
-// Supone material base ~ rough 0.16 / metal 0.72 (skins.js): se reajusta con sk_dRough / sk_dMetal.
-
-const glsl = /* glsl */ `
-const vec3 KN_CARBON = vec3(0.028, 0.028, 0.036);   // #07070A -> lineal aprox.
-const vec3 KN_WEAVE  = vec3(0.09, 0.09, 0.115);     // trama #16161C
-const vec3 KN_GOLD   = vec3(0.85, 0.50, 0.08);      // oro de reparación #E8B64A
-const vec3 KN_CORE   = vec3(1.0, 0.80, 1.0);        // núcleo #FFE6FF
-
-// Campo de distancia a las vetas (x = distancia a arista, y = id de celda)
-vec2 kn_cracks(vec3 p, float scale, float off) {
-  vec3 q = p * scale + vec3(uSeed * 0.731 + off);
-#if SK_WARP > 0
-  q += (vec3(sk_noise3(q * 0.9 + 3.1), sk_noise3(q * 0.9 + 7.7), sk_noise3(q * 0.9 + 11.3)) - 0.5) * 0.45;
-#endif
-  vec3 v = sk_voronoi3(q);
-  return vec2(v.y, v.z);
-}
+// Kintsugi Neón — porcelana Ming rota y reparada con luz.
+// La bola es una pieza de porcelana blanca vidriada, pintada en azul de cobalto al estilo Ming: nubes de tinta con
+// acumulación oscura en el borde del trazo, bandas concéntricas y una hilera de puntos. Se rompió en ESQUIRLAS y se
+// reparó con costuras de NEÓN en vez de laca y oro: cada pieza quedó ligeramente desplazada (su pintura no encaja
+// del todo con la vecina y su normal está algo torcida), y por las juntas corre luz magenta y cian con pulsos.
+// El vidriado lleva una craquelé finísima. Las costuras son metálicas con un núcleo blanco-caliente y un halo.
+//   uImpact: las costuras se encienden al máximo. uState: el neón vira de magenta a cian y gana brillo.
+// Material por píxel: porcelana = dieléctrico pulido; costuras = metal. Baja no ejecuta shader.
+export default {
+  glsl: /* glsl */ `
+const float KN_FM = 0.0;
+const float KN_FR = 0.1;
 
 void skinPattern(vec3 p, inout vec4 diffuse) {
-  float impact = clamp(uImpact, 0.0, 1.0);
+  p = normalize(p);
+  vec3 sd = vec3(uSeed * 0.23);
 
-  // --- fibra de carbono: sarga (twill) ---
-  vec3 baseCol = KN_CARBON;
-  float weave = 0.0;
-  vec3 wn = vec3(0.0);
-#if SK_WEAVE > 0
-  float K = SK_WEAVE_F;
-  float A = K * (p.x + p.y);
-  float B = K * (p.y - p.x + p.z * 1.3);
-  float sa = sin(A), sb = sin(B);
-  weave = sa * sb;
-  baseCol = mix(KN_CARBON, KN_WEAVE, smoothstep(-0.5, 0.8, weave));
-  wn = (sb * cos(A) * vec3(1.0, 1.0, 0.0) + sa * cos(B) * vec3(-1.0, 1.0, 1.3)) * 0.018;
-#endif
+  // ---- esquirlas y costuras
+  vec3 wq = (vec3(sk_noise3(p * 2.1 + sd), sk_noise3(p * 2.1 + 5.0), sk_noise3(p * 2.1 + 9.0)) - 0.5) * 0.45;
+  vec3 v = sk_voronoi3((p + wq + sd) * SK_SC_F);
+  float wob = 0.5 + 0.9 * sk_noise3(p * 9.0 + sd);              // la junta no es de ancho constante
+  float seam = 1.0 - smoothstep(0.025 * wob, 0.085 * wob, v.y);
+  float seamCore = 1.0 - smoothstep(0.0, 0.016 * wob, v.y);
+  float seamHalo = 1.0 - smoothstep(0.03, 0.22, v.y);
+  vec3 off = sk_hash3(vec3(v.z * 71.3, v.z * 29.1, 3.7)) - 0.5;     // desplazamiento propio de la pieza
+  vec3 pc = p + off * 0.16;                                         // pintura desfasada respecto a la vecina
 
-  // --- vetas ---
-  vec2 c = kn_cracks(p, 2.3, 0.0);
-  float w = 0.085 + impact * 0.03;                                        // la veta dorada es ancha: es lo que se lee
-  float gold = 1.0 - smoothstep(w, w + 0.016, c.x);
-  float core = 1.0 - smoothstep(0.0, w * 0.46, c.x);                      // hilo magenta fino dentro del oro
-  float rim  = smoothstep(w * 0.8, w + 0.016, c.x) * (1.0 - smoothstep(w + 0.02, w + 0.06, c.x)); // halo magenta fuera del oro
-  float lip  = smoothstep(w * 0.55, w, c.x) * gold;                       // borde del oro: bisel que atrapa luz
-#if SK_FINE > 0
-  // microgrietas finas (alta calidad) + micro-grieta extra que aparece con el golpe y se repara
-  vec2 f = kn_cracks(p, 6.1, 17.0);
-  float fw = 0.012 + impact * 0.02;
-  float fine = (1.0 - smoothstep(fw, fw + 0.012, f.x)) * (0.35 + impact * 0.65);
-  gold = max(gold, fine * 0.55);
-  core = max(core, fine * 0.2);
-#endif
+  // ---- pintura cobalto: nubes de tinta, bandas, puntos
+  float lat = asin(clamp(pc.y, -1.0, 1.0));
+  vec3 qw = vec3(sk_fbm3(pc * 2.3 + sd, 2), sk_fbm3(pc * 2.3 + 6.0, 2), sk_fbm3(pc * 2.3 + 11.0, 2)) - 0.5;
+  float cloud = sk_fbm3(pc * 2.6 + qw * 1.8 + sd, SK_OCT);
+  float ink = smoothstep(0.52, 0.59, cloud);                        // masa del trazo
+  float pile = smoothstep(0.52, 0.545, cloud) * (1.0 - smoothstep(0.545, 0.61, cloud));   // acumulación oscura del borde
+  float band = 0.0;
+  band += (1.0 - smoothstep(0.012, 0.028, abs(abs(lat) - 0.34)));
+  band += (1.0 - smoothstep(0.01, 0.022, abs(abs(lat) - 0.4))) * 0.8;
+  band += (1.0 - smoothstep(0.016, 0.034, abs(abs(lat) - 1.02)));
+  vec3 dp = vec3(atan(pc.z, pc.x) * 14.0, lat * 14.0, 0.0);
+  float dots = (1.0 - smoothstep(0.16, 0.24, length(fract(dp.xy) - 0.5))) * (1.0 - smoothstep(0.03, 0.06, abs(abs(lat) - 0.62) - 0.07)) * step(abs(abs(lat) - 0.62), 0.07);
+  float paint = clamp(ink * 0.85 + band + dots, 0.0, 1.0);
+  vec3 cobalt = mix(vec3(0.02, 0.07, 0.4), vec3(0.005, 0.02, 0.18), pile + 0.35 * (1.0 - ink));
+  cobalt *= 0.88 + 0.24 * sk_noise3(pc * 60.0);
 
-  // --- pulso viajero a lo largo de las vetas ---
-  float travel = uTime * (0.55 + clamp(uSpeed, 0.0, 1.0) * 1.4); // uSpeed llega en 0..1
-  float ph = sk_noise3(p * 1.8 + uSeed) * 3.0 + sk_noise3(p * 4.0 + 5.0) * 0.8 - travel;
-  float pulse = pow(0.5 + 0.5 * sin(6.2831853 * ph), 5.0);
-  float bt = mod(uTime, 2.5);
-  float beat = exp(-bt * 7.0) * 0.9 + exp(-abs(bt - 0.32) * 9.0) * 0.5; // latido doble
-  float boost = 1.0 + clamp(uSpeed, 0.0, 1.0) * 1.1;
-  float energy = (0.28 + pulse * 1.0 * boost + beat * 0.7) ;
+  // ---- porcelana: vidriado blanco con craquelé
+  float cr = 1.0 - smoothstep(0.0, 0.01, abs(sk_fbm3((p + sd) * 14.0, 2) - 0.5) - 0.0);
+  vec3 glaze = vec3(0.93, 0.95, 0.97) * (0.96 + 0.06 * sk_noise3(p * 30.0));
+  glaze = mix(glaze, vec3(0.62, 0.68, 0.76), cr * 0.35);
+  vec3 body = mix(glaze, cobalt, paint);
+  body *= 1.0 - 0.28 * smoothstep(0.1, 0.0, v.y);                    // arista rota: sombra en el borde de la pieza
 
-  // --- composición ---
-  vec3 col = baseCol;
-  // oro con variación de veta (martillado) y borde más claro
-  float hammer = sk_noise3(p * 38.0 + uSeed);
-  vec3 goldCol = KN_GOLD * (0.8 + 0.5 * hammer) + vec3(0.25, 0.17, 0.05) * lip;
-  col = mix(col, goldCol, gold);
-  diffuse.rgb = col;
+  // ---- neón: gradiente magenta → cian a lo largo de las costuras, con pulsos viajando
+  float s = clamp(uState / 5.0, 0.0, 1.0);
+  float g = 0.5 + 0.5 * sin(dot(p, vec3(3.0, 2.0, 4.0)) + uTime * 0.5 + uSeed);
+  vec3 neon = mix(uPalAccent, uPalSecondary, clamp(smoothstep(0.3, 0.7, g) * 0.9 + s * 0.5, 0.0, 1.0));
+  float pulse = 0.65 + 0.35 * sin(uTime * 2.6 + dot(p, vec3(7.0, 5.0, 3.0)) + v.z * 6.0);
+  float flash = 1.0 + uImpact * 2.0;
 
-  float metal = gold;
-  sk_dMetal += metal * 0.30 - (1.0 - metal) * 0.72;                  // carbono 0, oro ~1
-  sk_dRough += (1.0 - metal) * 0.16 - metal * 0.04 + hammer * 0.05 * gold; // carbono 0.32, oro ~0.12
-  sk_nPert += wn * (1.0 - gold);
-  // oro bruñido: normal martillada + bisel en el borde (reflejos con forma)
-  sk_nPert += sk_noiseGrad(p * 30.0 + uSeed, 0.04) * 0.012 * gold;
-#if SK_FINE > 0
-  {
-    vec2 gd = vec2(dFdx(c.x), dFdy(c.x));
-    float gl = length(gd);
-    if (gl > 1e-6) {
-      vec3 gv = vec3(gd / gl, 0.0);                                    // vista: hacia fuera del eje de la veta
-      float bev = smoothstep(w * 0.2, w * 0.9, c.x) * gold * (1.0 - smoothstep(w, w + 0.02, c.x));
-      sk_nPert += vec3(dot(gv, vObjX), dot(gv, vObjY), dot(gv, vObjZ)) * bev * 0.5;
-    }
-  }
-#endif
+  diffuse.rgb = mix(body, vec3(0.04), seam * 0.9);
+  sk_dMetal += seam - KN_FM;
+  sk_dRough += seam * 0.12 - KN_FR * 0.0;
+  // pieza torcida y arista biselada
+  vec3 tl = off - p * dot(off, p);
+  sk_nPert += tl * 0.28 + normalize(cross(p, vec3(0.2, 1.0, 0.1))) * seamHalo * (v.z - 0.5) * 0.35;
+  sk_nPert += vec3(sk_noise3(p * 8.0 + 1.0) - 0.5, sk_noise3(p * 8.0 + 4.0) - 0.5, sk_noise3(p * 8.0 + 8.0) - 0.5) * 0.04;
 
-  float flash = impact * impact; // destello a blanco en el golpe
-  vec3 magenta = uPalAccent * 2.4;
-  // el hilo magenta late dentro del oro; el oro mantiene una emisión cálida propia para que se lea también de noche
-  vec3 hot = mix(magenta, KN_CORE * 4.0, clamp(0.45 + pulse * 0.55 + flash, 0.0, 1.0));
-  sk_emis += hot * core * energy;
-  sk_emis += goldCol * gold * (1.0 - core) * (0.22 + 0.22 * pulse + 0.15 * beat) + KN_CORE * flash * gold * 2.0;
-  // halo magenta tenue alrededor de la veta
-  sk_emis += uPalAccent * rim * (0.4 + 0.6 * energy);
+  sk_emis += neon * seam * (2.2 + 1.6 * pulse) * (1.0 + 0.5 * s) * flash;
+  sk_emis += mix(neon, vec3(1.0), 0.55) * seamCore * (0.7 + 0.6 * pulse) * flash;
+  sk_emis += neon * seamHalo * 0.35 * (0.5 + 0.5 * pulse) * (1.0 - paint * 0.3) * flash;
 }
-`;
-
-export default {
-  glsl,
+`,
   uniforms: {},
   update() {},
   quality: {
-    low: { warp: 0, weave: 0, fine: 0 },
-    medium: { warp: 1, weave: 70, fine: 0 },
-    high: { warp: 1, weave: 110, fine: 1 },
+    low: { sc: 2.0, oct: 1 },
+    medium: { sc: 2.3, oct: 2 },
+    high: { sc: 2.6, oct: 3 },
   },
 };

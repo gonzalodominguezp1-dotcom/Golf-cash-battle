@@ -1,62 +1,100 @@
-// Ánima Errante (ideas_skins/_plan/spec-skins.md, skin 3): esfera lechosa lavanda con un espíritu en
-// remolino (volutas finas cian y violeta) en su interior (espacio de vista), un núcleo blanco que «respira»
-// y estrellas ancladas a la superficie que titilan.
-//   uTime: giro del remolino (0,1 vueltas/s), respiro del núcleo (0,3 Hz), titileo de estrellas (0,6 Hz).
-// Coste: 1 ruido para las volutas (+1 en alta) y una celda de estrellas dentro del disco interior; sin fbm.
-// Baja no ejecuta shader (material estándar + canvas `spirit`); se define igualmente por contrato.
+// Ánima Errante — un espíritu errante dentro de un ópalo lechoso, en volumen (360°).
+// El cuerpo es una esfera de ópalo (lavanda translúcida con resplandor subsuperficial que sube hacia el borde). Dentro hay un
+// VOLUMEN 3D en espacio de objeto (gira con la bola): cada píxel integra, a lo largo del rayo de vista que atraviesa la esfera,
+//   · VOLUTAS: filamentos (crestas de ruido 3D) enroscados en espiral alrededor del eje, más apretados cerca del núcleo; cian y
+//     violeta cerca del centro, rosa hacia fuera. Se ven con profundidad: los de delante tapan y mezclan con los de atrás.
+//   · NÚCLEO: un orbe blanco que RESPIRA (~0,3 Hz) con un anillo suave, visible desde cualquier ángulo.
+//   · LUCIÉRNAGAS: motas que suben despacio y titilan, repartidas por el volumen.
+//   · Y ancladas a la SUPERFICIE, constelaciones de estrellas que titilan.
+// uTime: giro de las volutas y respiración. uImpact: una onda esférica sale del núcleo.
+// El ópalo es dieléctrico y semipulido (rough ~0.34). Baja no ejecuta shader (material estándar + canvas).
 export default {
   glsl: /* glsl */ `
+vec3 an_rotY(vec3 x, float a) {
+  float c = cos(a), s = sin(a);
+  return vec3(x.x * c - x.z * s, x.y, x.x * s + x.z * c);
+}
+
 void skinPattern(vec3 p, inout vec4 diffuse) {
-  vec3 nv = normalize(p.x * vObjX + p.y * vObjY + p.z * vObjZ);
-  float cz = clamp(nv.z, 0.0, 1.0);
-  float rim = 1.0 - cz;
-  vec2 q = nv.xy;
-  float r = length(q);
+  p = normalize(p);
+  vec3 vv = normalize(vViewPosition);
+  vec3 vObj = normalize(vec3(dot(vv, vObjX), dot(vv, vObjY), dot(vv, vObjZ)));
+  float ndv = dot(p, vObj);
+  float rim = 1.0 - clamp(ndv, 0.0, 1.0);
+  float chord = 2.0 * max(ndv, 0.0);
 
-  // cáscara lechosa lavanda: el centro se oscurece un poco para que destaque el interior
-  diffuse.rgb = uPalBase * vec3(0.9, 0.82, 1.0) * mix(0.85, 0.45, pow(cz, 1.3));
-  sk_emis += uPalBase * vec3(0.5, 0.42, 0.9) * 0.13 * (0.4 + 0.6 * pow(rim, 0.7));
-  sk_emis += uPalGlow * pow(rim, 3.0) * 0.4;
+  // ---- ópalo
+  diffuse.rgb = uPalBase * (0.1 + 0.08 * sk_noise3(p * 3.0 + uSeed));
+  sk_dRough = 0.0;
+  sk_dMetal = -1.0;
 
-  // remolino: se gira el plano más cuanto más cerca del centro y sobre él se miran las crestas de un ruido,
-  // que quedan como volutas finas enroscadas (cian a media distancia, violeta junto al núcleo)
-  float ang = SK_TWIST_F * 0.5 * (1.0 - smoothstep(0.0, 0.85, r)) - uTime * 0.6 + uSeed;
-  float cs = cos(ang), sn = sin(ang);
-  vec2 qq = vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y);
-  float n = sk_noise3(vec3(qq * 3.4, uTime * 0.1 + uSeed));
-  #if SK_NOISE > 1
-  n = 0.65 * n + 0.35 * sk_noise3(vec3(qq * 7.0 + 9.0, uTime * 0.15));
-  #endif
-  float fil = smoothstep(0.7, 0.95, 1.0 - abs(2.0 * n - 1.0));
-  float fade = 1.0 - smoothstep(0.4, 0.82, r);
-  float haze = smoothstep(0.3, 0.75, n) * fade;
-  vec3 spirit = mix(uPalAccent, uPalSecondary, smoothstep(0.12, 0.5, r));
-  diffuse.rgb = mix(diffuse.rgb, uPalAccent * 0.45, haze * 0.5);
-  sk_emis += spirit * (fil * fade * 1.5 + haze * 0.35);
+  vec3 cViolet = uPalAccent * 1.5;
+  vec3 cCyan = uPalSecondary * 1.4;
+  vec3 cPink = vec3(1.0, 0.4, 0.78);
 
-  // núcleo que respira: punto blanco pequeño sobre un disco violeta más ancho
-  float br = 0.85 + 0.15 * sin(uTime * 1.9);
-  sk_emis += vec3(1.0) * exp(-r * r * 70.0) * 2.2 * br + uPalAccent * exp(-r * r * 9.0) * 0.6;
-
-  // estrellas: celdas del espacio de objeto (giran con la bola), solo dentro del disco interior
-  float inner = smoothstep(0.85, 0.7, r);
-  if (inner > 0.0) {
-    vec3 sc = p * SK_STARS_F;
-    float hs = sk_hash(floor(sc));
-    if (hs > 0.985) {
-      float dd = length(fract(sc) - 0.5);
-      float tw = 0.6 + 0.4 * sin(uTime * 4.0 + hs * 6283.0);
-      vec3 sCol = mix(vec3(1.0), mix(uPalAccent, uPalSecondary, fract(hs * 97.0)), 0.5);
-      sk_emis += sCol * smoothstep(0.5, 0.06, dd) * tw * inner * 4.5;
-    }
+  // ---- integración de las volutas a lo largo del rayo
+  vec3 acc = vec3(0.0);
+  float motes = 0.0, wave = 0.0;
+  float dt = chord / float(SK_SAMP);
+  for (int k = 0; k < 10; k++) {
+    if (k >= SK_SAMP) break;
+    float t = (float(k) + 0.5) / float(SK_SAMP) * chord;
+    vec3 x = p - vObj * t;
+    float rk = length(x);
+    float swirl = uTime * 0.22 + 3.2 * (1.0 - rk) * (1.0 - rk) + uSeed * 0.1;
+    vec3 xr = an_rotY(x, swirl);
+    float fil = 1.0 - abs(sk_fbm3(xr * 2.4 + vec3(0.0, uTime * 0.07, 3.0), SK_NOISE) * 2.0 - 1.0);   // cresta = filamento
+    fil = pow(clamp(fil, 0.0, 1.0), 9.0);
+    float arm = pow(0.5 + 0.5 * sin(5.0 * atan(xr.z, xr.x) + rk * 9.0 - uTime * 0.5), 2.0);          // brazos en espiral
+    arm = mix(0.35, arm, smoothstep(0.12, 0.34, length(xr.xz)));                                      // sin pellizco en el eje
+    float fade = smoothstep(0.12, 0.3, rk) * (1.0 - smoothstep(0.72, 0.97, rk));
+    float I = (fil * (0.25 + 1.5 * arm) + 0.015 * arm) * fade;
+    float cm = smoothstep(0.25, 0.7, sk_noise3(xr * 1.6 + 8.0));
+    vec3 c = mix(mix(cCyan, cViolet, smoothstep(0.2, 0.6, rk)), cPink, cm * smoothstep(0.35, 0.8, rk));
+    acc += c * I * 1.1;
+    // luciérnagas
+    vec3 mp = x * 7.0 + vec3(0.0, -uTime * 0.4, 0.0);
+    vec3 mi = floor(mp);
+    float mh = sk_hash(mi + floor(uSeed));
+    vec3 mo = (sk_hash3(mi + 2.0) - 0.5) * 0.5;
+    motes += smoothstep(0.18, 0.0, length(fract(mp) - 0.5 - mo)) * step(0.94, mh) * (0.5 + 0.5 * sin(uTime * (1.4 + 2.0 * mh) + mh * 40.0)) * (1.0 - smoothstep(0.7, 0.95, rk));
+    // onda al golpear
+    wave += exp(-pow((rk - (1.0 - uImpact) * 0.95) / 0.05, 2.0)) * uImpact;
   }
+  acc *= dt / 0.3;
+  motes *= dt / 0.5;
+  wave *= dt / 0.5;
+
+  // ---- núcleo que respira: distancia mínima del rayo al centro
+  float tc = clamp(dot(p, vObj), 0.0, chord);
+  float bpar = length(p - vObj * tc);
+  float breath = 1.0 + 0.14 * sin(uTime * 1.9);
+  float vis = smoothstep(0.0, 0.2, chord);
+  float core = exp(-pow(bpar / (0.11 * breath), 2.0)) * vis;
+  float halo = exp(-bpar * 3.6) * vis;
+  float ringA = exp(-pow((bpar - 0.2 * breath) / 0.016, 2.0)) * 0.45 * vis;
+  vec3 coreC = vec3(1.0, 0.96, 1.0);
+
+  // ---- constelaciones ancladas a la superficie
+  vec3 cp = p * SK_STARS_F;
+  vec3 ci = floor(cp);
+  float sh = sk_hash(ci + 1.0);
+  vec3 so = (sk_hash3(ci + 4.0) - 0.5) * 0.6;
+  float star = smoothstep(0.12, 0.0, length(fract(cp) - 0.5 - so)) * step(0.9, sh) * (0.55 + 0.45 * sin(uTime * (0.6 + 1.2 * sh) + sh * 30.0));
+
+  vec3 em = acc + coreC * (core * 1.9 + halo * 0.14) + cViolet * halo * 0.22 + coreC * ringA + cCyan * wave * 2.2 + vec3(1.0, 0.9, 1.0) * motes * 1.2;
+  em *= step(0.0, ndv);
+  em += vec3(0.9, 0.95, 1.0) * star * 1.6;
+  // resplandor subsuperficial lavanda hacia el borde
+  em += mix(uPalAccent, uPalSecondary, 0.35) * pow(rim, 2.6) * 0.3;
+  sk_emis += em;
 }
 `,
   uniforms: {},
   update() {},
   quality: {
-    low: { twist: 5, stars: 28, noise: 1 },
-    medium: { twist: 5, stars: 28, noise: 1 },
-    high: { twist: 6, stars: 40, noise: 2 },
+    low: { stars: 24, noise: 1, samp: 5 },
+    medium: { stars: 28, noise: 2, samp: 7 },
+    high: { stars: 36, noise: 3, samp: 10 },
   },
 };

@@ -29,13 +29,14 @@ import { makeIceWall } from './iceWalls.js';
 import { fixedNeonColor } from './neonWalls.js';
 import { stadiumWallStyleOf } from './stadiumWalls.js';
 import { CASINO_RAIL, casinoWallStyleOf } from './casinoWalls.js';
+import { spaceWallStyleOf } from './spaceWalls.js';
 
 /** Lado de la esquina (= grosor del muro). */
 export const CORNER_SIZE = WALL_HALF * 2;
 /** Alto de la esquina: 0,5 m (antes WALL_H + 0,05 = 0,37; el usuario pidió más altura el 2026-11-28). */
 export const CORNER_H = 0.5;
 /** Familias con esquina propia, más el bloque genérico. Las vallas de playa y otoño no llevan esquina (se conectan a seco). */
-export const CORNER_FAMILIES = Object.freeze(['wood', 'stone', 'volcanic', 'neon', 'ice', 'stadium', 'casino', 'generic']);
+export const CORNER_FAMILIES = Object.freeze(['wood', 'stone', 'volcanic', 'neon', 'ice', 'stadium', 'casino', 'space', 'generic']);
 /** Familias sin esquina: makeWallCorner devuelve un grupo vacío para ellas. */
 export const NO_CORNER_FAMILIES = Object.freeze(['fence-beach', 'fence-autumn']);
 
@@ -50,6 +51,7 @@ const THEME_FAMILY = Object.freeze({
   heaven: 'stone',
   stadium: 'stadium',
   casino: 'casino',
+  space: 'space',
 });
 
 /** Familia de muro del tema (o null: el tema usa el bloque genérico). */
@@ -260,7 +262,7 @@ const NEON = { strip: 0.03, band: 0.012, panel: 0x0d0c1c, glow: 0.9 };
 const DEFAULT_NEON = [0x00f0ff, 0xff007f, 0xffd23f];
 const neonBodyMat = () => ownMat('neon-body', () => own({ color: NEON.panel, roughness: 0.4, metalness: 0.5, name: 'wall-corner-neon-body' }));
 function neonCorner(theme, colorIndex) {
-  const neon = theme?.neon?.length ? theme.neon : DEFAULT_NEON;
+  const neon = theme?.neon?.length ? theme.neon : theme?.wallNeon?.length ? theme.wallNeon : DEFAULT_NEON;
   const fixed = fixedNeonColor(theme);
   const a = fixed ?? neon[colorIndex % neon.length], b = fixed ?? neon[(colorIndex + 1) % neon.length];
   const glow = (c) => ownMat(`neon|${c}`, () => own({ color: new THREE.Color(c).multiplyScalar(0.2), emissive: c, emissiveIntensity: NEON.glow, roughness: 0.3, name: 'wall-corner-neon-glow' }));
@@ -366,6 +368,19 @@ function casinoCorner(theme, level) {
   return [mesh(woodGeo, wood, 'wall-corner-casino-wood'), mesh(brassAll, brass, 'wall-corner-casino-brass')];
 }
 
+// space: poste de casco (el gris oscuro del mamparo) con un collar de aviso amarillo y negro a la altura de la franja del
+// muro y la tapa de luz LED cian arriba
+const SPACE_POST = { collar: [0.25, 0.315], cap: 0.035 };
+function spaceCorner(theme) {
+  const s = spaceWallStyleOf(theme);
+  const hull = ownMat(`space-hull|${s.hullDark}`, () => own({ color: s.hullDark, roughness: 0.45, metalness: 0.75, name: 'wall-corner-space-hull' }));
+  const warn = ownMat(`space-warn|${s.stripeA}`, () => own({ color: s.stripeA, roughness: 0.6, emissive: s.stripeA, emissiveIntensity: 0.08, name: 'wall-corner-space-warn' }));
+  const led = ownMat(`space-led|${s.led}`, () => own({ color: new THREE.Color(s.led).multiplyScalar(0.3), emissive: s.led, emissiveIntensity: s.glow, roughness: 0.25, name: 'wall-corner-space-led' }));
+  const [c0, c1] = SPACE_POST.collar;
+  const body = finish([prism(0, c0), prism(c1, H - SPACE_POST.cap)]);
+  return [mesh(body, hull, 'wall-corner-space-hull'), mesh(finish([prism(c0, c1)]), warn, 'wall-corner-space-warn'), mesh(finish([prism(H - SPACE_POST.cap, H)]), led, 'wall-corner-space-led')];
+}
+
 // genérico: el bloque de hoy de course.js (RoundedBox de canto 3 cm, el muro de hoy también lo lleva)
 function genericCorner() {
   const geo = new RoundedBoxGeometry(W * 2, H, W * 2, 2, 0.03).translate(0, H / 2, 0);
@@ -380,6 +395,7 @@ const MAKERS = {
   ice: (t, l, o) => iceCorner(t, l, o.seed),
   stadium: (t) => stadiumCorner(t),
   casino: (t, l) => casinoCorner(t, l),
+  space: (t) => spaceCorner(t),
 };
 
 /**

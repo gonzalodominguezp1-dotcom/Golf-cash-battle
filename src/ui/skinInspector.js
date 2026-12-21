@@ -107,9 +107,9 @@ function grassTexture() {
 
 /** Luces de estudio: key cálida, rim fría (teñida por el tier), fill suave. Sin ambiente alto. */
 function addStudioLights(scene, tierColor) {
-  const key = new THREE.DirectionalLight(0xfff1de, 2.6);
+  const key = new THREE.DirectionalLight(0xfff1de, 1.8);
   key.position.set(2.2, 3, 3);
-  const rim = new THREE.DirectionalLight(0xbfd8ff, 2.2);
+  const rim = new THREE.DirectionalLight(0xbfd8ff, 1.4);
   rim.position.set(-2.5, 2, -3);
   rim.color.lerp(tierColor, 0.35);
   const fill = new THREE.DirectionalLight(0xffffff, 0.45);

@@ -8,3 +8,12 @@
 }
 .tables .tier[data-last] { outline: 2px solid var(--gold); outline-offset: 2px; }
 .tables .tier .play { min-height: 44px; }
+
+/* Separación entre bloques: más aire entre tarjetas y entre título, panel de bote y botón (móvil y escritorio). */
+.tables .tiers { gap: 24px; }
+.tables .tier { gap: 20px; }
+.tables .room-link { margin: 0 0 24px; }
+@media (min-width: 900px) {
+  .tables .tiers { gap: 28px; }
+  .tables .room-link { margin-bottom: 28px; }
+}

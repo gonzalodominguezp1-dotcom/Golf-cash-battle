@@ -22,9 +22,9 @@ function ensureGL() {
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
   camera.position.set(0, 0.1, 2.9);
   camera.lookAt(0, 0, 0);
-  const key = new THREE.DirectionalLight(0xfff1de, 2.6);
+  const key = new THREE.DirectionalLight(0xfff1de, 1.8);
   key.position.set(2.2, 3, 3);
-  const rim = new THREE.DirectionalLight(0xbfd8ff, 2.2);
+  const rim = new THREE.DirectionalLight(0xbfd8ff, 1.4);
   rim.position.set(-2.5, 2, -3);
   const fill = new THREE.DirectionalLight(0xffffff, 0.45);
   fill.position.set(-3, -0.5, 2.5);

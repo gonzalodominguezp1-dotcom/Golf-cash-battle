@@ -1,107 +1,97 @@
-// Patrón «Supernova Solar»: plasma emisivo HDR con
-// granulación solar (voronoi 3D con celdas que derivan + dominio deformado por fbm), manchas solares
-// oscuras, protuberancias en el limbo y corona. Rough 0.6 efectivo, sin barniz: es una estrella.
-//   - low: sin shader (skinMaterial usa la textura horneada); variante definida por coherencia.
-//   - medium: 1 capa de voronoi + fbm 3 + limbo.
-//   - high: 2 capas de voronoi + fbm 4 + corona exterior + relieve de granos (sk_nPert).
-//   - uSeed desplaza el dominio del ruido (cada bola tiene su disposición de granos y manchas).
-
-const glsl = /* glsl */ `
-// pendiente de brillo -> color de plasma: fondo oscuro, naranja, ámbar, núcleo blanco-cálido
-vec3 snRamp(float h) {
-  vec3 dark = vec3(0.165, 0.020, 0.0);
-  vec3 c = mix(dark, uPalBase, smoothstep(0.0, 0.45, h));
-  c = mix(c, uPalAccent, smoothstep(0.4, 0.8, h));
-  c = mix(c, uPalSecondary, smoothstep(0.78, 1.0, h));
-  return c;
+// Supernova Solar — una estrella a punto de estallar.
+// Superficie de plasma con GRANULACIÓN convectiva: cada gránulo es una celda brillante y las calles entre ellos, más
+// frías y rojizas; el campo se arrastra despacio (turbulencia deformada) y respira. Sobre ella:
+//   · MANCHAS SOLARES: umbra casi negra con penumbra de filamentos radiales.
+//   · BUCLES CORONALES: arcos de plasma que unen las manchas, con un parpadeo ondulante.
+//   · LIMBO: oscurecimiento hacia el borde (como el Sol real) y una corona blanco-naranja que lo rodea (fresnel).
+//   · SUPERNOVA: uImpact lanza una onda expansiva desde la mancha principal; uState (racha) sube el brillo y lo
+//     lleva del naranja al blanco-azulado.
+// La skin no refleja: es luz propia (emisión HDR; el bloom del juego la recoge). Baja no ejecuta shader.
+export default {
+  glsl: /* glsl */ `
+// Arco de gran círculo entre A y B: .x = intensidad (núcleo + resplandor), .y = posición a lo largo (0..1)
+vec2 ss_arc(vec3 p, vec3 A, vec3 B, float w, float t) {
+  vec3 n = normalize(cross(A, B));
+  float d = dot(p, n);
+  vec3 mid = normalize(A + B);
+  float hAng = acos(clamp(dot(A, B), -1.0, 1.0)) * 0.5;
+  float along = acos(clamp(dot(p, mid), -1.0, 1.0));
+  float onArc = 1.0 - smoothstep(hAng - 0.03, hAng + 0.01, along);
+  float u = clamp(along / max(hAng, 1e-3), 0.0, 1.0);
+  float arch = 1.0 - u * u;                                   // más ancho en el centro del arco
+  float ww = w * (0.35 + 0.9 * arch);
+  float core = exp(-pow(d / ww, 2.0));
+  float glow = exp(-pow(d / (ww * 3.5), 2.0)) * 0.35;
+  float run = 0.55 + 0.45 * sin((dot(p, cross(n, mid)) * 9.0 - t * 2.5) * 2.0);
+  return vec2((core + glow) * onArc * (0.5 + run), u);
 }
 
 void skinPattern(vec3 p, inout vec4 diffuse) {
-  float t = uTime * 0.10;
-  vec3 so = vec3(uSeed * 0.731, uSeed * 1.173, uSeed * 0.419);
+  p = normalize(p);
+  vec3 vv = normalize(vViewPosition);
+  vec3 vObj = vec3(dot(vv, vObjX), dot(vv, vObjY), dot(vv, vObjZ));
+  float ndv = clamp(dot(p, vObj), 0.0, 1.0);
+  float heat = clamp(uState / 5.0, 0.0, 1.0);
+  float breath = 1.0 + 0.08 * sin(uTime * 1.3 + uSeed);
 
-  // Fresnel aproximado (esfera, cámara en +Z de vista): nz = componente Z de la normal en vista
-  float nz = clamp(p.x * vObjX.z + p.y * vObjY.z + p.z * vObjZ.z, 0.0, 1.0);
-  float limb = 1.0 - nz;
+  // ---- granulación: Voronoi arrastrado por un campo de turbulencia
+  vec3 sd = p + vec3(uSeed * 0.21);
+  vec3 w = (vec3(sk_fbm3(sd * 1.8 + uTime * 0.05, 2), sk_fbm3(sd * 1.8 + 5.0, 2), sk_fbm3(sd * 1.8 + 9.0 - uTime * 0.04, 2)) - 0.5) * 0.9;
+  vec3 vor = sk_voronoi3((sd + w) * SK_GR_F + vec3(0.0, uTime * 0.05, 0.0));
+  float lane = 1.0 - smoothstep(0.03, 0.22, vor.y);                       // calle intergranular
+  float cellB = 1.0 - smoothstep(0.0, 0.55, vor.x);                       // centro del gránulo, más brillante
+  float temp = clamp(0.38 + 0.5 * cellB - 0.7 * lane + 0.35 * (vor.z - 0.5) + 0.35 * (sk_fbm3(sd * 3.0, 2) - 0.5), 0.0, 1.0);
+  vec3 cold = vec3(0.3, 0.025, 0.0);
+  vec3 mid = uPalBase * 1.5;
+  vec3 hot = mix(uPalAccent * 1.6, uPalSecondary * 2.0, smoothstep(0.55, 1.0, temp));
+  vec3 surf = temp < 0.5 ? mix(cold, mid, temp * 2.0) : mix(mid, hot, temp * 2.0 - 1.0);
+  surf = mix(surf, surf * vec3(0.9, 1.05, 1.6), heat * 0.6);             // el estado la lleva al blanco azulado
 
-  // convección: dominio deformado lentamente por fbm, celdas que derivan en 3D
-  vec3 q = p * 3.2 + so;
-  vec3 warp = vec3(
-    sk_fbm3(q * 0.7 + vec3(t * 0.9, 0.0, 0.0), SK_OCT),
-    sk_fbm3(q * 0.7 + vec3(0.0, t * 0.8, 5.2), SK_OCT),
-    sk_fbm3(q * 0.7 + vec3(3.1, 0.0, t * 0.7), SK_OCT)) - 0.5;
-  vec3 pc = q + warp * 1.1 + vec3(t * 0.7, -t * 0.5, t * 0.35);
+  // ---- manchas solares
+  vec3 S0 = normalize(vec3(0.85, 0.25, 0.45));
+  vec3 S1 = normalize(vec3(0.55, -0.15, -0.8));
+  vec3 S2 = normalize(vec3(-0.6, 0.45, 0.65));
+  vec3 S3 = normalize(vec3(-0.3, -0.5, -0.8));
+  vec3 S4 = normalize(vec3(0.1, 0.9, -0.3));
+  float a0 = acos(clamp(dot(p, S0), -1.0, 1.0));
+  float a1 = acos(clamp(dot(p, S1), -1.0, 1.0));
+  float a2 = acos(clamp(dot(p, S2), -1.0, 1.0));
+  float a3 = acos(clamp(dot(p, S3), -1.0, 1.0));
+  float a4 = acos(clamp(dot(p, S4), -1.0, 1.0));
+  float sa = min(min(a0, a1 * 1.35), min(min(a2 * 1.2, a3 * 1.5), a4 * 1.7));
+  float fil = 0.7 + 0.5 * sk_noise3(vec3(atan(p.z, p.x) * 18.0, p.y * 18.0, 3.0));
+  float umbra = 1.0 - smoothstep(0.1, 0.16, sa + (sk_noise3(sd * 9.0) - 0.5) * 0.04);
+  float penum = (1.0 - smoothstep(0.14, 0.3, sa + (sk_noise3(sd * 7.0) - 0.5) * 0.05)) * (1.0 - umbra);
+  surf = mix(surf, surf * vec3(0.5, 0.2, 0.08) * fil, penum * 0.85);
+  surf = mix(surf, vec3(0.04, 0.01, 0.0), umbra);
 
-  vec3 v1 = sk_voronoi3(pc);
-  // granulo: centro caliente, carriles intergranulares oscuros
-  float gran = smoothstep(0.0, 0.34, v1.y);
-  float core = 1.0 - smoothstep(0.0, 0.62, v1.x);
-  float h = 0.05 + 0.50 * gran + 0.28 * core * gran;
-#if SK_LAYERS > 1
-  // segunda capa, más fina y a otra velocidad (supergranulación/microgranulación)
-  vec3 v2 = sk_voronoi3(pc * 2.3 + vec3(-t * 1.6, t * 1.1, 4.7));
-  float g2 = smoothstep(0.0, 0.3, v2.y);
-  h = h * (0.72 + 0.28 * g2) + 0.07 * (v2.z - 0.5);
-#endif
-  // variación de celda y pulso lento de cada granulo
-  h += (v1.z - 0.5) * 0.14 + 0.06 * sin(uTime * 0.9 + v1.z * 40.0);
+  // ---- limbo oscuro
+  surf *= 0.55 + 0.45 * pow(ndv, 0.7);
 
-  // manchas solares: zonas amplias y oscuras con penumbra
-  float spotN = sk_fbm3(p * 1.7 + so + vec3(t * 0.12, 0.0, 0.0), SK_OCT);
-  float spot = smoothstep(0.60, 0.72, spotN);
-  float penum = smoothstep(0.54, 0.62, spotN);
-  h = mix(h, h * 0.45, penum * 0.6);
-  h = mix(h, 0.05, spot * 0.85);
+  diffuse.rgb = vec3(0.02, 0.005, 0.0);                                    // sin albedo: la luz es propia
+  sk_emis += surf * 1.05 * breath;
 
-  // brillo sube con la velocidad y con el impacto
-  float heat = clamp(uSpeed, 0.0, 1.0) * 0.35   // uSpeed en 0..1
-     + uImpact * 0.6 + uHeat;
-  h = clamp(h + heat * 0.25, 0.0, 1.0);
+  // ---- bucles coronales entre manchas (parpadean con una onda)
+  float flick = 0.55 + 0.45 * sin(uTime * 2.4 + dot(p, vec3(9.0, 7.0, 5.0)));
+  float loop = max(max(ss_arc(p, S0, S2, 0.028, uTime).x, ss_arc(p, S0, S1, 0.03, uTime + 2.0).x), max(ss_arc(p, S2, S3, 0.026, uTime + 4.0).x, ss_arc(p, S1, S3, 0.024, uTime + 6.0).x));
+  sk_emis += mix(vec3(1.0, 0.4, 0.08), vec3(1.0, 0.9, 0.65), 0.45) * loop * (0.5 + 0.9 * flick) * (1.0 - umbra);
 
-  vec3 col = snRamp(h);
-  float lum = 0.75 + 1.5 * smoothstep(0.45, 1.0, h) + heat * 1.0;
-  // oscurecimiento suave de limbo (como el Sol real) para dar volumen
-  float ld = mix(1.0, 0.62, pow(limb, 1.6));
-  vec3 emis = col * lum * ld;
+  // ---- corona en el borde
+  float rim = 1.0 - ndv;
+  sk_emis += mix(uPalAccent, vec3(1.0, 0.95, 0.85), 0.35) * (pow(rim, 6.0) * 2.0 + pow(rim, 2.6) * 0.3) * breath * (1.0 + heat * 0.8);
 
-  // protuberancias: lenguas de fuego en el limbo, animadas
-  float pr = sk_noise3(p * 4.0 + so + vec3(0.0, t * 2.2, t * 1.4));
-  pr = pr * 0.6 + 0.4 * sk_noise3(p * 9.0 + so - vec3(t * 3.0));
-  float prom = pow(limb, 2.4) * smoothstep(0.35, 0.85, pr);
-  emis += uPalAccent * prom * (1.8 + 1.4 * heat);
-  emis += uPalGlow * pow(limb, 5.0) * 0.8;
-
-#if SK_CORONA > 0
-  // corona: halo rojizo-blanco muy en el borde con rayos radiales
-  float rays = sk_noise3(p * 6.0 + so + vec3(t * 1.2));
-  emis += mix(uPalBase, uPalSecondary, 0.45) * pow(limb, 7.0) * (0.9 + 1.6 * rays) * (1.0 + heat);
-#endif
-
-  // sombras de manchas sin emisión extra; el albedo es oscuro (la luz la pone la emisión)
-  diffuse.rgb = mix(uPalBase * 0.16, vec3(0.04, 0.008, 0.0), spot);
-  sk_dRough = 0.2 + 0.12 * (1.0 - gran);
-  sk_dMetal = -0.3;
-  sk_emis += emis;
-
-#if SK_RELIEF > 0
-  // relieve sutil de granos: normal empujada por el gradiente del campo
-  sk_nPert += sk_noiseGrad(pc * 1.3, 0.05) * 0.05;
-#endif
+  // ---- supernova: onda expansiva desde la mancha principal
+  float shock = exp(-pow((a0 - (1.0 - uImpact) * 3.2) * 4.5, 2.0)) * uImpact;
+  sk_emis += vec3(1.0, 0.85, 0.6) * shock * 4.0 + uPalSecondary * uImpact * 0.6;
+  sk_dRough = 1.0;
+  sk_dMetal = -1.0;
 }
-`;
-
-export default {
-  glsl,
-  uniforms: { uHeat: { value: 0 } },
+`,
+  uniforms: {},
+  update() {},
   quality: {
-    low: { oct: 2, layers: 1, corona: 0, relief: 0 },
-    medium: { oct: 3, layers: 1, corona: 0, relief: 0 },
-    high: { oct: 4, layers: 2, corona: 1, relief: 1 },
-  },
-  // uHeat: calor suavizado (sube al rodar rápido, decae al parar)
-  update(u, t, dt, ctx) {
-    const target = Math.min(1, ctx.speed ?? 0) * 0.6 + (ctx.impact ?? 0) * 0.4;
-    const k = 1 - Math.exp(-(dt || 0.016) * (target > u.uHeat.value ? 8 : 2.5));
-    u.uHeat.value += (target - u.uHeat.value) * k;
+    low: { gr: 5 },
+    medium: { gr: 6 },
+    high: { gr: 8 },
   },
 };

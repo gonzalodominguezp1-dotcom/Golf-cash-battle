@@ -60,14 +60,14 @@ test('event_horizon usa attractSink; SkinFX ya no lo compara por id', () => {
 });
 
 test('las skins anteriores a la colección nueva no definen los campos nuevos', () => {
-  const NUEVAS = ['antimatter_void', 'tormenta_voltaica', 'anima_errante', 'cronometro_laton', 'abyssal_tide'];
+  const NUEVAS = ['antimatter_void', 'tormenta_voltaica', 'anima_errante', 'abyssal_tide'];
   for (const s of SKINS.filter((x) => !NUEVAS.includes(x.id))) {
     assert.equal(s.fx.maxParticles, undefined, s.id);
     assert.equal(s.fx.trailRate, undefined, s.id);
   }
 });
 
-test('golpe sin soft (tormenta) ni glyph (cronometro) solo con la bandera', () => {
+test('golpe sin soft (tormenta) solo con la bandera', () => {
   const src = readFileSync(new URL('../src/game/render/skins/skinFx.js', import.meta.url), 'utf8');
   const spec = (c) => ({ cell: c });
   const full = [spec('spark'), spec('soft'), spec('glyph'), spec('coin')];
@@ -78,8 +78,7 @@ test('golpe sin soft (tormenta) ni glyph (cronometro) solo con la bandera', () =
   assert.equal(hitList(full, calm, false), full);
   assert.equal(hitList(full, calm, true), calm);
   assert.match(src, /rmDropHit: \['soft'\]/);
-  assert.match(src, /rmDropHit: \['glyph'\]/);
-  assert.equal((src.match(/rmDropHit/g) ?? []).length, 3); // 2 skins + la lectura
+  assert.equal((src.match(/rmDropHit/g) ?? []).length, 2); // 1 skin + la lectura
 });
 
 test('sinkBurst2 y sinkDecal solo se omiten con la bandera', () => {
@@ -90,7 +89,7 @@ test('sinkBurst2 y sinkDecal solo se omiten con la bandera', () => {
   assert.equal(sinkDecalAllowed({ rmNoSinkDecal: true }, false), true);
   assert.equal(sinkDecalAllowed({ rmNoSinkDecal: true }, true), false);
   assert.equal(sinkDecalAllowed({ sinkDecal: {} }, true), true);
-  assert.match(src, /anima_errante: \{[\s\S]*?rmNoSinkBurst: true[\s\S]*?cronometro_laton/);
+  assert.match(src, /anima_errante: \{[\s\S]*?rmNoSinkBurst: true[\s\S]*?abyssal_tide/);
   assert.match(src, /abyssal_tide: \{[\s\S]*?rmNoSinkDecal: true/);
 });
 
@@ -102,7 +101,7 @@ test('ruido de la cinta 0 solo con la bandera', () => {
 });
 
 // ---------------------------------------------------------------- ajustes a las referencias
-const NUEVAS = ['antimatter_void', 'tormenta_voltaica', 'anima_errante', 'cronometro_laton', 'abyssal_tide'];
+const NUEVAS = ['antimatter_void', 'tormenta_voltaica', 'anima_errante', 'abyssal_tide'];
 const asList = (x) => (x ? (Array.isArray(x) ? x : [x]) : []);
 
 test('calmList: quita celdas y destellos solo si los hay', () => {
@@ -157,9 +156,6 @@ test('skins nuevas con la bandera: sin destellos ni celdas marcadas, sin onda ni
     assert.equal(echoRing(sig.hitEcho, true), null, id);
     assert.equal(echoRing(sig.sinkEcho, true), null, id);
   }
-  // cronómetro: en la embocada con la bandera, sin el reloj (glyph) y 6 partículas
-  const cr = SKIN_SIG.cronometro_laton;
-  assert.equal(burstCount(calmList(cr.sinkFountain, cr.rmDropSink), true), 6);
   // tormenta y marea: géiser/columna de 6 con la bandera
   assert.equal(burstCount(calmList(SKIN_SIG.tormenta_voltaica.sinkFountain, undefined), true), 6);
   assert.equal(burstCount(calmList(SKIN_SIG.abyssal_tide.sinkFountain, undefined), true), 6);

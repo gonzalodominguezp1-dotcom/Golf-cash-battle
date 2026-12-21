@@ -30,6 +30,7 @@ export const STATIC_COURSE_PREVIEWS = {
   'La Selva Esmeralda': BASE + 'courses/course-19.webp',
   'El Santuario Celestial': BASE + 'courses/course-20.webp',
   'El Gran Estadio': BASE + 'courses/course-21.webp',
+  'La Estación Orbital': BASE + 'courses/course-22.webp',
   'Desempate': BASE + 'courses/tiebreak.webp',
 };
 

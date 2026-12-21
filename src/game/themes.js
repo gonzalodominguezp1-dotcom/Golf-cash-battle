@@ -539,6 +539,49 @@ export const THEMES = {
     cyberCity: true,
     cyberFog: 0x6a1758,
   },
+  // La Estación Orbital (hoyo 22): una estación en el espacio. Cielo negro azulado, el Sol blanco y duro desde la
+  // izquierda y algo por delante (el Sol del modelo de Blender está en esa dirección: sunDir apunta hacia él), luz de
+  // relleno azul de la Tierra desde la derecha y algo por delante, y mamparos de casco con franja de aviso y tira LED
+  // cian (familia de muro 'space', spaceWalls.js; colores en decor.walls). Todo lo de fuera de la pista es del modelo
+  space: {
+    sound: 'space',
+    skyTop: 0x010208,
+    skyHorizon: 0x070d22,
+    skyAway: 0x03060f,
+    sunColor: 0xfff3e0,
+    sunIntensity: 3.1,
+    // 0,8 (no 1,6): con 1,6 el halo ancho del cielo velaba todo el fondo de beige en la salida
+    sunGlow: 0.8,
+    // el cielo se dibuja primero: si no, pinta sobre el Sol, la Tierra y las naves del modelo (lejos de la pista)
+    skyFirst: true,
+    // hacia el Sol del modelo (PLATAFORMA, 2026-12-15): a la izquierda y por delante, bajo; se ve desde la salida
+    sunDir: [-0.405, 0.105, -0.909],
+    ambient: 0.6,
+    hemiSky: 0x5a78b8,
+    hemiGround: 0x161c2c,
+    // relleno azul desde la Tierra del modelo, dirección (0,437; 0,07; -0,897): a la derecha y por delante, algo por
+    // encima del horizonte para que alcance la cubierta
+    fill: { color: 0x6fa8ff, intensity: 0.7, dir: [8.74, 1.4, -17.94] },
+    groundLow: 0x1a1f2b,
+    groundMid: 0x2a3140,
+    groundHigh: 0x3c4556,
+    grass: ['#5c6676', '#4c5566'], // chapa gris azulada (solo se ve si el modelo no carga: la cubierta es del modelo)
+    terrainOffset: -0.4,
+    waterLevel: -6,
+    trees: ['round'],
+    flowers: false,
+    stars: true,
+    // sin suelo natural: ni hierba ni río (el terreno, el decorado y el fondo del motor los oculta el modelo)
+    flora: { ground: null, grass: 0, river: false },
+    // casi sin niebla: el espacio no tiene aire. Los planetas y las naves del modelo están a cientos de metros
+    fogColor: 0x02040c,
+    fogNear: 400,
+    fogFar: 2200,
+    // un poco más de exposición: la cubierta de metal oscuro se lee bien con el Sol duro
+    exposure: 1.15,
+    // reparto fijo (no plantan hierba: flora.grass 0); así no depende de las estrellas
+    grassMix: 'meadow', attractions: 'night',
+  },
 };
 
 /** Tema de un hoyo: el modo carrera (course.race) usa siempre la hora dorada, sea cual sea su course.theme. */
