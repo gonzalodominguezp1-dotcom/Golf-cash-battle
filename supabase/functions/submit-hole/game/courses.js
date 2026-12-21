@@ -1,3 +1,5 @@
+import { dcos, dsin } from './physics.js';
+
 // Cada hoyo: contorno (polígono cerrado de paredes), paredes internas,
 // setas, arena, aspas giratorias, aceleradores, bloques móviles, pendientes,
 // montículos, loopings, molinos, portales y tubos (portales con salida
@@ -170,6 +172,67 @@ const ESPACIO_CUP = [5.8, -18.4];
 const ESPACIO_ANILLO = [[7.19, -17.83], [6.37, -17.01], [5.23, -17.01], [4.41, -17.83], [4.41, -18.97], [5.23, -19.79], [6.37, -19.79], [7.19, -18.97]];
 // heatbox de una portería: palos y red de fondo (medio ancho 1,5; fondo 1 m): z = línea de gol, s = hacia dónde se aleja el fondo
 const goalWalls = (z, s) => [[[-1.5, z], [-1.5, z + s * 1]], [[-1.5, z + s * 1], [1.5, z + s * 1]], [[1.5, z + s * 1], [1.5, z]]];
+
+
+// La Galaxia Arcoíris: una pista de arcoíris que flota en el espacio y serpentea en siete tramos. Barandillas
+// redondas de luz en todo el borde salvo en el puente sin barandilla (huecos a los lados). Dos saltos de atajo
+// sobre el vacío: el de la salida cae dos tramos más abajo y el del último tramo, en la plataforma del hoyo (con
+// el asteroide de detrás para rebotar, como el roble). Contorno sacado de 01-TOOLS/blender/arcoiris/layout.py
+// (tramo de 3 m con las curvas redondeadas, el puente y la plataforma del hoyo), con números a mano (sin Math.sin)
+const ARCOIRIS_SALTO = ramp({ x: -0.78, z: 15.4, w: 1.3, d: 1.6, dir: [0, -1], lift: 0.5 });
+const ARCOIRIS_COMETA = ramp({ x: 4.5, z: -9.45, w: 1.3, d: 1.5, dir: [0, -1], h: 0.42, lift: 0.5 });
+const ARCOIRIS_LOOP = { x: 3, z: 4.7, dir: [-1, 0], len: 4.4, w: 1.6, radius: 0.85 };
+// La Ruta de las Cascadas: un recorrido largo de montaña, no un triángulo. Una serpentina de cuatro tramos unidos por
+// curvas redondas que baja por terrazas: se sale arriba (3 m), se baja a 2,2 m, a 1,2 m y al valle (0 m), y al final
+// se sube una cuesta hasta la terraza del hoyo (1 m). Las alturas son terrazas (levels: solo se ven) unidas por cuestas
+// locales (slopes con base): la cuesta frena o empuja de verdad, y la de subida devuelve abajo la bola floja.
+// - Río del segundo tramo: se cruza por el vado pegado al muro de arriba o se salta con la rampa de abajo.
+// - El valle: una charca en medio de la curva; se pasa por dentro (estrecho) o por fuera.
+// - Atajo 1: la rampa junto a la salida (hay que girar la cámara) salta el vacío al segundo tramo y se ahorra la
+//   curva y el río. Si no llega o se pasa, cae al vacío y vuelve al sitio del golpe.
+// - Atajo 2, como El Viejo Roble: la rampa del tercer tramo salta el vacío hacia el roble de fuera del cuarto tramo.
+//   Recta cae en la cuesta de subida y vuelve al valle; un poco a la izquierda llega arriba de la cuesta; y rozando
+//   el roble por su izquierda, a tope, rebota y cae junto al hoyo (hasta hoyo en uno).
+// Los arcos se calculan con dsin/dcos (deterministas) y se redondean a cm: la física da lo mismo en el navegador y en
+// el servidor. Muros redondos: las curvas, los extremos y las rocas del camino son polígonos de muchos lados.
+const r2 = (v) => Math.round(v * 100) / 100;
+/** Puntos de un arco de centro (cx, cz) y radio r, de a0 a a1 grados (sin el primero), en n tramos. */
+const arc = (cx, cz, r, a0, a1, n) => {
+  const pts = [];
+  for (let i = 1; i <= n; i++) {
+    const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180;
+    pts.push([r2(cx + r * dcos(a)), r2(cz + r * dsin(a))]);
+  }
+  return pts;
+};
+/** Muro redondo cerrado (una roca o un pilar): n lados alrededor de (cx, cz). */
+const roundWall = (cx, cz, r, n = 8) => polyline([[r2(cx + r), cz], ...arc(cx, cz, r, 0, 360, n)]);
+// cuesta local: sube `rise` metros de su pie (base) a su labio. dir = hacia dónde baja
+const climb = ({ x, z, w, d, dir, base, rise }) => {
+  const len = dir[0] !== 0 ? w : d;
+  return { x, z, w, d, dir, base, accel: r2((rise * 9.8) / (len - Math.min(0.6, len / 4))) };
+};
+const RUTA_W = 1.7; // medio ancho de cada tramo (entre centros de muro)
+const RUTA_RI = 1.8, RUTA_RO = 5.2; // radios de dentro y de fuera de las curvas
+// tramos (a lo largo de x, de -6 a 6) en z 21, 14, 7 y 0; curvas en (6; 17,5), (-6; 10,5) y (6; 3,5)
+const RUTA_OUTLINE = [
+  [-5, 22.7], [6, 22.7], ...arc(6, 17.5, RUTA_RO, 90, -90, 12),
+  [-6, 12.3], ...arc(-6, 10.5, RUTA_RI, 90, 270, 6),
+  [6, 8.7], ...arc(6, 3.5, RUTA_RO, 90, -90, 12),
+  [-6, -1.7], ...arc(-6, 0, RUTA_W, -90, -270, 6),
+  [6, 1.7], ...arc(6, 3.5, RUTA_RI, -90, 90, 6),
+  [-6, 5.3], ...arc(-6, 10.5, RUTA_RO, -90, -270, 12),
+  [6, 15.7], ...arc(6, 17.5, RUTA_RI, -90, 90, 6),
+  [-5, 19.3], ...arc(-5, 21, RUTA_W, -90, -270, 6).slice(0, -1),
+];
+// atajo 1: desde la salida, hacia el vacío (-z): cae en el segundo tramo
+const RUTA_VACIO = ramp({ x: -4, z: 20.65, w: 1.4, d: 1.4, lift: 0.5 });
+// el salto del río del segundo tramo (hacia -x)
+const RUTA_RIO = ramp({ x: 3.4, z: 13.2, w: 1.5, d: 1.4, dir: [-1, 0] });
+// atajo 2: la rampa del roble, en el tercer tramo
+const RUTA_PINO = ramp({ x: 0.2, z: 6.65, w: 1.4, d: 1.4, lift: 0.55 });
+// la charca del valle: en medio de la curva de abajo (radios 2,9 a 3,9)
+const RUTA_CHARCA = [...arc(6, 3.5, 2.9, -45, 45, 6), ...arc(6, 3.5, 3.9, 45, -45, 6), [r2(6 + 2.9 * dcos(-Math.PI / 4)), r2(3.5 + 2.9 * dsin(-Math.PI / 4))]];
 
 export const COURSES = [
   {
@@ -953,6 +1016,138 @@ export const COURSES = [
     // el salto de hiperespacio: del nicho del módulo del radar a la cubierta de mando, a la izquierda
     portals: [{ a: [-8.7, -6.6], b: [-7.6, -19.6], r: 0.42 }],
     waypoints: [[-3.4, 12], [-8.8, 10.8], [-8.8, 5.6], [8.2, -5.6], [8.2, -10.6], [-7, -12.8], [-7, -16.4], [-2, -21], [8.6, -20.6], [8.8, -18.4]],
+  },
+  {
+    name: 'La Galaxia Arcoíris',
+    tip: 'Sigue la pista de arcoíris por el espacio: el looping, el puente sin barandilla y la plataforma del hoyo. Atajos: la rampa de la salida salta dos tramos y la del cometa cae en la plataforma (o rebota en el asteroide)',
+    par: 12,
+    maxStrokes: 24,
+    theme: 'rainbow',
+    // de momento solo en Mapas: el servidor sortea 22 hoyos (course_count). Para las mesas: redesplegar submit-hole y
+    // subir course_count y course_max_strokes con una migración
+    mapsOnly: true,
+    // la cinta de colores, su canto de luz, el asteroide del atajo, la cúpula de estrellas y nebulosas, los planetas,
+    // el arco iris del cielo, las cintas de debajo y los asteroides que flotan son del modelo de Blender
+    // (01-TOOLS/blender/arcoiris). Se ocultan el suelo, el terreno, el decorado, el fondo y los laterales del motor
+    model: { url: '/models/arcoiris-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop', 'banks'], far: 1300 },
+    aimYaw: 0,
+    tee: [0, 22.4],
+    cup: [6.1, -19.7],
+    outline: [[-10.89, 0.75], [-10.6, 1.1], [-10.5, 1.54], [-10.5, 3.95], [-10.41, 4.48], [-9.98, 5.12], [-9.48, 5.41], [-8.95, 5.5], [6.5, 5.5], [7, 5.63], [7.37, 6], [7.5, 6.5], [7.5, 9.5], [7.37, 10], [7, 10.37], [6.5, 10.5], [-0.05, 10.51], [-0.48, 10.59], [-0.98, 10.88], [-1.41, 11.52], [-1.5, 12.05], [-1.49, 23.05], [-1.33, 23.66], [-0.98, 24.12], [-0.66, 24.33], [-0.1, 24.48], [0.66, 24.33], [0.98, 24.12], [1.33, 23.66], [1.5, 22.95], [1.5, 14.5], [1.63, 14], [2, 13.63], [2.5, 13.5], [9.05, 13.49], [9.66, 13.33], [9.98, 13.12], [10.33, 12.66], [10.5, 11.95], [10.5, 4.05], [10.41, 3.52], [9.98, 2.88], [9.48, 2.59], [8.95, 2.5], [-6.36, 2.5], [-6.88, 2.35], [-7.25, 1.95], [-7.36, 1.42], [-7.17, 0.91], [-6.53, 0.47], [-6.4, 0.1], [-6.4, -5.3], [-6.48, -5.59], [-6.87, -6.05], [-6.97, -6.54], [-6.83, -7.02], [-6.46, -7.37], [-5.97, -7.5], [7.95, -7.5], [8.66, -7.67], [9.12, -8.02], [9.41, -8.52], [9.5, -9.05], [9.49, -16.05], [9.41, -16.48], [9.12, -16.98], [8.27, -17.61], [8.06, -18.04], [8.19, -19.34], [8.1, -20.16], [7.73, -21.05], [7.21, -21.7], [6.54, -22.2], [5.76, -22.5], [4.94, -22.59], [4.24, -22.5], [3.46, -22.2], [2.79, -21.7], [2.27, -21.05], [1.93, -20.29], [1.81, -19.46], [1.93, -18.51], [2.27, -17.75], [2.79, -17.1], [3.46, -16.6], [4.11, -16.33], [4.94, -16.21], [5.37, -16.25], [5.92, -16.16], [6.34, -15.79], [6.5, -15.26], [6.5, -11.5], [6.37, -11], [6, -10.63], [5.5, -10.5], [-8.95, -10.5], [-9.66, -10.33], [-10.12, -9.98], [-10.41, -9.48], [-10.5, -8.95], [-10.5, -6.74], [-10.6, -6.3], [-10.89, -5.95], [-11.3, -5.76], [-11.56, -5.5], [-11.6, -5.3], [-11.6, 0.1], [-11.56, 0.3], [-11.2, 0.61]],
+    walls: [
+      // el salto de la salida, en el carril izquierdo (por la derecha se sigue la pista)
+      ...ARCOIRIS_SALTO.walls,
+      // el cuarto tramo se parte en dos carriles: arriba el looping (1,6 m), abajo el carril del cometa
+      [[5.6, 3.9], [0.4, 3.9]],
+      // el salto del cometa, en el sexto tramo (se entra por arriba: el pie mira a z -8,8)
+      ...ARCOIRIS_COMETA.walls,
+    ],
+    // estrellas: rebotan
+    bumpers: [
+      { x: 0.8, z: 20.4, r: 0.3 },
+      { x: 5, z: 11, r: 0.3 },
+      { x: 9.6, z: 7.4, r: 0.3 },
+      { x: -3.4, z: 5, r: 0.3 },
+      { x: 3.4, z: -18.4, r: 0.32 },
+      { x: 7.3, z: -21.2, r: 0.3 },
+    ],
+    // polvo de estrellas: frena
+    sand: [
+      { x: -9, z: -9, w: 2.2, d: 2.2 },
+      { x: 5, z: -17.2, w: 1.6, d: 0.9 },
+    ],
+    // cometas: aspas
+    spinners: [
+      { x: -2, z: -9.7, len: 1.5, speed: -1.1 },
+    ],
+    movers: [],
+    // aceleradores de arcoíris
+    boosts: [
+      { x: 0.75, z: 18.2, w: 1.2, d: 1.4, dir: [0, -1], speed: 9 },
+      { x: 9, z: 9.2, w: 1.6, d: 1.2, dir: [0, -1], speed: 8 },
+      { x: -6.4, z: 4, w: 1.2, d: 1.6, dir: [-1, 0], speed: 7 },
+      { x: 1.2, z: -8.2, w: 1.4, d: 0.9, dir: [1, 0], speed: 8 },
+    ],
+    loops: [ARCOIRIS_LOOP],
+    ramps: [ARCOIRIS_SALTO.ramp, ARCOIRIS_COMETA.ramp],
+    // el puente sin barandilla: a los lados, el vacío (la bola que cae vuelve al sitio del golpe)
+    pits: [
+      // edges: sin remate en el lado de fuera (allí acaba la pista, aunque no sea el borde del recuadro)
+      { poly: [[-11.5, -0.1], [-9.8, -0.1], [-9.8, -5.2], [-11.5, -5.2]], edges: { x0: false } },
+      { poly: [[-8.2, -0.1], [-6.46, -0.1], [-6.46, -5.2], [-8.2, -5.2]], edges: { x1: false } },
+    ],
+    // el asteroide detrás de la plataforma del hoyo: rebota la bola del salto largo del cometa
+    trees: [{ x: 4.6, z: -23.5, r: 0.6, h: 2.5 }],
+    waypoints: [[0.6, 13.4], [7.6, 12.2], [8.6, 5.2], [6.4, 3.2], [-0.4, 3.2], [-8.4, 3.4], [-9, -6.6], [-6, -8.2], [3.2, -8.2], [7.6, -8.6], [8, -15.2], [5.4, -18.2]],
+  },
+  {
+    name: 'La Ruta de las Cascadas',
+    tip: 'Un recorrido largo montaña abajo: baja las terrazas, cruza el río y la charca del valle y sube la última cuesta hasta el hoyo. Atajos: la rampa junto a la salida salta el vacío; la del tercer tramo, rebotando en el roble, cae junto al hoyo',
+    par: 12,
+    maxStrokes: 24,
+    // aún no se sortea en las partidas online (hace falta redesplegar submit-hole): solo en Mapas
+    mapsOnly: true,
+    theme: 'meadowDay',
+    // el decorado de Blender (01-TOOLS/blender/ruta): cascadas, poza y arroyos, rocas al pie de los muros de contención,
+    // pinos y helechos de los huecos entre tramos, el cantil del fondo y la cabaña con su rueda de agua. Solo se ve:
+    // césped, muros, agua del campo y todo lo que mueve la física son del motor
+    model: { url: '/models/ruta-blender.glb', hide: [] },
+    // la cámara sale mirando al camino (+x): para el atajo del vacío hay que girarla
+    aimYaw: 1.5708,
+    tee: [-4, 22],
+    cup: [-5, -0.2],
+    outline: RUTA_OUTLINE,
+    // las curvas y las rocas son muros redondos: sin esquinas en sus empalmes
+    roundWalls: true,
+    // las terrazas (solo se ven): salida 3 m, segundo tramo 2,2 m, tercero 1,2 m, valle 0 m y el hoyo 1 m
+    levels: [
+      { poly: [[-7, 18.9], [-0.5, 18.9], [-0.5, 23.2], [-7, 23.2]], h: 3 },
+      { poly: [[2.5, 11.9], [11.6, 11.9], [11.6, 23.2], [2.5, 23.2]], h: 2.2 },
+      { poly: [[-2, 11.9], [2.5, 11.9], [2.5, 16.1], [-2, 16.1]], h: 2.2 },
+      { poly: [[-11.6, 4.9], [-5, 4.9], [-5, 16.1], [-11.6, 16.1]], h: 1.2 },
+      { poly: [[-5, 4.9], [1, 4.9], [1, 9.1], [-5, 9.1]], h: 1.2 },
+      { poly: [[-8.2, -2.1], [-1, -2.1], [-1, 2.1], [-8.2, 2.1]], h: 1 },
+    ],
+    // las cuestas que unen las terrazas: tres de bajada y la última de subida (baja hacia el valle, +x)
+    slopes: [
+      climb({ x: 1, z: 21, w: 3, d: 3.4, dir: [1, 0], base: 2.2, rise: 0.8 }),
+      climb({ x: -3.5, z: 14, w: 3, d: 3.4, dir: [-1, 0], base: 1.2, rise: 1 }),
+      climb({ x: 2.5, z: 7, w: 3, d: 3.4, dir: [1, 0], base: 0, rise: 1.2 }),
+      climb({ x: 0.5, z: 0, w: 3, d: 3.4, dir: [1, 0], base: 0, rise: 1 }),
+    ],
+    walls: [
+      ...RUTA_VACIO.walls,
+      ...RUTA_RIO.walls,
+      ...RUTA_PINO.walls,
+      // una roca redonda en la terraza de salida
+      ...roundWall(-1.8, 20.2, 0.45),
+    ],
+    bumpers: [
+      { x: 0.4, z: 20.2, r: 0.36 },
+      { x: 3, z: 21.9, r: 0.34 },
+      { x: -0.6, z: 13, r: 0.36 },
+      { x: 5.6, z: 5.9, r: 0.36 },
+    ],
+    sand: [
+      { x: 10.5, z: 17.5, w: 1, d: 2.4 },
+      { x: -10.6, z: 13.2, w: 1.1, d: 1.6 },
+    ],
+    // un molino de agua en la curva del tercer tramo
+    spinners: [{ x: -9.7, z: 10.5, len: 1.8, speed: 1.1 }],
+    // un tronco que va y viene en la terraza del hoyo
+    movers: [{ x: -2.8, z: 0, w: 0.5, d: 0.9, axis: 'z', range: 1, speed: 1.1 }],
+    ramps: [RUTA_VACIO.ramp, RUTA_RIO.ramp, RUTA_PINO.ramp],
+    lava: [
+      // el río del segundo tramo: de lado a lado salvo el vado de arriba (z 14,4..15,55); cae al vacío por abajo
+      { poly: [[0.5, 12.5], [1.9, 12.5], [2, 13.4], [1.8, 14.4], [0.7, 14.4], [0.5, 13.5]], flow: [0, -1], water: true },
+      // la charca del valle
+      { poly: RUTA_CHARCA, flow: [0, -1], water: true },
+    ],
+    // el roble viejo, fuera del cuarto tramo
+    trees: [{ x: 0.6, z: -2.6, r: 0.5, h: 2.5 }],
+    // el hoyo en un embudo
+    mounds: [{ x: -5, z: -0.2, top: 0.25, base: 1, accel: -2.4 }],
+    waypoints: [[4.6, 21], [9.7, 17.5], [8.5, 15], [4.8, 15], [0, 15], [-6, 14], [-8.4, 12.8], [-8.4, 8.2], [-6, 8], [0.2, 8.1], [4.6, 7.6], [9.2, 6.7], [10.6, 3.5], [9.7, 0.9], [7.6, -0.9], [5, 0.3], [-2.6, 0.6]],
   },
 ];
 

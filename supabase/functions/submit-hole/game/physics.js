@@ -489,7 +489,8 @@ function airStep(course, segs, ball, dt) {
   hit = Math.max(hit, rd.hit);
   const out = { sunk: false, hit, bumper, portal: -1, air: true, landed: false, tree: tr.tree };
   if (y > 0) {
-    ball.air = { y, vy };
+    // lx, lz: de dónde salió el salto (solo para dibujarla sobre un terreno a niveles: no cambia la física)
+    ball.air = { y, vy, lx: a.lx, lz: a.lz };
     return out;
   }
   // toca el suelo: si cae en lava se quema; si no, bota o se queda rodando
@@ -510,7 +511,7 @@ function airStep(course, segs, ball, dt) {
   }
   ball.vx *= LAND_KEEP;
   ball.vz *= LAND_KEEP;
-  ball.air = -vy > HOP_MIN ? { y: 0, vy: -vy * HOP_KEEP } : null;
+  ball.air = -vy > HOP_MIN ? { y: 0, vy: -vy * HOP_KEEP, lx: ball.x, lz: ball.z } : null;
   return out;
 }
 
@@ -910,7 +911,7 @@ export function step(course, segs, ball, t, dt) {
 
   const air = ramp ? rampLaunch(course, ball, px, pz) : null;
   if (air) {
-    ball.air = { y: air.y, vy: air.vy };
+    ball.air = { y: air.y, vy: air.vy, lx: px, lz: pz };
     return { sunk: false, hit, bumper, portal, launch: true, ramp: air.ramp };
   }
 

@@ -3,6 +3,13 @@ import { register } from './index.js';
 register('results', {
   // etiquetas de golpes
   ace: '¡Hoyo en uno!',
+  // compartir (src/ui/share.js)
+  share: 'Compartir',
+  shareCopied: 'Enlace copiado: pégalo donde quieras',
+  shareFailed: 'No se pudo compartir',
+  shareAce: '¡Acabo de hacer un hoyo en uno en {game}! ¿Lo superas?',
+  shareWin: '¡He ganado una partida de {game} con {strokes} golpes! ¿Me ganas?',
+  sharePlace: 'He quedado {n}.º de {total} en {game} con {strokes} golpes. ¿Me ganas?',
   albatross: '¡Albatros!',
   eagle: '¡Eagle!',
   birdie: '¡Birdie!',
