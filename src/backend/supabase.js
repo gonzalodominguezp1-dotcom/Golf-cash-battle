@@ -65,6 +65,12 @@ export async function connectSupabase() {
   const ret = parseReturnUrl(location.href);
   if (ret) {
     if (ret.error) linkError = ret.error;
+    if (ret.tokens && ret.flow === 'recovery') {
+      // enlace de recuperación con tokens en el hash (válido en cualquier navegador)
+      const { error } = await db.auth.setSession(ret.tokens);
+      if (error) linkError = authErrorCode(error) === 'network' ? 'network' : 'link_used';
+      else recovery = true;
+    }
     if (ret.code) {
       const res = await auth.exchangeCode(ret.code);
       if (res.ok) {

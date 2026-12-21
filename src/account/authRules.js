@@ -108,12 +108,18 @@ export function parseReturnUrl(href) {
   const error = hash.get('error_code') || hash.get('error');
   const code = url.searchParams.get('code');
   // el error puede llegar sin el parámetro propio si Supabase cae en otra ruta permitida
-  if (!flow && !code && !error) return null;
-  return {
-    flow: Object.values(RETURN_FLOWS).includes(flow) ? flow : null,
+  // enlace de recuperación sin PKCE: los tokens vienen en el hash (#access_token=…&refresh_token=…&type=recovery)
+  const accessToken = hash.get('access_token');
+  const refreshToken = hash.get('refresh_token');
+  const hashType = hash.get('type');
+  if (!flow && !code && !error && !(accessToken && refreshToken)) return null;
+  const out = {
+    flow: Object.values(RETURN_FLOWS).includes(flow) ? flow : hashType === 'recovery' ? RETURN_FLOWS.recovery : null,
     code: code || null,
     error: error ? mapLinkError(error) : null,
   };
+  if (accessToken && refreshToken) out.tokens = { access_token: accessToken, refresh_token: refreshToken };
+  return out;
 }
 
 /** La misma URL sin query ni hash: lo que queda en la barra tras procesar la vuelta. */
