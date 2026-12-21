@@ -1,73 +1,139 @@
-// Damasco Imperial (P3b): acero de capas forjadas. Bandas onduladas
-// (fbm con dominio deformado) alternan capa clara pulida (#9FB3B8) y acero oscuro (#1C2326); en cada
-// frontera corre un filo verde (#10B981) y un grabado dorado (#C9A44C) sigue curvas de nivel de otro fbm.
-// El patrón se lee por reflejo: metalness 1 en todo el objeto, rough 0.18 en capas claras y 0.34 en oscuras.
-// Los deltas de rough/metal se suman a la base de la ficha (rough 0.14, metal 0.92).
-// Animación: barrido de luz que recorre las capas (velocidad ligada a uSpeed) y «respiración» del filo
-// en idle. uSeed desplaza bandas y grabado.
+// Damasco Imperial — acero damasquinado de la corte, con taracea de oro y esmeraldas.
+// Tres oficios en una sola pieza:
+//   · ACERO DAMASCO soldado por capas: bandas fluidas (campo deformado) que alternan acero pulido y acero ennegrecido
+//     por el ácido, con capas finísimas entre ellas y un velo esmeralda que se enciende en cada frontera.
+//   · TARACEA DE ORO (koftgari): una banda ecuatorial de acero azulado con una cadena de rombos de oro grabados, cada
+//     uno con una esmeralda diminuta, y dos hilos de oro que la enmarcan; y en cada polo una roseta de oro en
+//     pétalos con una gran ESMERALDA de talla en abanico.
+//   · Efectos: barrido de luz que recorre el acero, respiración del velo esmeralda y un destello de oro al golpear.
+// Material por píxel: acero y oro metálicos (acero pulido rough 0.16 / ennegrecido 0.45), esmeraldas dieléctricas.
+// Baja no ejecuta shader (material estándar + canvas).
+export default {
+  glsl: /* glsl */ `
+const float DM_FM = 1.0;
+const float DM_FR = 0.2;
 
-const glsl = /* glsl */ `
-const vec3 DM_STEEL = vec3(0.040, 0.062, 0.066);   // #1C2326 -> lineal aprox.
-const vec3 DM_LAYER = vec3(0.20, 0.34, 0.33);      // #9FB3B8 -> lineal aprox.
-const vec3 DM_EDGE  = vec3(0.005, 0.485, 0.220);      // #10B981 -> lineal aprox.
-const vec3 DM_GOLD  = vec3(0.584, 0.371, 0.073);      // #C9A44C -> lineal aprox.
+// Esmeralda de talla en abanico: d = distancia angular al centro, a = ángulo; R = radio.
+void dm_gem(float d, float a, float R, vec3 outv, float seed,
+            out float gem, out float rim, out vec3 nT, out float h, out float cutL) {
+  float rl = d / R;
+  gem = 1.0 - smoothstep(0.9, 1.0, rl);
+  rim = smoothstep(0.9, 1.0, rl) * (1.0 - smoothstep(1.25, 1.4, rl));
+  float fa = a * 1.2732395 * 0.5;                              // 8 facetas
+  float fi = floor(fa);
+  float ff = fract(fa);
+  float ring = step(0.5, rl);
+  h = sk_hash(vec3(fi, ring, seed));
+  float table = 1.0 - smoothstep(0.28, 0.34, rl);
+  nT = outv * (0.45 + 0.55 * ring) * (0.8 + 0.4 * h) * (1.0 - table);
+  cutL = max(1.0 - smoothstep(0.0, 0.08, min(ff, 1.0 - ff)), 1.0 - smoothstep(0.0, 0.05, abs(rl - 0.5))) * (1.0 - 0.5 * table);
+}
 
 void skinPattern(vec3 p, inout vec4 diffuse) {
-  float spd = clamp(uSpeed, 0.0, 1.0);
-  vec3 q = p * 2.6 + uSeed * 0.73;
+  p = normalize(p);
+  vec3 vv = normalize(vViewPosition);
+  vec3 vObj = vec3(dot(vv, vObjX), dot(vv, vObjY), dot(vv, vObjZ));
+  vec3 sd = vec3(uSeed * 0.29);
+  float lat = asin(clamp(p.y, -1.0, 1.0));
+  float lon = atan(p.z, p.x);
 
-  // Dominio deformado: las capas se pliegan y ondulan como en el acero forjado
-  float warp = sk_fbm3(q * 1.3 + 3.1, SK_FBM);
-  float ax = p.y * 7.5 + p.x * 1.2 + warp * 3.4 + uSeed * 0.11;
-  float w1 = sin(ax * 6.2831853);
-  float w2 = sin(ax * 18.849556 + warp * 11.0 + p.x * 4.0);    // rizado fino: capas dentro de las capas
-  float wave = 0.5 + 0.5 * (0.72 * w1 + 0.28 * w2);
-  float layer = smoothstep(0.22, 0.78, wave);                  // 1 = capa clara, 0 = acero oscuro
-  float edge = 1.0 - smoothstep(0.0, 0.06, abs(wave - 0.5));   // filo verde en cada frontera
+  // ================= ACERO DAMASCO =================
+  vec3 w = (vec3(sk_fbm3(p * 1.3 + sd, 2), sk_fbm3(p * 1.3 + sd + 6.0, 2), sk_fbm3(p * 1.3 + sd + 12.0, 2)) - 0.5) * 1.4;
+  float f = sk_fbm3(p * 1.4 + w + sd, SK_FBM) + 0.35 * p.y;      // las capas siguen un eje: hojas forjadas, no manchas
+  float layer = smoothstep(-0.2, 0.2, sin(f * 70.0 + w.y * 3.0));              // capa pulida / ennegrecida
+  float fine = 0.5 + 0.5 * sin(f * 260.0 + w.x * 6.0);               // láminas finísimas
+  float edge = 1.0 - smoothstep(0.0, 0.16, abs(sin(f * 70.0 + w.y * 3.0)));       // frontera entre capas
+  vec3 bright = vec3(0.5, 0.54, 0.56) * (0.8 + 0.3 * fine);
+  vec3 dark = vec3(0.045, 0.055, 0.06) * (0.7 + 0.6 * fine);
+  vec3 steel = mix(dark, bright, layer);
+  float rough = mix(0.45, 0.16, layer);
+  vec3 col = steel;
+  float met = 1.0;
+  float rou = rough;
+  vec3 nrm = vec3(0.0);
+  vec3 emis = vec3(0.0);
 
-  // Grabado dorado: curvas de nivel de un fbm distinto, solo sobre el acero oscuro
-  float gl = sk_fbm3(q * 2.3 + 9.0, SK_FBM);
-  float eng = (1.0 - smoothstep(0.0, 0.012, abs(gl - 0.5))) * (1.0 - layer);
+  // ================= BANDA ECUATORIAL de acero azulado con rombos de oro =================
+  float bandH = 0.3;
+  float inBand = 1.0 - smoothstep(bandH - 0.012, bandH, abs(lat));
+  vec3 blued = vec3(0.018, 0.03, 0.055) * (0.8 + 0.5 * fine);
+  float fx = fract(lon * 12.0 / 6.2831853);
+  float loz = abs(fx - 0.5) * 2.0 * 0.62 + abs(lat) / (bandH * 0.9) * 0.72;
+  float gLoz = (1.0 - smoothstep(0.88, 0.96, loz));                   // rombo de oro
+  float gLine = (1.0 - smoothstep(0.0, 0.012, abs(loz - 0.72))) * (1.0 - gLoz);   // filete interior
+  float wire = (1.0 - smoothstep(0.005, 0.012, abs(abs(lat) - bandH))) + (1.0 - smoothstep(0.004, 0.01, abs(abs(lat) - bandH - 0.03))) * 0.8;
+  vec3 gold = vec3(1.0, 0.64, 0.16) * (0.85 + 0.25 * sk_noise3(p * 40.0));
+  col = mix(col, blued, inBand);
+  float goldM = max(inBand * max(gLoz * 0.0 + (1.0 - smoothstep(0.55, 0.62, loz)), gLine), wire);
+  float engr = 0.5 + 0.5 * sin(lon * 240.0 + lat * 60.0);              // grabado fino sobre el oro
+  col = mix(col, gold * (0.8 + 0.25 * engr), goldM);
+  // esmeralda diminuta al centro de cada rombo
+  vec2 lc = vec2((fx - 0.5) * 0.62 * 2.0, lat / (bandH * 0.9) * 0.72);
+  float sg = (1.0 - smoothstep(0.17, 0.21, length(lc))) * inBand;
+  vec3 emerald = mix(uPalBase * 1.6, uPalAccent * 1.2, 0.5);
 
-  // Grano de forja
-  float grain = sk_fbm3(q * 6.0, SK_FBM);
+  // ================= ROSETAS POLARES con esmeralda grande =================
+  float ap = abs(p.y);
+  float pd = acos(clamp(ap, 0.0, 1.0));                                // distancia angular al polo
+  float roseta = 1.0 - smoothstep(0.46, 0.5, pd);
+  float petal = 0.5 + 0.5 * cos(lon * 8.0);
+  float pr = pd / 0.5;
+  float petalM = 1.0 - smoothstep(0.0, 0.05, pr - (0.32 + 0.6 * petal * (1.0 - petal * 0.4)));
+  float roseLine = (1.0 - smoothstep(0.0, 0.012, abs(pr - (0.32 + 0.6 * petal * (1.0 - petal * 0.4))))) ;
+  vec3 baseSteel = col;
+  col = mix(col, blued, roseta * 0.9);
+  col = mix(col, gold * (0.8 + 0.25 * engr), roseta * max(petalM * (1.0 - smoothstep(0.55, 0.7, pr) * 0.0) * step(0.28, pr), roseLine * 0.9));
+  float gR = 0.2;
+  float gemP = 0.0, rimP = 0.0, hP = 0.0, cutP = 0.0;
+  vec3 nTP = vec3(0.0);
+  {
+    vec3 outv = normalize(vec3(p.x, 0.0, p.z) + vec3(1e-4));
+    float a = (lon + 3.14159265) ;
+    dm_gem(pd, a, gR, outv * (p.y > 0.0 ? 1.0 : 1.0), 7.0 + sign(p.y), gemP, rimP, nTP, hP, cutP);
+  }
 
-  vec3 col = mix(DM_STEEL, DM_LAYER, layer);
-  col *= 0.7 + 0.6 * grain;
-  col = mix(col, col * vec3(0.8, 1.15, 1.0), 0.5);
-  col = mix(col, DM_EDGE, edge * 0.8);
-  col = mix(col, DM_GOLD, eng);
+  // ---- composición de gemas y bordes
+  vec3 gemCol = mix(emerald * mix(0.9, 0.12, hP * hP), uPalSecondary * 1.4, 0.15 * step(0.8, hP));
+  gemCol = mix(gemCol, vec3(0.8, 1.0, 0.9), cutP * 0.55);
+  col = mix(col, gemCol, gemP);
+  col = mix(col, gold * 1.05, rimP);
+  nrm += nTP * gemP;
+  met = mix(met, 0.0, gemP); rou = mix(rou, 0.04, gemP);
+  met = mix(met, 1.0, rimP); rou = mix(rou, 0.16, rimP);
+  // esmeraldas pequeñas
+  float sh = smoothstep(0.21, 0.0, length(lc));
+  col = mix(col, emerald * (0.35 + 0.9 * sh) + vec3(0.7, 1.0, 0.85) * pow(sh, 5.0) * 0.5, sg * (1.0 - gemP));
+  met = mix(met, 0.0, sg); rou = mix(rou, 0.05, sg);
+  rou = mix(rou, 0.18 + 0.12 * engr, goldM * (1.0 - sg));
+
+  // relieve: capas y grabado
+  nrm += sk_noiseGrad(p * 9.0 + sd, 0.04) * 0.05 * layer;
+  nrm += vec3(sk_noise3(p * 40.0) - 0.5, sk_noise3(p * 40.0 + 3.0) - 0.5, sk_noise3(p * 40.0 + 7.0) - 0.5) * 0.04 * goldM;
+
   diffuse.rgb = col;
+  sk_nPert += nrm;
+  sk_dMetal += met - DM_FM;
+  sk_dRough += rou - DM_FR;
 
-  // Material: metal 1 (base 0.92), rough 0.18 claro / 0.34 oscuro (base 0.14)
-  sk_dMetal += 0.08;
-  sk_dRough += mix(0.20, 0.04, layer);
-
-  // Barrido de luz: un destello que recorre las capas claras; más rápido al rodar
-  float sx = fract(p.x * 0.45 + p.z * 0.25 - uTime * (0.06 + 0.5 * spd));
-  float d = (sx - 0.5) * 9.0;
-  float sweep = exp(-d * d) * layer;
-  sk_dRough -= sweep * 0.10;
-  sk_emis += DM_LAYER * sweep * 0.6;
-
-  // Filo verde: respira en idle y se apaga algo al rodar; grabado dorado con brillo tenue
-  float breathe = 0.85 + 0.15 * sin(uTime * 1.2);
-  sk_emis += DM_EDGE * edge * 0.7 * breathe * (1.0 - spd * 0.5);
-  sk_emis += DM_GOLD * eng * 0.15;
-  // Luz propia de las capas: el acero pulido en un entorno oscuro se vería casi negro / blanco duro
-  sk_emis += col * (0.22 + 0.1 * layer);
-
-  // Relieve de las capas: la normal sigue el gradiente del fbm de dominio (variante por calidad)
-  sk_nPert = sk_noiseGrad(q * 1.5, 0.02) * (SK_NRM_F * 0.25);
+  // ---- luz propia: velo esmeralda en las fronteras de capa, barrido, esmeraldas, golpe
+  float breathe = 0.75 + 0.25 * sin(uTime * 1.4 + f * 8.0);
+  emis += uPalAccent * edge * 0.22 * breathe * (1.0 - inBand) * (1.0 - roseta);
+  vec3 sw = normalize(vec3(0.55, 0.5, 0.67));
+  float sweepPos = fract(uTime * (0.08 + 0.2 * uSpeed)) * 2.8 - 1.4;
+  float band = exp(-pow((dot(p, sw) - sweepPos) * 4.0, 2.0));
+  emis += vec3(0.8, 1.0, 0.95) * band * 0.14 * layer + gold * goldM * band * 0.5;
+  vec3 nF = normalize(p + nTP);
+  emis += gemP * emerald * (0.08 + 0.22 * pow(1.0 - abs(dot(nF, vObj)), 2.0)) + emerald * sg * 0.35;
+  emis += vec3(1.0) * gemP * smoothstep(0.86, 1.0, max(0.0, dot(nF, vObj))) * (0.6 + 0.4 * sin(uTime * 2.0 + hP * 30.0)) * 0.8;
+  emis += gold * goldM * uImpact * 1.2 + vec3(0.9, 1.0, 0.95) * uImpact * 0.3 * layer;
+  sk_emis += emis;
 }
-`;
-
-export default {
-  glsl,
+`,
   uniforms: {},
+  update() {},
   quality: {
-    low: { fbm: 2, nrm: 0 },
-    medium: { fbm: 3, nrm: 0.1 },
-    high: { fbm: 5, nrm: 0.16 },
+    low: { fbm: 2 },
+    medium: { fbm: 3 },
+    high: { fbm: 4 },
   },
 };
