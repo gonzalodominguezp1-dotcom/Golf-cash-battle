@@ -58,7 +58,7 @@ test('recargar no re-tira: misma instancia; mismo dueño, mismos valores', () =>
     x.state.wins = 1;
     x.recordMatch({ position: 1, won: true, entryFee: 0, holes: [] });
   }
-  assert.equal(c.instance('champ').seed, d.instance('champ').seed);
+  assert.equal(c.instance('laurel_imperial').seed, d.instance('laurel_imperial').seed);
 });
 
 test('un estado antiguo sin inventory se migra sin perder nada', () => {

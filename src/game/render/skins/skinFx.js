@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BALL_R } from '../../physics.js';
 import { AdditiveParticles, GroundDecals, RibbonTrail, Shockwaves, Trail } from '../effects.js';
+import { RockTrail } from './rockTrail.js';
 import { SKIN_SPRITES, releaseSkinSpriteAtlas, skinSpriteAtlas, softDotTexture } from '../textures.js';
 import { REDUCED_SPEED, STILL_TIME, calmList, continuousOpen, echoRing, hitList, particleLimit, reducedCount, reducedMotion, ribbonNoise, ribbonWave, sinkBurstAllowed, sinkDecalAllowed, trailRate } from './fxRules.js';
 
@@ -42,6 +43,22 @@ const WALL = {
 
 /** Firmas por skin (conceptos estrella). Solo lo que se aparta del tier. */
 const SIG = {
+  galaxy: {
+    // golpe: estrellas azul-ámbar + un destello; pared: chispas de polvo estelar
+    hit: [P('spark', 10, 4, 0.8, 0.1, 0.6, '#9FD8FF', { grav: 2 }), P('spark', 5, 3, 0.8, 0.09, 0.5, '#FFC27A', { grav: 2 }), P('soft', 2, 1, 1, 0.4, 0.35, 'accent', { drag: 3, grow: 1.5 })],
+    wall: [P('spark', 7, 3, 0.5, 0.09, 0.4, '#9FD8FF', { dir: 'normal', grav: 4 })],
+    trail: P('spark', 1, 0.4, 1, 0.07, 0.7, '#FFE9C8', { grav: 0.5 }),
+    // rastro de asteroides y meteoritos reales (RockTrail: una InstancedMesh). `hotSpecs` = destello aditivo de un meteorito
+    // recién nacido; `streakSpecs` = meteoro rápido hacia atrás.
+    rocks: {
+      rate: 7,
+      hot: 0.28,
+      hotSpecs: [P('ember', 6, 2.2, 0.8, 0.07, 0.5, '#FF7A1A', { grav: 0.6 })], // chispazo al nacer (sin halo redondo)
+      tailSpecs: [P('ember', 1, 1.4, 0.12, 0.09, 0.45, '#FF5A14', { dir: 'back', grav: -0.3, drag: 1.2 }), P('soft', 1, 0.9, 0.1, 0.16, 0.3, '#FF8A2A', { dir: 'back', drag: 2, grow: -0.5 })], // cola de fuego alineada con el avance
+      streakSpecs: [P('streak', 1, 7, 0, 0.8, 0.3, '#FFE9C8', { dir: 'back', drag: 0.8 }), P('spark', 6, 10, 0.02, 0.07, 0.35, '#FFD9A0', { dir: 'back', drag: 0.9 })],
+    },
+    c2: '#35D6FF',
+  },
   kintsugi_neon: {
     hit: [P('shard', 9, 4, 0.6, 0.1, 0.7, '#E8B64A', { grav: 6 }), P('spark', 4, 2, 1, 0.14, 0.2, '#FFE6FF')],
     wall: [P('spark', 8, 3, 0.5, 0.1, 0.4, '#E205FF', { dir: 'normal', grav: 4 })],
@@ -202,6 +219,8 @@ export class SkinFX {
     this.echo = null;
     this.echoX = this.echoZ = 0;
     this.lastPos = new THREE.Vector3();
+    this.rocks = null; // RockTrail (galaxy): creación perezosa
+    this.rocksLevel = -1;
 
     this.ribbon = null;
     this.ribbonSegments = 0;
@@ -266,6 +285,7 @@ export class SkinFX {
     const lv = typeof level === 'string' ? LEVEL_IDS[level] ?? 1 : Math.max(0, Math.min(2, level | 0));
     if (lv === this.level) return;
     this.level = lv;
+    if (this.rocks) this.#disposeRocks(); // se recrea con el tamaño del nuevo nivel
     const L = (this.L = LEVELS[lv]);
     this.particles.setLimit(particleLimit(L.particles, L.name, this.fx.maxParticles));
     this.decals.setLimit(L.decals);
@@ -334,6 +354,24 @@ export class SkinFX {
       this.light = null;
     }
     if (this.disc) this.disc.visible = lv >= 1;
+  }
+
+  #disposeRocks() {
+    this.rocks?.dispose();
+    this.rocks = null;
+  }
+
+  #ensureRocks() {
+    const cfg = this.sig.rocks;
+    this.rocks = new RockTrail(this.scene, {
+      level: this.level,
+      rate: cfg.rate,
+      hot: cfg.hot,
+      seed: this.seed,
+      onHot: (x, y, z) => this.#emitAll(cfg.hotSpecs, x, y, z, 0, 0, 0, 1),
+      onTail: (x, y, z, dx, dz) => this.#emitAll(cfg.tailSpecs, x, y, z, dx, 0, dz, 1),
+      onStreak: (x, y, z, dx, dz) => this.#emitAll(cfg.streakSpecs, x, y, z, dx, 0, dz, 1),
+    });
   }
 
   #disposeAura() {
@@ -621,6 +659,16 @@ export class SkinFX {
       }
     }
 
+    // rastro de rocas (galaxy): solo nace con la bola en movimiento y sin la bandera; las vivas terminan su vida siempre
+    if (this.sig.rocks) {
+      const jump = Math.abs(pos.x - this.lastPos.x) + Math.abs(pos.z - this.lastPos.z) > 3; // respawn: sin velocidad
+      const vx = jump ? 0 : (pos.x - this.lastPos.x) / Math.max(dt, 1e-4), vz = jump ? 0 : (pos.z - this.lastPos.z) / Math.max(dt, 1e-4);
+      const emitting = moving && speed > 0.6 && !rm;
+      if (!this.rocks && emitting) this.#ensureRocks();
+      if (this.rocks) this.rocks.update(dt, pos, vx, vz, moving, speed, emitting);
+    }
+    this.lastPos.copy(pos);
+
     this.particles.update(dt);
     this.decals.update(dt);
     this.shock.update(dt);
@@ -636,6 +684,7 @@ export class SkinFX {
     if (this.aura) dc++;
     if (this.shell) dc++;
     if (this.disc?.visible) dc++;
+    if (this.rocks?.mesh.visible) dc++;
     return { level: this.level, particles: this.particles.n, particleLimit: this.particles.limit, persistentDrawCalls: dc, decalLimit: this.decals.limit };
   }
 
@@ -644,6 +693,8 @@ export class SkinFX {
     this.particles.clear();
     this.decals.clear();
     this.ribbon?.clear();
+    this.rocks?.clear();
+    this.lastPos.set(1e9, 0, 1e9); // evita un salto de velocidad al reaparecer
     this.sinkT = -1;
     this.echo = null;
     this.impact = 0;
@@ -656,6 +707,7 @@ export class SkinFX {
     this.disposed = true;
     this.ribbon?.dispose();
     this.pointTrail?.dispose();
+    this.#disposeRocks();
     if (this.aura) this.#disposeAura();
     if (this.shell) this.#disposeShell();
     if (this.disc) {

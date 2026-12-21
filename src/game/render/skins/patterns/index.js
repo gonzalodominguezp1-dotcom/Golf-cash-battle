@@ -32,6 +32,22 @@ export const PATTERN_IDS = [
   'huevo_mio',
   'ojo_loco',
   'oro_diamante',
+  'lava',
+  'galaxy',
+  'prestigio_bronce',
+  'prestigio_plata',
+  'prestigio_oro',
+  'prestigio_platino',
+  'aurora_boreal',
+  'zafiro_estrella',
+  'turquesa_pulida',
+  'onix_veteado',
+  'colibri',
+  'ambar_fosil',
+  'laurel_imperial',
+  'diana_neon',
+  'fibra_veloz',
+  'doblon_oro',
 ];
 
 function stub(id) {

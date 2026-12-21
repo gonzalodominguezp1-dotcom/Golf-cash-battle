@@ -19,7 +19,27 @@ export const BAKE = {
   damascus_imperial: { view: 'head', t: 1.0, emis: 0.1 },
   tormenta_voltaica: { view: 'oblique', t: 0.4, emis: 0.9 },
   anima_errante: { view: 'oblique', t: 1.0, emis: 0.8 },
+  lava: { view: 'oblique', t: 1.0, emis: 0.6 },
+  crimson_dragon: { view: 'oblique', t: 5.0, emis: 0.7 },
+  abyssal_tide: { view: 'head', t: 4.0, emis: 0.8 },
+  rank_semanal: { view: 'oblique', t: 6.0, emis: 1.0 },
+  rank_semanal_oro: { view: 'oblique', t: 0.0, emis: 0.35 },
+  diana_neon: { view: 'head', t: 0.4, emis: 0.7 },
+  fibra_veloz: { view: 'oblique', t: 0.3, emis: 0.8, speed: 0.4 },
+  turquesa_pulida: { view: 'head', t: 0.0, emis: 0.15 },
+  onix_veteado: { view: 'oblique', t: 0.0, emis: 0.3 },
+  ambar_fosil: { view: 'oblique', t: 0.0, emis: 0.25 },
+  colibri: { view: 'oblique', t: 3.0, emis: 0.3 },
+  laurel_imperial: { view: 'oblique', t: 2.0, emis: 0.45 },
+  doblon_oro: { view: 'head', t: 4.0, emis: 0.35 },
+  galaxy: { view: 'oblique', t: 4.0, emis: 1.0 },
+  prestigio_bronce: { view: 'oblique', t: 5.5, emis: 0.6 },
+  prestigio_plata: { view: 'head', t: 5.5, emis: 0.65 },
+  prestigio_oro: { view: 'head', t: 5.5, emis: 0.8 },
+  prestigio_platino: { view: 'head', t: 5.5, emis: 0.9 },
 };
+
+
 
 const LEVEL_HIGH = 'high';
 function defines(pattern) {
@@ -50,6 +70,7 @@ window.bake = (id) => {
   for (const [k, v] of Object.entries(COMMON_UNIFORMS)) U[k] = { value: v };
   U.uTime.value = cfg.t;
   U.uSeed.value = 0;
+  U.uSpeed.value = cfg.speed ?? 0;
   U.uPalBase = { value: new THREE.Color(pal.base ?? '#ffffff') };
   U.uPalAccent = { value: new THREE.Color(pal.accent ?? '#ffffff') };
   U.uPalSecondary = { value: new THREE.Color(pal.secondary ?? pal.accent ?? '#ffffff') };
