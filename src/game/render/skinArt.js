@@ -212,6 +212,19 @@ function eyelidPass(p, c, L, red) {
     ec = lerp3(ec, col('#cf7f78'), m * 0.92);
     ec = lerp3(ec, [1, 0.9, 0.88], Math.exp(-((((x + 0.86) / 0.035) ** 2) + (((lat - 0.01) / 0.03) ** 2))) * 0.55);
     ec = lerp3(ec, col('#d99a92'), Math.exp(-(((x + 0.64 + 1.4 * lat * lat) / 0.025) ** 2)) * 0.32 * sstep(0.02, 0.08, open));
+    // vasos de la conjuntiva: troncos finos que se ramifican y se espesan hacia las comisuras
+    const angE = Math.acos(clampN(d, -1, 1));
+    const scl = sstep(0.64, 0.72, angE);
+    if (scl > 0) {
+      const vk = L.veins ?? 0.5;
+      const wq = (fbm(p[0] * 5 + 2, p[1] * 5, p[2] * 5, 2) - 0.5) * 0.35; // deformación: vasos sinuosos
+      const trunk = ridge(fbm(p[0] * 4.2 + wq, p[1] * 4.2 + wq, p[2] * 4.2 - wq, 3), 0.024);
+      const twig = ridge(fbm(p[0] * 9 + 5 + wq, p[1] * 9 - wq, p[2] * 9, 3), 0.014);
+      const hair = ridge(fbm(p[0] * 19 - 3, p[1] * 19 + wq, p[2] * 19, 2), 0.006);
+      const corner = 0.45 + 0.9 * Math.exp(-((1 - ax) * W) / 0.3); // más vasos junto a las comisuras
+      const v = clamp01((trunk * 0.9 + twig * 0.75 + hair * 0.5) * vk * corner) * scl;
+      ec = lerp3(ec, lerp3(col('#b02a2e'), col('#8a1a28'), trunk), Math.min(1, v * (0.75 + 0.5 * clamp01(red + flush * 0.5))));
+    }
     // si el párpado está caído, las pestañas del superior cuelgan por delante del iris
     if (L.lashFall && dUp > 0) ec = lerp3(ec, LASH, lashCover(lon, dUp, { sp: 0.04, len: 0.1 * L.lashFall, w: 0.012, fan: -0.5, seed: 31, W }) * 0.85 * wE);
   }
@@ -225,7 +238,12 @@ function eyelidPass(p, c, L, red) {
   const gate = 1 - sstep(0.96, 1.0, ax); // el margen solo existe entre las comisuras
   let s = col(L.skin);
   s = mul3(s, 0.93 + 0.14 * fbm(p[0] * 2.4 + 5, p[1] * 2.4, p[2] * 2.4, 2));
-  s = mul3(s, 0.965 + 0.07 * fbm(p[0] * 58, p[1] * 58, p[2] * 58, 2)); // poros
+  // textura de piel a tres escalas: poros, grano fino y microsurcos en rombo
+  const pore = fbm(p[0] * 58, p[1] * 58, p[2] * 58, 2);
+  s = mul3(s, 0.94 + 0.12 * pore);
+  s = mul3(s, 0.97 + 0.06 * noise(p[0] * 150, p[1] * 150, p[2] * 150));
+  s = mul3(s, 1 - 0.07 * Math.max(ridge(noise(p[0] * 42 + p[1] * 30, p[1] * 42 - p[2] * 30, p[2] * 42), 0.07), ridge(noise(p[0] * 30 - p[2] * 40, p[1] * 38 + p[0] * 20, p[2] * 30 + 9), 0.07)));
+  s = mul3(s, 1 - 0.1 * sstep(0.72, 0.9, pore)); // poros abiertos, más oscuros
   // rubor: más vascularizada cerca del borde y alrededor de la órbita
   s = lerp3(s, col('#c4605a'), flush * (0.5 * Math.exp(-Math.max(dm, 0) / 0.07) + 0.2 * Math.exp(-Math.max(dm, 0) / 0.35)) * wE);
   if (above) {
@@ -233,7 +251,13 @@ function eyelidPass(p, c, L, red) {
     const taper = sstep(1.0, 0.7, ax);
     s = mul3(s, 1 + 0.1 * Math.exp(-(((hA - ch * 0.45) / (ch * 0.55 + 0.02)) ** 2)) * wE); // lid abultado
     if (hA < ch) s = mul3(s, 1 - 0.22 * (L.fold ?? 0.3) * Math.exp(-(ch - hA) / 0.045) * wE); // sombra bajo el pliegue
-    s = lerp3(s, col('#7a3f33'), 0.55 * Math.exp(-(((hA - ch) / 0.011) ** 2)) * taper); // línea del pliegue
+    s = lerp3(s, col('#6a3228'), 0.78 * Math.exp(-(((hA - ch) / 0.008) ** 2)) * taper); // línea del pliegue, más fina y honda
+    s = mul3(s, 1 + 0.14 * Math.exp(-(((hA - ch - 0.016) / 0.01) ** 2)) * taper); // labio de piel que atrapa la luz
+    if ((L.fold ?? 0) > 0.5) { // párpado pesado: segundo pliegue y piel descolgada sobre el primero
+      const c2 = ch * 1.9;
+      s = lerp3(s, col('#6a3228'), 0.5 * Math.exp(-(((hA - c2) / 0.009) ** 2)) * taper);
+      s = mul3(s, 1 + 0.1 * Math.exp(-(((hA - c2 - 0.018) / 0.012) ** 2)) * taper);
+    }
     s = mul3(s, 1 + 0.08 * Math.exp(-(((hA - ch - 0.08) / 0.07) ** 2)) * wE); // luz sobre el pliegue
     s = lerp3(s, LASH, 0.8 * (1 - sstep(0.004, 0.018, hA)) * gate); // línea de raíces de pestañas
     if (gate > 0) {
@@ -251,15 +275,34 @@ function eyelidPass(p, c, L, red) {
     s = lerp3(s, col('#6b3a30'), 0.35 * (1 - sstep(0.003, 0.012, hB)) * gate); // raíz de las pestañas inferiores
     if (gate > 0) s = lerp3(s, LASH, lashCover(lon, hB, { sp: 0.06, len: 0.07 * (L.lash ?? 1), w: 0.01, fan: -0.3, seed: 47, W }) * 0.6 * gate);
   }
-  // arrugas finas del párpado y patas de gallo desde la comisura externa
+  // venas azuladas y capilares bajo la piel fina del párpado
+  const vk = L.veins ?? 0.5;
+  if (vk > 0 && wE > 0) {
+    const thin = Math.exp(-Math.max(dm, 0) / 0.2) * wE; // la piel es más fina cerca del borde
+    const wq = (fbm(p[0] * 4 + 8, p[1] * 4, p[2] * 4, 2) - 0.5) * 0.4;
+    const blue = ridge(fbm(p[0] * 7.5 + wq, p[1] * 7.5 - wq, p[2] * 7.5 + 4, 3), 0.022);
+    const cap = ridge(fbm(p[0] * 22 + 3, p[1] * 22 + wq, p[2] * 22, 2), 0.012);
+    s = lerp3(s, col('#6f5f93'), blue * thin * vk * 0.4);
+    s = lerp3(s, col('#c2494a'), cap * thin * (0.25 + flush * 0.5) * 0.45);
+  }
+  // arrugas: núcleo oscuro y, pegado, un borde iluminado (luz desde arriba) para que se lean con relieve
   const wk = L.wrinkle ?? 0.3;
   const eyeSide = 1 - sstep(1.0, 2.2, Math.abs(lon));
   if (wk > 0 && eyeSide > 0) {
-    const wr = ridge(fbm(lon * 2.5 + 3, lat * 34, 1.7, 3), 0.045);
-    s = mul3(s, 1 - 0.22 * wr * wk * Math.exp(-Math.max(dm, 0) / 0.25) * eyeSide);
+    const near = Math.exp(-Math.max(dm, 0) / 0.28) * eyeSide;
+    const warp = Math.sin(lon * 7 + 1.3) * 0.012;
+    const fld = (la, k) => fbm(lon * 2.2 + 3, (la + warp) * k, 1.7, 3);
+    for (const [k, wd, amp] of [[30, 0.034, 0.4], [66, 0.04, 0.22]]) {
+      const dk = ridge(fld(lat, k), wd);
+      const lt = ridge(fld(lat - 0.016, k), wd) * (1 - dk);
+      s = mul3(s, 1 - amp * dk * wk * near + 0.11 * lt * wk * near);
+    }
     const ox = lon - W, oy = lat - (L.tilt ?? 0.06), r2 = Math.hypot(ox, oy);
-    const feet = ridge(fbm(Math.atan2(oy, ox) * 9, 3.3, r2 * 3, 2), 0.06);
-    s = mul3(s, 1 - 0.22 * feet * wk * sstep(0.55, 0.2, r2) * sstep(0.04, 0.16, r2) * sstep(-0.05, 0.1, ox) * eyeSide);
+    const feetW = sstep(0.6, 0.22, r2) * sstep(0.1, 0.26, r2) * sstep(-0.05, 0.1, ox) * eyeSide;
+    const ang2 = Math.atan2(oy, ox);
+    const fk = ridge(fbm(ang2 * 9, 3.3, r2 * 3, 2), 0.05);
+    const fl = ridge(fbm(ang2 * 9 + 0.12, 3.3, r2 * 3, 2), 0.05) * (1 - fk);
+    s = mul3(s, 1 - 0.2 * fk * wk * feetW + 0.07 * fl * wk * feetW);
   }
   return eyeM > 0 ? lerp3(s, ec, eyeM) : s;
 }
