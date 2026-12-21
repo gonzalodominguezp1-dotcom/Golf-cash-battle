@@ -48,6 +48,9 @@ export const PATTERN_IDS = [
   'diana_neon',
   'fibra_veloz',
   'doblon_oro',
+  'gold',
+  'diamond',
+  'emerald',
 ];
 
 function stub(id) {

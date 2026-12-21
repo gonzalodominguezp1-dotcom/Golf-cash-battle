@@ -37,6 +37,9 @@ export const BAKE = {
   prestigio_plata: { view: 'head', t: 5.5, emis: 0.65 },
   prestigio_oro: { view: 'head', t: 5.5, emis: 0.8 },
   prestigio_platino: { view: 'head', t: 5.5, emis: 0.9 },
+  gold: { view: 'oblique', t: 1.5, emis: 0.4, gain: 0.5 },
+  diamond: { view: 'oblique', t: 3.0, emis: 1.0 },
+  emerald: { view: 'oblique', t: 2.0, emis: 0.5 },
 };
 
 
@@ -101,7 +104,7 @@ void main() {
   sk_dRough = 0.0; sk_dMetal = 0.0; sk_emis = vec3(0.0); sk_nPert = vec3(0.0);
   vec4 diffuse = vec4(uPalBase, 1.0);
   skinPattern(p, diffuse);
-  vec3 c = diffuse.rgb * 0.8 + sk_emis * ${cfg.emis.toFixed(3)};
+  vec3 c = diffuse.rgb * ${(0.8 * (cfg.gain ?? 1)).toFixed(3)} + sk_emis * ${cfg.emis.toFixed(3)};
   c = 1.0 - exp(-c * 1.35);                       // filmic suave: las emisiones HDR no queman
   gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
 }`;
