@@ -45,6 +45,12 @@ function dimpleNormal(level) {
   return dimples[file];
 }
 
+/** Textura horneada de Baja (imagen estática en public/): carga asíncrona; mientras llega la bola muestra el color base. */
+function bakedTexture(path) {
+  const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
+  return new THREE.TextureLoader().load(`${base}${path}`);
+}
+
 function seedValue(seed) {
   const n = Number.isFinite(seed) ? seed : 0;
   return ((Math.abs(n) * 0.6180339887) % 1) * 64;
@@ -107,16 +113,21 @@ export function createSkinMaterial(skin, opts = {}, deps) {
 
   if (level === 'low') {
     // Baja: material estándar + textura canvas horneada (con hoyuelos pintados), sin shader ni animación
-    const map = new THREE.CanvasTexture(deps.canvas(skin, true));
+    // Skins con shader: su textura de Baja es el propio patrón horneado (scripts/bake-low-skins); el resto, el canvas pintado
+    const baked = !!skin.lowTex;
+    const map = baked ? bakedTexture(skin.lowTex) : new THREE.CanvasTexture(deps.canvas(skin, true));
     map.colorSpace = THREE.SRGBColorSpace;
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    const glow = baked && skin.lowEmissive > 0;
     material = new THREE.MeshStandardMaterial({
       ...base,
       // sin shader por píxel el metal sería uniforme y comería los colores de la textura: en Baja se modera
-      metalness: shiny ? Math.min(base.metalness, 0.55) : base.metalness,
+      metalness: baked ? Math.min(base.metalness, 0.2) : shiny ? Math.min(base.metalness, 0.55) : base.metalness,
+      roughness: baked ? Math.max(base.roughness, 0.4) : base.roughness,
       map,
-      emissive: legacy.emissive ? new THREE.Color(legacy.emissive) : new THREE.Color(0),
-      emissiveIntensity: legacy.emissiveIntensity ?? 0,
+      emissive: glow ? new THREE.Color(0xffffff) : legacy.emissive ? new THREE.Color(legacy.emissive) : new THREE.Color(0),
+      emissiveMap: glow ? map : null,
+      emissiveIntensity: glow ? skin.lowEmissive : legacy.emissiveIntensity ?? 0,
     });
     disposables.push(map);
   } else {
