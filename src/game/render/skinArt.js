@@ -152,7 +152,116 @@ function eyeballPixel(p, skin) {
   const hl1 = Math.exp(-(((sx + 0.2) / 0.085) ** 2 + ((sy - 0.2) / 0.06) ** 2));
   const hl2 = Math.exp(-(((sx - 0.17) / 0.03) ** 2 + ((sy + 0.15) / 0.03) ** 2));
   c = lerp3(c, [1, 1, 1], clamp01((hl1 * 0.85 + hl2 * 0.6) * (d > 0 ? 1 : 0)));
-  return c;
+  // párpados: solo las variantes que los declaran (`eye.lid`); Ojo Loco base sigue siendo el globo desnudo
+  return e.lid ? eyelidPass(p, c, e.lid, red) : c;
+}
+
+// ---------------------------------------------------------------- párpados
+// Coordenadas del ojo: lon (horizontal, + hacia el lado externo) y lat (vertical, + hacia arriba), en radianes
+// desde el centro del iris. La abertura es una almendra entre el borde del párpado superior (yu) y del inferior (yl);
+// fuera de ella es piel: margen con línea de pestañas, pliegue, abultamiento, surco y bolsa bajo el ojo, arrugas finas,
+// poros y rubor. Dentro, el globo recibe la sombra del párpado, la línea de agua rosada, el menisco lagrimal y la
+// carúncula del ángulo interno. Todo en función de `lid` (ver las dos variantes en progress/skins.js).
+const LASH = col('#140a0a');
+const clampN = (x, a, b) => (x < a ? a : x > b ? b : x);
+
+/** Cobertura 0..1 de una fila de pestañas: `h` es la altura sobre el borde, `lon` la posición a lo largo del párpado. */
+function lashCover(lon, h, o) {
+  if (h <= 0 || h > o.len) return 0;
+  const lon0 = lon - o.fan * (lon / o.W) * h; // abanico: las externas se abren hacia fuera
+  const i = Math.round(lon0 / o.sp);
+  const hi = hash3(i, o.seed, 3), hj = hash3(i, o.seed, 9);
+  const Li = o.len * (0.55 + 0.45 * hi); // cada pestaña, su largo
+  if (h > Li) return 0;
+  const dist = Math.abs(lon0 - (hj - 0.5) * 0.12 * h - i * o.sp);
+  const w = o.w * Math.pow(1 - h / Li, 0.6); // se afina hacia la punta
+  return 1 - sstep(w * 0.5, w, dist);
+}
+
+function eyelidPass(p, c, L, red) {
+  const d = -p[0], sx = -p[2], sy = p[1];
+  const lon = Math.atan2(sx, d);
+  const lat = Math.asin(clampN(sy, -1, 1));
+  const W = L.width ?? 1.05;
+  const x = lon / W, ax = Math.abs(x);
+  const tilt = (L.tilt ?? 0.06) * clampN(x, -1, 1); // + sube la comisura externa, − la deja caída
+  // el vértice del párpado superior queda hacia el lagrimal; el del inferior, hacia fuera
+  const ux = clampN((x + 0.14) / (x < -0.14 ? 0.86 : 1.14), -1, 1);
+  const lx = clampN((x - 0.12) / (x > 0.12 ? 0.88 : 1.12), -1, 1);
+  const yu = tilt + L.hu * Math.pow(1 - ux * ux, 0.9);
+  const yl = tilt - L.hl * Math.pow(1 - lx * lx, 1.05);
+  const dUp = yu - lat, dLow = lat - yl;
+  const open = Math.min(dUp, dLow, (1 - ax) * W * 0.8); // >0 dentro de la abertura
+  const eyeM = sstep(-0.006, 0.006, open);
+  const flush = L.flush ?? 0.3;
+  const wE = 1 - sstep(0.95, 1.6, ax); // la estructura del párpado no da la vuelta a la bola
+
+  // ---- globo ocular visto entre los párpados
+  let ec = c;
+  if (eyeM > 0) {
+    const sh = L.shadow ?? 0.6;
+    ec = mul3(ec, Math.max(0.2, 1 - sh * 0.62 * Math.exp(-Math.max(dUp, 0) / 0.13) - 0.22 * Math.exp(-Math.max(dLow, 0) / 0.07) - 0.28 * Math.exp(-((1 - ax) * W) / 0.14)));
+    // borde interno (mucosa) del párpado superior
+    ec = lerp3(ec, col('#8f3a36'), (1 - sstep(0, 0.026, dUp)) * 0.7);
+    // línea de agua del inferior: rosada, más roja cuanto más rubor, con el menisco lagrimal brillando encima
+    const water = (1 - sstep(0.028, 0.05, dLow)) * 0.85;
+    ec = lerp3(ec, lerp3(col('#e8aaa0'), col('#c23a3a'), clamp01(flush + red * 0.4)), water);
+    ec = lerp3(ec, [1, 1, 1], Math.exp(-(((dLow - 0.062) / 0.008) ** 2)) * 0.3 * sstep(0.1, 0.3, 1 - ax));
+    // carúncula (el montículo rosa del lagrimal) con su brillo húmedo, y la pliega semilunar junto a ella
+    const m = sstep(-0.7, -0.86, x);
+    ec = lerp3(ec, col('#cf7f78'), m * 0.92);
+    ec = lerp3(ec, [1, 0.9, 0.88], Math.exp(-((((x + 0.86) / 0.035) ** 2) + (((lat - 0.01) / 0.03) ** 2))) * 0.55);
+    ec = lerp3(ec, col('#d99a92'), Math.exp(-(((x + 0.64 + 1.4 * lat * lat) / 0.025) ** 2)) * 0.32 * sstep(0.02, 0.08, open));
+    // si el párpado está caído, las pestañas del superior cuelgan por delante del iris
+    if (L.lashFall && dUp > 0) ec = lerp3(ec, LASH, lashCover(lon, dUp, { sp: 0.04, len: 0.1 * L.lashFall, w: 0.012, fan: -0.5, seed: 31, W }) * 0.85 * wE);
+  }
+  if (eyeM >= 1) return ec;
+
+  // ---- piel
+  const mid = (yu + yl) * 0.5;
+  const above = lat >= mid;
+  const hA = lat - yu, hB = yl - lat; // altura sobre el borde superior / bajo el inferior
+  const dm = above ? hA : hB;
+  const gate = 1 - sstep(0.96, 1.0, ax); // el margen solo existe entre las comisuras
+  let s = col(L.skin);
+  s = mul3(s, 0.93 + 0.14 * fbm(p[0] * 2.4 + 5, p[1] * 2.4, p[2] * 2.4, 2));
+  s = mul3(s, 0.965 + 0.07 * fbm(p[0] * 58, p[1] * 58, p[2] * 58, 2)); // poros
+  // rubor: más vascularizada cerca del borde y alrededor de la órbita
+  s = lerp3(s, col('#c4605a'), flush * (0.5 * Math.exp(-Math.max(dm, 0) / 0.07) + 0.2 * Math.exp(-Math.max(dm, 0) / 0.35)) * wE);
+  if (above) {
+    const ch = L.crease * (1.1 - 0.25 * ax); // altura del pliegue sobre el borde
+    const taper = sstep(1.0, 0.7, ax);
+    s = mul3(s, 1 + 0.1 * Math.exp(-(((hA - ch * 0.45) / (ch * 0.55 + 0.02)) ** 2)) * wE); // lid abultado
+    if (hA < ch) s = mul3(s, 1 - 0.22 * (L.fold ?? 0.3) * Math.exp(-(ch - hA) / 0.045) * wE); // sombra bajo el pliegue
+    s = lerp3(s, col('#7a3f33'), 0.55 * Math.exp(-(((hA - ch) / 0.011) ** 2)) * taper); // línea del pliegue
+    s = mul3(s, 1 + 0.08 * Math.exp(-(((hA - ch - 0.08) / 0.07) ** 2)) * wE); // luz sobre el pliegue
+    s = lerp3(s, LASH, 0.8 * (1 - sstep(0.004, 0.018, hA)) * gate); // línea de raíces de pestañas
+    if (gate > 0) {
+      const lk = L.lash ?? 1;
+      const base = 0.17 * lk * (1 - ax ** 3) * (0.7 + 0.3 * (x + 1) * 0.5); // largas fuera, cortas junto al lagrimal
+      const row1 = lashCover(lon, hA, { sp: 0.036, len: base, w: 0.014, fan: 0.9, seed: 11, W });
+      const row2 = lashCover(lon + 0.018, hA, { sp: 0.036, len: base * 0.72, w: 0.012, fan: 0.7, seed: 23, W });
+      s = lerp3(s, LASH, Math.max(row1, row2) * 0.92 * gate);
+    }
+  } else {
+    const trough = 0.17;
+    const bag = (L.puff ?? 0.3) * Math.exp(-(((hB - trough * 0.45) / 0.09) ** 2)) * wE;
+    s = mul3(s, 1 + 0.07 * bag); // bolsa
+    s = lerp3(s, col(L.bag ?? '#9a6a72'), 0.5 * (L.puff ?? 0.3) * Math.exp(-(((hB - trough) / 0.05) ** 2)) * (1 - sstep(0.85, 1, ax)) * wE); // surco / ojera
+    s = lerp3(s, col('#6b3a30'), 0.35 * (1 - sstep(0.003, 0.012, hB)) * gate); // raíz de las pestañas inferiores
+    if (gate > 0) s = lerp3(s, LASH, lashCover(lon, hB, { sp: 0.06, len: 0.07 * (L.lash ?? 1), w: 0.01, fan: -0.3, seed: 47, W }) * 0.6 * gate);
+  }
+  // arrugas finas del párpado y patas de gallo desde la comisura externa
+  const wk = L.wrinkle ?? 0.3;
+  const eyeSide = 1 - sstep(1.0, 2.2, Math.abs(lon));
+  if (wk > 0 && eyeSide > 0) {
+    const wr = ridge(fbm(lon * 2.5 + 3, lat * 34, 1.7, 3), 0.045);
+    s = mul3(s, 1 - 0.22 * wr * wk * Math.exp(-Math.max(dm, 0) / 0.25) * eyeSide);
+    const ox = lon - W, oy = lat - (L.tilt ?? 0.06), r2 = Math.hypot(ox, oy);
+    const feet = ridge(fbm(Math.atan2(oy, ox) * 9, 3.3, r2 * 3, 2), 0.06);
+    s = mul3(s, 1 - 0.22 * feet * wk * sstep(0.55, 0.2, r2) * sstep(0.04, 0.16, r2) * sstep(-0.05, 0.1, ox) * eyeSide);
+  }
+  return eyeM > 0 ? lerp3(s, ec, eyeM) : s;
 }
 
 // ------------------------------------------------- oro y diamante (camo)
