@@ -125,7 +125,7 @@ export function createSkinMaterial(skin, opts = {}, deps) {
       normalMap: dimpleNormal(level),
       normalScale: new THREE.Vector2(finish.dimples ?? 0.8, finish.dimples ?? 0.8),
       clearcoat: legacy.clearcoat ?? finish.clearcoat ?? 0,
-      clearcoatRoughness: legacy.clearcoatRoughness ?? finish.clearcoatRoughness ?? preset.clearcoatRoughness,
+      clearcoatRoughness: Math.max(0.08, legacy.clearcoatRoughness ?? finish.clearcoatRoughness ?? preset.clearcoatRoughness), // mínimo 0,08: más fino deja un destello puntual que parpadea al rodar
       iridescence: legacy.iridescence ?? finish.iridescence ?? preset.iridescence,
       iridescenceIOR: legacy.iridescenceIOR ?? 1.6,
       sheen: preset.sheen,

@@ -8,20 +8,22 @@ import * as THREE from 'three';
 const W = 256, H = 128;
 const cache = new Map();
 
+// Intensidades moderadas: el estudio ilumina también el difuso de la bola (vía envMapIntensity) y con valores
+// de 3-4,5 superaba al sol del mapa y saturaba las skins claras. Los metales siguen dando destellos por encima de 1.
 /** Cajas de luz: [longitud, latitud, semi-ancho, semi-alto, intensidad, tinte(0 neutro, 1 rim A, 2 rim B)] en radianes. */
 const LIGHT_BOXES = [
-  [0.0, 0.75, 0.8, 0.28, 3.2, 0], // softbox superior frontal (key)
-  [2.2, 0.2, 0.2, 0.7, 2.0, 0], // tira lateral
-  [-2.2, 0.2, 0.2, 0.7, 2.0, 0], // tira lateral opuesta
-  [3.14, 0.55, 0.7, 0.22, 1.6, 0], // contraluz trasero
+  [0.0, 0.75, 0.8, 0.28, 1.8, 0], // softbox superior frontal (key)
+  [2.2, 0.2, 0.2, 0.7, 1.1, 0], // tira lateral
+  [-2.2, 0.2, 0.2, 0.7, 1.1, 0], // tira lateral opuesta
+  [3.14, 0.55, 0.7, 0.22, 0.9, 0], // contraluz trasero
 ];
 const DARK_BOXES = [
-  [0.0, 0.75, 1.0, 0.32, 4.5, 0], // key neutro: da forma y color propio a los metales sin lavar
-  [2.4, 0.25, 0.2, 0.65, 2.2, 0], // tira neutra lateral
-  [-2.4, 0.25, 0.2, 0.65, 2.2, 0],
-  [1.1, 0.1, 0.16, 0.85, 4.0, 1], // rim A
-  [-1.1, 0.1, 0.16, 0.85, 4.0, 2], // rim B
-  [3.14, 0.3, 0.6, 0.16, 2.6, 1],
+  [0.0, 0.75, 1.0, 0.32, 2.7, 0], // key neutro: da forma y color propio a los metales sin lavar
+  [2.4, 0.25, 0.2, 0.65, 1.3, 0], // tira neutra lateral
+  [-2.4, 0.25, 0.2, 0.65, 1.3, 0],
+  [1.1, 0.1, 0.16, 0.85, 2.4, 1], // rim A
+  [-1.1, 0.1, 0.16, 0.85, 2.4, 2], // rim B
+  [3.14, 0.3, 0.6, 0.16, 1.6, 1],
 ];
 
 function bake(dark, tintA, tintB) {
