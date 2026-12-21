@@ -17,7 +17,7 @@
 //
 // Las carpetas game/ y antibot/ son copias de src (pnpm run sync:functions).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { COURSES, TIEBREAK_COURSE } from './game/courses.js';
+import { COURSE_SLOTS, tiebreakCourseId, tiebreakScore } from './game/courses.js';
 import { replayHole, MAX_SHOTS_PER_HOLE } from './game/replay.js';
 import { SIM_VERSION } from './game/version.js';
 import { assessRisk, holeSignals } from './antibot/risk.js';
@@ -50,12 +50,14 @@ Deno.serve(async (req) => {
     admin.from('app_config').select('value').eq('key', 'max_strokes').single(),
   ]);
   if (!t) return json({ error: 'match_not_found' }, 404);
-  const courseIndex = hole < t.courses.length ? t.courses[hole] : -1;
-  const course = hole < t.courses.length ? COURSES[courseIndex] : hole === t.courses.length ? TIEBREAK_COURSE : null;
+  // tras el último hoyo, el desempate: un hoyo más en el mapa que sortea el id de la partida
+  const tiebreak = hole === t.courses.length;
+  const courseIndex = tiebreak ? tiebreakCourseId(tournament) : t.courses[hole];
+  const course = COURSE_SLOTS[courseIndex];
   if (!course) return json({ error: 'wrong_hole' }, 400);
 
   const clean = shots.map((s: { tick: unknown; yaw: unknown; power: unknown }) => ({ tick: s?.tick, yaw: s?.yaw, power: s?.power }));
-  const r = replayHole(course, clean, { maxStrokes: Number(cfg?.value ?? 8), endTick: hole < t.courses.length ? end ?? null : null });
+  const r = replayHole(course, clean, { maxStrokes: Number(cfg?.value ?? 8), endTick: end ?? null });
   if (!r.ok) return json({ error: 'invalid_shots', reason: 'reason' in r ? r.reason : null }, 422);
 
   // el antibots no debe impedir apuntar el hoyo si falla
@@ -71,7 +73,8 @@ Deno.serve(async (req) => {
     p_hole: hole,
     p_shots: clean,
     p_strokes: r.strokes,
-    p_distance: r.distance,
+    // en el desempate, la columna guarda el resultado entero en un número (menor gana)
+    p_distance: tiebreak ? tiebreakScore(r) : r.distance,
     p_sunk_tick: r.sunkTick ?? null,
     p_dq: !!r.timedOut,
   });
@@ -97,7 +100,7 @@ async function checkRisk(admin: any, user: string, tournament: string, hole: num
   if (error) throw error;
   const holes = input.holes.map((h: { course: number; strokes: number; waits: number[]; drags: (number | null)[] }) => ({
     ...h,
-    par: h.course >= 0 ? COURSES[h.course]?.par ?? 3 : 0,
+    par: h.course >= 0 ? COURSE_SLOTS[h.course]?.par ?? 3 : 0,
   }));
   const risk = assessRisk(holes, input.baseline, input.rules ?? {});
   const set = await admin.rpc('_set_risk', { p_user: user, p_score: risk.score, p_flags: risk.flags, p_stats: risk.stats });

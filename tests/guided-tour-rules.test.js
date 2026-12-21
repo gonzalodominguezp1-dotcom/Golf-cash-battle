@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   UI_STEPS, GAME_STEPS, HUD_KEYS, LOOK_RAD, AIM_TURN_RAD, POWER_MIN, PROGRESS_VERSION,
   progressKey, startGuided, planUi, uiView, uiNext, uiPrev, chooseMap, leavePlay, gameView, gameEvent,
-  skipTour, finishTour, serialize, restore, resumeRoute, blocksNav, canChooseMap,
+  skipTour, finishTour, serialize, restore, resumeRoute, blocksNav,
   sampleEvents, holeElements, nearestElement, touchesElement, projectPoint, hudPlan,
   spotHole, placeBubble, unionRect, tourKey, playKey, gameSnapshot, tapHandlers, playGone, REATTACH_MS,
   CONTINUE_MS, CONTINUE_STEPS, canContinue, continueDue, isForeignRoute,

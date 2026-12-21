@@ -94,12 +94,9 @@ export function uiPrev(state, plan) {
   return i <= 0 ? state : freeze({ ...state, ui: plan[i - 1].id });
 }
 
-/** El desempate no tiene hoyo: no sirve para terminar el tutorial (no se puede embocar). */
-export const canChooseMap = (map) => map !== 'tiebreak';
-
 /** En Mapas, elegir un hoyo empieza (o retoma) la Parte 2. */
-export function chooseMap(state, map) {
-  if (state?.phase !== 'maps' || !canChooseMap(map)) return state;
+export function chooseMap(state) {
+  if (state?.phase !== 'maps') return state;
   return freeze({ ...state, phase: 'game', game: state.game ?? GAME_STEPS[0], acc: {} });
 }
 

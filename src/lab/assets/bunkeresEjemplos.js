@@ -4,13 +4,13 @@
 // la maqueta y su índice como semilla (como en el juego). Mismas luces en los dos lados (las de la escena).
 import * as THREE from 'three';
 import { registerAsset } from '../assetRegistry.js';
-import { COURSES, TIEBREAK_COURSE } from '../../game/courses.js';
+import { COURSES } from '../../game/courses.js';
 import { THEMES } from '../../game/themes.js';
 import { BALL_R } from '../../game/physics.js';
 import { bunkerStyleOf, makeBunker } from '../../game/render/assets/bunkeres.js';
 import { oldBunker } from './bunkeresPatch.js';
 
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 const themeIdOf = (theme) => Object.keys(THEMES).find((k) => THEMES[k] === theme) ?? null;
 /** Primer hoyo del tema con arena. */
 const sandCourseOf = (theme) => ALL.find((c) => c.theme === themeIdOf(theme) && c.sand?.length) ?? null;

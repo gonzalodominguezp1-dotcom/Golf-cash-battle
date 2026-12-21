@@ -120,7 +120,7 @@ function loadFlagTextures() {
 export function buildCourse(scene, course, theme) {
   const [hx, hz] = course.cup;
   // modo carrera (course.race): sin hoyo ni banderín (se acaba en la meta), y sin la diana del desempate
-  const cupless = course.noCup || !!course.race;
+  const cupless = !!course.race;
   const relief = hasRelief(course);
   // sin cuestas solo suben las zonas elevadas (tiers), que son llanas
   const lift = relief ? (x, z) => groundHeight(course, x, z) : course.tiers ? (x, z) => tierHeight(course, x, z) : () => 0;
@@ -241,7 +241,7 @@ export function buildCourse(scene, course, theme) {
     cupRim.group.position.set(hx, hc + (theme.cyberCity ? 0.006 : 0.003), hz);
     cupRim.group.traverse((o) => (o.renderOrder = -1));
     scene.add(cupInside, cupBottom, cupRim.group);
-  } else if (course.noCup) scene.add(bullseye(hx, hz));
+  }
   // volcán: el hoyo es un cráter con lava brillante dentro, luz y halo
   const lavaCup = theme.lava && !cupless ? lavaCrater(scene, hx, hz, cupInside, cupBottom, theme.decor?.cupHalo) : null;
   if (lavaCup) lavaCup.group.position.y = hc;
@@ -1095,26 +1095,6 @@ function lavaCrater(scene, hx, hz, cupInside, cupBottom, haloStyle) {
   };
 }
 
-// Diana del desempate: anillos de colores, gana la bola que pare más cerca del centro
-function bullseye(x, z) {
-  const g = new THREE.Group();
-  const colors = [0xff3d7f, 0xffffff, 0xffc93d, 0xffffff, 0x3dd6ff, 0xffffff, 0xff3d7f];
-  const step = 0.32;
-  colors.forEach((c, i) => {
-    const r0 = (colors.length - 1 - i) * step, r1 = r0 + step;
-    const m = new THREE.Mesh(
-      i === colors.length - 1 ? new THREE.CircleGeometry(r1, 40) : new THREE.RingGeometry(r0, r1, 48),
-      new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, emissive: c, emissiveIntensity: 0.15 }),
-    );
-    m.rotation.x = -Math.PI / 2;
-    m.position.y = 0.002 + i * 0.0004;
-    m.receiveShadow = true;
-    g.add(m);
-  });
-  g.position.set(x, 0, z);
-  return g;
-}
-
 // Comprueba si un muro corta la línea de visión 3D entre la cámara y la pelota. `wallH`: altura del cuerpo del
 // muro (la del muro nuevo, WALL_BODY_H_NEW; los muros de hoy pasan WALL_H)
 export function wallBlocksBall(cam, ball, [ax, az], [bx, bz], lift, wallH = WALL_BODY_H_NEW) {
@@ -1280,7 +1260,7 @@ function reliefSurface(course, material) {
     const cx = (pos[a * 3] + pos[b * 3] + pos[c * 3]) / 3, cz = (pos[a * 3 + 2] + pos[b * 3 + 2] + pos[c * 3 + 2]) / 3;
     if (!insidePoly(cx, cz, course.outline)) return;
     if (cut.some((p) => insidePoly(cx, cz, p))) return;
-    if (!course.noCup && (near(a) || near(b) || near(c))) return;
+    if (near(a) || near(b) || near(c)) return;
     idx.push(a, b, c);
   };
   for (let j = 0; j < nz - 1; j++) {

@@ -4,13 +4,13 @@
 // primer hoyo del tema, llevada al centro de la maqueta. Sin luces propias en ninguno de los dos lados.
 import * as THREE from 'three';
 import { registerAsset } from '../assetRegistry.js';
-import { COURSES, TIEBREAK_COURSE } from '../../game/courses.js';
+import { COURSES } from '../../game/courses.js';
 import { THEMES } from '../../game/themes.js';
 import { BALL_R } from '../../game/physics.js';
 import { makeRamp, rampSize, rampStyleOf } from '../../game/render/assets/rampas.js';
 import { oldRamp } from './rampasPatch.js';
 
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 const themeIdOf = (theme) => Object.keys(THEMES).find((k) => THEMES[k] === theme) ?? null;
 /** Primera rampa del primer hoyo del tema, centrada (o null si el tema no tiene rampas). */
 export function labRampOf(theme) {

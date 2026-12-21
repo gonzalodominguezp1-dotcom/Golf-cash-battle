@@ -9,12 +9,12 @@
        Renderiza un hoyo con el mismo renderer que la app y deja el WebP en el DOM. -->
   <pre id="out" data-status="pending"></pre>
   <script type="module">
-    import { COURSES, TIEBREAK_COURSE } from '/src/game/courses.js';
+    import { COURSES } from '/src/game/courses.js';
     import { getCoursePreview, preloadCourseModels } from '/src/game/render/coursePreview.js';
 
     const out = document.getElementById('out');
     const name = new URLSearchParams(location.search).get('course');
-    const course = name === TIEBREAK_COURSE.name ? TIEBREAK_COURSE : COURSES.find((c) => c.name === name);
+    const course = COURSES.find((c) => c.name === name);
 
     try {
       if (!course) throw new Error(`hoyo desconocido: ${name}`);

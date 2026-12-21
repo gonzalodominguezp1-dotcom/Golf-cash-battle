@@ -4,7 +4,7 @@
 // algún hoyo, con el molino o el looping real de ese hoyo, llevado al centro de la maqueta. La luz va en los dos lados.
 import * as THREE from 'three';
 import { registerAsset } from '../assetRegistry.js';
-import { COURSES, TIEBREAK_COURSE } from '../../game/courses.js';
+import { COURSES } from '../../game/courses.js';
 import { THEMES } from '../../game/themes.js';
 import { BALL_R } from '../../game/physics.js';
 import { attractionStyle } from '../../game/render/attractions.js';
@@ -12,7 +12,7 @@ import { makeWindmill, millStyleOf } from '../../game/render/assets/molinos.js';
 import { loopStyleOf, makeLoop } from '../../game/render/assets/loopings.js';
 import { oldLoop, oldWindmill } from './atraccionesPatch.js';
 
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 const themeIdOf = (theme) => Object.keys(THEMES).find((k) => THEMES[k] === theme) ?? null;
 /** Primer hoyo del tema que tiene la atracción (key = 'windmills' | 'loops'). */
 const courseOf = (theme, key) => ALL.find((c) => c.theme === themeIdOf(theme) && c[key]?.length) ?? null;
@@ -67,7 +67,7 @@ const mouthBall = (l) => labBall(-l.dir[1] * 0.36 - l.dir[0] * 1.3, l.dir[0] * 0
 
 registerAsset({
   id: 'attraction-loop',
-  label: 'Atracciones · looping (Looping Neón, Doble Looping, El Molino del Prado y Cyberpunk2078)',
+  label: 'Atracciones · looping (El Molino del Prado y Cyberpunk2078)',
   makeOld: (rng, preset) => {
     const course = courseOf(preset.sceneTheme, 'loops');
     if (!course) return null;

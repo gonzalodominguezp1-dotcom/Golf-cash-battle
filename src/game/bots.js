@@ -246,7 +246,7 @@ export class Bot {
     const ang = Math.atan2(dx, -dz) + gauss(rng) * (0.015 + miss * 0.09);
     const dirX = Math.sin(ang), dirZ = -Math.cos(ang);
     if (course.slopes || course.mounds || course.loops || course.portals || course.lava || course.pits || course.ramps) return { dirX, dirZ, search: new PowerSearch(course, segs, ball, dirX, dirZ, target) };
-    const firm = target.isCup && !course.noCup;
+    const firm = target.isCup;
     let power = powerFor(course, segs, ball, dirX, dirZ, firm ? dist + 0.4 : dist);
     // al hoyo se le pega con firmeza: la búsqueda da justo el mínimo para llegar
     if (firm) power *= 1.15;
@@ -273,8 +273,7 @@ export class Bot {
   tick(t, dt) {
     if (this.done) return null;
     if (!isMoving(this.ball)) {
-      // desempate: un tiro y donde pare
-      if (this.strokes >= (this.course.noCup ? 1 : maxStrokesOf(this.course))) {
+      if (this.strokes >= maxStrokesOf(this.course)) {
         this.done = true;
         return { finished: true };
       }
@@ -284,15 +283,23 @@ export class Bot {
       if (this.wait <= 0 && !(this.next.search && !this.next.search.done)) {
         // modo carrera: el ritmo depende del nivel (los flojos se lo piensan más entre golpe y golpe)
         this.wait = (1 + this.rng() * 1.8) * (this.course.race ? 1 + (1 - this.player.skill) * 1.6 : 1);
-        return { shot: this.shoot(), ...step(this.course, this.segs, this.ball, t, dt) };
+        const r = { shot: this.shoot(), ...step(this.course, this.segs, this.ball, t, dt) };
+        if (r.sunk) Object.assign(this, { done: true, sunk: true, sunkTick: Math.round(t / DT) });
+        return r;
       }
     } else this.next = null; // un aspa o un bloque la ha movido: hay que volver a apuntar
     const r = step(this.course, this.segs, this.ball, t, dt);
     if (r.sunk) {
-      this.done = true;
+      Object.assign(this, { done: true, sunk: true, sunkTick: Math.round(t / DT) });
       return { ...r, finished: true };
     }
     return r;
+  }
+
+  /** Golpes, si ha embocado y cuándo, y lo que le queda hasta el hoyo. */
+  result() {
+    const { ball, course, strokes, sunk = false, sunkTick = null } = this;
+    return { strokes, sunk, sunkTick, distance: sunk ? 0 : Math.hypot(ball.x - course.cup[0], ball.z - course.cup[1]) };
   }
 
   /** Juega lo que le queda del hoyo sin render (cuando tú ya has terminado). */

@@ -7,14 +7,8 @@
  */
 export const STATIC_COURSE_PREVIEWS = {
   'Zigzag': '/courses/course-1.webp',
-  'Turbo': '/courses/course-2.webp',
   'Bloques': '/courses/course-3.webp',
-  'El Portal': '/courses/course-4.webp',
-  'Molinos': '/courses/course-5.webp',
   'La Herradura': '/courses/course-6.webp',
-  'Looping Neón': '/courses/course-7.webp',
-  'Doble Looping': '/courses/course-8.webp',
-  'Tubos Neón': '/courses/course-9.webp',
   'Molinos de Noche': '/courses/course-10.webp',
   'Las Tuberías': '/courses/course-11.webp',
   'Dentro del Volcán': '/courses/course-12.webp',
@@ -24,14 +18,12 @@ export const STATIC_COURSE_PREVIEWS = {
   'El Templo de la Selva': '/courses/course-16.webp',
   'El Glaciar': '/courses/course-17.webp',
   'El Viejo Roble': '/courses/course-18.webp',
-  'La Selva Esmeralda': '/courses/course-19.webp',
   'El Santuario Celestial': '/courses/course-20.webp',
   'El Gran Estadio': '/courses/course-21.webp',
   'La Estación Orbital': '/courses/course-22.webp',
   'Islas en las Nubes': '/courses/course-23.webp',
   'La Galaxia Arcoíris': '/courses/course-24.webp',
   'La Ruta de las Cascadas': '/courses/course-25.webp',
-  'Desempate': '/courses/tiebreak.webp',
 };
 
 /** URL de la imagen estática de un mapa, o null si no tiene (hay que renderizarla con coursePreview.js). */

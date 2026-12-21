@@ -1,0 +1,38 @@
+/* Ruleta de mapas del desempate (sigue siendo un .overlay) */
+.overlay.tb-roulette {
+  --tb-w: clamp(150px, 42vw, 240px);
+  --tb-gap: 14px;
+  flex-direction: column; gap: 22px; padding: 0; overflow: hidden;
+  backdrop-filter: none; background: rgba(4, 6, 12, 0.94);
+}
+.tb-title { margin: 0; padding: 0 16px; text-align: center; font: 900 clamp(20px, 5vw, 30px)/1.1 var(--display); color: #fff; }
+.tb-window { position: relative; width: 100%; padding: 14px 0; }
+/* la marca del centro: donde se para */
+.tb-window::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: calc(var(--tb-w) + 10px);
+  transform: translateX(-50%); border: 3px solid #6dffb5; border-radius: 16px; box-shadow: 0 0 24px rgba(16, 185, 129, 0.55);
+  pointer-events: none;
+}
+.tb-track {
+  --tb-end: calc(var(--tb-index) * (var(--tb-w) + var(--tb-gap)) * -1);
+  display: flex; gap: var(--tb-gap); width: max-content; margin: 0; list-style: none;
+  padding: 0 0 0 calc(50vw - var(--tb-w) / 2);
+  transform: translateX(var(--tb-end));
+  animation: tb-spin var(--tb-spin) cubic-bezier(0.12, 0.72, 0.12, 1) both;
+}
+.tb-card {
+  flex: none; width: var(--tb-w); border-radius: 12px; overflow: hidden; background: #111827; opacity: 0.75;
+  display: flex; flex-direction: column;
+}
+.tb-card img, .tb-noimg { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.tb-card b { padding: 8px 6px; font: 800 13px/1.2 var(--display); color: #fff; text-align: center; }
+.tb-roulette.is-done .tb-card { opacity: 0.3; transition: opacity 0.3s; }
+.tb-roulette.is-done .tb-card.is-winner { opacity: 1; }
+
+@keyframes tb-spin {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--tb-end)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-track { animation: none; }
+}

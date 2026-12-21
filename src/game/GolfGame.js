@@ -789,7 +789,7 @@ export class GolfGame {
     this.inDrop = false;
     this.endTick = null; // paso en el que se acabó el tiempo (se manda al servidor)
     this.sunkTick = null; // paso en el que embocaste
-    this.firstSunkTick = course.noCup ? null : firstSunkTick;
+    this.firstSunkTick = firstSunkTick;
     this.limitTicks = timeLimit != null && Number.isFinite(timeLimit) && timeLimit > 0 ? Math.round(timeLimit / DT) : null;
     this.timerShown = undefined;
     this.camTurns = 0; // giros de cámara desde el último tiro, para el antibots
@@ -1109,7 +1109,6 @@ export class GolfGame {
   }
 
   #noteSunk(tick) {
-    if (this.course.noCup) return;
     if (this.firstSunkTick == null || tick < this.firstSunkTick) this.firstSunkTick = tick;
   }
 
@@ -1198,7 +1197,7 @@ export class GolfGame {
   /** Los rivales que no han embocado cuando se acaba el tiempo. Devuelve si se ha acabado. */
   #disqualifyLateBots(tick) {
     const dl = this.deadlineTick;
-    if (dl == null || this.course.noCup || tick <= dl) return false;
+    if (dl == null || tick <= dl) return false;
     for (const b of this.bots ?? []) {
       // los jugadores reales dicen ellos mismos si se quedaron sin tiempo
       if (b.done || b.remote) continue;
@@ -1208,14 +1207,10 @@ export class GolfGame {
     return true;
   }
 
-  /** Desempate: distancia final de cada rival al objetivo. */
-  botDistances() {
+  /** Cómo ha quedado cada rival (para puntuar el desempate). Va después de finishBots(). */
+  botResults() {
     const out = {};
-    for (const b of this.bots ?? []) {
-      if (b.remote) continue;
-      if (!b.done) b.finishInstantly(this.t);
-      out[b.player.id] = Math.hypot(b.ball.x - this.course.cup[0], b.ball.z - this.course.cup[1]);
-    }
+    for (const b of this.bots ?? []) if (!b.remote) out[b.player.id] = b.result();
     return out;
   }
 
@@ -1720,7 +1715,7 @@ export class GolfGame {
     const el = this.cupMarker;
     if (!el) return;
     const c = this.course;
-    const show = !c.noCup && !c.race && !this.sunk && !this.timedOut && !this.paused && this.intro >= 1 && !this.overview
+    const show = !c.race && !this.sunk && !this.timedOut && !this.paused && this.intro >= 1 && !this.overview
       && !isMoving(this.ball) && this.distanceToCup() > 2.5;
     if (!show) {
       if (!el.hidden) el.hidden = true;
@@ -1751,7 +1746,6 @@ export class GolfGame {
 
   #executeShot(power, dragTicks = 16, turns = 1) {
     if (power < 0.05 || isMoving(this.ball) || this.sunk || this.timedOut) return;
-    if (this.course.noCup && this.strokes >= 1) return;
     if (!this.#raceGo()) return; // modo carrera: nadie tira antes del semáforo
     const shot = quantizeShot(this.yaw, power);
     const v = shotVelocity(shot.yaw, shot.power);
@@ -1839,7 +1833,6 @@ export class GolfGame {
         return;
       }
       if (this.paused || !this.course || this.sunk || this.timedOut || this.locked || this.intro < 1) return;
-      if (this.course.noCup && this.strokes >= 1) return;
       if (this.overview) {
         // En la vista completa del mapa no se tira: con el dedo se gira la maqueta
         // dos dedos: pellizco (zoom de la maqueta)
@@ -2259,7 +2252,7 @@ export class GolfGame {
 
   /** ¿Va a entrar en el próximo medio segundo un golpe largo? Para la cámara lenta. */
   #willSinkSoon() {
-    if (!this.course || this.sunk || this.course.noCup || this.course.race || !isMoving(this.ball)) return false;
+    if (!this.course || this.sunk || this.course.race || !isMoving(this.ball)) return false;
     const speed = Math.hypot(this.ball.vx, this.ball.vz);
     if (speed < 1.2 || this.distanceToCup() > 1.8) return false;
     const sim = { ...this.ball };
@@ -2416,19 +2409,17 @@ export class GolfGame {
       }
       // el hoyo tiene borde: suena el golpe contra el canto y, si al final se sale, "¡uy!"
       const toCup = Math.hypot(this.ball.x - this.course.cup[0], this.ball.z - this.course.cup[1]);
-      if (!this.course.noCup) {
-        if (r.lip) {
-          sfx.lip();
-          this.particles.puff(pos, 0xffffff, 4, 0.8, 0.1);
-          this.#addShake(0.1);
-          this.lipped = true;
-        }
-        if (this.lipped && !r.sunk && !this.ball.cup && toCup > CUP_R + 0.1) {
-          this.lipped = false;
-          this.skinFx.onLip(pos);
-          if (this.genericFx.lip) this.particles.puff(pos, 0xffffff, 6, 1, 0.12);
-          this.onLip?.();
-        }
+      if (r.lip) {
+        sfx.lip();
+        this.particles.puff(pos, 0xffffff, 4, 0.8, 0.1);
+        this.#addShake(0.1);
+        this.lipped = true;
+      }
+      if (this.lipped && !r.sunk && !this.ball.cup && toCup > CUP_R + 0.1) {
+        this.lipped = false;
+        this.skinFx.onLip(pos);
+        if (this.genericFx.lip) this.particles.puff(pos, 0xffffff, 6, 1, 0.12);
+        this.onLip?.();
       }
       const sand = inSand(this.course, this.ball.x, this.ball.z);
       if (sand && !this.wasInSand && wasMoving) {

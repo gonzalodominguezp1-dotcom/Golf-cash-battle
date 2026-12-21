@@ -1,5 +1,6 @@
 // Reglas puras de la pantalla de resultado: veredictos, etiquetas y números. Sin DOM.
 import { t } from '../screens/texts/index.js';
+import { readTiebreak } from '../game/courses.js';
 import { fmt } from '../screens/shared.js';
 import '../screens/texts/results.js';
 
@@ -95,7 +96,7 @@ export function scoreboard({ rows, pars, final = false, outOfTime = null }) {
         payout: r.payout > 0 ? r.payout : null,
         notes: [
           outside && t('results.botTag'),
-          r.tiebreak != null && t('results.rowTiebreak', { d: r.tiebreak.toFixed(2) }),
+          r.tiebreak != null && t('results.rowTiebreak', { r: tiebreakText(readTiebreak(r.tiebreak)) }),
           r.me && outOfTime != null && t('results.rowOutOfTime', { n: outOfTime }),
         ].filter(Boolean),
       };
@@ -119,10 +120,26 @@ export function scoreTone(strokes, par) {
   return 'worse';
 }
 
+/** «3 golpes en 21.4 s» o, sin embocar, «8 golpes, a 2.10 m». */
+export function tiebreakText({ strokes, sunk, seconds, distance }) {
+  const n = t(strokes === 1 ? 'results.tbStroke' : 'results.tbStrokes', { n: strokes });
+  if (!sunk) return t('results.tbMissed', { n, d: distance.toFixed(2) });
+  return seconds == null ? n : t('results.tbSunk', { n, s: seconds.toFixed(1) });
+}
+
+// por cuánto se ha perdido el desempate: golpes, tiempo o metros, lo primero que os separe
+function nearTiebreak({ mine, best }) {
+  const a = readTiebreak(mine), b = readTiebreak(best);
+  if (a.strokes !== b.strokes) return t(a.strokes - b.strokes === 1 ? 'results.nearTiebreakOne' : 'results.nearTiebreak', { d: a.strokes - b.strokes });
+  if (b.sunk && a.sunk) return t('results.nearTiebreakTime', { s: Math.max(0, a.seconds - b.seconds).toFixed(1) });
+  if (b.sunk) return t('results.nearTiebreakCup');
+  return t('results.nearTiebreakDistance', { d: Math.max(0, a.distance - b.distance).toFixed(2) });
+}
+
 /** Frase honesta del «casi», o `null` si no hay (ganas o la diferencia es de 4 golpes o más). */
 export function nearMiss({ myTotal, winnerTotal, tiebreak = null }) {
   if (tiebreak && tiebreak.position > 1 && tiebreak.mine != null && tiebreak.best != null) {
-    return t('results.nearTiebreak', { d: Math.max(0, tiebreak.mine - tiebreak.best).toFixed(2) });
+    return nearTiebreak(tiebreak);
   }
   const diff = myTotal - winnerTotal;
   if (!(diff > 0) || diff >= NEAR_LIMIT) return null;

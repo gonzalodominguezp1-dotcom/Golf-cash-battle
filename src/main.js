@@ -24,7 +24,7 @@ import { ROULETTE_NAME, ZONES, colorOf, isPlenary, rouletteCourse, spinNumber, z
 import { rouletteSelectView } from './ui/rouletteUi.js';
 import './screens/texts/roulette.js';
 import { createBackend } from './backend/index.js';
-import { COURSES, MATCH_COURSE_COUNT, TIEBREAK_COURSE } from './game/courses.js';
+import { COURSE_SLOTS, COURSES, MATCH_COURSE_IDS, readTiebreak, tiebreakCourseId, tiebreakScore } from './game/courses.js';
 import { Bot } from './game/bots.js';
 import { segmentsOf } from './game/physics.js';
 import { enterFinale, isMuted, leaveFinale, setAmbientVolume, setMusicVolume, setMuted, setMusic, setSfxVolume, setVolume, sfx, stopMusic, unlockAudio } from './game/audio.js';
@@ -41,7 +41,7 @@ import { mountAuth } from './ui/authScreen.js';
 import { LiveRoom } from './match/LiveRoom.js';
 import { seatLook } from './match/playerRules.js';
 import { finishLocalMatch, recordLocalHole, recordOnce, settleLocalMatch } from './match/matchClose.js';
-import { botSkinsOf, buildRoster, liveStandings, roundComplete, seededRng, waitingExit, withBotSkins } from './match/liveRules.js';
+import { botSkinsOf, buildRoster, humanLeaders, liveStandings, roundComplete, roundReady, seededRng, waitingExit, withBotSkins } from './match/liveRules.js';
 import { createLiveClose } from './match/liveClose.js';
 import { notify } from './ui/notifyPopup.js';
 import { createNotifier } from './ui/notifier.js';
@@ -89,6 +89,8 @@ import './screens/texts/results.js';
 import './screens/texts/replay.js';
 import './screens/texts/sala.js';
 import { tiebreakNotice } from './ui/resultScreen.js';
+import { showTiebreakRoulette } from './ui/tiebreakRoulette.js';
+import { tiebreakText } from './ui/resultRules.js';
 import { prestigeUnlocked, scoreLabel } from './ui/resultRules.js';
 import { peekJustVerified, takeJustVerified } from './account/verifiedChannel.js';
 import { createWelcome } from './ui/welcomeFlow.js';
@@ -106,7 +108,7 @@ const boot = createBoot({ marginMs: 3000 });
 boot.bundle();
 let backend, wallet, matches;
 // práctica forzada con #hoyoN: siempre local, no toca el servidor
-const practice = new MatchService(new LocalWallet(), Math.random, MATCH_COURSE_COUNT);
+const practice = new MatchService(new LocalWallet(), Math.random, MATCH_COURSE_IDS);
 const progress = new Progress();
 // miniaturas de skins guardadas (IndexedDB) a memoria cuanto antes: las <img> salen ya con su imagen
 warmThumbs();
@@ -141,7 +143,7 @@ const gamePreloader = createGamePreloader({
 });
 /** Lo que se prepara: el primer hoyo de la partida con la skin equipada y la calidad de ahora. */
 const warmRequest = (courseIndex, ghosts) => ({
-  course: COURSES[courseIndex],
+  course: COURSE_SLOTS[courseIndex],
   courseIndex,
   skin: progress.skin,
   instance: progress.instance(progress.skin.id),
@@ -535,10 +537,11 @@ async function startMatch(tier, rematchOf = null) {
   perf.mark('join:end');
   if (PERF && !forced) {
     // ?perfcourses=3,7,11: mapas forzados solo en práctica (nunca en mesas de pago ni en vivo)
-    const fc = forcedCourses(location.search, tier, COURSES.length);
-    if (fc) match.courses = fitCourses(fc, match.courses.length);
+    const fc = forcedCourses(location.search, tier, COURSE_SLOTS.length);
+    const ids = fc?.filter((i) => COURSE_SLOTS[i]); // los retirados se ignoran
+    if (ids?.length) match.courses = fitCourses(ids, match.courses.length);
   }
-  if (forced) Object.assign(match, { courses: [forced.hole - 1], holes: 1, forceTie: forced.tie });
+  if (forced) Object.assign(match, { courses: [COURSE_SLOTS[forced.hole - 1] ? forced.hole - 1 : 0], holes: 1, forceTie: forced.tie });
   let warm = null;
   // la búsqueda vive fuera de la pantalla: la sala (src/screens/matchmaking.js) y el aviso flotante la pintan,
   // y sigue aunque se vuelva al lobby; aquí solo se van rellenando los asientos
@@ -581,7 +584,7 @@ async function startMatch(tier, rematchOf = null) {
   perf.mark('room:end');
   if (search.ended) return quit();
   search.finish();
-  const first = COURSES[match.courses[0]];
+  const first = COURSE_SLOTS[match.courses[0]];
   playHole(match, 0, { prepared: gamePreloader.take(warm, warmKey(first)) });
 }
 
@@ -591,8 +594,7 @@ async function startMatch(tier, rematchOf = null) {
  * Pantalla de juego. mode 'hole' es un hoyo normal; 'tiebreak' es el hoyo
  * sin agujero del desempate (un tiro, gana el más cercano).
  */
-function playScreen(match, { course, title, subtitle, players, onDone, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, freePlay = false, onRestartHole = null, onSelectMap = null, rivals = null, live = false, onGame = null, onShots = null, prepared = null, reuse = false, courseNumber = null, place = () => ({}), race = false, tutorial = null }) {
-  const tiebreak = !!course.noCup;
+function playScreen(match, { course, title, subtitle, players, onDone, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, freePlay = false, onRestartHole = null, onSelectMap = null, rivals = null, live = false, onGame = null, onShots = null, prepared = null, reuse = false, courseNumber = null, place = () => ({}), race = false, tutorial = null, tiebreak = false }) {
   // F3: hoyo siguiente de la misma partida (o Modo Libre siguiente/repetir): mismo juego, mismo renderer
   const keep = reusableGame({ reuse, live, prepared });
   // sin hoyo preparado (otro hoyo, Modo Libre, desempate…) no queda ninguno a medias: un solo contexto de partida
@@ -624,8 +626,8 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
       <div class="intro-banner">
         <small>${subtitle}</small>
         <strong>${course.name}</strong>
-        <span>${race ? `Modo Carrera · ${course.race.laps} vuelta · ${course.race.length.toFixed(0)} m · gana el mejor tiempo` : freePlay ? `Modo Libre · Par ${course.par} · Sin tiempo ni rivales` : tiebreak ? 'Deja la bola lo más cerca de la diana' : `Par ${course.par}`}</span>
-        ${course.tip && !tiebreak ? `<em>${course.tip}</em>` : ''}
+        <span>${race ? `Modo Carrera · ${course.race.laps} vuelta · ${course.race.length.toFixed(0)} m · gana el mejor tiempo` : freePlay ? `Modo Libre · Par ${course.par} · Sin tiempo ni rivales` : tiebreak ? `Desempate · Par ${course.par}` : `Par ${course.par}`}</span>
+        ${course.tip ? `<em>${course.tip}</em>` : ''}
       </div>
       <div class="overview-banner"><span class="ov-mouse">Vista General del Mapa · Mueve el ratón para orbitar · Pulsa <kbd>Espacio</kbd> para volver</span><span class="ov-touch">Vista del mapa · Desliza para girarla · Pellizca para el zoom</span></div>
       <div class="cup-banner"></div>
@@ -664,7 +666,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
     let shownStrokes = 0;
     const paintStrokes = (n) => {
       if (!strokeMarker) return;
-      const s = strokeMarkerState({ strokes: n, par: course.par, max: maxStrokesOf(course), tiebreak });
+      const s = strokeMarkerState({ strokes: n, par: course.par, max: maxStrokesOf(course) });
       strokeMarker.hidden = s.hidden;
       strokeMarker.style.setProperty('--sm-color', s.color);
       strokeMarker.classList.toggle('last', s.last);
@@ -687,7 +689,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
     const mapBtn = view.querySelector('.map-btn');
     const stageEl = view.querySelector('.stage');
     const timerEl = view.querySelector('.hole-timer');
-    const showDistance = () => distEl && (distEl.textContent = `${game.distanceToCup().toFixed(tiebreak ? 2 : 1)} m`);
+    const showDistance = () => distEl && (distEl.textContent = `${game.distanceToCup().toFixed(1)} m`);
     const netEl = view.querySelector('.net-stats');
     if (netEl) mountNetStats(netEl, { ping: backend?.ping });
     // avisos menores (lava, agua, rivales…): solo en Modo Libre
@@ -785,10 +787,6 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
         power.classList.toggle('full', p >= 1);
       },
       onRival: (p, st) => {
-        if (tiebreak) {
-          if (st.done) setChip(p.id, 'OK', true);
-          return;
-        }
         if (st.dq) {
           setChip(p.id, 'DQ', true);
           return;
@@ -798,7 +796,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
       },
       onStroke: (n) => {
         if (n > 0) onShots?.(game.shots);
-        if (!tiebreak) setChip('me', n, false);
+        setChip('me', n, false);
         paintStrokes(n);
         hint.classList.add('gone');
         view.querySelector('.desktop-controls-bar')?.classList.add('fade-out');
@@ -839,10 +837,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
       onFall: () => notify(`${icon('pit')} ¡Al agujero! Vuelves al sitio del golpe`, '#ffc400'),
       onRest: (n) => {
         showDistance();
-        if (tiebreak) {
-          setChip('me', `${game.distanceToCup().toFixed(2)}m`, true);
-          playScope.timeout(() => finish(n), 900);
-        } else if (!freePlay && n >= maxStrokesOf(course)) finish(n);
+        if (!freePlay && n >= maxStrokesOf(course)) finish(n);
       },
     };
     // tutorial guiado (Parte 2): escucha los avisos del juego; puede retener el final del hoyo (src/ui/guidedTour.js)
@@ -922,7 +917,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
 }
 
 function playHole(match, index, { prepared = null, reuse = false } = {}) {
-  const course = COURSES[match.courses[index]];
+  const course = COURSE_SLOTS[match.courses[index]];
   perf.setContext({ hole: index, course: course.name, courseIndex: match.courses[index] });
   playScreen(match, {
     course,
@@ -937,7 +932,7 @@ function playHole(match, index, { prepared = null, reuse = false } = {}) {
       const dq = g.timedOut;
       // F3: el hoyo siguiente se construye mientras se ve el resultado de este (nunca durante el hoyo)
       const nxt = nextToPrepare({ mode: match.service === practice ? 'practice' : 'local', index, holes: match.holes });
-      if (nxt?.kind === 'hole') prepareNextHole(COURSES[match.courses[nxt.index]], botSkinsOf(match, match.players));
+      if (nxt?.kind === 'hole') prepareNextHole(COURSE_SLOTS[match.courses[nxt.index]], botSkinsOf(match, match.players));
       match.myHoles[index] = { strokes, par: course.par };
       match.lastHole = { strokes, par: course.par, dq }; // el final lo enseña como franja «Último hoyo»
       const last = index + 1 >= match.holes;
@@ -974,7 +969,7 @@ const toRow = (p) => ({
 /** Tarjeta de golpes: una casilla por hoyo de la partida; null los que faltan por jugar. */
 const holeCard = (match) => Array.from({ length: match.holes }, (_, i) => match.myHoles?.[i] ?? null);
 /** Par de cada hoyo de la partida, sacado del curso (no de la tarjeta: un hoyo sin golpes propios también tiene par). */
-const holePars = (match) => Array.from({ length: match.holes }, (_, i) => COURSES[match.courses[i]]?.par ?? null);
+const holePars = (match) => Array.from({ length: match.holes }, (_, i) => COURSE_SLOTS[match.courses[i]]?.par ?? null);
 
 /** Lo que el estado final enseña de tu progreso (XP, marco, racha, recompensas). */
 function finalExtras(gained) {
@@ -1037,66 +1032,81 @@ function afterLastHole(match) {
   const tied = leaders(match.players);
   if (tied.length < 2) return showResults(match);
   const meTied = tied.some((p) => !p.isBot);
+  const courseId = tiebreakCourseId(match.id);
   const overlay = tiebreakNotice({
     tier: match.tier,
     tied: tied.map((p) => toRow(p)),
     total: tied[0].total,
     meTied,
     onPlay: async () => {
-      if (!meTied) {
-        overlay.remove(); // si no, el aviso taparía el resultado
-        return simulateTiebreak(match, tied);
-      }
+      overlay.remove(); // si no, el aviso taparía la ruleta y el resultado
+      if (!(await spinTiebreak(courseId))) return;
+      if (!meTied) return simulateTiebreak(match, tied, courseId);
       await waitNextHole();
-      if (!overlay.isConnected) return;
-      playTiebreak(match, tied);
+      playTiebreak(match, tied, courseId);
     },
   });
   // F3: el desempate se construye mientras se ve este aviso (solo si lo juegas tú)
   const nxt = nextToPrepare({ mode: match.service === practice ? 'practice' : 'local', index: match.holes - 1, holes: match.holes, tied: meTied });
-  if (nxt?.kind === 'tiebreak') prepareNextHole(TIEBREAK_COURSE, botSkinsOf(match, tied));
+  if (nxt?.kind === 'tiebreak') prepareNextHole(COURSE_SLOTS[courseId], botSkinsOf(match, tied));
   layers.showNotice(overlay);
 }
 
-function playTiebreak(match, tied) {
-  perf.setContext({ tiebreak: true });
+/** Ruleta de mapas hasta el que toca. false si se ha salido mientras giraba. */
+async function spinTiebreak(courseId) {
+  const roulette = showTiebreakRoulette({ courses: COURSES, winner: COURSE_SLOTS[courseId] });
+  const here = stillHere();
+  layers.showNotice(roulette.el);
+  await roulette.done;
+  const still = here() && roulette.el.isConnected;
+  roulette.el.remove();
+  return still;
+}
+
+function playTiebreak(match, tied, courseId) {
+  const course = COURSE_SLOTS[courseId];
+  perf.setContext({ tiebreak: true, course: course.name, courseIndex: courseId });
   playScreen(match, {
-    course: TIEBREAK_COURSE,
+    course,
     reuse: true,
+    tiebreak: true,
     title: 'Desempate',
-    subtitle: 'Muerte súbita',
+    subtitle: course.name,
     players: tied,
     place: () => holePlace({ index: match.holes, holes: match.holes, tiebreak: true }),
-    onDone: (g, _strokes, banner) => {
-      const distances = { me: g.distanceToCup(), ...g.botDistances() };
+    onDone: (g, strokes, banner) => {
+      g.finishBots();
+      const scores = { me: tiebreakScore({ strokes, sunk: g.sunk, sunkTick: g.sunkTick, distance: g.distanceToCup() }) };
+      for (const [id, r] of Object.entries(g.botResults())) scores[id] = tiebreakScore(r);
       // la partida ya está decidida: se cierra, paga y suma la XP ahora. Lo que se cancela al salir es enseñar el final
-      settleLocalMatch(match, distances, recordMatch).catch(() => {}); // si falla, showResults lo intenta y deja reintentar
-      const winner = Object.entries(distances).sort((a, b) => a[1] - b[1])[0][0];
-      banner(winner === 'me' ? '¡El más cercano!' : 'Casi…');
-      playScope.timeout(() => showResults(match, distances), 1400);
+      settleLocalMatch(match, scores, recordMatch).catch(() => {}); // si falla, showResults lo intenta y deja reintentar
+      const winner = Object.entries(scores).sort((a, b) => a[1] - b[1])[0][0];
+      banner(winner === 'me' ? '¡Desempate ganado!' : 'Casi…');
+      playScope.timeout(() => showResults(match, scores), 1400);
     },
   });
 }
 
-// si no estás en el empate, los rivales empatados tiran sin pantalla
-function simulateTiebreak(match, tied) {
-  const segs = segmentsOf(TIEBREAK_COURSE);
-  const distances = {};
+// si no estás en el empate, los rivales empatados juegan sin pantalla
+function simulateTiebreak(match, tied, courseId) {
+  const course = COURSE_SLOTS[courseId];
+  const segs = segmentsOf(course);
+  const scores = {};
   for (const p of tied) {
-    const bot = new Bot(p, TIEBREAK_COURSE, segs, Math.random);
+    const bot = new Bot(p, course, segs, Math.random);
     bot.finishInstantly(0);
-    distances[p.id] = Math.hypot(bot.ball.x - TIEBREAK_COURSE.cup[0], bot.ball.z - TIEBREAK_COURSE.cup[1]);
+    scores[p.id] = tiebreakScore(bot.result());
   }
-  showResults(match, distances);
+  showResults(match, scores);
 }
 
 // ---------- resultados ----------
 
-/** Metros del desempate: los tuyos, el mejor y tu puesto (null si no jugaste el desempate). */
-function tiebreakInfo(distances) {
-  if (distances?.me == null) return null;
-  const sorted = Object.values(distances).sort((a, b) => a - b);
-  return { mine: distances.me, best: sorted[0], position: sorted.indexOf(distances.me) + 1 };
+/** Desempate: tu resultado (tiebreakScore), el mejor y tu puesto (null si no lo jugaste). */
+function tiebreakInfo(scores) {
+  if (scores?.me == null) return null;
+  const sorted = Object.values(scores).sort((a, b) => a - b);
+  return { mine: scores.me, best: sorted[0], position: sorted.indexOf(scores.me) + 1 };
 }
 
 /** Suma la XP, la victoria y la racha. Solo se pasa a los cierres de matchClose.js, que la llaman una vez por partida. */
@@ -1381,7 +1391,7 @@ function playLiveHole(live, index) {
   const { match } = live;
   tutorialView?.closeTutorial(); // la partida empieza: el tutorial no se queda encima (ya cuenta como visto)
   app.querySelector('.overlay')?.remove();
-  const course = COURSES[match.courses[index]];
+  const course = COURSE_SLOTS[match.courses[index]];
   perf.setContext({ hole: index, course: course.name, courseIndex: match.courses[index] });
   live.hole = index;
   live.game = null;
@@ -1515,7 +1525,7 @@ const liveClose = createLiveClose({
   record: (live) => recordOnce({
     match: live.match,
     rows: liveRanking(live).all,
-    parOf: (i) => COURSES[live.match.courses[i]].par,
+    parOf: (i) => COURSE_SLOTS[live.match.courses[i]].par,
     record: recordMatch,
   }),
   stopLive: () => stopLive(),
@@ -1529,7 +1539,7 @@ const liveClose = createLiveClose({
 // ---------- espera y resultado en vivo (ResultScreen) ----------
 
 /** Tu tarjeta en vivo: lo jugado hasta ahora y null en lo que falta. */
-const liveCard = (match) => Array.from({ length: match.holes }, (_, i) => (match.me.scores?.[i] != null ? { strokes: match.me.scores[i], par: COURSES[match.courses[i]].par } : null));
+const liveCard = (match) => Array.from({ length: match.holes }, (_, i) => (match.me.scores?.[i] != null ? { strokes: match.me.scores[i], par: COURSE_SLOTS[match.courses[i]]?.par ?? null } : null));
 
 /** Estado «waiting»: ya has terminado y faltan jugadores reales. */
 function waitingModel(live, pendingOf) {
@@ -1542,9 +1552,13 @@ function waitingModel(live, pendingOf) {
   const provisional = done.length > 1 && roundComplete(match.me, match.holes)
     ? { position: 1 + done.filter((p) => p.id !== 'me' && p.total < match.me.total).length }
     : null;
+  // no estás en el empate: se avisa de quién juega el desempate y de que puedes irte
+  const tied = roundReady(match.players, match.holes) ? humanLeaders(match.players, match.holes) : [];
+  const tiebreakers = tied.length >= 2 && !tied.some((p) => p.id === 'me') ? tied.map((p) => p.name) : null;
   return {
     state: 'waiting',
     mode: 'live',
+    tiebreakers,
     tier: match.tier,
     card: liveCard(match),
     pars: holePars(match),
@@ -1618,9 +1632,13 @@ function liveTiebreak(live, tied) {
     autoSecs: 5,
     onPlay: () => play(),
   });
-  const play = () => {
+  const courseId = tiebreakCourseId(match.id);
+  const course = COURSE_SLOTS[courseId];
+  const play = async () => {
     clearTimeout(auto);
     if (live.stopped || !overlay.isConnected) return;
+    overlay.remove();
+    if (!(await spinTiebreak(courseId)) || live.stopped) return;
     const hole = match.holes;
     live.hole = hole;
     const me = live.roster.find((r) => r.id === 'me');
@@ -1632,21 +1650,24 @@ function liveTiebreak(live, tied) {
         remote: live.room.feed(p.seat, hole),
       }));
     playScreen(match, {
-      course: TIEBREAK_COURSE,
+      course,
+      tiebreak: true,
       title: 'Desempate',
-      subtitle: 'Un tiro',
+      subtitle: course.name,
       players: [me, ...rivals],
       rivals,
       live: true,
       place: () => livePlace(live),
+      timeLimit: match.timeLimit,
       onGame: (g, ui) => {
         live.game = g;
         live.ui = ui;
+        for (const r of rivals) if (r.remote?.final?.sunk) g.noteRemoteSunk(r.remote.final.sunkTick);
       },
       onShots: (shots) => live.room.sendShots(hole, shots),
-      onDone: (g, _strokes, banner) => {
-        live.room.sendDone(hole, { shots: g.shots, strokes: 1, sunk: false, dq: false });
-        submitOnline(match, hole, g, (r) => liveClose.tiebreakSent(live, () => banner(`${r.distance.toFixed(2)} m`)));
+      onDone: (g, strokes, banner) => {
+        live.room.sendDone(hole, { shots: g.shots, strokes, sunk: g.sunk, sunkTick: g.sunkTick, dq: g.timedOut });
+        submitOnline(match, hole, g, (r) => liveClose.tiebreakSent(live, () => banner(tiebreakText({ strokes: r.strokes, sunk: r.distance === 0, distance: r.distance }))));
       },
     });
   };
@@ -1719,23 +1740,22 @@ export function playFreePlay(courseIndex, { reuse = false } = {}) {
   // el Modo Libre ya va sin cuenta atrás (timeLimit: null) y sin límite de golpes.
   const tutorial = tutorialView?.playHooks(courseIndex) ?? null;
   if (!tutorial && tutorialView?.blocksNav()) return; // en Mapas del tutorial solo valen los hoyos con hoyo (no el desempate)
-  const isTiebreak = courseIndex === 'tiebreak';
-  const course = isTiebreak ? TIEBREAK_COURSE : COURSES[courseIndex];
-  const holeNum = isTiebreak ? 'Extra' : courseIndex + 1;
+  const course = COURSES[courseIndex];
+  const holeNum = courseIndex + 1;
   const totalHoles = COURSES.length;
 
   playScreen(null, {
     course,
     reuse,
     freePlay: true,
-    title: isTiebreak ? 'Desempate' : `Hoyo ${holeNum}/${totalHoles}`,
-    subtitle: isTiebreak ? 'Práctica de Precisión' : `Modo Libre · Hoyo ${holeNum}`,
+    title: `Hoyo ${holeNum}/${totalHoles}`,
+    subtitle: `Modo Libre · Hoyo ${holeNum}`,
     players: [{ id: 'me', name: 'Tú', color: '#00f076', isBot: false }],
     timeLimit: null,
     tutorial,
     onRestartHole: () => playFreePlay(courseIndex),
     onSelectMap: () => go('freeplay'),
-    courseNumber: isTiebreak ? null : holeNum,
+    courseNumber: holeNum,
     onDone: (g, strokes, _banner) => {
       freePlayResult(courseIndex, course, strokes, g.distanceToCup());
     },
@@ -1744,15 +1764,14 @@ export function playFreePlay(courseIndex, { reuse = false } = {}) {
 
 // Modo Libre: resultado del hoyo (estado «hole» de la ResultScreen). Siguiente y repetir reutilizan el juego (F3).
 function freePlayResult(courseIndex, course, strokes, distance) {
-  const isTiebreak = courseIndex === 'tiebreak';
-  const nextIndex = typeof courseIndex === 'number' && courseIndex + 1 < COURSES.length ? courseIndex + 1 : null;
+  const nextIndex = courseIndex + 1 < COURSES.length ? courseIndex + 1 : null;
   showResultScreen({
     state: 'hole',
     mode: 'free',
     tier: null,
     card: [{ strokes, par: course.par }],
     pars: [course.par],
-    hole: { index: 0, holes: 1, par: course.par, strokes, dq: false, distance: isTiebreak ? distance : null },
+    hole: { index: 0, holes: 1, par: course.par, strokes, dq: false, distance: null },
     standings: null,
     actions: {
       nextNumber: nextIndex != null ? nextIndex + 1 : null,

@@ -58,7 +58,7 @@ function blockersOf(course) {
     B.circles.push({ x: (wm.left + wm.right) / 2, z: wm.z, r: (wm.right - wm.left) / 2 });
   }
   if (course.tee) B.circles.push({ x: course.tee[0], z: course.tee[1], r: 0.4 });
-  if (course.cup && !course.noCup) B.circles.push({ x: course.cup[0], z: course.cup[1], r: CUP_R + 0.035 });
+  if (course.cup) B.circles.push({ x: course.cup[0], z: course.cup[1], r: CUP_R + 0.035 });
   const xs = course.outline.map((p) => p[0]), zs = course.outline.map((p) => p[1]);
   B.box = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
   return B;

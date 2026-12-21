@@ -52,10 +52,6 @@ const ABYSS_RAMP_A = ramp({ x: -1.3, z: 7.2, w: 1.4 });
 const ABYSS_RAMP_B = ramp({ x: 0, z: -5.4, w: 2 });
 const band = (z0, z1) => ({ poly: [[-3, z0], [3, z0], [3, z1], [-3, z1]] });
 
-const LOOP_A = { x: 0, z: 1, dir: [0, -1], len: 4.4, w: 1.6, radius: 0.8 };
-const LOOP_B1 = { x: -3.6, z: 3, dir: [0, -1], len: 4.4, w: 1.6, radius: 0.8 };
-// el carril de entrada (a la derecha según dir) queda en línea con el acelerador (z = -7.8)
-const LOOP_B2 = { x: -0.2, z: -8.16, dir: [1, 0], len: 4.4, w: 2, radius: 0.8 };
 const MILL_N1 = windmill({ x: -1.2, z: 2.6, w: 1, left: -2.6, right: 2.6, speed: 1.2, blades: 3 });
 const MILL_N2 = windmill({ x: 1.2, z: -4, w: 1, left: -2.6, right: 2.6, speed: -1.3, blades: 3, phase: 0.7 });
 const MILL_PRADO = windmill({ x: 0, z: 0.8, w: 1.1, depth: 1.6, left: -1.6, right: 1.6, speed: 1.2 });
@@ -99,22 +95,6 @@ const GLACIER_RAMP = ramp({ x: -3, z: -5.1, w: 1.6, d: 1.6 });
 // pero hay que medir dirección y fuerza (ver tests/oak-tree.test.js). Si no
 // le das al roble, la bola cae fuera y vuelves a tirar desde la salida.
 const OAK_RAMP = ramp({ x: 2.6, z: 4.2, w: 1.5, d: 1.3, dir: [1, 0], lift: 0.55 });
-
-// La Selva Esmeralda: cuatro terrazas de selva en zigzag (se baja por la
-// derecha, por la izquierda y otra vez por la derecha) con el hoyo abajo a la
-// izquierda. Dos maneras de empezar:
-// - el camino seguro: por el paso de la derecha y el puente de troncos del río
-//   (x 5,2..6,8), que hay que cruzar recto;
-// - el atajo: la rampa de la liana, justo delante de la salida, salta el primer
-//   muro y el río. Floja no despega o rebota en el muro; a medias (60-75 %)
-//   cae al agua y vuelve al sitio del golpe; fuerte cruza (frena con maxV, así
-//   que nunca pasa del segundo muro).
-// En la tercera terraza unas ruinas obligan a subir antes de bajar por la
-// derecha; abajo, la charca tapa el hoyo: se entra por debajo de ella.
-// Jugando perfecto: 4 golpes por el atajo y 5 por el puente
-// (scripts/route-planner.mjs, y con --no-ramp 0). Rivales: unos 7-8.
-// El modelo de Blender (model) solo se ve: la física sigue siendo esta.
-const SELVA_LIANA = ramp({ x: -2.2, z: 11.3, w: 1.6, d: 1.5, maxV: 6.7 });
 
 // El Santuario Celestial: una isla de piedra que flota sobre las nubes. Se sale
 // en un islote aparte: la rampa lanza la bola por el aro de luz dorado, por
@@ -325,7 +305,9 @@ const RUTA_LEVELS = [
   rutaCaja(-14, -1, 14, 23, 1.4),
 ];
 
-export const COURSES = [
+// Un hueco por hoyo, en orden fijo: el servidor guarda la posición. Un hoyo retirado deja un null en su sitio (no se
+// reutiliza) y los nuevos van al final.
+export const COURSE_SLOTS = [
   {
     name: 'Zigzag',
     par: 4,
@@ -343,27 +325,7 @@ export const COURSES = [
     spinners: [{ x: 0, z: 0, len: 2.6, speed: 1.4 }],
     waypoints: [[2.5, 3.5], [-2.5, -3.5], [-2, -6]],
   },
-  {
-    name: 'Turbo',
-    par: 4,
-    theme: 'snow',
-    aimYaw: 0.69,
-    tee: [-1.2, 9.6],
-    cup: [1.3, -10],
-    outline: [[-2.6, 11.5], [2.6, 11.5], [2.6, -11.5], [-2.6, -11.5]],
-    walls: [
-      [[-2.6, 4.5], [0.9, 4.5]],
-      [[-0.9, -3.5], [2.6, -3.5]],
-    ],
-    bumpers: [{ x: -1.6, z: 0.5, r: 0.35 }, { x: 0.2, z: -7.5, r: 0.4 }],
-    sand: [{ x: -1.5, z: -8.8, w: 2, d: 2.2 }, { x: 1.4, z: 1, w: 1.4, d: 1.6 }],
-    spinners: [],
-    boosts: [
-      { x: 1.75, z: 6.2, w: 1, d: 1.6, dir: [0, -1], speed: 9 },
-      { x: -1.75, z: -1.5, w: 1, d: 1.6, dir: [0, -1], speed: 9 },
-    ],
-    waypoints: [[1.75, 4.5], [-1.75, -3.5], [1.4, -6]],
-  },
+  null, // retirado: Turbo
   {
     name: 'Bloques',
     par: 3,
@@ -385,38 +347,8 @@ export const COURSES = [
     ],
     waypoints: [[0, -4]],
   },
-  {
-    name: 'El Portal',
-    tip: 'Entra en el portal morado para salir al otro lado',
-    par: 3,
-    theme: 'meadow',
-    tee: [-1.6, 8.2],
-    cup: [1.6, -7.4],
-    outline: [[-3.2, 9.8], [3.2, 9.8], [3.2, -9.8], [-3.2, -9.8]],
-    walls: [[[-3.2, 0], [3.2, 0]]],
-    bumpers: [{ x: 0.2, z: -6, r: 0.4 }, { x: -1.8, z: 4.6, r: 0.35 }],
-    sand: [{ x: -1.7, z: -8.2, w: 2.2, d: 1.8 }, { x: -2, z: 1.6, w: 1.8, d: 1.6 }],
-    spinners: [],
-    portals: [{ a: [1.8, 2.6], b: [-1.8, -2.2], r: 0.42 }],
-    waypoints: [[1.8, 2.6]],
-  },
-  {
-    name: 'Molinos',
-    tip: 'Espera el hueco entre las aspas',
-    par: 3,
-    theme: 'gardenNight',
-    tee: [0, 9.2],
-    cup: [0, -9],
-    outline: [[-2.8, 10.6], [2.8, 10.6], [2.8, -10.6], [-2.8, -10.6]],
-    walls: [],
-    bumpers: [{ x: -2, z: 0, r: 0.35 }, { x: 2, z: 0, r: 0.35 }, { x: 0, z: -6.4, r: 0.3 }],
-    sand: [{ x: -1.6, z: -8.4, w: 1.6, d: 1.4 }, { x: 1.7, z: 6.6, w: 1.4, d: 1.6 }],
-    spinners: [
-      { x: 0, z: 3.4, len: 3, speed: 1.3 },
-      { x: 0, z: -3.4, len: 3, speed: -1.7 },
-    ],
-    waypoints: [],
-  },
+  null, // retirado: El Portal
+  null, // retirado: Molinos
   {
     name: 'La Herradura',
     tip: 'Usa el acelerador y sube la cuesta del final',
@@ -434,55 +366,9 @@ export const COURSES = [
     slopes: [{ x: 2.5, z: 3.6, w: 3, d: 2.4, dir: [0, -1], accel: 2.6 }],
     waypoints: [[-2.5, -6.8], [2.5, -6.8]],
   },
-  {
-    name: 'Looping Neón',
-    tip: 'Dale fuerte para completar el looping',
-    par: 2,
-    theme: 'neon',
-    tee: [0, 8.4],
-    cup: [0.6, -7.4],
-    outline: [[-1.6, 10], [1.6, 10], [1.6, 4.2], [0.8, 3.6], [0.8, -1.6], [2, -2.4], [2, -10], [-2, -10], [-2, -2.4], [-0.8, -1.6], [-0.8, 3.6], [-1.6, 4.2]],
-    walls: [],
-    bumpers: [{ x: -0.8, z: -4.6, r: 0.35 }, { x: 1.1, z: -5.2, r: 0.3 }],
-    sand: [{ x: -1.1, z: -8.7, w: 1.6, d: 1.4 }],
-    spinners: [],
-    loops: [LOOP_A],
-    waypoints: [[0.36, 3.6], [0.36, -2.8]],
-  },
-  {
-    name: 'Doble Looping',
-    tip: 'Pasa el primer looping: el acelerador te lanza al segundo',
-    par: 3,
-    theme: 'neonPink',
-    tee: [-3.24, 8.6],
-    cup: [4.6, -6],
-    outline: [[-4.4, 10], [-2.8, 10], [-2.8, -7], [2.4, -7], [2.4, -4.6], [5.8, -4.6], [5.8, -10.6], [2.4, -10.6], [2.4, -9], [-4.4, -9]],
-    walls: [],
-    bumpers: [{ x: 4.2, z: -7.8, r: 0.35 }, { x: 5, z: -9.6, r: 0.3 }],
-    sand: [{ x: 3.4, z: -9.9, w: 1.6, d: 1.2 }],
-    spinners: [],
-    boosts: [{ x: -3.6, z: -7.8, w: 1.4, d: 1.4, dir: [1, 0], speed: 9 }],
-    loops: [LOOP_B1, LOOP_B2],
-    waypoints: [[-3.24, 5], [-3.6, -7.8], [-2, -7.8], [3.4, -7.8], [3.2, -6.2]],
-  },
-  {
-    name: 'Tubos Neón',
-    tip: 'Mete la bola en un tubo para cruzar el muro',
-    par: 3,
-    theme: 'neonPink',
-    tee: [0, 8.5],
-    cup: [1.6, -7.2],
-    outline: [[-3, 10], [3, 10], [3, -10], [-3, -10]],
-    walls: [[[-3, 0], [3, 0]]],
-    bumpers: [{ x: 1.6, z: -4.6, r: 0.4 }, { x: -0.2, z: -6.4, r: 0.35 }, { x: 0, z: 5.2, r: 0.4 }],
-    sand: [{ x: -1.7, z: -7.9, w: 2, d: 1.8 }, { x: 2.2, z: -9, w: 1.4, d: 1.4 }],
-    spinners: [],
-    portals: [
-      { a: [-1.8, 2.6], b: [1.8, -1.8], r: 0.42, out: [0, -1], tube: true },
-      { a: [1.8, 2.6], b: [-1.8, -1.8], r: 0.42, out: [0, -1], tube: true },
-    ],
-    waypoints: [[-1.8, 2.6], [0.4, -4.6]],
-  },
+  null, // retirado: Looping Neón
+  null, // retirado: Doble Looping
+  null, // retirado: Tubos Neón
   {
     name: 'Molinos de Noche',
     tip: 'Dos molinos: busca el ritmo de cada uno',
@@ -780,82 +666,7 @@ export const COURSES = [
     trees: [{ x: 4.8, z: 4.2, r: 0.5, h: 2.5 }],
     waypoints: [[-2.4, 3.2], [-2.8, -3.2], [0.6, -5.9], [3.3, -5.2], [3.3, -2.6]],
   },
-  {
-    name: 'La Selva Esmeralda',
-    tip: 'Baja las terrazas en zigzag. Atajo: salta el muro y el río con la rampa de la liana, ¡con fuerza o al agua! Si no, cruza por el puente de la derecha',
-    par: 6,
-    maxStrokes: 12,
-    theme: 'jungle',
-    // el glb pone solo el césped del campo (capa 'floor': los laterales y orillas del agua siguen siendo del motor) y
-    // las estructuras; muros, rampa, arena, agua, terreno y decorado son los del motor. zones: huellas de las estructuras (templo, arco, columnas, cabezas, bloques) en el
-    // mismo orden que 01-TOOLS/blender/selva/zones.json, que las genera: sin decorado dentro y, con flat, terreno
-    // allanado para que asienten. Solo visual
-    model: {
-      url: '/models/selva-blender.glb',
-      hide: ['floor'],
-      // puente de madera arqueado (nodo vis_bridge) sobre el paso seco del río: solo visual, la física sigue plana.
-      // La bola se dibuja sobre su tablero, y = h·sin(π·t) de z0 a z1 (courseModelRules.js, bridgeHeight)
-      bridges: [{ x0: 5.2, x1: 6.8, z0: 6.1, z1: 9.0, h: 0.25, axis: 'z' }],
-      zones: [
-        { poly: [[-1.55, -23.25], [8.0, -20.29], [11.25, -30.8], [1.7, -33.75]], flat: true },
-        { poly: [[-4.99, -22.01], [-0.54, -23.15], [-1.01, -24.99], [-5.46, -23.85]], flat: true },
-        { x: -6.5, z: -24.0, r: 0.95, flat: true },
-        { x: 11.0, z: -24.5, r: 0.95, flat: true },
-        { x: 11.0, z: -21.0, r: 0.95, flat: true },
-        { x: -11.5, z: -20.5, r: 0.95, flat: true },
-        { poly: [[-12.86, -2.84], [-12.86, -5.16], [-15.05, -5.16], [-15.05, -2.84]], flat: true },
-        { poly: [[11.66, 3.84], [11.66, 6.16], [13.85, 6.16], [13.85, 3.84]], flat: true },
-        { x: -16.86, z: 8.65, r: 1.06 },
-        { x: -11.09, z: 18.04, r: 0.88 },
-        { x: 12.92, z: 14.62, r: 1.06 },
-        { x: 11.09, z: -6.3, r: 0.88 },
-        { x: 8.64, z: 23.84, r: 1.1 },
-        { x: 5.38, z: 23.96, r: 0.95 },
-        { x: -10.77, z: -10.15, r: 0.89 },
-        { x: -13.54, z: -13.26, r: 1.14 },
-        { x: -12.03, z: -17.47, r: 0.84 },
-        { x: -14.73, z: -1.23, r: 0.97 },
-        { x: -7.58, z: -20.24, r: 0.92 },
-        { x: -11.5, z: -2.09, r: 0.84 },
-      ],
-    },
-    tee: [-2.2, 15.2],
-    cup: [-5.2, -14.2],
-    outline: [[-6.6, 17], [6.6, 17], [8, 15.6], [8, -15.6], [6.6, -17], [-6.6, -17], [-8, -15.6], [-8, 15.6]],
-    walls: [
-      // las terrazas: se baja por la derecha, por la izquierda y por la derecha
-      // (sobresalen 0,1 m del contorno: así route-planner no cuela el camino por la esquina)
-      [[-8.1, 9.4], [3.6, 9.4]],
-      [[-3.6, -0.1], [8.1, -0.1]],
-      [[-8.1, -9.1], [3.6, -9.1]],
-      // las ruinas de la tercera terraza: obligan a subir antes de bajar por la derecha
-      [[0.2, -9.1], [0.2, -3.4]],
-      ...SELVA_LIANA.walls,
-    ],
-    bumpers: [
-      { x: 0.6, z: 11, r: 0.38 },
-      { x: 2.2, z: 2.2, r: 0.36 },
-      { x: -3.4, z: -6, r: 0.36 },
-      { x: 3.4, z: -15, r: 0.34 },
-    ],
-    sand: [
-      { x: 5.9, z: 15.3, w: 2.4, d: 2.2 },
-      { x: -6.8, z: -2.7, w: 2.2, d: 1.6 },
-      { x: -7.25, z: -14.2, w: 1.3, d: 2.4 },
-    ],
-    spinners: [{ x: 5.8, z: -4.8, len: 2.4, speed: 1.3 }],
-    movers: [{ x: -1, z: 1.8, w: 0.6, d: 0.6, axis: 'x', range: 1.6, speed: 1.1 }],
-    ramps: [SELVA_LIANA.ramp],
-    lava: [
-      // el río de la segunda terraza: cruza de lado a lado bajo el primer muro;
-      // por la derecha se pasa por el puente de troncos (x 5,2..6,8)
-      { poly: [[-7.85, 9.2], [-1.6, 9.2], [-0.6, 8.3], [5.2, 8.3], [5.2, 6.8], [3.4, 6.6], [1.4, 7], [-0.6, 6.7], [-2.6, 6.5], [-5, 6.8], [-7.85, 6.5]], flow: [1, 0], water: true },
-      { poly: [[6.8, 8.3], [7.85, 8.3], [7.85, 6.8], [6.8, 6.8]], flow: [1, 0], water: true },
-      // la charca que tapa el hoyo por arriba: se llega por debajo
-      { poly: [[-3.8, -10.9], [-1.6, -10.8], [-0.8, -12], [-1.4, -13.4], [-3, -13.7], [-4, -12.4]], flow: [0, 1], water: true },
-    ],
-    waypoints: [[6, 8.9], [6, 6.2], [-5.8, -0.7], [1.6, -1.8], [5.8, -9.7], [0.6, -15.3]],
-  },
+  null, // retirado: La Selva Esmeralda
   {
     name: 'El Santuario Celestial',
     tip: 'Pasa por el aro de luz hasta la isla. Luego, la espiral, el looping dorado o los muros estrechos. Atajo: sube la rampa y rebota en el Árbol de la Vida',
@@ -1024,7 +835,8 @@ export const COURSES = [
     // sin agua: el hoyo queda libre (antes había dos estanques ante la portería)
     lava: [],
     waypoints: [[-11, 6], [10.5, 1], [11, -6], [-11, -6.5], [-11, -12], [0, -12.5]],
-  },  {
+  },
+  {
     name: 'La Estación Orbital',
     tip: 'Sal del hangar y cruza el vacío por la pasarela de la izquierda. Atajos: la pasarela estrecha de la derecha o la rampa de lanzamiento. El salto de hiperespacio lleva a la cubierta de mando; el hoyo está dentro del anillo de atraque',
     par: 10,
@@ -1419,23 +1231,34 @@ export const COURSES = [
   },
 ];
 
-// Desempate: sin agujero. Un tiro cada uno y gana quien pare más cerca de la diana.
+// Hoyos en juego, y sus posiciones en COURSE_SLOTS (lo que viaja en match.courses y guarda el servidor)
+export const COURSES = COURSE_SLOTS.filter(Boolean);
 // Hoyos que sortean las partidas: los primeros, hasta el primero marcado mapsOnly (esos van al final y solo salen en
 // la pantalla Mapas)
-const firstMapsOnly = COURSES.findIndex((c) => c.mapsOnly);
-export const MATCH_COURSE_COUNT = firstMapsOnly < 0 ? COURSES.length : firstMapsOnly;
+const firstMapsOnly = COURSE_SLOTS.findIndex((c) => c?.mapsOnly);
+export const MATCH_COURSE_COUNT = firstMapsOnly < 0 ? COURSE_SLOTS.length : firstMapsOnly;
+export const MATCH_COURSE_IDS = [...Array(MATCH_COURSE_COUNT).keys()].filter((i) => COURSE_SLOTS[i]);
 
-export const TIEBREAK_COURSE = {
-  name: 'Desempate',
-  par: 1,
-  theme: 'autumn',
-  noCup: true,
-  tee: [0, 9],
-  cup: [0, -6],
-  outline: [[-3, 10.5], [3, 10.5], [3, -10.5], [-3, -10.5]],
-  walls: [],
-  bumpers: [{ x: -1.3, z: 0, r: 0.4 }, { x: 1.3, z: 0, r: 0.4 }],
-  sand: [{ x: 0, z: -9, w: 3.2, d: 1.6 }],
-  spinners: [],
-  waypoints: [],
-};
+// ---------- desempate ----------
+// Los empatados juegan un hoyo más en un mapa al azar. El mapa sale del id de la partida, así el móvil de cada
+// jugador y el servidor eligen el mismo sin preguntarse.
+export function tiebreakCourseId(matchId) {
+  let h = 2166136261;
+  for (const c of String(matchId)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+  return MATCH_COURSE_IDS[((h ^ (h >>> 16)) >>> 0) % MATCH_COURSE_IDS.length];
+}
+
+// El resultado del desempate en un solo número (menor gana; es lo que guarda la columna tiebreak): menos golpes; a
+// igualdad, quien emboca antes y, sin embocar, quien queda más cerca del hoyo.
+const MISS = 500; // separa a quien no emboca de quien sí, con los mismos golpes
+export function tiebreakScore({ strokes, sunk, sunkTick, distance }) {
+  const rest = sunk ? Math.min(MISS - 1, (sunkTick ?? 0) / 120) : MISS + Math.min(MISS - 1, distance ?? MISS);
+  return strokes * 1000 + Math.round(rest * 1e4) / 1e4;
+}
+
+/** Lo que hay dentro de un tiebreakScore: { strokes, sunk, seconds | distance }. */
+export function readTiebreak(score) {
+  const strokes = Math.floor(score / 1000), rest = score - strokes * 1000;
+  return rest < MISS ? { strokes, sunk: true, seconds: rest } : { strokes, sunk: false, distance: rest - MISS };
+}

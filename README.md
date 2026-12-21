@@ -66,7 +66,7 @@ Proyecto `golf-cash-battle` (`oyawgvqbmvtmlnyqwgdf`). Cada jugador crea una cuen
 
 El cliente no manda cuántos golpes hizo, solo cada tiro (`tick`, `yaw`, `power`). La Edge Function `submit-hole` repite el hoyo con la misma física (`src/game/replay.js`). La física usa operaciones exactas en IEEE 754, así que da el mismo resultado en el navegador y en el servidor.
 
-Los rivales no ven las puntuaciones hasta terminar su ronda. Al final, todos hacen un tiro de desempate, que solo cuenta si hay empate en cabeza.
+Las puntuaciones de los rivales se ocultan hasta terminar la ronda. Si hay empate en cabeza, se sortea un mapa (`tiebreakCourseId`, sale del id de la partida) y lo juegan solo los empatados: gana quien haga menos golpes y, a igualdad, quien emboque antes (`tiebreakScore`). Los demás ya pueden salir.
 
 ### Cuentas
 

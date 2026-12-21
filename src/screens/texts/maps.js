@@ -4,8 +4,6 @@ register('maps', {
   title: 'Selector de Mapas',
   practice: 'Practicar hoyo',
   previewAlt: 'Vista previa de {name}',
-  tbAlt: 'Vista previa de Desempate',
-  tbName: 'Desempate: Diana',
   raceNew: 'NUEVO',
   raceName: 'Modo Carrera',
   raceAlt: 'Circuito de karting Ángel Burgueño',
