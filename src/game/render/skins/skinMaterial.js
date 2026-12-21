@@ -24,6 +24,11 @@ const PRESETS = {
   reactive: { clearcoatRoughness: 0.03, sheen: 0, iridescence: 0.4, envMapIntensity: 1.6 },
 };
 
+// Acabado base de TODAS las bolas: mate, sin barniz de cristal. El brillo se pide por skin con `finish.shiny: true`
+// (y entonces valen sus propios roughness, metalness, clearcoat, envMapIntensity, sheen e iridescence). Sin ese marcador
+// se aplica este tope, sea cual sea el tier o el preset: así ninguna bola sale «de cristal» por defecto.
+const MATTE = { roughness: 0.6, metalness: 0, clearcoat: 0, envMapIntensity: 0.3, sheen: 0, iridescence: 0 };
+
 // --- texturas compartidas (hoyuelos): no se liberan con el material ---
 const dimples = {};
 function dimpleNormal(level) {
@@ -86,11 +91,12 @@ export function createSkinMaterial(skin, opts = {}, deps) {
   // noEnv: sin reflejos del entorno (la bola de recompensa carga más rápido)
   const envMap = opts.noEnv ? null : getStudioEnv(dark ? 'dark' : 'light', envTint);
 
+  const shiny = !!finish.shiny;
   const base = {
-    roughness: legacy.roughness ?? finish.roughness ?? 0.4,
-    metalness: legacy.metalness ?? finish.metalness ?? 0,
+    roughness: shiny ? legacy.roughness ?? finish.roughness ?? 0.4 : Math.max(MATTE.roughness, legacy.roughness ?? finish.roughness ?? 0.4),
+    metalness: shiny ? legacy.metalness ?? finish.metalness ?? 0 : MATTE.metalness,
     envMap,
-    envMapIntensity: opts.noEnv ? 0 : (legacy.envMapIntensity ?? finish.envMapIntensity ?? preset.envMapIntensity),
+    envMapIntensity: opts.noEnv ? 0 : shiny ? legacy.envMapIntensity ?? finish.envMapIntensity ?? preset.envMapIntensity : Math.min(MATTE.envMapIntensity, legacy.envMapIntensity ?? finish.envMapIntensity ?? preset.envMapIntensity),
   };
 
   let material;
@@ -124,11 +130,11 @@ export function createSkinMaterial(skin, opts = {}, deps) {
       map,
       normalMap: dimpleNormal(level),
       normalScale: new THREE.Vector2(finish.dimples ?? 0.8, finish.dimples ?? 0.8),
-      clearcoat: legacy.clearcoat ?? finish.clearcoat ?? 0,
+      clearcoat: shiny ? legacy.clearcoat ?? finish.clearcoat ?? 0 : MATTE.clearcoat,
       clearcoatRoughness: Math.max(0.08, legacy.clearcoatRoughness ?? finish.clearcoatRoughness ?? preset.clearcoatRoughness), // mínimo 0,08: más fino deja un destello puntual que parpadea al rodar
-      iridescence: legacy.iridescence ?? finish.iridescence ?? preset.iridescence,
+      iridescence: shiny ? legacy.iridescence ?? finish.iridescence ?? preset.iridescence : MATTE.iridescence,
       iridescenceIOR: legacy.iridescenceIOR ?? 1.6,
-      sheen: preset.sheen,
+      sheen: shiny ? preset.sheen : MATTE.sheen,
       sheenColor: new THREE.Color(pal.accent ?? '#ffffff'),
       sheenRoughness: 0.5,
       emissive: legacy.emissive ? new THREE.Color(legacy.emissive) : new THREE.Color(0),
