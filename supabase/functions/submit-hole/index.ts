@@ -45,6 +45,10 @@ Deno.serve(async (req) => {
   const { data: auth } = await admin.auth.getUser(token);
   if (!auth?.user) return json({ error: 'not_authenticated' }, 401);
 
+  // solo un jugador de la partida (sin salir) puede disparar el desempate: antes del sorteo
+  const { data: member } = await admin.from('tournament_entries').select('id').eq('tournament_id', tournament).eq('user_id', auth.user.id).is('left_at', null).maybeSingle();
+  if (!member) return json({ error: 'match_not_found' }, 404);
+
   const [{ data: t }, { data: cfg }] = await Promise.all([
     admin.from('tournaments').select('id, courses').eq('id', tournament).maybeSingle(),
     admin.from('app_config').select('value').eq('key', 'max_strokes').single(),

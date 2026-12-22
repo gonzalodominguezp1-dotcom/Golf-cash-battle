@@ -27,7 +27,8 @@ begin
   if exists (
     select 1 from public.tournament_entries e
     where e.tournament_id = p_t and e.left_at is null
-      and coalesce(array_length(e.scores, 1), 0) < v_courses and e.deadline > now()
+      and coalesce(array_length(e.scores, 1), 0) < v_courses
+      and e.deadline + interval '2 minutes' > now() -- mismo margen que _record_timed_hole
   ) then
     raise exception 'not_ready';
   end if;

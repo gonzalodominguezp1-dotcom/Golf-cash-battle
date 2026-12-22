@@ -120,3 +120,22 @@ test('desempate secreto: el servidor sortea y guarda el mapa; el cliente lo pide
   const svc = readFileSync(new URL('../src/match/TournamentService.js', import.meta.url), 'utf8');
   assert.match(svc, /'tiebreak_course', \{ p_t: matchId \}/);
 });
+
+// Comportamiento del orden del desempate en los casos de frontera (que un cambio de los topes no pase en silencio).
+test('tiebreakScore: sin embocar nunca gana a embocado con más golpes; el tiempo y la distancia tienen tope', () => {
+  const s = tiebreakScore;
+  assert.ok(s({ strokes: 3, sunk: false, distance: 600 }) < s({ strokes: 4, sunk: true, sunkTick: 0 }), 'un golpe menos gana aunque no emboque (la distancia tiene tope y no pasa al golpe siguiente)');
+  assert.ok(s({ strokes: 3, sunk: true, sunkTick: 72000 }) < 3500 + 500, 'el tiempo no pasa del tope de embocado');
+  const back = readTiebreak(s({ strokes: 3, sunk: true, sunkTick: 72000 }));
+  assert.equal(back.sunk, true, 'un embocado lento sigue siendo embocado');
+});
+
+// El pool del servidor sale de course_count (23 en la última migración) menos los retirados de la migración.
+test('pool del servidor = pool del cliente: course_count 23 menos los retirados de la migración', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261222120000_islas_nubes_online.sql', import.meta.url), 'utf8');
+  const count = Number(sql.match(/set value = '(\d+)'::jsonb where key = 'course_count'/)?.[1]);
+  assert.equal(count, 23);
+  const retired = JSON.parse(readFileSync(new URL('../supabase/migrations/20261221120000_retirar_hoyos.sql', import.meta.url), 'utf8').match(/'retired_courses', '(\[[^\]]*\])'/)[1]);
+  const serverPool = Array.from({ length: count }, (_, i) => i).filter((i) => !retired.includes(i));
+  assert.deepEqual(serverPool, MATCH_COURSE_IDS);
+});
