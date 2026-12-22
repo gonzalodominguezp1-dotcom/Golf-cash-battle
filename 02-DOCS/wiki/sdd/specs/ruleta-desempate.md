@@ -108,7 +108,7 @@ Las personas que juegan una partida de mesa y empatan en el puesto que decide el
 - Antibots: el desempate se registra como course -1, no como un mapa del contrato.
 
 ## Preguntas abiertas (2026-12-22)
-- **decidido (2026-12-22)** — El mapa del desempate lo sortea el servidor (`tiebreak_draws`, migración 20261223120000) y se revela con `tiebreak_course` cuando nadie *conectado* sigue jugando sus hoyos normales. Un jugador sin señal (`last_seen` más viejo de 90 s) no bloquea, y tampoco espera a su plazo. Los 90 s dan margen a un hoyo largo, porque la señal solo se renueva al empezar y al terminar cada hoyo. Quien llega tarde solo recibe el mapa cuando ha terminado sus hoyos normales.
+- **decidido (2026-12-22)** — El mapa del desempate lo sortea el servidor (`tiebreak_draws`, migración 20261223120000) y se revela con `tiebreak_course` cuando nadie *conectado* sigue jugando sus hoyos normales. Un jugador sin señal (`last_seen` más viejo de 90 s) no bloquea, y tampoco espera a su plazo. El cliente manda latido cada 4 s durante la partida en vivo (1,5 s en modo rápido), así que 90 s solo se pierden con una pestaña congelada o en segundo plano; el riesgo de un hoyo largo sin señal queda aceptado. Quien llega tarde solo recibe el mapa cuando ha terminado sus hoyos normales.
 - **por decidir** — ¿Confirmar que la migración anula los torneos abiertos con hoyos retirados y devuelve la entrada? Está
   escrito así en el código y lo aprobó la persona, pero no figuraba en la spec original.
 - **comprobar** — `public._cfg` no está en el repositorio: las migraciones asumen que devuelve jsonb.
