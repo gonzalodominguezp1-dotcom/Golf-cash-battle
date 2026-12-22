@@ -9,7 +9,7 @@ status: in-progress
 ## Intención
 
 Anillo de islas flotantes con ruinas, unidas por puentes sobre un mar de nubes, en una mañana dorada (tema
-`skyIsles`). Par 9, máximo 20 golpes. Está en Mapas y en el sorteo de las mesas.
+`skyIsles`). Par 9, máximo 20 golpes. De momento solo en la pantalla Mapas (`mapsOnly: true`).
 
 ## Zonas
 
@@ -73,8 +73,10 @@ su color. Un toque o la tecla N lo amplía; se oculta en la vista completa del m
 El modelo va cuantizado y soldado, las plantas son instancias y las llamadas de dibujo se parten por cuadrantes. En calidad
 baja no hay enredaderas ni sombras. Los árboles a menos de unos 3 m de la cámara se deshacen en punteado para no tapar el tiro.
 
-## Mesas online
+## Pendiente para jugarlo online
 
-Entra en el sorteo con la migración `20261222120000_islas_nubes_online.sql` (`course_count` 23 y 20 golpes de máximo en el
-índice 22). Orden obligatorio: primero desplegar `submit-hole` con su espejo al día y comprobar `sim_version`; después la
-migración. Al revés, el servidor sortearía un hoyo que no sabe repetir.
+No hecho; se pide permiso aparte.
+
+- Migración que suba `course_count` a 23 y añada el máximo de 20 golpes del índice 22 a `course_max_strokes`.
+- Redesplegar `submit-hole` (con su espejo al día, `pnpm run sync:functions`).
+- Quitar `mapsOnly` y ajustar `tests/maps-only.test.js`.
