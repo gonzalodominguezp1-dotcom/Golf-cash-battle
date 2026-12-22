@@ -2,6 +2,7 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { installMiniDom } from './helpers/miniDom.js';
+import { TIEBREAK_POOL } from '../src/game/courses.js';
 
 // La ruleta entera (tics, golpe, telón) con reloj falso: qué suena, cuándo, y que se recoge al cerrarse.
 register('./helpers/cssStubLoader.mjs', import.meta.url);
@@ -45,7 +46,7 @@ function stage(t) {
 }
 
 function spin() {
-  const { el, done } = showTiebreakRoulette({ courses: COURSES, winner: COURSES[4] });
+  const { el, done } = showTiebreakRoulette({ courses: TIEBREAK_POOL, winner: TIEBREAK_POOL[4] });
   const out = { el, result: undefined };
   done.then((r) => { out.result = r; });
   body.append(el);

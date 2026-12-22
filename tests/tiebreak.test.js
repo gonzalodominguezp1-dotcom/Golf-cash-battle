@@ -23,7 +23,7 @@ test('desempate: menos golpes; a igualdad, quien emboca antes; sin embocar, quie
   const s = (strokes, sunk, sunkTick, distance = 0) => tiebreakScore({ strokes, sunk, sunkTick, distance });
   const order = [s(2, true, 9000), s(3, true, 1200), s(3, true, 2400), s(3, false, null, 0.4), s(3, false, null, 6), s(8, false, null, 0.1)];
   assert.deepEqual([...order].sort((a, b) => a - b), order);
-  assert.ok(s(30, false, null, 1e4) < 1e6, 'por debajo del «sin desempate» del servidor');
+  assert.ok(s(30, false, null, 1e4) < s(31, true, 0), 'un golpe más siempre pierde, aunque sea sin embocar');
   assert.deepEqual(readTiebreak(s(3, true, 1200)), { strokes: 3, sunk: true, seconds: 10 });
   const miss = readTiebreak(s(8, false, null, 2.5));
   assert.equal(miss.sunk, false);
@@ -35,7 +35,9 @@ test('un bot juega el hoyo del desempate entero y queda puntuado', () => {
   let n = 7;
   const bot = new Bot({ id: 'b', skill: 0.9 }, course, segmentsOf(course), () => ((n = (n * 16807) % 2147483647) / 2147483647));
   bot.finishInstantly(0);
+  assert.equal(bot.done, true, 'el bot termina el hoyo');
   const r = bot.result();
+  assert.ok(r.strokes >= 1, 'un bot que juega el hoyo da al menos un golpe');
   assert.equal(r.strokes, bot.strokes);
   assert.equal(r.sunk, r.distance === 0);
   if (r.sunk) assert.ok(r.sunkTick > 0);
@@ -78,7 +80,8 @@ test('ruleta: el instante de cada tic es el de la curva CSS', () => {
 });
 
 test('la ruleta gira sobre el mismo pool que sortea el desempate: sin mapas que no puede tocar', () => {
-  assert.deepEqual(TIEBREAK_POOL, MATCH_COURSE_IDS.map((i) => COURSE_SLOTS[i]));
+  assert.equal(TIEBREAK_POOL.length, MATCH_COURSE_IDS.length);
+  assert.deepEqual(TIEBREAK_POOL.map((c) => COURSE_SLOTS.indexOf(c)), MATCH_COURSE_IDS);
   assert.equal(TIEBREAK_POOL.some((c) => c.mapsOnly), false, 'La Galaxia y La Ruta solo salen en Mapas');
   for (const id of ['partida-1', 'partida-2', 'x']) assert.ok(TIEBREAK_POOL.includes(COURSE_SLOTS[tiebreakCourseId(id)]));
 });
@@ -128,7 +131,8 @@ test('desempate secreto: el servidor sortea y guarda el mapa; el cliente lo pide
 test('tiebreakScore: sin embocar nunca gana a embocado con más golpes; el tiempo y la distancia tienen tope', () => {
   const s = tiebreakScore;
   assert.ok(s({ strokes: 3, sunk: false, distance: 600 }) < s({ strokes: 4, sunk: true, sunkTick: 0 }), 'un golpe menos gana aunque no emboque (la distancia tiene tope y no pasa al golpe siguiente)');
-  assert.ok(s({ strokes: 3, sunk: true, sunkTick: 72000 }) < 3500 + 500, 'el tiempo no pasa del tope de embocado');
+  assert.ok(s({ strokes: 3, sunk: true, sunkTick: 72000 }) < 3000 + 500, 'el tiempo no pasa del tope de embocado (499 s)');
+  assert.equal(readTiebreak(s({ strokes: 3, sunk: true, sunkTick: 72000 })).seconds, 499);
   const back = readTiebreak(s({ strokes: 3, sunk: true, sunkTick: 72000 }));
   assert.equal(back.sunk, true, 'un embocado lento sigue siendo embocado');
 });
