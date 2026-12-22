@@ -22,6 +22,7 @@ const SEEDS = Array.from({ length: 30 }, (_, i) => 1 + i * 7919);
 const ALL = COURSES;
 const SAND = ALL.flatMap((c) => c.sand.map((s, i) => ({ c, s, i })));
 const SAND_THEMES = [...new Set(ALL.filter((c) => c.sand.length).map((c) => c.theme))];
+const LIVE_SAND_THEMES = [...new Set(LIVE.filter((c) => c.sand.length).map((c) => c.theme))];
 // presupuesto de triángulos frente al búnker de antes, por calidad (Bajo: Nothing Phone 2a; Medio: gráficos integrados)
 const BUDGET = { low: 0.25, medium: 0.42, high: 0.66 };
 
@@ -31,17 +32,16 @@ const roundedSd = (x, y, hw, hd, r) => {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 };
 
-test('hay 39 búnkeres en 17 temas, y todos tienen ficha', () => {
-  // 24 + los 2 de El Viejo Roble (meadowDay) + los 3 de La Selva Esmeralda (jungle)
-  // + los 4 de El Santuario Celestial (heaven) + las 4 calvas de El Gran Estadio (stadium)
-  // + las 3 placas de gravedad de La Estación Orbital (space)
-  assert.equal(SAND.length, 39);
-  assert.equal(SAND_THEMES.length, 17);
+test('hay 45 búnkeres en 20 temas, y todos tienen ficha', () => {
+  // los de siempre + los 3 de Islas en las Nubes (skyIsles) + La Galaxia Arcoíris (prisma) y La Ruta de las Cascadas (cascadas)
+  // (sin el desempate: su arena ya no existe)
+  assert.equal(SAND.length, 45);
+  assert.equal(SAND_THEMES.length, 20);
   for (const id of SAND_THEMES) assert.ok(BUNKER_FICHAS[id], `ficha de ${id}`);
   // + el terciopelo del casino: La Ruleta (rouletteCourse) tiene arena pero no está en COURSES
   assert.equal(ROULETTE_THEME, 'casino');
   assert.ok(ROULETTE_BASE.sand.length > 0);
-  assert.deepEqual(Object.keys(BUNKER_FICHAS).sort(), [...SAND_THEMES, ROULETTE_THEME, 'autumn'].sort());
+  assert.deepEqual(Object.keys(BUNKER_FICHAS).sort(), [...SAND_THEMES, ROULETTE_THEME, 'autumn'].sort() /* autumn: ficha del desempate retirado, sin hoyo */);
 });
 
 test('fichas completas, con las mismas claves y sin objetos compartidos', () => {
@@ -168,7 +168,7 @@ test('laboratorio: 0 tiradas de rng en los dos lados, 1 llamada, sale solo en lo
     const preset = { level, sceneTheme: theme };
     const neu = asset.makeNew(rng, preset), old = asset.makeOld(rng, preset);
     assert.equal(draws, 0, `${id}: tiradas`);
-    if (!LIVE.some((c) => c.theme === id && c.sand?.length)) {
+    if (!LIVE_SAND_THEMES.includes(id)) {
       assert.equal(neu, null, id);
       assert.equal(old, null, id);
       continue;

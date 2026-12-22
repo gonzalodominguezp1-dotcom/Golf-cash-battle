@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { COURSES, COURSE_SLOTS, MATCH_COURSE_IDS, readTiebreak, tiebreakCourseId, tiebreakScore } from '../src/game/courses.js';
 import { segmentsOf } from '../src/game/physics.js';
 import { Bot } from '../src/game/bots.js';
-import { rouletteStrip } from '../src/ui/tiebreakRouletteRules.js';
+import { readFileSync } from 'node:fs';
+import { SPIN_CURVE, TICK_MIN_GAP_MS, rouletteStrip, rouletteTicks } from '../src/ui/tiebreakRouletteRules.js';
 
 test('el mapa del desempate sale del id de la partida: el mismo para todos y solo entre los hoyos en juego', () => {
   const seen = new Set();
@@ -44,4 +45,32 @@ test('ruleta: pasan todos los mapas y se para en el que toca', () => {
   const { cards, index } = rouletteStrip(COURSES, winner);
   assert.equal(cards[index], winner);
   assert.ok(index >= COURSES.length * 3 && cards.length > index + 2, 'quedan mapas a la derecha al parar');
+});
+
+test('ruleta: los tics siguen el frenado: cada vez más espaciados, sin pasarse del final', () => {
+  const ms = 4800;
+  const { index } = rouletteStrip(COURSES, COURSES[4]);
+  const ticks = rouletteTicks(index, ms);
+  const gaps = ticks.slice(1).map((k, i) => k.at - ticks[i].at);
+  assert.ok(ticks[0].at > 0 && ticks.at(-1).at < ms);
+  assert.ok(gaps.every((g) => g >= TICK_MIN_GAP_MS), 'nunca un zumbido');
+  // el arranque puede agrupar pasadas; desde que se separan solas suena cada mapa y cada hueco es mayor
+  const slow = ticks.slice(-12);
+  slow.slice(1).forEach((k, i) => assert.equal(k.card, slow[i].card + 1, 'no se salta ninguno'));
+  const slowGaps = gaps.slice(-11);
+  slowGaps.slice(1).forEach((g, i) => assert.ok(g > slowGaps[i], 'se espacian'));
+  assert.equal(ticks.at(-1).card, index, 'el último tic es la entrada del ganador');
+});
+
+test('ruleta: el instante de cada tic es el de la curva CSS', () => {
+  // y(s)=1/2 con (0.12,0.72,0.12,1): comprobado contra la curva evaluada paso a paso
+  const [x1, y1, x2, y2] = SPIN_CURVE;
+  const bez = (a, b, s) => 3 * (1 - s) ** 2 * s * a + 3 * (1 - s) * s ** 2 * b + s ** 3;
+  for (const { card, at } of rouletteTicks(48, 4800)) {
+    let s = 0;
+    while (bez(x1, x2, s) < at / 4800) s += 1e-5;
+    assert.ok(Math.abs(bez(y1, y2, s) - (card - 0.5) / 48) < 1e-3, `mapa ${card}`);
+  }
+  const css = readFileSync(new URL('../src/ui/tiebreakRoulette.css', import.meta.url), 'utf8');
+  assert.ok(css.includes(`cubic-bezier(${SPIN_CURVE.join(', ')})`), 'la misma curva que la animación');
 });

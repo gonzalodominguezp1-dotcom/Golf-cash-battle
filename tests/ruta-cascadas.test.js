@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { COURSES, MATCH_COURSE_COUNT } from '../src/game/courses.js';
+import { COURSES } from './helpers/catalog.js';
+import { MATCH_COURSE_COUNT } from '../src/game/courses.js';
 import { THEMES } from '../src/game/themes.js';
 import { DT, inLava, insidePoly, isMoving, segmentsOf, shotVelocity, step, windmillBlocks } from '../src/game/physics.js';
 import { groundHeight } from '../src/game/render/terrain.js';

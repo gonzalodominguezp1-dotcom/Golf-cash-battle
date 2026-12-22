@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { COURSES } from '../src/game/courses.js';
+import { COURSES } from './helpers/catalog.js';
 import { DT, inPit, insidePoly, isMoving, segmentsOf, shotVelocity, step } from '../src/game/physics.js';
 import { groundHeight, hasRelief } from '../src/game/render/terrain.js';
 import { decksOf } from '../src/game/render/courseModelRules.js';

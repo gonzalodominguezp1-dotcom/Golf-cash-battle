@@ -36,3 +36,103 @@
 @media (prefers-reduced-motion: reduce) {
   .tb-track { animation: none; }
 }
+
+/* ---------- golpe: la rueda se para en el elegido (solo transform y opacity) ---------- */
+.tb-roulette.is-done .tb-window { overflow: visible; animation: tb-shake 0.42s linear; }
+.tb-roulette.is-done .tb-window::after { animation: tb-frame 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.tb-card.is-winner { position: relative; animation: tb-punch 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.tb-roulette.is-done .tb-title { animation: tb-title 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; color: #6dffb5; }
+.tb-boom { position: absolute; left: 50%; top: 50%; pointer-events: none; }
+.tb-boom i { position: absolute; opacity: 0; }
+.tb-rays {
+  width: 180vmax; height: 180vmax; left: -90vmax; top: -90vmax;
+  background: repeating-conic-gradient(rgba(109, 255, 181, 0.2) 0deg 7deg, transparent 7deg 20deg);
+  -webkit-mask: radial-gradient(closest-side, #000 8%, transparent 62%); mask: radial-gradient(closest-side, #000 8%, transparent 62%);
+}
+.tb-shock { width: 200px; height: 200px; left: -100px; top: -100px; border: 4px solid #6dffb5; border-radius: 50%; }
+.tb-flash {
+  position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle, #fff, rgba(109, 255, 181, 0.75) 35%, transparent 75%);
+}
+.is-done .tb-rays { animation: tb-rays 1.75s ease-out both; }
+.is-done .tb-shock { animation: tb-shock 0.8s cubic-bezier(0.1, 0.7, 0.3, 1) both; }
+.is-done .tb-shock + .tb-shock { animation-delay: 0.14s; }
+.is-done .tb-flash { animation: tb-flash 0.5s ease-out both; }
+
+@keyframes tb-shake {
+  0%, 100% { transform: none; }
+  12% { transform: translate(-9px, 5px); }
+  28% { transform: translate(8px, -5px); }
+  46% { transform: translate(-5px, 3px); }
+  66% { transform: translate(3px, -2px); }
+}
+@keyframes tb-frame { from { transform: translateX(-50%) scale(1.3); } to { transform: translateX(-50%) scale(1.09); } }
+@keyframes tb-punch { from { transform: scale(0.94); } to { transform: scale(1.08); } }
+@keyframes tb-title { from { transform: scale(1.5); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes tb-rays {
+  from { opacity: 0; transform: rotate(0deg) scale(0.4); }
+  25% { opacity: 1; }
+  to { opacity: 0.6; transform: rotate(24deg) scale(1); }
+}
+@keyframes tb-shock { from { opacity: 1; transform: scale(0.5); } to { opacity: 0; transform: scale(7); } }
+@keyframes tb-flash { from { opacity: 0.85; } to { opacity: 0; } }
+
+/* ---------- telón (tiebreakCurtain.js): la foto del mapa sale de la tarjeta, tapa el cambio de pantalla y se atraviesa ---------- */
+.tb-curtain { position: fixed; inset: 0; z-index: 950; overflow: hidden; contain: strict; }
+.tb-photo {
+  position: absolute; left: 50%; top: 50%; width: var(--w); height: var(--h);
+  margin: calc(var(--h) / -2) 0 0 calc(var(--w) / -2); background: #111827;
+  animation: tb-dive var(--dive) cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+.tb-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* bordes oscurecidos con el verde del desempate, como la viñeta de la partida */
+.tb-photo::after {
+  content: ''; position: absolute; inset: 0; animation: tb-shade var(--dive) both;
+  background: radial-gradient(ellipse at center, transparent 40%, rgba(4, 20, 14, 0.75) 100%);
+}
+/* líneas de velocidad durante la zambullida */
+.tb-streaks {
+  position: absolute; inset: -20%; opacity: 0;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.32) 0deg 0.7deg, transparent 0.7deg 9deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 35%, #000); mask: radial-gradient(closest-side, transparent 35%, #000);
+  animation: tb-streaks var(--dive) ease-in both;
+}
+/* a la altura y al tamaño del nombre en la entrada del hoyo (.intro-banner) */
+.tb-name {
+  position: absolute; top: 28%; left: 0; right: 0; padding: 0 20px; text-align: center; color: #fff;
+  font: 800 52px/1.05 var(--display); text-shadow: 0 4px 20px rgba(0, 0, 0, 0.8), 0 0 34px rgba(109, 255, 181, 0.55);
+  animation: tb-name 0.45s calc(var(--dive) * 0.55) cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.tb-ring {
+  position: absolute; left: 50%; top: 50%; width: 40vmax; height: 40vmax; margin: -20vmax 0 0 -20vmax;
+  border: 6px solid #6dffb5; border-radius: 50%; opacity: 0;
+}
+/* se abre: se atraviesa la foto y aparece el mapa de verdad; ya no recoge toques */
+.tb-curtain.is-open { pointer-events: none; animation: tb-away var(--open) ease-in both; }
+.is-open .tb-photo { animation: tb-through var(--open) cubic-bezier(0.5, 0, 0.9, 0.6) both; }
+.is-open .tb-photo::after { animation: none; }
+.is-open .tb-ring { animation: tb-ring var(--open) cubic-bezier(0.2, 0.6, 0.4, 1) both; }
+
+@keyframes tb-dive {
+  from { transform: translate(var(--x), var(--y)) scale(var(--s)); clip-path: inset(var(--cy) var(--cx)); }
+  to { transform: none; clip-path: inset(0% 0%); }
+}
+@keyframes tb-shade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tb-streaks {
+  0% { opacity: 0; transform: scale(0.7); }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+@keyframes tb-name { from { opacity: 0; transform: scale(1.8); } to { opacity: 1; transform: none; } }
+@keyframes tb-through { from { transform: none; } to { transform: scale(1.6); } }
+@keyframes tb-away { 0%, 15% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes tb-ring { from { opacity: 1; transform: scale(0.1); } to { opacity: 0; transform: scale(3.2); } }
+
+@media (prefers-reduced-motion: reduce) {
+  /* ni destello, ni sacudida, ni zoom: el elegido se marca y el telón solo se funde */
+  .tb-boom, .tb-flash, .tb-streaks, .tb-ring { display: none; }
+  .tb-roulette.is-done .tb-window, .tb-roulette.is-done .tb-window::after, .tb-card.is-winner, .tb-roulette.is-done .tb-title { animation: none; }
+  /* style.css deja toda animaci�n en 0.01 ms: el fundido del tel�n es suave y se mantiene */
+  .tb-curtain { animation: tb-shade 0.4s both; animation-duration: 0.4s !important; }
+  .tb-photo, .tb-photo::after, .tb-name, .is-open .tb-photo { animation: none; }
+}

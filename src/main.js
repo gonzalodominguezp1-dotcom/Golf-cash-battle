@@ -1040,10 +1040,15 @@ function afterLastHole(match) {
     meTied,
     onPlay: async () => {
       overlay.remove(); // si no, el aviso taparía la ruleta y el resultado
-      if (!(await spinTiebreak(courseId))) return;
-      if (!meTied) return simulateTiebreak(match, tied, courseId);
+      const curtain = await spinTiebreak(courseId);
+      if (!curtain) return;
+      const here = stillHere();
+      // sin jugarlo tú no hay mapa al que entrar: el telón se abre sobre el resultado
+      if (!meTied) return curtain.open(simulateTiebreak(match, tied, courseId));
       await waitNextHole();
-      playTiebreak(match, tied, courseId);
+      if (!here()) return curtain.close(); // se salió mientras se preparaba el hoyo
+      const started = new Promise((onGame) => playTiebreak(match, tied, courseId, onGame));
+      curtain.open(started.then((g) => g.ready), stillHere());
     },
   });
   // F3: el desempate se construye mientras se ve este aviso (solo si lo juegas tú)
@@ -1052,18 +1057,23 @@ function afterLastHole(match) {
   layers.showNotice(overlay);
 }
 
-/** Ruleta de mapas hasta el que toca. false si se ha salido mientras giraba. */
+/**
+ * Ruleta de mapas hasta el que toca. Devuelve el telón: el mapa elegido a pantalla completa, por encima de todo, que
+ * tapa el cambio de pantalla. Quien llama lo abre (`open`) o lo quita (`close`). null si se ha salido mientras giraba.
+ */
 async function spinTiebreak(courseId) {
   const roulette = showTiebreakRoulette({ courses: COURSES, winner: COURSE_SLOTS[courseId] });
   const here = stillHere();
   layers.showNotice(roulette.el);
-  await roulette.done;
+  const curtain = await roulette.done;
   const still = here() && roulette.el.isConnected;
   roulette.el.remove();
-  return still;
+  if (still) return curtain;
+  curtain?.close();
+  return null;
 }
 
-function playTiebreak(match, tied, courseId) {
+function playTiebreak(match, tied, courseId, onGame) {
   const course = COURSE_SLOTS[courseId];
   perf.setContext({ tiebreak: true, course: course.name, courseIndex: courseId });
   playScreen(match, {
@@ -1073,6 +1083,7 @@ function playTiebreak(match, tied, courseId) {
     title: 'Desempate',
     subtitle: course.name,
     players: tied,
+    onGame,
     place: () => holePlace({ index: match.holes, holes: match.holes, tiebreak: true }),
     onDone: (g, strokes, banner) => {
       g.finishBots();
@@ -1097,7 +1108,7 @@ function simulateTiebreak(match, tied, courseId) {
     bot.finishInstantly(0);
     scores[p.id] = tiebreakScore(bot.result());
   }
-  showResults(match, scores);
+  return showResults(match, scores);
 }
 
 // ---------- resultados ----------
@@ -1638,7 +1649,11 @@ function liveTiebreak(live, tied) {
     clearTimeout(auto);
     if (live.stopped || !overlay.isConnected) return;
     overlay.remove();
-    if (!(await spinTiebreak(courseId)) || live.stopped) return;
+    const curtain = await spinTiebreak(courseId);
+    if (!curtain) return;
+    if (live.stopped) return curtain.close();
+    let started;
+    const ready = new Promise((resolve) => (started = resolve));
     const hole = match.holes;
     live.hole = hole;
     const me = live.roster.find((r) => r.id === 'me');
@@ -1662,6 +1677,7 @@ function liveTiebreak(live, tied) {
       onGame: (g, ui) => {
         live.game = g;
         live.ui = ui;
+        started(g.ready);
         for (const r of rivals) if (r.remote?.final?.sunk) g.noteRemoteSunk(r.remote.final.sunkTick);
       },
       onShots: (shots) => live.room.sendShots(hole, shots),
@@ -1670,6 +1686,7 @@ function liveTiebreak(live, tied) {
         submitOnline(match, hole, g, (r) => liveClose.tiebreakSent(live, () => banner(tiebreakText({ strokes: r.strokes, sunk: r.distance === 0, distance: r.distance }))));
       },
     });
+    curtain.open(ready, stillHere());
   };
   const auto = setTimeout(play, 5000);
   layers.showNotice(overlay);
