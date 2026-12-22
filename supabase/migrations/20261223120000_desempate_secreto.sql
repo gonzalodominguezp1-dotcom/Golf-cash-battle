@@ -33,7 +33,8 @@ begin
     where e.tournament_id = p_t and e.left_at is null
       and coalesce(array_length(e.scores, 1), 0) < v_courses
       and e.deadline + interval '2 minutes' > now()
-      and e.last_seen > now() - make_interval(secs => coalesce((public._cfg('live_idle_seconds'))::int, 45))
+      -- 90 s: la señal solo se renueva al empezar y al terminar cada hoyo, así que un hoyo largo no cuenta como desconexión
+      and e.last_seen > now() - make_interval(secs => 90)
   ) then
     raise exception 'not_ready';
   end if;
