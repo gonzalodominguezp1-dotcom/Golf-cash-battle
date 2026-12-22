@@ -121,7 +121,8 @@ export function scoreTone(strokes, par) {
 }
 
 /** «3 golpes en 21.4 s» o, sin embocar, «8 golpes, a 2.10 m». */
-export function tiebreakText({ strokes, sunk, seconds, distance }) {
+export function tiebreakText({ strokes, sunk, seconds, distance, legacy }) {
+  if (legacy) return `${distance.toFixed(2)} m`; // resultados anteriores al desempate con mapa sorteado
   const n = t(strokes === 1 ? 'results.tbStroke' : 'results.tbStrokes', { n: strokes });
   if (!sunk) return t('results.tbMissed', { n, d: distance.toFixed(2) });
   return seconds == null ? n : t('results.tbSunk', { n, s: seconds.toFixed(1) });

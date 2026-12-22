@@ -1064,8 +1064,9 @@ export function tiebreakScore({ strokes, sunk, sunkTick, distance }) {
   return strokes * 1000 + Math.round(rest * 1e4) / 1e4;
 }
 
-/** Lo que hay dentro de un tiebreakScore: { strokes, sunk, seconds | distance }. */
+/** Lo que hay dentro de un tiebreakScore: { strokes, sunk, seconds | distance }. Un valor menor de 1000 es el formato antiguo (distancia en metros, sin golpes): se lee como legacy. */
 export function readTiebreak(score) {
+  if (score < 1000) return { strokes: 0, sunk: false, distance: score, legacy: true };
   const strokes = Math.floor(score / 1000), rest = score - strokes * 1000;
   return rest < MISS ? { strokes, sunk: true, seconds: rest } : { strokes, sunk: false, distance: rest - MISS };
 }

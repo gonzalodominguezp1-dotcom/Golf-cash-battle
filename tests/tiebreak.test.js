@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COURSES, COURSE_SLOTS, MATCH_COURSE_IDS, TIEBREAK_POOL, readTiebreak, tiebreakCourseId, tiebreakScore } from '../src/game/courses.js';
+import { tiebreakText } from '../src/ui/resultRules.js';
 import { segmentsOf } from '../src/game/physics.js';
 import { Bot } from '../src/game/bots.js';
 import { readFileSync } from 'node:fs';
@@ -148,4 +149,18 @@ test('desempate secreto: los desconectados no bloquean y el mapa exige haber ter
   assert.match(sql, /coalesce\(array_length\(e\.scores, 1\), 0\) >= array_length\(t\.courses, 1\)/);
   const fn = readFileSync(new URL('../supabase/functions/submit-hole/index.ts', import.meta.url), 'utf8');
   assert.match(fn, /\(member\.scores \?\? \[\]\)\.length < t\.courses\.length\) return json\(\{ error: 'not_ready' \}, 409\)/);
+});
+
+// Filas anteriores al desempate con mapa sorteado guardaban la distancia en metros; no se leen como golpes.
+test('readTiebreak: un valor antiguo (distancia en metros) se lee como legacy y se muestra en metros', () => {
+  const old = readTiebreak(37.5);
+  assert.equal(old.legacy, true);
+  assert.equal(old.distance, 37.5);
+  assert.equal(tiebreakText(old), '37.50 m');
+  assert.equal(readTiebreak(tiebreakScore({ strokes: 2, sunk: true, sunkTick: 1200 })).legacy, undefined, 'un resultado nuevo no es legacy');
+});
+
+test('submit-hole: el desempate pasa course -1 al antibots, no el mapa sorteado', () => {
+  const fn = readFileSync(new URL('../supabase/functions/submit-hole/index.ts', import.meta.url), 'utf8');
+  assert.match(fn, /hole, tiebreak \? -1 : courseIndex, r,/);
 });

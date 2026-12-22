@@ -77,7 +77,8 @@ Deno.serve(async (req) => {
 
   // el antibots no debe impedir apuntar el hoyo si falla
   try {
-    await checkRisk(admin, auth.user.id, tournament, hole, courseIndex, r, Array.isArray(aim) ? aim.slice(0, MAX_SHOTS_PER_HOLE) : []);
+    // el desempate no es un hoyo del contrato del antibots (course -1): no entra en la base de cada mapa
+    await checkRisk(admin, auth.user.id, tournament, hole, tiebreak ? -1 : courseIndex, r, Array.isArray(aim) ? aim.slice(0, MAX_SHOTS_PER_HOLE) : []);
   } catch (e) {
     console.error('antibot', e);
   }

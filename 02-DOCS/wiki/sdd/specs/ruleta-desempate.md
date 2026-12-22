@@ -101,6 +101,12 @@ Las personas que juegan una partida de mesa y empatan en el puesto que decide el
   `02-DOCS/attachments/ui-pantallas`, que este commit borra. ¿Se cambia el script para que escriba en otro sitio, o se
   restaura la carpeta?
 
+## Notas de la revisión (2026-12-22)
+- El desempate en partidas de mesa en vivo usa el mapa del servidor; en la ruta local (sin dinero) sigue el cálculo local por id, y la spec lo acepta.
+- Filas anteriores guardaban la distancia en metros: se muestran como metros (`legacy`, valor menor de 1000). Los torneos que estaban en curso al desplegar mezclan formatos en el ranking; no se corrige aquí.
+- El desempate respeta el tiempo límite del cliente (`end`), igual que los hoyos normales; antes no tenía límite en el servidor.
+- Antibots: el desempate se registra como course -1, no como un mapa del contrato.
+
 ## Preguntas abiertas (2026-12-22)
 - **decidido (2026-12-22)** — El mapa del desempate lo sortea el servidor (`tiebreak_draws`, migración 20261223120000) y se revela con `tiebreak_course` cuando nadie *conectado* sigue jugando sus hoyos normales. Un jugador sin señal (`last_seen` más viejo que `live_idle_seconds`, 45 s) no bloquea, y tampoco espera a su plazo. Quien llega tarde solo recibe el mapa cuando ha terminado sus hoyos normales.
 - **por decidir** — ¿Confirmar que la migración anula los torneos abiertos con hoyos retirados y devuelve la entrada? Está
