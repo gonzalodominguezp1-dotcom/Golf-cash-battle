@@ -36,6 +36,7 @@ sorteo visible, como el de La Ruleta, y que el mapa elegido sea uno de los del j
   y la diana deja de existir como hoyo.
 
 ## Non-goals / out of scope
+- `La Ruta de las Cascadas`: main la retiró (2033d99) y este cambio sigue a main; no se recupera aquí.
 - Cambiar la física, el aspecto o el tema de los hoyos que siguen en juego.
 - Borrar los archivos de `public/skins/` y `public/splash/`: los carga el juego o los usan scripts.
 - Borrar `audit/` y las carpetas de `02-DOCS/raw/` y `02-DOCS/attachments/`: son borrados pedidos por la persona y van en
@@ -70,8 +71,8 @@ Las personas que juegan una partida de mesa y empatan en el puesto que decide el
 - `node --test tests/*.test.js`: 2601 pruebas en verde en la rama.
 - `tests/tiebreak.test.js`: el desempate, el bot que juega el hoyo, y el mapa elegido por el id de la partida.
 - `tests/tiebreak-roulette.test.js`: los tics, el golpe, el telón (abre, se quita al salir, tope de espera) y los sonidos.
-- `tests/maps-only.test.js`, `tests/freeplay.test.js`, `tests/estacion-orbital.test.js`: el catálogo en juego (18 hoyos) y el
-  catálogo completo (25 huecos) con sus índices.
+- `tests/maps-only.test.js`, `tests/freeplay.test.js`, `tests/estacion-orbital.test.js`: el catálogo en juego (17 hoyos) y el
+  catálogo completo (24 huecos) con sus índices.
 - `tests/sim-sync.test.js`: las copias de la física en `submit-hole` y el sello de versión están al día.
 - `vite build` sin errores.
 - Revisión humana: jugar un desempate en el navegador (ruleta, telón, mapa) antes de subir a `main`.
@@ -86,7 +87,7 @@ Las personas que juegan una partida de mesa y empatan en el puesto que decide el
 
 ## Acceptance criteria
 - Given dos jugadores empatados en una partida, When se sortea el desempate, Then ambos reciben el mismo id de mapa.
-- Given el catálogo en juego, Then `COURSES.length` es 18 y `MATCH_COURSE_COUNT` es 23 (Islas en las Nubes es el último de mesa).
+- Given el catálogo en juego, Then `COURSES.length` es 17 y `MATCH_COURSE_COUNT` es 23 (Islas en las Nubes es el último de mesa; La Galaxia Arcoíris solo sale en Mapas).
 - Given los índices retirados `[1, 3, 4, 6, 7, 8, 18]`, Then `COURSE_SLOTS` tiene `null` ahí y la migración los excluye.
 - Given la ruleta, When se para, Then el mapa mostrado es el de `tiebreakCourseId`.
 - Given el telón, When la partida no llega a estar lista o se sale, Then se quita sin quedarse puesto.
@@ -99,6 +100,14 @@ Las personas que juegan una partida de mesa y empatan en el puesto que decide el
 - **por decidir** — `scripts/make-banderin.mjs` y `scripts/make-fireball.mjs` escriben sus bocetos de previsualización en
   `02-DOCS/attachments/ui-pantallas`, que este commit borra. ¿Se cambia el script para que escriba en otro sitio, o se
   restaura la carpeta?
+
+## Preguntas abiertas (2026-12-22)
+- **por decidir** — El mapa del desempate es una función del id de la partida, visible al entrar: un jugador puede calcularlo antes
+  de empezar y salir si le toca un mapa malo (sesgo de equidad, sin fuga de datos). ¿Se mantiene o se revela con un secreto del
+  servidor al empezar el hoyo?
+- **por decidir** — ¿Confirmar que la migración anula los torneos abiertos con hoyos retirados y devuelve la entrada? Está
+  escrito así en el código y lo aprobó la persona, pero no figuraba en la spec original.
+- **comprobar** — `public._cfg` no está en el repositorio: la migración asume que devuelve jsonb.
 
 ## Estado (2026-12-22)
 Código y tests en `la-chaqueta-bionica-ruleta`. Sin subir a `origin/main`: falta la aprobación de esta spec y la revisión
