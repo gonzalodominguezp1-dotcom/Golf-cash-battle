@@ -102,7 +102,7 @@ Las personas que juegan una partida de mesa y empatan en el puesto que decide el
   restaura la carpeta?
 
 ## Preguntas abiertas (2026-12-22)
-- **decidido (2026-12-22)** — El mapa del desempate lo sortea el servidor (`tiebreak_draws`, migración 20261223120000) y se revela con `tiebreak_course` solo cuando nadie de la partida sigue jugando sus hoyos normales (o su plazo ha vencido). En partidas de mesa, la pantalla espera y reintenta; sin tiempo límite de espera propio.
+- **decidido (2026-12-22)** — El mapa del desempate lo sortea el servidor (`tiebreak_draws`, migración 20261223120000) y se revela con `tiebreak_course` cuando nadie *conectado* sigue jugando sus hoyos normales. Un jugador sin señal (`last_seen` más viejo que `live_idle_seconds`, 45 s) no bloquea, y tampoco espera a su plazo. Quien llega tarde solo recibe el mapa cuando ha terminado sus hoyos normales.
 - **por decidir** — ¿Confirmar que la migración anula los torneos abiertos con hoyos retirados y devuelve la entrada? Está
   escrito así en el código y lo aprobó la persona, pero no figuraba en la spec original.
 - **comprobar** — `public._cfg` no está en el repositorio: las migraciones asumen que devuelve jsonb.

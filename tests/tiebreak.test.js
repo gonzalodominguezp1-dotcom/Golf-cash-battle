@@ -139,3 +139,13 @@ test('pool del servidor = pool del cliente: course_count 23 menos los retirados 
   const serverPool = Array.from({ length: count }, (_, i) => i).filter((i) => !retired.includes(i));
   assert.deepEqual(serverPool, MATCH_COURSE_IDS);
 });
+
+// Un jugador desconectado no bloquea el mapa; quien llega al desempate sin terminar sus hoyos normales no lo recibe.
+test('desempate secreto: los desconectados no bloquean y el mapa exige haber terminado los hoyos normales', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261223120000_desempate_secreto.sql', import.meta.url), 'utf8');
+  assert.match(sql, /e\.last_seen > now\(\) - make_interval\(secs => coalesce\(\(public\._cfg\('live_idle_seconds'\)\)::int, 45\)\)/);
+  assert.match(sql, /e\.deadline \+ interval '2 minutes' > now\(\)/);
+  assert.match(sql, /coalesce\(array_length\(e\.scores, 1\), 0\) >= array_length\(t\.courses, 1\)/);
+  const fn = readFileSync(new URL('../supabase/functions/submit-hole/index.ts', import.meta.url), 'utf8');
+  assert.match(fn, /\(member\.scores \?\? \[\]\)\.length < t\.courses\.length\) return json\(\{ error: 'not_ready' \}, 409\)/);
+});

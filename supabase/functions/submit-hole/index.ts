@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
   if (!auth?.user) return json({ error: 'not_authenticated' }, 401);
 
   // solo un jugador de la partida (sin salir) puede disparar el desempate: antes del sorteo
-  const { data: member } = await admin.from('tournament_entries').select('id').eq('tournament_id', tournament).eq('user_id', auth.user.id).is('left_at', null).maybeSingle();
+  const { data: member } = await admin.from('tournament_entries').select('id, scores').eq('tournament_id', tournament).eq('user_id', auth.user.id).is('left_at', null).maybeSingle();
   if (!member) return json({ error: 'match_not_found' }, 404);
 
   const [{ data: t }, { data: cfg }] = await Promise.all([
@@ -59,6 +59,8 @@ Deno.serve(async (req) => {
   // el mapa del desempate lo sortea el servidor y lo guarda (migración 20261223120000); no sale de una cuenta del id
   let courseIndex = t.courses[hole];
   if (tiebreak) {
+    // solo quien ya terminó sus hoyos normales puede pedir el desempate (el mapa no se ve antes)
+    if ((member.scores ?? []).length < t.courses.length) return json({ error: 'not_ready' }, 409);
     const { data: drawn, error: drawError } = await admin.rpc('_tiebreak_draw', { p_t: t.id });
     if (drawError) {
       const waiting = drawError.message.includes('not_ready');
