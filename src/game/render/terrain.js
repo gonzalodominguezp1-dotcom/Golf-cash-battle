@@ -9,7 +9,7 @@ import { bridgeHeight, bridgesOf } from './courseModelRules.js';
 
 /** ¿El hoyo tiene cuestas que se tienen que ver en el suelo? */
 export function hasRelief(course) {
-  return (course.slopes ?? []).length > 0 || (course.mounds ?? []).length > 0;
+  return (course.slopes ?? []).length > 0 || (course.mounds ?? []).length > 0 || (course.levels ?? []).length > 0;
 }
 
 // integral de easeFactor de 0 a b en una cuesta de largo len (la subida acumulada)
@@ -46,12 +46,44 @@ export function tierHeight(course, x, z, margin = 0.05) {
 }
 
 /**
+ * Altura del terreno a niveles (course.levels: [{ poly, h }]): la del primer nivel que contiene (x, z), o 0. Solo se
+ * ve: la física es plana y los niveles se unen con cuestas locales (slopes con `base`), que son las que frenan la bola.
+ */
+export function levelHeight(course, x, z) {
+  for (const l of course.levels ?? []) if (insidePoly(l.poly, x, z)) return l.h;
+  return 0;
+}
+
+/**
+ * Altura de una cuesta local (slope con `base`: la altura de su pie) en (x, z), o null si (x, z) no está en ella. Solo
+ * sube dentro de su rectángulo (con margen a los lados para las paredes): de base, abajo, a base + subida, arriba.
+ */
+function localSlopeHeight(s, x, z) {
+  const alongX = s.dir[0] !== 0;
+  const len = alongX ? s.w : s.d;
+  const across = alongX ? Math.abs(z - s.z) <= s.d / 2 + 0.16 : Math.abs(x - s.x) <= s.w / 2 + 0.16;
+  if (!across) return null;
+  const b = len / 2 - ((x - s.x) * s.dir[0] + (z - s.z) * s.dir[1]);
+  if (b < -1e-6 || b > len + 1e-6) return null; // el redondeo no puede dejar fuera la línea donde toca su nivel
+  return s.base + (s.accel / GRAVITY) * easedRise(b, len);
+}
+
+/** Lo que sube en total una cuesta de largo len con aceleración accel (de su pie a su labio). */
+export const slopeRise = (accel, len) => (accel / GRAVITY) * easedRise(len, len);
+
+/**
  * Altura del césped. Cada pendiente sube su lado de arriba (todo lo que queda
  * cuesta arriba dentro de su anchura) y los montículos son conos con la cima llana.
+ * Con niveles (course.levels) manda la cuesta local que contiene el punto; si no hay, el nivel.
  */
 export function groundHeight(course, x, z) {
   let h = course.tiers ? tierHeight(course, x, z) : 0;
+  let local = null;
   for (const s of course.slopes ?? []) {
+    if (s.base !== undefined) {
+      if (local === null) local = localSlopeHeight(s, x, z);
+      continue;
+    }
     const alongX = s.dir[0] !== 0;
     const len = alongX ? s.w : s.d;
     // un poco de margen para que el escalón lateral quede bajo la pared
@@ -61,6 +93,8 @@ export function groundHeight(course, x, z) {
     const b = len / 2 - ((x - s.x) * s.dir[0] + (z - s.z) * s.dir[1]);
     h += (s.accel / GRAVITY) * easedRise(b, len);
   }
+  if (local !== null) h += local;
+  else if (course.levels) h += levelHeight(course, x, z);
   for (const m of course.mounds ?? []) {
     const d = Math.hypot(x - m.x, z - m.z);
     h += (m.accel / GRAVITY) * easedRise(m.base - d, m.base - m.top);
@@ -144,10 +178,26 @@ export function ballPose(course, ball) {
     const q = sampleAt(tubeTable(course.portals[tr.i]), tr.s);
     return { x: q.x, y: q.y, z: q.z, ground: groundHeight(course, q.x, q.z), onTrack: true };
   }
+  // terreno a niveles: en el aire la bola va de la altura del sitio del salto (air.lx, air.lz) a la del sitio donde
+  // caerá (se calcula con su vuelo), poco a poco según lo recorrido; si no, al saltar a otro nivel daría un tirón
+  if (ball.air && course.levels && ball.air.lx !== undefined) return { ...airPose(course, ball), onTrack: false };
   // las rampas son una cuña encima del césped; en el aire la bola va por encima. Los puentes del modelo glTF
   // (course.model.bridges) la suben solo a la vista: la física sigue plana
   const g = groundHeight(course, ball.x, ball.z) + (course.ramps ? rampHeight(course, ball.x, ball.z) : 0)
     + (course.model?.bridges ? bridgeHeight(bridgesOfCached(course), ball.x, ball.z) : 0);
   // en un hoyo con borde la bola baja dentro de la boca (cup.y < 0) o bota sobre ella
   return { x: ball.x, y: g + BALL_R + (ball.air?.y ?? 0) + (ball.cup?.y ?? 0), z: ball.z, ground: g, onTrack: false };
+}
+
+/** La bola en el aire sobre un terreno a niveles: la base pasa de la del salto a la de la caída según lo recorrido. */
+function airPose(course, ball) {
+  const a = ball.air;
+  const tRem = (a.vy + Math.sqrt(Math.max(0, a.vy * a.vy + 2 * GRAVITY * a.y))) / GRAVITY;
+  const xl = ball.x + ball.vx * tRem, zl = ball.z + ball.vz * tRem;
+  const done = Math.hypot(ball.x - a.lx, ball.z - a.lz), left = Math.hypot(xl - ball.x, zl - ball.z);
+  const f = done + left > 1e-6 ? done / (done + left) : 1;
+  const g0 = groundHeight(course, a.lx, a.lz), g1 = groundHeight(course, xl, zl);
+  const here = groundHeight(course, ball.x, ball.z);
+  const g = g0 + (g1 - g0) * f;
+  return { x: ball.x, y: Math.max(g + a.y, here) + BALL_R, z: ball.z, ground: here };
 }

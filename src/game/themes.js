@@ -582,6 +582,41 @@ export const THEMES = {
     // reparto fijo (no plantan hierba: flora.grass 0); así no depende de las estrellas
     grassMix: 'meadow', attractions: 'night',
   },
+  // Islas en las Nubes (hoyo 23): islas de piedra sobre un mar de nubes en una mañana dorada. Azul intenso arriba y bruma
+  // clara en el horizonte, sol cálido desde la izquierda y por detrás (la cara de las islas que se ve al jugar queda
+  // iluminada) y relleno azul del cielo. Las islas y su vegetación son del modelo; el mar de nubes, de marNubes.js
+  skyIsles: {
+    sound: 'wind',
+    skyTop: 0x2580e6,
+    skyHorizon: 0xc0e2ff,
+    skyEven: true, // mismo cielo con y sin resplandor (Alto y Medio)
+    sunColor: 0xffe2b0,
+    sunIntensity: 3.3,
+    sunDir: [-0.62, 0.62, 0.36],
+    // el cielo se dibuja primero: si no, taparía el mar de nubes y las islas lejanas (a más de 180 m)
+    skyFirst: true,
+    ambient: 0.85,
+    hemiSky: 0xbfdcff,
+    hemiGround: 0x8fa3b8,
+    fill: { color: 0x9cc8ff, intensity: 0.5, dir: [10, 5, -12] },
+    // bandera roja lisa: el logo es oscuro y desde lejos se pierde entre las ruinas
+    flagPlain: true,
+    groundLow: 0x5f8f3c,
+    groundMid: 0x6fae45,
+    groundHigh: 0x8cc95a,
+    grass: ['#63b233', '#57a52c'],
+    terrainOffset: -0.4,
+    waterLevel: -6,
+    trees: ['round'],
+    leaves: [0x4fa32f, 0x69b83a, 0x86c94a, 0x3c8a2c],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    // alturas en metros respecto a la salida: y, el nivel medio de las nubes
+    cloudSea: { y: -11, light: 0xffffff, warm: 0xffe9cc, shade: 0x86aee0, deep: 0x5f93d6 },
+    fogNear: 110,
+    fogFar: 620,
+    grassMix: 'lush', attractions: 'day',
+  },
 };
 
 /** Tema de un hoyo: el modo carrera (course.race) usa siempre la hora dorada, sea cual sea su course.theme. */

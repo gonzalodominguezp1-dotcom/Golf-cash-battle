@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { COURSES, MATCH_COURSE_COUNT } from '../src/game/courses.js';
 
-test('mapsOnly: los hoyos solo de Mapas van al final y las partidas no los cuentan (hoy ninguno: todos entran)', () => {
+test('mapsOnly: los hoyos solo de Mapas van al final y las partidas no los cuentan (hoy solo Islas en las Nubes)', () => {
   const first = COURSES.findIndex((c) => c.mapsOnly);
   assert.equal(MATCH_COURSE_COUNT, first < 0 ? COURSES.length : first);
   if (first >= 0) assert.ok(COURSES.slice(first).every((c) => c.mapsOnly), 'tras el primero mapsOnly, todos lo son');

@@ -48,7 +48,7 @@ const THEME_FAMILY = Object.freeze({
   caldera: 'volcanic', volcano: 'volcanic',
   neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
-  heaven: 'stone',
+  heaven: 'stone', skyIsles: 'stone',
   stadium: 'stadium',
   casino: 'casino',
   space: 'space',

@@ -8,6 +8,7 @@ import { buildEnvironment, courseBounds } from './render/environment.js';
 import { buildCourse } from './render/course.js';
 import { preloadCourseModel, waitCourseModel } from './render/courseModel.js';
 import { modelFarOf } from './render/courseModelRules.js';
+import { createMinimap } from './render/minimap.js';
 import { createCyberFx } from './render/cyberpunkFx.js';
 import { ballPose, groundHeight } from './render/terrain.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -362,6 +363,12 @@ export class GolfGame {
     this.#unblockGestures = null;
   }
 
+  /** Minimapa del hoyo en `el` (el `.minimap` del HUD); null lo quita. Con el juego reutilizado, uno por pantalla. */
+  setMinimap(el) {
+    this.minimap?.dispose();
+    this.minimap = el ? createMinimap(el) : null;
+  }
+
   /** Enlaza la entrada una sola vez por instancia, al arrancar el hoyo. */
   #ensureInput() {
     if (this.#inputBound) return;
@@ -640,6 +647,12 @@ export class GolfGame {
       if (b.label) rivals.add(b.label);
     }
     return scene.children.filter((o) => !st?.has(o) && !rivals.has(o));
+  }
+
+  /** Lo que no es del hoyo ni debe salir en la foto del minimapa: bola, efectos, rivales y bandera. */
+  #notCourse() {
+    const { pole, cloth } = this.courseView.flag;
+    return [...this.#dynamicObjects(), ...(this.bots ?? []).flatMap((b) => [b.mesh, b.label]), pole, cloth];
   }
 
   /**
@@ -1226,6 +1239,7 @@ export class GolfGame {
     this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();
     this.#unbindInput?.();
+    this.setMinimap(null);
     this.#disposeFx();
     this.env?.dispose?.(); // anillos del material de agua (compartido) y mallas del hoyo
     this.perf = null;
@@ -2576,6 +2590,7 @@ export class GolfGame {
       this.renderPass.scene = this.scene;
       this.composer.render(realDt);
     } else this.renderer.render(this.scene, this.camera);
+    this.minimap?.update(this, () => this.#notCourse());
     if (perfFirst) {
       perf.mark('frame1:end', { gl: perf.gl(this.renderer, 'frame1:end') });
       this.perfHole = perf.hole();
