@@ -17,8 +17,9 @@ const LEVELS = ['low', 'medium', 'high'];
 const SEEDS = Array.from({ length: 30 }, (_, i) => 1 + i * 7919);
 const DEPTH = PLATFORM_DEPTH - 0.2;
 const ALL = [...COURSES, TIEBREAK_COURSE];
+// (los `open` de Islas en las Nubes dan al vacío del modelo: el motor no les dibuja pozo)
 /** Los huecos reales: hoyo, polígono físico, rectángulo del recorte, bordes con remate y ficha. */
-const PITS = ALL.flatMap((c) => (c.pits ?? []).filter((p) => !p.hidden).map((p, i) => {
+const PITS = ALL.flatMap((c) => (c.pits ?? []).filter((p) => !p.hidden && !p.open).map((p, i) => {
   const rect = pitRect(c, p);
   return { course: c, poly: p.poly, rect, edges: { ...pitEdges(c.outline, rect), ...p.edges }, style: pitStyleOf(THEMES[c.theme]), name: `${c.name} #${i}` };
 }));

@@ -38,6 +38,7 @@ import { BACK_VOLCANO_MOUTH, makeBackVolcano } from './assets/volcanFondo.js';
 import { makeStars } from './assets/estrellas.js';
 import { makeMotes } from './assets/motas.js';
 import { makeDecorClouds } from './assets/nubesDecor.js';
+import { makeCloudSea, SKY_EVEN } from './assets/marNubes.js';
 import { makeMountains } from './assets/montanas.js';
 import { neonGlowAttribute, neonRelief, neonTerrainMaterial } from './assets/neonTerrain.js';
 import { lushMountains, makeGrassClump, makeLushCloud, meadowGroundTexture } from './lushEnvironment.js';
@@ -148,6 +149,7 @@ export function buildEnvironment(scene, course, theme, rng) {
           float s = max(dot(d, sunDir), 0.0);
           col += sunColor * (pow(s, 600.0) * 1.5 + pow(s, 12.0) * 0.25 * glow + pow(s, 3.0) * 0.12 * (glow - 1.0));
           gl_FragColor = vec4(col, 1.0);
+          ${theme.skyEven ? SKY_EVEN : ''}
         }`,
     }),
   );
@@ -650,6 +652,16 @@ export function buildEnvironment(scene, course, theme, rng) {
       rng, level: q.lod, style: look.clouds, sunDir: theme.sunDir,
       center: [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2],
     })));
+  }
+
+  // mar de nubes (assets/marNubes.js): debajo y alrededor de un hoyo que flota. Con capa propia: el modelo no lo oculta
+  if (theme.cloudSea) {
+    const sea = makeCloudSea({
+      rng, level: q.lod, style: theme.cloudSea, horizon: theme.skyHorizon, sunDir: theme.sunDir,
+      center: [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2],
+    });
+    sea.group.userData.gcbLayer = 'cloudsea';
+    addDecor(sea);
   }
 
   if (theme.stars) {

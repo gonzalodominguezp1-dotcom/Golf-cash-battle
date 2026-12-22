@@ -7,7 +7,7 @@ import { DT, inLava, insidePoly, isMoving, segmentsOf, shotVelocity, step, windm
 import { groundHeight } from '../src/game/render/terrain.js';
 
 // La Ruta de las Cascadas (hoyo 24, índice 23): bajar la montaña siguiendo el río. Solo en Mapas de momento
-const c = COURSES[23];
+const c = COURSES[24];
 const segs = segmentsOf(c);
 // sin lo que depende del momento del golpe
 const still = { ...c, movers: [], windmills: [] };
@@ -26,7 +26,7 @@ function shoot([x, z], yaw, power, course = still, t0 = 0) {
   return { x: b.x, z: b.z, ramp, portal, moving: isMoving(b) };
 }
 
-test('La Ruta de las Cascadas es el hoyo 24 (índice 23), solo de Mapas, par 10 y 20 golpes, con tema y modelo propios', () => {
+test('La Ruta de las Cascadas es el hoyo 25 (índice 24), solo de Mapas, par 10 y 20 golpes, con tema y modelo propios', () => {
   assert.equal(c.name, 'La Ruta de las Cascadas');
   assert.equal(c.mapsOnly, true);
   assert.equal(MATCH_COURSE_COUNT, 22);

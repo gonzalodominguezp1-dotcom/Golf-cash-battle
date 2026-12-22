@@ -29,12 +29,10 @@ const roundedSd = (x, y, hw, hd, r) => {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 };
 
-test('hay 42 búnkeres en 18 temas, y todos tienen ficha', () => {
-  // 24 + los 2 de El Viejo Roble (meadowDay) + los 3 de La Selva Esmeralda (jungle)
-  // + los 4 de El Santuario Celestial (heaven) + las 4 calvas de El Gran Estadio (stadium)
-  // + las 3 placas de gravedad de La Estación Orbital (space) + los 2 de polvo de estrellas de La Galaxia Arcoíris (prisma) + la orilla de La Ruta de las Cascadas (cascadas)
-  assert.equal(SAND.length, 43);
-  assert.equal(SAND_THEMES.length, 20);
+test('hay 46 búnkeres en 21 temas, y todos tienen ficha', () => {
+  // los de siempre + los 3 de Islas en las Nubes (skyIsles) + La Galaxia Arcoíris (prisma) y La Ruta de las Cascadas (cascadas)
+  assert.equal(SAND.length, 46);
+  assert.equal(SAND_THEMES.length, 21);
   for (const id of SAND_THEMES) assert.ok(BUNKER_FICHAS[id], `ficha de ${id}`);
   // + el terciopelo del casino: La Ruleta (rouletteCourse) tiene arena pero no está en COURSES
   assert.equal(ROULETTE_THEME, 'casino');

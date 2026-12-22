@@ -7,7 +7,7 @@ import { DT, inPit, insidePoly, isMoving, segmentsOf, shotVelocity, step } from 
 import { ballPose, groundHeight } from '../src/game/render/terrain.js';
 
 // La Galaxia Arcoíris (hoyo 23, índice 22): seis islas flotantes unidas por puentes de arcoíris. Solo en Mapas
-const c = COURSES[22];
+const c = COURSES[23];
 const still = { ...c, spinners: [], movers: [] };
 const segs = segmentsOf(c);
 const EAST = Math.PI / 2, WEST = -Math.PI / 2, NORTH = 0;
@@ -31,7 +31,7 @@ function shoot(from, yaw, power) {
 /** ¿Está la bola en suelo de verdad? (dentro del contorno, fuera de los huecos cerrados y de los fosos). */
 const onFloor = (x, z) => insidePoly(c.outline, x, z) && !GALAXIA_HOLES.some((h) => insidePoly(h, x, z)) && !inPit(c, x, z);
 
-test('es el hoyo 23 (índice 22), solo de Mapas, par 10 y 20 golpes, con tema prisma y su modelo de Blender', () => {
+test('es el hoyo 24 (índice 23), solo de Mapas, par 10 y 20 golpes, con tema prisma y su modelo de Blender', () => {
   assert.equal(c.name, 'La Galaxia Arcoíris');
   assert.equal(c.theme, 'prisma');
   assert.ok(THEMES.prisma);

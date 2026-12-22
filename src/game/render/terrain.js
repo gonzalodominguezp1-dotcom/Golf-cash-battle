@@ -64,7 +64,7 @@ function localSlopeHeight(s, x, z) {
   const across = alongX ? Math.abs(z - s.z) <= s.d / 2 + 0.16 : Math.abs(x - s.x) <= s.w / 2 + 0.16;
   if (!across) return null;
   const b = len / 2 - ((x - s.x) * s.dir[0] + (z - s.z) * s.dir[1]);
-  if (b < 0 || b > len) return null;
+  if (b < -1e-6 || b > len + 1e-6) return null; // el redondeo no puede dejar fuera la línea donde toca su nivel
   return s.base + (s.accel / GRAVITY) * easedRise(b, len);
 }
 

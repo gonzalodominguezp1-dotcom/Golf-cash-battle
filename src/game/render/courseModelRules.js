@@ -142,6 +142,30 @@ export function bridgeHeight(bridges, x, z) {
   return h;
 }
 
+/** Capa de los muros de los puentes del modelo: no es de MODEL_LAYERS, se oculta sola cuando el modelo se enseña. */
+export const DECK_LAYER = 'deckrails';
+
+/**
+ * Puentes entre islas del modelo (course.model.decks): { id, a: [x, z], b: [x, z], w, rail }, el eje del tablero de punta
+ * a punta y su ancho. La física no los lee (el tablero es suelo del hoyo y las barandillas, muros del contorno): dicen al
+ * render qué muros sustituye el modelo por su barandilla, y al minimapa dónde hay un puente.
+ */
+export function decksOf(course) {
+  const pt = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+  const list = course?.model?.decks;
+  return (Array.isArray(list) ? list : []).filter((d) => d && pt(d.a) && pt(d.b) && d.w > 0 && (d.a[0] !== d.b[0] || d.a[1] !== d.b[1]));
+}
+
+/** El puente cuyo tablero (con `margin` m a cada lado) contiene (x, z), o null. */
+export function deckAt(decks, x, z, margin = 0.35) {
+  for (const d of decks) {
+    const dx = d.b[0] - d.a[0], dz = d.b[1] - d.a[1], len = Math.hypot(dx, dz);
+    const along = ((x - d.a[0]) * dx + (z - d.a[1]) * dz) / len, side = Math.abs((x - d.a[0]) * dz - (z - d.a[1]) * dx) / len;
+    if (along >= 0 && along <= len && side <= d.w / 2 + margin) return d;
+  }
+  return null;
+}
+
 /** `hide` (lista de capas o atajos) → { layers: Set de capas válidas, unknown: [nombres que no existen] }. */
 export function resolveHide(hide) {
   const layers = new Set();
@@ -186,7 +210,8 @@ export const NOFOG_ENV_INTENSITY = 0.15;
 /**
  * Banderas de un nodo por los prefijos de su nombre, que pueden ir encadenados (`nocast_anim_water_01`):
  * nocast_ (sin sombra propia), nofog_ (sus materiales no reciben niebla: planetas, sol, estrellas, naves lejanas; vale
- * también para sus descendientes, ver noFogInChain; además llevan envMapIntensity = NOFOG_ENV_INTENSITY), anim_ (lo anima el motor), vis_ (visual normal). Tras los
+ * también para sus descendientes, ver noFogInChain; además llevan envMapIntensity = NOFOG_ENV_INTENSITY), anim_ (lo anima el motor), lod1_ (detalle que no sale en
+ * calidad Baja), vis_ (visual normal). Tras los
  * prefijos, el tipo:
  * water (agua que se desplaza; sin sombra), leaves (balanceo), wall (`wall_NN`: muro que se transparenta si tapa la bola),
  * spin (gira sobre su eje), crowd (público que salta) y los de movimiento de la estación espacial (ejes de Blender,
@@ -207,6 +232,7 @@ export function nodeFlags(name = '') {
     if (rest.startsWith('nocast_')) { flags.cast = false; rest = rest.slice(7); continue; }
     if (rest.startsWith('nofog_')) { flags.fog = false; rest = rest.slice(6); continue; }
     if (rest.startsWith('anim_')) { flags.anim = true; rest = rest.slice(5); continue; }
+    if (rest.startsWith('lod1_')) { flags.lod = 1; rest = rest.slice(5); continue; }
     if (rest.startsWith('vis_')) { rest = rest.slice(4); continue; }
     break;
   }

@@ -62,7 +62,8 @@ test('cada hoyo monta una malla por rampa, acelerador, hueco y búnker, en x/z d
 
         // huecos: un grupo 'pit' por hueco, sobre el origen de altura (la caja baja desde el suelo)
         const pits = named(scene, 'pit', 'isGroup');
-        assert.equal(pits.length, (course.pits ?? []).length, `${what}: huecos`);
+        // los huecos `open` (vacío a la vista) no llevan pozo
+        assert.equal(pits.length, (course.pits ?? []).filter((p) => !p.open && !p.hidden).length, `${what}: huecos`);
         pits.forEach((p, i) => near(p.position.y, 0, `${what} hueco ${i} y`));
 
         // búnkeres: una malla 'bunker' por arena, en su x/z y encima del suelo

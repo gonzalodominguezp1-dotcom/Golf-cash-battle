@@ -173,6 +173,32 @@ const ESPACIO_ANILLO = [[7.19, -17.83], [6.37, -17.01], [5.23, -17.01], [4.41, -
 // heatbox de una portería: palos y red de fondo (medio ancho 1,5; fondo 1 m): z = línea de gol, s = hacia dónde se aleja el fondo
 const goalWalls = (z, s) => [[[-1.5, z], [-1.5, z + s * 1]], [[-1.5, z + s * 1], [1.5, z + s * 1]], [[1.5, z + s * 1], [1.5, z]]];
 
+// Islas en las Nubes: un anillo de islas flotantes unidas por puentes. Se sale en la isla del portal (abajo a la
+// izquierda) y el hoyo está en la isla del arco (arriba a la derecha). Desde la isla del cristal hay tres caminos:
+// - el seguro: el puente con barandilla a la isla de las cascadas, la cuesta, la cornisa (con precipicio a la
+//   izquierda) y el puente del norte;
+// - el atajo del salto: la rampa salta el vacío hasta el final de la cornisa. Hace falta darle fuerte (tres cuartos de potencia): floja cae a las nubes;
+// - el puente roto: una tabla estrecha y sin barandilla, cuesta arriba, hasta el islote del mirador y de ahí al hoyo.
+// Las alturas (levels) solo se ven: 0 m la salida, 1 m las islas del medio, 2,4 m la zona alta. Las cuestas (slopes con
+// base) son las que frenan de verdad. El anillo encierra un vacío: es un hueco (pit) y su borde son muros (ISLAS_DENTRO_*)
+// salvo donde el camino no lleva barandilla. Los huecos van `open`: el motor no dibuja su pozo, se ve el mar de nubes.
+const islaPoly = (pts) => pts.slice(1).map((p, i) => [pts[i], p]);
+/** Muro redondo cerrado (fuente, pilar): n lados alrededor de (cx, cz), con dsin/dcos (deterministas) y a cm. */
+const islaRound = (cx, cz, r, n) => {
+  const cm = (v) => Math.round(v * 100) / 100, pts = [];
+  for (let i = 0; i < n; i++) pts.push([cm(cx + r * dcos((i * 2 * Math.PI) / n)), cm(cz + r * dsin((i * 2 * Math.PI) / n))]);
+  return islaPoly([...pts, pts[0]]);
+};
+// cuesta que sube `rise` m hacia el norte (-z) desde la altura `base`: la bola floja vuelve rodando abajo
+const islaCuesta = ({ x, z, w, d, base, rise }) => ({ x, z, w, d, dir: [0, 1], base, accel: Math.round(((rise * 9.8) / (d - Math.min(0.6, d / 4))) * 1000) / 1000 });
+const ISLAS_SALTO = ramp({ x: 3.9, z: -2.5, w: 1.5, d: 1.5, dir: [1, 0], lift: 0.5 });
+// el borde de dentro del anillo, en dos tramos: el de la isla del cristal y la de las cascadas, y el de la zona alta
+const ISLAS_DENTRO_SUR = [
+  [3.8, -5.75], [5.1, -4.9], [6, -3.3], [6.1, -1.4], [5.6, 0.9], [4.5, 2.53], [8.7, 6.33], [9.8, 5.4], [11.4, 5], [11.4, 1.2], [12.4, 1.2],
+];
+const ISLAS_DENTRO_NORTE = [
+  [12.4, -1.3], [10.4, -1.4], [9.5, -3.1], [10, -5], [11.8, -5.8], [11.8, -9.4], [9.8, -10.2], [8.4, -11.4], [5.6, -11.4], [4.9, -10.3], [3.8, -9.65],
+];
 
 // La Galaxia Arcoíris: un mapa estelar en S. Seis islas de silueta distinta (puerto en T, asteroides, prisma, anillo
 // planetario, rombo de gravedad y supernova) unidas por puentes de arcoíris que se ruedan. Cinco atajos: el salto por
@@ -1081,6 +1107,106 @@ export const COURSES = [
     // el salto de hiperespacio: del nicho del módulo del radar a la cubierta de mando, a la izquierda
     portals: [{ a: [-8.7, -6.6], b: [-7.6, -19.6], r: 0.42 }],
     waypoints: [[-3.4, 12], [-8.8, 10.8], [-8.8, 5.6], [8.2, -5.6], [8.2, -10.6], [-7, -12.8], [-7, -16.4], [-2, -21], [8.6, -20.6], [8.8, -18.4]],
+  },
+  {
+    name: 'Islas en las Nubes',
+    tip: 'Sube por las ruinas y cruza a la isla del cristal. Desde allí, el puente con barandilla es lo seguro; la rampa salta el vacío y el puente roto va derecho al hoyo, pero sin barandilla',
+    par: 9,
+    maxStrokes: 20,
+    theme: 'skyIsles',
+    // de momento solo en Mapas: el servidor sortea 22 hoyos (course_count). Para las mesas hay que redesplegar submit-hole
+    // y subir course_count y course_max_strokes con una migración
+    mapsOnly: true,
+    // las islas (césped, roca, ruinas, puentes, cascadas, cristal, portal, arcos y vegetación) son del modelo de Blender
+    // (01-TOOLS/blender/islas); el mar de nubes es del motor (assets/marNubes.js, theme.cloudSea). Los muros de piedra,
+    // la rampa, los obstáculos y el hoyo son del motor. decks: los puentes (ver decksOf en courseModelRules.js)
+    model: {
+      url: '/models/islas-blender.glb',
+      hide: ['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes'],
+      far: 700,
+      decks: [
+        { id: 'oeste', a: [-8.8, -0.5], b: [-5.3, -0.5], w: 1.8, rail: true },
+        { id: 'cascadas', a: [3.9, 3.2], b: [8.1, 7], w: 1.8, rail: true },
+        { id: 'roto', a: [3, -5.75], b: [3, -9.65], w: 1.3, rail: false },
+        { id: 'mirador', a: [5.6, -12.3], b: [8.4, -12.3], w: 1.8, rail: true },
+        { id: 'norte', a: [12.7, -5.8], b: [12.7, -9.4], w: 1.8, rail: true },
+      ],
+    },
+    minimap: true,
+    aimYaw: 0,
+    tee: [-12.5, 13.8],
+    cup: [13, -14.8],
+    outline: [
+      // la isla del portal
+      [-14.4, 16.4], [-16.2, 14.6], [-16.3, 11.6], [-15, 9.5], [-14, 8.8],
+      // la cuesta de las ruinas y su isla
+      [-14, 5], [-15.4, 3.6], [-15.9, 0.8], [-14.8, -1.9], [-12.2, -3], [-9.8, -2.4], [-8.8, -1.4],
+      // el puente del oeste y la isla del cristal, por arriba
+      [-5.3, -1.4], [-4.4, -3.9], [-1.8, -5.5], [2.05, -5.75],
+      // el puente roto (por la izquierda) y el islote del mirador
+      [2.05, -9.65], [0.6, -10.8], [0.4, -13.1], [1.9, -14.6], [4.4, -14.5], [5.6, -13.2],
+      // la isla del arco, con el hoyo
+      [8.4, -13.2], [8.6, -16], [10.6, -17.8], [13.4, -18.1], [15.7, -16.6], [16.4, -13.8], [15.6, -11], [13.6, -9.4],
+      // el puente del norte, el final de la cornisa y la cornisa
+      [13.6, -5.8], [15.2, -4.9], [15.7, -2.8], [14.4, -1.1], [14.4, 5],
+      // la isla de las cascadas
+      [15.8, 6.4], [16, 9.2], [14.4, 11.4], [11.6, 12.2], [9, 11.2], [7.5, 9.4], [7.5, 7.67],
+      // el puente de las cascadas y la isla del cristal, por abajo
+      [3.3, 3.87], [1, 4.9], [-2.2, 4.5], [-4.5, 2.8], [-5.3, 0.4],
+      // el puente del oeste, la isla de las ruinas y la del portal, por la derecha
+      [-8.8, 0.4], [-9.2, 2.8], [-11, 5], [-11, 8.8], [-9.6, 9.8], [-8.7, 12.2], [-9.4, 14.8], [-11.4, 16.4],
+    ],
+    levels: [
+      // la zona alta: el islote del mirador, la isla del arco y la cornisa con su final
+      { poly: [[-0.5, -19], [17.5, -19], [17.5, -9.4], [-0.5, -9.4]], h: 2.4 },
+      { poly: [[9, -9.4], [17.5, -9.4], [17.5, 1.5], [9, 1.5]], h: 2.4 },
+      // las islas de las ruinas, del cristal y de las cascadas
+      { poly: [[-17, -7], [9, -7], [9, 5.2], [-17, 5.2]], h: 1 },
+      { poly: [[2, 3], [17.5, 3], [17.5, 13.5], [2, 13.5]], h: 1 },
+    ],
+    slopes: [
+      islaCuesta({ x: -12.5, z: 6.9, w: 3, d: 3.4, base: 0, rise: 1 }),
+      islaCuesta({ x: 12.9, z: 3.1, w: 3, d: 3.4, base: 1, rise: 1.4 }),
+      islaCuesta({ x: 2.93, z: -7.7, w: 1.75, d: 3.6, base: 1, rise: 1.4 }),
+    ],
+    walls: [
+      ...islaPoly(ISLAS_DENTRO_SUR),
+      ...islaPoly(ISLAS_DENTRO_NORTE),
+      // la fuente del cristal
+      ...islaRound(0, -0.5, 1.6, 8),
+      ...ISLAS_SALTO.walls,
+      // muros caídos: la isla de las ruinas y la de las cascadas
+      [[-13.6, 1.1], [-11.6, 1.1]],
+      [[10.2, 8.4], [11.9, 7.6]],
+    ],
+    // tambores de columna: rebotan
+    bumpers: [
+      { x: -10.6, z: 2.6, r: 0.34 },
+      { x: -2.9, z: 2.6, r: 0.36 },
+      { x: -2.6, z: -3.6, r: 0.34 },
+      { x: 13.9, z: 8.8, r: 0.38 },
+      { x: 2.7, z: -12.9, r: 0.34 },
+      { x: 10.4, z: -14.2, r: 0.36 },
+      { x: 14.6, z: -12.8, r: 0.34 },
+    ],
+    // arena
+    sand: [
+      { x: -14.2, z: -0.6, w: 1.6, d: 1.4 },
+      { x: 12.4, z: 10.4, w: 2.4, d: 1.3 },
+      { x: 11.4, z: -16.4, w: 1.8, d: 1.1 },
+    ],
+    // una viga que gira ante el puente de las cascadas
+    spinners: [{ x: 3.1, z: 1.4, len: 1.7, speed: 1 }],
+    // un sillar que patrulla la entrada de la isla del arco
+    movers: [{ x: 12.7, z: -11.2, w: 0.6, d: 0.6, axis: 'x', range: 1.1, speed: 1.1 }],
+    ramps: [ISLAS_SALTO.ramp],
+    pits: [
+      // el vacío del centro del anillo
+      { open: true, poly: [...ISLAS_DENTRO_SUR, [12.55, 1.2], [12.55, -1.3], ...ISLAS_DENTRO_NORTE, [3.65, -9.65], [3.65, -5.75]] },
+      // el otro lado del puente roto
+      { open: true, poly: [[2.11, -5.75], [2.35, -5.75], [2.35, -9.65], [2.11, -9.65]] },
+    ],
+    waypoints: [[-12.5, 3], [-9.8, -0.4], [-4, -0.5], [-1.4, 2.9], [1.6, 2.9], [4.6, 3.9], [9, 8], [12.9, 6], [13.5, 0], [13, -4], [12.7, -10.2]],
   },
   {
     name: 'La Galaxia Arcoíris',

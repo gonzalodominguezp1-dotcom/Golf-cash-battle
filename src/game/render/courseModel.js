@@ -8,6 +8,7 @@ import { NOFOG_ENV_INTENSITY, bobOffset, createModelCache, crowdHop, flyDistance
 import { createHinchada, parseCrowd } from './assets/hinchada.js';
 import { quality } from './quality.js';
 import { reducedMotion } from './skins/fxRules.js';
+import { evenLeaves, parseFlora, plantModelFlora, takePrototypes } from './assets/floraModelo.js';
 
 /** Vueltas del aro de luz (rad/s): gira sobre su propio eje, así solo se mueven sus cuentas y sus rayos. */
 const SPIN_SPEED = 0.9;
@@ -132,6 +133,7 @@ function prepareGltf(gltf) {
     o.userData.gcbFlags = nodeFlags(tagged(o.name) ? o.name : tagged(o.parent?.name) ? o.parent.name : o.name);
     o.geometry.userData.gcbShared = true;
     for (const m of [].concat(o.material)) {
+      if (/_leaf$/.test(m.name)) evenLeaves(m); // hojarasca de una sola cara: se ve igual por delante y por detrás
       for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap']) {
         const t = m[k];
         if (!t) continue;
@@ -227,6 +229,12 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
   const crowds = [];
   const box = new THREE.Box3();
   const center = new THREE.Vector3();
+  // `lod1_`: detalle que no sale en calidad Baja (hiedra, hojarasca)
+  if (q.lod < 1) {
+    const extra = [];
+    root.traverse((o) => { if (nodeFlags(o.name).lod) extra.push(o); });
+    extra.forEach((o) => o.removeFromParent());
+  }
   root.traverse((o) => {
     if (!o.isMesh) return;
     const f = o.userData.gcbFlags ?? nodeFlags(o.name);
@@ -290,6 +298,14 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
     crowd = createHinchada(parsed.people, { level: q.lod >= 2 ? 'high' : q.lod === 1 ? 'medium' : 'low', animate });
     root.add(crowd.group);
     crowd.group.updateMatrixWorld(true);
+  }
+  // plantas del motor en los sitios que trae el modelo (propiedad `flora` de su nodo raíz: assets/floraModelo.js)
+  let flora = null;
+  root.traverse((o) => { if (!flora && o.userData?.flora) flora = parseFlora(o.userData.flora); });
+  if (flora) {
+    flora = plantModelFlora(flora, takePrototypes(root), { level: q.lod >= 2 ? 'high' : q.lod === 1 ? 'medium' : 'low', shadows: q.shadows });
+    root.add(flora.group);
+    flora.group.updateMatrixWorld(true);
   }
   // giro: `anim_spin*` gira sobre su eje local Z alrededor de su origen (el aro de luz gira sobre sí mismo)
   const spins = [];
@@ -366,6 +382,8 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
     dispose() {
       crowd?.dispose();
       crowd = null;
+      flora?.dispose();
+      flora = null;
       root.removeFromParent();
       for (const m of own) m.dispose();
       own.length = 0;

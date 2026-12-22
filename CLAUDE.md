@@ -14,6 +14,11 @@ Cada persona trabaja en su propia rama y desde ahí se sube a `main`:
 - Haz los commits y pushes en esa rama (`git push -u origin <rama>`).
 - No hagas push a la rama del otro ni a `main` salvo que se pida expresamente.
 
+## Pendiente
+
+- **Islas en las Nubes en las mesas:** falta desplegar `submit-hole` y aplicar la migración, en local. Avisa de ello al empezar y
+  pregunta si se hace ahora; no toques producción sin un sí. Pasos: `02-DOCS/wiki/operacion/islas-en-mesas-pendiente.md`.
+
 ## Gestor de paquetes
 
 Usa siempre **pnpm** (`pnpm install`, `pnpm test`, `pnpm exec`, `pnpm dlx`). Nunca `npm` ni `npx`; no crees `package-lock.json`. Detalle en `02-DOCS/wiki/harness/decisions.md`.

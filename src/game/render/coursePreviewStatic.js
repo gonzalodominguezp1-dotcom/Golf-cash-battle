@@ -28,8 +28,9 @@ export const STATIC_COURSE_PREVIEWS = {
   'El Santuario Celestial': '/courses/course-20.webp',
   'El Gran Estadio': '/courses/course-21.webp',
   'La Estación Orbital': '/courses/course-22.webp',
-  'La Galaxia Arcoíris': '/courses/course-23.webp',
-  'La Ruta de las Cascadas': '/courses/course-24.webp',
+  'Islas en las Nubes': '/courses/course-23.webp',
+  'La Galaxia Arcoíris': '/courses/course-24.webp',
+  'La Ruta de las Cascadas': '/courses/course-25.webp',
   'Desempate': '/courses/tiebreak.webp',
 };
 

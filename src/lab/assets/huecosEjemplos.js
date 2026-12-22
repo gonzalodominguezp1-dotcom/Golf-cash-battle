@@ -16,7 +16,7 @@ import { oldPits, pitRect, PLATFORM_DEPTH } from './huecosPatch.js';
 const ALL = [...COURSES, TIEBREAK_COURSE];
 const themeIdOf = (theme) => Object.keys(THEMES).find((k) => THEMES[k] === theme) ?? null;
 /** Primer hoyo del tema con huecos, o null. */
-export const pitCourseOf = (theme) => ALL.find((c) => c.theme === themeIdOf(theme) && c.pits?.length) ?? null;
+export const pitCourseOf = (theme) => ALL.find((c) => c.theme === themeIdOf(theme) && c.pits?.some((p) => !p.open)) ?? null;
 /** Margen de plataforma alrededor del hueco en la maqueta (m). */
 const MARGIN = 1.6;
 
@@ -59,7 +59,7 @@ function stage(course, rect, theme, content, update) {
 
 const pitOf = (theme) => {
   const course = pitCourseOf(theme);
-  return course ? { course, rect: pitRect(course, course.pits[0]) } : null;
+  return course ? { course, rect: pitRect(course, course.pits.find((p) => !p.open)) } : null;
 };
 
 registerAsset({

@@ -318,7 +318,7 @@ export const THEME_DECOR = {
     // mamparos de casco (spaceWalls.js) y sus postes (wallCorners.js)
     walls: { kind: 'space', hull: 0x3a4352, hullDark: 0x232a36, stripeA: 0xffc21f, stripeB: 0x15171c, led: 0x3ff4ff, glow: 1 },
   },
-  // La Galaxia Arcoíris (hoyo 23): estrellas que rebotan, cometas de luz (aspas), el hoyo con aro de estrellas,
+  // La Galaxia Arcoíris (hoyo 24): estrellas que rebotan, cometas de luz (aspas), el hoyo con aro de estrellas,
   // aceleradores y rampas de cristal índigo con flechas turquesa, el looping de luz, polvo de estrellas que frena,
   // el vacío sin fondo (se ve el espacio del modelo) y muros finos de luz
   prisma: {
@@ -336,6 +336,14 @@ export const THEME_DECOR = {
     bunker: { snow: false, tint: 0xc8a8ff, glow: 0.75, glowColor: 0xe8d8ff, height: 0.02, rim: 0.8, damp: [0, 1], grain: [0.2, 140], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xffffff, b: 0xd8ccff }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
     // muros finos de luz (prismaWalls.js) y sus postes de cristal (wallCorners.js)
     walls: { kind: 'prisma', glass: 0x241a58, a: 0x6be8ff, b: 0xc79bff, pulse: 0xffffff, glow: 1 },
+  },
+  // Islas en las Nubes: ruinas de piedra clara, cristal cian y oro viejo. El cian es el del cristal de la fuente y el
+  // portal de la salida; el oro marca lo que se mueve
+  skyIsles: {
+    obstacles: { kind: 'totem', colors: [0x35d6ff, 0x7be9ff, 0x2fb4f0], body: 0xd8ccb0, trim: 0xf2c65a, wood: 0x8d8270, warn: [0xf2b43a, 0x5b5346], glow: 0.7, warnGlow: 0.2 },
+    cupRim: { kind: 'sunburst', ring: 0xffffff, ringGlow: 0.7, a: 0xf2c65a, b: 0xfff3cf, c: 0x35d6ff, tip: 0xffffff, glow: 0.5, pulse: 0.3 },
+    ramp: { kind: 'ice', slab: 0.05, inset: 0.05, speed: 0.8, deck: 0xcfc4aa, edge: 0xf2c65a, under: 0x7d735f, support: 0xa79b82, arrow: 0x35d6ff, arrowGlow: 0.9, accent: 0x7be9ff, accentGlow: 0.6, stripeA: 0xe6dcc2, stripeB: 0xd9a23a, seam: 0xa79b82 },
+    bunker: { snow: false, tint: 0xf3dfae, glow: 0.05, glowColor: 0xfff0cc, height: 0.05, rim: 0.85, damp: [0, 1], grain: [0.08, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xffffff, b: 0xffffff }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
   },
 };
 

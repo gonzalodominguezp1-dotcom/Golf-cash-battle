@@ -36,7 +36,7 @@ import { flagWaveOffset, flagWindSpec } from './hubSceneRules.js';
 import { reducedMotion } from './skins/fxRules.js';
 import { attachCourseModel, hideLayers } from './courseModel.js';
 import { useLightPcf } from './lightPcf.js';
-import { tagLayer } from './courseModelRules.js';
+import { DECK_LAYER, deckAt, decksOf, tagLayer } from './courseModelRules.js';
 
 /**
  * Familia del muro de pista de cada tema (Paso M). Copia de WALL_FAMILY del laboratorio
@@ -50,7 +50,7 @@ export const WALL_FAMILY = Object.freeze({
   caldera: 'volcanic', volcano: 'volcanic',
   neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
-  heaven: 'stone',
+  heaven: 'stone', skyIsles: 'stone',
   stadium: 'stadium',
   casino: 'casino',
   // La Estación Orbital: mamparos de casco con franja de aviso y tira LED (spaceWalls.js)
@@ -146,9 +146,11 @@ export function buildCourse(scene, course, theme) {
   for (const l of course.lava ?? []) shape.holes.push(new THREE.Path(l.poly.map(([x, z]) => new THREE.Vector2(x, -z))));
   // agujeros sin fondo: se dejan unos centímetros bajo las paredes para que el
   // recorte no toque el contorno (la malla no lo admitiría)
-  // los huecos `hidden` son solo de la física (redes bajo un vacío que ya pinta el modelo del hoyo): no se dibujan
+  // los huecos `hidden` son solo de la física y los `open` dan al vacío del decorado (cualquier forma): ninguno lleva pozo
   const shownPits = (course.pits ?? []).filter((p) => !p.hidden);
-  const pitRects = shownPits.map((p) => pitRect(course, p));
+  const shutPits = shownPits.filter((p) => !p.open);
+  const pitRects = shutPits.map((p) => pitRect(course, p));
+  for (const p of course.pits ?? []) if (p.open) shape.holes.push(new THREE.Path(p.poly.map(([x, z]) => new THREE.Vector2(x, -z))));
   for (const r of pitRects) shape.holes.push(new THREE.Path([[r.x0, r.z0], [r.x0, r.z1], [r.x1, r.z1], [r.x1, r.z0]].map(([x, z]) => new THREE.Vector2(x, -z))));
   // a ras del terreno el green es una lámina (sin losa ni laterales de tierra)
   const grounded = !!course.grounded;
@@ -250,7 +252,7 @@ export function buildCourse(scene, course, theme) {
   const lavaMats = (course.lava ?? []).map((l) => buildLava(scene, l, course.levels ? waterLevelOf(l, lift) : 0, course.levels ? platformMat : null));
   // un hueco puede quitar el remate de un lado (edges: { x0: false }): el que da a un borde de la pista que no es el del
   // recuadro (La Galaxia Arcoíris: el puente sin barandilla)
-  const pits = pitRects.map((r, i) => makePit(r, { level: getQuality(), style: pitStyleOf(theme) ?? pitStyleOf(THEMES.volcano), depth: PLATFORM_DEPTH - 0.2, edges: { ...pitEdges(course.outline, r), ...shownPits[i].edges } }));
+  const pits = pitRects.map((r, i) => makePit(r, { level: getQuality(), style: pitStyleOf(theme) ?? pitStyleOf(THEMES.volcano), depth: PLATFORM_DEPTH - 0.2, edges: { ...pitEdges(course.outline, r), ...shutPits[i].edges } }));
   pits.forEach((p) => scene.add(p.group));
 
   // arena: un montoncito con volumen que se deshace en granos sobre el césped,
@@ -299,9 +301,14 @@ export function buildCourse(scene, course, theme) {
   const wallTheme = course.wallTheme ? THEMES[course.wallTheme] : theme;
   const wallFamily = wallFamilyOf(wallTheme);
   const wallLevel = treeLevel(quality().lod);
+  // puentes del modelo (course.model.decks): sus muros se dibujan solo si el modelo falla; con él, las barandillas son suyas
+  const decks = decksOf(course);
+  // con un modelo que flota sobre el vacío el muro sube entero con el suelo (si no, baja como contención hasta y = 0)
+  const raise = decks.length > 0;
   wallSegmentsOf(course).forEach(([[ax, az], [bx, bz]], i) => {
     // course.openEdges: el muro que cae dentro de un foso no se dibuja (tramo sin barandilla; la física no cambia)
     if (course.openEdges && inPit({ pits: shownPits }, (ax + bx) / 2, (az + bz) / 2)) return;
+    const onDeck = deckAt(decks, (ax + bx) / 2, (az + bz) / 2);
     const len = Math.hypot(bx - ax, bz - az) + WALL_HALF * 2;
     const segs = relief ? Math.max(1, Math.ceil(len / 0.2)) : 1;
     // sombra de contacto: una franja oscura y difuminada al pie de la pared
@@ -319,9 +326,10 @@ export function buildCourse(scene, course, theme) {
       if (out && (p.getX(k) - (ax + bx) / 2) * out[0] + (p.getZ(k) - (az + bz) / 2) * out[1] > 0.01) y += COLLAR_RINGS[0][1] - 0.003;
       p.setY(k, y);
     }
-    aoStrips.push(ao);
+    if (!onDeck) aoStrips.push(ao);
     if (wallFamily) {
-      walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base, sink, relief, lift }));
+      walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base, sink, relief, lift, raise }));
+      if (onDeck) walls.at(-1).group.userData.gcbLayer = DECK_LAYER;
       return;
     }
     // materiales propios para poder transparentar la pared que tapa la bola
@@ -526,7 +534,7 @@ export function buildCourse(scene, course, theme) {
   if (course.race) pole.visible = cloth.visible = false;
   // logo del hub: textura cargada en segundo plano; mientras tanto, tela roja lisa (sin error visible)
   loadFlagTextures().then((tex) => {
-    if (!tex) return;
+    if (!tex || theme.flagPlain) return;
     const tint = new THREE.Color(theme.flagTint ?? 0xffffff);
     Object.assign(frontMat, { map: tex.front, color: tint });
     Object.assign(backMat, { map: tex.back, color: tint });
@@ -558,6 +566,7 @@ export function buildCourse(scene, course, theme) {
     shown = true;
     scene.add(model.root);
     hideLayers(scene, model.layers);
+    if (decks.length) hideLayers(scene, new Set([DECK_LAYER]));
     // sus muros se transparentan como los de siempre cuando tapan la bola
     walls.push(...model.walls);
     if (course.race) {
@@ -765,7 +774,7 @@ export function buildCourse(scene, course, theme) {
  * - Con relieve el cuerpo se trocea cada 0,2 m a lo largo y la parte de arriba sube con el césped; la base (por
  *   debajo de 5 cm) se queda abajo: muro de contención, como hoy.
  */
-function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, relief, lift }) {
+function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, relief, lift, raise = false }) {
   const [ax, az] = a, [bx, bz] = b;
   const group = WALL_MAKERS[family](len, theme, i, level);
   const wall = group.userData.wall;
@@ -810,7 +819,7 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
       const p = g.attributes.position;
       const floor = -sink + 0.05 * k;
       for (let v = 0; v < p.count; v++) {
-        if (p.getY(v) < floor) continue;
+        if (!raise && p.getY(v) < floor) continue;
         const x = p.getX(v);
         p.setY(v, p.getY(v) + lift(cx + ux * x, cz + uz * x));
       }
@@ -1266,7 +1275,7 @@ function reliefSurface(course, material) {
   }
   const near = (k) => Math.hypot(pos[k * 3] - hx, pos[k * 3 + 2] - hz) < CUP_R + 0.01;
   // terreno a niveles: el agua lleva su canal recortado en el césped (debajo va el agua, a la altura de su terraza)
-  const cut = course.levels ? (course.lava ?? []).map((l) => l.poly) : [];
+  const cut = course.levels ? [...(course.lava ?? []), ...(course.pits ?? []).filter((p) => p.open)].map((l) => l.poly) : [];
   const tri = (a, b, c) => {
     const cx = (pos[a * 3] + pos[b * 3] + pos[c * 3]) / 3, cz = (pos[a * 3 + 2] + pos[b * 3 + 2] + pos[c * 3 + 2]) / 3;
     if (!insidePoly(cx, cz, course.outline)) return;
