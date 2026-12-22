@@ -39,7 +39,7 @@ export const PATTERN_IDS = [
   'prestigio_oro',
   'prestigio_platino',
   'aurora_boreal',
-  'zafiro_estrella',
+  'numero_uno',
   'turquesa_pulida',
   'onix_veteado',
   'colibri',
@@ -51,6 +51,9 @@ export const PATTERN_IDS = [
   'gold',
   'diamond',
   'emerald',
+  'rank_mensual',
+  'rank_mensual_oro',
+  'rank_historico',
 ];
 
 function stub(id) {

@@ -123,16 +123,14 @@ const SIG = {
   // estela, en radios bajo el centro), `wave` (onda lateral de la cinta), `hitEcho`/`sinkEcho`
   // (segundo anillo retrasado) y `rmDropSink`. sinkFountain admite una lista de emisores.
   antimatter_void: {
-    // implosión violeta con chispas cian que caen al centro (la «singularidad»)
-    hit: [P('soft', 6, 2.5, 0, 0.13, 0.45, 'accent', { dir: 'in' }), P('spark', 5, 3, 0, 0.08, 0.4, 'secondary', { dir: 'in', spin: 4 })],
-    wall: [P('shard', 5, 2.5, 0.5, 0.08, 0.4, 'accent', { dir: 'normal', grav: 4, rot: 'rand' }), P('spark', 3, 1.5, 0, 0.07, 0.35, 'secondary', { dir: 'in' })],
-    // «particle decay trail»: motas que se quedan atrás, atraídas hacia la bola, y se apagan despacio
-    trail: P('spark', 1, 0.6, 0.6, 0.09, 0.9, 'glow', { dir: 'in', att: 5 }),
-    sinkFountain: P('soft', 10, 2, 0, 0.1, 0.6, 'accent', { dir: 'in', att: 6 }),
-    sinkBurst: P('spark', 6, 2.5, 0.6, 0.08, 0.5, 'glow', { dir: 'up', up: 2, grav: 5 }),
+    // bloque inerte y pesado: esquirlas de metal y polvo que caen a plomo, sin energía ni imanes
+    hit: [P('shard', 6, 2.8, 0.7, 0.11, 0.5, '#8A82A8', { grav: 9, rot: 'rand', spin: 6 }), P('soft', 3, 1, 1, 0.3, 0.45, '#4A4458', { drag: 3, grow: 1.2 })],
+    wall: [P('shard', 5, 2.5, 0.5, 0.09, 0.45, '#8A82A8', { dir: 'normal', grav: 8, rot: 'rand' }), P('soft', 2, 0.8, 0.8, 0.3, 0.4, '#4A4458', { dir: 'normal', drag: 3, grow: 1.2 })],
+    trail: P('shard', 1, 0.4, 0.8, 0.05, 0.5, '#6F6888', { grav: 5, rot: 'rand' }),
+    sinkFountain: P('shard', 10, 2, 0.4, 0.09, 0.7, '#8A82A8', { dir: 'up', up: 3, grav: 9, rot: 'rand' }),
+    sinkBurst: P('soft', 4, 1.5, 1, 0.35, 0.6, '#4A4458', { drag: 2.5, grow: 1.4 }),
     sinkDecal: { r: 0.5, col: '#000000', life: 2, add: false, op: 0.9 },
-    wave: { amp: 0.09, freq: 1.5, speed: 0.8 }, // «lensing warp trail» trenzada
-    attractRoll: true, attractSink: true, c2: '#38BDF8',
+    c2: '#4A4458',
   },
   tormenta_voltaica: {
     // estrella blanca de rayos + chispas cian (golpe de la hoja)
@@ -177,6 +175,27 @@ const SIG = {
     wave: { amp: 0.06, freq: 1.2, speed: 0.5 },
     rmNoSinkDecal: true,
     c2: '#4B6BFF',
+  },
+  // ---------------- trofeos del ranking mensual e histórico
+  rank_mensual: {
+    // ventisca de la cumbre: copos al rodar y al golpear
+    hit: [P('flake', 8, 3.5, 0.8, 0.1, 0.6, '#ffffff', { grav: 2, spin: 4 }), P('spark', 4, 2.5, 0.8, 0.09, 0.4, '#ffe08a')],
+    trail: P('flake', 1, 0.3, 1, 0.08, 0.8, '#ffd9f4', { grav: 0.8, spin: 3 }),
+    c2: '#ffd9f4',
+  },
+  rank_mensual_oro: {
+    // lluvia de monedas y brillo real
+    hit: [P('coin', 7, 3.8, 0.7, 0.12, 0.8, '#ffc83d', { grav: 8, spin: 8 }), P('spark', 5, 2.5, 1, 0.1, 0.4, '#fff1d6')],
+    trail: P('spark', 1, 0.4, 1, 0.08, 0.8, '#ffc83d', { grav: 1.5 }),
+    sinkFountain: P('coin', 26, 3, 0.35, 0.12, 1.1, '#ffc83d', { dir: 'up', up: 4, grav: 8, spin: 8 }),
+    c2: '#ef4444',
+  },
+  rank_historico: {
+    // flashes de fotógrafos y confeti dorado y coral
+    hit: [P('spark', 5, 1.5, 1, 0.2, 0.18, '#ffffff', { drag: 4 }), P('shard', 6, 4, 0.7, 0.09, 0.7, '#ffd23f', { grav: 6, spin: 6, rot: 'rand' })],
+    trail: P('spark', 1, 0.3, 1, 0.09, 0.6, '#ffd23f', { grav: 0.5 }),
+    sinkFountain: [P('shard', 20, 3.5, 0.45, 0.1, 1.1, '#ffd23f', { dir: 'up', up: 4, grav: 6, spin: 8, rot: 'rand' }), P('shard', 12, 3, 0.55, 0.1, 1.1, '#ff5a6e', { dir: 'up', up: 4, grav: 6, spin: 8, rot: 'rand' })],
+    c2: '#ff5a6e',
   },
 };
 
@@ -400,7 +419,9 @@ export class SkinFX {
           return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
         void main(){
           vec2 q = vUv - 0.5; float r = length(q) * 2.0; float a = atan(q.y, q.x);
-          float n = vn(vec2(a * 3.0 + uTime * 2.5, r * 9.0 - uTime));
+          // tres brazos en espiral que caen hacia dentro, como el disco pintado en la bola
+          float arms = 0.5 + 0.5 * sin(a * 3.0 + log(max(r, 0.05)) * 13.0 - uTime * 3.2);
+          float n = arms * arms * (0.6 + 0.8 * vn(vec2(cos(a) * 3.0 + r * 9.0, sin(a) * 3.0 - uTime)));
           float band = smoothstep(0.3, 0.45, r) * (1.0 - smoothstep(0.75, 1.0, r));
           vec3 col = mix(c0, c1, smoothstep(0.35, 0.6, r)); col = mix(col, c2, smoothstep(0.6, 1.0, r));
           float k = band * (0.45 + 0.8 * n);
