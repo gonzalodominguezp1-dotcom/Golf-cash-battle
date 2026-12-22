@@ -86,6 +86,7 @@ function currentWall(len, theme) {
 // Diseño nuevo por tema (familias del Paso M). Los temas sin familia muestran «Sin diseño nuevo».
 // cada familia recibe (tema, preset); preset.level da la calidad (Bajo/Medio/Alto)
 const WALL_FAMILY = {
+  cascadas: (t) => makeStoneWall(WALL_LAB_LEN, t),
   meadowDay: (t) => makeStoneWall(WALL_LAB_LEN, t),
   meadow: (t) => makeStoneWall(WALL_LAB_LEN, t),
   jungle: (t) => makeStoneWall(WALL_LAB_LEN, t),

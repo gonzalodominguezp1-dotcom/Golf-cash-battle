@@ -1,21 +1,16 @@
-# Modelo visual del hoyo 'La Ruta de las Cascadas' (tema meadowDay), hecho con bpy.
+# Modelo visual de 'La Ruta de las Cascadas' (tema cascadas), hecho con bpy.
 #
-# Lee el trazado de layout.json (lo vuelca export_layout.mjs desde courses.js: la física manda) y construye solo el
-# decorado que rodea el recorrido: las cascadas (el río del segundo tramo cae al vacío a una poza y sigue en arroyo
-# hasta fuera; la gran cascada del fondo), las rocas al pie de los muros de contención, pinos, helechos y flores en
-# los huecos entre tramos, la cabaña con su rueda de agua junto al valle, mojones de piedra y las montañas del fondo.
-# El césped, los muros (de contención: suben con las terrazas), el agua del campo, rampas, setas, el roble y todo lo
-# que mueve la física los pone el motor.
+# Lee layout.json (lo vuelca export_layout.mjs desde courses.js: la física manda) y construye todo el escenario: el
+# suelo de cada zona a su altura (levels y el embudo del hoyo), los cantiles, el agua del río y del barranco, los
+# muros y pretiles, la cueva tras la cortina de agua, las dos grandes cascadas, el templo, el pinar y las montañas.
+# El motor pone lo que mueve la física (rampas, setas, molino, tobogán, troncos móviles, arena, hielo) y el hoyo.
 #
-# Uso (bpy 5.x como módulo o dentro de Blender):
+# Uso (bpy 5.x como módulo o dentro de Blender; necesita shapely 2.1+):
 #   python3 01-TOOLS/blender/ruta/build_ruta.py [--layout x.json] [--glb out.glb] [--blend out.blend]
-#   blender -b -P 01-TOOLS/blender/ruta/build_ruta.py -- [mismas opciones]
 #
 # Ejes: punto del juego (x, z) = Blender (x, -z); la altura del juego es la Z de Blender.
-# Nombres de nodo: vis_ (normal), anim_ (el motor lo anima: anim_water_fall* desplaza su textura a lo largo de V,
-# anim_water* en diagonal, anim_spin* gira sobre su Z), nocast_ (sin sombra).
-# Cámara del juego: va ~3,5 m detrás de la bola a 1,6 m de altura. En los huecos entre tramos nada pasa de la altura
-# del tramo de arriba; lo alto (cascada grande, cabaña, montañas) va a más de 4,5 m del contorno.
+# Nombres de nodo: vis_ (normal), nocast_ (sin sombra), nocast_floor_field (suelo), *anim_water_fall* (cae),
+# *anim_water* (corre). Todo el suelo jugable va en una sola malla, sin capas superpuestas (no parpadea).
 import argparse
 import json
 import math
@@ -25,35 +20,25 @@ import sys
 
 import bpy  # antes que bmesh/mathutils
 import bmesh
-from mathutils import Matrix, Vector, noise
+import shapely
+from mathutils import Matrix, Vector
+from shapely.geometry import Point, Polygon, box as sbox
+from shapely.ops import unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 TMP = os.path.join(HERE, '.tmp')
-STATS = {}
+CUP_R = 0.24
+WALL_HALF = 0.15
+BOTTOM = -5.0  # el valle al pie de la montaña
+GORGE_DEPTH = 1.7
 
-# ---------- paleta (sRGB) ----------
-ROCK = [0x9a9488, 0x8a857a, 0xa8a294, 0x7d786e, 0xb3ac9c]
-MOSS = [0x5f9e3c, 0x6fae44, 0x4f8f34]
-PINE = [0x2f6b3a, 0x3a7a40, 0x285f34]
-BARK = [0x6b4a2e, 0x5a3e26, 0x7a5636]
-WOOD = [0x9a6a3a, 0x8a5a32, 0xa8783e]
-ROOF = [0x7a3a2a, 0x8a4430, 0x6a3224]
-FERN = [0x4f9a3a, 0x5fae40, 0x3f8a34]
-FLOWER = [0xffffff, 0xffd84a, 0xff7aa8, 0xb08cff, 0xff9a3a]
-FAR = [0x6f9a8a, 0x5f8a7c, 0x7faa96]
-SNOW = 0xf4f8fb
-GROUND = -0.4  # el terreno del motor dentro de la maqueta (terrainOffset de meadowDay)
+
 def lin(c):
     def ch(v):
         v /= 255
         return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
     return (ch((c >> 16) & 255), ch((c >> 8) & 255), ch(c & 255), 1.0)
-
-
-def mix(a, b, t):
-    t = max(0.0, min(1.0, t))
-    return tuple(a[i] * (1 - t) + b[i] * t for i in range(4))
 
 
 def shade(c, k):
@@ -64,58 +49,6 @@ def G(x, z, h=0.0):
     """Punto del juego (x, z, altura) -> Vector de Blender."""
     return Vector((x, -z, h))
 
-
-def point_in_poly(x, y, poly):
-    inside = False
-    n = len(poly)
-    for i in range(n):
-        x1, y1 = poly[i]
-        x2, y2 = poly[(i + 1) % n]
-        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
-            inside = not inside
-    return inside
-
-
-def seg_dist(px, py, a, b):
-    vx, vy = b[0] - a[0], b[1] - a[1]
-    L = vx * vx + vy * vy
-    t = 0 if L == 0 else max(0, min(1, ((px - a[0]) * vx + (py - a[1]) * vy) / L))
-    return math.hypot(px - (a[0] + vx * t), py - (a[1] + vy * t))
-
-
-def signed_dist(poly, x, y):
-    """>0 fuera del polígono, <0 dentro."""
-    d = min(seg_dist(x, y, poly[i], poly[(i + 1) % len(poly)]) for i in range(len(poly)))
-    return -d if point_in_poly(x, y, poly) else d
-
-
-
-class Layout:
-    """El hoyo en coordenadas de Blender (x, y = -z del juego)."""
-
-    def __init__(self, data):
-        self.d = data
-        bl = lambda p: (p[0], -p[1])
-        self.outline = [bl(p) for p in data['outline']]
-        self.segments = [(bl(a), bl(b)) for a, b in data['segments']]
-        self.levels = [([bl(p) for p in lv['poly']], lv['h']) for lv in data.get('levels', [])]
-        self.lava = [[bl(p) for p in l['poly']] for l in data.get('lava', [])]
-        self.cup = bl(data['cup'])
-        self.tee = bl(data['tee'])
-        xs = [p[0] for p in self.outline]
-        ys = [p[1] for p in self.outline]
-        self.box = (min(xs), max(xs), min(ys), max(ys))
-        self.center = ((self.box[0] + self.box[1]) / 2, (self.box[2] + self.box[3]) / 2)
-
-    def outside(self, x, y):
-        return signed_dist(self.outline, x, y)
-
-    def level(self, x, y):
-        """Altura de la terraza más cercana al punto (x, y) de Blender: para asentar lo que va al pie de un muro."""
-        for poly, h in self.levels:
-            if point_in_poly(x, y, poly):
-                return h
-        return 0.0
 
 # ---------- acumulador de mallas (color por esquina, sombreado plano) ----------
 class Acc:
@@ -209,24 +142,6 @@ def TRS(loc, rot_z=0.0, scale=1.0, tilt=(0.0, 0.0)):
             @ Matrix.Rotation(tilt[1], 4, 'Y') @ Matrix.Diagonal((*s, 1)))
 
 
-def torus(R, r, n=40, m=8):
-    """Toro en el plano XZ (su eje es Y): el aro mira hacia la salida."""
-    v, f = [], []
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        c, s = math.cos(a), math.sin(a)
-        for j in range(m):
-            b = 2 * math.pi * j / m
-            rr = R + r * math.cos(b)
-            v.append((rr * c, r * math.sin(b), rr * s))
-    for i in range(n):
-        for j in range(m):
-            a0, a1 = i * m + j, i * m + (j + 1) % m
-            b0, b1 = ((i + 1) % n) * m + j, ((i + 1) % n) * m + (j + 1) % m
-            f.append((a0, b0, b1, a1))
-    return v, f
-
-
 def jit(rng, c, a=0.06):
     k = 1 + (rng.random() - 0.5) * 2 * a
     return shade(c, k)
@@ -310,372 +225,509 @@ def mat_tex(name, img, strength=1.0, double=True):
     m.use_backface_culling = not double
     return m
 
-# ---------- escena ----------
-def reset():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    global COLL, ROOT_OB
-    COLL = bpy.data.collections.new('ruta')
-    bpy.context.scene.collection.children.link(COLL)
-    ROOT_OB = bpy.data.objects.new('vis_ruta_root', None)
-    COLL.objects.link(ROOT_OB)
+
+# ---------- el hoyo ----------
+def eased_rise(b, length):
+    """La misma integral que terrain.js (easedRise)."""
+    e = min(0.6, length / 4)
+    part = lambda t: e * (t ** 3 - t ** 4 / 2)
+    if b <= 0:
+        return 0.0
+    if b <= e:
+        return part(b / e)
+    if b <= length - e:
+        return e / 2 + (b - e)
+    if b >= length:
+        return length - e
+    return length - e - part((length - b) / e)
 
 
-def setup_materials():
-    return {
-        'rock': mat_vc('ruta_rock', 0.92),
-        'plants': mat_vc('ruta_plants', 0.9, double=True),
-        'wood': mat_vc('ruta_wood', 0.8),
-        'roof': mat_vc('ruta_roof', 0.8, double=True),
-        'far': mat_vc('ruta_far', 1.0),
-        'water': mat_tex('ruta_water', streak_tex('ruta_water', 0x6cc4ea, (0.7, 0.95), 3), 0.25),
-        'foam': mat_tex('ruta_foam', streak_tex('ruta_foam', 0xffffff, (0.35, 0.7), 7), 0.4),
-    }
+def polys(geom):
+    if geom.is_empty:
+        return []
+    if geom.geom_type == 'Polygon':
+        return [geom] if geom.area > 1e-4 else []
+    return [p for g in getattr(geom, 'geoms', []) for p in polys(g)]
+
+
+class Hole:
+    def __init__(self, d):
+        self.d = d
+        self.outline = Polygon(d['outline'])
+        self.water = unary_union([Polygon(p).buffer(0) for p in d['water']]).intersection(self.outline)
+        self.levels = [(Polygon(lv['poly']), lv['h']) for lv in d['levels']]
+        self.cup = d['cup']
+        self.mound = d['mounds'][0]
+        north = lambda x: 17.6 + 0.22 * x
+        self.gorge = Polygon([(-13, north(-13)), (8.8, north(8.8)), (8.8, 8), (-13, 8)])
+
+    def level(self, x, z):
+        p = Point(x, z)
+        for poly, h in self.levels:
+            if poly.covers(p):
+                return h
+        return 0.0
+
+    def height(self, x, z):
+        m = self.mound
+        d = math.hypot(x - m['x'], z - m['z'])
+        return self.level(x, z) + (m['accel'] / 9.8) * eased_rise(m['base'] - d, m['base'] - m['top'])
+
+    def level_pieces(self, area):
+        """Parte `area` por las terrazas: [(polígono, altura)], sin solapes (la primera que contiene manda)."""
+        out, rest = [], area
+        for poly, h in self.levels:
+            out += [(p, h) for p in polys(rest.intersection(poly))]
+            rest = rest.difference(poly)
+        return out + [(p, 0.0) for p in polys(rest)]
+
+    def water_y(self, x, z):
+        h = self.level(x, z)
+        return h - GORGE_DEPTH if self.gorge.covers(Point(x, z)) else h - 0.14
+
+
+def zone_of(x, z):
+    if x < -9.6 and -4 < z < 6.6:
+        return 'stairs'
+    if z > 23:
+        return 'summit'
+    if z > 6.6:
+        return 'gorge'
+    if z > -1:
+        return 'ledge'
+    if z > -15.5:
+        return 'meander'
+    if z > -29.5:
+        return 'pool'
+    return 'temple'
+
+
+FLOOR = {
+    'summit': [0xc6d9e8, 0xbbd0e2, 0xd0e0ec], 'gorge': [0xcdb48a, 0xc3a97e, 0xd6bf97], 'ledge': [0x93a99a, 0x879e90, 0x9db3a3],
+    'stairs': [0xb9b4a6, 0xaca799, 0xc4bfb1], 'meander': [0x7ec457, 0x73ba4f, 0x88ce61], 'pool': [0x63ad64, 0x59a25c, 0x6eb76c],
+    'temple': [0xdacda4, 0xcebf94, 0xe5dab5],
+}
+CLIFF = {
+    'summit': [0x8d98a6, 0x7c8796, 0x9aa5b2], 'gorge': [0x8a6a4c, 0x775a40, 0x9a7a58], 'ledge': [0x5f6e68, 0x53615c, 0x6e7d75],
+    'stairs': [0x77736a, 0x6a665e, 0x848076], 'meander': [0x6b5a40, 0x5c4e38, 0x7a684a], 'pool': [0x56624a, 0x4a5640, 0x637056],
+    'temple': [0x9a8c6c, 0x877a5e, 0xaa9c7a],
+}
+# muro por zona: (cuerpo, remate)
+WALLS = {
+    'summit': ([0x8e9cb0, 0x8392a6], 0xeaf4fc), 'gorge': ([0xa5845e, 0x96764f], 0xc9ab80), 'ledge': ([0x6d766c, 0x60695f], 0x5f9a48),
+    'stairs': ([0x8b8678, 0x7d786b], 0xaaa594), 'meander': ([0x8a5c34, 0x7a502c], 0xb98a54), 'pool': ([0x6e4a2c, 0x5f4026], 0x94683c),
+    'temple': ([0xa99a76, 0x998a68], 0xf0e2b4),
+}
+# tablas: el colgante, la balsa del salto y el paso de los troncos de la poza
+WOOD_AREAS = [
+    Polygon([(-0.96, 17.39), (-0.24, 17.55), (-2.04, 10.35), (-2.76, 10.19)]),
+    sbox(3.2, 10, 7.2, 13.4),
+    Polygon([(-1.3, -18.4), (1.0, -17.0), (3.2, -22.8), (1.6, -28.4), (-1.0, -27.6), (0.4, -22.8)]),
+]
+PLANK = [0xb98a54, 0xa77a46, 0xc69862, 0x9a6e3e]
+
+
+# ---------- suelo y cantiles ----------
+def tri_faces(acc, poly, height, color, uv=None):
+    for t in shapely.constrained_delaunay_triangles(poly).geoms:
+        c = list(t.exterior.coords)[:3]
+        # normal hacia arriba: antihorario en el plano de Blender (x, -z)
+        area = (c[1][0] - c[0][0]) * (-c[2][1] + c[0][1]) - (-c[1][1] + c[0][1]) * (c[2][0] - c[0][0])
+        if area < 0:
+            c = [c[0], c[2], c[1]]
+        acc.face([G(x, z, height(x, z) if callable(height) else height) for x, z in c], color,
+                 [uv(x, z) for x, z in c] if uv else None)
+
+
+def floor(H, floor_acc, rng):
+    m = H.mound
+    centre = Point(m['x'], m['z'])
+    area = H.outline.difference(H.water).difference(centre.buffer(m['base'], 8))
+    wood = unary_union(WOOD_AREAS)
+    for piece, h in H.level_pieces(area):
+        planks = piece.intersection(wood)
+        ground = piece.difference(wood)
+        x0, z0, x1, z1 = piece.bounds
+        cell = 1.5
+        for i in range(math.floor(x0 / cell), math.floor(x1 / cell) + 1):
+            for j in range(math.floor(z0 / cell), math.floor(z1 / cell) + 1):
+                for q in polys(ground.intersection(sbox(i * cell, j * cell, (i + 1) * cell, (j + 1) * cell))):
+                    c = q.representative_point()
+                    zone = zone_of(c.x, c.y)
+                    col = shade(lin(rng.choice(FLOOR[zone])), 1.04 if (i + j) % 2 else 0.97)
+                    tri_faces(floor_acc, q, h, col)
+        if not planks.is_empty:
+            _, pz0, _, pz1 = planks.bounds
+            for j in range(math.floor(pz0 / 0.36), math.floor(pz1 / 0.36) + 1):
+                for q in polys(planks.intersection(sbox(-14, j * 0.36, 14, (j + 1) * 0.36))):
+                    tri_faces(floor_acc, q, h, lin(PLANK[j % len(PLANK)]))
+    # el embudo del hoyo: una roseta de piedra en anillos, con la boca recortada
+    radii = [CUP_R] + [r for r in (0.36, 0.52, 0.7, 0.9, 1.1, 1.3) if r < m['base'] - 0.05] + [m['base']]
+    n = 32
+    for k in range(len(radii) - 1):
+        col = lin(0xf0e2b4 if k % 2 else 0xc7b68a)
+        for s in range(n):
+            a0, a1 = 2 * math.pi * s / n, 2 * math.pi * (s + 1) / n
+            pts = [(m['x'] + r * math.cos(a), m['z'] + r * math.sin(a)) for r, a in ((radii[k], a0), (radii[k], a1), (radii[k + 1], a1), (radii[k + 1], a0))]
+            v = [G(x, z, H.height(x, z)) for x, z in pts]
+            if (v[1] - v[0]).cross(v[2] - v[0]).z < 0:
+                v = v[::-1]
+            floor_acc.face(v, shade(col, 1.06 if s % 4 < 2 else 0.95))
+
+
+def cliffs(H, acc, rng):
+    m = H.mound
+    centre = Point(m['x'], m['z'])
+    area = H.outline.difference(H.water)
+    for piece, h in H.level_pieces(area):
+        for ring in [piece.exterior, *piece.interiors]:
+            pts = list(ring.coords)
+            for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+                length = math.hypot(bx - ax, bz - az)
+                if length < 0.02:
+                    continue
+                n = max(1, math.ceil(length / 1.6))
+                nx, nz = -(bz - az) / length, (bx - ax) / length
+                if piece.covers(Point((ax + bx) / 2 + nx * 0.03, (az + bz) / 2 + nz * 0.03)):
+                    nx, nz = -nx, -nz
+                for k in range(n):
+                    p = (ax + (bx - ax) * k / n, az + (bz - az) * k / n)
+                    q = (ax + (bx - ax) * (k + 1) / n, az + (bz - az) * (k + 1) / n)
+                    ox, oz = (p[0] + q[0]) / 2 + nx * 0.06, (p[1] + q[1]) / 2 + nz * 0.06
+                    o = Point(ox, oz)
+                    outer = not H.outline.covers(o)
+                    if outer:
+                        low = BOTTOM
+                    elif H.water.covers(o):
+                        low = H.water_y(ox, oz) - 0.2
+                    elif centre.distance(o) < m['base'] + 0.1:
+                        continue
+                    else:
+                        low = H.level(ox, oz)
+                    if low > h - 0.02:
+                        continue
+                    zone = zone_of((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+                    col = lin(rng.choice(CLIFF[zone]))
+                    if outer:
+                        # cantil de roca: una repisa irregular a media altura
+                        mid = h - (h - low) * (0.3 + 0.3 * rng.random())
+                        out = 0.25 + rng.random() * 0.6
+                        mp = G(p[0] + nx * out, p[1] + nz * out, mid)
+                        mq = G(q[0] + nx * out, q[1] + nz * out, mid)
+                        acc.face([G(*p, h), mp, mq, G(*q, h)], col)
+                        acc.face([mp, G(p[0] + nx * 0.2, p[1] + nz * 0.2, low), G(q[0] + nx * 0.2, q[1] + nz * 0.2, low), mq], shade(col, 0.7))
+                    else:
+                        acc.face([G(*p, h), G(*p, low), G(*q, low), G(*q, h)], col)
+
+
+# ---------- agua ----------
+def waters(H, river, foam):
+    uv = lambda x, z: (x / 2.4, z / 2.4)
+    deep = H.water.intersection(H.gorge)
+    for p in polys(deep):
+        tri_faces(river, p, H.level(0, 14) - GORGE_DEPTH, lin(0xffffff), uv)
+    for p, h in H.level_pieces(H.water.difference(H.gorge)):
+        tri_faces(river, p, h - 0.14, lin(0xffffff), uv)
+
+
+def sheet(acc, p0, p1, top, bottom, bulge=(0.0, 0.0), rows=5):
+    """Lámina de agua que cae entre los puntos (x, z) p0 y p1, abombada hacia `bulge`."""
+    def at(p, t):
+        k = math.sin(t * math.pi / 2)
+        return G(p[0] + bulge[0] * k, p[1] + bulge[1] * k, top + (bottom - top) * t * t)
+    w = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+    for r in range(rows):
+        t0, t1 = r / rows, (r + 1) / rows
+        u1 = max(1.0, w / 1.2)
+        acc.face([at(p0, t0), at(p0, t1), at(p1, t1), at(p1, t0)], lin(0xffffff), [(0, 1 - t0 * 2), (0, 1 - t1 * 2), (u1, 1 - t1 * 2), (u1, 1 - t0 * 2)])
+
+
+def froth(foam, rng, x, z, y, rx, rz, n=14):
+    for _ in range(n):
+        v, f = ico(1)
+        foam.mesh(v, f, lin(0xf2fbff), TRS((x + (rng.random() - 0.5) * 2 * rx, -(z + (rng.random() - 0.5) * 2 * rz), y), 0, (0.22 + rng.random() * 0.25, 0.22 + rng.random() * 0.25, 0.1)))
+
+
+# ---------- muros ----------
+def seg_box(acc, a, b, half, z0, z1, col, cap=None):
+    """Caja a lo largo del segmento a-b (juego), de z0 a z1 de alto. Sin cara de abajo."""
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    length = math.hypot(dx, dz) or 1.0
+    nx, nz = -dz / length * half, dx / length * half
+    c = [(a[0] + nx, a[1] + nz), (b[0] + nx, b[1] + nz), (b[0] - nx, b[1] - nz), (a[0] - nx, a[1] - nz)]
+    lo = [G(x, z, z0) for x, z in c]
+    hi = [G(x, z, z1) for x, z in c]
+    top = [hi[0], hi[1], hi[2], hi[3]]
+    if (top[1] - top[0]).cross(top[2] - top[0]).z < 0:
+        lo, hi = lo[::-1], hi[::-1]
+        top = hi
+    acc.face(top, cap or col)
+    for i in range(4):
+        j = (i + 1) % 4
+        acc.face([lo[i], lo[j], hi[j], hi[i]], shade(col, 0.92))
+
+
+def is_mill(H, a, b):
+    return all(abs(p[0]) <= 0.81 and -10.9 < p[1] < -8.3 for p in (a, b))
+
+
+PILLARS = [(-3.2, 6.8, 0.9), (3.4, 6.4, 0.8)]
+COLUMNS = [(-2.9, -29.6), (4.0, -29.6)]
+
+
+def walls(H, shared, rng):
+    """Muros y pretiles. Los de la escalera van uno por nodo (vis_wall_N): el motor los transparenta si tapan la bola."""
+    own = []
+    out = H.d['outline']
+    segs = [(out[i], out[(i + 1) % len(out)]) for i in range(len(out))] + [(a, b) for a, b in H.d['walls']]
+    ends = {}
+    for a, b in segs:
+        if is_mill(H, a, b):
+            continue
+        round_thing = any(math.hypot((a[0] + b[0]) / 2 - x, (a[1] + b[1]) / 2 - z) < r + 0.1 for x, z, r in PILLARS)
+        round_thing = round_thing or any(math.hypot((a[0] + b[0]) / 2 - x, (a[1] + b[1]) / 2 - z) < 0.6 for x, z in COLUMNS)
+        if round_thing:
+            continue
+        length = math.hypot(b[0] - a[0], b[1] - a[1])
+        if length < 0.01:
+            continue
+        ux, uz = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+        for p, d in ((a, (ux, uz)), (b, (-ux, -uz))):
+            ends.setdefault((round(p[0], 2), round(p[1], 2)), []).append(d)
+        mx, mz = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        acc = shared
+        if zone_of(mx, mz) == 'stairs':
+            acc = Acc()
+            own.append(acc)
+        n = max(1, round(length / 0.8))
+        for k in range(n):
+            gap = 0.025
+            p = (a[0] + ux * (length * k / n + gap), a[1] + uz * (length * k / n + gap))
+            q = (a[0] + ux * (length * (k + 1) / n - gap), a[1] + uz * (length * (k + 1) / n - gap))
+            cx, cz = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
+            hs = [H.level(cx - uz * 0.22, cz + ux * 0.22), H.level(cx + uz * 0.22, cz - ux * 0.22)]
+            zone = zone_of(cx, cz)
+            body, cap = WALLS[zone]
+            top = max(hs) + 0.22 + rng.random() * 0.04
+            # en un desnivel el cantil ya tapa la cara de abajo: el pretil va solo arriba
+            low = max(hs) - 0.05 if max(hs) - min(hs) > 0.3 else min(hs) - 0.05
+            seg_box(acc, p, q, WALL_HALF - 0.02, low, top, lin(rng.choice(body)))
+            seg_box(acc, p, q, WALL_HALF, top, top + 0.07, shade(lin(cap), 0.94 + rng.random() * 0.12))
+    for (x, z), dirs in ends.items():
+        if len(dirs) == 2 and dirs[0][0] * dirs[1][0] + dirs[0][1] * dirs[1][1] < -0.766:
+            continue
+        acc = shared
+        hs = [H.level(x + dx, z + dz) for dx in (-0.2, 0.2) for dz in (-0.2, 0.2)]
+        body, cap = WALLS[zone_of(x, z)]
+        acc.mesh(*prism(6, 0.19, 0.17, max(hs) - min(hs) + 0.4, min(hs) - 0.05), lin(body[0]), Matrix.Translation(G(x, z)))
+        acc.mesh(*prism(6, 0.2, 0.06, 0.12, max(hs) + 0.35), lin(cap), Matrix.Translation(G(x, z)))
+    return own
 
 
 # ---------- piezas ----------
-def rock(acc, rng, x, y, z, r, h=None, moss=True):
-    """Roca redondeada (icosfera deformada) con musgo arriba; base en z, alto h (por defecto ~0,8 r)."""
+def rock(acc, rng, x, z, y, r, hexes=(0x7d8078, 0x8b8e84, 0x6e726b), squash=0.8, moss=0.35):
     v, f = ico(1)
-    h = h if h is not None else r * (0.6 + rng.random() * 0.5)
-    seed = rng.random() * 100
-    pts = []
-    for (a, b, c) in v:
-        k = 1 + 0.28 * noise.noise(Vector((a * 1.7 + seed, b * 1.7, c * 1.7)))
-        pts.append((x + a * r * k * (0.9 + 0.2 * rng.random()), y + b * r * k, z + (c + 0.35) * h * k * 0.75))
-    base = pick(rng, ROCK)
-    mc = pick(rng, MOSS)
-
-    def col(i, ctr, nrm, ps):
-        c = jit(rng, base, 0.08)
-        return mix(c, mc, 0.75) if moss and nrm.z > 0.55 else c
-    acc.mesh(pts, f, col)
+    jv = [tuple(c * (0.8 + rng.random() * 0.4) for c in p) for p in v]
+    base = lin(rng.choice(hexes))
+    top = lin(0x5f9a48)
+    mossy = rng.random() < moss
+    acc.mesh(jv, f, lambda i, ctr, n, pts: shade(top if mossy and n.z > 0.6 else base, 0.9 + 0.2 * max(0, n.z)),
+             TRS((x, -z, y), rng.random() * 6.28, (r, r, r * squash)))
 
 
-def pine(trunk, leaves, rng, x, y, z, h):
-    """Pino de tres pisos: tronco y conos (alto total h)."""
-    r = h * 0.28
-    trunk.mesh(*prism(6, r * 0.18, r * 0.12, h * 0.3, z0=z), pick(rng, BARK))
-    c = pick(rng, PINE)
-    for k in range(3):
-        z0 = z + h * (0.2 + 0.24 * k)
-        rr = r * (1 - 0.25 * k)
-        leaves.mesh(*prism(7, rr, 0.02, h * 0.42, z0=z0, rot=rng.random()), jit(rng, c, 0.1))
+def pine(acc, rng, x, z, y, h):
+    acc.mesh(*prism(5, h * 0.05, h * 0.03, h * 0.3, 0), lin(0x5a3e26), Matrix.Translation(G(x, z, y)))
+    col = lin(rng.choice([0x2f6b3a, 0x3a7a40, 0x285f34, 0x447f46]))
+    rot = rng.random() * 6.28
+    for k, (at, r) in enumerate(((0.18, 0.3), (0.42, 0.23), (0.66, 0.16))):
+        acc.mesh(*prism(6, h * r, 0.0, h * 0.34, h * at, cap=False, rot=rot + k), shade(col, 1 + k * 0.1), Matrix.Translation(G(x, z, y)))
 
 
-def fern(acc, rng, x, y, z, s):
-    c = pick(rng, FERN)
-    for k in range(6):
-        a = 2 * math.pi * k / 6 + rng.random() * 0.4
-        dx, dy = math.cos(a), math.sin(a)
-        tx, ty = -dy * 0.12 * s, dx * 0.12 * s
-        tip = (x + dx * s, y + dy * s, z + 0.25 * s)
-        acc.face([(x + tx, y + ty, z), tip, (x - tx, y - ty, z)], jit(rng, c, 0.12))
-        acc.face([(x, y, z + 0.05), (x + dx * s * 0.6 + tx, y + dy * s * 0.6 + ty, z + 0.32 * s), tip], jit(rng, c, 0.12))
-
-
-def flower_patch(acc, rng, x, y, z, n=6, r=0.45):
-    for _ in range(n):
-        a, d = rng.random() * 6.283, rng.random() * r
-        px, py = x + math.cos(a) * d, y + math.sin(a) * d
-        h = 0.12 + rng.random() * 0.18
-        acc.face([(px - 0.01, py, z), (px + 0.01, py, z), (px, py, z + h)], pick(rng, FERN))
-        c = pick(rng, FLOWER)
-        s = 0.05 + rng.random() * 0.03
-        for k in range(5):
-            b = 2 * math.pi * k / 5
-            acc.face([(px, py, z + h), (px + math.cos(b) * s, py + math.sin(b) * s, z + h + 0.01),
-                      (px + math.cos(b + 0.6) * s, py + math.sin(b + 0.6) * s, z + h + 0.01)], c)
-
-
-def waterfall(acc, x, y, nx, ny, w, top, bottom, rows=6, spread=0.6):
-    """Lámina de agua que cae de (x, y, top) hacia fuera (nx, ny) hasta bottom; se abre un poco al caer."""
-    tx, ty = -ny, nx
-    pts = []
-    drop = top - bottom
-    for k in range(rows + 1):
-        t = k / rows
-        out = 0.12 + 0.9 * t * t
-        ww = w * (1 + spread * t)
-        cx, cy = x + nx * out, y + ny * out
-        pts.append(((cx - tx * ww / 2, cy - ty * ww / 2, top - drop * t), (cx + tx * ww / 2, cy + ty * ww / 2, top - drop * t)))
-    rep = drop / 1.2
-    for k in range(rows):
-        a, b = pts[k], pts[k + 1]
-        v0, v1 = k / rows * rep, (k + 1) / rows * rep
-        acc.face([a[0], a[1], b[1], b[0]], lin(0xffffff), [(0, v0), (1, v0), (1, v1), (0, v1)])
-
-
-def ribbon(acc, path, w, z, rep=1.5):
-    """Arroyo: cinta de agua de ancho w a lo largo de path [(x, y)] a la altura z."""
-    L = 0.0
-    prev = None
-    for i in range(len(path) - 1):
-        (ax, ay), (bx, by) = path[i], path[i + 1]
-        d = math.hypot(bx - ax, by - ay)
-        nx, ny = -(by - ay) / d * w / 2, (bx - ax) / d * w / 2
-        a0, a1 = (ax - nx, ay - ny, z), (ax + nx, ay + ny, z)
-        b0, b1 = (bx - nx, by - ny, z), (bx + nx, by + ny, z)
-        acc.face([a0, a1, b1, b0], lin(0xffffff), [(0, L / rep), (1, L / rep), (1, (L + d) / rep), (0, (L + d) / rep)])
-        L += d
-
-
-def pool(acc, x, y, rx, ry, z, n=16):
-    c = (x, y, z)
-    for k in range(n):
-        a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
-        p0 = (x + rx * math.cos(a0), y + ry * math.sin(a0), z)
-        p1 = (x + rx * math.cos(a1), y + ry * math.sin(a1), z)
-        acc.face([c, p0, p1], lin(0xffffff), [(0.5, 0.5), (0.5 + 0.5 * math.cos(a0), 0.5 + 0.5 * math.sin(a0)),
-                                              (0.5 + 0.5 * math.cos(a1), 0.5 + 0.5 * math.sin(a1))])
-
-
-# ---------- conjuntos ----------
-def wall_rocks(L, acc, rng):
-    """Rocas al pie de los muros de contención altos (por fuera del contorno, sobre el terreno)."""
-    P = L.outline
-    n = len(P)
+def peak(acc, rng, x, z, y, r, h):
+    n = 9
+    ring = lambda k, rr, hh: [G(x + rr * math.cos(2 * math.pi * i / n + k), z + rr * math.sin(2 * math.pi * i / n + k), y + hh) for i in range(n)]
+    base = ring(0, r, 0)
+    mid = [p + Vector(((rng.random() - 0.5) * r * 0.12, (rng.random() - 0.5) * r * 0.12, (rng.random() - 0.5) * h * 0.12)) for p in ring(0, r * 0.42, h * 0.62)]
+    tip = G(x, z, y + h)
     for i in range(n):
-        (ax, ay), (bx, by) = P[i], P[(i + 1) % n]
-        d = math.hypot(bx - ax, by - ay)
-        if d < 1e-6:
-            continue
-        ux, uy = (bx - ax) / d, (by - ay) / d
-        for s in range(max(1, int(d / 0.9))):
-            t = (s + rng.random()) / max(1, int(d / 0.9))
-            px, py = ax + (bx - ax) * t, ay + (by - ay) * t
-            # hacia fuera: la normal que sale del polígono
-            for sg in (1, -1):
-                ox, oy = px + uy * sg * 0.6, py - ux * sg * 0.6
-                if L.outside(ox, oy) > 0.35:
-                    break
-            else:
-                continue
-            ix, iy = px - (ox - px), py - (oy - py)
-            h = L.level(ix, iy)
-            if h < 0.7 or rng.random() < 0.25:
-                continue
-            r = 0.3 + rng.random() * 0.4
-            top = min(h - 0.15, 0.4 + rng.random() * (h * 0.7))
-            rock(acc, rng, ox + (ox - px) * 0.2 * rng.random(), oy + (oy - py) * 0.2 * rng.random(), GROUND - 0.15,
-                 r, min(r * 1.2, max(0.3, top - GROUND) * 0.85))
+        j = (i + 1) % n
+        col = lin(rng.choice([0x5d7a86, 0x6b8793, 0x52707c]))
+        for pts, c in (([base[i], base[j], mid[j], mid[i]], col), ([mid[i], mid[j], tip], lin(0xeef6fb) if h > 14 else shade(col, 1.15))):
+            nrm = (pts[1] - pts[0]).cross(pts[2] - pts[0])
+            if nrm.dot(pts[0] - G(x, z, y)) < 0:
+                pts = pts[::-1]
+            acc.face(pts, c)
 
 
-def nearest_level(L, x, y):
-    """Altura de la terraza del tramo más cercano (para no tapar la pista desde arriba)."""
-    best, bd = 0.0, 1e9
-    for poly, h in L.levels:
-        d = signed_dist(poly, x, y)
-        if d < bd:
-            best, bd = h, d
-    # cerca de un tramo sin terraza (valle) el límite es 0
-    if L.outside(x, y) < bd:
-        best = min(best, L.level(x, y))
-    return best
+def block(acc, x0, x1, z0, z1, y0, y1, col, top=None):
+    v, f = box(x0, x1, -z1, -z0, y0, y1)
+    acc.mesh(v, f, lambda i, ctr, n, pts: (top or col) if n.z > 0.5 else shade(col, 0.85 if abs(n.x) > 0.5 else 1.0))
 
 
-def void_plants(L, trunk, leaves, plants, rocks, rng):
-    """Huecos entre tramos y alrededores cercanos: pinos bajos, helechos, flores y piedras."""
-    x0, x1, y0, y1 = L.box
-    step = 1.15
-    y = y0 - 3
-    while y < y1 + 3:
-        x = x0 - 3
-        while x < x1 + 3:
-            px, py = x + (rng.random() - 0.5) * 0.8, y + (rng.random() - 0.5) * 0.8
-            d = L.outside(px, py)
-            # el roble del hoyo queda despejado
-            if any(math.hypot(px - t['x'], py + t['z']) < 2.6 for t in L.d.get('trees', [])):
-                d = -1
-            if 0.75 < d < 3.2:
-                lim = nearest_level(L, px, py)
-                r = rng.random()
-                inside_box = x0 < px < x1 and y0 < py < y1
-                if lim > 1.6 and r < 0.28 and d > 1.0:
-                    pine(trunk, leaves, rng, px, py, GROUND, min(lim + 0.2, 1.4 + rng.random() * (lim - 0.4)))
-                elif r < 0.55:
-                    fern(plants, rng, px, py, GROUND, 0.35 + rng.random() * 0.3)
-                elif r < 0.75:
-                    flower_patch(plants, rng, px, py, GROUND)
-                elif r < 0.85 and inside_box:
-                    rock(rocks, rng, px, py, GROUND - 0.1, 0.25 + rng.random() * 0.25)
-            x += step
-        y += step
+def cliff_block(rocks, rng, x0, x1, z0, z1, top):
+    """Un peñasco del que cae una cascada: prisma de roca con pedruscos en la cara y la cima."""
+    nx, nz = max(1, round((x1 - x0) / 2.6)), max(1, round((z1 - z0) / 2.6))
+    for i in range(nx):
+        for j in range(nz):
+            a, b = x0 + (x1 - x0) * i / nx, x0 + (x1 - x0) * (i + 1) / nx
+            c, d = z0 + (z1 - z0) * j / nz, z0 + (z1 - z0) * (j + 1) / nz
+            h = top - rng.random() * 0.7
+            block(rocks, a, b, c, d, BOTTOM, h, lin(rng.choice([0x6f7570, 0x7d827a, 0x626862])), lin(0x5f9a48))
+            rock(rocks, rng, (a + b) / 2, (c + d) / 2, h, 0.8 + rng.random() * 0.7)
 
 
-def forest(L, trunk, leaves, rng, n=60):
-    """Pinar alrededor, lejos de la pista (más allá de 4,5 m): el monte por el que baja la ruta."""
-    cx, cy = L.center
-    placed = 0
-    tries = 0
-    while placed < n and tries < 4000:
-        tries += 1
-        a = rng.random() * 6.283
-        r = 14 + rng.random() * 14
-        x, y = cx + math.cos(a) * r * 0.9, cy + math.sin(a) * r * 1.1
-        if L.outside(x, y) < 4.8:
-            continue
-        # sin tapar la cabaña ni la cascada grande
-        if math.hypot(x - CABIN[0], y - CABIN[1]) < 4.5 or math.hypot(x - FALLS[0], y - FALLS[1]) < 5:
-            continue
-        # ni detrás del roble del hoyo (que se vea entero)
-        if any(math.hypot(x - t['x'], y + t['z']) < 7 for t in L.d.get('trees', [])):
-            continue
-        pine(trunk, leaves, rng, x, y, GROUND - 0.2, 3.2 + rng.random() * 3.5)
-        placed += 1
-
-
-# la cascada grande del fondo (cantil a la izquierda, tras la curva del segundo al tercer tramo) y la cabaña del valle
-FALLS = (-18.2, -10.5)  # Blender (x, y): el pie del cantil
-CABIN = (-18.0, -2.6)  # junto al arroyo que baja de la cascada
-
-
-def cliff(acc, rng, x, y, w, h, depth=3.0):
-    """Cantil de roca: rocas grandes apiladas en hileras que retroceden al subir (de y - w/2 a y + w/2, mirando a +x).
-    Devuelve la altura de su cima (llana, con hierba)."""
-    rows = int(h / 1.1)
-    for k in range(rows):
-        z0 = GROUND - 0.4 + k * 1.1
-        yy = -w / 2 - 0.4
-        while yy < w / 2 + 0.4:
-            r = 0.8 + rng.random() * 0.5
-            inset = 0.22 * k + rng.random() * 0.3
-            rock(acc, rng, x - inset - r * 0.6, y + yy + r * 0.5, z0, r, 1.35, moss=False)
-            # el macizo de detrás
-            rock(acc, rng, x - inset - depth * 0.7, y + yy + r * 0.5, z0, r * 1.4, 1.4, moss=False)
-            yy += r * 1.1
-    top = GROUND - 0.4 + rows * 1.1 + 0.1
-    # la cima: un manto de hierba y musgo
-    acc.mesh(*prism(10, 2.6, 2.3, 0.35, z0=top - 0.3, rot=0.2), jit(rng, pick(rng, MOSS)),
-             Matrix.Translation((x - depth * 0.6 - 0.25 * rows, y, 0)) @ Matrix.Diagonal((0.9, w / 4.6, 1, 1)))
-    return top
-
-
-def cabin(wood, roof, rocks, rng, x, y):
-    """Cabaña de troncos (3 x 2,4 m) con tejado a dos aguas y chimenea de piedra; mira a la pista (+x)."""
-    w, d, h = 2.4, 3.0, 1.7
-    for k in range(9):
-        z = GROUND + k * h / 9
-        c = jit(rng, pick(rng, WOOD), 0.07)
-        r = h / 18
-        # troncos a lo largo de y (fachadas de x) y de x (fachadas de y), que sobresalen en las esquinas
-        for sx in (-1, 1):
-            wood.mesh(*box(x + sx * w / 2 - r, x + sx * w / 2 + r, y - d / 2 - 0.15, y + d / 2 + 0.15, z, z + 2 * r), c)
-        for sy in (-1, 1):
-            wood.mesh(*box(x - w / 2 - 0.15, x + w / 2 + 0.15, y + sy * d / 2 - r, y + sy * d / 2 + r, z + r, z + 3 * r), c)
-    # suelo, puerta y ventanas (oscuras)
-    wood.mesh(*box(x + w / 2 - 0.02, x + w / 2 + 0.12, y - 0.4, y + 0.4, GROUND, GROUND + 1.25), lin(0x3a2616))
-    for sy in (-1, 1):
-        wood.mesh(*box(x + w / 2 - 0.02, x + w / 2 + 0.12, y + sy * 1.0 - 0.25, y + sy * 1.0 + 0.25, GROUND + 0.7, GROUND + 1.2), lin(0xffe6a0))
-    # tejado: dos faldones
-    z0, z1 = GROUND + h, GROUND + h + 1.1
-    rc = pick(rng, ROOF)
-    for s in (-1, 1):
-        for dz in (0.0, 0.12):
-            roof.mesh([(x + s * (w / 2 + 0.35), y - d / 2 - 0.3, z0 - 0.15 + dz), (x, y - d / 2 - 0.3, z1 + dz),
-                       (x, y + d / 2 + 0.3, z1 + dz), (x + s * (w / 2 + 0.35), y + d / 2 + 0.3, z0 - 0.15 + dz)],
-                      [(0, 1, 2, 3)], jit(rng, rc, 0.05))
-    # hastiales
-    for sy in (-1, 1):
-        yy = y + sy * d / 2
-        roof.mesh([(x - w / 2, yy, z0), (x + w / 2, yy, z0), (x, yy, z1 - 0.05)], [(0, 1, 2)], pick(rng, WOOD))
-    # chimenea
-    rocks.mesh(*box(x + 0.5, x + 0.95, y + 0.6, y + 1.05, GROUND, z1 + 0.5), jit(rng, pick(rng, ROCK)))
-
-
-def water_wheel(M, rng, x, y, z, R=1.1, width=0.5):
-    """Rueda de agua de la cabaña: eje local a lo largo de Y de Blender, que es el Z local del glTF (el motor la gira:
-    anim_spin); el nodo va girado 90° para que la rueda quede junto a la pared de la cabaña."""
-    acc = Acc()
-    c = pick(rng, WOOD)
-    n = 12
-    for s in (-1, 1):
-        yy = s * width / 2
-        for k in range(n):
-            a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
-            for rr0, rr1 in ((R - 0.12, R),):
-                p = [(rr0 * math.cos(a0), yy, rr0 * math.sin(a0)), (rr1 * math.cos(a0), yy, rr1 * math.sin(a0)),
-                     (rr1 * math.cos(a1), yy, rr1 * math.sin(a1)), (rr0 * math.cos(a1), yy, rr0 * math.sin(a1))]
-                acc.face(p, jit(rng, c, 0.05))
-                acc.face(p[::-1], jit(rng, c, 0.05))
+# ---------- decorado ----------
+def scenery(H, M):
+    rng = random.Random(23)
+    h1, h2 = H.level(-1, 30), H.level(0, 3)
+    rocks, trees, peaks, ground, wood, stone, falls, foam, river, veil, bow = [Acc() for _ in range(11)]
+    # el valle
+    step = 7.0
+    def gy(i, j):
+        r = random.Random(i * 913 + j * 71)
+        return BOTTOM - 0.2 + r.random() * 0.5
+    for i in range(-11, 11):
+        for j in range(-14, 13):
+            pts = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+            col = shade(lin(rng.choice([0x4a8a4a, 0x488647, 0x4c8e4c])), 1.0)
+            v = [G(a * step, b * step, gy(a, b)) for a, b in pts]
+            ground.face(v[::-1], col)
+    # peñascos de las dos grandes cascadas
+    cliff_block(rocks, rng, 13.6, 19.0, -8.0, 4.0, 5.5)
+    cliff_block(rocks, rng, -12.0, 13.0, -53.0, -48.5, 5.0)
+    # la catarata grande, junto a la Gran Caída
+    sheet(falls, (13.4, 1.6), (13.4, -4.2), 5.4, BOTTOM + 0.2, (-1.1, 0))
+    froth(foam, rng, 12.2, -1.3, BOTTOM + 0.25, 1.4, 3.2, 26)
+    # la cascada del templo, con su arcoíris
+    sheet(falls, (-4.0, -48.3), (5.5, -48.3), 4.9, BOTTOM + 0.2, (0, 1.4))
+    froth(foam, rng, 0.7, -46.6, BOTTOM + 0.25, 5.0, 1.0, 30)
+    for k, c in enumerate([0xff5a5a, 0xffa23c, 0xffe14d, 0x6fe06a, 0x4fc8ff, 0x8a7cff]):
+        r = 8.6 - k * 0.3
+        n = 26
+        for s in range(n):
+            a0, a1 = math.pi * s / n, math.pi * (s + 1) / n
+            bow.face([G(0.7 + rr * math.cos(a), -46.0, -3.2 + rr * math.sin(a)) for rr, a in ((r, a0), (r, a1), (r - 0.3, a1), (r - 0.3, a0))], lin(c))
+    # el río del este cae del barranco a la poza del meandro
+    sheet(falls, (8.85, -1.02), (10.35, -1.02), h2 - 0.14, -0.14, (0, -0.35))
+    froth(foam, rng, 9.6, -1.6, -0.1, 0.65, 0.3, 8)
+    # y por el fondo se despeña de la montaña
+    sheet(falls, (11.55, -8.6), (11.55, -5.6), -0.14, BOTTOM + 0.2, (0.7, 0))
+    # caídas menudas en los escalones del manantial
+    sheet(falls, (-2.35, 23.02), (-1.2, 23.02), h1 - 0.14, h2 - 0.14, (0, -0.1), 2)
+    # la cueva: arco de roca y cortina de agua sobre la boca
+    for x in (-3.05, -0.35):
         for k in range(4):
-            a = math.pi * k / 4
-            dx, dz = math.cos(a) * (R - 0.06), math.sin(a) * (R - 0.06)
-            acc.mesh(*box(-0.04, 0.04, yy - 0.03, yy + 0.03, -R + 0.06, R - 0.06), jit(rng, c, 0.05),
-                     Matrix.Rotation(-a, 4, 'Y'))
-    for k in range(n):
-        a = 2 * math.pi * (k + 0.5) / n
-        acc.mesh(*box(R - 0.35, R + 0.08, -width / 2, width / 2, -0.03, 0.03), jit(rng, c, 0.05), Matrix.Rotation(-a, 4, 'Y'))
-    acc.mesh(*box(-0.08, 0.08, -width / 2 - 0.25, width / 2 + 0.25, -0.08, 0.08), lin(0x4a3420))
-    ob = acc.build('vis_anim_spin_wheel', M['roof'], origin=(0, 0, 0))
-    ob.location = (x, y, z)
-    # eje a lo largo de X de Blender (la rueda mira al arroyo que corre a lo largo de Y)
-    ob.rotation_euler = (0, 0, math.pi / 2)
-    return ob
-
-
-# ---------- todo ----------
-def build_all(L, M):
-    rng = random.Random(20261217)
-    rocks, trunk, leaves, plants, wood, roof, far = Acc(), Acc(), Acc(), Acc(), Acc(), Acc(), Acc()
-    falls, stream, foam = Acc(), Acc(), Acc()
-
-    wall_rocks(L, rocks, rng)
-    void_plants(L, trunk, leaves, plants, rocks, rng)
-    forest(L, trunk, leaves, rng)
-
-    # 1. el río del segundo tramo cae al vacío (juego x 0,5..1,9, z 12,3 -> Blender y -12,3, hacia +y) a una poza
-    #    y sigue en arroyo por el hueco entre el segundo y el tercer tramo hasta fuera de la pista (+x)
-    a2 = next(h for poly, h in L.levels if point_in_poly(1.2, -14.0, poly))
-    waterfall(falls, 1.2, -12.15, 0, 1, 1.3, a2 - 0.05, GROUND + 0.02, rows=6, spread=0.5)
-    pool(stream, 1.3, -10.6, 1.1, 0.8, GROUND + 0.03)
-    pool(foam, 1.25, -11.1, 0.8, 0.45, GROUND + 0.05)
-    path = [(1.8, -10.4), (3.5, -10.2), (5.5, -10.6), (7.5, -10.3), (9.5, -10.7), (12.0, -10.4), (14.5, -10.6), (16.5, -10.5)]
-    ribbon(stream, path, 0.75, GROUND + 0.03)
-    pool(stream, 17.0, -10.5, 1.4, 1.1, GROUND + 0.02)
-    for k in range(12):
-        a = 2 * math.pi * k / 12
-        rock(rocks, rng, 1.3 + math.cos(a) * 1.35, -10.6 + math.sin(a) * 1.05, GROUND - 0.1, 0.22 + rng.random() * 0.15)
-    for (px, py) in path[1:]:
-        for s in (-1, 1):
-            if rng.random() < 0.6:
-                rock(rocks, rng, px + rng.random() * 0.6, py + s * (0.5 + rng.random() * 0.2), GROUND - 0.1, 0.15 + rng.random() * 0.15)
-
-    # 2. la cascada grande del fondo: un cantil de roca a la izquierda, con su poza y un arroyo hacia el pinar
-    fx, fy = FALLS
-    top = cliff(rocks, rng, fx, fy, 9.0, 7.5)
+            rock(rocks, rng, x + (rng.random() - 0.5) * 0.15, -1.15, h2 + 0.15 + k * 0.45, 0.42 - k * 0.02, squash=0.9)
+    for k in range(5):  # el fondo de la cueva: peña detrás de la boca
+        rock(rocks, rng, -2.9 + k * 0.6, -3.0, h2 - 0.2, 0.55, squash=1.5, moss=0.5)
+        rock(rocks, rng, -2.6 + k * 0.45, -3.0, h2 + 0.75, 0.45, moss=0.8)
     for k in range(6):
-        yy = fy - 4.0 + k * 1.6
-        pine(trunk, leaves, rng, fx - 2.5 - rng.random() * 1.5, yy + rng.random() * 0.6, top + 0.1, 2.4 + rng.random() * 1.6)
-    waterfall(falls, fx - 0.2, fy, 1, 0, 1.8, top + 0.05, GROUND + 0.02, rows=8, spread=0.7)
-    stream.face([(fx - 1.6, fy - 0.9, top + 0.08), (fx - 1.6, fy + 0.9, top + 0.08), (fx - 0.1, fy + 0.9, top + 0.08), (fx - 0.1, fy - 0.9, top + 0.08)],
-                lin(0xffffff), [(0, 0), (1, 0), (1, 1), (0, 1)])
-    pool(stream, fx + 1.6, fy, 1.8, 2.4, GROUND + 0.03)
-    pool(foam, fx + 0.9, fy, 0.9, 1.4, GROUND + 0.05)
-    for k in range(14):
-        a = -math.pi / 2 + math.pi * k / 13
-        rock(rocks, rng, fx + 1.6 + math.cos(a) * 2.0, fy + math.sin(a) * 2.6, GROUND - 0.1, 0.3 + rng.random() * 0.3)
+        rock(rocks, rng, -2.9 + k * 0.48, -1.25, h2 + 1.85 + math.sin(k / 5 * math.pi) * 0.3, 0.42)
+    sheet(veil, (-2.55, -0.92), (-0.85, -0.92), h2 + 1.8, h2 + 0.05, (0, 0.12))
+    froth(foam, rng, -1.7, -0.75, h2 + 0.03, 0.8, 0.12, 6)
+    # la salida del tobogán
+    for dx in (-0.75, 0.75):
+        rock(rocks, rng, 2 + dx, -5.3, 0.15, 0.4)
+    # la roca ante la cueva y los dos pilares del paso a la cornisa
+    for k in range(5):
+        rock(rocks, rng, -3.2 + k * 0.6, 0.7, h2 + 0.12, 0.3, squash=1.0)
+    for x, z, r in PILLARS:
+        rock(rocks, rng, x, z, h2 + 0.2, r * 1.05, (0x8a7256, 0x9a8264), 0.9, 0.6)
+        rock(rocks, rng, x + 0.1, z, h2 + 0.85, r * 0.55, (0x8a7256, 0x9a8264), 0.9, 0.8)
+    # columnas talladas del templo
+    for x, z in COLUMNS:
+        M0 = Matrix.Translation(G(x, z))
+        stone.mesh(*prism(8, 0.58, 0.56, 0.3, -0.05), lin(0x998a68), M0)
+        stone.mesh(*prism(10, 0.4, 0.34, 1.5, 0.25), lin(0xd8c9a0), M0)
+        stone.mesh(*prism(8, 0.55, 0.55, 0.22, 1.75), lin(0xf0e2b4), M0)
+        stone.mesh(*prism(8, 0.3, 0.0, 0.4, 1.97, cap=False), lin(0xe8b93c), M0)
+    # el templo, detrás del hoyo, al pie de la cascada
+    block(stone, -6.5, 7.5, -46.5, -41.6, BOTTOM, 0.0, lin(0x9a8c6c), lin(0xc7b68a))
+    for k in range(3):
+        block(stone, -4.2 + k * 0.35, 5.2 - k * 0.35, -45.6 + k * 0.1, -42.3 - k * 0.3, k * 0.25, (k + 1) * 0.25, lin(0xa99a76), lin(0xdacda4))
+    for x in (-3.0, -1.15, 2.15, 4.0):
+        stone.mesh(*prism(8, 0.26, 0.22, 2.1, 0.75), lin(0xd8c9a0), Matrix.Translation(G(x, -43.3)))
+        stone.mesh(*prism(8, 0.3, 0.3, 2.1, 0.75), lin(0xc7b68a), Matrix.Translation(G(x, -44.9)))
+    block(stone, -3.5, 4.5, -45.3, -42.9, 2.85, 3.2, lin(0x8f8162), lin(0xa99a76))
+    for k in range(4):
+        block(stone, -3.0 + k * 0.7, 4.0 - k * 0.7, -45.0 + k * 0.1, -43.2 - k * 0.1, 3.2 + k * 0.32, 3.52 + k * 0.32, lin(0x2f8f78 if k % 2 == 0 else 0x3aa088))
+    block(stone, -0.25, 1.25, -43.6, -43.3, 0.75, 2.1, lin(0x2a2418))
+    # el manantial: peñas detrás de la cumbre
+    for k in range(9):
+        a = math.radians(40 + k * 12.5)
+        x, z = -1 + math.cos(a) * 9.2, 29 + math.sin(a) * 9.2
+        cliff_block(rocks, rng, x - 1.2, x + 1.2, z - 1.0, z + 1.0, 2.6 + math.sin(k / 8 * math.pi) * 2.2 + rng.random())
+    for k in range(40):
+        a = math.radians(30 + rng.random() * 120)
+        rock(rocks, rng, -1 + math.cos(a) * 8.6, 29 + math.sin(a) * 8.6, 3.0 + rng.random() * 0.5, 0.35 + rng.random() * 0.4, (0xd8e4ee, 0xf4f9fd), moss=0)
+    # pedruscos al pie de los cantiles
+    pts = H.d['outline']
+    for (ax, az), (bx, bz) in zip(pts, pts[1:] + pts[:1]):
+        length = math.hypot(bx - ax, bz - az)
+        for k in range(int(length / 1.8) + (rng.random() < 0.4)):
+            t = rng.random()
+            x, z = ax + (bx - ax) * t, az + (bz - az) * t
+            p = Point(x, z)
+            for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                if not H.outline.covers(Point(x + dx, z + dz)) and H.outline.exterior.distance(p) < 0.1:
+                    rock(rocks, rng, x + dx * (1.0 + rng.random()), z + dz * (1.0 + rng.random()), BOTTOM + 0.3, 0.6 + rng.random() * 0.9)
+                    break
+    # pinar
+    taken = [sbox(12.5, -9, 20, 5), sbox(-12.5, -54, 13.5, -40.5)]
+    placed = 0
+    while placed < 330:
+        x, z = -36 + rng.random() * 72, -62 + rng.random() * 104
+        p = Point(x, z)
+        d = H.outline.distance(p)
+        if d < 2.2 or d > 22 or any(r.covers(p) for r in taken):
+            continue
+        h = 1.8 + rng.random() * (2.4 if d < 6 else 4.0)
+        pine(trees, rng, x, z, BOTTOM - 0.1, h)
+        placed += 1
+    # montañas
+    for k in range(17):
+        a = math.radians(k * 21.2 + rng.random() * 9)
+        x, z = math.cos(a) * (72 + rng.random() * 18), -6 + math.sin(a) * (90 + rng.random() * 18)
+        peak(peaks, rng, x, z, BOTTOM - 0.5, 15 + rng.random() * 9, (21 if z > 20 else 12) + rng.random() * 9)
+    # troncos flotando a los lados de los pasos de la poza
+    for x, z, ang, length in [(3.9, -19.6, 0.5, 2.2), (4.6, -24.0, -0.3, 2.4), (3.0, -27.3, 0.9, 1.7), (-0.6, -23.0, 1.45, 1.8), (-6.1, -19.0, -0.9, 1.6), (-1.6, -29.0, 0.2, 1.5)]:
+        v, f = prism(8, 0.2, 0.19, length, -length / 2)
+        wood.mesh(v, f, lambda i, ctr, n, pts: lin(0xd8b078) if i >= 8 else lin(0x6e4a2c), Matrix.Translation(G(x, z, -0.1)) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X'))
+    # postes y sogas en las cabeceras del puente colgante
+    for x, z, y in [(-1.2, 17.6, h2), (0.0, 17.85, h2), (-3.0, 9.9, h2), (-1.8, 10.2, h2)]:
+        wood.mesh(*prism(6, 0.09, 0.08, 1.0, y), lin(0x6e4a2c), Matrix.Translation(G(x, z)))
+        wood.mesh(*prism(6, 0.13, 0.13, 0.1, y + 0.72), lin(0xd8b078), Matrix.Translation(G(x, z)))
+    # pilotes bajo el colgante y la balsa
+    for x, z in [(-1.2, 15.6), (-1.6, 13.8), (-2.0, 12.0), (3.5, 10.3), (6.9, 10.3), (3.5, 13.1), (6.9, 13.1)]:
+        wood.mesh(*prism(6, 0.14, 0.14, h2 - 0.1, -0.1), lin(0x5f4026), Matrix.Translation(G(x, z)))
 
-    # 3. la cabaña, con su rueda de agua en el arroyo que baja de la poza de la cascada grande
-    cx, cy = CABIN
-    cabin(wood, roof, rocks, rng, cx, cy)
-    water_wheel(M, rng, cx + 1.2 + 0.4, cy - 0.2, GROUND + 0.75)
-    ribbon(stream, [(fx + 2.6, fy + 1.6), (cx + 1.75, cy - 4.0), (cx + 1.65, cy - 1.4), (cx + 1.65, cy + 1.0),
-                    (cx + 2.4, cy + 4.0), (cx + 1.4, cy + 7.5), (cx - 1.0, cy + 10.5)], 0.7, GROUND + 0.04)
-    # una valla junto a la cabaña
-    for k in range(8):
-        wood.mesh(*box(cx - 1.6 + k * 0.32, cx - 1.6 + k * 0.32 + 0.06, cy + 1.9, cy + 1.96, GROUND, GROUND + 0.7), pick(rng, WOOD))
-    wood.mesh(*box(cx - 1.6, cx + 0.9, cy + 1.9, cy + 1.96, GROUND + 0.5, GROUND + 0.58), pick(rng, WOOD))
+    rocks.build('vis_rocks', M['stone'])
+    trees.build('nocast_pines', M['plants'])
+    peaks.build('nocast_peaks', M['stone'])
+    ground.build('nocast_valley', M['stone'])
+    wood.build('vis_wood', M['wood'])
+    stone.build('vis_temple', M['stone'])
+    falls.build('nocast_anim_water_fall_grandes', M['fall'])
+    veil.build('nocast_anim_water_fall_cortina', M['veil'])
+    foam.build('nocast_foam', M['foam'])
+    bow.build('nocast_rainbow', M['rainbow'])
 
-    STATS.update({'rocas': len(rocks), 'pinos': len(leaves), 'plantas': len(plants)})
-    rocks.build('vis_rocks', M['rock'])
-    trunk.build('vis_trunks', M['wood'])
-    leaves.build('vis_pines', M['plants'])
-    plants.build('nocast_plants', M['plants'])
-    wood.build('vis_cabin', M['wood'])
-    roof.build('vis_roof', M['roof'])
-    falls.build('nocast_anim_water_fall_cascadas', M['water'])
-    stream.build('nocast_anim_water_arroyos', M['water'])
-    foam.build('nocast_anim_water_espuma', M['foam'])
+
+def build_all(H, M):
+    rng = random.Random(7)
+    floor_acc, sides, wall_acc, river, foam = Acc(), Acc(), Acc(), Acc(), Acc()
+    floor(H, floor_acc, rng)
+    cliffs(H, sides, rng)
+    own_walls = walls(H, wall_acc, rng)
+    waters(H, river, foam)
+    floor_acc.build('nocast_floor_field', M['floor'])
+    sides.build('vis_cliffs', M['cliff'])
+    wall_acc.build('vis_parapets', M['stone'])
+    for i, one in enumerate(own_walls):
+        c = sum(one.v, Vector()) / len(one.v)
+        one.build(f'vis_wall_{i + 1:02d}', M['stone'], origin=tuple(c))
+    river.build('nocast_anim_water_rios', M['river'])
+    scenery(H, M)
 
 
 def pack_glb(path):
@@ -750,6 +802,36 @@ def pack_glb(path):
         fh.write(struct.pack('<I4s', len(out), b'BIN\x00') + bytes(out))
 
 
+def setup_materials():
+    def water(name, base, alpha, emit, seed):
+        return mat_tex(name, streak_tex(name, base, alpha, seed), emit)
+    bow = mat_vc('cascadas_rainbow', 1.0, double=True, emit=0x666666, strength=0.6)
+    bsdf = bow.node_tree.nodes.get('Principled BSDF')
+    bsdf.inputs['Alpha'].default_value = 0.34
+    bow.surface_render_method = 'BLENDED'
+    return {
+        'floor': mat_vc('cascadas_floor', 0.95),
+        'cliff': mat_vc('cascadas_cliff', 0.95, double=True),
+        'stone': mat_vc('cascadas_stone', 0.9),
+        'plants': mat_vc('cascadas_plants', 0.9, double=True),
+        'wood': mat_vc('cascadas_wood', 0.8),
+        'foam': mat_vc('cascadas_foam', 0.6, emit=0x9fc8d8, strength=0.35),
+        'river': water('cascadas_river', 0x2f9fd6, (0.9, 0.98), 0.12, 3),
+        'fall': water('cascadas_fall', 0x9fdcf2, (0.65, 0.95), 0.3, 5),
+        'veil': water('cascadas_veil', 0xbfeaf8, (0.18, 0.55), 0.3, 9),
+        'rainbow': bow,
+    }
+
+
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    global COLL, ROOT_OB
+    COLL = bpy.data.collections.new('ruta')
+    bpy.context.scene.collection.children.link(COLL)
+    ROOT_OB = bpy.data.objects.new('vis_ruta_root', None)
+    COLL.objects.link(ROOT_OB)
+
+
 def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
     ap = argparse.ArgumentParser()
@@ -762,17 +844,14 @@ def main():
     TMP = a.tmp
     os.makedirs(TMP, exist_ok=True)
     with open(a.layout, encoding='utf-8') as fh:
-        L = Layout(json.load(fh))
+        H = Hole(json.load(fh))
     reset()
-    M = setup_materials()
-    build_all(L, M)
-    tris = 0
+    build_all(H, setup_materials())
     meshes = [o for o in COLL.objects if o.type == 'MESH']
-    for ob in meshes:
-        tris += sum(len(p.vertices) - 2 for p in ob.data.polygons)
-    for ob in sorted(meshes, key=lambda o: -len(o.data.polygons)):
-        print('  ', ob.name, sum(len(p.vertices) - 2 for p in ob.data.polygons))
-    print(f'triangulos: {tris}  nodos: {len(meshes)}', STATS)
+    count = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in meshes}
+    for name, n in sorted(count.items(), key=lambda kv: -kv[1]):
+        print('  ', name, n)
+    print(f'triangulos: {sum(count.values())}  nodos: {len(meshes)}')
     os.makedirs(os.path.dirname(a.glb), exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=a.glb, export_format='GLB', export_yup=True, export_apply=True,

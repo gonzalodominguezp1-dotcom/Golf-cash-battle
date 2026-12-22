@@ -15,7 +15,7 @@ test('motas: cada tema con motas tiene su tipo; las de otoño son hojas que caen
   assert.deepEqual(kinds, {
     autumn: 'leaf', night: 'firefly', volcano: 'ember', caldera: 'ember', neon: 'neon', neonPink: 'neon',
     cyber2078: 'neon', gardenNight: 'firefly', beachNight: 'firefly', heaven: 'firefly', stadium: 'stadium',
-    rainbow: 'neon',
+    prisma: 'neon',
   });
   for (const id of MOTE_THEMES) {
     assert.ok(MOTE_KINDS.includes(kinds[id]));

@@ -1,22 +1,13 @@
-// Vuelca el trazado de un hoyo (courses.js) a JSON para build_ruta.py: así el
-// modelo de Blender sale de la misma geometría que usa la física.
-// Uso: node 01-TOOLS/blender/selva/export_layout.mjs ["<nombre del hoyo>" | índice] [salida.json]
-// Sin hoyo: el que lleva model.url '/models/ruta-blender.glb' (o el último de COURSES).
+// Vuelca La Ruta de las Cascadas (courses.js) a layout.json para build_ruta.py: el modelo de Blender sale de la misma
+// geometría que usa la física.
+// Uso: node 01-TOOLS/blender/ruta/export_layout.mjs [salida.json]
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COURSES } from '../../../src/game/courses.js';
-import { wallSegmentsOf } from '../../../src/game/physics.js';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const [which, out = join(here, 'layout.json')] = process.argv.slice(2);
-const course = which === undefined
-  ? COURSES.find((c) => c.model?.url?.includes('ruta-blender')) ?? COURSES.at(-1)
-  : /^\d+$/.test(which) ? COURSES[Number(which)] : COURSES.find((c) => c.name === which);
-if (!course) throw new Error(`no existe el hoyo ${which}`);
-
-// contorno + zonas elevadas + paredes internas, en el orden en que las dibuja el motor
-const segments = wallSegmentsOf(course);
-const data = { ...course, index: COURSES.indexOf(course), segments };
-writeFileSync(out, JSON.stringify(data, null, 1));
-console.log(`${course.name} (índice ${data.index}) -> ${out}: ${segments.length} segmentos`);
+const out = process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), 'layout.json');
+const course = COURSES.find((c) => c.name === 'La Ruta de las Cascadas');
+const { name, outline, walls, lava, levels, mounds, cup, tee, movers, windmills, portals, ramps } = course;
+writeFileSync(out, JSON.stringify({ name, outline, walls, water: lava.map((l) => l.poly), levels, mounds, cup, tee, movers, windmills, portals, ramps }));
+console.log(`${name} -> ${out}: ${walls.length} muros, ${lava.length} polígonos de agua`);

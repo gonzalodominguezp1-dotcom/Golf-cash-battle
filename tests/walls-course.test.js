@@ -9,7 +9,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 const { buildCourse, wallBlocksBall, wallFamilyOf, WALL_FAMILY } = await import('../src/game/render/course.js');
 const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
-const { WALL_HALF, wallSegmentsOf } = await import('../src/game/physics.js');
+const { WALL_HALF, inPit, wallSegmentsOf } = await import('../src/game/physics.js');
 const { WALL_BODY_H_NEW, WALL_BODY_H_OLD } = await import('../src/game/render/assets/wallsCommon.js');
 const { setQuality, quality } = await import('../src/game/render/quality.js');
 const { treeLevel } = await import('../src/game/render/assets/treeKit.js');
@@ -18,6 +18,7 @@ const ALL = [...COURSES, TIEBREAK_COURSE];
 
 // Copia de WALL_FAMILY del laboratorio (src/lab/assets/examples.js), visto bueno del usuario.
 const EXPECTED = {
+  cascadas: 'stone',
   meadowDay: 'stone', meadow: 'stone', jungle: 'stone', sunset: 'stone', canyon: 'stone', night: 'stone', gardenNight: 'stone',
   beach: 'fence-beach', beachNight: 'fence-beach', autumn: 'fence-autumn',
   caldera: 'volcanic', volcano: 'volcanic',
@@ -30,7 +31,7 @@ const EXPECTED = {
   casino: 'casino',
   // 2026-12-15: La Estación Orbital estrena sus mamparos de casco de estación espacial
   space: 'space',
-  rainbow: 'rainbow',
+  prisma: 'prisma',
 };
 // material del cuerpo que pone cada módulo (nombre o rasgo)
 const BODY = {
@@ -43,7 +44,7 @@ const BODY = {
   stadium: (m) => m.name === 'stadium-wall',
   casino: (m) => m.name === 'casino-wall',
   space: (m) => m.name === 'space-wall',
-  rainbow: (m) => m.name === 'rainbow-wall',
+  prisma: (m) => m.name === 'prisma-wall',
 };
 
 const view = (course) => {
@@ -69,12 +70,15 @@ test('muros: la tabla tema -> familia es la del laboratorio y cubre los 20 temas
   assert.equal(wallFamilyOf({ grass: 0x00ff00 }), null, 'un tema desconocido sigue con el muro de hoy');
 });
 
+/** Los segmentos que se dibujan: con course.openEdges, el muro que cae dentro de un foso a la vista no lleva barandilla. */
+const drawnSegments = (c) => wallSegmentsOf(c).filter(([[ax, az], [bx, bz]]) => !(c.openEdges && inPit({ pits: c.pits.filter((p) => !p.hidden) }, (ax + bx) / 2, (az + bz) / 2)));
+
 test('muros: cada hoyo construye un muro de su familia por segmento, con el material del módulo', () => {
   for (const c of ALL) {
     const { scene } = view(c);
     const fam = EXPECTED[c.wallTheme ?? c.theme]; // el mapa puede pedir los muros de otro tema (Templo: beach)
     const groups = wallGroups(scene);
-    assert.equal(groups.length, wallSegmentsOf(c).length, `${c.name}: un muro por segmento`);
+    assert.equal(groups.length, drawnSegments(c).length, `${c.name}: un muro por segmento`);
     for (const g of groups) {
       assert.equal(g.userData.courseWall.family, fam, c.name);
       const body = meshesOf(g)[0];
@@ -90,7 +94,7 @@ test('muros: cada hoyo construye un muro de su familia por segmento, con el mate
 test('muros: cada muro va de un extremo al otro de su segmento (WALL_HALF de más) y a la altura nueva', () => {
   for (const c of ALL) {
     const { scene } = view(c);
-    const segs = wallSegmentsOf(c);
+    const segs = drawnSegments(c);
     assert.equal(wallGroups(scene).length, segs.length, c.name);
     wallGroups(scene).forEach((g, i) => {
       const [[ax, az], [bx, bz]] = segs[i];
@@ -262,7 +266,8 @@ test('determinismo: el mismo hoyo da los mismos muros', () => {
 
 test('relieve: los muros siguen el césped (la Herradura y el Molino del Prado)', async () => {
   const { groundHeight } = await import('../src/game/render/terrain.js');
-  for (const c of ALL.filter((c) => (c.slopes ?? []).length || (c.mounds ?? []).length)) {
+  // (salvo los hoyos cuyo modelo trae sus propios muros, como La Ruta de las Cascadas: los del motor no se ven)
+  for (const c of ALL.filter((c) => ((c.slopes ?? []).length || (c.mounds ?? []).length) && !c.model?.hide?.includes('walls'))) {
     const { scene } = view(c);
     assert.ok(wallGroups(scene).length > 0, c.name);
     for (const g of wallGroups(scene)) {

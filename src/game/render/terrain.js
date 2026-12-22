@@ -166,17 +166,26 @@ function bridgesOfCached(course) {
 /** Dónde se dibuja el centro de la bola (también dentro de un looping o un tubo, y sobre un puente: solo visual). */
 export function ballPose(course, ball) {
   const tr = ball.track;
+  // course.liftTracks: el looping y los tubos se dibujan a la altura del terreno en el que están (solo visual)
+  const loopBase = tr?.kind === 'loop' && course.liftTracks ? groundHeight(course, course.loops[tr.i].x, course.loops[tr.i].z) : 0;
   if (tr?.kind === 'loop' && tr.fly) {
     const q = loopFlightPoint(course.loops[tr.i], tr);
-    return { x: q.x + q.dx * q.nAlong * BALL_R, y: q.y + q.nY * BALL_R, z: q.z + q.dz * q.nAlong * BALL_R, ground: 0, onTrack: true };
+    return { x: q.x + q.dx * q.nAlong * BALL_R, y: loopBase + q.y + q.nY * BALL_R, z: q.z + q.dz * q.nAlong * BALL_R, ground: loopBase, onTrack: true };
   }
   if (tr?.kind === 'loop') {
     const q = loopPoint(course.loops[tr.i], tr.s, tr.lat);
-    return { x: q.x + q.dx * q.nAlong * BALL_R, y: q.y + q.nY * BALL_R, z: q.z + q.dz * q.nAlong * BALL_R, ground: 0, onTrack: true };
+    return { x: q.x + q.dx * q.nAlong * BALL_R, y: loopBase + q.y + q.nY * BALL_R, z: q.z + q.dz * q.nAlong * BALL_R, ground: loopBase, onTrack: true };
   }
   if (tr?.kind === 'tube') {
-    const q = sampleAt(tubeTable(course.portals[tr.i]), tr.s);
-    return { x: q.x, y: q.y, z: q.z, ground: groundHeight(course, q.x, q.z), onTrack: true };
+    const p = course.portals[tr.i], table = tubeTable(p);
+    const q = sampleAt(table, tr.s);
+    let lift = 0;
+    if (course.liftTracks) {
+      // de la altura de la boca a la de la salida, según lo recorrido
+      const a = groundHeight(course, ...p.a), b = groundHeight(course, ...p.b);
+      lift = a + (b - a) * Math.min(1, Math.max(0, tr.s / table.length));
+    }
+    return { x: q.x, y: q.y + lift, z: q.z, ground: groundHeight(course, q.x, q.z), onTrack: true };
   }
   // terreno a niveles: en el aire la bola va de la altura del sitio del salto (air.lx, air.lz) a la del sitio donde
   // caerá (se calcula con su vuelo), poco a poco según lo recorrido; si no, al saltar a otro nivel daría un tirón

@@ -13,6 +13,8 @@ import { ROULETTE_THEME } from '../src/game/roulette/rouletteCourse.js';
 const BEFORE = {
   meadow: ['meadow', 'night', 'temperate', 'day'],
   meadowDay: ['lush', 'day', 'temperate', 'day'],
+  // La Ruta de las Cascadas estrena tema propio (su escenario es del modelo de Blender)
+  cascadas: ['lush', null, 'temperate', 'day'],
   jungle: ['jungle', 'jungle', 'jungle', 'day'],
   beach: ['beach', null, 'tropical', 'day'],
   sunset: ['meadow', 'sunset', 'temperate', 'night'],
@@ -36,7 +38,7 @@ const BEFORE = {
   // 2026-12-15: La Estación Orbital (hoyo 22). El reparto de hierba queda el de la pradera, pero su flora no planta
   // hierba (flora.grass 0): fuera de la pista todo es del modelo
   space: ['meadow', null, 'temperate', 'night'],
-  rainbow: ['meadow', null, 'temperate', 'night'],
+  prisma: ['meadow', null, 'temperate', 'night'],
 };
 
 const pick = (theme) => {
@@ -80,8 +82,7 @@ test('temas: ninguno comparte objetos con otro (tampoco cyber2078 con neon)', ()
 // decisión del usuario (2026-12-01): el neón verde era agresivo para la vista, y Tubos Neón sigue con neonPink
 // decisión del usuario (2026-12-04): El Viejo Roble usa la pradera de día, como El Molino del Prado,
 // y La Selva Esmeralda (hoyo 19, de prueba con modelo de Blender) repite la selva del Templo
-// La Ruta de las Cascadas (hoyo 24, solo en Mapas) también usa la pradera de día
-const SHARED = { neonPink: ['Doble Looping', 'Tubos Neón'], meadowDay: ['El Molino del Prado', 'El Viejo Roble', 'La Ruta de las Cascadas'], jungle: ['El Templo de la Selva', 'La Selva Esmeralda'] };
+const SHARED = { neonPink: ['Doble Looping', 'Tubos Neón'], meadowDay: ['El Molino del Prado', 'El Viejo Roble'], jungle: ['El Templo de la Selva', 'La Selva Esmeralda'] };
 
 test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la pareja acordada) y no sobra ninguno', () => {
   const all = [...COURSES, TIEBREAK_COURSE];

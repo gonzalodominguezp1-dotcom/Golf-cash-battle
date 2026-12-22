@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BALL_R, CUP_R, GRAVITY, LOOP_LANE, LOOP_LANE_HALF, WALL_HALF, moverPos, tubeTable, wallSegmentsOf } from '../physics.js';
+import { BALL_R, CUP_R, GRAVITY, LOOP_LANE, LOOP_LANE_HALF, WALL_HALF, inPit, moverPos, tubeTable, wallSegmentsOf } from '../physics.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { dirtMaps, feltMaps, grassMaps, iceTexture, rockFloorMaps, roughTone, slopeShadeTexture, softDotTexture, woodMaps } from './textures.js';
@@ -22,7 +22,7 @@ import { makeIceWall } from './assets/iceWalls.js';
 import { makeStadiumWall } from './assets/stadiumWalls.js';
 import { makeCasinoWall } from './assets/casinoWalls.js';
 import { makeSpaceWall } from './assets/spaceWalls.js';
-import { makeRainbowWall } from './assets/rainbowWalls.js';
+import { makePrismaWall } from './assets/prismaWalls.js';
 import { makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
 import { makeCupRim } from './assets/bordeHoyo.js';
@@ -44,6 +44,7 @@ import { tagLayer } from './courseModelRules.js';
  * sigue con el muro de hoy (madera redondeada y remate).
  */
 export const WALL_FAMILY = Object.freeze({
+  cascadas: 'stone', // La Ruta de las Cascadas: solo si su modelo (que trae sus muros) no carga
   meadowDay: 'stone', meadow: 'stone', jungle: 'stone', sunset: 'stone', canyon: 'stone', night: 'stone', gardenNight: 'stone',
   beach: 'fence-beach', beachNight: 'fence-beach', autumn: 'fence-autumn',
   caldera: 'volcanic', volcano: 'volcanic',
@@ -54,8 +55,8 @@ export const WALL_FAMILY = Object.freeze({
   casino: 'casino',
   // La Estación Orbital: mamparos de casco con franja de aviso y tira LED (spaceWalls.js)
   space: 'space',
-  // La Galaxia Arcoíris: barandilla redonda de luz de arcoíris (rainbowWalls.js)
-  rainbow: 'rainbow',
+  // La Galaxia Arcoíris: muros finos de luz (prismaWalls.js); solo si su modelo (que trae sus muros) no carga
+  prisma: 'prisma',
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
@@ -74,8 +75,8 @@ const WALL_MAKERS = {
   casino: (len, theme, i, level) => makeCasinoWall(len, theme, { level, seed: i }),
   // mamparos de casco de estación espacial: semilla = índice del segmento (solo desplaza las juntas)
   space: (len, theme, i, level) => makeSpaceWall(len, theme, { level, seed: i }),
-  // barandilla redonda de arcoíris: el color sale de la posición en el mundo (los tramos casan)
-  rainbow: (len, theme, i, level) => makeRainbowWall(len, theme, { level, seed: i }),
+  // muro fino de luz: el color sale de la posición en el mundo (los tramos casan)
+  prisma: (len, theme, i, level) => makePrismaWall(len, theme, { level, seed: i }),
 };
 
 /** Familia del muro nuevo del tema (por identidad en THEMES, como el laboratorio) o null. */
@@ -145,7 +146,9 @@ export function buildCourse(scene, course, theme) {
   for (const l of course.lava ?? []) shape.holes.push(new THREE.Path(l.poly.map(([x, z]) => new THREE.Vector2(x, -z))));
   // agujeros sin fondo: se dejan unos centímetros bajo las paredes para que el
   // recorte no toque el contorno (la malla no lo admitiría)
-  const pitRects = (course.pits ?? []).map((p) => pitRect(course, p));
+  // los huecos `hidden` son solo de la física (redes bajo un vacío que ya pinta el modelo del hoyo): no se dibujan
+  const shownPits = (course.pits ?? []).filter((p) => !p.hidden);
+  const pitRects = shownPits.map((p) => pitRect(course, p));
   for (const r of pitRects) shape.holes.push(new THREE.Path([[r.x0, r.z0], [r.x0, r.z1], [r.x1, r.z1], [r.x1, r.z0]].map(([x, z]) => new THREE.Vector2(x, -z))));
   // a ras del terreno el green es una lámina (sin losa ni laterales de tierra)
   const grounded = !!course.grounded;
@@ -247,7 +250,7 @@ export function buildCourse(scene, course, theme) {
   const lavaMats = (course.lava ?? []).map((l) => buildLava(scene, l, course.levels ? waterLevelOf(l, lift) : 0, course.levels ? platformMat : null));
   // un hueco puede quitar el remate de un lado (edges: { x0: false }): el que da a un borde de la pista que no es el del
   // recuadro (La Galaxia Arcoíris: el puente sin barandilla)
-  const pits = pitRects.map((r, i) => makePit(r, { level: getQuality(), style: pitStyleOf(theme) ?? pitStyleOf(THEMES.volcano), depth: PLATFORM_DEPTH - 0.2, edges: { ...pitEdges(course.outline, r), ...course.pits[i].edges } }));
+  const pits = pitRects.map((r, i) => makePit(r, { level: getQuality(), style: pitStyleOf(theme) ?? pitStyleOf(THEMES.volcano), depth: PLATFORM_DEPTH - 0.2, edges: { ...pitEdges(course.outline, r), ...shownPits[i].edges } }));
   pits.forEach((p) => scene.add(p.group));
 
   // arena: un montoncito con volumen que se deshace en granos sobre el césped,
@@ -297,6 +300,8 @@ export function buildCourse(scene, course, theme) {
   const wallFamily = wallFamilyOf(wallTheme);
   const wallLevel = treeLevel(quality().lod);
   wallSegmentsOf(course).forEach(([[ax, az], [bx, bz]], i) => {
+    // course.openEdges: el muro que cae dentro de un foso no se dibuja (tramo sin barandilla; la física no cambia)
+    if (course.openEdges && inPit({ pits: shownPits }, (ax + bx) / 2, (az + bz) / 2)) return;
     const len = Math.hypot(bx - ax, bz - az) + WALL_HALF * 2;
     const segs = relief ? Math.max(1, Math.ceil(len / 0.2)) : 1;
     // sombra de contacto: una franja oscura y difuminada al pie de la pared
@@ -400,6 +405,7 @@ export function buildCourse(scene, course, theme) {
   for (const k of corners) {
     if (smooth?.has(k)) continue;
     const [x, z] = k.split(',').map(Number);
+    if (course.openEdges && inPit({ pits: shownPits }, x, z)) continue;
     const h = lift(x, z);
     const corner = makeWallCorner(wallTheme, { level: wallLevel, colorIndex: cornerIndex, seed: cornerIndex });
     cornerIndex++;
@@ -470,9 +476,11 @@ export function buildCourse(scene, course, theme) {
             blocks: (cam, ball) => loopBlocksBall(cam, ball, { x: l.x, z: l.z, dir: l.dir, radius: l.radius, halfWidth: LOOP_LANE + LOOP_LANE_HALF }),
           }
         : {}) }))),
+    // course.liftTracks: el looping del motor sube a la altura de su terraza
     ...(course.windmills ?? []).map((wm) => attach(makeWindmill(wm, style, { level: getQuality(), decor: millStyleOf(theme), lift: lift(wm.x, wm.z) }))),
     ...(course.tunnels ?? []).map((tn, i) => buildTunnel(scene, tn, style, lift(tn.x, tn.z), i)),
   ];
+  if (course.liftTracks) (course.loops ?? []).forEach((l, i) => (attractions[i].group.position.y += lift(l.x, l.z)));
   const tubes = (course.portals ?? []).map((p, i) => (p.drop ? buildChute(scene, p, lift(...p.a)) : p.tube ? buildTube(scene, p, style, i, lift(...p.a)) : null));
 
   // portales: entrada morada y salida naranja, con espiral de plasma y luz que tiembla (o los colores del tema:
@@ -768,7 +776,7 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
   const k = (H + sink) / H;
   const crackMat = wall.crack?.material;
   // neón y estadio: su material ya es de un solo tramo (uniformes propios del golpe), no se clona
-  const perWall = new Set([...(family === 'neon' || family === 'stadium' || family === 'casino' || family === 'space' || family === 'rainbow' ? wall.mats : []), crackMat].filter(Boolean));
+  const perWall = new Set([...(family === 'neon' || family === 'stadium' || family === 'casino' || family === 'space' || family === 'prisma' ? wall.mats : []), crackMat].filter(Boolean));
   const clones = new Map();
   const own = new Set(perWall);
   const mine = (m) => {
