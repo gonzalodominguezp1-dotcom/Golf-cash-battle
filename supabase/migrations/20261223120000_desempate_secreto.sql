@@ -33,7 +33,7 @@ begin
     where e.tournament_id = p_t and e.left_at is null
       and coalesce(array_length(e.scores, 1), 0) < v_courses
       and e.deadline + interval '2 minutes' > now()
-      -- 90 s: la señal solo se renueva al empezar y al terminar cada hoyo, así que un hoyo largo no cuenta como desconexión
+      -- 90 s: el cliente manda latido (tournament_status) cada 4 s en partida en vivo; 90 s solo se pierden con una pestaña congelada
       and e.last_seen > now() - make_interval(secs => 90)
   ) then
     raise exception 'not_ready';
