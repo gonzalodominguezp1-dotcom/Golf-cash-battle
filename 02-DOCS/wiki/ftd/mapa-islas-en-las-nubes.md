@@ -75,8 +75,4 @@ baja no hay enredaderas ni sombras. Los árboles a menos de unos 3 m de la cáma
 
 ## Pendiente para jugarlo online
 
-No hecho; se pide permiso aparte.
-
-- Migración que suba `course_count` a 23 y añada el máximo de 20 golpes del índice 22 a `course_max_strokes`.
-- Redesplegar `submit-hole` (con su espejo al día, `pnpm run sync:functions`).
-- Quitar `mapsOnly` y ajustar `tests/maps-only.test.js`.
+No hecho. Pasos en [Islas en las Nubes en las mesas](../operacion/islas-en-mesas-pendiente.md).

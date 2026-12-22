@@ -11,6 +11,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [Validación de golpes y antibots](backend/validacion-y-antibots.md): cómo el servidor comprueba cada tiro y cómo marca cuentas sospechosas.
 - [Flujo de trabajo y despliegue](operacion/flujo-y-despliegue.md): ramas, PR, CI, Vercel, scripts y secretos.
 - [Pendiente antes de dinero real](operacion/dinero-real-pendiente.md): lo que falta para cobrar a jugadores de verdad.
+- [Pendiente: Islas en las Nubes en las mesas](operacion/islas-en-mesas-pendiente.md): pasos para activar el hoyo 23 en el sorteo (despliegue de `submit-hole` y migración, en local).
 - [Bienvenida y tutorial](ftd/tutorial-bienvenida.md): popup tras verificar el email, tutorial por pasos y «Ver tutorial» en Ajustes (en curso).
 - [Rediseño del decorado](ftd/assets-entorno-1a1.md): diseños, medidas, decisiones y pendientes (en curso). [Prompt para continuarlo](ftd/prompt-continuar-decorado.md).
 - [La Ruleta (casino)](ftd/mapa-ruleta-casino.md): campo circular de ruleta europea dentro de un casino, giro dentro del juego y hoyo que nace en el bolsillo ganador.
