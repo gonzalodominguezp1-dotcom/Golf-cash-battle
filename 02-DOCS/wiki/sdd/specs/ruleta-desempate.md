@@ -102,12 +102,11 @@ Las personas que juegan una partida de mesa y empatan en el puesto que decide el
   restaura la carpeta?
 
 ## Preguntas abiertas (2026-12-22)
-- **por decidir** — El mapa del desempate es una función del id de la partida, visible al entrar: un jugador puede calcularlo antes
-  de empezar y salir si le toca un mapa malo (sesgo de equidad, sin fuga de datos). ¿Se mantiene o se revela con un secreto del
-  servidor al empezar el hoyo?
+- **decidido (2026-12-22)** — El mapa del desempate lo sortea el servidor (`tiebreak_draws`, migración 20261223120000) y se revela con `tiebreak_course` solo cuando nadie de la partida sigue jugando sus hoyos normales (o su plazo ha vencido). En partidas de mesa, la pantalla espera y reintenta; sin tiempo límite de espera propio.
 - **por decidir** — ¿Confirmar que la migración anula los torneos abiertos con hoyos retirados y devuelve la entrada? Está
   escrito así en el código y lo aprobó la persona, pero no figuraba en la spec original.
-- **comprobar** — `public._cfg` no está en el repositorio: la migración asume que devuelve jsonb.
+- **comprobar** — `public._cfg` no está en el repositorio: las migraciones asumen que devuelve jsonb.
+- **pendiente de aplicar** — Las migraciones 20261221120000 y 20261223120000 y el redespliegue de `submit-hole` no se hacen con el push: hay que aplicarlos en la base y en la función.
 
 ## Estado (2026-12-22)
 Código y tests en `la-chaqueta-bionica-ruleta`. Sin subir a `origin/main`: falta la aprobación de esta spec y la revisión
