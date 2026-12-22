@@ -78,3 +78,8 @@ baja no hay enredaderas ni sombras. Los árboles a menos de unos 3 m de la cáma
 Entra en el sorteo con la migración `20261222120000_islas_nubes_online.sql` (`course_count` 23 y 20 golpes de máximo en el
 índice 22). Orden obligatorio: primero desplegar `submit-hole` con su espejo al día y comprobar `sim_version`; después la
 migración. Al revés, el servidor sortearía un hoyo que no sabe repetir.
+
+Aplicado en producción el 2026-12-22: `submit-hole` desplegada (sim_version `03755847fd2e`, igual que la web), `course_count` 23.
+La migración se ejecutó sola y se anotó con `migration repair`. **Falta** jugar una mesa en la que salga el hoyo.
+**Ojo:** `20261207120000_roble_selva_online` no consta como aplicada en remoto y dejaría `course_count` en 19. No usar
+`db push --include-all`.
