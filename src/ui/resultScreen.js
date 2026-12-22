@@ -9,6 +9,7 @@ import { icon } from './icons.js';
 import { onControl, swallow } from './keys.js';
 import { avatarHtml, coin, esc, fmt, h } from '../screens/shared.js';
 import { tierRootClass } from './matchmakingRules.js';
+import { gameName, shareMessage, shareResult } from './share.js';
 import { installDocHidden } from './matchmakingView.js';
 import {
   bestHoleLine, cardStats, cardSummary, holeHero, legalLine, nearMiss, prizeLine, scoreLabel,
@@ -222,6 +223,18 @@ function btn(act, cls, html) {
   return `<button type="button" class="${cls}" data-act="${act}">${html}</button>`;
 }
 
+/** Botón de compartir (hoyo en uno y final): hoja nativa en móvil, copia el enlace en escritorio. */
+const shareBtn = () => btn('share', 'rs-share secondary', `${icon('upload')}<span class="rs-share-label">${esc(t('results.share'))}</span>`);
+
+/** Comparte el resultado y, si no hubo hoja nativa, lo dice en el propio botón unos segundos. */
+async function onShare(m, button) {
+  const r = await shareResult(shareMessage(m, gameName()));
+  const label = button?.querySelector?.('.rs-share-label');
+  if (!label || (r !== 'copied' && r !== 'failed')) return;
+  label.textContent = t(r === 'copied' ? 'results.shareCopied' : 'results.shareFailed');
+  setTimeout(() => { label.textContent = t('results.share'); }, 2500);
+}
+
 // ---------- derivados del modelo ----------
 
 function finalInfo(m) {
@@ -250,11 +263,13 @@ function actionsHtml(m) {
     } else {
       out.push(btn('next', 'rs-next-hole primary', `${esc(t('results.nextHole'))}${icon('next')}`));
     }
+    if (shareMessage(m)) out.push(shareBtn());
     return out.join('');
   }
-  // final: solo Volver a jugar (icono y texto, sin precio) y Lobby
+  // final: Volver a jugar (icono y texto, sin precio), Compartir (si hay algo que presumir) y Lobby
   return [
     btn('again', 'rs-again primary', `${icon('restart')}${esc(t('results.again'))}`),
+    shareMessage(m) ? shareBtn() : '',
     btn('exit', 'rs-exit ghost', `${icon('back')}${esc(t('results.lobby'))}`),
   ].join('');
 }
@@ -603,7 +618,7 @@ export function mountResultScreen(root, model) {
     if (!target || busy) return;
     const act = target.dataset.act;
     const a = m.actions ?? {};
-    const fn = { again: a.onAgain, exit: a.onExit, next: a.onNext, retry: a.onRetry, map: a.onMap, claim: a.onClaim }[act];
+    const fn = { again: a.onAgain, exit: a.onExit, next: a.onNext, retry: a.onRetry, map: a.onMap, claim: a.onClaim, share: () => onShare(m, target) }[act];
     busy = act;
     lock();
     try {

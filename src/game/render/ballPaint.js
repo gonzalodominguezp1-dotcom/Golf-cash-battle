@@ -108,9 +108,6 @@ export function paintBall(g, n, skin, opts = {}) {
     case 'spirit':
       paintSpirit(g, w, h, skin);
       break;
-    case 'clockwork':
-      paintClockwork(g, w, h, skin);
-      break;
     case 'abyss_veins':
       paintAbyssVeins(g, w, h, skin);
       break;
@@ -389,12 +386,6 @@ function dots(g, rnd, n, cx, cy, radius, size, color) {
   }
 }
 
-function hexPath(g, cx, cy, R) {
-  g.beginPath();
-  for (let k = 0; k < 6; k++) g[k ? 'lineTo' : 'moveTo'](cx + Math.cos((k * Math.PI) / 3) * R, cy + Math.sin((k * Math.PI) / 3) * R);
-  g.closePath();
-}
-
 /** Anillos de hoyuelos (rejilla hexagonal de arcos, un solo trazo): contornos claros como en las hojas. */
 function dimpleRings(g, w, h, color, alpha, R = 9, sx = 22, sy = 19, skip = null) {
   g.beginPath();
@@ -535,76 +526,6 @@ function paintSpirit(g, w, h, skin) {
   core.addColorStop(1, rgba('#ffffff', 0));
   g.fillStyle = core;
   circle(g, cx, cy, 22);
-}
-
-/** Engranaje de `teeth` dientes: cuerpo de radio `r` y dientes un 22 % más altos. */
-function gearPath(g, cx, cy, r, teeth, rot = 0) {
-  g.beginPath();
-  const n = teeth * 4;
-  for (let k = 0; k < n; k++) {
-    const th = (k / n) * Math.PI * 2 + rot, rr = r + ((k >> 1) % 2 ? 0 : r * 0.22);
-    g[k ? 'lineTo' : 'moveTo'](cx + Math.cos(th) * rr, cy + Math.sin(th) * rr);
-  }
-  g.closePath();
-}
-
-/** Cronómetro de Latón: latón con hoyuelos de cobre y tres ventanas hexagonales con marco, remaches y mecanismo. */
-function paintClockwork(g, w, h, skin) {
-  const { base, accent, secondary, glow } = paletteOf(skin);
-  g.fillStyle = mix(base, accent, 0.1);
-  g.fillRect(0, 0, w, h);
-  // hoyuelos de cobre (la hoja los muestra cobrizos sobre el latón)
-  g.fillStyle = rgba(accent, 0.6);
-  for (let j = 0, y = 9; y < h; y += 17, j++)
-    for (let x = j % 2 ? 9.5 : 0; x < w; x += 19) circle(g, x, y, 6);
-  for (const ox of [w * 0.25, w * 0.5, w * 0.75]) {
-    // cada ventana se dibuja en su origen y a escala 0,86 para que las tres quepan sin pisarse en la esfera
-    g.save();
-    g.translate(ox, h / 2);
-    g.scale(0.86, 0.86);
-    const cx = 0, cy = 0;
-    // grabado: contorno hexagonal alrededor del marco
-    g.strokeStyle = rgba(secondary, 0.5);
-    g.lineWidth = 1.6;
-    hexPath(g, cx, cy, 77);
-    g.stroke();
-    // filete claro, marco de cobre y ventana oscura
-    g.fillStyle = mix(base, glow, 0.5);
-    hexPath(g, cx, cy, 70);
-    g.fill();
-    g.fillStyle = accent;
-    hexPath(g, cx, cy, 66);
-    g.fill();
-    const bg = g.createRadialGradient(cx, cy, 0, cx, cy, 52);
-    bg.addColorStop(0, mix(secondary, accent, 0.35));
-    bg.addColorStop(1, secondary);
-    g.fillStyle = bg;
-    hexPath(g, cx, cy, 52);
-    g.fill();
-    // remaches en los vértices del marco
-    g.fillStyle = glow;
-    for (let k = 0; k < 6; k++) circle(g, cx + Math.cos((k * Math.PI) / 3) * 59, cy + Math.sin((k * Math.PI) / 3) * 59, 3.6);
-    // engranajes: grande de 10 dientes (latón), mediano de 7 (cobre) y piñón de 6 (latón oscuro)
-    g.fillStyle = accent;
-    gearPath(g, cx - 17, cy - 24, 14, 7, 0.4);
-    g.fill();
-    g.fillStyle = mix(base, secondary, 0.35);
-    gearPath(g, cx + 29, cy - 21, 9, 6, 0.2);
-    g.fill();
-    g.fillStyle = base;
-    gearPath(g, cx + 8, cy + 6, 25, 10, 0);
-    g.fill();
-    g.fillStyle = secondary;
-    circle(g, cx + 8, cy + 6, 12);
-    g.fillStyle = base;
-    circle(g, cx + 8, cy + 6, 5);
-    // agujas y eje
-    strokeLayers(g, [[cx, cy], [cx + 8, cy - 40]], [[glow, 3, 1]]);
-    strokeLayers(g, [[cx, cy], [cx - 22, cy - 6]], [[glow, 4.5, 1]]);
-    g.fillStyle = glow;
-    circle(g, cx, cy, 4);
-    g.restore();
-  }
 }
 
 /** Marea Abisal: cristal azul con venas turquesa finas y ramificadas, motas en bloque y reflejo nacarado arriba. */

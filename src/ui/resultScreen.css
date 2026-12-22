@@ -194,6 +194,7 @@
 .rs--waiting .rs-actions { grid-template-columns: minmax(0, 1fr); }
 .rs--hole .rs-actions { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .rs--hole .rs-actions .primary { grid-column: 1 / -1; }
+.rs-actions:has(.rs-share) .rs-again { grid-column: 1 / -1; } /* con Compartir: Volver a jugar arriba, Compartir y Lobby debajo */
 .rs button:focus-visible { outline: 2px solid var(--rs-a); outline-offset: 3px; }
 .rs-legal { flex: none; margin: 0; text-align: center; color: var(--text-dim); font: 500 11px/1.35 var(--body); }
 .is-arming .rs-actions, .is-arming .rs-claim { pointer-events: none; }

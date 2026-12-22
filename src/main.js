@@ -94,6 +94,11 @@ import { peekJustVerified, takeJustVerified } from './account/verifiedChannel.js
 import { createWelcome } from './ui/welcomeFlow.js';
 import { deviceFromPointer, canShowNow } from './screens/tutorialRules.js';
 import { progressKey } from './screens/guidedTourRules.js';
+import { inject as injectAnalytics } from '@vercel/analytics';
+
+// Visitas de la web (Vercel Web Analytics, sin cookies). Solo en la web propia: las builds de portal no lo llevan.
+// Hay que activarlo una vez en Vercel (proyecto > Analytics > Enable); hasta entonces no cuenta nada.
+if (!import.meta.env.VITE_PORTAL) injectAnalytics();
 
 // hitos del arranque hacia el splash (no-op si no hay #splash: ?skinlab=1)
 // margen de 3 s: la portada no espera más que eso al motor de partida (la descarga sigue en segundo plano)
@@ -639,6 +644,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
       </div>
       <div class="power"><div class="fill"></div></div>
       <button class="map-btn" aria-label="Ver el hoyo completo">${icon('eye')}Ver mapa <kbd class="kbd-hint">Espacio</kbd></button>
+      ${course.minimap ? '<button class="minimap off" type="button" title="Ampliar o reducir el minimapa (N)"><canvas></canvas></button>' : ''}
       <div class="stroke-marker" data-stroke-marker aria-live="polite" hidden>
         <b class="sm-num">0</b>
         <span class="sm-word">golpes</span>
@@ -852,6 +858,10 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
       game.attach(stageEl);
     }
     game.load(course, { bots: freePlay ? [] : withBotSkins(match.id, rivals ?? players.filter((p) => p.isBot)), skin: progress.skin, instance: progress.instance(progress.skin.id), firstSunkTick, timeLimit: freePlay ? null : timeLimit, live });
+    const miniEl = view.querySelector('.minimap');
+    game.setMinimap(miniEl);
+    // con el ratón capturado para apuntar no se puede pulsar: tecla N
+    if (miniEl) playScope.on(window, 'keydown', (e) => { if (e.code === 'KeyN' && !e.repeat && !layers.pauseOpen) miniEl.click(); });
     paintStrokes(0); // hoyo nuevo (también el preparado en la sala): el marcador empieza en 0
     onGame?.(game, { toast, view });
     tutorial?.started({ view, course, getGame: () => holeGame, restart: restartHole });

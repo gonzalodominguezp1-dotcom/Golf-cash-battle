@@ -56,6 +56,35 @@ export const THEMES = {
     lushEnv: true, // árboles, rocas y montañas lisos (ver lushEnvironment.js)
     grassMix: 'lush', flowerPalette: 'day', fishPalette: 'temperate', attractions: 'day',
   },
+  // La Ruta de las Cascadas (hoyo 24): mañana de montaña, luz limpia y algo fría desde arriba a la izquierda, bruma
+  // blanca de agua al fondo y rumor de cascada. La montaña, el río, los muros y el templo son del modelo de Blender
+  // (01-TOOLS/blender/ruta); el motor no planta hierba ni río propios. Los muros de piedra solo se ven si el modelo falla
+  cascadas: {
+    sound: 'waterfall',
+    skyTop: 0x2a7fd6,
+    skyHorizon: 0xd6f0f4,
+    sunColor: 0xfff2d4,
+    sunIntensity: 2.5,
+    sunDir: [-0.5, 0.8, 0.3],
+    ambient: 0.9,
+    hemiSky: 0xcfe8ff,
+    hemiGround: 0x4a5a46,
+    groundLow: 0x2f6a4a,
+    groundMid: 0x4f8a58,
+    groundHigh: 0x86b47a,
+    grass: ['#58b85a', '#41a04c'],
+    terrainOffset: -0.4,
+    waterLevel: -6,
+    trees: ['pine'],
+    flowers: false,
+    clouds: 0xffffff,
+    fogColor: 0xcfe6ee,
+    fogNear: 90,
+    fogFar: 420,
+    lushEnv: true,
+    flora: { ground: null, grass: 0, river: false },
+    grassMix: 'lush', flowerPalette: 'day', fishPalette: 'temperate', attractions: 'day',
+  },
   // hora dorada (modo carrera, el motor la usa siempre que course.race existe): sol bajo y naranja dorado que da
   // sombras largas, cielo y niebla anaranjados con el horizonte azul-violeta del lado opuesto, hemisférica cálida
   // y un relleno violeta sin sombras. sunIntensity >= 2: sin resplandor (bloom) ni imagen intermedia (noBloom).
@@ -580,6 +609,75 @@ export const THEMES = {
     // un poco más de exposición: la cubierta de metal oscuro se lee bien con el Sol duro
     exposure: 1.15,
     // reparto fijo (no plantan hierba: flora.grass 0); así no depende de las estrellas
+    grassMix: 'meadow', attractions: 'night',
+  },
+  // Islas en las Nubes (hoyo 23): islas de piedra sobre un mar de nubes en una mañana dorada. Azul intenso arriba y bruma
+  // clara en el horizonte, sol cálido desde la izquierda y por detrás (la cara de las islas que se ve al jugar queda
+  // iluminada) y relleno azul del cielo. Las islas y su vegetación son del modelo; el mar de nubes, de marNubes.js
+  skyIsles: {
+    sound: 'wind',
+    skyTop: 0x2580e6,
+    skyHorizon: 0xc0e2ff,
+    skyEven: true, // mismo cielo con y sin resplandor (Alto y Medio)
+    sunColor: 0xffe2b0,
+    sunIntensity: 3.3,
+    sunDir: [-0.62, 0.62, 0.36],
+    // el cielo se dibuja primero: si no, taparía el mar de nubes y las islas lejanas (a más de 180 m)
+    skyFirst: true,
+    ambient: 0.85,
+    hemiSky: 0xbfdcff,
+    hemiGround: 0x8fa3b8,
+    fill: { color: 0x9cc8ff, intensity: 0.5, dir: [10, 5, -12] },
+    // bandera roja lisa: el logo es oscuro y desde lejos se pierde entre las ruinas
+    flagPlain: true,
+    groundLow: 0x5f8f3c,
+    groundMid: 0x6fae45,
+    groundHigh: 0x8cc95a,
+    grass: ['#63b233', '#57a52c'],
+    terrainOffset: -0.4,
+    waterLevel: -6,
+    trees: ['round'],
+    leaves: [0x4fa32f, 0x69b83a, 0x86c94a, 0x3c8a2c],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    // alturas en metros respecto a la salida: y, el nivel medio de las nubes
+    cloudSea: { y: -11, light: 0xffffff, warm: 0xffe9cc, shade: 0x86aee0, deep: 0x5f93d6 },
+    fogNear: 110,
+    fogFar: 620,
+    grassMix: 'lush', attractions: 'day',
+  },
+  // La Galaxia Arcoíris (hoyo 24): un mapa estelar de islas unidas por puentes de arcoíris. Cielo índigo con nebulosas,
+  // luz blanca desde arriba a la derecha y relleno turquesa desde la izquierda, muros finos de luz (familia 'prisma',
+  // prismaWalls.js). Las islas, los puentes, el prisma, el planeta y el fondo son del modelo (01-TOOLS/blender/arcoiris)
+  prisma: {
+    sound: 'prisma',
+    skyTop: 0x040320,
+    skyHorizon: 0x241055,
+    skyAway: 0x0c0a30,
+    sunColor: 0xfff6ff,
+    sunIntensity: 2.2,
+    sunGlow: 0.5,
+    skyFirst: true,
+    sunDir: [0.35, 0.8, -0.5],
+    ambient: 0.7,
+    hemiSky: 0x9a86ff,
+    hemiGround: 0x1a2c4a,
+    fill: { color: 0x55e0ff, intensity: 0.55, dir: [-10, 4, 6] },
+    groundLow: 0x100a30,
+    groundMid: 0x1c1248,
+    groundHigh: 0x2a1c60,
+    grass: ['#6a58d8', '#4a3cb0'], // solo si el modelo no carga: el suelo de las islas es del modelo
+    terrainOffset: -0.4,
+    waterLevel: -6,
+    trees: ['round'],
+    flowers: false,
+    stars: true,
+    floaters: { color: 0xbfe8ff, count: 90, size: 0.06, speed: 0.2, glow: true },
+    flora: { ground: null, grass: 0, river: false },
+    fogColor: 0x120a36,
+    fogNear: 400,
+    fogFar: 2200,
+    exposure: 0.95,
     grassMix: 'meadow', attractions: 'night',
   },
 };

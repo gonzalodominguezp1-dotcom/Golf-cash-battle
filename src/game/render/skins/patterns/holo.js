@@ -1,85 +1,80 @@
-// Prisma Holo (contrato en ./index.js).
-// Cromo base + lámina thin-film que cambia con dot(N,V) + purpurina que solo se enciende
-// con cierto ángulo vista/luz. Todo en espacio de objeto: el espectro gira con la bola, no con el tiempo.
-//
-// Vista en espacio de objeto: V (vista) se pasa a la base del objeto con vObjX/Y/Z (ejes del objeto
-// en vista, ortonormales). La normal de la esfera unitaria es la propia posición `p`.
-
+// Prisma Holo — lámina holográfica de coleccionista.
+// Cromo negro partido en ESQUIRLAS (celdas de Voronoi), cada una con su propia inclinación, de modo que al girar la bola
+// o mover la cámara cada esquirla refleja un color distinto: el tono sale del ángulo entre su normal y la mirada, más
+// un desfase propio, como en las cartas holográficas. Sobre las esquirlas, una REJILLA DE DIFRACCIÓN de líneas muy
+// finas que desplaza el tono, rayos tipo «starburst» que salen de los polos, aristas blancas biseladas y un
+// brillo de purpurina que centellea. El color va en el albedo del metal (el reflejo del estudio sale teñido) y en una
+// emisión suave para que se lea también en sombra; la iridiscencia física del material suma película fina.
+// uImpact: el arcoíris se desplaza de golpe. uSpeed: el barrido de color corre más. Baja no ejecuta shader.
 export default {
   glsl: /* glsl */ `
-vec3 holo_hue(float h) {
-  return clamp(abs(fract(h + vec3(0.0, 0.6667, 0.3333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+vec3 ho_rainbow(float h) {
+  return 0.5 + 0.5 * cos(6.2831853 * (h + vec3(0.0, 0.33, 0.67)));
 }
 
 void skinPattern(vec3 p, inout vec4 diffuse) {
-  vec3 N = normalize(p);
-  vec3 V = normalize(vViewPosition);
-  vec3 Vo = vec3(dot(V, vObjX), dot(V, vObjY), dot(V, vObjZ));
-  float ndv = clamp(dot(N, Vo), 0.0, 1.0);
+  p = normalize(p);
+  vec3 vv = normalize(vViewPosition);
+  vec3 vObj = vec3(dot(vv, vObjX), dot(vv, vObjY), dot(vv, vObjZ));
+  vec3 sd = vec3(uSeed * 0.19);
 
-  // Lámina tipo sticker «Holo»: facetas hexagonales (voronoi) con inclinación propia; cada una refleja
-  // otra parte del espectro. Sobre eso, bandas de difracción que barren con el ángulo de vista.
-  vec3 hq = p * 4.2 + vec3(uSeed * 0.37);
-  vec3 hv = sk_voronoi3(hq);
-  vec3 ft = sin(hv.z * vec3(43.0, 97.0, 61.0) + vec3(0.5, 1.7, 2.9));
-  ft -= p * dot(ft, p);
-  float cellEdge = 1.0 - smoothstep(0.0, 0.07, hv.y);
+  // ---- esquirlas
+  vec3 v = sk_voronoi3((p + sd) * SK_SC_F);
+  float edge = 1.0 - smoothstep(0.0, 0.09, v.y);
+  float edgeSharp = 1.0 - smoothstep(0.0, 0.025, v.y);
+  vec3 tilt = (sk_hash3(vec3(v.z * 91.7, v.z * 37.3, 5.0)) - 0.5);
+  tilt -= p * dot(tilt, p);                                   // inclinación tangente
+  vec3 nF = normalize(p + tilt * 0.9);
 
-  // El espectro depende del ángulo (ndv), del grosor (ruido) y de la faceta; gira con la bola.
-  float thick = sk_fbm3(p * 2.2 + uSeed * 0.71, SK_FBM);
-  vec3 Vf = normalize(Vo + ft * 0.4);
-  float ang = dot(N, Vf);
-  float hue = ang * 1.7 + thick * 0.9 + hv.z * 0.12 + dot(p, vec3(0.6, 0.2, 0.4)) * 0.25;
-  vec3 film = holo_hue(hue);
-  // saturación alta con un blanco metálico en el centro de cada banda
-  film = mix(vec3(dot(film, vec3(0.333))), film, 1.0) ;
+  // ---- rejilla de difracción: líneas finas orientadas distinto en cada esquirla
+  float ang = v.z * 6.2831853;
+  vec3 axis = normalize(vec3(cos(ang), sin(ang * 1.7), sin(ang)));
+  float grate = sin(dot(p, axis) * 150.0 + v.z * 40.0);
+  float fine = 1.0 - smoothstep(0.02, 0.07, fwidth(dot(p, axis) * 150.0) * 0.1);   // se desvanece si no hay píxeles
 
-  // Albedo: cromo azulado teñido por la lámina (metal: el color tiñe el reflejo)
-  float filmAmt = 0.95;
-  vec3 chrome = uPalBase * vec3(0.851, 0.871, 0.902) * diffuse.rgb;
-  diffuse.rgb = clamp(chrome * mix(vec3(1.0), film * 1.35, filmAmt), 0.0, 1.0);
-  diffuse.rgb = mix(diffuse.rgb, vec3(0.9), cellEdge * 0.35);
+  // ---- tono: ángulo normal-mirada + desfase de esquirla + barrido + rejilla
+  float viewTerm = dot(nF, vObj);
+  float sweep = uTime * (0.04 + 0.15 * uSpeed) + uImpact * 0.5;
+  float hue = v.z * 0.55 + viewTerm * 1.25 + sweep + 0.1 * grate * fine + 0.25 * sk_fbm3(p * 2.0 + sd, 2);
+  vec3 rb = mix(vec3(0.82), ho_rainbow(hue), 0.62);                 // arcoíris pastel
+  // solo se enciende la esquirla bien orientada (cambia al girar): el resto queda en cromo oscuro
+  float lit = 0.18 + 0.82 * smoothstep(0.35, 0.92, abs(viewTerm) + 0.22 * sin(v.z * 24.0 + uTime * 0.5));
 
-  // Metal casi espejo
-  sk_dMetal += 0.55;
-  sk_dRough -= 0.06;
+  // ---- starburst: rayos desde los polos
+  float lon = atan(p.z, p.x);
+  float ray = pow(abs(sin(lon * 9.0 + sk_noise3(p * 3.0) * 1.5)), 14.0) * smoothstep(0.5, 0.95, abs(p.y));
+  vec3 rbRay = ho_rainbow(hue + 0.35);
 
-  // Resplandor propio del espectro (la lámina «brilla» incluso donde no hay luz directa), más en el borde
-  sk_emis += film * (0.2 + 0.34 * pow(1.0 - ndv, 1.6)) * filmAmt;
+  diffuse.rgb = mix(vec3(0.05, 0.05, 0.07), rb * 0.8, lit);
+  diffuse.rgb = mix(diffuse.rgb, rbRay * 0.9, ray * 0.55);
+  diffuse.rgb = mix(diffuse.rgb, vec3(0.9, 0.95, 1.0), edgeSharp * 0.9);
 
-  // Facetas: normal inclinada -> reflejos quebrados en prismas
-  sk_nPert += ft * 0.16 * (1.0 - cellEdge);
+  // ---- material y relieve
+  sk_dMetal += 0.0;
+  sk_dRough += -0.04 + 0.1 * (1.0 - fine * (0.5 + 0.5 * grate)) + edge * 0.05;
+  sk_nPert += tilt * 0.8 + normalize(cross(p, axis) + vec3(1e-4)) * grate * fine * 0.07;
+  vec3 eT = normalize(cross(p, vec3(0.1, 1.0, 0.3)));
+  sk_nPert += eT * edge * 0.35;                               // bisel de la arista
 
-#if SK_SPARKLE > 0
-  // Purpurina: rejilla en espacio de objeto. Cada celda tiene (o no) una escama con normal propia.
-  vec3 g = p * float(SK_SPARKLE) + uSeed * 1.3;
-  vec3 gc = floor(g);
-  vec3 gf = fract(g) - 0.5;
-  vec3 hc = sk_hash3(gc);
-  float flake = step(0.72, hc.z);
-  vec3 fn = normalize(sk_hash3(gc + 17.0) * 2.0 - 1.0);
-  float dotm = 1.0 - smoothstep(0.0, 0.2, length(gf - (hc - 0.5) * 0.6));
-  // Solo brilla cuando la mitad vista-luz coincide con la normal de la escama.
-  vec3 Lo = normalize(vec3(0.35, 0.75, 0.55));
-  vec3 Hf = normalize(Vo + Lo);
-  float glint = pow(max(dot(fn, Hf), 0.0), 24.0);
-  float sparkle = flake * dotm * glint * (1.6 + 0.8 * uSpeed + 0.8 * uImpact);
-  sk_emis += (film * 0.6 + 0.6) * sparkle * 1.6;
-  sk_dRough -= sparkle * 0.06;
-#endif
-
-#if SK_Q >= 2
-  // Alta: microrrelieve de la lámina (perturbación suave de normal)
-  sk_nPert += sk_noiseGrad(p * 14.0 + uSeed, 0.05) * 0.012;
-#endif
+  // ---- luz propia
+  sk_emis += rb * lit * (0.08 + 0.3 * pow(max(0.0, viewTerm), 6.0));
+  sk_emis += rbRay * ray * 0.35;
+  sk_emis += vec3(1.0) * edgeSharp * 0.55;
+  // purpurina
+  vec3 cp = p * 40.0;
+  vec3 ci = floor(cp);
+  float hs = sk_hash(ci + 2.0);
+  vec3 off = (sk_hash3(ci + 6.0) - 0.5) * 0.6;
+  float spot = smoothstep(0.16, 0.0, length(fract(cp) - 0.5 - off));
+  float tw = pow(max(0.0, sin(uTime * (1.4 + 3.0 * hs) + hs * 50.0 + viewTerm * 8.0)), 12.0);
+  sk_emis += ho_rainbow(hs * 3.0 + hue) * step(0.9, hs) * tw * spot * 2.6;
 }
 `,
   uniforms: {},
   update() {},
-  // Baja: sin purpurina ni relieve. Media: purpurina. Alta: purpurina densa + relieve.
   quality: {
-    low: { fbm: 2, sparkle: 0 },
-    medium: { fbm: 3, sparkle: 20 },
-    high: { fbm: 4, sparkle: 36 },
+    low: { sc: 3.4 },
+    medium: { sc: 3.8 },
+    high: { sc: 4.4 },
   },
 };

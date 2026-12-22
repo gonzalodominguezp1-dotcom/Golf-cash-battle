@@ -7,12 +7,11 @@ import { Progress } from '../src/progress/Progress.js';
 
 // Tope de partículas vivas por tier según ideas_skins/_plan/spec-skins.md §0.3 (siempre ≤ 20)
 const TIER_CAP = { epic: 16, legendary: 18, mythic: 20 };
-const SPEC_IDS = ['antimatter_void', 'tormenta_voltaica', 'anima_errante', 'cronometro_laton', 'abyssal_tide'];
+const SPEC_IDS = ['antimatter_void', 'tormenta_voltaica', 'anima_errante', 'abyssal_tide'];
 const SPEC_NAMES = {
   antimatter_void: 'Antimateria del Vacío',
   tormenta_voltaica: 'Tormenta Voltaica',
   anima_errante: 'Ánima Errante',
-  cronometro_laton: 'Cronómetro de Latón',
   abyssal_tide: 'Marea Abisal',
 };
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -168,7 +167,6 @@ const NEW_SKINS = [
   { id: 'antimatter_void', tier: 'legendary', pattern: 'void_cracks', unlock: { challenge: 'bigwins5' } },
   { id: 'tormenta_voltaica', tier: 'epic', pattern: 'plasma', unlock: { level: 15 } },
   { id: 'anima_errante', tier: 'mythic', pattern: 'spirit', unlock: { challenge: 'matches150' } },
-  { id: 'cronometro_laton', tier: 'epic', pattern: 'clockwork', unlock: { challenge: 'matches50' } },
   { id: 'abyssal_tide', tier: 'mythic', pattern: 'abyss_veins', unlock: { challenge: 'birdies50' } },
 ];
 
@@ -186,10 +184,13 @@ test('las 5 skins nuevas: tier, desbloqueo, shader propio y tope de partículas'
 });
 
 test('cada desafío nuevo desbloquea una sola skin', () => {
-  const ids = ['bigwins5', 'matches50', 'matches150', 'birdies50'];
+  const ids = ['bigwins5', 'matches150', 'birdies50'];
   for (const id of ids) {
     assert.ok(CHALLENGES.some((c) => c.id === id), id);
     assert.equal(SKINS.filter((s) => s.unlock?.challenge === id).length, 1, id);
   }
+  // matches50 ya no da skin (se retiró el Cronómetro de Latón); el reto sigue en pie para el marco de prestigio
+  assert.ok(CHALLENGES.some((c) => c.id === 'matches50'));
+  assert.equal(SKINS.filter((s) => s.unlock?.challenge === 'matches50').length, 0);
   for (const c of CHALLENGES) assert.ok(SKINS.filter((s) => s.unlock?.challenge === c.id).length <= 1, `${c.id}: una recompensa`);
 });

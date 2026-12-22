@@ -28,9 +28,10 @@ export const PATTERN_IDS = [
   'antimatter_void',
   'tormenta_voltaica',
   'anima_errante',
-  'cronometro_laton',
   'abyssal_tide',
   'huevo_mio',
+  'ojo_loco',
+  'oro_diamante',
 ];
 
 function stub(id) {

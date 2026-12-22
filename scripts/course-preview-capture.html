@@ -10,7 +10,7 @@
   <pre id="out" data-status="pending"></pre>
   <script type="module">
     import { COURSES, TIEBREAK_COURSE } from '/src/game/courses.js';
-    import { getCoursePreview } from '/src/game/render/coursePreview.js';
+    import { getCoursePreview, preloadCourseModels } from '/src/game/render/coursePreview.js';
 
     const out = document.getElementById('out');
     const name = new URLSearchParams(location.search).get('course');
@@ -18,6 +18,8 @@
 
     try {
       if (!course) throw new Error(`hoyo desconocido: ${name}`);
+      // los hoyos con modelo de Blender (course.model) salen con él: se espera a que cargue
+      await preloadCourseModels([course]);
       // forceDynamic: renderiza de verdad, sin usar la imagen estática que ya existe.
       const dataUrl = getCoursePreview(course, { forceDynamic: true });
       if (!dataUrl.startsWith('data:image/webp;base64,')) throw new Error('el renderer no devolvió WebP');
