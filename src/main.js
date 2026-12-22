@@ -1537,7 +1537,7 @@ const liveClose = createLiveClose({
   record: (live) => recordOnce({
     match: live.match,
     rows: liveRanking(live).all,
-    parOf: (i) => COURSE_SLOTS[live.match.courses[i]].par,
+    parOf: (i) => COURSE_SLOTS[live.match.courses[i]]?.par ?? null,
     record: recordMatch,
   }),
   stopLive: () => stopLive(),

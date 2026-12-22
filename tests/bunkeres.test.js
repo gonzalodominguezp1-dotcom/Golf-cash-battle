@@ -34,7 +34,7 @@ const roundedSd = (x, y, hw, hd, r) => {
 
 test('hay 44 búnkeres en 19 temas, y todos tienen ficha', () => {
   // los de siempre + los 3 de Islas en las Nubes (skyIsles) + La Galaxia Arcoíris (prisma)
-  // (sin el desempate ni La Ruta de las Cascadas, que main retiró)
+  // (sin el desempate)
   assert.equal(SAND.length, 44);
   assert.equal(SAND_THEMES.length, 19);
   for (const id of SAND_THEMES) assert.ok(BUNKER_FICHAS[id], `ficha de ${id}`);

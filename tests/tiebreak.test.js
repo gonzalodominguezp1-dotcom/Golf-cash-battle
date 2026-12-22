@@ -38,6 +38,7 @@ test('un bot juega el hoyo del desempate entero y queda puntuado', () => {
   assert.equal(r.strokes, bot.strokes);
   assert.equal(r.sunk, r.distance === 0);
   if (r.sunk) assert.ok(r.sunkTick > 0);
+  else assert.ok(Number.isFinite(r.distance) && r.distance > 0, 'sin embocar, la distancia al hoyo es un número positivo');
 });
 
 test('ruleta: pasan todos los mapas y se para en el que toca', () => {
@@ -81,8 +82,25 @@ test('la ruleta gira sobre el mismo pool que sortea el desempate: sin mapas que 
   for (const id of ['partida-1', 'partida-2', 'x']) assert.ok(TIEBREAK_POOL.includes(COURSE_SLOTS[tiebreakCourseId(id)]));
 });
 
-test('el mismo id escrito en mayúsculas, con llaves o sin guiones da el mismo mapa que el canónico', () => {
+// El servidor y el cliente reciben el uuid canónico de la base; la normalización a minúsculas cubre la forma en mayúsculas.
+test('el mismo uuid en mayúsculas da el mismo mapa que el canónico', () => {
   const canon = '3f2b9c1e-8a4d-4e7b-9c21-5d6e7f8a9b0c';
-  const want = tiebreakCourseId(canon);
-  assert.equal(tiebreakCourseId(canon.toUpperCase()), want);
+  assert.equal(tiebreakCourseId(canon.toUpperCase()), tiebreakCourseId(canon));
+});
+
+// la ruleta para en el mapa que sortea tiebreakCourseId: cableado en main.js (no hay DOM en los tests de la lógica)
+test('main.js: la ruleta gira sobre TIEBREAK_POOL y para en COURSE_SLOTS[courseId]', () => {
+  const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(src, /showTiebreakRoulette\(\{ courses: TIEBREAK_POOL, winner: COURSE_SLOTS\[courseId\] \}\)/);
+  assert.match(src, /const courseId = tiebreakCourseId\(|tiebreakCourseId\(match\.id\)|courseIndex/);
+});
+
+// La lista de retirados vive en dos sitios: la migración (lo que sortea el servidor) y los null de COURSE_SLOTS (lo que
+// juega el cliente). Si divergen, el servidor sortea un hoyo que el cliente no tiene, o al revés.
+test('migración y COURSE_SLOTS: los mismos índices retirados', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261221120000_retirar_hoyos.sql', import.meta.url), 'utf8');
+  const fromSql = JSON.parse(sql.match(/'retired_courses', '(\[[^\]]*\])'/)[1]);
+  const fromSlots = COURSE_SLOTS.flatMap((c, i) => (c ? [] : [i]));
+  assert.deepEqual(fromSql, fromSlots);
+  assert.deepEqual(fromSlots, [1, 3, 4, 6, 7, 8, 18]);
 });
