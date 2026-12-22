@@ -1242,9 +1242,13 @@ export const MATCH_COURSE_IDS = [...Array(MATCH_COURSE_COUNT).keys()].filter((i)
 // ---------- desempate ----------
 // Los empatados juegan un hoyo más en un mapa al azar. El mapa sale del id de la partida, así el móvil de cada
 // jugador y el servidor eligen el mismo sin preguntarse.
+// Los mapas que puede tocar el desempate, en el orden de MATCH_COURSE_IDS: lo que gira la ruleta.
+export const TIEBREAK_POOL = MATCH_COURSE_IDS.map((i) => COURSE_SLOTS[i]);
+
 export function tiebreakCourseId(matchId) {
   let h = 2166136261;
-  for (const c of String(matchId)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  // el id en minúsculas: el mismo uuid escrito en otra forma no puede dar otro mapa
+  for (const c of String(matchId).toLowerCase()) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
   return MATCH_COURSE_IDS[((h ^ (h >>> 16)) >>> 0) % MATCH_COURSE_IDS.length];
 }

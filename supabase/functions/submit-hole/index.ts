@@ -46,13 +46,14 @@ Deno.serve(async (req) => {
   if (!auth?.user) return json({ error: 'not_authenticated' }, 401);
 
   const [{ data: t }, { data: cfg }] = await Promise.all([
-    admin.from('tournaments').select('courses').eq('id', tournament).maybeSingle(),
+    admin.from('tournaments').select('id, courses').eq('id', tournament).maybeSingle(),
     admin.from('app_config').select('value').eq('key', 'max_strokes').single(),
   ]);
   if (!t) return json({ error: 'match_not_found' }, 404);
   // tras el último hoyo, el desempate: un hoyo más en el mapa que sortea el id de la partida
   const tiebreak = hole === t.courses.length;
-  const courseIndex = tiebreak ? tiebreakCourseId(tournament) : t.courses[hole];
+  // el id que sortea el mapa es el de la base (forma canónica), no el que llegó en la petición
+  const courseIndex = tiebreak ? tiebreakCourseId(t.id) : t.courses[hole];
   const course = COURSE_SLOTS[courseIndex];
   if (!course) return json({ error: 'wrong_hole' }, 400);
 

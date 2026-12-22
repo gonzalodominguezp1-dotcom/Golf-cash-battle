@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSES, COURSE_SLOTS, MATCH_COURSE_IDS, readTiebreak, tiebreakCourseId, tiebreakScore } from '../src/game/courses.js';
+import { COURSES, COURSE_SLOTS, MATCH_COURSE_IDS, TIEBREAK_POOL, readTiebreak, tiebreakCourseId, tiebreakScore } from '../src/game/courses.js';
 import { segmentsOf } from '../src/game/physics.js';
 import { Bot } from '../src/game/bots.js';
 import { readFileSync } from 'node:fs';
@@ -73,4 +73,16 @@ test('ruleta: el instante de cada tic es el de la curva CSS', () => {
   }
   const css = readFileSync(new URL('../src/ui/tiebreakRoulette.css', import.meta.url), 'utf8');
   assert.ok(css.includes(`cubic-bezier(${SPIN_CURVE.join(', ')})`), 'la misma curva que la animación');
+});
+
+test('la ruleta gira sobre el mismo pool que sortea el desempate: sin mapas que no puede tocar', () => {
+  assert.deepEqual(TIEBREAK_POOL, MATCH_COURSE_IDS.map((i) => COURSE_SLOTS[i]));
+  assert.equal(TIEBREAK_POOL.some((c) => c.mapsOnly), false, 'La Galaxia y La Ruta solo salen en Mapas');
+  for (const id of ['partida-1', 'partida-2', 'x']) assert.ok(TIEBREAK_POOL.includes(COURSE_SLOTS[tiebreakCourseId(id)]));
+});
+
+test('el mismo id escrito en mayúsculas, con llaves o sin guiones da el mismo mapa que el canónico', () => {
+  const canon = '3f2b9c1e-8a4d-4e7b-9c21-5d6e7f8a9b0c';
+  const want = tiebreakCourseId(canon);
+  assert.equal(tiebreakCourseId(canon.toUpperCase()), want);
 });

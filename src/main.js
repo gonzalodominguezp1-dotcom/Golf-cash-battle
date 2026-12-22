@@ -24,7 +24,7 @@ import { ROULETTE_NAME, ZONES, colorOf, isPlenary, rouletteCourse, spinNumber, z
 import { rouletteSelectView } from './ui/rouletteUi.js';
 import './screens/texts/roulette.js';
 import { createBackend } from './backend/index.js';
-import { COURSE_SLOTS, COURSES, MATCH_COURSE_IDS, readTiebreak, tiebreakCourseId, tiebreakScore } from './game/courses.js';
+import { COURSE_SLOTS, COURSES, MATCH_COURSE_IDS, TIEBREAK_POOL, readTiebreak, tiebreakCourseId, tiebreakScore } from './game/courses.js';
 import { Bot } from './game/bots.js';
 import { segmentsOf } from './game/physics.js';
 import { enterFinale, isMuted, leaveFinale, setAmbientVolume, setMusicVolume, setMuted, setMusic, setSfxVolume, setVolume, sfx, stopMusic, unlockAudio } from './game/audio.js';
@@ -1062,7 +1062,8 @@ function afterLastHole(match) {
  * tapa el cambio de pantalla. Quien llama lo abre (`open`) o lo quita (`close`). null si se ha salido mientras giraba.
  */
 async function spinTiebreak(courseId) {
-  const roulette = showTiebreakRoulette({ courses: COURSES, winner: COURSE_SLOTS[courseId] });
+  // gira sobre el mismo pool que el sorteo (MATCH_COURSE_IDS): nunca muestra un mapa que no puede tocar
+  const roulette = showTiebreakRoulette({ courses: TIEBREAK_POOL, winner: COURSE_SLOTS[courseId] });
   const here = stillHere();
   layers.showNotice(roulette.el);
   const curtain = await roulette.done;
