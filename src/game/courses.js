@@ -1069,9 +1069,6 @@ export const COURSES = [
     par: 9,
     maxStrokes: 20,
     theme: 'skyIsles',
-    // de momento solo en Mapas: el servidor sortea 22 hoyos (course_count). Para las mesas hay que redesplegar submit-hole
-    // y subir course_count y course_max_strokes con una migración
-    mapsOnly: true,
     // las islas (césped, roca, ruinas, puentes, cascadas, cristal, portal, arcos y vegetación) son del modelo de Blender
     // (01-TOOLS/blender/islas); el mar de nubes es del motor (assets/marNubes.js, theme.cloudSea). Los muros de piedra,
     // la rampa, los obstáculos y el hoyo son del motor. decks: los puentes (ver decksOf en courseModelRules.js)

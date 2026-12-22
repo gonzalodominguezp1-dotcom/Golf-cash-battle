@@ -14,10 +14,19 @@ Cada persona trabaja en su propia rama y desde ahí se sube a `main`:
 - Haz los commits y pushes en esa rama (`git push -u origin <rama>`).
 - No hagas push a la rama del otro ni a `main` salvo que se pida expresamente.
 
-## Pendiente
+## Antes de cambiar nada en la rama de Gonzalo
 
-- **Islas en las Nubes en las mesas:** falta desplegar `submit-hole` y aplicar la migración, en local. Avisa de ello al empezar y
-  pregunta si se hace ahora; no toques producción sin un sí. Pasos: `02-DOCS/wiki/operacion/islas-en-mesas-pendiente.md`.
+Obligatorio en `la-yuinta-mangante`. El hook `.claude/equipo-arranque.mjs` lo prepara al abrir sesión y bloquea las ediciones si faltan las skills o origin/main. Si la sesión empezó en otra rama, hazlo tú:
+
+1. **Al día:** `git fetch origin main` y `git merge origin/main`.
+2. **Harness:** si falta `.claude/skills/suggest/SKILL.md`, `pnpm dlx @ericrisco/rsc@<catalogVersion de .rsc.json> sync`.
+3. **Skills:** usa la que toque en cada tarea (`ftd` o `asdd` para construir, `design` y `ux` para pantallas, `verify` antes de dar algo por hecho). Todo cambio lleva su ficha en `02-DOCS/wiki/`.
+
+Para un mapa, además:
+
+- Copia el nivel de los más recientes de `origin/main` (La Galaxia Arcoíris y La Ruta de las Cascadas en `src/game/courses.js`): zonas con forma propia, una decisión en cada una, escenario de Blender (`01-TOOLS/blender/`) y tema propio (`src/game/themes.js`).
+- Mide la dificultad con `node scripts/difficulty-lab.mjs "<nombre>"`.
+- Añade sus tests, pasa `pnpm test` y míralo jugando en el navegador antes de darlo por terminado.
 
 ## Gestor de paquetes
 
