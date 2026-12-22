@@ -20,14 +20,12 @@ function shoot(from, yaw, power) {
   return { x: ball.x, z: ball.z, fell, sunk };
 }
 
-test('La Estación Orbital es el hoyo 22 (índice 21), al final, en las mesas de torneo y con tema space', () => {
+test('La Estación Orbital es el hoyo 22 (índice 21), entra en las mesas de torneo y tiene tema space', () => {
   assert.equal(c.name, 'La Estación Orbital');
-  assert.equal(COURSES.length, 22);
   assert.equal(c.theme, 'space');
   assert.ok(THEMES.space);
   assert.ok(!c.mapsOnly, 'entra en las partidas de mesa');
-  // las partidas sortean los 22 hoyos (migración 20261216120000)
-  assert.equal(MATCH_COURSE_COUNT, 22);
+  assert.ok(MATCH_COURSE_COUNT > 21);
   assert.equal(c.par, 10);
   assert.ok(c.maxStrokes >= 20 && c.maxStrokes <= 25);
 });

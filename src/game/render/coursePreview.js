@@ -303,6 +303,11 @@ export function getCoursePreview(course, { width = 1600, height = 900, format = 
     camera.lookAt(center);
     camera.updateMatrixWorld();
 
+    // lo que el modelo pone a lo lejos (`*_lejos`, `*_far_*`) saldría cortado por el borde de la imagen
+    scene.traverse((o) => {
+      if (/_lejos$|_far_/.test(o.name)) o.visible = false;
+    });
+
     // Renderizar
     renderer.clear();
     renderer.render(scene, camera);
