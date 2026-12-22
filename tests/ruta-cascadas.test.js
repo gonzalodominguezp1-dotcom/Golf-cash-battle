@@ -29,7 +29,7 @@ function shoot([x, z], yaw, power, course = still, t0 = 0) {
 test('La Ruta de las Cascadas es el hoyo 25 (índice 24), solo de Mapas, par 10 y 20 golpes, con tema y modelo propios', () => {
   assert.equal(c.name, 'La Ruta de las Cascadas');
   assert.equal(c.mapsOnly, true);
-  assert.equal(MATCH_COURSE_COUNT, 22);
+  assert.equal(MATCH_COURSE_COUNT, 23);
   assert.equal(c.par, 10);
   assert.equal(c.maxStrokes, 20);
   assert.equal(c.theme, 'cascadas');

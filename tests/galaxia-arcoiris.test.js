@@ -38,7 +38,7 @@ test('es el hoyo 24 (índice 23), solo de Mapas, par 10 y 20 golpes, con tema pr
   assert.equal(THEMES.rainbow, undefined, 'el tema antiguo ya no existe');
   assert.equal(THEMES.prisma.sound, 'prisma');
   assert.equal(c.mapsOnly, true);
-  assert.equal(MATCH_COURSE_COUNT, 22);
+  assert.equal(MATCH_COURSE_COUNT, 23);
   assert.equal(c.par, 10);
   assert.equal(c.maxStrokes, 20);
   assert.equal(c.model.url, '/models/arcoiris-blender.glb');
