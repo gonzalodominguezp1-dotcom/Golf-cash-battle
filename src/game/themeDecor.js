@@ -318,24 +318,18 @@ export const THEME_DECOR = {
     // mamparos de casco (spaceWalls.js) y sus postes (wallCorners.js)
     walls: { kind: 'space', hull: 0x3a4352, hullDark: 0x232a36, stripeA: 0xffc21f, stripeB: 0x15171c, led: 0x3ff4ff, glow: 1 },
   },
-  // La Galaxia Arcoíris (hoyo 24): estrellas que rebotan, cometas de luz (aspas), el hoyo con aro de estrellas,
-  // aceleradores y rampas de cristal índigo con flechas turquesa, el looping de luz, polvo de estrellas que frena,
-  // el vacío sin fondo (se ve el espacio del modelo) y muros finos de luz
-  prisma: {
-    obstacles: { kind: 'neon', colors: [0xffe14d, 0xff4fd8, 0x3ff4ff, 0x7dff6a, 0xff8a3d, 0xb07cff], body: 0x1c1030, trim: 0xf4eeff, warn: [0xff4fd8, 0xffffff], glow: 0.9, warnGlow: 0.5 },
-    cupRim: { kind: 'stars', ring: 0xffffff, ringGlow: 0.8, a: 0xffe14d, b: 0xff4fd8, c: 0x3ff4ff, tip: 0xffffff, glow: 0.7, pulse: 0.35 },
-    stars: { tints: [0xffffff, 0xffe2f6, 0xd8ccff, 0xc8f4ff], band: 0.35, tilt: 0.45, size: 0.9, twinkle: 0.55 },
-    motes: { kind: 'neon', count: 90, color: 0xff9ae8, accent: 0x8ae8ff, size: 0.12, rise: 0.2, sway: 0.3 },
+  // La Galaxia Arcoíris: latón y luz fría, como las barandillas de la cinta; el ámbar marca lo que se mueve. Las piezas van
+  // oscuras para que destaquen sobre las bandas de color
+  galaxia: {
+    obstacles: { kind: 'neon', colors: [0xffd86b, 0x6fe3ff, 0xeaf6ff], body: 0x2a2f4a, trim: 0xc9a45c, warn: [0xffb43a, 0x14182c], glow: 0.8, warnGlow: 0.5 },
+    cupRim: { kind: 'stars', ring: 0xffffff, ringGlow: 0.8, a: 0xffd86b, b: 0x6fe3ff, c: 0xeaf6ff, tip: 0xffffff, glow: 0.6, pulse: 0.3 },
     loop: {
-      kind: 'neon', colors: [0xffc46b, 0x6bd5ff, 0xff7ad9], bed: 0x1a0f2e, line: 0xffffff, curb: 0xff3b5c, curbAlt: 0xffe14d, hull: 0x140a22,
-      rail: 0xffffff, accentRails: true, frame: 0x2e1d4a, spine: 0x8a5cff, plate: 0x221838, plateAlt: 0x3a2a5e, lip: 0x2e1d4a, sign: 0x120a1c, glow: 1,
+      kind: 'neon', colors: [0xffc46b, 0x6bd5ff, 0xff7ad9], bed: 0x181c34, line: 0xeaf6ff, curb: 0xc9a45c, curbAlt: 0x6fe3ff, hull: 0x12162a,
+      rail: 0xeaf6ff, accentRails: true, frame: 0x2a2f4a, spine: 0xc9a45c, plate: 0x1e2340, plateAlt: 0x343b62, lip: 0x2a2f4a, sign: 0x12162a, glow: 0.8,
     },
-    ramp: { kind: 'ice', slab: 0.04, inset: 0.04, speed: 1.1, deck: 0x2a1a48, edge: 0xffffff, under: 0x140a24, support: 0x8a5cff, arrow: 0xffe14d, arrowGlow: 0.9, accent: 0xff4fd8, accentGlow: 0.7, stripeA: 0x3ff4ff, stripeB: 0xff4fd8, seam: 0x3a2a5e },
-    boost: { kind: 'sign', base: 0x120a24, baseAlt: 0x2a1048, arrow: 0xffe14d, arrowEdge: 0xffffff, frame: 0xff4fd8, frameAlt: 0x3ff4ff, accent: 0x7dff6a, speed: 1.8, glow: 0.95, pulse: false },
-    pit: { wall: [[0, 0xf4eeff, 0.3], [0.15, 0x8a5cff, 0.25], [0.5, 0x2a1048, 0.1], [1, 0x120626, 0.15], [1.6, 0x1a0b3a, 0.3], [2.2, 0x2a1060, 0.45]], shadeJitter: 0.06, floor: { color: 0x000000, glow: 0, open: true }, veins: { count: { low: 1, medium: 2, high: 4 }, len: 0.6, width: 0.02, color: 0xff4fd8, glow: 0.9 }, icicles: { count: { low: 0, medium: 0, high: 0 }, len: [0.1, 0.2], radius: 0.03, color: 0x8a5cff, tip: 0xffffff, glow: 0 }, rim: { width: 0.18, edgeW: 0.03, stripe: 0.3, slant: 0.14, jag: 0, a: 0xff4fd8, aGlow: 0.5, b: 0x3ff4ff, bGlow: 0.5, edge: 0xffffff, edgeGlow: 0.9 }, pulse: { speed: 0.8, amount: 0.2 } },
-    bunker: { snow: false, tint: 0xc8a8ff, glow: 0.75, glowColor: 0xe8d8ff, height: 0.02, rim: 0.8, damp: [0, 1], grain: [0.2, 140], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xffffff, b: 0xd8ccff }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
-    // muros finos de luz (prismaWalls.js) y sus postes de cristal (wallCorners.js)
-    walls: { kind: 'prisma', glass: 0x241a58, a: 0x6be8ff, b: 0xc79bff, pulse: 0xffffff, glow: 1 },
+    ramp: { kind: 'ice', slab: 0.05, inset: 0.04, speed: 1.1, deck: 0x232845, edge: 0xc9a45c, under: 0x12162a, support: 0xc9a45c, arrow: 0xffd86b, arrowGlow: 0.9, accent: 0x6fe3ff, accentGlow: 0.6, stripeA: 0xffb43a, stripeB: 0x14182c, seam: 0x343b62 },
+    boost: { kind: 'ice', base: 0x232845, baseAlt: 0x171b33, arrow: 0xffd86b, arrowEdge: 0xffffff, frame: 0xc9a45c, frameAlt: 0x8a6f3c, accent: 0x6fe3ff, speed: 1.8, glow: 0.8, pulse: false },
+    bunker: { snow: false, tint: 0x3a2f7a, glow: 0.4, glowColor: 0x9a8cff, height: 0.02, rim: 0.8, damp: [0, 1], grain: [0.2, 140], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xffffff, b: 0xffffff }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
   },
   // Islas en las Nubes: ruinas de piedra clara, cristal cian y oro viejo. El cian es el del cristal de la fuente y el
   // portal de la salida; el oro marca lo que se mueve
@@ -345,19 +339,6 @@ export const THEME_DECOR = {
     ramp: { kind: 'ice', slab: 0.05, inset: 0.05, speed: 0.8, deck: 0xcfc4aa, edge: 0xf2c65a, under: 0x7d735f, support: 0xa79b82, arrow: 0x35d6ff, arrowGlow: 0.9, accent: 0x7be9ff, accentGlow: 0.6, stripeA: 0xe6dcc2, stripeB: 0xd9a23a, seam: 0xa79b82 },
     bunker: { snow: false, tint: 0xf3dfae, glow: 0.05, glowColor: 0xfff0cc, height: 0.05, rim: 0.85, damp: [0, 1], grain: [0.08, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xffffff, b: 0xffffff }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
   },
-};
-
-// La Ruta de las Cascadas: rocas y cargas de madera atadas como obstáculos, rampas de tablas mojadas, molino de madera y
-// piedra, arena de orilla y el hoyo con un aro de sellos de templo
-THEME_DECOR.cascadas = {
-  obstacles: { kind: 'totem', colors: [0x3fb8d8, 0xffb23c, 0x7ed06a], body: 0xb8b0a0, trim: 0xf2e8cc, wood: 0x7a5232, warn: [0xd9482a, 0xfff2d0], glow: 0.15, warnGlow: 0.05 },
-  cupRim: { kind: 'glyphs', ring: 0xfffaf0, ringGlow: 0.15, a: 0x8f9a8a, b: 0xffd23f, c: 0x2f8fb8, tip: 0xdfe8d8, glow: 0.15, pulse: 0 },
-  mill: {
-    kind: 'wood', base: 0x827c70, body: 0x8a5a32, bodyAlt: 0x74482a, trim: 0x4a2e18, roof: 0x3f7a5a, roofAlt: 0x35684c,
-    window: 0x4a6fa5, windowGlow: 0, door: 0x2e2018, arm: 0x6a4424, sail: 0xc89a5a, sailAlt: 0x8a5a32, cap: 0x5a3a22, tip: null, edge: null, glow: 0, bulbs: false,
-  },
-  ramp: { kind: 'wood', slab: 0.05, inset: 0.04, speed: 0.7, deck: 0x9a6c42, edge: 0x74482a, under: 0x2e2014, support: 0x77756c, arrow: 0xfffaf0, arrowGlow: 0.05, accent: 0x3fb8d8, accentGlow: 0.1, stripeA: 0xd9482a, stripeB: 0xfffaf0, seam: 0x4a2e18 },
-  bunker: { snow: false, tint: 0xead9b0, glow: 0.12, glowColor: 0xfff4dc, height: 0.03, rim: 0.76, damp: [0.2, 1.4], grain: [0.18, 90], deco: { shape: 'pebble', density: 0.07, size: 0.035, scale: 3, a: 0x8a8a80, b: 0x5f6660 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
 };
 
 // goldenHour (modo carrera) lleva las mismas fichas que meadowDay (copia: ningun tema comparte objetos con otro)

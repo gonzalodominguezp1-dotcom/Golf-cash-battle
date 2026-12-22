@@ -22,7 +22,6 @@ import { makeIceWall } from './assets/iceWalls.js';
 import { makeStadiumWall } from './assets/stadiumWalls.js';
 import { makeCasinoWall } from './assets/casinoWalls.js';
 import { makeSpaceWall } from './assets/spaceWalls.js';
-import { makePrismaWall } from './assets/prismaWalls.js';
 import { makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
 import { makeCupRim } from './assets/bordeHoyo.js';
@@ -44,7 +43,6 @@ import { DECK_LAYER, deckAt, decksOf, tagLayer } from './courseModelRules.js';
  * sigue con el muro de hoy (madera redondeada y remate).
  */
 export const WALL_FAMILY = Object.freeze({
-  cascadas: 'stone', // La Ruta de las Cascadas: solo si su modelo (que trae sus muros) no carga
   meadowDay: 'stone', meadow: 'stone', jungle: 'stone', sunset: 'stone', canyon: 'stone', night: 'stone', gardenNight: 'stone',
   beach: 'fence-beach', beachNight: 'fence-beach', autumn: 'fence-autumn',
   caldera: 'volcanic', volcano: 'volcanic',
@@ -55,8 +53,7 @@ export const WALL_FAMILY = Object.freeze({
   casino: 'casino',
   // La Estación Orbital: mamparos de casco con franja de aviso y tira LED (spaceWalls.js)
   space: 'space',
-  // La Galaxia Arcoíris: muros finos de luz (prismaWalls.js); solo si su modelo (que trae sus muros) no carga
-  prisma: 'prisma',
+  galaxia: 'space', // solo si el modelo, que trae las barandillas, no carga
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
@@ -75,8 +72,6 @@ const WALL_MAKERS = {
   casino: (len, theme, i, level) => makeCasinoWall(len, theme, { level, seed: i }),
   // mamparos de casco de estación espacial: semilla = índice del segmento (solo desplaza las juntas)
   space: (len, theme, i, level) => makeSpaceWall(len, theme, { level, seed: i }),
-  // muro fino de luz: el color sale de la posición en el mundo (los tramos casan)
-  prisma: (len, theme, i, level) => makePrismaWall(len, theme, { level, seed: i }),
 };
 
 /** Familia del muro nuevo del tema (por identidad en THEMES, como el laboratorio) o null. */
@@ -251,7 +246,7 @@ export function buildCourse(scene, course, theme) {
   // en un terreno a niveles (course.levels) el agua va a la altura de su terraza, con su orilla de tierra
   const lavaMats = (course.lava ?? []).map((l) => buildLava(scene, l, course.levels ? waterLevelOf(l, lift) : 0, course.levels ? platformMat : null));
   // un hueco puede quitar el remate de un lado (edges: { x0: false }): el que da a un borde de la pista que no es el del
-  // recuadro (La Galaxia Arcoíris: el puente sin barandilla)
+  // recuadro (puentes sin barandilla)
   const pits = pitRects.map((r, i) => makePit(r, { level: getQuality(), style: pitStyleOf(theme) ?? pitStyleOf(THEMES.volcano), depth: PLATFORM_DEPTH - 0.2, edges: { ...pitEdges(course.outline, r), ...shutPits[i].edges } }));
   pits.forEach((p) => scene.add(p.group));
 
@@ -785,7 +780,7 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
   const k = (H + sink) / H;
   const crackMat = wall.crack?.material;
   // neón y estadio: su material ya es de un solo tramo (uniformes propios del golpe), no se clona
-  const perWall = new Set([...(family === 'neon' || family === 'stadium' || family === 'casino' || family === 'space' || family === 'prisma' ? wall.mats : []), crackMat].filter(Boolean));
+  const perWall = new Set([...(family === 'neon' || family === 'stadium' || family === 'casino' || family === 'space' ? wall.mats : []), crackMat].filter(Boolean));
   const clones = new Map();
   const own = new Set(perWall);
   const mine = (m) => {

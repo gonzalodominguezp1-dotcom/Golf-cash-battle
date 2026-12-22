@@ -1366,80 +1366,12 @@ function synthAmbient(kind, g, amb) {
     sw.connect(sa).connect(bed.gain);
     sw.start();
     lfos.push(sw);
-  } else if (kind === 'prisma') {
-    // La Galaxia Arcoíris: un acorde suave que respira (cada voz a su ritmo) y campanillas de cristal de vez en cuando
-    const pad = ctx.createGain();
-    pad.gain.value = 0.22;
-    pad.connect(g);
-    for (const [f, rate] of [[196, 0.05], [246.9, 0.071], [293.7, 0.093], [440.4, 0.037]]) {
-      const o = ctx.createOscillator(), og = ctx.createGain(), lfo = ctx.createOscillator(), la = ctx.createGain();
-      o.frequency.value = f;
-      og.gain.value = 0.25;
-      lfo.frequency.value = rate;
-      la.gain.value = 0.2;
-      lfo.connect(la).connect(og.gain);
-      o.connect(og).connect(pad);
-      o.start();
-      lfo.start();
-      lfos.push(o, lfo);
-    }
-    const bell = () => {
-      const t = ctx.currentTime;
-      const base = [1046.5, 1174.7, 1318.5, 1568, 1760][Math.floor(Math.random() * 5)];
-      for (let i = 0; i < 3; i++) {
-        const o = ctx.createOscillator(), e = ctx.createGain();
-        const at = t + i * 0.16;
-        o.frequency.value = base * [1, 1.5, 2][i];
-        e.gain.setValueAtTime(0, at);
-        e.gain.linearRampToValueAtTime(0.09, at + 0.02);
-        e.gain.exponentialRampToValueAtTime(0.001, at + 1.4);
-        o.connect(e).connect(g);
-        o.start(at);
-        o.stop(at + 1.5);
-      }
-      timers.push(setTimeout(bell, 3500 + Math.random() * 6000));
-    };
-    timers.push(setTimeout(bell, 1800));
   } else if (kind === 'birds') {
     const loop = () => {
       chirp();
       timers.push(setTimeout(loop, 1800 + Math.random() * 4000));
     };
     timers.push(setTimeout(loop, 800));
-  } else if (kind === 'waterfall') {
-    // La Ruta de las Cascadas: rumor de agua (ruido ancho sin graves ni agudos, con un vaivén) y algún pájaro
-    const n = SR * 6;
-    const b = ctx.createBuffer(1, n, SR);
-    const d = b.getChannelData(0);
-    let lp = 0;
-    for (let i = 0; i < n; i++) {
-      lp += 0.35 * (Math.random() * 2 - 1 - lp);
-      d[i] = lp * 0.9;
-    }
-    src = ctx.createBufferSource();
-    src.buffer = b;
-    src.loop = true;
-    const hi = ctx.createBiquadFilter();
-    hi.type = 'highpass';
-    hi.frequency.value = 180;
-    const lo = ctx.createBiquadFilter();
-    lo.type = 'lowpass';
-    lo.frequency.value = 2400;
-    const bed = ctx.createGain();
-    bed.gain.value = 0.55;
-    src.connect(hi).connect(lo).connect(bed).connect(g);
-    src.start();
-    const sw = ctx.createOscillator(), sa = ctx.createGain();
-    sw.frequency.value = 0.09;
-    sa.gain.value = 0.08;
-    sw.connect(sa).connect(bed.gain);
-    sw.start();
-    lfos.push(sw);
-    const loop = () => {
-      chirp();
-      timers.push(setTimeout(loop, 5000 + Math.random() * 7000));
-    };
-    timers.push(setTimeout(loop, 2500));
   } else {
     // olas o viento: ruido filtrado con un vaivén lento
     const n = SR * 8;

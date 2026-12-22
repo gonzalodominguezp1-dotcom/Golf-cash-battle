@@ -13,8 +13,6 @@ import { ROULETTE_THEME } from '../src/game/roulette/rouletteCourse.js';
 const BEFORE = {
   meadow: ['meadow', 'night', 'temperate', 'day'],
   meadowDay: ['lush', 'day', 'temperate', 'day'],
-  // La Ruta de las Cascadas estrena tema propio (su escenario es del modelo de Blender)
-  cascadas: ['lush', null, 'temperate', 'day'],
   jungle: ['jungle', 'jungle', 'jungle', 'day'],
   beach: ['beach', null, 'tropical', 'day'],
   sunset: ['meadow', 'sunset', 'temperate', 'night'],
@@ -38,7 +36,8 @@ const BEFORE = {
   // 2026-12-15: La Estación Orbital (hoyo 22). El reparto de hierba queda el de la pradera, pero su flora no planta
   // hierba (flora.grass 0): fuera de la pista todo es del modelo
   space: ['meadow', null, 'temperate', 'night'],
-  prisma: ['meadow', null, 'temperate', 'night'],
+  // 2026-12-22: La Galaxia Arcoíris (hoyo 24): la cinta es del modelo; el reparto queda el de la pradera
+  galaxia: ['meadow', null, 'temperate', 'night'],
   // 2026-12-21: Islas en las Nubes (hoyo 23): césped frondoso, sin flores del motor
   skyIsles: ['lush', null, 'temperate', 'day'],
 };
@@ -88,7 +87,7 @@ const SHARED = { neonPink: ['Doble Looping', 'Tubos Neón'], meadowDay: ['El Mol
 
 test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la pareja acordada) y no sobra ninguno', () => {
   const all = [...COURSES, TIEBREAK_COURSE];
-  assert.equal(all.length, 26);
+  assert.equal(all.length, 25);
   const byTheme = {};
   for (const c of all) {
     assert.ok(THEMES[c.theme], `${c.name}: tema ${c.theme}`);

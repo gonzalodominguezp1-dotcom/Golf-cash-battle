@@ -56,35 +56,6 @@ export const THEMES = {
     lushEnv: true, // árboles, rocas y montañas lisos (ver lushEnvironment.js)
     grassMix: 'lush', flowerPalette: 'day', fishPalette: 'temperate', attractions: 'day',
   },
-  // La Ruta de las Cascadas (hoyo 24): mañana de montaña, luz limpia y algo fría desde arriba a la izquierda, bruma
-  // blanca de agua al fondo y rumor de cascada. La montaña, el río, los muros y el templo son del modelo de Blender
-  // (01-TOOLS/blender/ruta); el motor no planta hierba ni río propios. Los muros de piedra solo se ven si el modelo falla
-  cascadas: {
-    sound: 'waterfall',
-    skyTop: 0x2a7fd6,
-    skyHorizon: 0xd6f0f4,
-    sunColor: 0xfff2d4,
-    sunIntensity: 2.5,
-    sunDir: [-0.5, 0.8, 0.3],
-    ambient: 0.9,
-    hemiSky: 0xcfe8ff,
-    hemiGround: 0x4a5a46,
-    groundLow: 0x2f6a4a,
-    groundMid: 0x4f8a58,
-    groundHigh: 0x86b47a,
-    grass: ['#58b85a', '#41a04c'],
-    terrainOffset: -0.4,
-    waterLevel: -6,
-    trees: ['pine'],
-    flowers: false,
-    clouds: 0xffffff,
-    fogColor: 0xcfe6ee,
-    fogNear: 90,
-    fogFar: 420,
-    lushEnv: true,
-    flora: { ground: null, grass: 0, river: false },
-    grassMix: 'lush', flowerPalette: 'day', fishPalette: 'temperate', attractions: 'day',
-  },
   // hora dorada (modo carrera, el motor la usa siempre que course.race existe): sol bajo y naranja dorado que da
   // sombras largas, cielo y niebla anaranjados con el horizonte azul-violeta del lado opuesto, hemisférica cálida
   // y un relleno violeta sin sombras. sunIntensity >= 2: sin resplandor (bloom) ni imagen intermedia (noBloom).
@@ -646,38 +617,37 @@ export const THEMES = {
     fogFar: 620,
     grassMix: 'lush', attractions: 'day',
   },
-  // La Galaxia Arcoíris (hoyo 24): un mapa estelar de islas unidas por puentes de arcoíris. Cielo índigo con nebulosas,
-  // luz blanca desde arriba a la derecha y relleno turquesa desde la izquierda, muros finos de luz (familia 'prisma',
-  // prismaWalls.js). Las islas, los puentes, el prisma, el planeta y el fondo son del modelo (01-TOOLS/blender/arcoiris)
-  prisma: {
-    sound: 'prisma',
-    skyTop: 0x040320,
-    skyHorizon: 0x241055,
-    skyAway: 0x0c0a30,
-    sunColor: 0xfff6ff,
-    sunIntensity: 2.2,
-    sunGlow: 0.5,
+  // La Galaxia Arcoíris (hoyo 24): espacio profundo casi negro para que mande la cinta. Luz blanca alta desde la derecha y
+  // relleno turquesa desde la izquierda. La cinta, sus barandillas, los planetas, la nebulosa y las estrellas son del
+  // modelo (01-TOOLS/blender/galaxia)
+  galaxia: {
+    sound: 'space',
+    skyTop: 0x060818,
+    skyHorizon: 0x101738,
+    skyAway: 0x0a0e26,
     skyFirst: true,
-    sunDir: [0.35, 0.8, -0.5],
-    ambient: 0.7,
-    hemiSky: 0x9a86ff,
-    hemiGround: 0x1a2c4a,
-    fill: { color: 0x55e0ff, intensity: 0.55, dir: [-10, 4, 6] },
-    groundLow: 0x100a30,
-    groundMid: 0x1c1248,
-    groundHigh: 0x2a1c60,
-    grass: ['#6a58d8', '#4a3cb0'], // solo si el modelo no carga: el suelo de las islas es del modelo
+    sunColor: 0xfff4e6,
+    sunIntensity: 2.1,
+    sunGlow: 0.3,
+    sunDir: [0.5, 0.72, 0.48], // no por detrás de la pista: el reflejo lavaba los colores de la cinta
+    ambient: 0.6,
+    hemiSky: 0x9fb4ff,
+    hemiGround: 0x2a1a48,
+    fill: { color: 0x6fe3ff, intensity: 0.6, dir: [-10, 5, 7] },
+    // bandera lisa: el logo es oscuro y se perdería contra el espacio
+    flagPlain: true,
+    groundLow: 0x0a0e26,
+    groundMid: 0x141a3c,
+    groundHigh: 0x222a5c,
+    grass: ['#4a6cf0', '#8b55e0'], // solo si el modelo no carga: la cinta es del modelo
     terrainOffset: -0.4,
     waterLevel: -6,
     trees: ['round'],
     flowers: false,
-    stars: true,
-    floaters: { color: 0xbfe8ff, count: 90, size: 0.06, speed: 0.2, glow: true },
     flora: { ground: null, grass: 0, river: false },
-    fogColor: 0x120a36,
+    fogColor: 0x0a0e26,
     fogNear: 400,
     fogFar: 2200,
-    exposure: 0.95,
     grassMix: 'meadow', attractions: 'night',
   },
 };
