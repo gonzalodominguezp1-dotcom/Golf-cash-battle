@@ -28,9 +28,9 @@ test('ganar desbloquea skins y no se puede equipar una bloqueada', () => {
   assert.equal(p.equip('gold'), false);
   const r = p.recordMatch({ position: 1, won: true, entryFee: 10, holes: [{ strokes: 1, par: 3 }, { strokes: 2, par: 3 }], tiebreakWon: true });
   const ids = r.newSkins.map((s) => s.id);
-  for (const id of ['champ', 'star', 'ice', 'highroller', 'mint']) assert.ok(ids.includes(id), id);
-  assert.equal(p.equip('champ'), true);
-  assert.equal(p.skin.id, 'champ');
+  for (const id of ['laurel_imperial', 'diana_neon', 'ice', 'doblon_oro', 'turquesa_pulida']) assert.ok(ids.includes(id), id);
+  assert.equal(p.equip('laurel_imperial'), true);
+  assert.equal(p.skin.id, 'laurel_imperial');
 });
 
 test('ganar un desempate en práctica desbloquea el desafío y la skin Sangre fría', () => {
@@ -45,7 +45,7 @@ test('ganar un desempate en práctica desbloquea el desafío y la skin Sangre fr
 
 test('nuevas skins de desafío desbloquean con sus hitos específicos', () => {
   const p = new Progress(null);
-  assert.equal(p.equip('zephyr_nacre'), false);
+  assert.equal(p.equip('ambar_fosil'), false);
   assert.equal(p.equip('supernova_solar'), false);
   assert.equal(p.equip('crimson_dragon'), false);
   assert.equal(p.equip('kintsugi_neon'), false);
@@ -57,8 +57,8 @@ test('nuevas skins de desafío desbloquean con sus hitos específicos', () => {
   }
   assert.equal(p.state.birdies, 10);
   assert.equal(p.challenge('birdies10').done, true);
-  assert.equal(p.equip('zephyr_nacre'), true);
-  assert.equal(p.skin.id, 'zephyr_nacre');
+  assert.equal(p.equip('ambar_fosil'), true);
+  assert.equal(p.skin.id, 'ambar_fosil');
 
   // 5 victorias seguidas para supernova_solar
   for (let i = 0; i < 5; i++) {

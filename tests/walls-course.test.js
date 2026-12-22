@@ -18,7 +18,6 @@ const ALL = COURSES;
 
 // Copia de WALL_FAMILY del laboratorio (src/lab/assets/examples.js), visto bueno del usuario.
 const EXPECTED = {
-  cascadas: 'stone',
   meadowDay: 'stone', meadow: 'stone', jungle: 'stone', sunset: 'stone', canyon: 'stone', night: 'stone', gardenNight: 'stone',
   beach: 'fence-beach', beachNight: 'fence-beach', autumn: 'fence-autumn',
   caldera: 'volcanic', volcano: 'volcanic',
@@ -33,7 +32,7 @@ const EXPECTED = {
   casino: 'casino',
   // 2026-12-15: La Estación Orbital estrena sus mamparos de casco de estación espacial
   space: 'space',
-  prisma: 'prisma',
+  galaxia: 'space',
 };
 // material del cuerpo que pone cada módulo (nombre o rasgo)
 const BODY = {
@@ -46,7 +45,6 @@ const BODY = {
   stadium: (m) => m.name === 'stadium-wall',
   casino: (m) => m.name === 'casino-wall',
   space: (m) => m.name === 'space-wall',
-  prisma: (m) => m.name === 'prisma-wall',
 };
 
 const view = (course) => {
@@ -268,7 +266,7 @@ test('determinismo: el mismo hoyo da los mismos muros', () => {
 
 test('relieve: los muros siguen el césped (la Herradura y el Molino del Prado)', async () => {
   const { groundHeight } = await import('../src/game/render/terrain.js');
-  // (salvo los hoyos cuyo modelo trae sus propios muros, como La Ruta de las Cascadas: los del motor no se ven)
+  // (salvo los hoyos cuyo modelo trae sus propios muros: los del motor no se ven)
   for (const c of ALL.filter((c) => ((c.slopes ?? []).length || (c.mounds ?? []).length) && !c.model?.hide?.includes('walls'))) {
     const { scene } = view(c);
     assert.ok(wallGroups(scene).length > 0, c.name);

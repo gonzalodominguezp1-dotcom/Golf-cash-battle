@@ -15,7 +15,7 @@ const corners = await import('../src/game/render/assets/wallCorners.js');
 const { makeWallCorner, cornerFamilyOf, CORNER_FAMILIES, NO_CORNER_FAMILIES, CORNER_H, CORNER_SIZE } = corners;
 
 const EPS = 1e-6;
-const FAMILIES = ['wood', 'stone', 'volcanic', 'neon', 'ice', 'stadium', 'casino', 'space', 'prisma'];
+const FAMILIES = ['wood', 'stone', 'volcanic', 'neon', 'ice', 'stadium', 'casino', 'space'];
 const LEVELS = ['low', 'medium', 'high'];
 
 const meshesOf = (root) => {
@@ -108,9 +108,7 @@ test('cada esquina ocupa exactamente el cuadrado 2·WALL_HALF del extremo y mide
 
 test('sin redondeo: no hay opción de radio y cada familia tiene esquinas vivas', () => {
   const pos = (g) => meshesOf(g).map((m) => Array.from(m.geometry.attributes.position.array));
-  // salvo prisma (La Galaxia Arcoíris): sus muros son redondos a propósito (lo pidió el usuario, 2026-12-17) y su
-  // poste es un cilindro con un cristal encima
-  for (const family of FAMILIES.filter((f) => f !== 'prisma')) {
+  for (const family of FAMILIES) {
     // el radio ya no existe: pasarlo no cambia nada y no aparece en userData
     const g = makeWallCorner(null, { family });
     assert.equal('radius' in g.userData.corner, false, family);

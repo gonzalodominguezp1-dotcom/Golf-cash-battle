@@ -32,11 +32,11 @@ const roundedSd = (x, y, hw, hd, r) => {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 };
 
-test('hay 45 búnkeres en 20 temas, y todos tienen ficha', () => {
-  // los de siempre + los 3 de Islas en las Nubes (skyIsles) + La Galaxia Arcoíris (prisma) y La Ruta de las Cascadas (cascadas)
-  // (sin el desempate: su arena ya no existe)
-  assert.equal(SAND.length, 45);
-  assert.equal(SAND_THEMES.length, 20);
+test('hay 44 búnkeres en 19 temas, y todos tienen ficha', () => {
+  // los de siempre + los 3 de Islas en las Nubes (skyIsles) + La Galaxia Arcoíris (prisma)
+  // (sin el desempate ni La Ruta de las Cascadas, que main retiró)
+  assert.equal(SAND.length, 44);
+  assert.equal(SAND_THEMES.length, 19);
   for (const id of SAND_THEMES) assert.ok(BUNKER_FICHAS[id], `ficha de ${id}`);
   // + el terciopelo del casino: La Ruleta (rouletteCourse) tiene arena pero no está en COURSES
   assert.equal(ROULETTE_THEME, 'casino');

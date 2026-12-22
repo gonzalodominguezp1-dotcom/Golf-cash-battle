@@ -104,7 +104,7 @@ test('equip() no guarda ids desconocidos ni cambia el estado', () => {
   assert.equal(p.state.equipped, 'tormenta_voltaica');
 });
 
-const LEGACY_IDS = ['classic', 'mint', 'veteran', 'sunset', 'birdie', 'zephyr_nacre', 'champ', 'galaxy', 'star', 'streak', 'supernova_solar', 'gold', 'lava', 'ice', 'highroller', 'crimson_dragon', 'kintsugi_neon', 'diamond', 'holo', 'damascus_imperial', 'emerald'];
+const LEGACY_IDS = ['classic', 'turquesa_pulida', 'onix_veteado', 'sunset', 'colibri', 'ambar_fosil', 'laurel_imperial', 'galaxy', 'diana_neon', 'fibra_veloz', 'supernova_solar', 'gold', 'lava', 'ice', 'doblon_oro', 'crimson_dragon', 'kintsugi_neon', 'diamond', 'holo', 'damascus_imperial', 'emerald'];
 test('TIERS define los 6 tiers y RARITIES es un alias', () => {
   assert.deepEqual(Object.keys(TIERS), ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']);
   assert.equal(RARITIES, TIERS);
@@ -123,7 +123,6 @@ test('cada skin tiene los campos del esquema y un tier válido', () => {
     assert.ok(TIERS[s.tier], `${s.id}: tier inválido`);
     assert.equal(s.rarity, s.tier);
     assert.ok(typeof s.name === 'string' && s.name);
-    assert.ok(typeof s.collection === 'string');
     assert.ok(typeof s.lore === 'string');
     for (const k of ['base', 'accent', 'secondary', 'glow']) assert.match(s.palette[k], HEX, `${s.id}.palette.${k}`);
     for (const k of ['preset', 'roughness', 'metalness', 'clearcoat']) assert.ok(s.finish[k] !== undefined, `${s.id}.finish.${k}`);
@@ -141,10 +140,10 @@ test('cada skin tiene los campos del esquema y un tier válido', () => {
 test('ids existentes intactos y re-tier según el plan', () => {
   for (const id of LEGACY_IDS) assert.equal(skinById(id).id, id);
   const tier = (id) => skinById(id).tier;
-  for (const id of ['classic', 'mint']) assert.equal(tier(id), 'common');
-  for (const id of ['veteran', 'sunset', 'birdie']) assert.equal(tier(id), 'uncommon');
-  for (const id of ['champ', 'zephyr_nacre', 'galaxy']) assert.equal(tier(id), 'rare');
-  for (const id of ['star', 'streak', 'gold', 'lava', 'ice', 'highroller', 'holo']) assert.equal(tier(id), 'epic');
+  for (const id of ['classic', 'turquesa_pulida']) assert.equal(tier(id), 'common');
+  for (const id of ['onix_veteado', 'sunset', 'colibri']) assert.equal(tier(id), 'uncommon');
+  for (const id of ['laurel_imperial', 'ambar_fosil', 'galaxy']) assert.equal(tier(id), 'rare');
+  for (const id of ['diana_neon', 'fibra_veloz', 'gold', 'lava', 'ice', 'doblon_oro', 'holo']) assert.equal(tier(id), 'epic');
   for (const id of ['supernova_solar', 'crimson_dragon', 'damascus_imperial', 'kintsugi_neon', 'diamond', 'emerald']) assert.equal(tier(id), 'legendary');
   for (const id of ['event_horizon', 'midas_touch']) assert.equal(tier(id), 'mythic');
 });

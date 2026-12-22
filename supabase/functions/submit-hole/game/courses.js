@@ -180,130 +180,85 @@ const ISLAS_DENTRO_NORTE = [
   [12.4, -1.3], [10.4, -1.4], [9.5, -3.1], [10, -5], [11.8, -5.8], [11.8, -9.4], [9.8, -10.2], [8.4, -11.4], [5.6, -11.4], [4.9, -10.3], [3.8, -9.65],
 ];
 
-// La Galaxia Arcoíris: un mapa estelar en S. Seis islas de silueta distinta (puerto en T, asteroides, prisma, anillo
-// planetario, rombo de gravedad y supernova) unidas por puentes de arcoíris que se ruedan. Cinco atajos: el salto por
-// el aro de luz, el salto de los asteroides al prisma, el rayo rojo sin barandilla, el looping que atraviesa el
-// planeta y entra en un agujero de luz, y el chorro del pozo hasta el agujero de luz de la corona. Los puntos salen
-// de unir las formas (islas y puentes) y van escritos como números fijos: el servidor repite la física con ellos.
+// La Galaxia Arcoíris: una sola cinta de arcoíris que flota en el espacio y acaba enroscándose como una galaxia, con el
+// hoyo en el núcleo. No hay bifurcaciones; lo que cambia es cuánto se arriesga en cada zona:
+// - la recta de salida baja y acelera hacia la horquilla. Una rampa (al norte), casi a tope, vuela por encima de la ola hasta el andén;
+// - la ola: curva y contracurva sin barandilla;
+// - el andén: looping con acelerador, o el carril de abajo, con un cometa que gira;
+// - el corte: la rampa salta el hueco; por la derecha queda un paso estrecho;
+// - la espiral: dos cuestas y dos tramos sin barandilla, y un meteorito que cruza antes del núcleo.
+// El contorno, los bordes y las alturas de la espiral salen de la línea central (trazado.py), como números fijos.
+// <galaxia: generado por 01-TOOLS/blender/galaxia/trazado.py>
 const GALAXIA_OUTLINE = [
-  [-1.02, -20.08], [-4.1, -18.72], [-7.74, -22.36], [-13.76, -16.34], [-11.1, -14.06], [-13.56, -11.29], [-13.92, -10.47], [-14.35, -6.17],
-  [-13.19, -2.26], [-12.81, 2.31], [-12.28, 3.24], [-7.96, 6], [-2.15, 7.05], [3.44, 6.94], [3.44, 10.84], [8.43, 10.84],
-  [8.43, 7.31], [8.72, 7.31], [9.14, 9.7], [9.84, 10.67], [11.4, 11.51], [11.48, 12.8], [9.78, 14.22], [9.35, 13.68],
-  [7.76, 12.91], [6, 12.91], [4.41, 13.68], [4.12, 14.04], [1.63, 11.23], [-1.81, 9.08], [-2.93, 8.9], [-8.09, 10.19],
-  [-9.16, 11.26], [-10.32, 15.48], [-10.45, 16.42], [-10.32, 18.49], [-13.76, 18.49], [-13.76, 24.08], [-6.02, 24.08], [-6.02, 22.7],
-  [0.86, 22.7], [0.86, 21.86], [1.46, 22.46], [3.01, 22.88], [4.56, 22.46], [5.69, 21.33], [5.88, 20.63], [7.45, 20.63],
-  [7.8, 21.73], [9.09, 22.66], [10.69, 22.66], [11.98, 21.73], [12.47, 20.21], [11.98, 18.69], [10.62, 17.71], [10.8, 16.95],
-  [13.78, 14.48], [14.27, 13.33], [14.1, 10.58], [13.38, 9.45], [11.73, 8.56], [11.51, 7.31], [12.9, 7.31], [8.17, -0.43],
-  [8.03, -0.2], [7.39, -5.33], [6.81, -6.29], [2.51, -9.3], [1.71, -9.55], [0.92, -9.29], [-2.09, -7.14], [-3.2, -5.56],
-  [-3.52, -6.12], [-4.99, -7.35], [-6.78, -8], [-8.7, -8], [-10.49, -7.35], [-11.37, -6.61], [-11.06, -9.7], [-8.88, -12.16],
-  [-7.74, -11.18], [-1.72, -16.34], [1.61, -17.83], [3.56, -15.17], [6.9, -14.1], [10.24, -15.2], [12.29, -18.05], [12.27, -21.56],
-  [10.2, -24.39], [6.86, -25.46], [3.52, -24.36], [1.47, -21.51], [1.48, -20.85],
+  [-2.02, -12.35], [-2.68, -11.5], [-3.16, -10.69], [-2.63, -10.4], [-3.05, -9.4], [-3.29, -8.53], [-3.38, -8.04], [-3.45, -6.93], [-3.41, -6.38],
+  [-3.32, -5.83], [-3.18, -5.3], [-2.8, -4.42], [-2.43, -3.83], [-2.09, -3.4], [-1.39, -2.74], [-0.94, -2.42], [-0.47, -2.14], [0.18, -1.87],
+  [0.71, -1.71], [1.25, -1.6], [1.8, -1.56], [2.35, -1.56], [2.9, -1.63], [3.82, -1.87], [4.33, -2.08], [4.82, -2.34], [5.39, -2.74],
+  [5.81, -3.1], [6.18, -3.51], [6.51, -3.95], [6.8, -4.42], [7.18, -5.3], [7.32, -5.83], [7.41, -6.38], [7.44, -7.14], [7.4, -7.53],
+  [7.24, -8.19], [7.13, -8.45], [6.78, -9.03], [6.33, -9.54], [6.03, -9.78], [5.45, -10.13], [4.81, -10.35], [4.14, -10.44], [3.86, -10.44],
+  [3.19, -10.35], [2.81, -10.24], [2.21, -9.94], [1.67, -9.54], [1.22, -9.03], [0.83, -8.36], [0.73, -8.27], [0.44, -7.9], [0.26, -7.47],
+  [0.2, -7], [0.26, -6.53], [0.44, -6.1], [0.73, -5.73], [1.1, -5.44], [1.53, -5.26], [2, -5.2], [2.47, -5.26], [2.9, -5.44],
+  [3.27, -5.73], [3.56, -6.1], [3.74, -6.53], [3.8, -7], [3.74, -7.47], [3.89, -7.53], [4.11, -7.53], [4.38, -7.38], [4.53, -7.11],
+  [4.5, -6.49], [4.34, -6], [4.09, -5.54], [3.76, -5.15], [3.56, -4.98], [3.12, -4.71], [2.64, -4.53], [2.13, -4.46], [1.61, -4.48],
+  [1.12, -4.61], [0.65, -4.84], [0.44, -4.98], [0.07, -5.34], [-0.09, -5.54], [-0.34, -6], [-0.43, -6.24], [-0.54, -6.74], [-0.54, -7.3],
+  [-0.39, -8.2], [-0.06, -9.05], [0.43, -9.82], [1.06, -10.47], [1.81, -10.99], [2.36, -11.25], [2.95, -11.43], [3.85, -11.55], [4.46, -11.53],
+  [5.05, -11.43], [5.64, -11.25], [6.14, -11.01], [5.84, -10.5], [6.34, -10.18], [6.93, -9.65], [7.25, -9.23], [7.55, -8.72], [8.08, -9],
+  [8.3, -8.49], [8.46, -7.91], [8.55, -6.98], [8.55, 1.95], [8.53, 2.2], [8.43, 2.59], [8.23, 2.94], [7.94, 3.23], [7.77, 3.34],
+  [7.4, 3.49], [6.95, 3.55], [4.05, 3.55], [2.7, 2.2], [-3, 2.2], [-4.35, 3.55], [-5.66, 3.6], [-6.22, 3.71], [-6.77, 3.88],
+  [-7.3, 4.12], [-7.79, 4.41], [-8.24, 4.76], [-8.66, 5.17], [-9.02, 5.61], [-9.33, 6.1], [-9.58, 6.62], [-9.86, 7.56], [-9.93, 8.13],
+  [-9.94, 8.7], [-9.86, 9.44], [-9.72, 10], [-9.33, 10.9], [-9.02, 11.39], [-8.54, 11.96], [-8.12, 12.34], [-7.3, 12.88], [-6.77, 13.12],
+  [-6.22, 13.29], [-5.66, 13.4], [-4.5, 13.45], [-3.95, 13.4], [-3.41, 13.29], [-2.88, 13.11], [-2.39, 12.86], [-1.92, 12.56], [-1.5, 12.2],
+  [-1.07, 12.62], [-0.63, 12.16], [-0.31, 11.97], [0.07, 11.92], [0.45, 12], [0.61, 11.44], [1.04, 11.71], [1.51, 12.2], [1.93, 12.56],
+  [2.39, 12.86], [2.89, 13.11], [3.42, 13.29], [3.96, 13.4], [5.47, 13.51], [5.7, 13.58], [6.13, 13.79], [6.49, 14.09], [6.64, 14.28],
+  [6.77, 14.48], [6.96, 14.91], [7.04, 15.38], [7.02, 15.86], [6.96, 16.09], [6.77, 16.52], [6.49, 16.91], [6.13, 17.21], [5.7, 17.42],
+  [5.24, 17.53], [4.96, 17.55], [3.5, 17.55], [3.5, 14.5], [1.7, 14.5], [1.7, 17.55], [-6.4, 17.55], [-6.4, 17.1], [-10.4, 17.1],
+  [-10.4, 20.9], [-6.4, 20.9], [-6.4, 20.45], [5, 20.45], [5.49, 20.42], [6.06, 20.33], [6.61, 20.18], [7.3, 19.88], [7.79, 19.59],
+  [8.54, 18.96], [8.92, 18.52], [9.24, 18.05], [9.58, 17.38], [9.76, 16.84], [9.89, 16.28], [9.94, 15.7], [9.93, 15.13], [9.76, 14.16],
+  [9.58, 13.62], [9.33, 13.1], [9.02, 12.61], [8.66, 12.17], [8.24, 11.76], [7.79, 11.41], [7.3, 11.12], [6.77, 10.88], [6.06, 10.67],
+  [5.49, 10.58], [4.41, 10.54], [3.86, 10.36], [3.55, 10.13], [3.07, 9.63], [2.61, 9.25], [2.1, 8.94], [1.38, 8.63], [1.54, 8.04],
+  [0.88, 7.88], [0.48, 7.83], [-0.2, 7.81], [-0.87, 7.88], [-1.79, 8.13], [-2.41, 8.42], [-2.98, 8.78], [-3.5, 9.22], [-3.95, 9.69],
+  [-4.25, 9.9], [-3.94, 10.4], [-4.4, 10.54], [-5.24, 10.53], [-5.47, 10.49], [-5.92, 10.33], [-6.32, 10.07], [-6.49, 9.91], [-6.64, 9.72],
+  [-6.88, 9.31], [-7.02, 8.86], [-7.04, 8.38], [-6.96, 7.91], [-6.88, 7.69], [-6.64, 7.28], [-6.32, 6.93], [-6.13, 6.79], [-5.7, 6.58],
+  [-5.24, 6.47], [-4.96, 6.45], [7, 6.45], [7.49, 6.42], [8.06, 6.32], [8.61, 6.14], [9.31, 5.8], [9.78, 5.47], [10.21, 5.08],
+  [10.59, 4.63], [10.9, 4.14], [11.14, 3.61], [11.32, 3.06], [11.42, 2.49], [11.45, 2], [11.45, -7], [11.39, -7.94], [11.2, -8.92],
+  [10.84, -9.95], [10.63, -10.4], [10.17, -11.18], [9.56, -11.96], [9.14, -12.39], [8.46, -12.97], [7.97, -13.3], [7.18, -13.74], [6.63, -13.97],
+  [5.77, -14.24], [5.19, -14.35], [4.3, -14.44], [3.21, -14.41], [2.32, -14.26], [1.75, -14.1], [0.82, -13.74], [0.03, -13.3], [-0.46, -12.97],
+  [-1.21, -12.32], [-1.64, -12.74],
 ];
-// huecos cerrados entre puentes: barandilla alrededor (salvo donde un foso la quita)
-export const GALAXIA_HOLES = [
-  [[2.49, 4.64], [-2.04, 4.64], [-7.28, 3.68], [-8.53, 2.84], [-6.78, 2.84], [-4.99, 2.19], [-3.52, 0.96], [-2.85, -0.21], [1.19, 2.13], [5.51, 3.93], [5.32, 4.23]],
-  [[4.73, -4.38], [5.39, 0.9], [2.33, -0.37], [-1.72, -2.74], [-0.27, -5.06], [1.73, -6.48]],
-  [[-7.74, 17.09], [-6.53, 12.82], [-2.83, 11.89], [-0.11, 13.59], [2.62, 16.79], [1.46, 17.1], [0.33, 18.23], [-0.09, 19.78], [0.05, 20.3], [-6.02, 20.3], [-6.02, 18.49], [-7.74, 18.49]],
-];
-// el salto del puerto (por el aro de luz) y el de los asteroides al prisma
-const GALAXIA_SALTO = ramp({ x: -7.22, z: 21.5, w: 1.4, d: 1.8, dir: [1, 0], maxV: 8 });
-const GALAXIA_ASTRO = ramp({ x: 5.4, z: 14.7, w: 1.9, d: 1.4, dir: [0, -1], maxV: 10 });
-// el looping que atraviesa el planeta
-const GALAXIA_LOOP = { x: -7.74, z: -2.58, dir: [-1, 0], len: 4.4, w: 1.6, radius: 0.85 };
-// el aro de luz del salto (plano x -4,6; centro z 21,5 a 0,98 de alto; 2,2 de ancho y 1,96 de alto): tubos 3D que la
-// bola choca en el aire
-const GALAXIA_ARO = [[1.11, 0], [0.96, 0.49], [0.56, 0.85], [0, 0.98], [-0.56, 0.85], [-0.96, 0.49], [-1.1, 0], [-0.96, -0.49], [-0.56, -0.85], [0, -0.98], [0.56, -0.85], [0.96, -0.49]];
-const GALAXIA_RODS = GALAXIA_ARO.map((p, i) => {
-  const q = GALAXIA_ARO[(i + 1) % GALAXIA_ARO.length];
-  const at = ([u, v]) => [-4.6, Math.round((21.5 + u) * 100) / 100, Math.round((0.98 + v) * 100) / 100];
-  return { a: at(p), b: at(q), r: 0.07 };
-});
-// Los arcos se calculan con dsin/dcos (deterministas) y se redondean a cm: la física da lo mismo en el navegador y en
-// el servidor. Muros redondos: las curvas, los extremos y las rocas del camino son polígonos de muchos lados.
-const r2 = (v) => Math.round(v * 100) / 100;
-/** Puntos de un arco de centro (cx, cz) y radio r, de a0 a a1 grados (sin el primero), en n tramos. */
-const arc = (cx, cz, r, a0, a1, n) => {
-  const pts = [];
-  for (let i = 1; i <= n; i++) {
-    const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180;
-    pts.push([r2(cx + r * dcos(a)), r2(cz + r * dsin(a))]);
-  }
-  return pts;
-};
-/** Muro redondo cerrado (una roca o un pilar): n lados alrededor de (cx, cz). */
-const roundWall = (cx, cz, r, n = 8) => polyline([[r2(cx + r), cz], ...arc(cx, cz, r, 0, 360, n)]);
-// La Ruta de las Cascadas: bajar una montaña siguiendo un río, del manantial al templo (-z). Seis zonas con forma propia
-// y una decisión en cada una:
-// 1. Manantial (cumbre redonda): paso oeste hacia el puente de piedra, o la lengua de hielo del este.
-// 2. Barranco en diagonal: puente de piedra quebrado (seguro), colgante estrecho o salto a una balsa.
-// 3. Cornisa: escalera en zigzag (segura), cueva tras la cascada (tobogán) o la Gran Caída.
-// 4. Meandro: vado al oeste, puente al este o la puerta del molino.
-// 5. Poza: rodeo por el islote (con un tronco que va y viene) o troncos en codo.
-// 6. Templo: foso en anillo con dos pasos; el hoyo, en el islote, sobre un embudo.
-// El agua del río y del barranco es lava con water: true (se vuelve al sitio del golpe). El suelo, los muros, el agua y
-// el decorado los dibuja el modelo de Blender (01-TOOLS/blender/ruta); las alturas (levels) solo se ven.
-/** Arco como arc, pero con el primer punto. */
-const rutaArc = (cx, cz, r, a0, a1, n) => [[r2(cx + r * dcos((a0 * Math.PI) / 180)), r2(cz + r * dsin((a0 * Math.PI) / 180))], ...arc(cx, cz, r, a0, a1, n)];
-const rutaCirculo = (cx, cz, r, n = 10) => rutaArc(cx, cz, r, 0, 360, n).slice(1);
-/** Trozos de cauce: un rectángulo de medio ancho hw por cada tramo de la línea (con 0,3 m de solape). */
-const rutaCauce = (pts, hw) => pts.slice(1).map((b, i) => {
-  const a = pts[i], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.sqrt(dx * dx + dz * dz);
-  const nx = (-dz / l) * hw, nz = (dx / l) * hw, ex = (dx / l) * 0.3, ez = (dz / l) * 0.3;
-  return { poly: [[r2(a[0] - ex + nx), r2(a[1] - ez + nz)], [r2(b[0] + ex + nx), r2(b[1] + ez + nz)], [r2(b[0] + ex - nx), r2(b[1] + ez - nz)], [r2(a[0] - ex - nx), r2(a[1] - ez - nz)]], water: true };
-});
-const rutaAgua = (poly) => ({ poly, water: true });
-// barranco: franja en diagonal entre rutaNorte(x) y rutaSur(x)
-const rutaNorte = (x) => r2(17.6 + 0.22 * x), rutaSur = (x) => r2(10.8 + 0.22 * x);
-const RUTA_HW_COLGANTE = 0.36; // medio ancho del puente colgante
-// río del meandro, en diagonal
-const rutaRio = (x0, x1, hw = 0.6) => rutaAgua([[x0, r2(-9.6 + 0.22 * x0 + hw)], [x1, r2(-9.6 + 0.22 * x1 + hw)], [x1, r2(-9.6 + 0.22 * x1 - hw)], [x0, r2(-9.6 + 0.22 * x0 - hw)]]);
-const RUTA_SALTO = ramp({ x: 5.2, z: 20.4, w: 1.4, d: 1.6, maxV: 11 });
-const RUTA_CAIDA = ramp({ x: 7.4, z: 3.9, w: 1.4, d: 1.6, maxV: 9 });
-const RUTA_MOLINO = windmill({ x: 0, z: -8.4, w: 1.1, depth: 2.4, left: -0.8, right: 0.8, speed: 1.3 });
-const RUTA_CUP = [0.5, -34.2];
-// foso del templo: sectores de anillo (radios 2,1 a 3,5) entre dos ángulos
-const rutaFoso = (a0, a1) => rutaAgua([...rutaArc(RUTA_CUP[0], RUTA_CUP[1], 2.1, a0, a1, 6), ...rutaArc(RUTA_CUP[0], RUTA_CUP[1], 3.5, a1, a0, 6)]);
-// la mancha de agua del centro de la poza: entre los troncos del este y el rodeo del oeste
-const RUTA_ISLOTE = [[-0.5, -20.4], [0.5, -22.8], [-0.4, -25.8], [-1, -25.8], [-1.8, -22.8], [-1.2, -20.4]];
-// pretiles: los caminos seguros llevan barandilla (la bola no cae al agua); los atajos, no
-const rutaLinea = (pts) => polyline(pts.map(([x, z]) => [r2(x), r2(z)]));
-const rutaLabio = (f, x0, x1) => [[x0, f(x0)], [x1, f(x1)]];
-const RUTA_PRETILES = [
-  // labios del barranco (libres ante el colgante y ante la rampa del salto)
-  ...rutaLinea(rutaLabio(rutaNorte, -12.5, -8.2)), ...rutaLinea(rutaLabio(rutaNorte, -5.6, -1.25)),
-  ...rutaLinea(rutaLabio(rutaNorte, 0.05, 4.3)), ...rutaLinea(rutaLabio(rutaNorte, 6.2, 11.5)),
-  ...rutaLinea(rutaLabio(rutaSur, -12.5, -8.6)), ...rutaLinea(rutaLabio(rutaSur, -6, -3.05)), ...rutaLinea(rutaLabio(rutaSur, -1.75, 2)),
-  // la grieta de la cornisa
-  ...rutaLinea([[-8.5, 0.9], [-3.2, 0.9]]), ...rutaLinea([[-3.2, 0.9], [-5, 5.5], [-8.5, 5.5]]), ...rutaLinea([[-8.5, 5.5], [-8.5, 0.9]]),
-  // orillas del río del este, en la cornisa y el meandro
-  ...rutaLinea([[10.3, 8], [8.75, 8], [8.75, -1]]),
-  // vado y puente del meandro
-  ...rutaLinea([[-9, -11], [-9, -12.2]]), ...rutaLinea([[-6, -10.3], [-6, -11.5]]),
-  ...rutaLinea([[4.8, -7.9], [4.8, -9.1]]), ...rutaLinea([[8.8, -7.1], [8.8, -8.3]]),
-  // el rodeo de la poza, por las dos orillas
-  ...rutaLinea([[-4.6, -17.3], [-7, -22.6], [-3.8, -28.6]]), ...rutaLinea([RUTA_ISLOTE[3], RUTA_ISLOTE[4], RUTA_ISLOTE[5]]),
-];
-const RUTA_OUTLINE = [
-  ...rutaArc(-1, 29, 7.2, -35, 215, 14),
-  [-7.6, 22.5], [-11.5, 19], [-12, 11], [-11.5, 7.5], [-12.5, 5], [-12.5, -4], [-11.5, -6],
-  ...rutaArc(-1, -9.5, 11.2, 185, 218, 4),
-  ...rutaArc(-0.5, -22.5, 7.8, 112, 252, 9),
-  [-3, -30.5], ...rutaArc(0.5, -33.8, 7, 160, 380, 14), [3.6, -30.2],
-  ...rutaArc(-0.5, -22.5, 7.8, -70, 68, 9),
-  [4, -15.5], [8.5, -13.5], [11.5, -11], [11.5, 3], [11, 7], [9.5, 8.5], [10.8, 11], [10.8, 21], [6, 22.5],
-];
-// alturas (solo se ven): la cumbre a 2,2 m, el barranco y la cornisa a 1,4 m, y del cantil para abajo, 0. Los escalones de
-// piedra son niveles pequeños; el primero que contiene el punto manda
-const rutaCaja = (x0, z0, x1, z1, h) => ({ poly: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], h });
-const RUTA_LEVELS = [
-  // nicho de la cueva (dentro de la roca, a la altura de la cornisa)
-  { poly: [[-3.4, -1], [-2.6, -2.6], [-0.8, -2.6], [0, -1]], h: 1.4 },
-  // escalera de piedra, de 1,4 m a 0
-  rutaCaja(-14, 3, -9.6, 7, 1.4), rutaCaja(-14, 1.6, -9.6, 3, 1.15), rutaCaja(-14, 0.2, -9.6, 1.6, 0.9),
-  rutaCaja(-14, -1.2, -9.6, 0.2, 0.68), rutaCaja(-14, -2.6, -9.6, -1.2, 0.45), rutaCaja(-14, -4, -9.6, -2.6, 0.22),
-  rutaCaja(-14, 25, 14, 40, 2.2), rutaCaja(-14, 24, 14, 25, 1.93), rutaCaja(-14, 23, 14, 24, 1.66),
-  rutaCaja(-14, -1, 14, 23, 1.4),
-];
+// los lados sin barandilla: la ola (izquierda y derecha) y dos tramos de la espiral
+const GALAXIA_BORDES = [[
+  [0.9, 7.77], [0.21, 7.69], [-0.48, 7.71], [-1.16, 7.82], [-1.83, 8.03], [-2.46, 8.31], [-3.05, 8.69], [-3.57, 9.13], [-4.03, 9.61],
+  [-4.33, 9.81], [-4.36, 9.94], [-4.03, 10.44], [-3.54, 10.13], [-2.92, 9.5], [-2.44, 9.14], [-1.92, 8.85], [-1.55, 8.69], [-0.98, 8.52],
+  [-0.39, 8.43], [0.2, 8.41], [0.8, 8.48], [1.49, 8.67], [1.65, 8.07], [1.63, 7.98], [1.57, 7.93],
+], [
+  [0.51, 11.4], [0.11, 11.31], [-0.1, 11.31], [-0.51, 11.4], [-0.7, 11.48], [-1.04, 11.71], [-1.59, 12.28], [-1.14, 12.71], [-1.05, 12.73],
+  [-0.55, 12.25], [-0.27, 12.08], [0.06, 12.03], [0.5, 12.11], [0.56, 12.04], [0.71, 11.48],
+], [
+  [8.13, -8.9], [7.75, -9.57], [7.16, -10.27], [6.7, -10.66], [6.04, -11.07], [5.73, -10.55], [5.74, -10.44], [6.27, -10.08], [6.84, -9.57],
+  [7.16, -9.17], [7.47, -8.64], [7.6, -8.61],
+], [
+  [-2.1, -12.43], [-2.77, -11.57], [-3.27, -10.73], [-3.22, -10.59], [-2.68, -10.3], [-2.38, -10.84], [-1.88, -11.58], [-1.13, -12.4], [-1.57, -12.83],
+  [-1.65, -12.86], [-1.73, -12.82],
+]];
+// alturas de la espiral, de dentro afuera (solo se ven)
+const GALAXIA_NIVELES = [{ h: 2.6, poly: [
+  [0.15, -7.99], [-0.1, -7], [0.06, -6.2], [0.52, -5.52], [1.01, -5.15], [1.59, -4.94], [2.22, -4.91], [3, -1.14], [4.53, -1.62],
+  [5.56, -2.24], [6.45, -3.05], [7.25, -4.2], [7.85, -5.9], [7.95, -6.9], [7.87, -7.77], [7.65, -8.51], [7.17, -9.35], [6.65, -9.92],
+  [5.68, -10.57], [4.77, -10.87], [4, -10.95], [2.49, -10.65], [1.81, -10.28], [1.08, -9.65], [0.62, -9.03],
+] }, { h: 2.1, poly: [
+  [3.14, -14.9], [0.59, -14.18], [-0.66, -13.44], [-1.57, -12.67], [-2.52, -11.55], [-3.12, -10.53], [-3.65, -9.16], [-3.89, -7.99], [-3.95, -6.9],
+  [-3.81, -5.71], [-3.43, -4.56], [-2.83, -3.52], [-2.03, -2.62], [-1.23, -2], [-0.16, -1.46], [1, -1.14], [1.79, -4.96], [0.92, -5.26],
+  [0.32, -5.83], [-0.01, -6.59], [-0.01, -7.54], [0.39, -8.83], [1.19, -9.91], [2.3, -10.67], [3.66, -11.04],
+] }, { h: 1.5, poly: [
+  [11.95, -7], [11.8, -8.52], [11.49, -9.67], [10.87, -10.99], [9.94, -12.28], [8.77, -13.36], [7.76, -14], [6.42, -14.57], [4.86, -14.9],
+  [4.34, -11.04], [5.2, -10.87], [6.18, -10.41], [7, -9.72], [7.61, -8.83], [7.91, -8.07], [8.04, -7.27], [8.05, -4.14], [11.95, -4.14],
+] }];
+// </galaxia>
+const GALAXIA_SALTO = ramp({ x: 2.6, z: 16.3, w: 1.5, d: 1.6, dir: [0, -1], lift: 0.92, maxV: 8.2 });
+const GALAXIA_CORTE = ramp({ x: 9.1, z: 0.05, w: 1, d: 1.5, dir: [0, -1], maxV: 9 });
+const GALAXIA_LOOP = { x: 0.6, z: 3.2, dir: [1, 0], len: 4.4, w: 1.6, radius: 0.85 };
+/** Cuesta de la galaxia: dir es hacia dónde baja; base, la altura del pie; rise, lo que sube. */
+const galaxiaCuesta = ({ x, z, w, d, dir, base, rise }) => ({ x, z, w, d, dir, base, accel: Math.round(((rise * 9.8) / ((dir[0] ? w : d) - 0.6)) * 1000) / 1000 });
+const galaxiaCaja = (x0, z0, x1, z1, h) => ({ h, poly: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] });
 
 // Un hueco por hoyo, en orden fijo: el servidor guarda la posición. Un hoyo retirado deja un null en su sitio (no se
 // reutiliza) y los nuevos van al final.
@@ -1019,215 +974,63 @@ export const COURSE_SLOTS = [
   },
   {
     name: 'La Galaxia Arcoíris',
-    tip: 'Cruza la galaxia de isla en isla por los puentes de arcoíris. Cada isla guarda un atajo: el aro de luz, el salto de los asteroides, el rayo rojo sin barandilla, el looping del planeta y el agujero de luz del pozo',
-    par: 10,
+    tip: 'Una sola cinta hasta el núcleo de la galaxia. La rampa de la recta, casi a tope, vuela por encima de la ola hasta el andén; el looping evita el cometa; y en la espiral, cuidado con los bordes sin barandilla',
+    par: 12,
     maxStrokes: 20,
-    theme: 'prisma',
-    // de momento solo en Mapas: el servidor sortea 22 hoyos (course_count). Para las mesas: redesplegar submit-hole y
-    // subir course_count y course_max_strokes con una migración
+    theme: 'galaxia',
+    // de momento solo en Mapas: el servidor sortea 22 hoyos (course_count)
     mapsOnly: true,
-    // el suelo de las islas y los puentes, el aro de luz, el prisma, el planeta, los pozos, la supernova y el fondo de
-    // espacio son del modelo de Blender (01-TOOLS/blender/arcoiris). Se ocultan el suelo, el terreno, el decorado, el
-    // fondo y los laterales del motor
-    model: { url: '/models/arcoiris-blender.glb', hide: ['floor', 'walls', 'slopes', 'terrain', 'decor', 'backdrop', 'banks'], far: 1300 },
-    // de salida se mira a la rampa y al aro de luz (+x); el puente largo sale a la izquierda
+    // la cinta, sus barandillas y el espacio son del modelo de Blender (01-TOOLS/blender/galaxia). El motor pone lo que
+    // mueve la física: rampas, looping, aceleradores, estrellas, cometa, meteorito y el hoyo
+    model: { url: '/models/galaxia-blender.glb', hide: ['floor', 'walls', 'slopes', 'terrain', 'decor', 'backdrop', 'banks'], far: 2500, ceilingY: 5 },
     aimYaw: 1.5708,
-    tee: [-10.9, 21.5],
-    cup: [6.88, -19.78],
+    tee: [-8.8, 19],
+    cup: [2, -7],
     outline: GALAXIA_OUTLINE,
     roundWalls: true,
-    walls: [
-      ...GALAXIA_SALTO.walls,
-      ...GALAXIA_ASTRO.walls,
-      // asteroides: rocas que rebotan
-      ...roundWall(3.1, 18.58, 0.7),
-      ...roundWall(8.94, 16.34, 0.7),
-      // el embudo que mete la bola en el looping
-      [[-5.16, -1.63], [-6.7, -2.46]],
-      [[-5.16, -3.91], [-6.7, -3.42]],
-      // el prisma gigante que parte el haz en tres
-      ...polyline([[8.17, 1.89], [6.79, 4.3], [9.55, 4.3], [8.17, 1.89]]),
-      // el planeta, partido por el túnel del looping, y sus cortinas de meteoritos
-      ...polyline([[r2(-7.74 + 2.75 * dcos(Math.PI / 9)), r2(-2.58 + 2.75 * dsin(Math.PI / 9))], ...arc(-7.74, -2.58, 2.75, 20, 160, 8)]),
-      ...polyline([[r2(-7.74 + 2.75 * dcos((10 * Math.PI) / 9)), r2(-2.58 + 2.75 * dsin((10 * Math.PI) / 9))], ...arc(-7.74, -2.58, 2.75, 200, 340, 8)]),
-      [[-10.75, -1.63], [-5.16, -1.63]],
-      [[-10.75, -3.91], [-5.16, -3.91]],
-      [[-10.75, -3.91], [-10.75, -1.63]],
-      // la muralla del pozo de gravedad: chorro central entre dos paredes y la rampa suave a la derecha
-      [[-13.76, -16.34], [-8.51, -16.34]],
-      [[-6.97, -16.34], [-4.3, -16.34]],
-      [[-8.51, -15.14], [-8.51, -17.54]],
-      [[-6.97, -15.14], [-6.97, -17.54]],
-      // la corona de la supernova: tapa el lado del puente, se entra rodeándola o por el agujero de luz
-      ...polyline([[r2(6.88 + 2.35 * dcos((105 * Math.PI) / 180)), r2(-19.78 + 2.35 * dsin((105 * Math.PI) / 180))], ...arc(6.88, -19.78, 2.35, 105, 232, 6)]),
-      // barandillas de los huecos entre puentes
-      ...GALAXIA_HOLES.flatMap((h) => polyline([...h, h[0]])),
-    ],
-    // estrellas: rebotan
-    bumpers: [
-      { x: -11.18, z: 19.61, r: 0.3 },
-      { x: 10.32, z: 19.44, r: 0.28 },
-    ],
-    // polvo de estrellas: frena
-    sand: [
-      { x: 0.69, z: 0.26, w: 1.38, d: 1.38 },
-      { x: -1.29, z: 9.98, w: 1.2, d: 1.2 },
-    ],
-    // cometas: aspas
-    spinners: [
-      { x: 10.84, z: -19.78, len: 1.6, speed: 0.9 },
-    ],
-    movers: [],
-    // aceleradores: los dos de las rampas de salto, el rayo rojo (sin barandilla), el rayo violeta, el puente del anillo
-    // y el chorro del pozo
-    boosts: [
-      { x: -8.75, z: 21.5, w: 1.5, d: 1.9, dir: [1, 0], speed: 10 },
-      { x: 5.4, z: 16.4, w: 1.9, d: 1.6, dir: [0, -1], speed: 11 },
-      { x: 0.52, z: 5.85, w: 1.6, d: 0.8, dir: [-1, 0], speed: 9 },
-      { x: 6.5, z: -1.3, w: 1.6, d: 1.4, dir: [-0.12, -0.99], speed: 8 },
-      { x: -12.9, z: -5, w: 1.7, d: 1.3, dir: [0.02, -1], speed: 9 },
-      { x: -7.74, z: -16.4, w: 1.5, d: 1.4, dir: [0, -1], speed: 9 },
-    ],
-    // las cuestas empujan de verdad (dir = hacia dónde bajan): puente del puerto, puente de los asteroides, chorro y
-    // rampa suave del pozo, subida a la supernova y puente al pozo. El hoyo está en lo alto de un montículo
-    // base = altura del pie de cada cuesta (solo se ve): encadenan las alturas de levels
-    slopes: [
-      { x: -8.6, z: 13.59, w: 3.6, d: 3.44, dir: [0, 1], accel: 1.8, base: 0 },
-      { x: 13.3, z: 11.87, w: 4, d: 2.58, dir: [0, 1], accel: 1.6, base: 0.52 },
-      { x: -7.74, z: -16.34, w: 1.55, d: 2.41, dir: [0, 1], accel: 3.6, base: 1.58 },
-      { x: -3.45, z: -16.34, w: 2.08, d: 4.2, dir: [0, 1], accel: 1.8, base: 1.58 },
-      { x: -0.69, z: -18.66, w: 3.44, d: 3.4, dir: [-1, 0], accel: 1.8, base: 2.25 },
-      { x: -12.6, z: -7.8, w: 3.6, d: 4.4, dir: [0, 1], accel: 1.9, base: 0.84 },
-    ],
-    // alturas (solo se ven; las cuestas de arriba las unen): puerto 0 m, asteroides 0,52, prisma y anillo 0,84, pozo
-    // 1,58 y 2,25 y supernova 2,77. liftTracks: el looping y los agujeros de luz también se dibujan a su altura
-    levels: [
-      { poly: [[-16, 15.31], [-4.4, 15.31], [-4.4, 26], [-16, 26]], h: 0 },
-      { poly: [[-12, 8], [3.4, 8], [3.4, 13.16], [17, 13.16], [17, 26], [-4.4, 26], [-4.4, 15.31], [-6.8, 15.31], [-6.8, 11.87], [-12, 11.87]], h: 0.52 },
-      { poly: [[-6, -10.75], [1.03, -10.75], [17, -10.75], [17, 13.16], [-17, 13.16], [-17, -10], [-6, -10]], h: 0.84 },
-      { poly: [[-17, -16.34], [1.03, -16.34], [1.03, -10.75], [-6, -10.75], [-6, -10], [-17, -10]], h: 1.58 },
-      { poly: [[-17, -28], [1.03, -28], [1.03, -16.34], [-17, -16.34]], h: 2.25 },
-      { poly: [[1.03, -28], [17, -28], [17, -10.75], [1.03, -10.75]], h: 2.77 },
-    ],
-    liftTracks: true,
-    mounds: [{ x: 6.88, z: -19.78, top: 0.3, base: 1.3, accel: -2.4 }],
-    loops: [GALAXIA_LOOP],
-    ramps: [GALAXIA_SALTO.ramp, GALAXIA_ASTRO.ramp],
-    rods: GALAXIA_RODS,
-    // agujeros de luz: el del final del looping (al pie del pozo) y el del chorro del pozo (dentro de la corona)
-    portals: [
-      { a: [-7.74, -20.3], b: [6.88, -17.89], out: [-1, 0], exit: 1.2, r: 0.55 },
-      { a: [-10.1, -2.22], b: [-10.32, -14.28], out: [-1, 0], exit: 1.2, r: 0.5 },
-    ],
-    // el vacío: la bahía del salto, los dos lados del rayo rojo y (hidden, no se dibuja) una red bajo el hueco
-    // grande para que un salto torcido no deje la bola encerrada
-    pits: [
-      // edges: sin remate en los lados que ya dan al vacío de fuera de la pista
-      { poly: [[-5.8, 20.1], [-4.4, 20.1], [-4.4, 22.9], [-5.8, 22.9]], edges: { z0: false, z1: false } },
-      { poly: [[-1, 6.75], [1.4, 6.75], [1.4, 7.8], [-1, 7.8]], edges: { z1: false } },
-      { poly: [[-1, 3.9], [1.4, 3.9], [1.4, 4.95], [-1, 4.95]], edges: { z0: false } },
-      // los huecos cerrados entre puentes: solo se llega volando; la bola que cae dentro vuelve al sitio del golpe
-      ...GALAXIA_HOLES.map((poly) => ({ poly, hidden: true })),
-    ],
-    // sin barandilla donde el muro cae dentro de un foso: no se dibuja (la física no cambia: la bola cae antes)
     openEdges: true,
-    // la ruta de los rivales: el salto del puerto, el puente de los asteroides, el rayo rojo y el agujero de luz del pozo
-    waypoints: [[1.5, 21.5], [7, 19.6], [11, 18.2], [12.9, 14], [13, 11], [10.8, 9.6], [9.9, 6.3], [7, 6], [3, 5.85], [-2.5, 5.85], [-7.7, 4.9], [-11, 2.5], [-11.9, -2], [-12.3, -3.6], [-12.9, -6], [-12.4, -10.3], [-11.4, -11.8], [-10.2, -13.2], [-9, -14.3], [-7.74, -15], [-7.74, -20.3], [6.88, -17.9]],
-  },
-  {
-    name: 'La Ruta de las Cascadas',
-    tip: 'Baja la montaña siguiendo el río: puente de piedra o colgante, escalera, cueva tras la cascada o la Gran Caída, el molino, los troncos y el templo',
-    par: 10,
-    maxStrokes: 20,
-    // aún no se sortea en las partidas online (hace falta redesplegar submit-hole): solo en Mapas
-    mapsOnly: true,
-    theme: 'cascadas',
-    // todo el escenario es de Blender (01-TOOLS/blender/ruta): suelo por zonas, muros, barranco, río, cascadas,
-    // puentes, templo y montaña. El motor pone lo que mueve la física (rampas, setas, molino, portal, troncos, arena,
-    // hielo) y el hoyo
-    model: { url: '/models/ruta-blender.glb', hide: ['floor', 'banks', 'water', 'walls', 'terrain', 'decor', 'backdrop'] },
-    aimYaw: 0,
-    tee: [-4.6, 32],
-    cup: RUTA_CUP,
-    outline: RUTA_OUTLINE,
-    // las curvas y las rocas son muros redondos: sin esquinas en sus empalmes
-    roundWalls: true,
-    levels: RUTA_LEVELS,
-    walls: [
-      ...RUTA_SALTO.walls,
-      ...RUTA_CAIDA.walls,
-      ...RUTA_MOLINO.walls,
-      ...RUTA_PRETILES,
-      // cumbre | barranco: paso oeste (x -7,4..-4,4) y lengua de hielo del este (x 2,2..3,8)
-      [[-7.6, 23], [-7.4, 23]], [[-4.4, 23], [2.2, 23]], [[3.8, 23], [6.6, 23]], [[2.2, 23], [2.2, 25.8]], [[3.8, 23], [3.8, 25.8]],
-      // pretiles del puente de piedra (quebrado, con mirador)
-      [[-8.2, rutaNorte(-8.2)], [-10, 13.4]], [[-10, 13.4], [-8.6, rutaSur(-8.6)]],
-      [[-5.6, rutaNorte(-5.6)], [-7.1, 13.5]], [[-7.1, 13.5], [-6, rutaSur(-6)]],
-      // barranco | cornisa: dos pilares de roca
-      ...roundWall(-3.2, 6.8, 0.9),
-      ...roundWall(3.4, 6.4, 0.8),
-      // cantil: hueco de la escalera (x < -9,6), nicho de la cueva y labio de la caída (x 6,5..7,9)
-      [[-9.6, -1], [-3.4, -1]], [[-3.4, -1], [-2.6, -2.6]], [[-2.6, -2.6], [-0.8, -2.6]], [[-0.8, -2.6], [0, -1]], [[0, -1], [6.7, -1]], [[8.1, -1], [11.5, -1]],
-      // el canal de la Gran Caída: a la brecha del cantil solo se llega volando desde la rampa
-      [[6.7, 3.1], [6.7, -1]], [[8.1, 3.1], [8.1, -1]],
-      // roca ante la boca de la cueva
-      [[-3.4, 0.7], [-0.7, 0.7]], [[-3.4, 0.7], [-3.4, -1]],
-      // escalera de piedra en zigzag
-      [[-9.6, -1], [-9.6, 4.6]], [[-9.6, 3], [-10.9, 3]], [[-12.5, 1], [-11.2, 1]], [[-9.6, -1.4], [-10.9, -1.4]], [[-9.6, -1], [-9.6, -4]],
-      // meandro | poza
-      [[3, -15.4], [8.5, -13.5]],
-      // columnas del templo
-      ...roundWall(-2.9, -29.6, 0.45),
-      ...roundWall(4, -29.6, 0.45),
+    liftTracks: true,
+    walls: [...GALAXIA_SALTO.walls, ...GALAXIA_CORTE.walls],
+    bumpers: [{ x: -9, z: 10.7, r: 0.26 }, { x: 10.7, z: -10.4, r: 0.26 }],
+    // polvo de estrellas: frena
+    sand: [{ x: -5, z: 11.5, w: 1.4, d: 0.9 }, { x: 0.9, z: -8.2, w: 0.9, d: 0.7 }],
+    // el cometa del carril de abajo del andén
+    spinners: [{ x: 0.6, z: 5.75, len: 1.2, speed: 1.1 }],
+    // el meteorito que cruza la cinta antes del núcleo
+    movers: [{ x: 6.2, z: -8, w: 0.5, d: 0.5, axis: 'x', range: 0.6, speed: 1.2 }],
+    boosts: [
+      { x: -0.6, z: 19, w: 1.6, d: 1.6, dir: [1, 0], speed: 9 },
+      { x: 2.6, z: 17.7, w: 1.4, d: 1.1, dir: [0, -1], speed: 9.5 },
+      { x: 8.5, z: 15.3, w: 1.7, d: 1.2, dir: [0, -1], speed: 7 },
+      { x: -8.5, z: 8.7, w: 1.7, d: 1.2, dir: [0, -1], speed: 7 },
+      { x: -2.3, z: 3.56, w: 1.3, d: 0.9, dir: [1, 0], speed: 8.5 },
+      { x: 9.1, z: 1.5, w: 0.9, d: 1.2, dir: [0, -1], speed: 8.5 },
+      { x: 6.3, z: -12.2, w: 1.1, d: 1.9, dir: [-1, 0], speed: 7 },
+      { x: -2, z: -6.6, w: 1.5, d: 1.5, dir: [0, 1], speed: 7 },
     ],
-    // rocas redondas que rebotan
-    bumpers: [{ x: -9.4, z: 20.5, r: 0.4 }, { x: 2.4, z: 2.6, r: 0.4 }],
-    // arena: la orilla de la balsa del salto
-    sand: [{ x: 5.2, z: 10.5, w: 4, d: 1 }],
-    // nieve helada junto a la salida y la lengua de hielo (dos placas: cada una a la altura de su terraza)
-    ice: [{ x: -4, z: 34, w: 3, d: 2 }, { x: 2.9, z: 21.65, w: 1.4, d: 2.7 }, { x: 2.9, z: 24.4, w: 1.4, d: 2.8 }],
-    spinners: [],
-    // la compuerta ante la cueva y el tronco que flota en el rodeo de la poza
-    movers: [
-      { x: 1.6, z: -0.2, w: 0.35, d: 0.5, axis: 'z', range: 0.5, speed: 1.3 },
-      { x: -5.1, z: -22.6, w: 0.8, d: 0.5, axis: 'x', range: 0.8, speed: 1 },
+    slopes: [
+      galaxiaCuesta({ x: -4, z: 19, w: 2.8, d: 3.1, dir: [1, 0], base: 0, rise: 0.9 }),
+      galaxiaCuesta({ x: 5.7, z: 5, w: 2.6, d: 3.1, dir: [-1, 0], base: 0, rise: 0.6 }),
+      galaxiaCuesta({ x: 10, z: -4.6, w: 3.1, d: 2.8, dir: [0, 1], base: 0.6, rise: 0.9 }),
+      galaxiaCuesta({ x: 4, z: -12.95, w: 2.8, d: 3.2, dir: [1, 0], base: 1.5, rise: 0.6 }),
+      galaxiaCuesta({ x: 2, z: -3.05, w: 2.8, d: 3.2, dir: [-1, 0], base: 2.1, rise: 0.5 }),
     ],
-    windmills: [RUTA_MOLINO.windmill],
-    // la cueva tras la cortina de agua: tobogán que sale antes del río
-    portals: [{ a: [-1.7, -1.9], b: [2, -5.6], r: 0.42, out: [0, -1], drop: 1.85, exit: 2.2 }],
-    ramps: [RUTA_SALTO.ramp, RUTA_CAIDA.ramp],
-    lava: [
-      // el manantial y el río hasta el barranco
-      rutaAgua(rutaCirculo(-1, 30, 1.3)),
-      ...rutaCauce([[-1, 29], [-0.2, 26], [-1.8, 23.3]], 0.6),
-      ...rutaCauce([[-1.8, 22.6], [-3.6, 19.5], [-4, 17.3]], 0.6),
-      // el barranco: tres huecos con el río al fondo (entre el puente de piedra, el colgante y la balsa del salto)
-      rutaAgua([[-12.5, rutaNorte(-12.5)], [-8.2, rutaNorte(-8.2)], [-10, 13.4], [-8.6, rutaSur(-8.6)], [-12.5, rutaSur(-12.5)]]),
-      rutaAgua([[-5.6, rutaNorte(-5.6)], [r2(-0.6 - RUTA_HW_COLGANTE), rutaNorte(-1.1)], [r2(-2.4 - RUTA_HW_COLGANTE), rutaSur(-2.9)], [-6, rutaSur(-6)], [-7.1, 13.5]]),
-      rutaAgua([[r2(-0.6 + RUTA_HW_COLGANTE), rutaNorte(-0.1)], [11.5, rutaNorte(11.5)], [11.5, 13.2], [3.2, 13.2], [3.2, rutaSur(3.2)], [r2(-2.4 + RUTA_HW_COLGANTE), rutaSur(-1.9)]]),
-      rutaAgua([[2, 8.6], [9, 8.6], [9, 10], [2, 10]]),
-      rutaAgua([[2, 10], [3.2, 10], [3.2, 13.2], [2, 13.2]]),
-      rutaAgua([[7.2, 10], [11.5, 10], [11.5, 13.3], [7.2, 13.3]]),
-      // la grieta de la cornisa
-      rutaAgua([[-8.4, 0.9], [-3.2, 0.9], [-5, 5.4], [-8.4, 5.4]]),
-      // el río sigue por el borde este y cae por el cantil
-      ...rutaCauce([[10.5, 13], [9.8, 8], [9.6, 2], [9.6, -5], [10, -7]], 0.75),
-      // la poza de la gran cascada, a un lado del salto
-      rutaAgua([[7.9, -1.4], [9.2, -1.4], [9.2, -5.6], [7.9, -5.6]]),
-      // meandro: vado (x -9..-6), puerta del molino (x -0,75..0,75) y puente (x 4,8..8,8)
-      rutaRio(-12, -9), rutaRio(-6, -0.75), rutaRio(0.75, 4.8), rutaRio(8.8, 11.5),
-      // poza: troncos en codo (no hay tiro recto) y camino ancho por el islote del oeste
-      rutaAgua([[0.8, -17.6], [3, -22.8], [1.4, -28], ...rutaArc(-0.5, -22.5, 7.5, -62, 50, 8)]),
-      rutaAgua(RUTA_ISLOTE),
-      rutaAgua([[-4.6, -17.3], [-7, -22.6], [-3.8, -28.6], ...rutaArc(-0.5, -22.5, 7.5, 250, 122, 8)]),
-      // foso del templo
-      rutaFoso(-55, 58),
-      rutaFoso(102, 235),
+    levels: [
+      ...GALAXIA_NIVELES,
+      galaxiaCaja(-12, 16, -5.4, 22, 0.9),
+      galaxiaCaja(6.9, -3.2, 13, 8, 0.6),
+      galaxiaCaja(-12, 2, 12, 22, 0),
     ],
-    // el hoyo, sobre un montículo que hace de embudo
-    mounds: [{ x: RUTA_CUP[0], z: RUTA_CUP[1], top: 0.25, base: 1.5, accel: -2.4 }],
-    // la ruta segura
-    waypoints: [[-4.75, 24.25], [-7, 16.75], [-7.75, 9.75], [-11.75, 3], [-10.3, 1], [-11.7, -1.4], [-11, -3], [-7.6, -10.5], [-6, -13.8], [-2.5, -15], [-2.75, -22], [0, -29.5], [0.75, -33]],
+    mounds: [{ x: 2, z: -7, top: 0.3, base: 1.3, accel: -2.4 }],
+    loops: [GALAXIA_LOOP],
+    ramps: [GALAXIA_SALTO.ramp, GALAXIA_CORTE.ramp],
+    // el vacío: los lados sin barandilla y el hueco del corte. Van open: el motor no dibuja pozo, se ve el espacio
+    pits: [
+      ...GALAXIA_BORDES.map((poly) => ({ open: true, poly })),
+      { open: true, poly: [[8.4, -0.7], [9.7, -0.7], [9.7, -2.2], [8.4, -2.2]] },
+      { open: true, poly: [[1.6, 15.48], [3.6, 15.48], [3.6, 14.4], [1.6, 14.4]] },
+    ],
+    waypoints: [[4.6, 18.4], [7.8, 17.1], [7.3, 13.8], [1.4, 10.9], [-6.8, 11.2], [-8.2, 7.1], [-4.2, 5], [4.4, 4.7], [9.6, 3.6], [10.5, 0], [8.6, -12.2], [-0.3, -12.9], [-1.5, -4], [5.2, -3.7], [4.9, -9.1]],
   },
 ];
 

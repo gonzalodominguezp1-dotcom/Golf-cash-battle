@@ -2,7 +2,7 @@
 // quién ocupa cada asiento, los bots de relleno y el marcador.
 
 import { PLAYER_COLORS } from './MatchService.js';
-import { SKINS } from '../progress/skins.js';
+import { SKINS, isTrophySkin } from '../progress/skins.js';
 import { skinLook } from '../game/rivalSkins.js';
 
 const BOT_NAMES = ['Lucía', 'Marco', 'Sofía', 'Diego', 'Valen', 'Hugo', 'Nora', 'Iker', 'Alba', 'Leo', 'Carla', 'Mateo', 'Vera', 'Pablo'];
@@ -25,7 +25,7 @@ export function seededRng(text) {
 
 // skins que puede llevar un bot: ni las secretas por código ni los trofeos (ranking y prestigio), que en un
 // rival humano solo se ven si los ha ganado
-const BOT_SKINS = SKINS.filter((s) => !s.unlock?.code && s.collection !== 'ranking' && s.collection !== 'prestigio');
+const BOT_SKINS = SKINS.filter((s) => !s.unlock?.code && !isTrophySkin(s));
 
 /**
  * Skin de un bot ({ id, seed }): al azar, pero sale del id de la partida y del bot, así que
