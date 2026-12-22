@@ -41,6 +41,7 @@ sorteo visible, como el de La Ruleta, y que el mapa elegido sea uno de los del j
 - Borrar `audit/` y las carpetas de `02-DOCS/raw/` y `02-DOCS/attachments/`: son borrados pedidos por la persona y van en
   el mismo commit, pero no forman parte de la funcionalidad.
 - Una pantalla de Mapas que muestre los hoyos retirados.
+- `La Ruleta` (`src/game/roulette/rouletteCourse.js`): es un mapa aparte, fuera de `COURSES`, y se queda tal cual.
 - Reordenar los índices de los hoyos: los retirados dejan su posición vacía.
 
 ## Users & context
@@ -92,12 +93,12 @@ Las personas que juegan una partida de mesa y empatan en el puesto que decide el
 - Given `submit-hole/game/version.js`, Then coincide con `src/game/simVersion.js`.
 
 ## Points to clarify
-- **por decidir** — ¿Se aprueba que los siete hoyos retirados dejen de salir en torneo desde esta migración, o se
-  retiran solo de la ruleta? Lo escrito aquí es lo primero.
-- **por decidir** — ¿Se borran `public/skins/dimples-normal*.png` y `public/splash/*.webp` en esta misma subida, sabiendo
-  que el juego carga los dimples? Hoy no se borran.
-- **por decidir** — `scripts/make-banderin.mjs` y `scripts/make-fireball.mjs` escriben en `02-DOCS/attachments/ui-pantallas`,
-  que este commit borra. ¿Se restaura la carpeta o se cambia el script?
+- **decidido (2026-12-22)** — Los siete hoyos retirados dejan de salir en todos los sorteos: partidas de mesa, torneo y
+  desempate. No solo en la ruleta.
+- **decidido (2026-12-22)** — `public/skins/` y `public/splash/` se quedan: no se borran.
+- **por decidir** — `scripts/make-banderin.mjs` y `scripts/make-fireball.mjs` escriben sus bocetos de previsualización en
+  `02-DOCS/attachments/ui-pantallas`, que este commit borra. ¿Se cambia el script para que escriba en otro sitio, o se
+  restaura la carpeta?
 
 ## Estado (2026-12-22)
 Código y tests en `la-chaqueta-bionica-ruleta`. Sin subir a `origin/main`: falta la aprobación de esta spec y la revisión
