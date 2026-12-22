@@ -1628,6 +1628,25 @@ function liveFinalModel(live, gained) {
   };
 }
 
+/** Mapa del desempate de la partida en vivo. Espera mientras alguien siga jugando; null si se sale o la partida ya no existe. */
+async function revealTiebreak(live) {
+  let failures = 0;
+  for (;;) {
+    if (live.stopped) return null;
+    try {
+      return await backend.tournaments.revealTiebreak(live.match.id);
+    } catch (e) {
+      if (e.code === 'match_not_found') return null;
+      // not_ready: alguien aún juega, se espera. Otro error se reintenta unas veces y luego se avisa.
+      if (e.code !== 'not_ready' && ++failures >= 10) {
+        alertMsg('No se ha podido empezar el desempate. Vuelve a entrar en la partida.');
+        return null;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+  }
+}
+
 function liveTiebreak(live, tied) {
   const { match } = live;
   layers.closeAll(); // la espera (y su pregunta de salida) deja paso al aviso y devuelve el dibujo al juego
@@ -1644,12 +1663,14 @@ function liveTiebreak(live, tied) {
     autoSecs: 5,
     onPlay: () => play(),
   });
-  const courseId = tiebreakCourseId(match.id);
-  const course = COURSE_SLOTS[courseId];
   const play = async () => {
     clearTimeout(auto);
     if (live.stopped || !overlay.isConnected) return;
     overlay.remove();
+    // el mapa lo sortea el servidor: se pide ahora, cuando ya no juega nadie (ver tiebreak_course)
+    const courseId = await revealTiebreak(live);
+    if (courseId == null || live.stopped) return;
+    const course = COURSE_SLOTS[courseId];
     const curtain = await spinTiebreak(courseId);
     if (!curtain) return;
     if (live.stopped) return curtain.close();

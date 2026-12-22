@@ -17,7 +17,7 @@
 //
 // Las carpetas game/ y antibot/ son copias de src (pnpm run sync:functions).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { COURSE_SLOTS, tiebreakCourseId, tiebreakScore } from './game/courses.js';
+import { COURSE_SLOTS, tiebreakScore } from './game/courses.js';
 import { replayHole, MAX_SHOTS_PER_HOLE } from './game/replay.js';
 import { SIM_VERSION } from './game/version.js';
 import { assessRisk, holeSignals } from './antibot/risk.js';
@@ -52,8 +52,16 @@ Deno.serve(async (req) => {
   if (!t) return json({ error: 'match_not_found' }, 404);
   // tras el último hoyo, el desempate: un hoyo más en el mapa que sortea el id de la partida
   const tiebreak = hole === t.courses.length;
-  // el id que sortea el mapa es el de la base (forma canónica), no el que llegó en la petición
-  const courseIndex = tiebreak ? tiebreakCourseId(t.id) : t.courses[hole];
+  // el mapa del desempate lo sortea el servidor y lo guarda (migración 20261223120000); no sale de una cuenta del id
+  let courseIndex = t.courses[hole];
+  if (tiebreak) {
+    const { data: drawn, error: drawError } = await admin.rpc('_tiebreak_draw', { p_t: t.id });
+    if (drawError) {
+      const waiting = drawError.message.includes('not_ready');
+      return json({ error: waiting ? 'not_ready' : 'draw_failed' }, waiting ? 409 : 500);
+    }
+    courseIndex = drawn;
+  }
   const course = COURSE_SLOTS[courseIndex];
   if (!course) return json({ error: 'wrong_hole' }, 400);
 

@@ -104,3 +104,19 @@ test('migración y COURSE_SLOTS: los mismos índices retirados', () => {
   assert.deepEqual(fromSql, fromSlots);
   assert.deepEqual(fromSlots, [1, 3, 4, 6, 7, 8, 18]);
 });
+
+// El mapa del desempate en partidas en vivo lo sortea el servidor y no sale de una cuenta del id (ver la migración).
+test('desempate secreto: el servidor sortea y guarda el mapa; el cliente lo pide al revelarse', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261223120000_desempate_secreto.sql', import.meta.url), 'utf8');
+  assert.match(sql, /alter table public\.tiebreak_draws enable row level security/);
+  assert.match(sql, /revoke all on function public\._tiebreak_draw\(uuid\) from public, anon, authenticated/);
+  assert.match(sql, /grant execute on function public\.tiebreak_course\(uuid\) to authenticated/);
+  assert.match(sql, /raise exception 'not_ready'/);
+  const fn = readFileSync(new URL('../supabase/functions/submit-hole/index.ts', import.meta.url), 'utf8');
+  assert.match(fn, /admin\.rpc\('_tiebreak_draw'/);
+  assert.doesNotMatch(fn, /tiebreakCourseId/);
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /const courseId = await revealTiebreak\(live\);/);
+  const svc = readFileSync(new URL('../src/match/TournamentService.js', import.meta.url), 'utf8');
+  assert.match(svc, /'tiebreak_course', \{ p_t: matchId \}/);
+});
