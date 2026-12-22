@@ -6,8 +6,6 @@ register('skins', {
   filtersLabel: 'Filtros de skins',
   all: 'Todas',
   owned: 'Solo desbloqueadas',
-  collection: 'Colección',
-  allCollections: 'Todas las colecciones',
   listLabel: 'Skins',
   empty: 'Ninguna skin cumple estos filtros.',
   loadError: 'No se han podido cargar las skins. Prueba otra vez.',

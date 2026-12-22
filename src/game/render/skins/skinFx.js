@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BALL_R } from '../../physics.js';
 import { AdditiveParticles, GroundDecals, RibbonTrail, Shockwaves, Trail } from '../effects.js';
+import { RockTrail } from './rockTrail.js';
 import { SKIN_SPRITES, releaseSkinSpriteAtlas, skinSpriteAtlas, softDotTexture } from '../textures.js';
 import { REDUCED_SPEED, STILL_TIME, calmList, continuousOpen, echoRing, hitList, particleLimit, reducedCount, reducedMotion, ribbonNoise, ribbonWave, sinkBurstAllowed, sinkDecalAllowed, trailRate } from './fxRules.js';
 
@@ -42,6 +43,22 @@ const WALL = {
 
 /** Firmas por skin (conceptos estrella). Solo lo que se aparta del tier. */
 const SIG = {
+  galaxy: {
+    // golpe: estrellas azul-ámbar + un destello; pared: chispas de polvo estelar
+    hit: [P('spark', 10, 4, 0.8, 0.1, 0.6, '#9FD8FF', { grav: 2 }), P('spark', 5, 3, 0.8, 0.09, 0.5, '#FFC27A', { grav: 2 }), P('soft', 2, 1, 1, 0.4, 0.35, 'accent', { drag: 3, grow: 1.5 })],
+    wall: [P('spark', 7, 3, 0.5, 0.09, 0.4, '#9FD8FF', { dir: 'normal', grav: 4 })],
+    trail: P('spark', 1, 0.4, 1, 0.07, 0.7, '#FFE9C8', { grav: 0.5 }),
+    // rastro de asteroides y meteoritos reales (RockTrail: una InstancedMesh). `hotSpecs` = destello aditivo de un meteorito
+    // recién nacido; `streakSpecs` = meteoro rápido hacia atrás.
+    rocks: {
+      rate: 7,
+      hot: 0.28,
+      hotSpecs: [P('ember', 6, 2.2, 0.8, 0.07, 0.5, '#FF7A1A', { grav: 0.6 })], // chispazo al nacer (sin halo redondo)
+      tailSpecs: [P('ember', 1, 1.4, 0.12, 0.09, 0.45, '#FF5A14', { dir: 'back', grav: -0.3, drag: 1.2 }), P('soft', 1, 0.9, 0.1, 0.16, 0.3, '#FF8A2A', { dir: 'back', drag: 2, grow: -0.5 })], // cola de fuego alineada con el avance
+      streakSpecs: [P('streak', 1, 7, 0, 0.8, 0.3, '#FFE9C8', { dir: 'back', drag: 0.8 }), P('spark', 6, 10, 0.02, 0.07, 0.35, '#FFD9A0', { dir: 'back', drag: 0.9 })],
+    },
+    c2: '#35D6FF',
+  },
   kintsugi_neon: {
     hit: [P('shard', 9, 4, 0.6, 0.1, 0.7, '#E8B64A', { grav: 6 }), P('spark', 4, 2, 1, 0.14, 0.2, '#FFE6FF')],
     wall: [P('spark', 8, 3, 0.5, 0.1, 0.4, '#E205FF', { dir: 'normal', grav: 4 })],
@@ -106,16 +123,14 @@ const SIG = {
   // estela, en radios bajo el centro), `wave` (onda lateral de la cinta), `hitEcho`/`sinkEcho`
   // (segundo anillo retrasado) y `rmDropSink`. sinkFountain admite una lista de emisores.
   antimatter_void: {
-    // implosión violeta con chispas cian que caen al centro (la «singularidad»)
-    hit: [P('soft', 6, 2.5, 0, 0.13, 0.45, 'accent', { dir: 'in' }), P('spark', 5, 3, 0, 0.08, 0.4, 'secondary', { dir: 'in', spin: 4 })],
-    wall: [P('shard', 5, 2.5, 0.5, 0.08, 0.4, 'accent', { dir: 'normal', grav: 4, rot: 'rand' }), P('spark', 3, 1.5, 0, 0.07, 0.35, 'secondary', { dir: 'in' })],
-    // «particle decay trail»: motas que se quedan atrás, atraídas hacia la bola, y se apagan despacio
-    trail: P('spark', 1, 0.6, 0.6, 0.09, 0.9, 'glow', { dir: 'in', att: 5 }),
-    sinkFountain: P('soft', 10, 2, 0, 0.1, 0.6, 'accent', { dir: 'in', att: 6 }),
-    sinkBurst: P('spark', 6, 2.5, 0.6, 0.08, 0.5, 'glow', { dir: 'up', up: 2, grav: 5 }),
+    // bloque inerte y pesado: esquirlas de metal y polvo que caen a plomo, sin energía ni imanes
+    hit: [P('shard', 6, 2.8, 0.7, 0.11, 0.5, '#8A82A8', { grav: 9, rot: 'rand', spin: 6 }), P('soft', 3, 1, 1, 0.3, 0.45, '#4A4458', { drag: 3, grow: 1.2 })],
+    wall: [P('shard', 5, 2.5, 0.5, 0.09, 0.45, '#8A82A8', { dir: 'normal', grav: 8, rot: 'rand' }), P('soft', 2, 0.8, 0.8, 0.3, 0.4, '#4A4458', { dir: 'normal', drag: 3, grow: 1.2 })],
+    trail: P('shard', 1, 0.4, 0.8, 0.05, 0.5, '#6F6888', { grav: 5, rot: 'rand' }),
+    sinkFountain: P('shard', 10, 2, 0.4, 0.09, 0.7, '#8A82A8', { dir: 'up', up: 3, grav: 9, rot: 'rand' }),
+    sinkBurst: P('soft', 4, 1.5, 1, 0.35, 0.6, '#4A4458', { drag: 2.5, grow: 1.4 }),
     sinkDecal: { r: 0.5, col: '#000000', life: 2, add: false, op: 0.9 },
-    wave: { amp: 0.09, freq: 1.5, speed: 0.8 }, // «lensing warp trail» trenzada
-    attractRoll: true, attractSink: true, c2: '#38BDF8',
+    c2: '#4A4458',
   },
   tormenta_voltaica: {
     // estrella blanca de rayos + chispas cian (golpe de la hoja)
@@ -161,6 +176,27 @@ const SIG = {
     rmNoSinkDecal: true,
     c2: '#4B6BFF',
   },
+  // ---------------- trofeos del ranking mensual e histórico
+  rank_mensual: {
+    // ventisca de la cumbre: copos al rodar y al golpear
+    hit: [P('flake', 8, 3.5, 0.8, 0.1, 0.6, '#ffffff', { grav: 2, spin: 4 }), P('spark', 4, 2.5, 0.8, 0.09, 0.4, '#ffe08a')],
+    trail: P('flake', 1, 0.3, 1, 0.08, 0.8, '#ffd9f4', { grav: 0.8, spin: 3 }),
+    c2: '#ffd9f4',
+  },
+  rank_mensual_oro: {
+    // lluvia de monedas y brillo real
+    hit: [P('coin', 7, 3.8, 0.7, 0.12, 0.8, '#ffc83d', { grav: 8, spin: 8 }), P('spark', 5, 2.5, 1, 0.1, 0.4, '#fff1d6')],
+    trail: P('spark', 1, 0.4, 1, 0.08, 0.8, '#ffc83d', { grav: 1.5 }),
+    sinkFountain: P('coin', 26, 3, 0.35, 0.12, 1.1, '#ffc83d', { dir: 'up', up: 4, grav: 8, spin: 8 }),
+    c2: '#ef4444',
+  },
+  rank_historico: {
+    // flashes de fotógrafos y confeti dorado y coral
+    hit: [P('spark', 5, 1.5, 1, 0.2, 0.18, '#ffffff', { drag: 4 }), P('shard', 6, 4, 0.7, 0.09, 0.7, '#ffd23f', { grav: 6, spin: 6, rot: 'rand' })],
+    trail: P('spark', 1, 0.3, 1, 0.09, 0.6, '#ffd23f', { grav: 0.5 }),
+    sinkFountain: [P('shard', 20, 3.5, 0.45, 0.1, 1.1, '#ffd23f', { dir: 'up', up: 4, grav: 6, spin: 8, rot: 'rand' }), P('shard', 12, 3, 0.55, 0.1, 1.1, '#ff5a6e', { dir: 'up', up: 4, grav: 6, spin: 8, rot: 'rand' })],
+    c2: '#ff5a6e',
+  },
 };
 
 /** Solo lectura, para tests de presupuesto. */
@@ -202,6 +238,8 @@ export class SkinFX {
     this.echo = null;
     this.echoX = this.echoZ = 0;
     this.lastPos = new THREE.Vector3();
+    this.rocks = null; // RockTrail (galaxy): creación perezosa
+    this.rocksLevel = -1;
 
     this.ribbon = null;
     this.ribbonSegments = 0;
@@ -266,6 +304,7 @@ export class SkinFX {
     const lv = typeof level === 'string' ? LEVEL_IDS[level] ?? 1 : Math.max(0, Math.min(2, level | 0));
     if (lv === this.level) return;
     this.level = lv;
+    if (this.rocks) this.#disposeRocks(); // se recrea con el tamaño del nuevo nivel
     const L = (this.L = LEVELS[lv]);
     this.particles.setLimit(particleLimit(L.particles, L.name, this.fx.maxParticles));
     this.decals.setLimit(L.decals);
@@ -336,6 +375,24 @@ export class SkinFX {
     if (this.disc) this.disc.visible = lv >= 1;
   }
 
+  #disposeRocks() {
+    this.rocks?.dispose();
+    this.rocks = null;
+  }
+
+  #ensureRocks() {
+    const cfg = this.sig.rocks;
+    this.rocks = new RockTrail(this.scene, {
+      level: this.level,
+      rate: cfg.rate,
+      hot: cfg.hot,
+      seed: this.seed,
+      onHot: (x, y, z) => this.#emitAll(cfg.hotSpecs, x, y, z, 0, 0, 0, 1),
+      onTail: (x, y, z, dx, dz) => this.#emitAll(cfg.tailSpecs, x, y, z, dx, 0, dz, 1),
+      onStreak: (x, y, z, dx, dz) => this.#emitAll(cfg.streakSpecs, x, y, z, dx, 0, dz, 1),
+    });
+  }
+
   #disposeAura() {
     this.aura.removeFromParent();
     this.aura.material.map?.dispose();
@@ -362,7 +419,9 @@ export class SkinFX {
           return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
         void main(){
           vec2 q = vUv - 0.5; float r = length(q) * 2.0; float a = atan(q.y, q.x);
-          float n = vn(vec2(a * 3.0 + uTime * 2.5, r * 9.0 - uTime));
+          // tres brazos en espiral que caen hacia dentro, como el disco pintado en la bola
+          float arms = 0.5 + 0.5 * sin(a * 3.0 + log(max(r, 0.05)) * 13.0 - uTime * 3.2);
+          float n = arms * arms * (0.6 + 0.8 * vn(vec2(cos(a) * 3.0 + r * 9.0, sin(a) * 3.0 - uTime)));
           float band = smoothstep(0.3, 0.45, r) * (1.0 - smoothstep(0.75, 1.0, r));
           vec3 col = mix(c0, c1, smoothstep(0.35, 0.6, r)); col = mix(col, c2, smoothstep(0.6, 1.0, r));
           float k = band * (0.45 + 0.8 * n);
@@ -621,6 +680,16 @@ export class SkinFX {
       }
     }
 
+    // rastro de rocas (galaxy): solo nace con la bola en movimiento y sin la bandera; las vivas terminan su vida siempre
+    if (this.sig.rocks) {
+      const jump = Math.abs(pos.x - this.lastPos.x) + Math.abs(pos.z - this.lastPos.z) > 3; // respawn: sin velocidad
+      const vx = jump ? 0 : (pos.x - this.lastPos.x) / Math.max(dt, 1e-4), vz = jump ? 0 : (pos.z - this.lastPos.z) / Math.max(dt, 1e-4);
+      const emitting = moving && speed > 0.6 && !rm;
+      if (!this.rocks && emitting) this.#ensureRocks();
+      if (this.rocks) this.rocks.update(dt, pos, vx, vz, moving, speed, emitting);
+    }
+    this.lastPos.copy(pos);
+
     this.particles.update(dt);
     this.decals.update(dt);
     this.shock.update(dt);
@@ -636,6 +705,7 @@ export class SkinFX {
     if (this.aura) dc++;
     if (this.shell) dc++;
     if (this.disc?.visible) dc++;
+    if (this.rocks?.mesh.visible) dc++;
     return { level: this.level, particles: this.particles.n, particleLimit: this.particles.limit, persistentDrawCalls: dc, decalLimit: this.decals.limit };
   }
 
@@ -644,6 +714,8 @@ export class SkinFX {
     this.particles.clear();
     this.decals.clear();
     this.ribbon?.clear();
+    this.rocks?.clear();
+    this.lastPos.set(1e9, 0, 1e9); // evita un salto de velocidad al reaparecer
     this.sinkT = -1;
     this.echo = null;
     this.impact = 0;
@@ -656,6 +728,7 @@ export class SkinFX {
     this.disposed = true;
     this.ribbon?.dispose();
     this.pointTrail?.dispose();
+    this.#disposeRocks();
     if (this.aura) this.#disposeAura();
     if (this.shell) this.#disposeShell();
     if (this.disc) {
