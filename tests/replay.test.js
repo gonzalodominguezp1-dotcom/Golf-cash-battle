@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, dcos, dsin, isMoving, quantizeShot, segmentsOf, shotVelocity, step } from '../src/game/physics.js';
 import { replayHole } from '../src/game/replay.js';
-import { COURSES, TIEBREAK_COURSE } from '../src/game/courses.js';
+import { COURSES } from './helpers/catalog.js';
 
 test('seno y coseno deterministas casi iguales a Math', () => {
   for (let x = -1300; x < 1300; x += 0.737) {
@@ -21,7 +21,7 @@ function playLikeClient(course, seed, maxStrokes = 8) {
   const shots = [];
   let tick = 0, wait = 60 + Math.floor(rng() * 200), result = null;
   while (tick < 120 * 120 && !result) {
-    if (!isMoving(ball) && --wait <= 0 && shots.length < (course.noCup ? 1 : maxStrokes)) {
+    if (!isMoving(ball) && --wait <= 0 && shots.length < maxStrokes) {
       const yaw = Math.atan2(course.cup[0] - ball.x, -(course.cup[1] - ball.z)) + (rng() - 0.5) * 0.6;
       const q = quantizeShot(yaw, 0.2 + rng() * 0.8);
       Object.assign(ball, shotVelocity(q.yaw, q.power));
@@ -32,7 +32,7 @@ function playLikeClient(course, seed, maxStrokes = 8) {
     tick++;
     const r = step(course, segs, ball, tick * DT, DT);
     if (r.sunk) result = { strokes: shots.length, sunk: true };
-    else if (was && !isMoving(ball) && (course.noCup || shots.length >= maxStrokes)) {
+    else if (was && !isMoving(ball) && shots.length >= maxStrokes) {
       result = { strokes: shots.length, sunk: false, distance: Math.sqrt((ball.x - course.cup[0]) * (ball.x - course.cup[0]) + (ball.z - course.cup[1]) * (ball.z - course.cup[1])) };
     }
   }
@@ -41,7 +41,7 @@ function playLikeClient(course, seed, maxStrokes = 8) {
 
 test('el servidor obtiene los mismos golpes que el cliente en todos los hoyos', () => {
   let checked = 0;
-  for (const course of [...COURSES, TIEBREAK_COURSE]) {
+  for (const course of COURSES) {
     for (let seed = 1; seed <= 40; seed++) {
       const { shots, result } = playLikeClient(course, seed * 7919, course.maxStrokes ?? 8);
       if (!result) continue;
@@ -49,7 +49,6 @@ test('el servidor obtiene los mismos golpes que el cliente en todos los hoyos', 
       assert.equal(r.ok, true, `${course.name} ${seed}: ${r.reason}`);
       assert.equal(r.strokes, result.strokes);
       assert.equal(r.sunk, result.sunk);
-      if (course.noCup) assert.equal(r.distance, result.distance);
       checked++;
     }
   }
@@ -72,8 +71,6 @@ test('no se puede inventar el resultado', () => {
   assert.equal(replayHole(course, [{ tick: 10, yaw: 0, power: 0.5 }, { tick: 10, yaw: 0, power: 0.5 }]).reason, 'bad_tick');
   // un solo golpe flojo no termina el hoyo
   assert.equal(replayHole(course, [{ tick: 10, yaw: 0, power: 0.1 }]).reason, 'unfinished');
-  // el desempate es de un tiro
-  assert.equal(replayHole(TIEBREAK_COURSE, [{ tick: 1, yaw: 0, power: 0.5 }, { tick: 900, yaw: 0, power: 0.5 }]).reason, 'too_many_shots');
 });
 
 test('ocho golpes sin embocar cuentan como el máximo', () => {

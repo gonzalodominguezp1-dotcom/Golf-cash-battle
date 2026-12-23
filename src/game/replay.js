@@ -14,7 +14,7 @@ const SETTLE_TICKS = 120 * 30; // tras el último golpe se espera a que pare la 
 
 /**
  * Devuelve { ok, reason?, strokes, sunk, sunkTick, timedOut, distance, waits }.
- * distance es lo que queda hasta el hoyo (o la diana del desempate) cuando la
+ * distance es lo que queda hasta el hoyo cuando la
  * bola se para. sunkTick es el paso en el que entró (para el contador de
  * tiempo). waits[i] son los pasos que llevaba la bola parada antes del golpe i
  * (el antibots lo usa para ver si alguien tira sin pararse a apuntar).
@@ -27,10 +27,9 @@ export function replayHole(course, shots, { maxStrokes: base = 8, endTick = null
   const maxStrokes = course.maxStrokes ?? base;
   const fail = (reason) => ({ ok: false, reason, strokes: 0, sunk: false, sunkTick: null, timedOut: false, distance: null, waits: [] });
   const timed = endTick !== null && endTick !== undefined;
-  if (timed && (course.noCup || !Number.isInteger(endTick) || endTick < 1 || endTick > MAX_HOLE_TICKS)) return fail('bad_end');
+  if (timed && (!Number.isInteger(endTick) || endTick < 1 || endTick > MAX_HOLE_TICKS)) return fail('bad_end');
   if (!Array.isArray(shots) || (shots.length === 0 && !timed)) return fail('no_shots');
-  const limit = course.noCup ? 1 : maxStrokes;
-  if (shots.length > limit) return fail('too_many_shots');
+  if (shots.length > maxStrokes) return fail('too_many_shots');
   let prev = -1;
   for (const s of shots) {
     if (!s || !Number.isInteger(s.tick) || s.tick <= prev || s.tick > MAX_HOLE_TICKS) return fail('bad_tick');
@@ -68,7 +67,6 @@ export function replayHole(course, shots, { maxStrokes: base = 8, endTick = null
     if (wasMoving && !isMoving(ball)) restSince = tick + 1;
     if (next === shots.length && wasMoving && !isMoving(ball)) {
       // la bola se ha parado tras el último golpe
-      if (course.noCup) return { ok: true, strokes: 1, sunk: false, sunkTick: null, timedOut: false, distance: dist(), waits };
       if (shots.length >= maxStrokes) return { ok: true, strokes: maxStrokes, sunk: false, sunkTick: null, timedOut: false, distance: dist(), waits };
     }
   }

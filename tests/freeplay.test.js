@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSES, TIEBREAK_COURSE } from '../src/game/courses.js';
+import { COURSES } from '../src/game/courses.js';
 import { DT, segmentsOf, step, isMoving, shotVelocity } from '../src/game/physics.js';
 import { Progress } from '../src/progress/Progress.js';
 import { LocalWallet } from '../src/wallet/LocalWallet.js';
 
-test('catálogo completo de 25 hoyos para selector de juego libre', () => {
-  assert.equal(COURSES.length, 25, 'debe haber exactamente 25 hoyos disponibles');
+test('catálogo completo de 17 hoyos para selector de juego libre', () => {
+  assert.equal(COURSES.length, 17, 'debe haber exactamente 17 hoyos en juego (7 retirados, sin desempate, sin Cascadas)');
   for (let i = 0; i < COURSES.length; i++) {
     const c = COURSES[i];
     assert.ok(c.name && typeof c.name === 'string', `hoyo ${i + 1} debe tener nombre`);
@@ -15,7 +15,6 @@ test('catálogo completo de 25 hoyos para selector de juego libre', () => {
     assert.ok(Array.isArray(c.cup) && c.cup.length === 2, `hoyo ${i + 1} debe tener cup`);
     assert.ok(c.theme && typeof c.theme === 'string', `hoyo ${i + 1} debe tener tema`);
   }
-  assert.equal(TIEBREAK_COURSE.noCup, true, 'el hoyo de desempate no tiene hoyo y es diana');
 });
 
 test('modo libre: cálculo de límite de tiempo desactivado cuando timeLimit es null o 0', () => {

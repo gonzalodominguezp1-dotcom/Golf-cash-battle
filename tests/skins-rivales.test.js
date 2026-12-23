@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { toPlayer } from '../src/match/playerRules.js';
 import { botLook, botSkinsOf, buildRoster, withBotSkins } from '../src/match/liveRules.js';
 import { ghostHandleFor, ghostKey, ghostLooks, prepareGhostHandles, rivalLook, skinLook } from '../src/game/rivalSkins.js';
-import { CHALLENGES, SKINS, skinById } from '../src/progress/skins.js';
+import { CHALLENGES, SKINS, isTrophySkin, skinById } from '../src/progress/skins.js';
 
 // ---------- del servidor al cliente ----------
 
@@ -26,11 +26,11 @@ test('skin desconocida en el cliente: classic', () => {
 });
 
 test('skinLook limpia el seed: entero entre 0 y 999, si no 0', () => {
-  assert.equal(skinLook({ id: 'mint', seed: 12.7 }).seed, 12);
-  assert.equal(skinLook({ id: 'mint', seed: 5000 }).seed, 999);
-  assert.equal(skinLook({ id: 'mint', seed: -3 }).seed, 0);
-  assert.equal(skinLook({ id: 'mint', seed: 'x' }).seed, 0);
-  assert.equal(skinLook({ id: 'mint' }).seed, 0);
+  assert.equal(skinLook({ id: 'turquesa_pulida', seed: 12.7 }).seed, 12);
+  assert.equal(skinLook({ id: 'turquesa_pulida', seed: 5000 }).seed, 999);
+  assert.equal(skinLook({ id: 'turquesa_pulida', seed: -3 }).seed, 0);
+  assert.equal(skinLook({ id: 'turquesa_pulida', seed: 'x' }).seed, 0);
+  assert.equal(skinLook({ id: 'turquesa_pulida' }).seed, 0);
 });
 
 test('rivalLook da la skin del catálogo y una instancia con su seed', () => {
@@ -101,7 +101,7 @@ test('bot: nunca lleva una skin de trofeo (ranking ni prestigio)', () => {
   for (let i = 0; i < 400; i++) {
     for (const b of ['bot1', 'bot4']) {
       const skin = skinById(botLook(`t${i}`, b).id);
-      assert.ok(!['ranking', 'prestigio'].includes(skin.collection), `${skin.id} es de ${skin.collection}`);
+      assert.ok(!isTrophySkin(skin), `${skin.id} es un trofeo`);
     }
   }
 });
@@ -109,13 +109,13 @@ test('bot: nunca lleva una skin de trofeo (ranking ni prestigio)', () => {
 test('withBotSkins: rellena la skin de los bots sin ella y deja la de los demás', () => {
   const players = [
     { id: 'bot1', isBot: true },
-    { id: 'bot2', isBot: true, skin: { id: 'mint', seed: 2 } },
+    { id: 'bot2', isBot: true, skin: { id: 'turquesa_pulida', seed: 2 } },
     { id: 'x', remote: {}, skin: { id: 'gold', seed: 9 } },
     { id: 'y', remote: {} },
   ];
   const out = withBotSkins('m9', players);
   assert.deepEqual(out[0].skin, botLook('m9', 'bot1'));
-  assert.deepEqual(out[1].skin, { id: 'mint', seed: 2 });
+  assert.deepEqual(out[1].skin, { id: 'turquesa_pulida', seed: 2 });
   assert.deepEqual(out[2].skin, { id: 'gold', seed: 9 });
   assert.deepEqual(out[3].skin, { id: 'classic', seed: 0 });
   assert.equal(players[0].skin, undefined, 'no muta la entrada');
@@ -170,7 +170,7 @@ test('F3: lo preparado para el hoyo siguiente se reutiliza al montar los rivales
 });
 
 test('ghostLooks conserva los { id, seed } de la lista; sin lista, nada', () => {
-  const list = [{ id: 'mint', seed: 4 }, { id: 'galaxy', seed: 77 }];
+  const list = [{ id: 'turquesa_pulida', seed: 4 }, { id: 'galaxy', seed: 77 }];
   assert.deepEqual(ghostLooks(list), list);
   assert.deepEqual(ghostLooks(2), []);
   assert.deepEqual(ghostLooks(undefined), []);
@@ -293,7 +293,7 @@ const kindOf = (stat) => stat.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase();
 
 test('migración: las skins de ranking solo se publican con su premio en ranking_awards', () => {
   const fn = publicSkinFn(readFileSync(new URL(MIG, import.meta.url), 'utf8'));
-  const ranking = SKINS.filter((s) => s.collection === 'ranking');
+  const ranking = SKINS.filter((s) => s.id.startsWith('rank_'));
   assert.ok(ranking.length >= 5);
   for (const s of ranking) {
     const kind = kindOf(challengeOf(s).stat);
@@ -305,7 +305,7 @@ test('migración: las skins de ranking solo se publican con su premio en ranking
 
 test('migración: las skins de prestigio solo se publican si la XP del servidor llega a su nivel', () => {
   const fn = publicSkinFn(readFileSync(new URL(MIG, import.meta.url), 'utf8'));
-  const prest = SKINS.filter((s) => s.collection === 'prestigio');
+  const prest = SKINS.filter((s) => s.id.startsWith('prestigio_'));
   assert.ok(prest.length >= 4);
   for (const s of prest) {
     const c = challengeOf(s);
@@ -335,9 +335,7 @@ test('migración: ramas de la validación (orden, falla cerrada, inventario para
     at = i;
   }
   // cada skin de esas colecciones empieza por su prefijo (si no, se saltaría la falla cerrada)
-  for (const s of SKINS.filter((x) => ['ranking', 'prestigio'].includes(x.collection))) {
-    assert.match(s.id, s.collection === 'ranking' ? /^rank_/ : /^prestigio_/);
-  }
+  for (const s of SKINS.filter(isTrophySkin)) assert.match(s.id, /^(rank_|prestigio_)/);
   // huevo_mio no tiene regla propia: sigue con la del inventario
   assert.doesNotMatch(fn, /huevo_mio/);
 });

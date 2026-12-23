@@ -4,6 +4,7 @@
 // main.js solo pasa datos. Contrato del modelo: 02-DOCS/wiki/ftd/pantallas-partida-rediseno.md §6.
 import './resultScreen.css';
 import { t } from '../screens/texts/index.js';
+import { readTiebreak } from '../game/courses.js';
 import '../screens/texts/results.js';
 import { icon } from './icons.js';
 import { onControl, swallow } from './keys.js';
@@ -14,6 +15,7 @@ import { installDocHidden } from './matchmakingView.js';
 import {
   bestHoleLine, cardStats, cardSummary, holeHero, legalLine, nearMiss, prizeLine, scoreLabel,
   scoreboard, scrollFor, streakLine, verdict, waitingTitle, winnersFirst,
+  tiebreakText,
 } from './resultRules.js';
 
 const ARM_MS = 900; // los botones no responden hasta que aparecen (toque accidental sobre «Volver a jugar»)
@@ -183,7 +185,7 @@ function detailsHtml(m) {
   const more = [];
   if (m.state === 'final') {
     if (m.tiebreak) {
-      more.push(`<span class="rs-line rs-line--tie">${esc(t('results.cardTiebreak', { d: m.tiebreak.mine.toFixed(2) }))} · ${esc(t('results.tiebreakPos', { n: m.tiebreak.position }))}</span>`);
+      more.push(`<span class="rs-line rs-line--tie">${esc(t('results.cardTiebreak', { r: tiebreakText(readTiebreak(m.tiebreak.mine)) }))} · ${esc(t('results.tiebreakPos', { n: m.tiebreak.position }))}</span>`);
     }
     const streak = streakLine(m.streak);
     if (streak) more.push(`<span class="rs-line rs-line--streak">${icon('fire')}${esc(streak)}</span>`);
@@ -215,7 +217,7 @@ function waitTexts(m) {
   return {
     clock: secs > 0 ? t('results.waitClock', { s: secs }) : '',
     prov: m.provisional ? t('results.provisional', { n: m.provisional.position }) : '',
-    note: [t('results.waitNote'), m.round === 'open' && t('results.waitNoteOpen'), m.round === 'done' && t('results.waitNoteDone')].filter(Boolean).join(' '),
+    note: [m.tiebreakers?.length && t('results.waitTiebreak', { names: listNames.format(m.tiebreakers) }), t('results.waitNote'), m.round === 'open' && t('results.waitNoteOpen'), m.round === 'done' && t('results.waitNoteDone')].filter(Boolean).join(' '),
   };
 }
 

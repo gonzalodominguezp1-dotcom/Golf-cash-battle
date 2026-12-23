@@ -288,7 +288,7 @@ export function buildEnvironment(scene, course, theme, rng) {
   // el modelo glTF del hoyo asienta sus estructuras (nodos vis_struct_*) en este terreno (courseModel.js)
   scene.userData.terrainHeightAt = heightAt;
   for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
-  if (grounded && !course.noCup && !course.race) {
+  if (grounded && !course.race) {
     // sin losa debajo, el terreno se vería dentro del agujero: se hunden los
     // vértices de las celdas que tocan el hoyo (quedan tapados por el green)
     const [hx, hz] = course.cup, cell = (size / seg) * (focus ? TERRAIN_FOCUS : 1) + CUP_R + 0.02;

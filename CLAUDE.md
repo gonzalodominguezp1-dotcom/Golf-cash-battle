@@ -28,11 +28,6 @@ Para un mapa, además:
 - Mide la dificultad con `node scripts/difficulty-lab.mjs "<nombre>"`.
 - Añade sus tests, pasa `pnpm test` y míralo jugando en el navegador antes de darlo por terminado.
 
-## Pendiente
-
-- **Islas en las Nubes en las mesas:** falta desplegar `submit-hole` y aplicar la migración, en local. Avisa de ello al empezar y
-  pregunta si se hace ahora; no toques producción sin un sí. Pasos: `02-DOCS/wiki/operacion/islas-en-mesas-pendiente.md`.
-
 ## Gestor de paquetes
 
 Usa siempre **pnpm** (`pnpm install`, `pnpm test`, `pnpm exec`, `pnpm dlx`). Nunca `npm` ni `npx`; no crees `package-lock.json`. Detalle en `02-DOCS/wiki/harness/decisions.md`.

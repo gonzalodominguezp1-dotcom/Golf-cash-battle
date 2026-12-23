@@ -1,7 +1,7 @@
 // Pantalla Mapas (T038): selector de juego libre. Solo el título y la rejilla de mapas: cada tarjeta lleva
-// nombre arriba, la vista previa y un botón «Practicar hoyo». Mismo flujo que siempre: ctx.actions.playFreePlay(índice | 'tiebreak').
+// nombre arriba, la vista previa y un botón «Practicar hoyo». Mismo flujo que siempre: ctx.actions.playFreePlay(índice).
 // El botón flotante «Lobby» (components.js) vuelve al hub. El resultado de la partida sigue en main.js y vuelve a esta ruta.
-import { COURSES, TIEBREAK_COURSE } from '../game/courses.js';
+import { COURSES } from '../game/courses.js';
 import { staticCoursePreview } from '../game/render/coursePreviewStatic.js';
 import { bindLobby, header, listState, lobbyButton } from './components.js';
 import { esc } from './shared.js';
@@ -18,7 +18,6 @@ const defaultLoadPreviews = () => import('../game/render/coursePreview.js');
 export function mount(root, ctx) {
   const scope = ctx.scope.child();
   const courses = ctx.courses ?? COURSES;
-  const tiebreak = ctx.tiebreak ?? TIEBREAK_COURSE;
   let gone = false, run = 0, sc = null;
 
   ctx.leavePlay?.(); // al entrar: cerrar final y sala en vivo, liberar la partida
@@ -69,7 +68,6 @@ export function mount(root, ctx) {
         <button type="button" class="primary map-play" data-play="race">${esc(t('maps.racePlay'))}</button>
         <button type="button" class="map-play map-friends" data-play="race-friends">${esc(t('maps.raceFriends'))}</button>
       </article>`);
-    list.push(card({ name: t('maps.tbName'), previewSrc: previews.get(tiebreak) ?? '', alt: t('maps.tbAlt'), play: 'tiebreak' }));
     return list.join('');
   };
 
@@ -90,14 +88,14 @@ export function mount(root, ctx) {
       }
       if (v === 'race') return ctx.actions.playRace?.();
       if (v === 'roulette') return ctx.actions.playRoulette?.();
-      ctx.actions.playFreePlay(v === 'tiebreak' ? 'tiebreak' : Number(v));
+      ctx.actions.playFreePlay(Number(v));
     });
   }
 
   // los mapas sin WebP pre-renderizado se dibujan con three.js (import() solo si hace falta)
   async function buildPreviews() {
     const previews = new Map();
-    const all = [...courses, tiebreak];
+    const all = courses;
     const missing = all.filter((c) => !staticCoursePreview(c));
     for (const c of all) previews.set(c, staticCoursePreview(c) ?? '');
     if (missing.length) {

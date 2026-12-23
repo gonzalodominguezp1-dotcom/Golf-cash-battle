@@ -7,18 +7,17 @@ const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), 
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
 const { buildCourse, wallBlocksBall, wallFamilyOf, WALL_FAMILY } = await import('../src/game/render/course.js');
-const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const { COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { WALL_HALF, inPit, wallSegmentsOf } = await import('../src/game/physics.js');
 const { WALL_BODY_H_NEW, WALL_BODY_H_OLD } = await import('../src/game/render/assets/wallsCommon.js');
 const { setQuality, quality } = await import('../src/game/render/quality.js');
 const { treeLevel } = await import('../src/game/render/assets/treeKit.js');
 
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 
 // Copia de WALL_FAMILY del laboratorio (src/lab/assets/examples.js), visto bueno del usuario.
 const EXPECTED = {
-  cascadas: 'stone',
   meadowDay: 'stone', meadow: 'stone', jungle: 'stone', sunset: 'stone', canyon: 'stone', night: 'stone', gardenNight: 'stone',
   beach: 'fence-beach', beachNight: 'fence-beach', autumn: 'fence-autumn',
   caldera: 'volcanic', volcano: 'volcanic',
@@ -33,7 +32,7 @@ const EXPECTED = {
   casino: 'casino',
   // 2026-12-15: La Estación Orbital estrena sus mamparos de casco de estación espacial
   space: 'space',
-  prisma: 'prisma',
+  galaxia: 'space',
 };
 // material del cuerpo que pone cada módulo (nombre o rasgo)
 const BODY = {
@@ -46,7 +45,6 @@ const BODY = {
   stadium: (m) => m.name === 'stadium-wall',
   casino: (m) => m.name === 'casino-wall',
   space: (m) => m.name === 'space-wall',
-  prisma: (m) => m.name === 'prisma-wall',
 };
 
 const view = (course) => {
@@ -113,17 +111,17 @@ test('muros: cada muro va de un extremo al otro de su segmento (WALL_HALF de má
 
 test('física: WALL_HALF y wallSegmentsOf no cambian (valores de antes)', () => {
   assert.equal(WALL_HALF, 0.15);
-  // los 17 hoyos de antes y el desempate (los hoyos nuevos van al final y no cuentan)
-  const before = [...COURSES.slice(0, 17), TIEBREAK_COURSE];
+  // los 17 hoyos de antes (los hoyos nuevos van al final y no cuentan)
+  const before = COURSES.slice(0, 17);
   const s = JSON.stringify(before.map(wallSegmentsOf));
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
     h = Math.imul(h, 0x01000193) >>> 0;
   }
-  assert.equal(s.length, 4789);
-  assert.equal(h.toString(16), '8cbdd917');
-  assert.equal(before.reduce((a, c) => a + wallSegmentsOf(c).length, 0), 191);
+  assert.equal(s.length, 4699);
+  assert.equal(h.toString(16), '59a23b51');
+  assert.equal(before.reduce((a, c) => a + wallSegmentsOf(c).length, 0), 187);
 });
 
 test('wallBlocksBall: usa la altura nueva del muro (0,37 + 0,04 de margen)', () => {
@@ -268,7 +266,7 @@ test('determinismo: el mismo hoyo da los mismos muros', () => {
 
 test('relieve: los muros siguen el césped (la Herradura y el Molino del Prado)', async () => {
   const { groundHeight } = await import('../src/game/render/terrain.js');
-  // (salvo los hoyos cuyo modelo trae sus propios muros, como La Ruta de las Cascadas: los del motor no se ven)
+  // (salvo los hoyos cuyo modelo trae sus propios muros: los del motor no se ven)
   for (const c of ALL.filter((c) => ((c.slopes ?? []).length || (c.mounds ?? []).length) && !c.model?.hide?.includes('walls'))) {
     const { scene } = view(c);
     assert.ok(wallGroups(scene).length > 0, c.name);

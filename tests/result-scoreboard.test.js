@@ -103,9 +103,9 @@ test('bots: en vivo van sin puesto y avisan de que no cobran; en prÃ¡ctica puntÃ
   assert.deepEqual(b.rows.map((r) => r.notes), [[], ['sin premio'], []]);
 });
 
-test('desempate: cada participante lleva su distancia con dos decimales', () => {
-  const b = scoreboard({ pars: [3], final: true, rows: [row('me', 1, [3], { tiebreak: 0.8 }), row('b', 2, [3], { tiebreak: 1.234 }), row('c', 3, [4])] });
-  assert.deepEqual(b.rows.map((r) => r.notes), [['Desempate 0.80 m'], ['Desempate 1.23 m'], []]);
+test('desempate: cada participante lleva sus golpes y su tiempo o distancia', () => {
+  const b = scoreboard({ pars: [3], final: true, rows: [row('me', 1, [3], { tiebreak: 3021.4 }), row('b', 2, [3], { tiebreak: 4501.234 }), row('c', 3, [4])] });
+  assert.deepEqual(b.rows.map((r) => r.notes), [['Desempate: 3 golpes en 21.4 s'], ['Desempate: 4 golpes, a 1.23 m'], []]);
 });
 
 test('el hoyo fuera de tiempo se dice en tu fila y solo en la tuya', () => {

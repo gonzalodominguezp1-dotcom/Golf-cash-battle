@@ -464,13 +464,15 @@ function noiseSrc() {
   return skinNoise;
 }
 
+let stripBus = null; // salida de las voces mientras se crean las de la ruleta (rouletteVoices); null = skinOut()
+
 // envolvente (ataque lineal, caída exponencial) y filtro opcional; devuelve la entrada
 function strip(t, dur, vol, { filter, attack = 0.003 } = {}) {
   const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, t);
   g.gain.linearRampToValueAtTime(vol, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  g.connect(skinOut());
+  g.connect(stripBus ?? skinOut());
   if (!filter) return g;
   const f = ctx.createBiquadFilter();
   f.type = filter.type;
@@ -971,6 +973,81 @@ function endJingle(won = false, position = 2) {
   return 4.5;
 }
 
+// ---- ruleta del desempate: tics, tensión, golpe final y entrada al mapa ----
+// Todas sus voces pasan por un bus propio para poder cortarlas de golpe si el aviso se cierra.
+
+let rouletteBus = null;
+
+/** Crea voces dentro del bus de la ruleta. No hace nada sin contexto, en silencio o en el final de partida. */
+function rouletteVoices(fn) {
+  if (!ctx || isMuted() || finale) return;
+  if (!rouletteBus) {
+    rouletteBus = ctx.createGain();
+    rouletteBus.connect(skinOut());
+  }
+  stripBus = rouletteBus;
+  try {
+    fn(ctx.currentTime + 0.005);
+  } finally {
+    stripBus = null;
+  }
+}
+
+const roulette = {
+  /** Tensión de fondo: un grave que se abre poco a poco y, desde `lastTick`, latidos que se aceleran hasta el golpe. */
+  suspense: (secs, lastTick) => rouletteVoices((t) => {
+    duckAmbient(secs + 2);
+    for (const detune of [-10, 10]) {
+      tone(t, secs, 0.2, 73.4, { type: 'sawtooth', detune, attack: secs * 0.95, filter: { type: 'lowpass', f: 160, to: 1100, q: 3 } });
+    }
+    tone(t + secs * 0.4, secs * 0.6, 0.07, 587, { attack: secs * 0.57, to: 622 }); // semitono que sube: no resuelve
+    let at = lastTick + 0.2;
+    for (let gap = 0.38; at < secs - 0.1; at += gap, gap *= 0.8) {
+      tone(t + at, 0.16, 0.6, 82, { to: 44, toT: 0.12 });
+      tone(t + at, 0.05, 0.12, 330, { type: 'triangle', to: 160 }); // para el altavoz del móvil, que no da graves
+    }
+  }),
+  /** Un mapa pasa por la marca. `slow` de 0 (a toda velocidad) a 1 (casi parada): más fuerte, más grave y con brillo. */
+  tick: (slow = 0) => rouletteVoices((t) => {
+    const f = 1500 - 650 * slow;
+    tone(t, 0.035 + 0.06 * slow, 0.2 + 0.4 * slow, f * vary(0.04), { type: 'triangle', to: f * 0.6, attack: 0.001 });
+    air(t, 0.012, 0.16 + 0.22 * slow, { type: 'bandpass', f: 3400, q: 2 }, 0.001);
+    if (slow > 0.55) glass(t, note(74 + Math.round((slow - 0.55) * 13)), 0.3 + slow * 0.4, 0.13 * slow);
+  }),
+  /** La rueda se para en el elegido: bombo, plato, acorde de metales (re mayor) y cristal que sube. */
+  impact: () => rouletteVoices((t) => {
+    tone(t, 1.3, 0.95, 98, { to: 30, toT: 0.9, attack: 0.002 });
+    tone(t, 0.3, 0.5, 220, { type: 'triangle', to: 70, toT: 0.2, attack: 0.001 });
+    air(t, 1.1, 0.55, { type: 'highpass', f: 3800, q: 0.5 }, 0.002);
+    for (const midi of [50, 57, 62, 66, 69]) {
+      for (const detune of [-8, 8]) {
+        tone(t + 0.02, 1.5, 0.13, note(midi), { type: 'sawtooth', detune, attack: 0.02, filter: { type: 'lowpass', f: 3400, to: 700, q: 0.9 } });
+      }
+    }
+    [74, 78, 81, 86, 90].forEach((midi, i) => glass(t + 0.1 + i * 0.07, note(midi), 1, 0.15));
+  }),
+  /** Zambullida en el mapa: aire y tono que suben durante `secs` y cortan justo al llenar la pantalla. */
+  dive: (secs) => rouletteVoices((t) => {
+    air(t, secs + 0.12, 0.6, { type: 'bandpass', f: 300, to: 6500, q: 1 }, secs);
+    tone(t, secs + 0.12, 0.18, 110, { type: 'sawtooth', to: 880, toT: secs, attack: secs, filter: { type: 'lowpass', f: 400, to: 5000, q: 2 } });
+  }),
+  /** Se abre el mapa: golpe hondo, acorde en alto y chispas. */
+  arrive: () => rouletteVoices((t) => {
+    tone(t, 0.9, 0.8, 74, { to: 33, toT: 0.6, attack: 0.003 });
+    air(t, 0.8, 0.35, { type: 'lowpass', f: 5000, to: 300 }, 0.01);
+    [74, 81, 86].forEach((midi, i) => glass(t + i * 0.05, note(midi), 1.5, 0.16));
+    crackle(t + 0.05, 12, 0.7, 0.18, { type: 'highpass', f: 5500, q: 0.6 });
+  }),
+  /** Corta todo lo que suene de la ruleta. */
+  stop: () => {
+    if (!rouletteBus) return;
+    const bus = rouletteBus;
+    rouletteBus = null;
+    bus.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+    setTimeout(() => bus.disconnect(), 300);
+  },
+};
+
 export const sfx = {
   hit: (power) => play('putt', { vol: 0.35 + power * 0.65, rate: vary() * (0.94 + power * 0.12) }),
   wall: (strength) => play('wall', { vol: Math.min(1, 0.15 + strength / 9), rate: vary(0.1) }),
@@ -989,6 +1066,7 @@ export const sfx = {
   rivalCup: (pan) => play('rivalCup', { vol: 0.5, pan }),
   rivalHit: (dist, pan) => play('putt', { vol: Math.max(0.05, 0.25 - dist * 0.02), rate: vary(0.1), pan }),
   skin: playSkin,
+  roulette,
   reward: {
     hold: holdCharge,
     riser: rewardRiser,
@@ -1366,80 +1444,12 @@ function synthAmbient(kind, g, amb) {
     sw.connect(sa).connect(bed.gain);
     sw.start();
     lfos.push(sw);
-  } else if (kind === 'prisma') {
-    // La Galaxia Arcoíris: un acorde suave que respira (cada voz a su ritmo) y campanillas de cristal de vez en cuando
-    const pad = ctx.createGain();
-    pad.gain.value = 0.22;
-    pad.connect(g);
-    for (const [f, rate] of [[196, 0.05], [246.9, 0.071], [293.7, 0.093], [440.4, 0.037]]) {
-      const o = ctx.createOscillator(), og = ctx.createGain(), lfo = ctx.createOscillator(), la = ctx.createGain();
-      o.frequency.value = f;
-      og.gain.value = 0.25;
-      lfo.frequency.value = rate;
-      la.gain.value = 0.2;
-      lfo.connect(la).connect(og.gain);
-      o.connect(og).connect(pad);
-      o.start();
-      lfo.start();
-      lfos.push(o, lfo);
-    }
-    const bell = () => {
-      const t = ctx.currentTime;
-      const base = [1046.5, 1174.7, 1318.5, 1568, 1760][Math.floor(Math.random() * 5)];
-      for (let i = 0; i < 3; i++) {
-        const o = ctx.createOscillator(), e = ctx.createGain();
-        const at = t + i * 0.16;
-        o.frequency.value = base * [1, 1.5, 2][i];
-        e.gain.setValueAtTime(0, at);
-        e.gain.linearRampToValueAtTime(0.09, at + 0.02);
-        e.gain.exponentialRampToValueAtTime(0.001, at + 1.4);
-        o.connect(e).connect(g);
-        o.start(at);
-        o.stop(at + 1.5);
-      }
-      timers.push(setTimeout(bell, 3500 + Math.random() * 6000));
-    };
-    timers.push(setTimeout(bell, 1800));
   } else if (kind === 'birds') {
     const loop = () => {
       chirp();
       timers.push(setTimeout(loop, 1800 + Math.random() * 4000));
     };
     timers.push(setTimeout(loop, 800));
-  } else if (kind === 'waterfall') {
-    // La Ruta de las Cascadas: rumor de agua (ruido ancho sin graves ni agudos, con un vaivén) y algún pájaro
-    const n = SR * 6;
-    const b = ctx.createBuffer(1, n, SR);
-    const d = b.getChannelData(0);
-    let lp = 0;
-    for (let i = 0; i < n; i++) {
-      lp += 0.35 * (Math.random() * 2 - 1 - lp);
-      d[i] = lp * 0.9;
-    }
-    src = ctx.createBufferSource();
-    src.buffer = b;
-    src.loop = true;
-    const hi = ctx.createBiquadFilter();
-    hi.type = 'highpass';
-    hi.frequency.value = 180;
-    const lo = ctx.createBiquadFilter();
-    lo.type = 'lowpass';
-    lo.frequency.value = 2400;
-    const bed = ctx.createGain();
-    bed.gain.value = 0.55;
-    src.connect(hi).connect(lo).connect(bed).connect(g);
-    src.start();
-    const sw = ctx.createOscillator(), sa = ctx.createGain();
-    sw.frequency.value = 0.09;
-    sa.gain.value = 0.08;
-    sw.connect(sa).connect(bed.gain);
-    sw.start();
-    lfos.push(sw);
-    const loop = () => {
-      chirp();
-      timers.push(setTimeout(loop, 5000 + Math.random() * 7000));
-    };
-    timers.push(setTimeout(loop, 2500));
   } else {
     // olas o viento: ruido filtrado con un vaivén lento
     const n = SR * 8;

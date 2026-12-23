@@ -186,7 +186,7 @@ function fitCameraToCourse(camera, center, dir, bounds) {
  * Si existe asset estático pre-renderizado, lo devuelve al instante (0 ms) sin usar Three.js.
  * Si se solicita dinámicamente o no existe asset, renderiza con WebGL y caché en memoria.
  *
- * @param {object} course Definición del hoyo (de COURSES o TIEBREAK_COURSE)
+ * @param {object} course Definición del hoyo (de COURSES)
  * @param {object} options Opciones de tamaño, formato y forzado dinámico
  * @returns {string} URL de la imagen estática o data URL (WebP)
  */
@@ -273,7 +273,7 @@ export function getCoursePreview(course, { width = 1600, height = 900, format = 
     const hy = groundHeight(course, hx, hz);
     const cupRing = new THREE.Mesh(
       new THREE.RingGeometry(CUP_R * 1.3, CUP_R * 2.1, 32),
-      new THREE.MeshBasicMaterial({ color: course.noCup ? 0xf59e0b : 0x38bdf8, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
     );
     cupRing.rotation.x = -Math.PI / 2;
     cupRing.position.set(hx, hy + 0.015, hz);

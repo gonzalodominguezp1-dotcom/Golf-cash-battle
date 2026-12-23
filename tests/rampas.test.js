@@ -8,7 +8,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 const THREE = await import('three');
 const { RAMP_CALLS, RAMP_FICHAS, RAMP_KINDS, RAMP_SURF, RAMP_TRIS, makeRamp, rampRotation, rampSize, rampStyleOf } = await import('../src/game/render/assets/rampas.js');
 const { rampHeight } = await import('../src/game/physics.js');
-const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const { COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { qualityPreset } = await import('../src/game/render/quality.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
@@ -17,7 +17,7 @@ await import('../src/lab/assets/rampasEjemplos.js');
 
 const LEVELS = ['low', 'medium', 'high'];
 const SEEDS = Array.from({ length: 30 }, (_, i) => 1 + i * 7919);
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 const WITH_RAMPS = ALL.filter((c) => c.ramps?.length);
 const RAMP_THEMES = [...new Set(WITH_RAMPS.map((c) => c.theme))];
 
@@ -50,7 +50,7 @@ function insideWedge(p, W, L, h, slab, inset) {
 }
 
 test('fichas: cada tema con rampas tiene la suya, completa y sin compartir objetos', () => {
-  assert.deepEqual(RAMP_THEMES.sort(), ['caldera', 'cascadas', 'glacier', 'heaven', 'jungle', 'meadowDay', 'prisma', 'skyIsles', 'space', 'stadium', 'volcano']);
+  assert.deepEqual(RAMP_THEMES.sort(), ['caldera', 'galaxia', 'glacier', 'heaven', 'jungle', 'meadowDay', 'skyIsles', 'space', 'stadium', 'volcano']);
   const keys = Object.keys(RAMP_FICHAS.caldera).sort();
   for (const id of RAMP_THEMES) {
     const s = RAMP_FICHAS[id];

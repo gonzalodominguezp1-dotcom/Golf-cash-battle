@@ -172,7 +172,7 @@ test('tagLayer: marca lo añadido desde `from` sin pisar capas ya puestas', () =
 // --- montaje en la pista (buildCourse) con un glTF de prueba metido en la caché ---
 const { buildCourse } = await import('../src/game/render/course.js');
 const { primeCourseModel } = await import('../src/game/render/courseModel.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { wallSegmentsOf } = await import('../src/game/physics.js');
 
@@ -197,7 +197,7 @@ function fakeGltf(course) {
 }
 
 test('el hoyo con modelo: monta el modelo, oculta sus capas y nunca la copa, bandera, tee ni obstáculos', () => {
-  const course = COURSES.find((c) => c.model);
+  const course = COURSES.find((c) => c.model?.url);
   assert.ok(course, 'hay un hoyo con modelo');
   const theme = THEMES[course.theme];
   primeCourseModel(course.model.url, fakeGltf(course));
@@ -245,7 +245,7 @@ test('el hoyo con modelo: monta el modelo, oculta sus capas y nunca la copa, ban
 });
 
 test('sin modelo cargado (falló o no ha llegado): la pista de siempre, nada oculto', () => {
-  const course = COURSES.find((c) => c.model);
+  const course = COURSES.find((c) => c.model?.url);
   primeCourseModel(course.model.url, null);
   const scene = new THREE.Scene();
   const view = buildCourse(scene, course, THEMES[course.theme]);
@@ -256,7 +256,7 @@ test('sin modelo cargado (falló o no ha llegado): la pista de siempre, nada ocu
 });
 
 test('montaje diferido (show: false) y dispose: libera solo los materiales propios de los muros', () => {
-  const course = COURSES.find((c) => c.model);
+  const course = COURSES.find((c) => c.model?.url);
   primeCourseModel(course.model.url, fakeGltf(course));
   const scene = new THREE.Scene();
   primeCourseModel(course.model.url, null);
@@ -283,7 +283,7 @@ test('montaje diferido (show: false) y dispose: libera solo los materiales propi
 });
 
 test('un fallo al montar el modelo no rompe la pista: null y aviso', () => {
-  const course = COURSES.find((c) => c.model);
+  const course = COURSES.find((c) => c.model?.url);
   const bad = fakeGltf(course);
   bad.scene.clone = () => { throw new Error('roto'); };
   primeCourseModel(course.model.url, bad);
@@ -302,7 +302,7 @@ test('un fallo al montar el modelo no rompe la pista: null y aviso', () => {
 });
 
 test('las estructuras vis_struct_* asientan en el terreno del motor (si la escena lo tiene)', () => {
-  const course = COURSES.find((c) => c.model);
+  const course = COURSES.find((c) => c.model?.url);
   const g = fakeGltf(course);
   const temple = new THREE.Group();
   temple.name = 'vis_struct_temple';

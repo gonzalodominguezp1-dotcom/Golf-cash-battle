@@ -13,7 +13,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 const { addWater, waterSupported, waterMaterial, waterPalette, waterShaderSource, WATER_MAX_CALLS } = await import('../src/game/render/assets/water.js');
 const { NEON_FX_BUDGET, NEON_WATER_MAX_CALLS, NEON_WATER, neonGlow, vaporPuff, dirtFade } = await import('../src/game/render/assets/neonWater.js');
 const { buildEnvironment } = await import('../src/game/render/environment.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { setQuality, isAutoQuality, getQuality } = await import('../src/game/render/quality.js');
 

@@ -3,9 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BALL_R, DT, isMoving, segmentsOf, step } from '../src/game/physics.js';
-import { COURSES, TIEBREAK_COURSE } from '../src/game/courses.js';
+import { COURSES } from './helpers/catalog.js';
 
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 const len = (r) => (r.dir[0] !== 0 ? r.w : r.d);
 const across = (r) => (r.dir[0] !== 0 ? r.d : r.w);
 const along = (r, x, z) => (x - r.x) * r.dir[0] + (z - r.z) * r.dir[1] + len(r) / 2;
@@ -42,8 +42,8 @@ function roll(c, [x, z], [dx, dz], v, each = () => {}, air = null) {
 
 const RAMPS = ALL.flatMap((c) => (c.ramps ?? []).map((r, i) => ({ c, r, i })));
 
-test("hay rampas en los hoyos (20) y todas en ejes", () => {
-  assert.equal(RAMPS.length, 20);
+test("hay rampas en los hoyos (18) y todas en ejes", () => {
+  assert.equal(RAMPS.length, 18);
   for (const { r } of RAMPS) assert.ok(Math.abs(r.dir[0]) + Math.abs(r.dir[1]) === 1);
 });
 

@@ -9,7 +9,9 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 const THREE = await import('three');
 const { BOOST_BEVEL, BOOST_BUDGET, BOOST_CALLS, BOOST_FICHAS, BOOST_FRAME, BOOST_KINDS, BOOST_LIFT, BOOST_SINK, BOOST_TOP, boostStyleOf, makeBoost } = await import('../src/game/render/assets/aceleradores.js');
 const { onBoost } = await import('../src/game/physics.js');
-const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const { COURSES } = await import('./helpers/catalog.js');
+// el laboratorio enseña solo hoyos en juego: los temas de los retirados se quedan sin maqueta
+const { COURSES: LIVE } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { qualityPreset } = await import('../src/game/render/quality.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
@@ -18,7 +20,7 @@ await import('../src/lab/assets/aceleradoresEjemplos.js');
 
 const LEVELS = ['low', 'medium', 'high'];
 const SEEDS = Array.from({ length: 30 }, (_, i) => 1 + i * 7919);
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 /** Cada acelerador real con su hoyo y su tema. */
 const BOOSTS = ALL.flatMap((c) => (c.boosts ?? []).map((b, i) => ({ c, b, i, theme: THEMES[c.theme] })));
 const FICHA_KEYS = ['kind', 'base', 'baseAlt', 'arrow', 'arrowEdge', 'frame', 'frameAlt', 'accent', 'speed', 'glow', 'pulse'];
@@ -92,9 +94,9 @@ function boostPrint(id, level) {
 
 test('hay 12 aceleradores, en los temas del inventario', () => {
   // 6 + los 4 de El Santuario Celestial (heaven) + los 4 de El Gran Estadio (stadium) + los 2 de La Estación Orbital (space)
-  // + los 6 de La Galaxia Arcoíris (prisma)
-  assert.equal(BOOSTS.length, 22);
-  assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'heaven', 'meadowDay', 'neonPink', 'snow', 'stadium', 'space', 'prisma'].sort());
+  // + los 8 de La Galaxia Arcoíris (galaxia)
+  assert.equal(BOOSTS.length, 24);
+  assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'heaven', 'meadowDay', 'neonPink', 'snow', 'stadium', 'space', 'galaxia'].sort());
 });
 
 test('fichas completas, una por tema, sin objetos compartidos', () => {
@@ -263,7 +265,7 @@ test('determinismo y rng: el mismo acelerador sale igual y no gasta tiradas (30 
     assert.deepEqual([...a.geometry.attributes.aAt.array], [...b.geometry.attributes.aAt.array]);
     assert.deepEqual(a.material.defines, b.material.defines);
   }
-  for (const id of ['snow', 'beachNight', 'meadowDay', 'neonPink', 'neon', 'cyber2078']) {
+  for (const id of ['beachNight', 'meadowDay', 'cyber2078', 'space', 'stadium']) {
     const preset = { level: 'medium', ...qualityPreset('medium'), sceneTheme: THEMES[id] };
     const ref = [...asset.makeNew(seededRng(SEEDS[0]), preset).userData.lab.measure.children[0].geometry.attributes.position.array];
     for (const seed of SEEDS) {
@@ -276,15 +278,15 @@ test('determinismo y rng: el mismo acelerador sale igual y no gasta tiradas (30 
   }
 });
 
-test('laboratorio: antes y después solo en los temas con acelerador (neon, solo después), sin luces', () => {
+test('laboratorio: antes y después solo en los temas con acelerador y sin luces', () => {
   const asset = getAsset('track-boost');
   assert.ok(asset);
-  const withBoost = new Set(BOOSTS.map((x) => x.c.theme));
+  const withBoost = new Set(LIVE.filter((c) => c.boosts?.length).map((c) => c.theme));
   for (const [id, sceneTheme] of Object.entries(THEMES)) for (const level of LEVELS) {
     const preset = { level, ...qualityPreset(level), sceneTheme };
     const before = asset.makeOld(seededRng(1), preset), after = asset.makeNew(seededRng(1), preset);
     assert.equal(!!before, withBoost.has(id), `${id} antes`);
-    assert.equal(!!after, withBoost.has(id) || id === 'neon', `${id} después`);
+    assert.equal(!!after, withBoost.has(id), `${id} después`);
     for (const side of [before, after]) {
       if (!side) continue;
       let lights = 0;

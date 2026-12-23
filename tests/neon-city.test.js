@@ -27,7 +27,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 
 const { buildEnvironment, courseBounds } = await import('../src/game/render/environment.js');
 const { setupCyberpunkEnvironment, SKYWAY_Y } = await import('../src/game/render/cyberpunkEnvironment.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { COURSES } = await import('./helpers/catalog.js');
 const { setQuality, isAutoQuality, getQuality, qualityPreset } = await import('../src/game/render/quality.js');
 
 function withQuality(level, fn) {

@@ -14,7 +14,7 @@ import { t } from '../screens/texts/index.js';
 import '../screens/texts/tutorial.js';
 import {
   startGuided, planUi, uiView, uiNext, uiPrev, chooseMap, leavePlay, gameEvent, gameView, skipTour,
-  serialize, progressKey, blocksNav as rulesBlockNav, canChooseMap, unionRect, tourKey, playKey,
+  serialize, progressKey, blocksNav as rulesBlockNav, unionRect, tourKey, playKey,
   sampleEvents, gameSnapshot, tapHandlers, playGone, continueDue, holeElements, nearestElement, touchesElement, projectPoint, hudPlan,
   isForeignRoute,
 } from '../screens/guidedTourRules.js';
@@ -382,12 +382,6 @@ export function createGuidedTour({ uid = 'local', storage = null, name = '', dev
     lobbyLocked = null;
     app?.querySelector('.gt-maps-pad')?.classList.remove('gt-maps-pad');
   }
-  // el desempate no tiene hoyo: en el tutorial no se ofrece
-  function hideTiebreak() {
-    const tb = grid()?.querySelector('[data-play="tiebreak"]')?.closest('.map-card');
-    tb?.classList.add('gt-gone'); // .map-card pone display: flex, que ganaría a [hidden]
-  }
-
   function paintMaps() {
     const resumed = !!state.game;
     const b = makeBubble(`gt-dock${calm ? '' : ' gt-enter'}`);
@@ -408,7 +402,6 @@ export function createGuidedTour({ uid = 'local', storage = null, name = '', dev
       target: () => {
         if (state.phase !== 'maps') return null;
         lockLobby(); // la pantalla de Mapas se vuelve a montar al reintentar: se vuelve a bloquear
-        hideTiebreak();
         const g = grid();
         if (!g) return null;
         const r = g.getBoundingClientRect();
@@ -646,12 +639,12 @@ export function createGuidedTour({ uid = 'local', storage = null, name = '', dev
 
   /**
    * main.js lo llama desde playFreePlay. En Mapas (o ya en partida: reiniciar pinta otra pantalla) devuelve los
-   * enganches; si no toca (otra fase, desempate) devuelve null y la partida sigue como siempre.
+   * enganches; si no toca (otra fase) devuelve null y la partida sigue como siempre.
    */
   function playHooks(courseIndex) {
-    if (closed || !canChooseMap(courseIndex)) return null;
+    if (closed) return null;
     if (state.phase === 'maps') {
-      state = chooseMap(state, courseIndex);
+      state = chooseMap(state);
       save();
       clearBubble();
       unlockLobby();

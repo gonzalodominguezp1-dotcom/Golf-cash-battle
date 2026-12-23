@@ -6,14 +6,14 @@
 //
 // Arranca Vite con este proyecto y abre scripts/course-preview-capture.html en Chrome headless (WebGL por SwiftShader) por el
 // protocolo de depuración remota, lee el WebP del DOM y lo escribe como course-N.webp
-// (N = posición en COURSES) o tiebreak.webp.
+// (N = posición en COURSE_SLOTS).
 import { spawn } from 'node:child_process';
 import { access, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import { COURSES, TIEBREAK_COURSE } from '../src/game/courses.js';
+import { COURSE_SLOTS } from '../src/game/courses.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = resolve(root, 'public/courses');
@@ -21,10 +21,7 @@ const chrome = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Applic
 const port = Number(process.env.CHROME_DEBUG_PORT ?? 9333);
 const requested = process.argv.slice(2);
 
-const jobs = [
-  ...COURSES.map((c, i) => ({ name: c.name, file: `course-${i + 1}.webp` })),
-  { name: TIEBREAK_COURSE.name, file: 'tiebreak.webp' },
-];
+const jobs = COURSE_SLOTS.flatMap((c, i) => (c ? [{ name: c.name, file: `course-${i + 1}.webp` }] : []));
 
 const exists = (path) => access(path).then(() => true, () => false);
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));

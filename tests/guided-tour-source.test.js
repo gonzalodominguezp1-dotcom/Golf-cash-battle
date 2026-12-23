@@ -30,7 +30,7 @@ test('Modo Libre: elegir un hoyo pide los enganches del tutorial y los pasa a la
   assert.match(fp, /timeLimit: null,\s*tutorial,/, 'sin cuenta atrás mientras dura (Modo Libre)');
   assert.match(fp, /onRestartHole: \(\) => playFreePlay\(courseIndex\)/, 'reiniciar vuelve a pedir los enganches');
   const ps = body(main, 'playScreen');
-  assert.match(ps, /tutorial = null \}\)/);
+  assert.match(ps, /tutorial = null, tiebreak = false \}\)/);
   assert.match(ps, /const gameHandlers = tutorial \? tutorial\.wrap\(handlers\) : handlers;/);
   assert.match(ps, /new GolfGame\(stageEl, gameHandlers\)/);
   assert.match(ps, /game\.setHandlers\(gameHandlers\)/);

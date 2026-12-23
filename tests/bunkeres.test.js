@@ -8,7 +8,9 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 
 const THREE = await import('three');
 const { BUNKER_CALLS, BUNKER_DECO_THEMES, BUNKER_FADE, BUNKER_FICHAS, BUNKER_PROGRAM, bunkerCorner, bunkerGeometry, bunkerRings, bunkerStyleOf, makeBunker } = await import('../src/game/render/assets/bunkeres.js');
-const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const { COURSES } = await import('./helpers/catalog.js');
+// el laboratorio enseña solo hoyos en juego: los temas de los retirados se quedan sin maqueta
+const { COURSES: LIVE } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { ROULETTE_BASE, ROULETTE_THEME } = await import('../src/game/roulette/rouletteCourse.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
@@ -17,9 +19,10 @@ await import('../src/lab/assets/bunkeresEjemplos.js');
 
 const LEVELS = ['low', 'medium', 'high'];
 const SEEDS = Array.from({ length: 30 }, (_, i) => 1 + i * 7919);
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 const SAND = ALL.flatMap((c) => c.sand.map((s, i) => ({ c, s, i })));
 const SAND_THEMES = [...new Set(ALL.filter((c) => c.sand.length).map((c) => c.theme))];
+const LIVE_SAND_THEMES = [...new Set(LIVE.filter((c) => c.sand.length).map((c) => c.theme))];
 // presupuesto de triángulos frente al búnker de antes, por calidad (Bajo: Nothing Phone 2a; Medio: gráficos integrados)
 const BUDGET = { low: 0.25, medium: 0.42, high: 0.66 };
 
@@ -29,15 +32,16 @@ const roundedSd = (x, y, hw, hd, r) => {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 };
 
-test('hay 46 búnkeres en 21 temas, y todos tienen ficha', () => {
-  // los de siempre + los 3 de Islas en las Nubes (skyIsles) + La Galaxia Arcoíris (prisma) y La Ruta de las Cascadas (cascadas)
-  assert.equal(SAND.length, 46);
-  assert.equal(SAND_THEMES.length, 21);
+test('hay 44 búnkeres en 19 temas, y todos tienen ficha', () => {
+  // los de siempre + los 3 de Islas en las Nubes (skyIsles) + La Galaxia Arcoíris (prisma)
+  // (sin el desempate)
+  assert.equal(SAND.length, 44);
+  assert.equal(SAND_THEMES.length, 19);
   for (const id of SAND_THEMES) assert.ok(BUNKER_FICHAS[id], `ficha de ${id}`);
   // + el terciopelo del casino: La Ruleta (rouletteCourse) tiene arena pero no está en COURSES
   assert.equal(ROULETTE_THEME, 'casino');
   assert.ok(ROULETTE_BASE.sand.length > 0);
-  assert.deepEqual(Object.keys(BUNKER_FICHAS).sort(), [...SAND_THEMES, ROULETTE_THEME].sort());
+  assert.deepEqual(Object.keys(BUNKER_FICHAS).sort(), [...SAND_THEMES, ROULETTE_THEME, 'autumn'].sort() /* autumn: ficha del desempate retirado, sin hoyo */);
 });
 
 test('fichas completas, con las mismas claves y sin objetos compartidos', () => {
@@ -164,7 +168,7 @@ test('laboratorio: 0 tiradas de rng en los dos lados, 1 llamada, sale solo en lo
     const preset = { level, sceneTheme: theme };
     const neu = asset.makeNew(rng, preset), old = asset.makeOld(rng, preset);
     assert.equal(draws, 0, `${id}: tiradas`);
-    if (!SAND_THEMES.includes(id)) {
+    if (!LIVE_SAND_THEMES.includes(id)) {
       assert.equal(neu, null, id);
       assert.equal(old, null, id);
       continue;

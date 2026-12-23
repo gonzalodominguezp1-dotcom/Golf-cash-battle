@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, isMoving, quantizeShot, segmentsOf, shotVelocity, step } from '../src/game/physics.js';
 import { replayHole } from '../src/game/replay.js';
-import { COURSES, TIEBREAK_COURSE } from '../src/game/courses.js';
+import { COURSES } from './helpers/catalog.js';
 
 // Un tiro flojo hacia el hoyo y devuelve el paso en el que se para la bola.
 function softShot(course, tick = 300) {
@@ -38,7 +38,6 @@ test('se acaba el tiempo sin haber tirado', () => {
 test('no valen tiros después de acabarse el tiempo', () => {
   const { shot } = softShot(COURSES[0], 500);
   assert.equal(replayHole(COURSES[0], [shot], { endTick: 500 }).reason, 'bad_tick');
-  assert.equal(replayHole(TIEBREAK_COURSE, [shot], { endTick: 900 }).reason, 'bad_end');
 });
 
 test('la bola que entra cuenta el paso en el que entró, y solo si es antes del límite', () => {

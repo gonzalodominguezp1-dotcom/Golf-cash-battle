@@ -11,13 +11,13 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [Validación de golpes y antibots](backend/validacion-y-antibots.md): cómo el servidor comprueba cada tiro y cómo marca cuentas sospechosas.
 - [Flujo de trabajo y despliegue](operacion/flujo-y-despliegue.md): ramas, PR, CI, Vercel, scripts y secretos.
 - [Pendiente antes de dinero real](operacion/dinero-real-pendiente.md): lo que falta para cobrar a jugadores de verdad.
-- [Pendiente: Islas en las Nubes en las mesas](operacion/islas-en-mesas-pendiente.md): pasos para activar el hoyo 23 en el sorteo (despliegue de `submit-hole` y migración, en local).
 - [Bienvenida y tutorial](ftd/tutorial-bienvenida.md): popup tras verificar el email, tutorial por pasos y «Ver tutorial» en Ajustes (en curso).
 - [Rediseño del decorado](ftd/assets-entorno-1a1.md): diseños, medidas, decisiones y pendientes (en curso). [Prompt para continuarlo](ftd/prompt-continuar-decorado.md).
 - [La Ruleta (casino)](ftd/mapa-ruleta-casino.md): campo circular de ruleta europea dentro de un casino, giro dentro del juego y hoyo que nace en el bolsillo ganador.
 - [El Gran Estadio](ftd/mapa-gran-estadio.md): hoyo 21 dentro de un estadio de fútbol de noche, modelo de Blender (en revisión).
 - [La Estación Orbital](ftd/mapa-estacion-orbital.md): hoyo 22 en una estación espacial (tema `space`), modelo de Blender; solo en Mapas (en curso).
-- [Islas en las Nubes](ftd/mapa-islas-en-las-nubes.md): hoyo 23 de islas flotantes con vacío y atajos (tema `skyIsles`), modelo de Blender; solo en Mapas (en curso).
+- [Islas en las Nubes](ftd/mapa-islas-en-las-nubes.md): hoyo 23 de islas flotantes con vacío y atajos (tema `skyIsles`), modelo de Blender; en Mapas y en las mesas.
+- [La Galaxia Arcoíris](ftd/mapa-galaxia-arcoiris.md): hoyo 24, una sola cinta en espiral sobre el espacio (tema `galaxia`), modelo de Blender; solo en Mapas.
 
 ## Gobierno y normas
 

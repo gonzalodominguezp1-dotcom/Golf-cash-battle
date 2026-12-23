@@ -54,6 +54,11 @@ export class TournamentService {
     return toMatch(data, tier);
   }
 
+  /** Mapa del desempate de esta partida (lo sortea el servidor). Falla con not_ready mientras alguien sigue jugando. */
+  async revealTiebreak(matchId) {
+    return this.#rpc('tiebreak_course', { p_t: matchId });
+  }
+
   async start(match) {
     return update(match, await this.#rpc('start_round', { p_t: match.id }));
   }

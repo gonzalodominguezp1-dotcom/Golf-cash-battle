@@ -5,7 +5,7 @@ const BOT_NAMES = ['Lucía', 'Marco', 'Sofía', 'Diego', 'Valen', 'Hugo', 'Nora'
 /**
  * Reparto del bote por puestos (ver config.js): gana quien menos golpes totales haga (pura
  * habilidad, sin elementos de azar en el resultado). Si hay empate en cabeza, decide el
- * hoyo de desempate (distancia al objetivo, menor gana); si aun así siguen
+ * hoyo de desempate (tiebreakScore de courses.js, menor gana); si aun así siguen
  * empatados, se reparten a partes iguales los premios de los puestos que ocupan.
  * La mesa local simula las 8 entradas (los bots representan jugadores): solo se paga a 'me'.
  */
@@ -47,8 +47,10 @@ function makeBots(rng) {
     .map((name, i) => ({ id: `bot${i}`, name, skill: 0.25 + rng() * 0.7, isBot: true, color: PLAYER_COLORS[i + 1] }));
 }
 
-function pickCourses(total, n, rng) {
-  const idx = [...Array(total).keys()].sort(() => rng() - 0.5).slice(0, Math.min(n, total));
+/** pool: los índices en juego (o cuántos, si son los primeros). */
+function pickCourses(pool, n, rng) {
+  const all = Array.isArray(pool) ? [...pool] : [...Array(pool).keys()];
+  const idx = all.sort(() => rng() - 0.5).slice(0, Math.min(n, all.length));
   return idx.sort((a, b) => a - b);
 }
 
@@ -64,10 +66,10 @@ function botStrokes(par, skill, rng, max = MAX_STROKES_PER_HOLE) {
 }
 
 export class MatchService {
-  constructor(wallet, rng = Math.random, courseCount = 1) {
+  constructor(wallet, rng = Math.random, courses = 1) {
     this.wallet = wallet;
     this.rng = rng;
-    this.courseCount = courseCount;
+    this.courses = courses;
   }
 
   /** Cobra la entrada y monta la mesa de 8 jugadores. */
@@ -76,7 +78,7 @@ export class MatchService {
     if (tier.entryFee > 0) await this.wallet.chargeEntry(tier.entryFee, `Entrada ${tier.name} #${id}`);
     const players = [{ id: 'me', name: playerName, isBot: false, color: PLAYER_COLORS[0] }, ...makeBots(this.rng)].map((p) => ({ ...p, scores: [] }));
     // mismos hoyos para todos, elegidos al crear la partida
-    const courses = pickCourses(this.courseCount, HOLES_PER_MATCH, this.rng);
+    const courses = pickCourses(this.courses, HOLES_PER_MATCH, this.rng);
     return { id, tier, players, courses, holes: courses.length };
   }
 

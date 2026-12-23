@@ -11,12 +11,13 @@ Estado actual: prototipo jugable con créditos demo. No hay dinero real (ver [pe
 - Máximo 8 golpes por hoyo (`MAX_STROKES_PER_HOLE`).
 - Contador de 30 s (`HOLE_TIME_LIMIT`; en el servidor, `20261112120000_hole_timer_30.sql`): cuando el primero emboca, los demás tienen 30 s. Quien no emboca queda descalificado en ese hoyo y se le apunta el máximo de golpes.
 - Los rivales juegan el mismo hoyo a la vez, con la misma física, y ven la clasificación en vivo.
-- Las puntuaciones de los rivales se ocultan hasta terminar la ronda. Al final, todos hacen un tiro de desempate, que solo cuenta si hay empate en cabeza.
+- Las puntuaciones de los rivales se ocultan hasta terminar la ronda. Si hay empate en cabeza, se sortea un mapa (`tiebreakCourseId`, sale del id de la partida) y lo juegan solo los empatados: gana quien haga menos golpes y, a igualdad, quien emboque antes (`tiebreakScore`). Los demás ya pueden salir.
 
 ## Hoyos
 
 - 15 hoyos en `src/game/courses.js`, en ambientes distintos: pradera, playa, atardecer, nieve, cañón, otoño, noche, volcán y la ciudad neón cyberpunk (Cyberpunk2078: rascacielos, cables y letreros, tema `cyber2078`). Ambientaciones en `src/game/themes.js`.
-- Para añadir hoyos: añadirlos al final de `courses.js` y subir `course_count` en `app_config` (migración nueva en `supabase/migrations/`).
+- Para añadir hoyos: añadirlos al final de `COURSE_SLOTS` en `courses.js` y subir `course_count` en `app_config` (migración nueva en `supabase/migrations/`).
+- Para retirar un hoyo: dejar `null` en su sitio de `COURSE_SLOTS` (el servidor guarda la posición) y añadirlo a `retired_courses` en `app_config`.
 
 ## Niveles de mesa
 

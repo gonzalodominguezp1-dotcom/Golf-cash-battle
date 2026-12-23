@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { COURSES } from '../src/game/courses.js';
+import { COURSES } from './helpers/catalog.js';
 import { DT, inPit, insidePoly, isMoving, segmentsOf, shotVelocity, step } from '../src/game/physics.js';
 import { groundHeight, hasRelief } from '../src/game/render/terrain.js';
 import { decksOf } from '../src/game/render/courseModelRules.js';
@@ -39,9 +39,9 @@ function continua(a, b) {
   }
 }
 
-test('islas: el hoyo 23 (índice 22), solo en Mapas, con salida y hoyo dentro del contorno y en suelo', () => {
+test('islas: el hoyo 23 (índice 22), en las mesas, con salida y hoyo dentro del contorno y en suelo', () => {
   assert.equal(COURSES.indexOf(c), 22);
-  assert.equal(c.mapsOnly, true);
+  assert.ok(!c.mapsOnly);
   for (const p of [c.tee, c.cup]) {
     assert.ok(insidePoly(c.outline, ...p), `${p} fuera del contorno`);
     assert.ok(!inPit(c, ...p), `${p} sobre el vacío`);
