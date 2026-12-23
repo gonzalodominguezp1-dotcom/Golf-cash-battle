@@ -44,7 +44,9 @@ function build(course, seed = 7) {
   scene.traverse((o) => o.isMesh && o.material === rockMaterial() && rocks.push(o));
   return { scene, rng, env, rocks };
 }
-const natural = COURSES.filter((c) => !THEMES[c.theme]?.neon);
+// los hoyos con relieve de verdad (course.path) son recorridos de cientos de metros: su vegetación y sus rocas son del
+// modelo de Blender, y el decorado del tema, pensado alrededor de un hoyo pequeño, no se coloca
+const natural = COURSES.filter((c) => !THEMES[c.theme]?.neon && !c.path);
 const neon = COURSES.filter((c) => THEMES[c.theme]?.neon);
 const verts = (meshes) => meshes.flatMap((m) => Array.from(m.geometry.attributes.position.array));
 

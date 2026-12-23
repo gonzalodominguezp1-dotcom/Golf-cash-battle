@@ -32,7 +32,9 @@ const usesRound = (meshes) => {
   const m = roundTreeMaterials();
   return meshes.some((o) => o.material === m.canopy);
 };
-const natural = COURSES.filter((c) => THEMES[c.theme]?.trees?.includes('round') && !THEMES[c.theme].neon);
+// los hoyos con relieve de verdad (course.path) son recorridos de cientos de metros: su vegetación y sus rocas son del
+// modelo de Blender, y el decorado del tema, pensado alrededor de un hoyo pequeño, no se coloca
+const natural = COURSES.filter((c) => THEMES[c.theme]?.trees?.includes('round') && !THEMES[c.theme].neon && !c.path);
 const neon = COURSES.filter((c) => THEMES[c.theme]?.neon);
 
 test('entorno natural: los temas con árbol redondo lo construyen con roundTree', () => {

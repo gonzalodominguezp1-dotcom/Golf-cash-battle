@@ -27,7 +27,9 @@ function build(course) {
   return { scene, rng, meshes };
 }
 const usesPine = (meshes) => meshes.some((o) => o.material === pineMaterials().canopy);
-const natural = COURSES.filter((c) => THEMES[c.theme]?.trees?.includes('pine') && !THEMES[c.theme].neon);
+// los hoyos con relieve de verdad (course.path) son recorridos de cientos de metros: su vegetación y sus rocas son del
+// modelo de Blender, y el decorado del tema, pensado alrededor de un hoyo pequeño, no se coloca
+const natural = COURSES.filter((c) => THEMES[c.theme]?.trees?.includes('pine') && !THEMES[c.theme].neon && !c.path);
 const neon = COURSES.filter((c) => THEMES[c.theme]?.neon);
 
 test('entorno natural: los temas con pino lo construyen con pine.js', () => {

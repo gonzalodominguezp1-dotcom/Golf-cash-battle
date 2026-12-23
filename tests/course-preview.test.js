@@ -11,7 +11,9 @@ test('cálculo de distancia tee-hoyo para todos los mapas', () => {
   // Verificar que todos los hoyos tienen distancias positivas y coherentes
   for (let i = 0; i < COURSES.length; i++) {
     const dist = getCourseDistance(COURSES[i]);
-    assert.ok(typeof dist === 'number' && dist >= 4 && dist < 70, `distancia de hoyo ${i + 1} debe ser coherente: ${dist}m`);
+    // los hoyos con relieve de verdad (course.path, El Valle de los Molinos Perdidos) son recorridos de cientos de metros
+    const max = COURSES[i].path ? 250 : 70;
+    assert.ok(typeof dist === 'number' && dist >= 4 && dist < max, `distancia de hoyo ${i + 1} debe ser coherente: ${dist}m`);
   }
 });
 

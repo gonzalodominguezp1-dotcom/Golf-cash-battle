@@ -50,13 +50,15 @@ celebración al embocar. En su rama, sin romper lo que ya hay.
 - [x] Trazado de las diez zonas y física nueva
 - [x] Modelo de Blender y tema `valle`
 - [x] Efectos, sobrevuelo y celebración
-- [x] Rivales: 12 de 12 terminan (media 31 golpes); par 30, máximo 45
-- [x] Tests del mapa (`tests/valle-molinos.test.js`) y suite completa
+- [x] Rivales: todos terminan (media 27-31 golpes según la tanda); par 30, máximo 40 (el tope del servidor)
+- [x] Tests del mapa (`tests/valle-molinos.test.js`, 14) y suite completa (2490 de 2490, 2026-12-23)
 - [ ] Prueba jugando (la hace Gonzalo)
 
 ## Evidencia
 
-- Rivales (12 con nivel 0,85, semilla 777): 12 de 12 embocan, media 31,2 golpes.
+- Rivales (12 con nivel 0,85, semilla 777): 12 de 12 embocan, media 27 golpes; en el test de todos los hoyos, media 31,2 (par 30).
 - Capturas del juego real con `scripts/hole-shots.mjs` (Chromium sin ventana): cada zona se ve con su decorado.
 - Límites honestos: la física es plana, así que los cruces por encima o por debajo van por túneles; los ascensores son
   decorado; el par sale alto porque el recorrido es unas 15 veces más largo que un hoyo normal.
+- `difficulty-lab.mjs` no termina en un tiempo razonable con un hoyo de este tamaño (más de una hora con `--cell 1.5`):
+  la dificultad se midió con los rivales. Imagen de Mapas: `public/courses/course-26.webp` (vista del valle).

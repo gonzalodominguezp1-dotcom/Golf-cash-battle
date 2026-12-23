@@ -4,11 +4,12 @@ import { readFileSync } from 'node:fs';
 // por hueco: los índices son los de las migraciones y las partidas (null = hoyo retirado)
 import { COURSE_SLOTS as COURSES, MATCH_COURSE_COUNT } from '../src/game/courses.js';
 
-test('mapsOnly: los hoyos solo de Mapas van al final y las partidas no los cuentan (hoy, La Galaxia Arcoíris)', () => {
+test('mapsOnly: los hoyos solo de Mapas van al final y las partidas no los cuentan (hoy, La Galaxia Arcoíris y El Valle)', () => {
   const first = COURSES.findIndex((c) => c?.mapsOnly);
   assert.equal(MATCH_COURSE_COUNT, first);
-  assert.deepEqual(COURSES.slice(first).map((c) => c.name), ['La Galaxia Arcoíris']);
-  assert.ok(COURSES.slice(first).every((c) => c.mapsOnly), 'tras el primero mapsOnly, todos lo son');
+  // el hueco 24 está reservado (null) para La Ruleta
+  assert.deepEqual(COURSES.slice(first).map((c) => c?.name ?? null), ['La Galaxia Arcoíris', null, 'El Valle de los Molinos Perdidos']);
+  assert.ok(COURSES.slice(first).every((c) => !c || c.mapsOnly), 'tras el primero mapsOnly, todos lo son');
 });
 
 test('hoyo a ras: ningún montículo en la copa de El Viejo Roble ni de El Santuario Celestial', () => {

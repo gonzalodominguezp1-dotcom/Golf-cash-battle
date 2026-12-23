@@ -344,7 +344,7 @@ SPS = sp.s
 # la grieta entre cristales: corta de la primera vuelta a la segunda (estrecha, recta)
 GS0 = 9.0
 g0 = at(sp, GS0)
-GS1 = min((s_ * 0.1 for s_ in range(int((GS0 + 12) * 10), int(sp.s * 10))), key=lambda s_: math.hypot(at(sp, s_)[0] - g0[0], at(sp, s_)[1] - g0[1]))
+GS1 = sp.s - 4.5  # sale a la última media vuelta, lejos de la boca del pozo (no encadena dos túneles)
 g1 = at(sp, GS1)
 # boca de la grieta: en el borde de dentro de la primera vuelta; cae a la vuelta de abajo (un tubo corto)
 gm = side(sp, GS0, 0.78)
@@ -426,7 +426,7 @@ for mk, dirv in (('turbo1', None), ('turbo2', None)):
     a_ = math.radians(ta_)
     F['boosts'].append({'x': R2(tx_), 'z': R2(tz_), 'w': 1.2, 'd': 1.2, 'dir': [R2(math.cos(a_)), R2(-math.sin(a_))], 'speed': 7.5})
 kx_, kz_, _, _ = at(dr, dr.marcas['salto'][0] + 0.5)
-ramp(kx_, kz_, w=1.6, d=3.0, dir=(1, 0), h=0.12, lift=0.32)  # baja y larga: en el tobogán la bola nunca se queda parada al pie
+ramp(kx_, kz_, w=0.8, d=3.0, dir=(1, 0), h=0.2, lift=0.32)  # baja y corta (w es el largo): en el tobogán la bola nunca se queda parada al pie
 # la espiral de la torre: vuelta entera hacia dentro alrededor de la torre vieja (a la izquierda), bajando
 to = line('torre', Pluma(TW[0], TW[1], TW[3], 5.35, 1.4, grip=0.45))
 r_ = 6.2

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSES, COURSE_SLOTS, MATCH_COURSE_IDS, TIEBREAK_POOL, readTiebreak, tiebreakCourseId, tiebreakScore } from '../src/game/courses.js';
+import { COURSES, COURSE_SLOTS, MATCH_COURSE_COUNT, MATCH_COURSE_IDS, TIEBREAK_POOL, readTiebreak, tiebreakCourseId, tiebreakScore } from '../src/game/courses.js';
 import { tiebreakText } from '../src/ui/resultRules.js';
 import { segmentsOf } from '../src/game/physics.js';
 import { Bot } from '../src/game/bots.js';
@@ -106,7 +106,8 @@ test('main.js: la ruleta gira sobre TIEBREAK_POOL y para en COURSE_SLOTS[courseI
 test('migración y COURSE_SLOTS: los mismos índices retirados', () => {
   const sql = readFileSync(new URL('../supabase/migrations/20261221120000_retirar_hoyos.sql', import.meta.url), 'utf8');
   const fromSql = JSON.parse(sql.match(/'retired_courses', '(\[[^\]]*\])'/)[1]);
-  const fromSlots = COURSE_SLOTS.flatMap((c, i) => (c ? [] : [i]));
+  // solo los hoyos de mesa: tras ellos van los de Mapas y algún hueco reservado (el 24, para La Ruleta)
+  const fromSlots = COURSE_SLOTS.slice(0, MATCH_COURSE_COUNT).flatMap((c, i) => (c ? [] : [i]));
   assert.deepEqual(fromSql, fromSlots);
   assert.deepEqual(fromSlots, [1, 3, 4, 6, 7, 8, 18]);
 });
