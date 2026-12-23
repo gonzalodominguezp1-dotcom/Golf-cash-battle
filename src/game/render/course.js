@@ -23,7 +23,7 @@ import { makeIceWall } from './assets/iceWalls.js';
 import { makeStadiumWall } from './assets/stadiumWalls.js';
 import { makeCasinoWall } from './assets/casinoWalls.js';
 import { makeSpaceWall } from './assets/spaceWalls.js';
-import { makeWallCorner } from './assets/wallCorners.js';
+import { cornerFit, makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
 import { makeCupRim } from './assets/bordeHoyo.js';
 import { makeRamp, rampStyleOf } from './assets/rampas.js';
@@ -402,12 +402,15 @@ export function buildCourse(scene, course, theme) {
   // esquinas por familia (sin pivote, sin corona): cada extremo de muro lleva la esquina de su familia, de la anchura
   // del muro y 0,5 m de alto. Las vallas de playa y otoño no llevan esquina. Solo visual: la física sigue con los
   // segmentos y su radio de choque de siempre.
-  const corners = new Set();
-  for (const seg of wallSegmentsOf(course)) for (const p of seg) corners.add(p.join(','));
+  const corners = new Map();
+  for (const [a, b] of wallSegmentsOf(course)) {
+    const dir = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    for (const p of [a, b]) corners.set(p.join(','), [...(corners.get(p.join(',')) ?? []), dir]);
+  }
   // muros redondos (course.roundWalls): sin esquina en los empalmes de una curva (dos tramos que giran poco)
   const smooth = course.roundWalls ? smoothJoints(wallSegmentsOf(course)) : null;
   let cornerIndex = 0;
-  for (const k of corners) {
+  for (const [k, dirs] of corners) {
     if (smooth?.has(k)) continue;
     const [x, z] = k.split(',').map(Number);
     if (course.openEdges && inPit({ pits: shownPits }, x, z)) continue;
@@ -416,6 +419,12 @@ export function buildCourse(scene, course, theme) {
     cornerIndex++;
     // la base queda al mismo nivel que la pared (con su mismo hundimiento) y la esquina sube 0,5 m
     corner.position.set(x, h - sink, z);
+    // islas de contorno irregular: el pilar se gira y se ensancha lo justo para que no asomen las puntas de los muros
+    if (raise) {
+      const fit = cornerFit(dirs);
+      corner.rotation.y = -fit.angle;
+      corner.scale.set(fit.scale * 1.04, 1, fit.scale * 1.04);
+    }
     scene.add(corner);
   }
   tagLayer(scene, mark, 'walls');

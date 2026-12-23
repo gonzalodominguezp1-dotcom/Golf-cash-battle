@@ -2,7 +2,8 @@
 // wallSegmentsOf, segmentsOf, collideSegment, bounce) no cambia y este módulo no la toca.
 //
 // Regla: cada esquina ocupa exactamente el cuadrado 2·WALL_HALF x 2·WALL_HALF del extremo (llega a los cuatro lados y
-// no se sale) y mide 0,5 m de alto (CORNER_H). Las vallas de playa y otoño no llevan esquina.
+// no se sale) y mide 0,5 m de alto (CORNER_H). Excepción: en los hoyos con model.decks, course.js la gira y la ensancha
+// lo que diga cornerFit para que tape las puntas de los muros oblicuos (la física no cambia). Las vallas de playa y otoño no llevan esquina.
 // Planta siempre cuadrada, con esquinas vivas (el usuario descartó las variantes redondeadas el 2026-11-28).
 //
 // Técnica: prismas de planta cuadrada (ExtrudeGeometry de un polígono hecho a mano, sin puntos repetidos),
@@ -61,6 +62,27 @@ export function cornerFamilyOf(theme) {
   if (!theme) return null;
   const key = Object.keys(THEMES).find((k) => THEMES[k] === theme);
   return (key && THEME_FAMILY[key]) || null;
+}
+
+/**
+ * Giro y ensanche de una esquina para que tape las puntas de los muros que llegan a ella. dirs: ángulos (rad, en planta)
+ * de esos muros. Cada muro pasa WALL_HALF del vértice, así que en un ángulo que no es recto su canto se sale del
+ * cuadrado sin girar. Devuelve { angle, scale }: el giro que menos ensancha y cuánto (de 1 a √2).
+ */
+export function cornerFit(dirs) {
+  const quarter = Math.PI / 2;
+  const need = (a) => Math.max(1, ...dirs.map((d) => Math.abs(Math.cos(d - a)) + Math.abs(Math.sin(d - a))));
+  const off = [...new Set(dirs.map((d) => ((d % quarter) + quarter) % quarter))].sort((a, b) => a - b);
+  let best = { angle: 0, scale: need(0) };
+  // el mejor giro es el de un muro o el del medio entre dos (en giros de 90°)
+  off.forEach((a, i) => {
+    const next = i + 1 < off.length ? off[i + 1] : off[0] + quarter;
+    for (const angle of [a, (a + next) / 2]) {
+      const scale = need(angle);
+      if (scale < best.scale - 1e-6) best = { angle, scale };
+    }
+  });
+  return best;
 }
 
 const W = WALL_HALF;
