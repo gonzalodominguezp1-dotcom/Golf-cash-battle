@@ -19,10 +19,11 @@ import random
 import sys
 
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector, noise
 from shapely import constrained_delaunay_triangles, voronoi_polygons
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box as rect
-from shapely.ops import nearest_points, unary_union
+from shapely.ops import unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
@@ -66,6 +67,7 @@ class Layout:
         self.deck_area = unary_union(strips)
         # suelo firme: el contorno sin huecos ni puentes
         self.land = self.outline.difference(self.pits).difference(self.deck_area).buffer(0)
+        self.shore = None  # orillas de cada isla, con su altura (near)
 
     @staticmethod
     def _rise(b, n):
@@ -95,10 +97,22 @@ class Layout:
         return 0.0
 
     def near(self, x, y):
-        """Altura del suelo firme más cercano."""
-        q = nearest_points(self.land, Point(x, y))[0]
-        c = self.land.representative_point() if q is None else q
-        return self.ground(c.x, c.y)
+        """
+        Altura del suelo firme de al lado. Fuera de él, media de las orillas de esa misma isla, donde mandan las más
+        cercanas: con el punto más cercano a secas, en los rincones de las cuestas el borde daba un salto (una solapa de césped).
+        """
+        if self.land.covers(Point(x, y)):
+            return self.ground(x, y)
+        if self.shore is None:
+            self.shore = []
+            for k in parts(self.land):
+                n = int(k.exterior.length / 0.12)
+                q = [k.exterior.interpolate(i / n, normalized=True) for i in range(n)]
+                self.shore.append(np.array([(c.x, c.y, self.ground(c.x, c.y)) for c in q]))
+        d2 = [((a[:, 0] - x) ** 2 + (a[:, 1] - y) ** 2) for a in self.shore]
+        k = min(range(len(d2)), key=lambda i: d2[i].min())
+        w = (max(d2[k].min(), 1e-6) / np.maximum(d2[k], 1e-6)) ** 3
+        return float((w * self.shore[k][:, 2]).sum() / w.sum())
 
 
 def parts(g):
@@ -155,8 +169,50 @@ def island_top(L, rng, spots):
         d = (b - a).normalized() * 0.55
         mid = LineString([(a + d)[:2], (b - d)[:2]])
         top = top.difference(mid.buffer(k['w'] / 2 + 1.1, cap_style='flat').difference(L.land))
-    top = top.buffer(-0.06).buffer(0.06).union(L.land).simplify(0.02)
-    return unary_union([p for p in parts(top) if p.area > 1.5])
+    # los machones de las bocas pisan una repisa propia: hacia el vacío no hay borde que los sujete
+    pads = [Point(x, y).buffer(0.5) for k in L.decks if k['rail'] for x, y in mouths(L, k)]
+    # cascadas: repisa recta bajo el pilón y, delante del labio, nada: el agua cae limpia por el canto
+    pools, chutes = zip(*(fall_plan(*f) for f in FALLS))
+    top = unary_union([top, *pads, unary_union(pools).difference(L.pits)]).difference(L.deck_area)
+    top = top.buffer(-0.06).buffer(0.06).difference(unary_union(chutes)).union(L.land)
+    top = top.difference(level_steps(L, top)).buffer(-0.08).buffer(0.08).union(L.land).simplify(0.02)
+    return unary_union([p for p in parts(top) if p.area > 1.5 and p.intersection(L.land).area > 0.5])
+
+
+def fall_plan(x, y, n, w):
+    """Planta de una cascada: la repisa del pilón y el hueco por el que cae el agua (se abre hacia fuera)."""
+    n = Vector((*n, 0)).normalized()
+    s = Vector((-n.y, n.x, 0))
+    at = lambda u, o: (x + s.x * u + n.x * o, y + s.y * u + n.y * o)
+    a, b = w / 2 + 0.5, w / 2 + 0.3
+    pool = Polygon([at(-a, -1.35), at(a, -1.35), at(a, FALL_LIP), at(-a, FALL_LIP)])
+    chute = Polygon([at(-b, FALL_LIP), at(b, FALL_LIP), at(b + 1.1, 4.5), at(-b - 1.1, 4.5)])
+    return pool, chute
+
+
+def level_steps(L, top, cell=0.15, jump=0.3):
+    """Donde el borde pasa de golpe de la altura de una isla a la de otra: se corta (si no, sale una pared de césped)."""
+    rim = top.difference(L.land.buffer(0.02))
+    from shapely.prepared import prep
+    ready = prep(rim)
+    x0, y0, x1, y1 = rim.bounds
+    H = {}
+    for i in range(int((x1 - x0) / cell) + 2):
+        for j in range(int((y1 - y0) / cell) + 2):
+            x, y = x0 + i * cell, y0 + j * cell
+            if ready.contains(Point(x, y)):
+                H[i, j] = L.near(x, y)
+    cuts = []
+    for (i, j), h in H.items():
+        for a, b in ((1, 0), (0, 1), (1, 1), (1, -1)):
+            if abs(H.get((i + a, j + b), h) - h) > jump:
+                cuts.append(Point(x0 + (i + a / 2) * cell, y0 + (j + b / 2) * cell).buffer(0.34, quad_segs=3))
+    print('escalones cortados', len(cuts))
+    return unary_union(cuts) if cuts else Polygon()
+
+
+def mixf(a, b, t):
+    return a + (b - a) * t
 
 
 def pattern(x, y, k=0.55):
@@ -219,6 +275,33 @@ def lay_turf(L, top, acc, rng, paving):
         gy = (L.ground(x, y + e) - L.ground(x, y - e)) / (2 * e)
         return Vector((0, -gy if abs(gy) < 2 else 0, 1)).normalized()
 
+    def is_steep(x, y):
+        c = rect(x, y, x + 0.5, y + 0.5)
+        return any(s.intersects(c) for s in slopes)
+
+    def is_green(x, y):
+        return math.hypot(x + 0.25 - L.cup[0], y + 0.25 - L.cup[1]) < 3
+
+    def weld(ring, x, y):
+        """Mete en los lados de la celda los vértices de una vecina más fina: si no, queda una grieta entre las dos."""
+        out = []
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            out.append(a)
+            for k in (0, 1):  # 0: lado vertical (x fija); 1: lado horizontal
+                if abs(a[k] - b[k]) > 1e-9 or min(abs(a[k] - (x, y)[k]), abs(a[k] - (x, y)[k] - 0.5)) > 1e-9:
+                    continue
+                far = 0.5 if a[k] > (x, y)[k] + 0.25 else -0.5
+                other = (x + far, y) if k == 0 else (x, y + far)
+                step = 0.1 if k == 0 and is_steep(*other) else 0.25 if is_green(*other) else 0
+                if not step:
+                    continue
+                lo, hi = sorted((a[1 - k], b[1 - k]))
+                cuts = [(y, x)[k] + i * step for i in range(1, round(0.5 / step))]
+                cuts = [c for c in cuts if lo + 1e-4 < c < hi - 1e-4]
+                for c in (cuts if a[1 - k] < b[1 - k] else cuts[::-1]):
+                    out.append((a[k], c) if k == 0 else (c, a[k]))
+        return out
+
     x0, y0, x1, y1 = [math.floor(v * 2) / 2 for v in field.bounds]
     from shapely.prepared import prep
     ready = prep(field)
@@ -229,8 +312,7 @@ def lay_turf(L, top, acc, rng, paving):
             cell = rect(x, y, x + 0.5, y + 0.5)
             if ready.intersects(cell):
                 sub = [cell]
-                steep = any(s.intersects(cell) for s in slopes)
-                green = math.hypot(x + 0.25 - L.cup[0], y + 0.25 - L.cup[1]) < 3
+                steep, green = is_steep(x, y), is_green(x, y)
                 if steep:
                     sub = [rect(x, y + i * 0.1, x + 0.5, y + (i + 1) * 0.1) for i in range(5)]
                 elif green:
@@ -241,6 +323,10 @@ def lay_turf(L, top, acc, rng, paving):
                     for zone in ([clip] if clip is s and (in_play.covers(s) or not in_play.intersects(s)) else [clip.intersection(in_play), clip.difference(in_play)]):
                         for p in parts(zone):
                             ring = list(p.exterior.coords)[:-1]
+                            if s is cell:
+                                full = weld(ring, x, y)
+                                if len(full) > len(ring):
+                                    ring, p = full, Polygon(full, [list(h.coords) for h in p.interiors])
                             polys = [ring] if len(ring) == 4 and not p.interiors and abs(p.convex_hull.area - p.area) < 1e-9 else [list(t.exterior.coords)[:-1] for t in parts(constrained_delaunay_triangles(p))]
                             for r in polys:
                                 if Polygon(r).exterior.is_ccw is False:
@@ -251,31 +337,56 @@ def lay_turf(L, top, acc, rng, paving):
         y += 0.5
 
 
-def skirt(top, height, acc, rng, step=0.34):
-    """El faldón: el césped cuelga en flecos por el canto y debajo asoma la tierra."""
-    for poly in parts(top):
-        for ring in (poly.exterior, *poly.interiors):
-            line = ring if ring.is_ccw == (ring is poly.exterior) else LineString(list(ring.coords)[::-1])
-            n = max(6, int(line.length / step))
-            pts = [line.interpolate(i / n, normalized=True) for i in range(n)]
-            P = []
-            for i in range(n):
-                a, b = pts[i - 1], pts[(i + 1) % n]
-                d = Vector((b.x - a.x, b.y - a.y, 0)).normalized()
-                P.append((Vector((pts[i].x, pts[i].y, height(pts[i].x, pts[i].y))), Vector((d.y, -d.x, 0))))
-            drop = [0.16 + 0.34 * rng.random() ** 1.6 for _ in range(n)]
-            g = [mix(lin(WILD[0]), lin(WILD[1]), rng.random()) for _ in range(n)]
-            for i in range(n):
-                j = (i + 1) % n
-                (p, o), (q, u) = P[i], P[j]
-                rows = [(0.0, -0.0), (0.09, 0.06)]
-                a0, b0 = p + o * -0.02, q + u * -0.02
-                a1, b1 = p + o * 0.08 + Vector((0, 0, -0.07)), q + u * 0.08 + Vector((0, 0, -0.07))
-                a2, b2 = p + o * 0.05 + Vector((0, 0, -drop[i])), q + u * 0.05 + Vector((0, 0, -drop[j]))
-                a3, b3 = p + o * -0.12 + Vector((0, 0, -drop[i] - 0.35)), q + u * -0.12 + Vector((0, 0, -drop[j] - 0.35))
-                acc.face([a1, b1, b0, a0], [shade(g[i], 1.05), shade(g[j], 1.05), shade(g[j], 1.15), shade(g[i], 1.15)])
-                acc.face([a2, b2, b1, a1], [shade(g[i], 0.55), shade(g[j], 0.55), shade(g[j], 1.05), shade(g[i], 1.05)])
-                acc.face([a3, b3, b2, a2], [shade(lin(EARTH), 0.8)] * 2 + [lin(EARTH)] * 2)
+def rim_edges(acc, top):
+    """Aristas del césped que dan al vacío, con la isla a la izquierda: las que ninguna otra cara comparte y van por el canto."""
+    key = lambda v: (round(v.x, 3), round(v.y, 3))
+    seen = {}
+    for f in acc.f:
+        for i, j in zip(f, f[1:] + f[:1]):
+            seen[key(acc.v[i]), key(acc.v[j])] = (acc.v[i], acc.v[j])
+    edge = top.boundary
+    on = lambda x, y: edge.distance(Point(x, y)) < 2e-3
+    return [(p, q) for (a, b), (p, q) in seen.items() if a != b and (b, a) not in seen and on(p.x, p.y) and on(q.x, q.y) and on((p.x + q.x) / 2, (p.y + q.y) / 2)]
+
+
+def ring_edges(ring, z):
+    """Aristas de un anillo antihorario a altura z."""
+    pts = [Vector((x, y, z)) for x, y in list(ring.coords)[:-1]]
+    if not ring.is_ccw:
+        pts.reverse()
+    return list(zip(pts, pts[1:] + pts[:1]))
+
+
+def skirt(edges, acc, step=0.34):
+    """El faldón: el césped cuelga en flecos por el canto y debajo asoma la tierra. Nace de las aristas del césped: no se separa."""
+    key = lambda v: (round(v.x, 3), round(v.y, 3))
+    out = {}
+    cut = []
+    for p, q in edges:
+        n = max(1, round((q - p).length / step))
+        pts = [p.lerp(q, i / n) for i in range(n + 1)]
+        d = Vector((q.x - p.x, q.y - p.y, 0))
+        if d.length < 1e-6:
+            continue
+        o = Vector((d.y, -d.x, 0)).normalized()
+        for a, b in zip(pts, pts[1:]):
+            cut.append((a, b))
+            for v in (a, b):
+                out[key(v)] = out.get(key(v), Vector()) + o
+    out = {k: v.normalized() if v.length > 0.2 else v for k, v in out.items()}
+    rand = lambda v, s: 0.5 + 0.5 * math.sin(v.x * 12.9898 * s + v.y * 78.233 + math.sin(v.y * 9.7 * s) * 3)
+
+    def rows(v):
+        o, drop = out[key(v)], 0.18 + 0.32 * rand(v, 1) ** 1.6
+        g = mix(lin(WILD[0]), lin(WILD[1]), rand(v, 1.7))
+        at = lambda k, z: v + o * k + Vector((0, 0, z))
+        return [at(0, 0), at(0.08, -0.07), at(0.05, -drop), at(-0.12, -drop - 0.35)], [shade(g, 1.15), shade(g, 1.05), shade(g, 0.55)]
+
+    for p, q in cut:
+        (a, g), (b, h) = rows(p), rows(q)
+        acc.face([a[1], b[1], b[0], a[0]], [g[1], h[1], h[0], g[0]])
+        acc.face([a[2], b[2], b[1], a[1]], [g[2], h[2], h[1], g[1]])
+        acc.face([a[3], b[3], b[2], a[2]], [shade(lin(EARTH), 0.8)] * 2 + [lin(EARTH)] * 2)
 
 
 def rock_columns(top, height, acc, rng, scale=1.0, deep=1.0, cap=9.0):
@@ -315,6 +426,18 @@ def rock_columns(top, height, acc, rng, scale=1.0, deep=1.0, cap=9.0):
         z0 = min(height(v.x, v.y) for v in [*ring, ctr]) - 0.3
         inner = d > 1.7 * scale
         z0 -= 0.9 * scale if inner else 0
+        # las del canto siguen el suelo vértice a vértice: en una cuesta no dejan hueco bajo el césped
+        # y, si entre dos vértices el suelo se hunde, los dos bajan lo que haga falta para que la arista no asome
+        heads = [z0] * n if inner else [height(v.x, v.y) - 0.34 for v in ring]
+        if not inner:
+            low_by = [0.0] * n
+            for i in range(n):
+                j = (i + 1) % n
+                for t in (0.2, 0.4, 0.6, 0.8):
+                    q = ring[i].lerp(ring[j], t)
+                    over = mixf(heads[i], heads[j], t) - (height(q.x, q.y) - 0.34)
+                    low_by[i], low_by[j] = max(low_by[i], over), max(low_by[j], over)
+            heads = [h - k for h, k in zip(heads, low_by)]
         base = lin(rng.choice(ROCK_TOP))
         low = lin(rng.choice(ROCK_LOW))
         k0 = 0.88 + 0.24 * rng.random()
@@ -327,7 +450,7 @@ def rock_columns(top, height, acc, rng, scale=1.0, deep=1.0, cap=9.0):
             row = []
             for i, v in enumerate(ring):
                 wob = 1 + (rng.random() - 0.5) * (0.1 if t else 0)
-                w = mid + (v - mid) * s * wob + lean * t * t + Vector((0, 0, z0 - depth * t + (rng.random() - 0.5) * 0.24 * size * (1 if t else 0)))
+                w = mid + (v - mid) * s * wob + lean * t * t + Vector((0, 0, mixf(heads[i], z0, min(1, t * 2.5)) - depth * t + (rng.random() - 0.5) * 0.24 * size * (1 if t else 0)))
                 row.append(w)
             rows.append(row)
 
@@ -371,7 +494,7 @@ def put_stone(acc, rng, M, sx, sy, sz, bevel=0.05, k=1.0, under=False):
 
 def pillar(acc, rng, x, y, z, w=0.6, h=2.6, broken=False, rot=0.0, cap=True):
     """Pilar cuadrado de sillares con basa y capitel; roto, sin capitel y con el último sillar partido."""
-    put_stone(acc, rng, TRS((x, y, z - 0.2), rot), w * 1.45, w * 1.45, 0.42, 0.06)
+    put_stone(acc, rng, TRS((x, y, z - 0.5), rot), w * 1.45, w * 1.45, 0.72, 0.06)
     zz, i = z + 0.22, 0
     while zz < z + h - 0.3:
         hh = 0.34 + 0.16 * rng.random()
@@ -394,16 +517,16 @@ def column(acc, rng, x, y, z, r=0.26, h=2.4, broken=False):
         acc.mesh(*prism(n, r, r * 0.88, h, cap=False), stone_col(rng), TRS((x, y, z)))
         put_stone(acc, rng, TRS((x, y, z + h)), r * 2.9, r * 2.9, 0.36)
         return z + h + 0.36
-    put_stone(acc, rng, TRS((x, y, z - 0.15)), r * 2.9, r * 2.9, 0.3, 0.05)
+    put_stone(acc, rng, TRS((x, y, z - 0.45)), r * 2.9, r * 2.9, 0.6, 0.05)
     acc.mesh(*lathe(n, [(r * 1.3, 0), (r * 1.34, 0.08), (r * 1.06, 0.16)]), stone_col(rng), TRS((x, y, z + 0.15)))
     zz = z + 0.3
     while zz < z + h - 0.35:
         hh = 0.42 + 0.2 * rng.random()
         k = r * (1 - 0.12 * (zz - z) / h)
-        acc.mesh(*lathe(n, [(k * 0.96, 0), (k, 0.03), (k * 0.985, hh - 0.03), (k * 0.94, hh)]), stone_col(rng), TRS((x + (rng.random() - 0.5) * 0.03, y, zz), rng.random()))
+        acc.mesh(*lathe(n, [(k * 0.9, -0.04), (k * 0.96, 0), (k, 0.03), (k * 0.985, hh - 0.03), (k * 0.94, hh), (k * 0.6, hh + 0.004)]), stone_col(rng), TRS((x + (rng.random() - 0.5) * 0.03, y, zz), rng.random()))
         zz += hh
     if broken:
-        acc.mesh(*lathe(n, [(r * 0.9, 0), (r * 0.86, 0.2), (r * 0.5, 0.3), (0, 0.26)]), stone_col(rng), TRS((x, y, zz), rng.random(), 1, (0.12, 0.1)))
+        acc.mesh(*lathe(n, [(r * 0.86, -0.09), (r * 0.9, 0), (r * 0.86, 0.2), (r * 0.5, 0.3), (0, 0.26)]), stone_col(rng), TRS((x, y, zz), rng.random(), 1, (0.12, 0.1)))
         return zz + 0.25
     acc.mesh(*lathe(n, [(r * 0.88, 0), (r * 1.3, 0.16), (r * 1.3, 0.2)]), stone_col(rng), TRS((x, y, zz)))
     put_stone(acc, rng, TRS((x, y, zz + 0.2)), r * 2.9, r * 2.9, 0.16, 0.04, under=True)
@@ -414,7 +537,7 @@ def arch(acc, rng, M, span, spring, depth=0.7, ring=0.62, lost=(), wide=0.9):
     """Arco de medio punto con jambas de sillares, dovelas y clave; `lost`: dovelas caídas. Devuelve el alto."""
     R = span / 2
     for s in (-1, 1):
-        zz = -0.3
+        zz = -0.5
         while zz < spring - 0.05:
             hh = min(0.36 + 0.16 * rng.random(), spring - zz)
             put_stone(acc, rng, M @ TRS((s * (R + wide / 2), 0, zz)), wide * (0.96 + 0.08 * rng.random()), depth * (0.96 + 0.08 * rng.random()), max(0.12, hh), 0.05)
@@ -476,9 +599,13 @@ def leaves_on(acc, rng, p, n, spread=0.16, size=0.11):
 def vine(acc, rng, p, out, length):
     """Hiedra que cuelga desde p por el canto de la isla."""
     n = max(3, int(length / 0.17))
-    for i in range(n):
-        q = p + out * (0.13 + 0.04 * math.sin(i) - 0.035 * i) + Vector((0, 0, -0.17 * i)) + Vector((rng.random() - 0.5, rng.random() - 0.5, 0)) * 0.12
-        leaves_on(acc, rng, q, 3 if i < n * 0.5 else 2, 0.13 * (1.2 - 0.7 * i / n), 0.21 * (1.15 - 0.4 * i / n))
+    side = Vector((-out.y, out.x, 0))
+    ph = rng.random() * TAU
+    path = [p + out * (0.12 - 0.012 * i) + side * 0.07 * math.sin(ph + i * 0.8) + Vector((0, 0, 0.05 - 0.17 * i)) for i in range(n + 1)]
+    # el tallo: sin él, las hojas parecen papeles sueltos en el aire
+    acc.mesh(*tube(path, 0.016, 3, 0.006), lin(0x4a5a2a))
+    for i, q in enumerate(path):
+        leaves_on(acc, rng, q, 3 if i < n * 0.6 else 2, 0.075 * (1.15 - 0.5 * i / n), 0.16 * (1.15 - 0.4 * i / n))
 
 
 def rubble(acc, rng, x, y, z, n=4, r=0.6, s=0.3):
@@ -503,7 +630,7 @@ def mouths(L, k):
     return out
 
 
-def bridge(L, k, wood, rope, stones, rng):
+def bridge(L, k, wood, rope, stones, embers, fires, rng):
     """Puente de tablas colgado de cuerdas. El tablero va a la altura exacta del suelo; la barandilla, en la línea del muro."""
     a, b = Vector((*k['a'], 0)), Vector((*k['b'], 0))
     d = (b - a).normalized()
@@ -534,6 +661,12 @@ def bridge(L, k, wood, rope, stones, rng):
             t0, t1 = n_len * i / 8, n_len * (i + 1) / 8
             p, q = a + d * t0 + s * u + Vector((0, 0, H(t0) - 0.17)), a + d * t1 + s * u + Vector((0, 0, H(t1) - 0.17))
             wood.mesh(*beam(p, q, 0.13, 0.17), shade(lin(WOOD[3]), 0.7))
+    # durmientes de piedra: la punta del tablero descansa en la roca de cada isla
+    own = random.Random(int(abs(a.x * 100 + b.y * 10)))
+    rot = math.atan2(d.y, d.x)
+    for t in (0.1, n_len - 0.1):
+        q = a + d * t
+        put_stone(stones, own, TRS((q.x, q.y, H(t) - 0.66), rot), 0.46, half * 2 - 0.12, 0.46, 0.05, under=True)
     if not k['rail']:
         # tablas rotas que cuelgan de la cuerda por debajo y cabos sueltos
         for i in range(5):
@@ -542,11 +675,15 @@ def bridge(L, k, wood, rope, stones, rng):
             p = a + d * t + s * u + Vector((0, 0, H(t) - 0.12))
             q = p + Vector((s.x * 0.1 * (1 if u > 0 else -1), s.y * 0.1, -0.5 - 0.4 * rng.random()))
             rope.mesh(*tube([p, q], 0.018, 4), lin(0xb89a68))
-            wood.mesh(*stone(rng, 0.2, 0.55 + 0.3 * rng.random(), 0.06, 0.01, 0.015), shade(lin(WOOD[1]), 0.85), TRS(q, rng.random() * 3, 1, (0.5, 0.8)))
-        for t in (0.0, n_len):
+            v, f = stone(rng, 0.2, 0.55 + 0.3 * rng.random(), 0.06, 0.01, 0.015)
+            wood.mesh(v, [*f, tuple(range(7, -1, -1))], shade(lin(WOOD[1]), 0.85), TRS(q, rng.random() * 3, 1, (0.5, 0.8)))
+        # tocones de la barandilla perdida: sobre el vacío, pasado el pilar del muro (en la boca se metían en la piedra)
+        for t in (0.5, n_len - 0.5):
             for u in (-1, 1):
-                p = a + d * t + s * u * (half + 0.16) + Vector((0, 0, H(min(max(t, 0.05), n_len - 0.05)) - 0.2))
-                wood.mesh(*prism(7, 0.085, 0.07, 0.75), shade(lin(WOOD[3]), 0.9), TRS(p, 0, 1, (0.1 * u, 0.06)))
+                p = a + d * t + s * u * (half + 0.1) + Vector((0, 0, H(t) - 0.36))
+                M = TRS(p, 0, 1, (0.06 * u, 0.04))
+                wood.mesh(*prism(7, 0.085, 0.07, 0.62), shade(lin(WOOD[3]), 0.9), M)
+                rope.mesh(*lathe(7, [(0.08, 0.22), (0.105, 0.24), (0.105, 0.33), (0.08, 0.35)]), lin(0xb89a68), M)
         return
     # barandilla: rodapié que se ve chocar, postes y dos cuerdas en catenaria
     m = max(3, round(n_len / 1.0))
@@ -556,26 +693,39 @@ def bridge(L, k, wood, rope, stones, rng):
         for i in range(m + 1):
             t = min(max(n_len * i / m, 0.06), n_len - 0.06)
             p = a + d * t + s * u * rail + Vector((0, 0, H(t)))
+            tops.append(p)
+            if i in (0, m):
+                continue  # en las puntas la cuerda se ata al pilar del muro (es del motor)
             wood.mesh(*prism(7, 0.075, 0.062, 0.82), jit(rng, lin(WOOD[1]), 0.12), TRS(p - Vector((0, 0, 0.26)), rng.random(), 1, ((rng.random() - 0.5) * 0.08, (rng.random() - 0.5) * 0.08)))
             wood.mesh(*lathe(7, [(0.085, 0), (0.085, 0.05), (0, 0.09)]), lin(WOOD[0]), TRS(p + Vector((0, 0, 0.55))))
-            tops.append(p)
         for p, q in zip(tops, tops[1:]):
             e = (q - p).normalized() * 0.02
             wood.mesh(*beam(p + e + Vector((0, 0, 0.12)), q - e + Vector((0, 0, 0.12)), 0.11, 0.15), jit(rng, lin(WOOD[2]), 0.12))
             for zz, sag in ((0.5, 0.09), (0.33, 0.06)):
-                path = [p.lerp(q, i / 5) + Vector((0, 0, zz - sag * 4 * (i / 5) * (1 - i / 5))) for i in range(6)]
+                tie = lambda c: Vector((0, 0, -0.11 if c in (tops[0], tops[-1]) else 0))  # atada a la cara del pilar, no a su tapa
+                path = [(p + tie(p)).lerp(q + tie(q), i / 5) + Vector((0, 0, zz - sag * 4 * (i / 5) * (1 - i / 5))) for i in range(6)]
                 rope.mesh(*tube(path, 0.02, 4), lin(0xcdb07a))
-    # machones de piedra en las bocas, por fuera del paso
-    rot = math.atan2(d.y, d.x)
-    for x, y in mouths(L, k):
+    # machones de piedra en las bocas, por fuera del paso; dos de cada puente, en diagonal, son antorchas
+    for i, (x, y) in enumerate(mouths(L, k)):
         p = Vector((x, y, 0))
         z = L.near(x, y)
-        put_stone(stones, rng, TRS((p.x, p.y, z - 0.4), rot), 0.58, 0.58, 0.8, 0.06)
+        put_stone(stones, rng, TRS((p.x, p.y, z - 0.6), rot), 0.58, 0.58, 1.0, 0.06)
         put_stone(stones, rng, TRS((p.x, p.y, z + 0.4), rot + 0.05), 0.5, 0.5, 0.3, 0.05)
         put_stone(stones, rng, TRS((p.x, p.y, z + 0.7), rot), 0.68, 0.68, 0.14, 0.05, under=True)
+        if i in (0, 3):
+            torch_bowl(stones, embers, fires, own, Vector((p.x, p.y, z + 0.84)))
 
 
 # ---------- agua ----------
+FALL_LIP = 0.12  # el canto de piedra, delante del punto donde nace el agua
+
+
+def brink(top, c, d):
+    """Punto del canto de una isla suelta yendo desde c hacia d."""
+    k = LineString([(c.x, c.y), (c.x + d.x * 60, c.y + d.y * 60)]).intersection(top).length
+    return c + d * (k - FALL_LIP)
+
+
 def fall(acc, foam, p, out, w, top, bottom, rng, reach=0.9):
     """Cascada: sale por el labio, dobla y cae en lámina hasta la bruma; por delante, hebras de espuma."""
     s = Vector((-out.y, out.x, 0))
@@ -610,10 +760,12 @@ def spring_pool(L, water, stones, rng, x, y, z, out, w):
     rot = math.atan2(out.y, out.x) - math.pi / 2
     M = TRS((x, y, z), rot)
     for u in (-1, 1):
-        put_stone(stones, rng, M @ TRS((u * (w / 2 + 0.16), -0.42, -0.25)), 0.32, 1.1, 0.5, 0.06)
+        put_stone(stones, rng, M @ TRS((u * (w / 2 + 0.16), -0.44, -0.5)), 0.32, 1.1, 0.75, 0.06)
     for i in range(3):
-        put_stone(stones, rng, M @ TRS(((i - 1) * w / 3, -0.98, -0.25)), w / 3 * 0.98, 0.32, 0.55 + 0.1 * rng.random(), 0.06)
-    q = [M @ Vector(v) for v in ((-w / 2, -0.85, 0.06), (w / 2, -0.85, 0.06), (w / 2, 0.14, 0.02), (-w / 2, 0.14, 0.02))]
+        put_stone(stones, rng, M @ TRS(((i - 1) * w / 3, -0.98, -0.5)), w / 3 * 0.98, 0.32, 0.8 + 0.1 * rng.random(), 0.06)
+    # el labio: una losa bajo la lámina, a ras del canto
+    put_stone(stones, rng, M @ TRS((0, FALL_LIP - 0.2, -0.5)), w + 0.1, 0.42, 0.46, 0.03)
+    q = [M @ Vector(v) for v in ((-w / 2, -0.85, 0.06), (w / 2, -0.85, 0.06), (w / 2, 0.02, 0.03), (-w / 2, 0.02, 0.03))]
     water.face(q, (1, 1, 1, 1), [(0, 0), (w * 0.4, 0), (w * 0.4, 0.4), (0, 0.4)])
 
 
@@ -638,7 +790,6 @@ def make_materials():
     turf = kit.image('islas_turf', kit.tint((-0.35 + 1.7 * h).clip(0, 1), 0x8fb070, 0xffffff))
     turf_n = kit.image('islas_turf_n', kit.normal_from(kit.fbm(n, 64, 3, 51, 0.8), 3.5))
     # madera: veta a lo largo de V
-    import numpy as np
     y, x = np.mgrid[0:256, 0:256] / 256
     warp = kit.fbm(256, 3, 3, 61)
     h = 0.5 + 0.5 * np.sin((x * 9 + warp * 1.3) * TAU)
@@ -684,7 +835,7 @@ def make_materials():
         'cloth': P('islas_cloth', 0.75, double=True),
         'crystal': P('islas_crystal', 0.12, emit=0.7, emit_color=0x0c86e8),
         'glow': P('islas_glow', 0.4, emit=1.0, emit_color=0x0a9cf5),
-        'fire': P('islas_fire', 0.5, emit=2.2, emit_color=0xff9a2e),
+        'fire': P('islas_fire', 0.5, emit=1.7, emit_color=0xff5a14),
         'fall': G('islas_fall', water, 0.35),
         'foam': G('islas_foam', foam, 0.5),
         'pool': G('islas_pool', pool, 0.25),
@@ -735,7 +886,7 @@ def portal(M, rng, x, y, z, rot):
     T = TRS((x, y, z), rot)
     for i, (w, dd, h) in enumerate(((4.0, 1.9, 0.18), (3.2, 1.35, 0.18))):
         for k in range(4):
-            put_stone(st, rng, T @ TRS(((k - 1.5) * w / 4, 0, 0.18 * i - 0.06)), w / 4 * 0.985, dd, h + 0.06, 0.04)
+            put_stone(st, rng, T @ TRS(((k - 1.5) * w / 4, 0, 0.18 * i - (0.06 if i else 0.45))), w / 4 * 0.985, dd, h + (0.06 if i else 0.45), 0.04)
     R, n, c = 1.42, 15, 0.36 + 1.72
     for i in range(n):
         a0, a1 = TAU * i / n + 0.012, TAU * (i + 1) / n - 0.012
@@ -812,7 +963,7 @@ def temple(M, rng, x, y, z, rot, s=1.0):
     for i, (w, d) in enumerate(((4.4, 3.4), (3.9, 2.9))):
         for a in range(4):
             for b in range(2):
-                put_stone(st, rng, T @ TRS(((a - 1.5) * w / 4, (b - 0.5) * d / 2, 0.22 * i - 0.1)), w / 4 * 0.985, d / 2 * 0.985, 0.32, 0.05)
+                put_stone(st, rng, T @ TRS(((a - 1.5) * w / 4, (b - 0.5) * d / 2, 0.22 * i - (0.1 if i else 0.45))), w / 4 * 0.985, d / 2 * 0.985, 0.32 if i else 0.67, 0.05)
     for a in range(4):
         for b in (-1, 1):
             if (a, b) == (3, 1):
@@ -833,12 +984,31 @@ def temple(M, rng, x, y, z, rot, s=1.0):
         brazier(M, rng, T @ Vector((a * 1.15, -2.0, 0)), 0.8 * s)
 
 
+def coals(stones, embers, fires, rng, p, r, s):
+    """Brasas en un cuenco de radio r y, encima, la llama: la dibuja el motor (fuegoModelo.js) donde diga `fires`."""
+    for i in range(7):
+        a = TAU * i / 7 + rng.random() * 0.4
+        d = r * (0.62 if i else 0)
+        at = TRS(p + Vector((math.cos(a) * d, math.sin(a) * d, -0.01 * s)), rng.random() * 3, s, (rng.random() * 0.5, rng.random() * 0.5))
+        if i % 3 == 1:
+            stones.mesh(*gem(0.085, 0.05, 0.06, 5), lin(0x2c2622), at)
+        else:
+            embers.mesh(*gem(0.08, 0.05, 0.055, 5), lin(rng.choice([0xff7a22, 0xff9a3a, 0xe8480e])), at)
+    fires.append([round(p.x, 2), round(p.z, 3), round(-p.y, 2), round(s, 2)])
+
+
+def torch_bowl(stones, embers, fires, rng, p, s=0.8):
+    """Antorcha de piedra: cuenco sobre un pilar o un machón (p, su cara de arriba)."""
+    stones.mesh(*lathe(8, [(0.2, -0.02), (0.16, 0.06), (0.2, 0.12), (0.31, 0.26), (0.33, 0.33), (0.26, 0.33), (0.22, 0.24), (0, 0.24)]), stone_col(rng, 0.85), TRS(p, 0.39, s))
+    coals(stones, embers, fires, rng, p + Vector((0, 0, 0.27)) * s, 0.2 * s, s)
+
+
 def brazier(M, rng, p, s=1.0):
-    st = M['A']['stone']
-    st.mesh(*lathe(8, [(0.24, -0.1), (0.2, 0.1), (0.1, 0.22), (0.1, 0.5), (0.3, 0.72), (0.32, 0.8), (0.24, 0.8), (0.2, 0.7), (0, 0.7)]), stone_col(rng, 0.8), TRS(p, 0, s))
-    for i in range(5):
-        a = TAU * i / 5
-        M['A']['fire'].mesh(*gem(0.09, 0.05, 0.3 + 0.2 * rng.random(), 5), lin(0xffc24a), TRS(p + Vector((math.cos(a) * 0.1, math.sin(a) * 0.1, 0.78)) * s if s != 1 else p + Vector((math.cos(a) * 0.1, math.sin(a) * 0.1, 0.78)), a, s, (0.15 * math.cos(a), 0.15 * math.sin(a))))
+    """Antorcha de piedra de pie: basa, fuste, anillo y cuenco con brasas."""
+    st, own = M['A']['stone'], random.Random(int(abs(p.x * 97 + p.y * 31)))
+    put_stone(st, own, TRS(p + Vector((0, 0, -0.35)) * s, 0.0, s), 0.56, 0.56, 0.45, 0.05)
+    st.mesh(*lathe(8, [(0.21, 0.08), (0.2, 0.16), (0.12, 0.24), (0.105, 0.52), (0.16, 0.55), (0.16, 0.6), (0.12, 0.63), (0.31, 0.8), (0.34, 0.9), (0.27, 0.9), (0.22, 0.79), (0, 0.79)]), stone_col(own, 0.85), TRS(p, 0.39, s))
+    coals(st, M['A']['fire'], M['fires'], own, p + Vector((0, 0, 0.82)) * s, 0.21 * s, s)
 
 
 def far_tree(leaf, wood, rng, x, y, z, s, hue):
@@ -935,7 +1105,7 @@ def islet(rng, r, squash=1.0, n=26):
 
 
 def loose_island(M, rng, x, y, z, r, detail=1.0, squash=1.0):
-    """Isla suelta (de adorno): césped abombado, faldón y roca. Devuelve la altura del suelo."""
+    """Isla suelta (de adorno): césped abombado, faldón y roca. Devuelve la altura del suelo y la planta."""
     from shapely.affinity import translate
     top = translate(islet(rng, r, squash), x, y)
     edge = top.boundary
@@ -956,9 +1126,9 @@ def loose_island(M, rng, x, y, z, r, detail=1.0, squash=1.0):
                 acc.face([Vector((*p, height(*p) if edge.distance(Point(p)) > 0.02 else z)) for p in q],
                          [mix(lin(WILD[1]), lin(WILD[3]), pattern(*p)) for p in q], [(p[0] / acc.rep, p[1] / acc.rep) for p in q], [Vector((0, 0, 1))] * len(q))
         prev = row
-    skirt(top, lambda px, py: z, acc, rng, max(0.34, r / 7))
+    skirt(ring_edges(top.exterior, z), acc, max(0.34, r / 7))
     rock_columns(top, lambda px, py: z, M['A']['rock'], rng, max(1.2, r / 2.6), 1.0, r * 2.2)
-    return height
+    return height, top
 
 
 # árboles junto al recorrido: x, y, escala, paleta (0 verde, 1 turquesa, 2 rosa)
@@ -1006,6 +1176,9 @@ def build_all(L, M, rng):
     top = island_top(L, rng, spots)
     edge = top.boundary
     print('islas', len(parts(top)), 'area', round(top.area))
+    for x, y, *_ in [*TREES, *COLUMNS]:
+        if not top.covers(Point(x, y).buffer(0.2)):
+            print('AVISO: sin suelo bajo la pieza de', x, y)
 
     # --- suelo ---
     cx, cy = 0.0, 0.5
@@ -1016,7 +1189,9 @@ def build_all(L, M, rng):
     lay_turf(L, top, A['turf'], rng, paving)
     rim_z = lambda x, y: L.near(x, y) - 0.05
     lip = lambda x, y: rim_z(x, y) - (0.16 if not L.land.buffer(0.02).covers(Point(x, y)) else -0.05)
-    skirt(top, lip, A['wild'], rng)
+    tall = [f for f in A['turf'].f if max(A['turf'].v[k].z for k in f) - min(A['turf'].v[k].z for k in f) > 0.5]
+    print('paredes de cesped', len(tall), [[tuple(round(c, 2) for c in A["turf"].v[k]) for k in f] for f in tall[:6]])
+    skirt(rim_edges(A['turf'], top), A['wild'])
     for p in parts(top):
         rock_columns(p, lambda x, y: L.near(x, y), A['rock'], rng, 1.0, 1.0, 8.5)
     # aro de luz de la salida
@@ -1024,7 +1199,7 @@ def build_all(L, M, rng):
 
     # --- puentes ---
     for k in L.decks:
-        bridge(L, k, wood, rope, st, rng)
+        bridge(L, k, wood, rope, st, A['fire'], M['fires'], rng)
 
     # --- piezas ---
     portal(M, rng, PORTAL[0], PORTAL[1], rim_z(PORTAL[0], PORTAL[1]) + 0.05, PORTAL[2])
@@ -1057,17 +1232,24 @@ def build_all(L, M, rng):
         n = Vector((*n, 0)).normalized()
         z = rim_z(x - n.x, y - n.y) + 0.12
         spring_pool(L, A['pool'], st, rng, x, y, z, n, w)
-        fall(A['fall'], A['foam'], Vector((x, y, z)), n, w * 0.92, z, -13.5, rng)
+        fall(A['fall'], A['foam'], Vector((x, y, z)), n, w, z, -13.5, rng)
+
+    # el agua no puede cruzar la isla: por debajo del césped, ningún vértice dentro de la planta
+    inside = [v for k in ('fall', 'foam') for v in A[k].v if v.z < -0.1 + min(L.near(v.x, v.y), 9) - 0.3 and top.covers(Point(v.x, v.y))]
+    print('agua dentro de la roca', len(inside), [tuple(round(c, 2) for c in v) for v in inside[:4]])
 
     # --- islas sueltas ---
     flora = {'trees': [], 'shrubs': [], 'grass': [], 'flowers': []}
     g = lambda x, y, z, *r: [round(x, 2), round(z, 3), round(-y, 2), *[round(v, 2) for v in r]]
     for x, y, z, r, tree, water in NEAR:
-        h = loose_island(M, rng, x, y, z, r)
+        h, plan = loose_island(M, rng, x, y, z, r)
         if tree:
             flora['trees'].append(g(x - r * 0.25, y + r * 0.2, h(x - r * 0.25, y + r * 0.2) - 0.05, tree[0], tree[1]))
         if water:
-            fall(A['fall'], A['foam'], Vector((x + r * 0.35, y - r * 0.93, z + 0.05)), Vector((0.2, -1, 0)).normalized(), 0.7, z, -13.5, rng)
+            o = Vector((0.2, -1, 0)).normalized()
+            p = brink(plan, Vector((x + r * 0.2, y, 0)), o)
+            spring_pool(L, A['pool'], st, rng, p.x, p.y, z + 0.14, o, 0.76)
+            fall(A['fall'], A['foam'], Vector((p.x, p.y, z + 0.14)), o, 0.7, z + 0.14, -13.5, rng)
             column(st, rng, x + r * 0.45, y + r * 0.3, z + 0.1, 0.2, 1.9)
             column(st, rng, x + r * 0.1, y + r * 0.62, z + 0.1, 0.2, 1.3, True)
         elif tree:
@@ -1082,7 +1264,7 @@ def build_all(L, M, rng):
             flora['shrubs'].append(g(px, py, h(px, py) - 0.03, 0.45 + 0.3 * rng.random()))
     for ang, dist, z, r, ruin in FAR:
         x, y = math.cos(math.radians(ang)) * dist, math.sin(math.radians(ang)) * dist
-        loose_island(M, rng, x, y, z, r, squash=0.8)
+        _, plan = loose_island(M, rng, x, y, z, r, squash=0.8)
         for i in range(5):
             a = rng.random() * TAU
             d = r * (0.35 + 0.35 * rng.random())
@@ -1093,7 +1275,8 @@ def build_all(L, M, rng):
             PLAIN[0] = False
         o = Vector((-x, -y, 0)).normalized()
         side = Vector((-o.y, o.x, 0))
-        p = Vector((x, y, z + 0.1)) + o * r * 0.8 + side * r * 0.25
+        p = brink(plan, Vector((x, y, 0)) + side * r * 0.2, o)
+        p.z = z + 0.14
         fall(A['fall_far'], A['foam_far'], p, o, r * 0.24, z, -14, rng, 1.6)
 
     # --- plantas del borde ---
@@ -1101,7 +1284,7 @@ def build_all(L, M, rng):
         (TEMPLE[0], TEMPLE[1], 2.6), (PORTAL[0], PORTAL[1], 1.9), (GATE[0] - 2.3, GATE[1], 0.6), (GATE[0] + 2.3, GATE[1], 0.6), (3.3, 15.6, 1.1),
         (ARCH[0] - 2.3, ARCH[1], 0.9), (ARCH[0] + 2.3, ARCH[1], 0.9), (ARCH[0] - 4.3, ARCH[1] - 0.9, 0.7), (ARCH[0] + 4.3, ARCH[1] - 1.2, 0.7),
         *[(x, y, 0.45) for x, y, _, _ in COLUMNS], *[(x - n[0] * 0.5, y - n[1] * 0.5, w * 0.62) for x, y, n, w in FALLS])])
-    keep = keep.union(L.deck_area.buffer(0.55))
+    keep = keep.union(L.deck_area.buffer(0.55)).union(unary_union([fall_plan(*f)[0].buffer(0.3) for f in FALLS]))
     rim = top.difference(L.outline.buffer(0.2)).difference(keep)
     for x, y, s, hue in TREES:
         flora['trees'].append(g(x, y, rim_z(x, y) - 0.05, s, hue))
@@ -1186,9 +1369,11 @@ def main():
     noise.seed_set(7)
     M = make_materials()
     M['A'] = {k: Acc(rep) for k, rep in ACCS.items()}
+    M['fires'] = []
     flora = build_all(L, M, random.Random(23))
     prototypes(M, random.Random(5))
     root['flora'] = json.dumps(flora, separators=(',', ':'))
+    root['fires'] = json.dumps(M['fires'], separators=(',', ':'))
     for k, acc in M['A'].items():
         name, mat = NODES[k]
         if k in ('rock', 'stone', 'wild'):
