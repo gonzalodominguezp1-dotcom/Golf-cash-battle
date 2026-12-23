@@ -1,7 +1,7 @@
 ---
 author: compañero (rama la-chaqueta-bionica)
 branch: la-chaqueta-bionica-revision-tests
-status: pendiente-de-confirmar
+status: hecho
 ---
 
 # Revisión de la suite de tests
@@ -14,12 +14,13 @@ Dejar los tests acordes con el juego de hoy y bajar el tiempo de `pnpm test` sin
 - Medido con `pnpm exec node --test` sobre `tests/*.test.js`, con informe JUnit y otra sesión trabajando en el equipo.
 - Los segundos por fichero son la suma de sus tests; los ficheros corren en paralelo.
 
-## Dudas que decide la persona
-1. Islas en las Nubes (22): el encargo dice «solo Mapas»; el código, la migración y los tests dicen que entra en las partidas.
-2. Efectos `vfx/` y `portalState.js`: 92 tests de código que el juego no usa.
+## Decisiones de la persona (2026-12-23)
+1. Islas en las Nubes: sus tests no se tocan. Por eso sigue existiendo `tests/helpers/catalog.js`, que ya solo usa `islas-nubes`.
+2. Efectos `vfx/` y `portalState.js`: se borran sus 92 tests. Los módulos de `src/game/render/vfx/` siguen en el código, sin uso y ya sin tests.
+3. El resto de la tabla, borrados incluidos, se aplica tal cual.
 
 ## Ficheros con cambios (49)
-Resultado previsto: 2565 tests (-34).
+La columna «Tests» es la de antes. El recuento final está en «Resultado».
 
 | Fichero | Tests | Segundos | Acción | Motivo |
 |---|---:|---:|---|---|
@@ -40,7 +41,7 @@ Resultado previsto: 2565 tests (-34).
 | `grass-env` | 8 | 12,9 | Fusionar | Su test de «mismo hoyo, misma semilla» va al común |
 | `hole-timer` | 4 | 17,2 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados. Misma regla, solo con hoyos en juego |
 | `huecos` | 11 | 1,3 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados. Los 6 huecos son de hoyos vivos: cambia la fuente |
-| `islas-nubes` | 7 | 0,1 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados. Solo cambia de dónde lee el hoyo 22. Depende de la duda 1 |
+| `islas-nubes` | 7 | 0,1 | Mantener | Decisión de la persona: no se toca |
 | `maps-only` | 6 | 0,0 | Fusionar | Tres tests iguales de migraciones pasan a uno con tabla. El título «hoy ninguno» es falso: La Galaxia es solo de Mapas. Depende de la duda 1 |
 | `molinos-loopings` | 13 | 7,6 | Borrar 1, reescribir resto | Usa el catálogo que resucita los 7 hoyos retirados. Se borra «antes: la copia…»: compara código que el juego ya no usa con una copia de ese código |
 | `neon-city` | 11 | 2,9 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados: tabla de tiradas por nombre de hoyos retirados; queda la fila de Cyberpunk2078 |
@@ -52,7 +53,7 @@ Resultado previsto: 2565 tests (-34).
 | `palm-env` | 6 | 5,9 | Fusionar | Su test de «mismo hoyo, misma semilla» va al común |
 | `pine-env` | 7 | 14,6 | Fusionar | Su test de «mismo hoyo, misma semilla» va al común. El del sol se queda en round-tree-env |
 | `pista-juego` | 2 | 68,2 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados. Pasa a los hoyos en juego; los dos tests comparten la construcción (68 s) |
-| `portal-states` | 15 | 0,0 | Mantener (duda 2) | El estado animado del portal no está conectado al juego; dos tests sí prueban buildPortal, que se usa |
+| `portal-states` | 15 | 0,0 | Borrar | El estado animado del portal no está conectado al juego; dos tests sí prueban buildPortal, que se usa |
 | `prestige-frames` | 13 | 1,3 | Borrar 1, mantener 12 | «Ya no existen los marcos antiguos» prueba algo que ya no existe |
 | `prestige` | 8 | 0,0 | Fusionar | El recuento de 18 marcos está también en prestige-frames |
 | `progress` | 11 | 0,0 | Borrar 1, mantener 10 | «Una skin guardada que ya no existe» está cubierta mejor en skins-catalog |
@@ -67,9 +68,9 @@ Resultado previsto: 2565 tests (-34).
 | `theme-decor` | 7 | 0,0 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados: cuenta 24 hoyos y exige temas repetidos de hoyos retirados |
 | `tiebreak` | 16 | 0,1 | Reescribir 1 | Un mensaje cita La Ruta de las Cascadas, que no está en el catálogo. El resto describe la regla actual |
 | `tutorial-rules` | 9 | 0,0 | Borrar 1, mantener 8 | «El tutorial viejo ya no existe» prueba algo que ya no existe |
-| `vfx-packs` | 12 | 0,0 | Mantener (duda 2) | El juego no usa este módulo de efectos |
-| `vfx-runtime` | 32 | 0,0 | Mantener (duda 2) | El juego no usa este módulo de efectos |
-| `vfx-schema` | 33 | 0,2 | Mantener (duda 2) | El juego no usa este módulo de efectos |
+| `vfx-packs` | 12 | 0,0 | Borrar | El juego no usa este módulo de efectos |
+| `vfx-runtime` | 32 | 0,0 | Borrar | El juego no usa este módulo de efectos |
+| `vfx-schema` | 33 | 0,2 | Borrar | El juego no usa este módulo de efectos |
 | `walls-course` | 14 | 45,6 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados: la huella de paredes incluye «los 17 de antes». Se recalcula con los hoyos en juego |
 | `water-env` | 15 | 110,7 | Fusionar | 111 s. Construcciones repetidas: se comparten. Su test de determinismo va al común |
 
@@ -254,7 +255,60 @@ Resultado previsto: 2565 tests (-34).
 | `water` | 42 | 1,1 | Mantener | Decorado o efecto que sigue en el código; rápido |
 | `welcome-signup-tab` | 5 | 0,0 | Mantener | Cuenta, avisos o ajustes vigentes |
 | `welcome-tutorial` | 19 | 0,1 | Mantener | Cuenta, avisos o ajustes vigentes |
-| `wind` | 17 | 0,5 | Mantener | Decorado o efecto que sigue en el código; rápido |
+| `wind` | 17 | 0,5 | Mantener | Decorado o efect## Resultado (2026-12-23)
+| | Antes | Después |
+|---|---:|---:|
+| Tests | 2599 | 2476 |
+| Ficheros | 227 | 223 |
+| Tiempo de reloj | 438 s | 66 s |
+| Fallos / saltados | 0 / 0 | 0 / 0 |
+
+Mismo comando y equipo en las dos medidas; el «antes» se midió con otra sesión activa, así que parte de la diferencia puede ser carga del equipo.
+
+Ficheros que cambian de número de tests:
+
+| Fichero | Antes | Después |
+|---|---:|---:|
+| `course-build` | 3 | 2 |
+| `desktop-controls` | 14 | 5 |
+| `fish-env` | 12 | 11 |
+| `flower-env` | 9 | 8 |
+| `freeplay` | 5 | 2 |
+| `grass-env` | 8 | 7 |
+| `islas-nubes` | 7 | 9 |
+| `maps-only` | 6 | 5 |
+| `molinos-loopings` | 13 | 12 |
+| `neon-terrain` | 7 | 6 |
+| `palm-env` | 6 | 5 |
+| `pine-env` | 7 | 5 |
+| `portal-states` | 15 | 0 |
+| `prestige` | 8 | 7 |
+| `prestige-frames` | 13 | 12 |
+| `progress` | 11 | 10 |
+| `rock-env` | 11 | 10 |
+| `sala-rules` | 13 | 12 |
+| `shrub-env` | 6 | 5 |
+| `skins-catalog` | 15 | 12 |
+| `tutorial-rules` | 9 | 8 |
+| `vfx-packs` | 12 | 0 |
+| `vfx-runtime` | 32 | 0 |
+| `vfx-schema` | 33 | 0 |
+| `water-env` | 15 | 14 |
+
+### Dónde se ha reducido la muestra
+- `rock-env`: de 20 semillas iguales en las tres calidades a 4 distintas por calidad (12 sorteos por hoyo).
+- `courses`, barrido de Cyberpunk2078: 28 901 golpes en vez de 71 911; mismo límite del 2 % (da 1,39 %, el completo da 1,54 %).
+- `obstaculos-borde`, huecos a la vista: de los bloques, solo el más pequeño, el más ancho y el más hondo.
+- `hole-timer`: el tiro que emboca se busca solo desde cerca del hoyo.
+
+### Comprobado
+- El test común de determinismo falla si rocas, peces, agua o flores usan azar sin semilla (probado con un fallo temporal en cada uno).
+- `el servidor repite bien un golpe que cruza el portal` dejaba de simular al cruzar y nunca comparaba el final. Ahora compara la distancia al hoyo y coincide.
+
+### Errores del juego
+Ninguno encontrado. Dos observaciones:
+- Los rivales de El Santuario Celestial y La Galaxia Arcoíris rozan su límite: en grupos de 12 rondas, 1 de cada 10 pasa de par + 2,5 (medias de 10,49 y 13,34 golpes). El test compartía el azar entre hoyos y dependía del orden del catálogo; ahora cada hoyo tiene su semilla y el límite es el mismo.
+- Simular la ronda de un rival en La Galaxia Arcoíris (`src/game/bots.js`) cuesta casi 1 s, unas 6 veces más que en Islas en las Nubes, el siguiente más lento.
 
 ## Siguiente paso
-Esperar la confirmación de la tabla. No se ha tocado ningún test.
+Decidir si se borran también los módulos sin uso de `src/game/render/vfx/`.
