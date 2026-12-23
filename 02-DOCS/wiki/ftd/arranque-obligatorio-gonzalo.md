@@ -23,7 +23,7 @@ su compañero: lo que sale de esa rama no se parece a lo que sale de `la-chaquet
 - `.claude/equipo-arranque.mjs` y dos hooks en `.claude/settings.json` (van los primeros: es el orden que deja
   `rsc sync`; en otro orden el archivo queda modificado y bloquea la mezcla).
 - Sección nueva en `CLAUDE.md`.
-- Fuera: RSC 5.0.0 (se sigue en 4.2.8), CI en las ramas, editar por consola (la puerta solo para Edit y Write).
+- Fuera: CI en las ramas, editar por consola (la puerta solo para Edit y Write).
 
 ## Comprobado (repositorio de prueba con las ramas reales)
 
@@ -36,7 +36,26 @@ su compañero: lo que sale de esa rama no se parece a lo que sale de `la-chaquet
 
 Verificación antes de confirmar (2026-12-22): `pnpm test` 2587 de 2587, `pnpm run build` y `pnpm audit --prod` sin fallos.
 
+## Ampliación: rsc en la versión del proyecto (2026-12-23)
+
+Pedido por su compañero: que a Gonzalo se le instale la última versión de rsc al entrar.
+
+- El proyecto declara rsc 5.1.1 en `.rsc.json`. Al abrir sesión, si rsc falta o es anterior, se instala esa versión.
+  Una más nueva se respeta: rsc se actualiza solo dentro de la misma versión mayor.
+- Si Gonzalo abre en otra rama, se le reconoce por su nombre o correo de git, se instala rsc y se le recuerda su rama.
+- Si `.rsc.json` solo cambia en la versión (por esa actualización), se descarta el cambio para poder mezclar `main`.
+- La puerta no bloquea por una versión anterior, solo si faltan skills u origin/main.
+
+Comprobado en copias limpias con un remoto de prueba:
+
+- [x] Copia nueva en su rama: instala 5.1.1 y 33 skills; la puerta pasa de denegar a dejar editar.
+- [x] Copia con 4.2.8 real: al bajar la rama y abrir, pasa a 5.1.1.
+- [x] Gonzalo en otra rama: instala. Otra persona en otra rama: no hace nada.
+- [x] rsc más nuevo y `main` avanzado: mezcla y no baja de versión.
+- [x] Con trabajo a medias no mezcla ni lo toca.
+- [ ] En una sesión real de Gonzalo.
+
 ## Siguiente paso
 
-Publicar en `main` y avanzar `la-yuinta-mangante` (avance directo). Preguntar a Gonzalo dónde abre sus sesiones: en la
-nube, el entorno necesita red para `pnpm dlx`.
+Llevarlo a `main` (sigue en 5.0.0 y con el arranque anterior). Hasta entonces, una copia nueva que se abra en `main` o una
+que no baje su rama no recibe este arranque. En la nube, el entorno necesita red para `pnpm dlx`.
