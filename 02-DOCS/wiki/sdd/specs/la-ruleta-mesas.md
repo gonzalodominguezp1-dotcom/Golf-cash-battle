@@ -12,7 +12,7 @@ branch: la-chaqueta-bionica
 
 # Spec — La Ruleta en las partidas de mesa
 
-> Slug: `la-ruleta-mesas` · Status: approved (aprobada por la persona el 2026-12-23; par del hoyo pendiente) · Created: 2026-12-16
+> Slug: `la-ruleta-mesas` · Status: approved (aprobada por la persona el 2026-12-23; par del hoyo fijado en 3) · Created: 2026-12-16
 > Inherits: [constitution](../constitution.md) · Riesgo 2 o más: cambia la base de datos, el servidor de validación y el sorteo de las partidas.
 
 ## Problem & why
@@ -73,7 +73,7 @@ Jugadores de Golf Cash Battle en mesas locales (con bots) y online (con otros ju
 - Given la pantalla Mapas, When se juega La Ruleta en local, Then sigue girando como ahora.
 
 ## Points to clarify
-- **pendiente** — **Par del hoyo.** Es el número de golpes que se considera normal para completar el hoyo; el marcador lo usa para calcular si un jugador va bajo o sobre par. Como el bolsillo y la franja cambian la distancia real, hace falta un par fijo para que bots y marcador sepan qué cuenta como normal. Propuesta: par 3 (sin decidir).
+- **aprobado** — **Par del hoyo.** Es el número de golpes que se considera normal para completar el hoyo; el marcador lo usa para calcular si un jugador va bajo o sobre par. Como el bolsillo y la franja cambian la distancia real, hace falta un par fijo para que bots y marcador sepan qué cuenta como normal. Par 3, aprobado.
 - **aprobado** — **Bots en La Ruleta.** Cada bot elige franja al azar.
 - **aprobado** — **Máximo de golpes.** 8, el valor por defecto.
 - **aprobado** — **Modos.** Entra en mesas locales, online y matchmaking, como el resto de hoyos.
