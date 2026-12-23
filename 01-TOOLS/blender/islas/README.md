@@ -64,6 +64,20 @@ El motor (`src/game/render/assets/floraModelo.js`) saca los tipos, los instancia
 y pone la hierba y las flores de los demás hoyos. La cantidad de matas y flores depende de la calidad. Las
 hojas (materiales `*_leaf`) se pintan a dos caras con la misma normal (`evenLeaves`).
 
+## Fuego (`fires`)
+
+Las antorchas de piedra (`brazier`, `torch_bowl`) son cuenco y brasas; la llama la dibuja el motor
+(`src/game/render/assets/fuegoModelo.js`) donde dice la propiedad `fires` del nodo raíz: `[[x, y, z, escala]]`, en
+coordenadas del juego.
+
+## Comprobaciones que imprime el script
+
+- `escalones cortados`: puntos donde se tocaban bordes de islas a distinta altura; ahí se corta el césped.
+- `paredes de cesped` y `agua dentro de la roca`: tienen que salir a 0.
+- `AVISO: sin suelo bajo la pieza`: un árbol o una columna ha quedado en el aire.
+
+El faldón (`skirt`) nace de las aristas del césped (`rim_edges`): si se muestrea aparte, se separa del suelo.
+
 ## Compresión del glb
 
 Sin Draco (desactivado en la exportación). Las imágenes salen en WebP (calidad 82) y `pack_glb` usa

@@ -57,6 +57,8 @@ se ve el mar de nubes. Si la bola entra en un hueco, o aterriza fuera del contor
 | Muros de piedra del tema | familia `stone` (`course.js`, `wallCorners.js`) |
 | Mar de nubes (`theme.cloudSea`) | `render/assets/marNubes.js`, desde `environment.js` |
 | Plantas del motor en los sitios del modelo, `lod1_` | `render/assets/floraModelo.js`, `courseModel.js` |
+| Llamas de las antorchas de piedra (`fires` del modelo) | `render/assets/fuegoModelo.js`, `courseModel.js` |
+| Pilares girados y ensanchados para tapar las puntas de los muros oblicuos (`cornerFit`), solo en hoyos con `model.decks` | `wallCorners.js`, `course.js` |
 | Puentes del modelo (`decksOf`, `deckAt`): con el modelo cargado se ocultan los muros del motor sobre ellos | `courseModelRules.js`, `course.js` |
 | Terreno a niveles y huecos abiertos | `terrain.js`, `course.js` |
 | `ball.air` guarda el punto del salto (`lx`, `lz`), solo para dibujar | `physics.js` |

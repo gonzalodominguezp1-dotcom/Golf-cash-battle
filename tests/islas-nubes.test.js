@@ -6,6 +6,9 @@ import { DT, inPit, insidePoly, isMoving, segmentsOf, shotVelocity, step } from 
 import { groundHeight, hasRelief } from '../src/game/render/terrain.js';
 import { decksOf } from '../src/game/render/courseModelRules.js';
 import { parseFlora } from '../src/game/render/assets/floraModelo.js';
+import { makeModelFires, parseFires } from '../src/game/render/assets/fuegoModelo.js';
+import { cornerFit } from '../src/game/render/assets/wallCorners.js';
+import { wallSegmentsOf } from '../src/game/physics.js';
 
 const c = COURSES.find((x) => x.name === 'Islas en las Nubes');
 const segs = segmentsOf(c);
@@ -150,4 +153,35 @@ test('islas: el modelo existe y trae el suelo y la vegetación', () => {
   const flora = parseFlora(root.extras.flora);
   assert.ok(flora && flora.trees.length + flora.shrubs.length > 0, 'flora vacía o mal formada');
   assert.ok(nodes.some((n) => /proto_(tree|bush)_/.test(n.name ?? '')), 'faltan los tipos de planta');
+
+  // el fuego de las antorchas de piedra
+  const fires = parseFires(root.extras.fires);
+  assert.ok(fires.length >= 10, `solo ${fires.length} llamas`);
+  for (const [x, , z] of fires) assert.ok(!insidePoly(c.outline, x, z) || inPit(c, x, z), `una antorcha dentro del juego en ${x}, ${z}`);
+});
+
+test('islas: las llamas van en una sola malla y una lista mal formada no rompe nada', () => {
+  assert.deepEqual(parseFires('{mal'), []);
+  assert.deepEqual(parseFires([[1, 2, 3], [1, 2, 3, 0], [1, 2, NaN, 1], [1, 2, 3, 0.8]]), [[1, 2, 3, 0.8]]);
+  assert.equal(makeModelFires([]), null);
+  const f = makeModelFires([[0, 1, 0, 1], [4, 2, -3, 0.8]]);
+  assert.equal(f.mesh.geometry.instanceCount, 2);
+  f.update(3);
+  assert.equal(f.mesh.material.uniforms.uTime.value, 3);
+  f.dispose();
+});
+
+test('islas: cada pilar tapa las puntas de todos los muros que llegan a él', () => {
+  assert.deepEqual(cornerFit([0, Math.PI / 2]), { angle: 0, scale: 1 });
+  const at = new Map();
+  for (const [a, b] of wallSegmentsOf(c)) for (const p of [a, b]) at.set(p.join(), [...(at.get(p.join()) ?? []), Math.atan2(b[1] - a[1], b[0] - a[0])]);
+  for (const [k, dirs] of at) {
+    const { angle, scale } = cornerFit(dirs);
+    assert.ok(scale <= Math.SQRT2 + 1e-9, k);
+    // las cuatro esquinas de la punta de cada muro (medio lado 1), dentro del cuadrado girado
+    for (const d of dirs) for (const q of [1, 3, 5, 7]) {
+      const r = d + (q * Math.PI) / 4 - angle;
+      assert.ok(Math.SQRT2 * Math.max(Math.abs(Math.cos(r)), Math.abs(Math.sin(r))) <= scale + 1e-9, `asoma en ${k}`);
+    }
+  }
 });
