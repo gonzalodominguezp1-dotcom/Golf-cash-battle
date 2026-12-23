@@ -16,7 +16,7 @@ Dejar los tests acordes con el juego de hoy y bajar el tiempo de `pnpm test` sin
 
 ## Decisiones de la persona (2026-12-23)
 1. Islas en las Nubes: sus tests no se tocan. Por eso sigue existiendo `tests/helpers/catalog.js`, que ya solo usa `islas-nubes`.
-2. Efectos `vfx/` y `portalState.js`: se borran sus 92 tests. Los módulos de `src/game/render/vfx/` siguen en el código, sin uso y ya sin tests.
+2. Efectos `vfx/` y `portalState.js`: se borran sus 92 tests. Después confirmó borrar también los 7 archivos sin uso de `src/game/render/vfx/`.
 3. El resto de la tabla, borrados incluidos, se aplica tal cual.
 
 ## Ficheros con cambios (49)
@@ -319,4 +319,4 @@ Ninguno encontrado. Dos observaciones:
 - Simular la ronda de un rival en La Galaxia Arcoíris (`src/game/bots.js`) cuesta casi 1 s, unas 6 veces más que en Islas en las Nubes, el siguiente más lento.
 
 ## Siguiente paso
-Decidir si se borran también los módulos sin uso de `src/game/render/vfx/`.
+Ninguno. La función `setOpen` de `src/game/render/portal.js` queda sin uso: solo la llamaba `portalState.js`.
