@@ -6,7 +6,7 @@ import { THEMES, themeOf } from '../themes.js';
 import { groundHeight } from './terrain.js';
 import { STATIC_COURSE_PREVIEWS, getCourseDistance } from './coursePreviewStatic.js';
 import { preloadCourseModels } from './courseModel.js';
-import { modelFarOf } from './courseModelRules.js';
+import { isSceneryNode, modelFarOf, previewSceneryOf } from './courseModelRules.js';
 
 // La parte sin three.js (catálogo de WebP y distancia) vive en coursePreviewStatic.js.
 export { STATIC_COURSE_PREVIEWS, getCourseDistance };
@@ -307,6 +307,12 @@ export function getCoursePreview(course, { width = 1600, height = 900, format = 
     scene.traverse((o) => {
       if (/_lejos$|_far_/.test(o.name)) o.visible = false;
     });
+    // decorado del fondo del modelo (previewSceneryOf): la tarjeta de Mapas enseña solo el campo, como los demás mapas
+    const scenery = previewSceneryOf(course);
+    if (scenery.length && view.model) {
+      const root = view.model.root;
+      root.traverse((o) => { if (isSceneryNode(o, scenery, root.parent)) o.visible = false; });
+    }
 
     // Renderizar
     renderer.clear();

@@ -196,6 +196,29 @@ export function modelSpecOf(course) {
 }
 
 /**
+ * Decorado del fondo del modelo que la vista previa de Mapas no dibuja (solo el campo, como los demás mapas).
+ * Por hoyo, subcadenas del nombre de nodo; se aplican también a sus descendientes. En el juego no se usa.
+ * Los nodos de campo del glb (`floor_*`, `vis_laton`, `vis_metal`, `nocast_floor_*`, `nocast_luz`...) no coinciden con ninguna.
+ */
+const PREVIEW_SCENERY = Object.freeze({
+  'La Galaxia Arcoíris': Object.freeze(['nofog_', 'roca', 'jardin', 'faro', 'manta', 'puerta', 'astrolabio', 'cristal']),
+});
+
+/** Subcadenas de nodo que el modelo de este hoyo oculta solo en su vista previa (lista vacía si no hay). */
+export function previewSceneryOf(course) {
+  return PREVIEW_SCENERY[course?.name] ?? [];
+}
+
+/** true si el nodo, o cualquiera de sus ancestros hasta `stop`, coincide con alguna subcadena de `list`. */
+export function isSceneryNode(node, list, stop = null) {
+  for (let n = node; n && n !== stop; n = n.parent) {
+    const name = n.name ?? '';
+    if (name && list.some((s) => name.includes(s))) return true;
+  }
+  return false;
+}
+
+/**
  * Plano lejano de la cámara para el hoyo: `course.model.far` (m) si es mayor que el de siempre (`base`), si no `base`.
  * Los demás hoyos no cambian. Lo usan la cámara del juego (GolfGame) y la vista previa (coursePreview).
  */
