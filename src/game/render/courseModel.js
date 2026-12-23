@@ -205,15 +205,30 @@ export function hideLayers(scene, layers) {
  * montarlo falla (aviso en consola: la pista de siempre se queda).
  */
 /** El césped del motor sobre la malla del modelo: UV = (x, -z) del mundo en metros (geometría propia, no la de la caché). */
+/** El césped del motor se repite cada 2 m (repeat 0,5); 4 m es múltiplo seguro. */
+const TURF_PERIOD = 4;
+
 function turfOf(o, material) {
   o.updateMatrixWorld(true);
-  const g = o.geometry.clone();
+  // triángulos sueltos: cada uno lleva sus coordenadas de textura cerca de 0 (abajo)
+  const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
   const p = g.attributes.position, v = new THREE.Vector3();
   const uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
     uv[i * 2] = v.x;
     uv[i * 2 + 1] = -v.z;
+  }
+  // en un hoyo grande las coordenadas de mundo llegan a ±50 y en muchos móviles (Android: precisión media en el
+  // sombreador) la textura tiembla y se pixela. Se resta a cada triángulo un múltiplo de la repetición de la textura
+  // (TURF_PERIOD m): se ve igual y los valores quedan pequeños
+  for (let t = 0; t + 2 < p.count; t += 3) {
+    const su = Math.floor((uv[t * 2] + uv[t * 2 + 2] + uv[t * 2 + 4]) / 3 / TURF_PERIOD) * TURF_PERIOD;
+    const sv = Math.floor((uv[t * 2 + 1] + uv[t * 2 + 3] + uv[t * 2 + 5]) / 3 / TURF_PERIOD) * TURF_PERIOD;
+    for (let k = 0; k < 3; k++) {
+      uv[(t + k) * 2] -= su;
+      uv[(t + k) * 2 + 1] -= sv;
+    }
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.deleteAttribute('color');
