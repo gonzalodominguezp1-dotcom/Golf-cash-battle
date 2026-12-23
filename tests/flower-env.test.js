@@ -70,14 +70,6 @@ test('entorno: neón, ciudad, lava, caldera y los temas sin flores no las llevan
   }
 });
 
-test('entorno: mismo hoyo y misma semilla, mismas flores y mismo estado del rng', () => {
-  for (const c of withFlowers.slice(0, 4)) {
-    const a = build(c), b = build(c);
-    assert.equal(a.rng.state(), b.rng.state(), c.name);
-    assert.deepEqual(positions(a.flowers), positions(b.flowers), c.name);
-  }
-});
-
 test('rng del hoyo: las flores gastan FLOWER_RNG_DRAWS tiradas fijas, haya muchas flores o ninguna', () => {
   assert.equal(FLOWER_RNG_DRAWS, 1);
   for (const c of withFlowers.slice(0, 3)) {

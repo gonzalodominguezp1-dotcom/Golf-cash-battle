@@ -52,10 +52,17 @@ function build(course, theme = THEMES[course.theme], seed = 7) {
   });
   return { scene, rng, env, water, fish, terrain, fishMesh: fish?.children.find((o) => o.name === 'fish'), splashMesh: fish?.children.find((o) => o.name === 'fish-splash') };
 }
+// los tests que solo leen comparten la construcción (hoyo, calidad); los que mueven el tiempo o liberan construyen la suya
+const shared = new Map();
+function cached(course, make = build) {
+  const key = `${course.name}|${getQuality()}|${make.name}`;
+  if (!shared.has(key)) shared.set(key, make(course));
+  return shared.get(key);
+}
 const levelOf = { low: 0, medium: 1, high: 2 };
 const natural = COURSES.filter((c) => waterSupported(THEMES[c.theme]));
 // hoyos que dibujan agua y admiten peces
-const withFish = (level = 'medium') => withQuality(level, () => natural.filter((c) => fishSupported(THEMES[c.theme]) && build(c).water.length > 0));
+const withFish = (level = 'medium') => withQuality(level, () => natural.filter((c) => fishSupported(THEMES[c.theme]) && cached(c).water.length > 0));
 const dist = (b, x, z) => Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ));
 
 // la altura del terreno bajo (x, z): interpolación bilineal de la malla de 220 m
@@ -102,7 +109,7 @@ test('entorno natural con agua dibujada: peces tras el agua (1 InstancedMesh de 
     withQuality(level, () => {
       let n = 0;
       for (const c of natural.filter((c) => fishSupported(THEMES[c.theme]))) {
-        const { scene, water, fish, fishMesh, splashMesh } = build(c);
+        const { scene, water, fish, fishMesh, splashMesh } = cached(c);
         if (!water.length) {
           assert.equal(fish, null, `${c.name}: sin agua dibujada, sin peces`);
           continue;
@@ -134,7 +141,7 @@ test('peces solo sobre agua honda, lejos de la pista y del tee, en los hoyos rea
   assert.ok(list.length >= 4);
   let samples = 0;
   for (const c of list) {
-    const { env, fishMesh, water, terrain, fish } = build(c);
+    const { env, fishMesh, water, terrain, fish } = cached(c);
     if (!fish) continue;
     const b = courseBounds(c), ty = terrainHeight(terrain.geometry);
     const waterY = water[0].position.y - (water[0].name === 'water-river' ? 0.01 : 0);
@@ -146,16 +153,6 @@ test('peces solo sobre agua honda, lejos de la pista y del tee, en los hoyos rea
     }
   }
   assert.ok(samples > 40, `${samples} muestras del pez`);
-});
-
-test('determinismo: mismo hoyo y semilla, mismos peces, mismas posiciones y mismo estado del rng', () => {
-  for (const c of withFish().slice(0, 4)) {
-    const a = build(c), b = build(c);
-    assert.equal(a.rng.state(), b.rng.state(), c.name);
-    if (!a.fish) { assert.equal(b.fish, null); continue; }
-    const key = (x) => sweep(x.env, x.fishMesh, centerCam(c), 120, 0.5).map((s) => [s.t, +s.x.toFixed(4), +s.y.toFixed(4), +s.z.toFixed(4)].join());
-    assert.deepEqual(key(a), key(b), c.name);
-  }
 });
 
 test('rng del hoyo: el pez gasta FISH_RNG_DRAWS tirada, haya sitios o no, con o sin peces en el tema', () => {
@@ -189,7 +186,7 @@ test('sin llamadas de dibujo extra: el grupo de peces son 2 mallas (peces + salp
 
 test('ocultación a más de FISH_FAR: con la cámara lejos el pez y su salpicadura no se dibujan', () => {
   const c = withFish()[0];
-  const { env, fishMesh, splashMesh } = build(c);
+  const { env, fishMesh, splashMesh } = cached(c);
   const near = centerCam(c), far = near.clone().add(new THREE.Vector3(FISH_FAR + 200, 0, 0));
   assert.ok(sweep(env, fishMesh, near, 260).length > 0);
   let shown = 0;

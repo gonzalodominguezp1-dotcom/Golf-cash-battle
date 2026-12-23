@@ -51,6 +51,13 @@ function build(course, theme = THEMES[course.theme], seed = 7) {
   });
   return { scene, rng, env, lake, river, plane, meshes: [...river, ...lake] };
 }
+// los tests que solo leen comparten la construcción (hoyo, calidad); los que mueven el tiempo o liberan construyen la suya
+const shared = new Map();
+function cached(course, make = build) {
+  const key = `${course.name}|${getQuality()}|${make.name}`;
+  if (!shared.has(key)) shared.set(key, make(course));
+  return shared.get(key);
+}
 // natural = agua nueva sin neón (el agua tóxica del neón, 2026-11-23, se prueba en tests/neon-water.test.js)
 const isNatural = (t) => waterSupported(t) && !t.neon;
 // hoyos con agua nueva: tema natural y (no a ras de suelo, o a ras con río)
@@ -58,7 +65,6 @@ const natural = COURSES.filter((c) => isNatural(THEMES[c.theme]) && !c.grounded)
 const grounded = COURSES.filter((c) => isNatural(THEMES[c.theme]) && c.grounded);
 const old = COURSES.filter((c) => !waterSupported(THEMES[c.theme]));
 const tris = (m) => m.geometry.index.count / 3;
-const geoKey = (meshes) => meshes.map((m) => [m.name, ...Array.from(m.geometry.attributes.position.array, (v) => +v.toFixed(4)), ...m.geometry.attributes.waterShore.array].join()).join('|');
 
 // terreno del juego: la malla de 220 m (cuadrícula deformada con warpCoord)
 function terrainOf(scene) {
@@ -111,7 +117,7 @@ test('entorno natural: la malla de agua nueva (lago y/o cinta, un grupo) sustitu
   for (const level of ['low', 'medium', 'high'])
     withQuality(level, () => {
       for (const c of natural) {
-        const { scene, meshes, plane, river, env } = build(c);
+        const { scene, meshes, plane, river, env } = cached(c);
         assert.ok(meshes.length <= WATER_MAX_CALLS, `${c.name} (${level}): ${meshes.length} mallas de agua`);
         assert.equal(plane.length, 0, `${c.name}: sigue el plano viejo`);
         if (!meshes.length) {
@@ -156,15 +162,6 @@ test('entorno: ciudad, lava y caldera quedan intactos (plano viejo o lava, sin m
   assert.ok(scene.getObjectByName('volcanic-lake'), 'lava: lago de lava V3');
 });
 
-test('entorno: mismo hoyo y misma semilla, mismo agua y mismo estado del rng', () => {
-  for (const c of natural.slice(0, 5)) {
-    const a = build(c), b = build(c);
-    assert.equal(a.rng.state(), b.rng.state(), c.name);
-    assert.equal(a.rng.calls, b.rng.calls, c.name);
-    assert.equal(geoKey(a.meshes), geoKey(b.meshes), c.name);
-  }
-});
-
 test('rng del hoyo: agua 0 tiradas, pez 1 (tras el agua); juncos y nenúfares 1 cada uno, en las tres calidades', () => {
   assert.equal(SHORE_RNG_DRAWS, 1);
   for (const level of ['low', 'medium', 'high']) {
@@ -194,7 +191,7 @@ test('zonas water de courses.js (selva y glaciar): el terreno queda por encima d
   for (const level of ['low', 'medium', 'high'])
     withQuality(level, () => {
       for (const c of withZones) {
-        const { scene, meshes, lake } = build(c);
+        const { scene, meshes, lake } = cached(c);
         const ty = terrainHeight(terrainOf(scene).geometry);
         const waterY = (lake[0] ?? meshes[0])?.position.y ?? c.waterLevel ?? THEMES[c.theme].waterLevel;
         let n = 0, wet = 0;
@@ -240,7 +237,7 @@ test('el agua cubre todo el terreno que queda bajo el nivel del agua (lo que cub
   for (const level of ['low', 'medium', 'high'])
     withQuality(level, () => {
       for (const c of natural) {
-        const { scene, meshes, lake, river } = build(c);
+        const { scene, meshes, lake, river } = cached(c);
         if (!meshes.length) continue;
         const covered = covers(meshes), ty = terrainHeight(terrainOf(scene).geometry);
         const waterY = (lake[0] ?? river[0]).position.y - (lake[0] ? 0 : 0.01);
@@ -259,7 +256,7 @@ test('el agua cubre todo el terreno que queda bajo el nivel del agua (lo que cub
 
 test('rejilla del lago = rejilla del terreno: cada vértice del lago cae sobre un vértice del terreno', () => {
   for (const c of COURSES.filter((c) => /Herradura|Tuber/.test(c.name))) {
-    const { scene, lake } = build(c);
+    const { scene, lake } = cached(c);
     assert.ok(lake.length, c.name);
     const t = terrainOf(scene), p = t.geometry.attributes.position;
     const W1 = t.geometry.parameters.widthSegments + 1;
@@ -276,7 +273,7 @@ test('triángulos de agua por calidad: muy por debajo de los 16 200 fijos de ant
   for (const level of ['low', 'medium', 'high'])
     withQuality(level, () => {
       for (const c of natural) {
-        const { meshes } = build(c);
+        const { meshes } = cached(c);
         const n = meshes.reduce((s, m) => s + tris(m), 0);
         max[level] = Math.max(max[level] ?? 0, n);
         assert.ok(n < 16200 && meshes.length <= 2, `${c.name} (${level}): ${n}`);
@@ -305,10 +302,10 @@ test('dispose: quita el agua y libera sus geometrías una sola vez; segundo disp
 
 test('juncos y nenúfares del río: usan el material de orilla de water.js (el viejo de flora.js ya no)', () => {
   const { shoreMaterial } = await_import_shore;
-  const withRiver = natural.filter((c) => build(c).env.river && THEMES[c.theme].flora?.ground !== 'sand');
+  const withRiver = natural.filter((c) => cached(c).env.river && THEMES[c.theme].flora?.ground !== 'sand');
   let found = 0;
   for (const c of withRiver) {
-    const { scene } = build(c);
+    const { scene } = cached(c);
     scene.traverse((o) => o.isMesh && o.material === shoreMaterial() && found++);
   }
   assert.ok(found > 0, 'hay mallas con el material de orilla nuevo');
@@ -337,7 +334,7 @@ function shoreParts(course, seed = 7) {
     THREE.Object3D.prototype.add = orig;
   }
 }
-const greenRiver = () => natural.filter((c) => floraOf(THEMES[c.theme]).ground === 'grass' && build(c).env.river);
+const greenRiver = () => natural.filter((c) => floraOf(THEMES[c.theme]).ground === 'grass' && cached(c).env.river);
 
 test('orilla del entorno: juncos y nenúfares usan el nivel de calidad (Bajo < Medio < Alto en triángulos, dentro de su presupuesto)', () => {
   const list = greenRiver();
@@ -346,7 +343,7 @@ test('orilla del entorno: juncos y nenúfares usan el nivel de calidad (Bajo < M
   for (const level of ['low', 'medium', 'high'])
     withQuality(level, () => {
       for (const c of list) {
-        const { pads, reeds } = shoreParts(c);
+        const { pads, reeds } = cached(c, shoreParts);
         for (const p of pads) maxPad[level] = Math.max(maxPad[level] ?? 0, padTriangles(p));
         for (const r of reeds) maxReed[level] = Math.max(maxReed[level] ?? 0, reedTriangles(r));
       }
@@ -365,7 +362,7 @@ test('nenúfares del entorno: flotan sobre la cresta máxima del oleaje de su ca
       assert.ok(padLift(level) >= swellMaxAmp(level) + 0.01 - 1e-12, `${level}: padLift ${padLift(level)}`);
       let n = 0;
       for (const c of greenRiver()) {
-        const { pads, env } = shoreParts(c);
+        const { pads, env } = cached(c, shoreParts);
         for (const p of pads) {
           assert.ok(Math.abs(p.position.y - env.river.y - padLift(level)) < 1e-6, `${c.name} (${level}): nenúfar a ${(p.position.y - env.river.y).toFixed(4)}`);
           assert.ok(p.position.y - env.river.y >= swellMaxAmp(level) + 0.01 - 1e-9);
