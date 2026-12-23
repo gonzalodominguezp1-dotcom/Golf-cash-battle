@@ -46,7 +46,7 @@
     "refuter-tests"
   ],
   "ownSkills": [],
-  "catalogVersion": "5.0.0",
+  "catalogVersion": "5.1.1",
   "tier": null,
   "optOuts": [
     "trunk-guard"
