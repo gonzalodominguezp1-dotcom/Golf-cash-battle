@@ -9,6 +9,7 @@ import { createHinchada, parseCrowd } from './assets/hinchada.js';
 import { quality } from './quality.js';
 import { reducedMotion } from './skins/fxRules.js';
 import { evenLeaves, parseFlora, plantModelFlora, takePrototypes } from './assets/floraModelo.js';
+import { makeModelFires, parseFires } from './assets/fuegoModelo.js';
 
 /** Vueltas del aro de luz (rad/s): gira sobre su propio eje, así solo se mueven sus cuentas y sus rayos. */
 const SPIN_SPEED = 0.9;
@@ -307,6 +308,10 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
     root.add(flora.group);
     flora.group.updateMatrixWorld(true);
   }
+  // llamas de las antorchas y braseros del modelo (propiedad `fires` de su nodo raíz: assets/fuegoModelo.js)
+  let fires = null;
+  root.traverse((o) => { if (!fires && o.userData?.fires) fires = makeModelFires(parseFires(o.userData.fires)); });
+  if (fires) root.add(fires.mesh);
   // giro: `anim_spin*` gira sobre su eje local Z alrededor de su origen (el aro de luz gira sobre sí mismo)
   const spins = [];
   if (animate) {
@@ -363,6 +368,7 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
     update(t) {
       crowd?.update(t);
       if (!animate) return;
+      fires?.update(t);
       for (const l of leaves) {
         l.o.rotation.x = l.rx + Math.sin(t * 1.3 + l.phase) * l.amp * 0.6;
         l.o.rotation.z = l.rz + Math.sin(t * 0.9 + l.phase * 1.7) * l.amp;
@@ -384,6 +390,8 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
       crowd = null;
       flora?.dispose();
       flora = null;
+      fires?.dispose();
+      fires = null;
       root.removeFromParent();
       for (const m of own) m.dispose();
       own.length = 0;
