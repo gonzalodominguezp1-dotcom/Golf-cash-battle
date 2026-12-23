@@ -166,6 +166,18 @@ def lay_track(L, A, rng, cell=0.9):
             hcache[key] = L.R.at(x, z)
         return hcache[key]
 
+    # la madera de los puentes es una zona con bordes limpios (antes cada triángulo miraba su línea más cercana y en las
+    # juntas salían astillas de madera sueltas en el césped)
+    boards = []
+    for lid in WOOD_LINES:
+        ln = L.lines.get(lid)
+        if not ln:
+            continue
+        pts = [(p[0], p[1]) for p in ln['pts']]
+        if len(pts) >= 2:
+            boards.append(LineString(pts).buffer(max(p[4] for p in ln['pts']) + 0.1, cap_style=2))
+    wood = play.intersection(unary_union(boards)).buffer(0) if boards else Polygon()
+    pwood = prep(wood)
     pplay = prep(play)
     nx, nz = int((x1 - x0) / cell) + 1, int((z1 - z0) / cell) + 1
     for i in range(nx):
@@ -174,19 +186,28 @@ def lay_track(L, A, rng, cell=0.9):
             if not pplay.intersects(c):
                 continue
             piece = c if pplay.contains(c) else play.intersection(c)
-            for poly in parts(piece):
-                if poly.geom_type != 'Polygon' or poly.area < 1e-5:
-                    continue
-                for tri in parts(constrained_delaunay_triangles(poly)):
-                    pts = list(tri.exterior.coords)[:3]
-                    cx, cz = sum(p[0] for p in pts) / 3, sum(p[1] for p in pts) / 3
-                    _, lid = H(cx, cz)
-                    acc = A[surface_kind(lid)]
-                    vs = [Vector((p[0], -p[1], H(p[0], p[1])[0])) for p in pts]
-                    if (vs[1] - vs[0]).cross(vs[2] - vs[0]).z < 0:
-                        vs.reverse()
-                    up = [(0.0, 0.0, 1.0)] * 3
-                    acc.face(vs, [surface_color(lid, rng, p.x, -p.y) for p in vs], normals=up)
+            if pwood.intersects(piece):
+                pieces = [(piece.intersection(wood), 'wood'), (piece.difference(wood), 'turf')]
+            else:
+                pieces = [(piece, 'turf')]
+            for sub, kind in pieces:
+                for poly in parts(sub):
+                    if poly.geom_type != 'Polygon' or poly.area < 1e-5:
+                        continue
+                    for tri in parts(constrained_delaunay_triangles(poly)):
+                        pts = list(tri.exterior.coords)[:3]
+                        cx, cz = sum(p[0] for p in pts) / 3, sum(p[1] for p in pts) / 3
+                        _, lid = H(cx, cz)
+                        if kind == 'wood' and lid not in WOOD_LINES:
+                            lid = 'puente'
+                        elif kind == 'turf' and lid in WOOD_LINES:
+                            lid = 'orilla'
+                        acc = A[kind]
+                        vs = [Vector((p[0], -p[1], H(p[0], p[1])[0])) for p in pts]
+                        if (vs[1] - vs[0]).cross(vs[2] - vs[0]).z < 0:
+                            vs.reverse()
+                        up = [(0.0, 0.0, 1.0)] * 3
+                        acc.face(vs, [surface_color(lid, rng, p.x, -p.y) for p in vs], normals=up)
     return play
 
 
@@ -314,8 +335,11 @@ def river_line(L):
     r0 = dc['rio']['puente'][0]
     casc = dc['cascada']['cascada']
     cup = L.cup
+    # pasada la cascada rodea el campo por el oeste y el norte hasta el lago (antes lo cruzaba junto a la torre y se veía
+    # una lámina de agua inclinada encima de la pista)
     return LineString([(rx, r0[1] - 34), (rx, r0[1] - 16), (rx, r0[1] + 13), (rx - 1, casc[1] - 2), (casc[0], casc[1]),
-                       (casc[0] - 4, casc[1] + 10), (casc[0] + 6, casc[1] + 24), (cup[0] - 20, cup[1] - 4), (cup[0] - 10, cup[1] - 1)])
+                       (casc[0] - 4, casc[1] + 10), (casc[0] - 8, casc[1] + 24), (casc[0] + 1, cup[1] + 10),
+                       (cup[0] - 17, cup[1] + 11), (cup[0] - 9, cup[1] + 6)])
 
 
 def water(L, A):
@@ -331,7 +355,8 @@ def water(L, A):
     river = river_line(L)
     cs = list(river.segmentize(1.5).coords)
     for (ax, az), (bx, bz) in zip(cs, cs[1:]):
-        if L.outline.buffer(0.3).contains(Point((ax + bx) / 2, (az + bz) / 2)):
+        # ningún trozo del río encima del campo (ni siquiera rozándolo)
+        if LineString([(ax, az), (bx, bz)]).buffer(1.9, cap_style=2).intersects(L.outline.buffer(0.3)):
             continue
         d = Vector((bx - ax, -(bz - az), 0)).normalized()
         s_ = Vector((-d.y, d.x, 0)) * 1.8
