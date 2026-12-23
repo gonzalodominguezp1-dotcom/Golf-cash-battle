@@ -421,7 +421,7 @@ export function buildCourse(scene, course, theme) {
     if (raise) {
       const fit = cornerFit(dirs);
       corner.rotation.y = -fit.angle;
-      corner.scale.set(fit.scale * 1.08, 1, fit.scale * 1.08);
+      corner.scale.set(fit.scale * 1.04, 1, fit.scale * 1.04);
     }
     scene.add(corner);
   }

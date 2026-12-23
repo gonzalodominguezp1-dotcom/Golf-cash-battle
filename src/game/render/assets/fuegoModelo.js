@@ -72,8 +72,10 @@ void main() {
   float n = 0.65 * vnoise(vec2(vP.x * 2.2 + vSeed * 9.0, vP.y * 3.4 - vT * 2.1)) + 0.35 * vnoise(vec2(vP.x * 5.0, vP.y * 7.5 - vT * 3.6 + vSeed * 5.0));
   float x = vP.x + (n - 0.5) * 1.15 * up + 0.09 * sin(vT * 2.3 + up * 3.0) * up;
   float wide = 0.5 * pow(1.0 - up, 0.8) * smoothstep(-0.14, 0.2, h);
-  float heat = (1.0 - abs(x) / max(wide, 0.001)) * step(h, 1.0) - (n - 0.3) * 1.5 * smoothstep(0.05, 0.9, up);
-  float body = smoothstep(0.0, 0.2, heat);
+  float inside = (1.0 - abs(x) / max(wide, 0.001)) * step(h, 1.0);
+  float heat = inside - (n - 0.3) * 1.5 * smoothstep(0.05, 0.9, up);
+  // el ruido come la silueta pero no la agranda: fuera de ella no hay llama
+  float body = smoothstep(0.0, 0.2, heat) * smoothstep(0.0, 0.15, inside);
   vec3 col = mix(vec3(0.78, 0.09, 0.01), vec3(1.0, 0.33, 0.03), smoothstep(0.02, 0.3, heat));
   col = mix(col, vec3(1.0, 0.66, 0.14), smoothstep(0.25, 0.6, heat));
   col = mix(col, vec3(1.0, 0.85, 0.42), smoothstep(0.6, 1.0, heat) * (1.0 - 0.8 * up));

@@ -2,7 +2,8 @@
 // wallSegmentsOf, segmentsOf, collideSegment, bounce) no cambia y este módulo no la toca.
 //
 // Regla: cada esquina ocupa exactamente el cuadrado 2·WALL_HALF x 2·WALL_HALF del extremo (llega a los cuatro lados y
-// no se sale) y mide 0,5 m de alto (CORNER_H). Las vallas de playa y otoño no llevan esquina.
+// no se sale) y mide 0,5 m de alto (CORNER_H). Excepción: en los hoyos con model.decks, course.js la gira y la ensancha
+// lo que diga cornerFit para que tape las puntas de los muros oblicuos (la física no cambia). Las vallas de playa y otoño no llevan esquina.
 // Planta siempre cuadrada, con esquinas vivas (el usuario descartó las variantes redondeadas el 2026-11-28).
 //
 // Técnica: prismas de planta cuadrada (ExtrudeGeometry de un polígono hecho a mano, sin puntos repetidos),
