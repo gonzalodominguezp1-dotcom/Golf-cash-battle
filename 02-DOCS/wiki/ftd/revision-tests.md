@@ -28,7 +28,7 @@ La columna «Tests» es la de antes. El recuento final está en «Resultado».
 | `ascii-neon` | 11 | 2,9 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados: usa Looping Neón; pasa a Cyberpunk2078, el hoyo neón vivo |
 | `bunkeres` | 12 | 1,7 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados: cuenta 44 búnkeres en 19 temas. Del test «ya no tiene el búnker viejo» queda solo el montaje actual |
 | `course-build` | 3 | 17,3 | Fusionar | Usa el catálogo que resucita los 7 hoyos retirados. Dos tests construyen todos los hoyos para mirar cosas distintas: se construyen una vez |
-| `course-model` | 19 | 8,8 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados: el puente de prueba sale de La Selva Esmeralda |
+| `course-model` | 19 | 8,8 | Reescribir | Ningún hoyo en juego lleva puente: se prueba en un campo llano con uno |
 | `courses` | 30 | 134,4 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados: los 5 tests de looping pasan de Looping Neón a El Molino del Prado (misma medida: radio 0,8). Bots: solo hoyos en juego. Barrido de Cyberpunk2078 (56 s): paso más ancho, mismo límite del 2 % |
 | `decor-env` | 12 | 81,8 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados: espera antorchas en La Selva Esmeralda. Además repite construcciones idénticas (82 s): se comparten |
 | `desktop-controls` | 14 | 0,0 | Borrar 9, mantener 5 | Nueve tests simulan teclas, puntero y transparencias con funciones propias: pasarían aunque el juego estuviera roto. Lo real está en pointer-rules, gesture-rules, pause-menu, walls-course y obstaculos-juego |
@@ -39,10 +39,10 @@ La columna «Tests» es la de antes. El recuento final está en «Resultado».
 | `flower-env` | 9 | 41,9 | Fusionar | Su test de «mismo hoyo, misma semilla» va al común |
 | `freeplay` | 5 | 0,0 | Borrar 3, reescribir 2 | Tres tests copian la lógica dentro del test y no llaman al juego. El de física usa índices comentados con hoyos retirados |
 | `grass-env` | 8 | 12,9 | Fusionar | Su test de «mismo hoyo, misma semilla» va al común |
-| `hole-timer` | 4 | 17,2 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados. Misma regla, solo con hoyos en juego |
+| `hole-timer` | 4 | 17,2 | Reescribir | Hoyos en juego; el tiro que emboca se busca solo desde cerca del hoyo |
 | `huecos` | 11 | 1,3 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados. Los 6 huecos son de hoyos vivos: cambia la fuente |
 | `islas-nubes` | 7 | 0,1 | Mantener | Decisión de la persona: no se toca |
-| `maps-only` | 6 | 0,0 | Fusionar | Tres tests iguales de migraciones pasan a uno con tabla. El título «hoy ninguno» es falso: La Galaxia es solo de Mapas. Depende de la duda 1 |
+| `maps-only` | 6 | 0,0 | Reescribir y fusionar | Índices por hueco. Se unen las migraciones del estadio y la estación; los dos tests de Islas quedan igual. El título decía que no hay hoyos solo de Mapas y está La Galaxia Arcoíris |
 | `molinos-loopings` | 13 | 7,6 | Borrar 1, reescribir resto | Usa el catálogo que resucita los 7 hoyos retirados. Se borra «antes: la copia…»: compara código que el juego ya no usa con una copia de ese código |
 | `neon-city` | 11 | 2,9 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados: tabla de tiradas por nombre de hoyos retirados; queda la fila de Cyberpunk2078 |
 | `neon-pylons` | 11 | 3,7 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados: «los 4 hoyos neón» hoy son 1. La tabla de tiradas se comprueba solo en neon-city |
@@ -53,7 +53,7 @@ La columna «Tests» es la de antes. El recuento final está en «Resultado».
 | `palm-env` | 6 | 5,9 | Fusionar | Su test de «mismo hoyo, misma semilla» va al común |
 | `pine-env` | 7 | 14,6 | Fusionar | Su test de «mismo hoyo, misma semilla» va al común. El del sol se queda en round-tree-env |
 | `pista-juego` | 2 | 68,2 | Reescribir | Usa el catálogo que resucita los 7 hoyos retirados. Pasa a los hoyos en juego; los dos tests comparten la construcción (68 s) |
-| `portal-states` | 15 | 0,0 | Borrar | El estado animado del portal no está conectado al juego; dos tests sí prueban buildPortal, que se usa |
+| `portal-states` | 15 | 0,0 | Borrar | Decisión de la persona. Dos de sus tests miraban `buildPortal`, que el juego sí usa: ya no tiene test propio, solo se monta sin errores en `course-build` (6 hoyos con portal) |
 | `prestige-frames` | 13 | 1,3 | Borrar 1, mantener 12 | «Ya no existen los marcos antiguos» prueba algo que ya no existe |
 | `prestige` | 8 | 0,0 | Fusionar | El recuento de 18 marcos está también en prestige-frames |
 | `progress` | 11 | 0,0 | Borrar 1, mantener 10 | «Una skin guardada que ya no existe» está cubierta mejor en skins-catalog |
@@ -304,6 +304,14 @@ Ficheros que cambian de número de tests:
 ### Comprobado
 - El test común de determinismo falla si rocas, peces, agua o flores usan azar sin semilla (probado con un fallo temporal en cada uno).
 - `el servidor repite bien un golpe que cruza el portal` dejaba de simular al cruzar y nunca comparaba el final. Ahora compara la distancia al hoyo y coincide.
+
+### Aserciones cambiadas al pasar a los hoyos en juego
+Fallaron con el catálogo de hoy y se cambiaron por estos motivos:
+- `courses`, rivales: con el azar compartido, El Santuario Celestial daba 11,8 golpes de media en 12 rondas (límite 11,5). En 120 rondas da 10,49 y termina el 100 %. Se dio a cada hoyo su propia semilla; el límite no cambia.
+- `courses`, looping: se quita «el hoyo no tiene relieve», porque El Molino del Prado tiene un montículo. Se mantiene que el looping no levanta el césped.
+- `courses`, fuera del carril: el looping de ese hoyo se prueba en campo abierto, porque en su sitio el punto de salida cae dentro de la pared.
+- `walls-course`: los valores de las paredes se recalculan para los 11 hoyos en juego de los 17 primeros huecos.
+- Recuentos: aceleradores 21, búnkeres 31 en 14 temas, rampas 17, hoyos 17.
 
 ### Errores del juego
 Ninguno encontrado. Dos observaciones:
