@@ -1,18 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Progress, xpToReach } from '../src/progress/Progress.js';
-import { FRAMES, frameFor, framesUnlocked } from '../src/progress/prestige.js';
+import { frameFor, framesUnlocked } from '../src/progress/prestige.js';
 import { CHALLENGES, SKINS } from '../src/progress/skins.js';
 
 const xpAt = xpToReach;
-
-test('hay 18 marcos: 10 por nivel y 8 por reto, y ya no quedan los antiguos', () => {
-  assert.equal(FRAMES.length, 18);
-  assert.equal(FRAMES.filter((f) => f.level != null).length, 10);
-  assert.equal(FRAMES.filter((f) => f.challenge).length, 8);
-  assert.equal(new Set(FRAMES.map((f) => f.id)).size, 18);
-  assert.ok(FRAMES.every((f) => /^f_/.test(f.id) && f.art), 'solo ilustrados');
-});
 
 test('sin marco por debajo del primer nivel y uno nuevo en cada tramo', () => {
   assert.equal(frameFor(4), null);

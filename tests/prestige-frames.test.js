@@ -15,8 +15,8 @@ const pub = (src) => fileURLToPath(new URL(`../public${src}`, import.meta.url));
 
 test('catálogo: los 18 ids estables, nombres en español, por nivel (ascendente, sin repetir) y por reto', () => {
   assert.deepEqual(FRAMES.map((f) => f.id).sort(), [...IDS].sort());
-  assert.equal(LEVEL_FRAMES.length + CHALLENGE_FRAMES.length, 18);
-  assert.ok(LEVEL_FRAMES.length >= 5 && CHALLENGE_FRAMES.length >= 5, 'hay de los dos tipos');
+  assert.equal(LEVEL_FRAMES.length, 10, 'por nivel');
+  assert.equal(CHALLENGE_FRAMES.length, 8, 'por reto');
   const levels = LEVEL_FRAMES.map((f) => f.level);
   assert.deepEqual(levels, [...levels].sort((a, b) => a - b));
   assert.equal(new Set(levels).size, levels.length);
