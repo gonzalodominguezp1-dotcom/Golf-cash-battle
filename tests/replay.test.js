@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, dcos, dsin, isMoving, quantizeShot, segmentsOf, shotVelocity, step } from '../src/game/physics.js';
 import { replayHole } from '../src/game/replay.js';
-import { COURSES } from './helpers/catalog.js';
+import { COURSES } from '../src/game/courses.js';
 
 test('seno y coseno deterministas casi iguales a Math', () => {
   for (let x = -1300; x < 1300; x += 0.737) {

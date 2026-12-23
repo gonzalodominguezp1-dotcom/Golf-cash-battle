@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSES } from './helpers/catalog.js';
+import { COURSES } from '../src/game/courses.js';
 import { MATCH_COURSE_COUNT, COURSE_SLOTS } from '../src/game/courses.js';
 import { THEMES } from '../src/game/themes.js';
 import { THEME_DECOR } from '../src/game/themeDecor.js';
@@ -80,14 +80,14 @@ test('temas: ninguno comparte objetos con otro (tampoco cyber2078 con neon)', ()
   for (const [id, theme] of Object.entries(THEMES)) walk(theme, id, '');
 });
 
-// decisión del usuario (2026-12-01): el neón verde era agresivo para la vista, y Tubos Neón sigue con neonPink
-// decisión del usuario (2026-12-04): El Viejo Roble usa la pradera de día, como El Molino del Prado,
-// y La Selva Esmeralda (hoyo 19, de prueba con modelo de Blender) repite la selva del Templo
-const SHARED = { neonPink: ['Doble Looping', 'Tubos Neón'], meadowDay: ['El Molino del Prado', 'El Viejo Roble'], jungle: ['El Templo de la Selva', 'La Selva Esmeralda'] };
+// decisión del usuario (2026-12-04): El Viejo Roble usa la pradera de día, como El Molino del Prado
+const SHARED = { meadowDay: ['El Molino del Prado', 'El Viejo Roble'] };
+// temas que siguen en THEMES sin hoyo en juego: hoyos retirados, desempate antiguo (autumn), modo carrera (goldenHour) y La Ruleta (casino)
+const NO_HOLE = ['autumn', 'casino', 'gardenNight', 'goldenHour', 'meadow', 'neon', 'neonPink', 'snow'];
 
-test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la pareja acordada) y no sobra ninguno', () => {
+test('temas (Paso T): cada hoyo en juego tiene su tema (salvo la pareja acordada) y los temas sin hoyo son los conocidos', () => {
   const all = COURSES;
-  assert.equal(all.length, 24);
+  assert.equal(all.length, 17);
   const byTheme = {};
   for (const c of all) {
     assert.ok(THEMES[c.theme], `${c.name}: tema ${c.theme}`);
@@ -95,10 +95,8 @@ test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la parej
   }
   const repeated = Object.fromEntries(Object.entries(byTheme).filter(([, names]) => names.length > 1));
   assert.deepEqual(repeated, SHARED);
-  // casino es el tema de La Ruleta (rouletteCourse), que no está en COURSES: tampoco sobra
   assert.equal(ROULETTE_THEME, 'casino');
-  // autumn era el tema del desempate retirado: se queda en THEMES por si vuelve, sin hoyo que lo use
-  assert.deepEqual(Object.keys(byTheme).sort(), Object.keys(THEMES).filter((k) => k !== 'goldenHour' && k !== 'casino' && k !== 'autumn').sort());
+  assert.deepEqual(Object.keys(THEMES).filter((k) => !byTheme[k]).sort(), NO_HOLE);
 });
 
 test('temas: cada ficha de decorado es de un tema que existe y cuelga de él', () => {

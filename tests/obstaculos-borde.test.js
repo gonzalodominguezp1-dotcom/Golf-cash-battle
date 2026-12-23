@@ -11,7 +11,7 @@ const {
 } = await import('../src/game/render/assets/obstaculos.js');
 const { CUP_RIM_BUDGET, CUP_RIM_CALLS, CUP_RIM_KINDS, CUP_RIM_REACH, CUP_RING_W, makeCupRim } = await import('../src/game/render/assets/bordeHoyo.js');
 const { BALL_R, CUP_R, WALL_HALF } = await import('../src/game/physics.js');
-const { COURSES } = await import('./helpers/catalog.js');
+const { COURSES } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { qualityPreset } = await import('../src/game/render/quality.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
@@ -134,6 +134,12 @@ test('huecos: el control ve un agujero en un tubo con un escalón sin cerrar, y 
   assert.ok(gapsOf(step, 0.4).bad > 0, 'el escalón abierto se detecta');
 });
 
+// los bloques de tamaño intermedio se montan igual: bastan el más pequeño, el más ancho y el más hondo
+const extremes = (sizes) => {
+  const by = (f) => sizes.reduce((a, b) => (f(b) > f(a) ? b : a));
+  return [...new Set([by(([w, d]) => -w * d), by(([w]) => w), by(([, d]) => d)])];
+};
+
 test('huecos: en ninguna seta, aspa ni bloque se ve una cara por dentro (todas las familias y calidades)', () => {
   const kinds = new Map(styles.map(([, s]) => [s.kind, s]));
   assert.equal(kinds.size, OBSTACLE_KINDS.length);
@@ -142,7 +148,7 @@ test('huecos: en ninguna seta, aspa ni bloque se ve una cara por dentro (todas l
       const pieces = [
         ...[Math.min(...RADII), Math.max(...RADII)].map((r, index) => ['seta', makeBumper({ r, level, style, index }), r * 1.3]),
         ...[Math.min(...LENS), Math.max(...LENS)].map((len) => ['aspa', makeSpinner({ len, level, style }), len / 2 + 0.1]),
-        ...(level === 'low' ? sizesFor(kind).map(([w, d]) => ['bloque', makeMover({ w, d, style }), Math.max(w, d) / 2 + 0.2]) : []),
+        ...(level === 'low' ? extremes(sizesFor(kind)).map(([w, d]) => ['bloque', makeMover({ w, d, style }), Math.max(w, d) / 2 + 0.2]) : []),
       ];
       for (const [what, g, size] of pieces) {
         const { bad, hit } = gapsOf(g.children[0], size);

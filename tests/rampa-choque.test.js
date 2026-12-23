@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BALL_R, DT, isMoving, segmentsOf, step } from '../src/game/physics.js';
-import { COURSES } from './helpers/catalog.js';
+import { COURSES } from '../src/game/courses.js';
 
 const ALL = COURSES;
 const len = (r) => (r.dir[0] !== 0 ? r.w : r.d);
@@ -42,8 +42,8 @@ function roll(c, [x, z], [dx, dz], v, each = () => {}, air = null) {
 
 const RAMPS = ALL.flatMap((c) => (c.ramps ?? []).map((r, i) => ({ c, r, i })));
 
-test("hay rampas en los hoyos (18) y todas en ejes", () => {
-  assert.equal(RAMPS.length, 18);
+test("hay rampas en los hoyos (17) y todas en ejes", () => {
+  assert.equal(RAMPS.length, 17);
   for (const { r } of RAMPS) assert.ok(Math.abs(r.dir[0]) + Math.abs(r.dir[1]) === 1);
 });
 

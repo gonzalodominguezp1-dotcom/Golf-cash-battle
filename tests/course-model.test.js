@@ -136,8 +136,8 @@ test('puentes: perfil h·sin(π·t), cero fuera y en los extremos, eje x o z', (
 test('ballPose: la bola (y su sombra, previsión y rivales) sube sobre el puente sin tocar la física', async () => {
   const { ballPose } = await import('../src/game/render/terrain.js');
   const { BALL_R } = await import('../src/game/physics.js');
-  const course = COURSES.find((c) => c.model?.bridges);
-  assert.ok(course, 'hay un hoyo con puente');
+  // hoy ningún hoyo en juego lleva puente: un campo llano de prueba con uno
+  const course = { tee: [0, 8], cup: [0, -8], outline: [[-8, 10], [8, 10], [8, -10], [-8, -10]], walls: [], bumpers: [], sand: [], spinners: [], model: { bridges: [{ x0: 5.2, x1: 6.8, z0: 6.1, z1: 9, h: 0.25, axis: 'z' }] } };
   const [br] = course.model.bridges;
   const cx = (br.x0 + br.x1) / 2, cz = (br.z0 + br.z1) / 2;
   const ball = { x: cx, z: cz, vx: 0, vz: 0 };
@@ -149,8 +149,8 @@ test('ballPose: la bola (y su sombra, previsión y rivales) sube sobre el puente
   const flat = { ...course, model: undefined };
   assert.equal(ballPose(flat, ball).y, BALL_R);
   assert.deepEqual(ballPose(course, { x: 0, z: 0, vx: 0, vz: 0 }), ballPose(flat, { x: 0, z: 0, vx: 0, vz: 0 }));
-  // los demás hoyos (sin puentes) no cambian en ningún punto
-  for (const c of COURSES.filter((k) => !k.model?.bridges)) {
+  // los hoyos en juego (sin puentes) no cambian con su modelo
+  for (const c of COURSES) {
     const q = { x: c.tee[0], z: c.tee[1], vx: 0, vz: 0 };
     assert.deepEqual(ballPose(c, q), ballPose({ ...c, model: undefined }, q), c.name);
   }
@@ -172,7 +172,7 @@ test('tagLayer: marca lo añadido desde `from` sin pisar capas ya puestas', () =
 // --- montaje en la pista (buildCourse) con un glTF de prueba metido en la caché ---
 const { buildCourse } = await import('../src/game/render/course.js');
 const { primeCourseModel } = await import('../src/game/render/courseModel.js');
-const { COURSES } = await import('./helpers/catalog.js');
+const { COURSES } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { wallSegmentsOf } = await import('../src/game/physics.js');
 

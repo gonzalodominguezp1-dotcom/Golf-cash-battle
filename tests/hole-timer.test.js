@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, isMoving, quantizeShot, segmentsOf, shotVelocity, step } from '../src/game/physics.js';
 import { replayHole } from '../src/game/replay.js';
-import { COURSES } from './helpers/catalog.js';
+import { COURSES } from '../src/game/courses.js';
 
 // Un tiro flojo hacia el hoyo y devuelve el paso en el que se para la bola.
 function softShot(course, tick = 300) {
@@ -41,8 +41,8 @@ test('no valen tiros después de acabarse el tiempo', () => {
 });
 
 test('la bola que entra cuenta el paso en el que entró, y solo si es antes del límite', () => {
-  // busca un tiro que emboque en algún hoyo (desde el tee o desde cerca del hoyo)
-  for (const course of [...COURSES, ...COURSES.map((c) => ({ ...c, tee: [c.cup[0], c.cup[1] + 1.5] }))]) {
+  // busca un tiro que emboque desde cerca del hoyo
+  for (const course of COURSES.map((c) => ({ ...c, tee: [c.cup[0], c.cup[1] + 1.5] }))) {
     const yaw = Math.atan2(course.cup[0] - course.tee[0], -(course.cup[1] - course.tee[1]));
     for (let p = 0.1; p <= 1; p += 0.01) {
       const shot = { tick: 300, ...quantizeShot(yaw, p) };

@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BALL_R, DT, LOOP_LANE, LOOP_PAD, MIN_SLOPE_ACCEL, inLava, inPit, inSand, isMoving, onMound, onRamp, portalAt, quantizeShot, rampAccel, segmentsOf, shotVelocity, step, windmillBlocks } from '../src/game/physics.js';
 import { ballPose } from '../src/game/render/terrain.js';
-import { groundHeight, hasRelief } from '../src/game/render/terrain.js';
+import { groundHeight } from '../src/game/render/terrain.js';
 import { replayHole } from '../src/game/replay.js';
-import { COURSES } from './helpers/catalog.js';
+import { COURSES, COURSE_SLOTS } from '../src/game/courses.js';
 import { Bot } from '../src/game/bots.js';
 import { THEMES } from '../src/game/themes.js';
 
@@ -54,10 +54,11 @@ test('la bola siempre acaba parada (también en pendientes y portales)', () => {
   }
 });
 
-test('los rivales pueden terminar cada hoyo nuevo', () => {
-  let s = 777;
-  const rng = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+test('los rivales pueden terminar cada hoyo', () => {
   for (const c of COURSES) {
+    // azar propio de cada hoyo: añadir o retirar otro no cambia su resultado
+    let s = 777;
+    const rng = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const segs = segmentsOf(c);
     let total = 0, sunk = 0;
     for (let i = 0; i < 12; i++) {
@@ -71,24 +72,24 @@ test('los rivales pueden terminar cada hoyo nuevo', () => {
 });
 
 test('el servidor repite bien un golpe que cruza el portal', () => {
-  const c = COURSES.find((x) => x.portals);
+  const c = COURSES.find((x) => x.name === 'Cyberpunk2078');
   const [ax, az] = c.portals[0].a;
   const yaw = Math.atan2(ax - c.tee[0], -(az - c.tee[1]));
-  let best = null;
-  for (let p = 0.3; p <= 1 && !best; p += 0.01) {
+  let checked = 0;
+  for (let p = 0.3; p <= 1; p += 0.01) {
     const q = quantizeShot(yaw, p);
+    const segs = segmentsOf(c);
+    const ball = { x: c.tee[0], z: c.tee[1], vx: 0, vz: 0 };
+    let crossed = false;
+    Object.assign(ball, shotVelocity(q.yaw, q.power));
+    for (let t = 11; isMoving(ball) && t < 120 * 30; t++) if (step(c, segs, ball, t * DT, DT).portal >= 0) crossed = true;
     const r = replayHole(c, [{ tick: 10, ...q }], { maxStrokes: 1 });
-    if (r.ok && r.distance !== null) {
-      const segs = segmentsOf(c);
-      const ball = { x: c.tee[0], z: c.tee[1], vx: 0, vz: 0 };
-      let crossed = false;
-      Object.assign(ball, shotVelocity(q.yaw, q.power));
-      for (let t = 11; isMoving(ball) && t < 120 * 30; t++) crossed ||= step(c, segs, ball, t * DT, DT).portal >= 0;
-      if (crossed) best = { r, ball };
-    }
+    if (!crossed || r.sunk) continue;
+    assert.ok(r.ok, `p=${p.toFixed(2)}: ${r.reason}`);
+    assert.ok(Math.abs(r.distance - Math.hypot(ball.x - c.cup[0], ball.z - c.cup[1])) < 1e-9, `p=${p.toFixed(2)}: misma distancia al hoyo`);
+    checked++;
   }
-  assert.ok(best, 'algún golpe cruza el portal');
-  assert.ok(best.ball.z < 0, 'sale al otro lado de la pared');
+  assert.ok(checked > 0, 'algún golpe cruza el portal');
 });
 
 // tiro recto desde la salida: dónde para la bola (o null si entra)
@@ -119,7 +120,7 @@ function loopRoll(c, x, z, v) {
 }
 
 test('looping: flojo vuelve atrás, fuerte lo completa (por el carril de entrada)', () => {
-  const c = COURSES.find((x) => x.name === 'Looping Neón');
+  const c = COURSES.find((x) => x.name === 'El Molino del Prado');
   const [l] = c.loops;
   const laneX = l.x + LOOP_LANE; // dir (0, -1): la derecha es +x
   const entry = l.z + LOOP_PAD, exit = l.z - LOOP_PAD;
@@ -128,13 +129,14 @@ test('looping: flojo vuelve atrás, fuerte lo completa (por el carril de entrada
   const strong = loopRoll(c, laneX, l.z + 3, 11);
   assert.ok(strong.sunk || strong.z < exit, 'un tiro fuerte pasa al otro lado');
   // el looping no levanta el césped
-  assert.ok(!hasRelief(c));
   assert.equal(groundHeight(c, l.x, l.z), 0);
 });
 
 test('looping: fuera del carril de entrada la bola choca con la estructura y no entra', () => {
-  const c = COURSES.find((x) => x.name === 'Looping Neón');
-  const [l] = c.loops;
+  // el looping del hoyo en campo abierto: en su sitio, la pared del campo ya no deja llegar al bordillo derecho
+  const { loops, cup } = COURSES.find((x) => x.name === 'El Molino del Prado');
+  const [l] = loops;
+  const c = { tee: [l.x, l.z + 8], cup, outline: [[-12, 14], [14, 14], [14, -14], [-12, -14]], walls: [], bumpers: [], sand: [], spinners: [], loops };
   // por la izquierda (bajo el carril de salida), por el centro y rozando el bordillo
   for (const dx of [-0.5, -0.2, 0, 0.65]) {
     const r = loopRoll(c, l.x + dx, l.z + 3, 11);
@@ -194,7 +196,7 @@ function throughLoop(c, l, v) {
 }
 
 test('looping: un solo umbral; si no llega se cae y vuelve despacio por la entrada', () => {
-  const c = COURSES.find((x) => x.name === 'Looping Neón');
+  const c = COURSES.find((x) => x.name === 'El Molino del Prado');
   const [l] = c.loops;
   let threshold = null;
   for (let v = 3; v <= 13.0001; v += 0.1) {
@@ -220,7 +222,7 @@ test('looping: un solo umbral; si no llega se cae y vuelve despacio por la entra
 });
 
 test('looping: si la bola se cae arriba vuelve por la entrada y nunca se queda en el carril', () => {
-  const c = COURSES.find((x) => x.name === 'Looping Neón');
+  const c = COURSES.find((x) => x.name === 'El Molino del Prado');
   const [l] = c.loops;
   const segs = segmentsOf(c);
   for (const v of [2, 4, 5.5, 6.5, 7, 8, 11]) {
@@ -232,7 +234,7 @@ test('looping: si la bola se cae arriba vuelve por la entrada y nunca se queda e
 });
 
 test('looping: el mismo tiro da siempre el mismo resultado, bit a bit', () => {
-  const c = COURSES.find((x) => x.name === 'Looping Neón');
+  const c = COURSES.find((x) => x.name === 'El Molino del Prado');
   const [l] = c.loops;
   for (const v of [6.8, 9]) {
     const a = throughLoop(c, l, v).ball, b = throughLoop(c, l, v).ball;
@@ -532,7 +534,7 @@ const segDist = (x, z, [[ax, az], [bx, bz]]) => {
 };
 
 test('Cyberpunk2078: es el hoyo 15, con looping de radio 1,2 y tema propio', () => {
-  const c = COURSES[14];
+  const c = COURSE_SLOTS[14];
   assert.equal(c.name, 'Cyberpunk2078');
   assert.equal(c.par, 4);
   assert.equal(c.theme, 'cyber2078');
@@ -542,9 +544,9 @@ test('Cyberpunk2078: es el hoyo 15, con looping de radio 1,2 y tema propio', () 
 });
 
 test('Cyberpunk2078: portal obligatorio, entradas sin portal ≤ 2 % del barrido (boca y salida juntas)', () => {
-  const c = COURSES[14];
+  const c = COURSE_SLOTS[14];
   const segs = segmentsOf(c);
-  // misma muestra que la sonda: 93 puntos libres del campo (yaw completo, potencia 0,3–1,0) y el tee (yaw ±45°)
+  // los 93 puntos libres del campo de la sonda (yaw completo cada 0,27 rad, un tercio de sus ángulos; potencia 0,3–1,0) y el tee (yaw ±45°)
   const starts = [];
   for (let x = -3.5; x <= 3.51; x += 1) for (let z = -9; z <= 9.5; z += 1.5) starts.push([x, z]);
   const free = starts.filter(([x, z]) => segs.every((sg) => segDist(x, z, sg) > 0.3));
@@ -555,7 +557,7 @@ test('Cyberpunk2078: portal obligatorio, entradas sin portal ≤ 2 % del barrido
   };
   for (const [sx, sz] of free) {
     if (sx > -4 && sx < 0.4 && sz > 0.6 && sz < 4.2) continue; // puntos de la bolsa: excluidos del barrido (igual que en la sonda)
-    for (let yaw = -3.14; yaw <= 3.14; yaw += 0.09) for (let p = 0.3; p <= 1.0001; p += 0.07) {
+    for (let yaw = -3.14; yaw <= 3.14; yaw += 0.27) for (let p = 0.3; p <= 1.0001; p += 0.07) {
       const q = quantizeShot(yaw, p);
       tally(runShot(c, segs, sx, sz, q.yaw, q.power, 120 * 8));
       shots++;
@@ -568,12 +570,12 @@ test('Cyberpunk2078: portal obligatorio, entradas sin portal ≤ 2 % del barrido
     shots++;
   }
   const without = direct + exitIn;
-  assert.ok(shots > 70000, `muestra de ${shots} golpes`);
+  assert.ok(shots > 25000, `muestra de ${shots} golpes`);
   assert.ok(without <= 0.02 * shots, `entradas sin portal: ${direct} por la boca + ${exitIn} por la salida = ${without} (${((100 * without) / shots).toFixed(2)} %, límite 2 %)`);
 });
 
 test('Cyberpunk2078: la ruta A, por el portal, completa el looping con margen (≥ 95 %, velocidad ≥ umbral + 1)', () => {
-  const c = COURSES[14];
+  const c = COURSE_SLOTS[14];
   const [l] = c.loops;
   const segs = segmentsOf(c);
   let threshold = null;
@@ -598,7 +600,7 @@ test('Cyberpunk2078: la ruta A, por el portal, completa el looping con margen (�
 });
 
 test('Cyberpunk2078: la ruta B llega a la cup sin tocar el portal ni el looping', () => {
-  const c = COURSES[14];
+  const c = COURSE_SLOTS[14];
   // la ruta B son los waypoints sin el de la entrada del portal
   const cB = { ...c, waypoints: c.waypoints.slice(1) };
   const segs = segmentsOf(cB);

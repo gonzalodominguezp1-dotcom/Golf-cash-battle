@@ -2,13 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { quantizeShot } from '../src/game/physics.js';
 import { replayHole } from '../src/game/replay.js';
-import { COURSES } from './helpers/catalog.js';
+import { COURSES, COURSE_SLOTS } from '../src/game/courses.js';
 import { replayHole as serverReplay } from '../supabase/functions/submit-hole/game/replay.js';
 import { COURSE_SLOTS as SERVER_SLOTS } from '../supabase/functions/submit-hole/game/courses.js';
 
 const ALL = COURSES;
-// en los huecos retirados, el servidor no tiene hoyo: se compara el resto
-const SERVER_ALL = ALL.map((c, i) => SERVER_SLOTS[i] ?? c);
+const SERVER_ALL = SERVER_SLOTS.filter(Boolean);
 
 // golpes al azar (ya redondeados) bien separados para que la bola se pare
 function randomShots(seed, n) {
@@ -33,7 +32,7 @@ test('repetir los mismos golpes da siempre el mismo resultado', () => {
 });
 
 test('el juego y la función del servidor calculan lo mismo', () => {
-  assert.equal(SERVER_ALL.length, ALL.length);
+  assert.deepEqual(SERVER_SLOTS.map((c) => c?.name ?? null), COURSE_SLOTS.map((c) => c?.name ?? null), 'mismos hoyos en los mismos huecos');
   for (let i = 0; i < ALL.length; i++) {
     for (let seed = 1; seed <= 10; seed++) {
       const shots = randomShots(seed * 7727 + i, 1 + (seed % 8));

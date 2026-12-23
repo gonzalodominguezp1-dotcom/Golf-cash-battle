@@ -11,25 +11,17 @@ const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), 
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
 const { buildCourse } = await import('../src/game/render/course.js');
-const { COURSES } = await import('./helpers/catalog.js');
+const { COURSES } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 
 const ALL = COURSES;
 
-test('buildCourse construye todos los hoyos con su tema sin lanzar', () => {
+test('buildCourse construye todos los hoyos con su tema sin lanzar, y la salida es la misma alfombrilla circular', () => {
   for (const course of ALL) {
-    const theme = THEMES[course.theme] ?? THEMES.meadow;
+    const theme = THEMES[course.theme];
     const scene = new THREE.Scene();
     assert.doesNotThrow(() => buildCourse(scene, course, theme), `${course.name}: buildCourse lanza`);
     assert.ok(scene.children.length > 0, `${course.name}: escena vacía`);
-  }
-});
-
-test('la salida es la misma alfombrilla circular en todos los temas', () => {
-  for (const course of ALL) {
-    const theme = THEMES[course.theme] ?? THEMES.meadow;
-    const scene = new THREE.Scene();
-    buildCourse(scene, course, theme);
     const [tx, tz] = course.tee;
     const discs = [];
     scene.traverse((o) => {
