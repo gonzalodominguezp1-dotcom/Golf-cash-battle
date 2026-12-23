@@ -204,6 +204,24 @@ export function hideLayers(scene, layers) {
  * Devuelve { root, layers, walls: [{ a, b, mats, h }], update(t), dispose() } o null si no hay modelo listo o si
  * montarlo falla (aviso en consola: la pista de siempre se queda).
  */
+/** El césped del motor sobre la malla del modelo: UV = (x, -z) del mundo en metros (geometría propia, no la de la caché). */
+function turfOf(o, material) {
+  o.updateMatrixWorld(true);
+  const g = o.geometry.clone();
+  const p = g.attributes.position, v = new THREE.Vector3();
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+    uv[i * 2] = v.x;
+    uv[i * 2 + 1] = -v.z;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.deleteAttribute('color');
+  o.geometry = g;
+  o.material = material;
+  return g;
+}
+
 export function attachCourseModel(scene, course, opts = {}) {
   try {
     return mountModel(scene, course, opts);
@@ -213,7 +231,7 @@ export function attachCourseModel(scene, course, opts = {}) {
   }
 }
 
-function mountModel(scene, course, { segments = [], add = true } = {}) {
+function mountModel(scene, course, { segments = [], add = true, turf = null } = {}) {
   const spec = modelSpecOf(course);
   const loaded = spec ? cache.peek(spec.url) : null;
   if (!loaded) return null;
@@ -227,6 +245,7 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
   const walls = [];
   const leaves = [];
   const waters = [];
+  const turfGeos = [];
   const crowds = [];
   const box = new THREE.Box3();
   const center = new THREE.Vector3();
@@ -238,6 +257,9 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
   }
   root.traverse((o) => {
     if (!o.isMesh) return;
+    // course.model.turf: el césped del modelo (`nocast_floor_track*`) lleva el del motor (textura y relieve de
+    // siempre), con las coordenadas en metros del mundo, como el resto de los hoyos
+    if (turf && /^nocast_floor_track/.test(o.name)) turfGeos.push(turfOf(o, turf));
     const f = o.userData.gcbFlags ?? nodeFlags(o.name);
     o.castShadow = f.cast && q.shadows;
     o.receiveShadow = q.shadows;
@@ -395,6 +417,8 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
       root.removeFromParent();
       for (const m of own) m.dispose();
       own.length = 0;
+      for (const g of turfGeos) g.dispose();
+      turfGeos.length = 0;
       leaves.length = 0;
       orbits.length = flies.length = bobs.length = 0;
       crowds.length = 0;

@@ -192,6 +192,8 @@ export function modelSpecOf(course) {
   if (Number.isFinite(m.ceilingY)) spec.ceilingY = m.ceilingY;
   // plano lejano de la cámara (m): un hoyo con cielo o astros lejanos (tema espacial) pide ver más lejos
   if (Number.isFinite(m.far) && m.far > 0) spec.far = m.far;
+  // el césped del modelo con el material del motor (course.js le pasa el suyo)
+  if (m.turf === true) spec.turf = true;
   return spec;
 }
 

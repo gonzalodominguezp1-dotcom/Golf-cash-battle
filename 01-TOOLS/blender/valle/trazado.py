@@ -29,14 +29,15 @@ R2 = lambda v: round(v, 2)  # noqa: E731
 
 LINES = {}      # nombre -> Pluma
 VOIDS = []      # vacío (pits open): polígonos shapely
-WATER = []      # agua honda (lava water): polígonos shapely
+WATER = []      # agua honda (lava water): polígonos shapely, o (polígono, {flow, level}) para el motor
+WG = lambda w: w[0] if isinstance(w, tuple) else w  # noqa: E731
 SOLID = []      # piezas extra del suelo jugable (sin línea propia)
 BUMPER_RADII = (0.26, 0.3, 0.32, 0.34, 0.35, 0.36, 0.38, 0.4)
 BLOCKS = []     # macizos (casas de los molinos): se quitan de lo jugable
 WALLS = []      # muros sueltos [[x, z], [x, z], ...] (polilíneas)
 F = {           # piezas de la física (se copian tal cual)
     'bumpers': [], 'sand': [], 'ice': [], 'spinners': [], 'movers': [], 'boosts': [], 'ramps': [], 'windmills': [],
-    'portals': [], 'currents': [], 'winds': [], 'updrafts': [], 'platforms': [], 'rings': [], 'trees': [],
+    'portals': [], 'currents': [], 'winds': [], 'updrafts': [], 'platforms': [], 'rings': [], 'trees': [], 'mounds': [],
 }
 DECOR = {}      # sitios con nombre para Blender y el motor (molinos, cascada, torre, templo...)
 WAYPOINTS = []  # la ruta de los rivales (la segura)
@@ -142,373 +143,299 @@ def flow_quads(pen, s0, s1, speed, pull, w=None, step=1.0):
         s = e
 
 
-# =====================================================================================================================
-# ZONA 1: El Mirador del Valle. Salida en lo alto; bajada ancha con curva peraltada de 120° a la derecha. Atajo: un
-# canal estrecho entre dos rocas que corta por dentro de la curva, con el precipicio a los lados.
-# =====================================================================================================================
-TEE = (-36.0, -46.0)
-p = line('mirador', Pluma(-38.6, -46.0, 0, 28.0, 2.4))
-p.recta(4.6, w=2.4).marca('borde')
-p.recta(2.6, h=27.85, w=1.75)
-p.marca('curva')
-p.suave(1.0)
-# la curva: césped rápido (corto y seco: frena poco), peraltada hacia dentro
-cv = line('curva', Pluma(p.x, p.z, 0, 27.85, 1.75, grip=0.5))
-cv.arco(8.0, -120, h=25.3, bank=0.2).recta(2.0, h=25.1, bank=0.0)
-cv.suave(2.0)
-E1 = at(cv, cv.s)
-# el atajo: de la orilla de la terraza (lado de dentro) al final de la curva, entre dos rocas
-sa = p.marcas['curva'][0] - 0.6
-ax_, az_ = side(p, sa, -1.35)
-ex_, ez_, eh_, _ = at(cv, 8 * math.radians(120) - 0.5)
-cut = line('atajo-rocas', Pluma(ax_, az_, math.degrees(math.atan2(-(ez_ - az_), ex_ - ax_)), 27.84, 0.42, grip=0.7))
-cut.recta(math.hypot(ex_ - ax_, ez_ - az_) - 0.6, h=eh_ + 0.05, w=0.5)
-cut.suave(1.2)
-F['bumpers'] += [{'x': R2(side(cut, 0.9, 0.62)[0]), 'z': R2(side(cut, 0.9, 0.62)[1]), 'r': 0.32},
-                 {'x': R2(side(cut, 0.9, -0.62)[0]), 'z': R2(side(cut, 0.9, -0.62)[1]), 'r': 0.32}]
-# precipicio por dentro de la curva: alrededor del canal (no toca la curva: entre los dos queda la roca, un muro)
-_, cx_, cz_, ca_, _ = p.marcas['curva']
-cx_, cz_ = cx_ + math.sin(math.radians(ca_)) * 8.0, cz_ + math.cos(math.radians(ca_)) * 8.0
-inner = Point(cx_, cz_).buffer(8.0 - 1.75 - 0.32, 48)
-VOIDS.append(inner.difference(corridor(cut).buffer(0.0)))
-DECOR['mirador'] = {'tee': TEE, 'arco': [R2(-37.2), R2(-46.0)], 'arbol': [-33.4, -49.8], 'cabana': [-41.6, -49.6]}
+def band(o, ang, s0, s1, l0, l1):
+    """Cuadrilátero en el marco de un rumbo `ang` desde o: de s0 a s1 hacia delante y de l0 a l1 a la izquierda."""
+    a = math.radians(ang)
+    fx, fz, lx, lz = math.cos(a), -math.sin(a), -math.sin(a), -math.cos(a)
+    P = lambda s, l: (o[0] + fx * s + lx * l, o[1] + fz * s + lz * l)  # noqa: E731
+    return Polygon([P(s0, l0), P(s1, l0), P(s1, l1), P(s0, l1)])
+
+
+def ahead(o, ang, s, l=0.0):
+    a = math.radians(ang)
+    return (o[0] + math.cos(a) * s - math.sin(a) * l, o[1] - math.sin(a) * s - math.cos(a) * l)
+
 
 # =====================================================================================================================
-# ZONA 2: El Bosque de los Gigantes. La pista serpentea entre troncos enormes; un tronco péndulo; bifurcación: el camino
-# largo con bordes (con otro péndulo) o la raíz-puente estrecha sobre el barranco, más corta.
+# ZONA 1: El Mirador del Valle. Salida en lo alto; curva peraltada de 110° a la derecha, de césped rápido. Atajo: un
+# canal estrecho entre dos rocas que corta por dentro de la curva, con el precipicio a los lados.
 # =====================================================================================================================
-b = line('bosque', Pluma(E1[0], E1[1], E1[3], 25.1, 1.9))
-b.recta(1.5).arco(7.0, 40, h=24.85).arco(6.5, -55, h=24.6).arco(7.0, 35, h=24.35).recta(2.0, h=24.2)
-b.marca('horquilla').suave(2.5)
+TEE = (-20.0, -30.0)
+p = line('mirador', Pluma(-21.4, -30.0, 0, 14.0, 2.2))
+p.recta(3.2, w=2.2).marca('borde')
+p.recta(1.2, h=13.9, w=1.6)
+p.marca('curva')
+p.suave(1.0)
+R1 = 3.6
+cv = line('curva', Pluma(p.x, p.z, 0, 13.9, 1.6, grip=0.55))
+cv.arco(R1, -180, h=13.0, bank=0.2).recta(0.8, h=12.95, bank=0.0)
+cv.suave(1.5)
+E1 = at(cv, cv.s)
+# el atajo: del borde sur de la terraza, recto al sur por encima del precipicio, a la salida de la curva
+ax_, az_ = side(p, p.marcas['curva'][0] - 0.3, -1.1)
+ex_, ez_, eh_, _ = at(cv, R1 * math.pi - 0.2)
+ex_, ez_ = side(cv, R1 * math.pi - 0.2, 0.0)
+cut = line('atajo-rocas', Pluma(ax_, az_, math.degrees(math.atan2(-(ez_ - az_), ex_ - ax_)), 13.88, 0.42, grip=0.7))
+cut.recta(math.hypot(ex_ - ax_, ez_ - az_) - 0.9, h=eh_ + 0.05, w=0.44)
+cut.suave(1.0)
+F['bumpers'] += [{'x': R2(side(cut, 0.5, 0.6)[0]), 'z': R2(side(cut, 0.5, 0.6)[1]), 'r': 0.3},
+                 {'x': R2(side(cut, 0.5, -0.6)[0]), 'z': R2(side(cut, 0.5, -0.6)[1]), 'r': 0.3}]
+_, cx_, cz_, ca_, _ = p.marcas['curva']
+cx_, cz_ = cx_ + math.sin(math.radians(ca_)) * R1, cz_ + math.cos(math.radians(ca_)) * R1
+VOIDS.append(Point(cx_, cz_).buffer(R1 - 1.6 - 0.28, 40).difference(corridor(cut)))
+DECOR['mirador'] = {'tee': TEE, 'arco': [R2(-20.8), R2(-30.0)], 'arbol': [-13.0, -33.0], 'cabana': [-24.6, -33.6]}
+
+# =====================================================================================================================
+# ZONA 2: El Bosque de los Gigantes. La pista serpentea entre troncos enormes con un tronco péndulo; luego se elige: la
+# raíz-puente, recta y estrecha sobre el barranco, o el sendero que lo rodea.
+# =====================================================================================================================
+b = line('bosque', Pluma(E1[0], E1[1], 180, 12.95, 1.7))
+b.recta(0.6).arco(3.0, 90, h=12.75).arco(5.0, 32, h=12.55).arco(5.0, -32, h=12.35).recta(0.6, h=12.3)
+b.marca('horquilla').suave(2.0)
 FK = at(b, b.s)
-# troncos gigantes dentro de la pista (setas de madera: rebotan)
-for s_, off, r_ in [(4.2, 1.2, 0.42), (9.6, -1.2, 0.48), (14.8, 1.2, 0.45)]:
+for s_, off, r_ in [(6.2, 0.95, 0.42), (9.6, -0.95, 0.45)]:
     x_, z_ = side(b, s_, off)
     F['bumpers'].append({'x': R2(x_), 'z': R2(z_), 'r': r_})
-# péndulo 1: un tronco colgado que barre la pista de lado a lado
-px_, pz_, _, pa_ = at(b, 11.8)
-F['movers'].append({'x': R2(px_), 'z': R2(pz_), 'w': 0.5, 'd': 0.5, 'axis': 'x', 'range': 1.25, 'speed': 1.15, 'look': 'pendulum'})
-# la raíz-puente: recta y estrecha sobre el barranco
-MZ = (FK[0], FK[1] + 12.4)
-raiz = line('raiz', Pluma(FK[0], FK[1] + 0.4, -90, 24.2, 0.4))
-raiz.recta(11.6, h=23.65).suave(1.0)
-# el camino seguro: curva a la izquierda, horquilla y vuelta (con bordes)
-sg = line('seguro', Pluma(FK[0], FK[1], -90, 24.2, 1.45))
-sg.arco(2.6, 90, h=24.05).arco(2.6, -90, h=23.95).recta(2.0, h=23.85).arco(2.6, -90, h=23.75).arco(2.6, 90, h=23.7)
-sg.hacia(MZ[0] + 0.4, MZ[1] - 0.6, h=23.65).suave(2.0)
-# péndulo 2, en la recta de vuelta del camino seguro (el tronco va y viene a lo largo de z)
-qx_, qz_, _, _ = at(sg, 2.6 * math.pi + 1.0)
-F['movers'].append({'x': R2(qx_), 'z': R2(qz_), 'w': 0.5, 'd': 0.5, 'axis': 'x', 'range': 1.15, 'speed': 1.7, 'phase': 1.3, 'look': 'pendulum'})
-# el barranco de la raíz: a los dos lados del puente
-rav = rect(FK[0] - 2.2, FK[1] + 2.2, FK[0] + 1.25, MZ[1] - 1.8).difference(corridor(raiz).buffer(0.0))
-VOIDS.append(rav.difference(corridor(sg).buffer(0.35)))
-SOLID.append(Point(MZ[0], MZ[1]).buffer(1.9, 32))
+px_, pz_, _, pa_ = at(b, 7.9)
+F['movers'].append({'x': R2(px_), 'z': R2(pz_), 'w': 0.5, 'd': 0.5, 'axis': 'x', 'range': 1.1, 'speed': 1.2, 'look': 'pendulum'})
+RS, RA = 2.0, 72
+RAIZ = 4 * RS * math.sin(math.radians(RA)) + 0.4
+MZ = ahead(FK[:2], FK[3], RAIZ)
+raiz = line('raiz', Pluma(FK[0], FK[1], FK[3], 12.3, 0.44))
+raiz.recta(RAIZ, h=12.0).suave(1.0)
+sg = line('seguro', Pluma(FK[0], FK[1], FK[3], 12.3, 1.2))
+sg.arco(RS, RA, h=12.25).arco(RS, -RA, h=12.2).recta(0.4, h=12.15).arco(RS, -RA, h=12.05).arco(RS, RA, h=12.0)
+sg.hacia(MZ[0], MZ[1], h=12.0).suave(1.5)
+VOIDS.append(band(FK[:2], FK[3], 1.0, RAIZ - 1.0, -1.7, 2.0).difference(corridor(raiz)).difference(corridor(sg).buffer(0.3)))
+SOLID.append(Point(*MZ).buffer(1.6, 28))
 DECOR['bosque'] = {'horquilla': [R2(FK[0]), R2(FK[1])], 'union': [R2(MZ[0]), R2(MZ[1])]}
 
 # =====================================================================================================================
-# ZONA 3: El Río de los Rápidos. Un puente de madera curvo cruza el río; o el canal de agua poco honda, que arrastra
-# la bola río abajo entre rocas y un remolino hasta una rampa natural que la devuelve al césped.
+# ZONA 3: El Río de los Rápidos. El río cruza el valle de norte a sur, con su corriente. Se pasa por el puente de madera
+# (estrecho, con barandillas) o se salta con la roca-rampa de la orilla, por encima del agua.
 # =====================================================================================================================
-r0 = line('orilla', Pluma(MZ[0], MZ[1], -90, 23.65, 1.7))
-r0.recta(0.8).arco(3.6, 90, h=23.55).recta(2.6, h=23.5).marca('puente')
-r0.suave(1.5)
+r0 = line('orilla', Pluma(MZ[0], MZ[1], FK[3], 12.0, 1.6))
+r0.recta(0.6).arco(3.0, -FK[3], h=11.9).recta(1.6, h=11.85).marca('puente')
+r0.suave(1.2)
 BW = at(r0, r0.s)
-pu = line('puente', Pluma(BW[0], BW[1], 0, 23.5, 0.78))
-pu.recta(0.6).arco(6.0, 28, h=23.75).arco(6.0, -56, h=23.35).arco(6.0, 28, h=23.45).recta(0.8, h=23.2)
-pu.suave(1.0)
+RIO_W = 3.4                                   # ancho del río bajo el puente
+pu = line('puente', Pluma(BW[0], BW[1], 0, 11.85, 0.72))
+pu.recta(0.5).arco(5.0, 14, h=12.0).arco(5.0, -28, h=11.85).arco(5.0, 14, h=11.8).recta(0.4, h=11.75)
+pu.suave(0.8)
 BE = at(pu, pu.s)
-# barandillas del puente: muros a los dos lados (la bola no cae; por debajo, el agua)
-for off in (0.8, -0.8):
+for off in (0.74, -0.74):
     WALLS.append([[R2(v) for v in side(pu, s_, off)] for s_ in [x * 0.5 for x in range(1, int(pu.s / 0.5))]])
-# el canal: sale de la orilla oeste antes del puente y baja con el agua hasta la otra orilla
-RIVER_E = BE[0] - 1.3
-cx0, cz0 = side(r0, r0.s - 1.6, -1.1)
-ca = line('canal', Pluma(cx0, cz0, -55, 23.15, 1.05))
-ca.recta(1.8, h=22.9).arco(5.0, 30, h=22.75).recta(1.4, h=22.65, w=1.3).arco(4.0, -35, h=22.55, w=1.05).recta(1.6, h=22.48)
-ca.arco(4.5, 60, h=22.42)
-ca.recta(max(0.5, RIVER_E - 0.75 - ca.x), h=22.38).marca('rampa')
-ca.suave(1.2)
-CE = at(ca, ca.s)
-RIVER = rect(BW[0] + 0.9, BW[1] - 7.0, RIVER_E, CE[1] + 4.0)
-WATER.append(RIVER.difference(corridor(pu).buffer(0.02)).difference(corridor(ca).buffer(0.02)))
-# corrientes: suaves arriba, un remolino en el ensanche y fuertes al final, hacia la rampa
-flow_quads(ca, 0.0, 3.4, 1.5, 1.6, w=1.08)
-flow_quads(ca, 3.4, ca.s - 5.0, 2.0, 1.5, w=1.33)
-flow_quads(ca, ca.s - 5.0, ca.s - 1.6, 3.2, 2.2, w=1.1)
-flow_quads(ca, ca.s - 1.6, ca.s, 6.5, 4.0, w=1.1)
-# y sigue empujando por la rampa: la bola lenta no se queda yendo y viniendo al pie
-F['currents'].append({'p': quad([(CE[0] - 0.7, CE[1] - 1.12), (CE[0] + 0.7, CE[1] - 1.12), (CE[0] + 0.7, CE[1] + 1.12),
-                                 (CE[0] - 0.7, CE[1] + 1.12)]), 'flow': [6.5, 0], 'pull': 4.0})
-wx_, wz_, _, _ = at(ca, 5.2)
-F['currents'].insert(0, {'x': R2(wx_), 'z': R2(wz_), 'r': 0.85, 'swirl': 1.6, 'out': 0.6, 'pull': 1.8})
-for s_, off, r_ in [(2.6, -0.45, 0.24), (8.0, 0.5, 0.28), (10.6, -0.45, 0.22)]:
-    x_, z_ = side(ca, s_, off)
-    F['bumpers'].append({'x': R2(x_), 'z': R2(z_), 'r': r_})
-# remanso: un entrante de agua quieta a un lado del canal, donde la bola se para y se puede salir a la orilla
-rx_, rz_ = side(ca, 6.0, 1.55)
-SOLID.append(Point(rx_, rz_).buffer(0.8, 24))
-WATER[-1] = WATER[-1].difference(Point(rx_, rz_).buffer(0.82, 24))  # el remanso es agua quieta y poco honda: no ahoga
-F['currents'].insert(0, {'x': R2(rx_), 'z': R2(rz_), 'r': 0.82, 'flow': [0, 0], 'pull': 2.2})
-# la rampa natural: la corriente fuerte la sube al césped de la otra orilla
-ramp(CE[0] - 0.05, CE[1], w=1.5, d=2.3, dir=(1, 0), h=0.3, lift=0.35)  # tan ancha como el canal: la corriente no aprieta la bola contra un muro
-DECOR['rio'] = {'puente': [[R2(BW[0]), R2(BW[1])], [R2(BE[0]), R2(BE[1])]], 'remolino': [R2(wx_), R2(wz_)], 'remanso': [R2(rx_), R2(rz_)],
-                'cauce': [R2(BW[0] + 0.9), R2(RIVER_E)]}
+RX0, RX1 = BW[0] + 0.9, BE[0] - 0.9
+RIO_H = 11.3
+rio = line('rio', Pluma((RX0 + RX1) / 2, BW[1] - 16.0, -90, RIO_H + 0.6, (RX1 - RX0) / 2))
+rio.recta(34.0, h=RIO_H - 0.6)
+RIVER = rect(RX0, BW[1] - 16.0, RX1, BW[1] + 13.0)
+WATER.append((RIVER.difference(corridor(pu).buffer(0.02)), {'flow': [0, 1.6], 'level': RIO_H + 0.25}))
+# el salto: roca-rampa en la orilla, al sur de la entrada del puente; cae en la aldea, al otro lado
+JR = ahead(BW[:2], 0, -1.2, -1.75)
+ramp(JR[0], JR[1], w=1.3, d=1.2, dir=(1, 0), h=0.3, lift=0.45, maxV=8.5)
+SOLID.append(band(BW[:2], 0, -2.4, 0.2, -2.5, -0.5))
+DECOR['rio'] = {'puente': [[R2(BW[0]), R2(BW[1])], [R2(BE[0]), R2(BE[1])]], 'cauce': [R2(RX0), R2(RX1)], 'salto': [R2(JR[0]), R2(JR[1])]}
 
 # =====================================================================================================================
-# ZONA 4: Los Molinos del Viento. La aldea en la meseta de la otra orilla: se cruza por dentro del primer molino, se
-# salta un barranco con viento de costado (ráfagas) y se pasa entre las aspas del segundo. Con una ráfaga a favor se
-# alcanza el atajo alto: la rampa larga que vuela por encima de la bajada.
+# ZONA 4: Los Molinos del Viento. La aldea de la otra orilla: se pasa por dentro del molino (las aspas cierran la
+# puerta a ratos) y se salta el barranco con la rampa. Sobre el barranco sopla un viento de costado que no para: hay
+# que apuntar contra él para caer en el andén.
 # =====================================================================================================================
-al = line('aldea', Pluma(BE[0], BE[1], 0, 23.2, 1.6))
-al.recta(0.6).arco(2.4, -90, h=23.1).recta(max(0.5, CE[1] - 0.4 - al.z), h=23.05)
+al = line('aldea', Pluma(BE[0], BE[1], 0, 11.75, 1.9))
+al.recta(1.2).arco(2.6, -90, h=11.65).recta(0.6, h=11.6)
+al.suave(1.0)
 J = at(al, al.s)
-# el vado: de la rampa natural del canal a la aldea (la corriente fuerte sube la bola y cae aquí, en la orilla)
-va = line('vado', Pluma(CE[0] + 0.75, CE[1], 0, 23.15, 1.3))  # un poco más alta que la aldea: no devuelve la bola al canal
-va.recta(max(0.5, J[0] - CE[0] - 0.75), h=23.05)
-va.suave(0.8)
-vi = line('molinos', Pluma(J[0], J[1], -90, 23.05, 1.6))
-vi.recta(2.0, h=23.0).arco(3.2, 90, h=22.98).arco(3.2, -90, h=22.95).marca('molino1').recta(6.4, h=22.85).marca('salto')
-vi.suave(1.5)
-M1 = at(vi, vi.marcas['molino1'][0] + 2.6)
-windmill(M1[0], M1[1], 1.0, 1.6, -1, M1[0] - 1.6, M1[0] + 1.6, 1.1, blades=4)
+vi = line('molinos', Pluma(J[0], J[1], -90, 11.6, 1.6))
+vi.recta(1.4, h=11.55).marca('molino1').recta(3.6, h=11.45).marca('salto')
+vi.suave(1.0)
+M1 = at(vi, vi.marcas['molino1'][0] + 0.9)
+windmill(M1[0], M1[1], 1.3, 1.6, -1, M1[0] - 1.6, M1[0] + 1.6, 0.9, blades=3)
 JS = at(vi, vi.s)
-# la rampa del barranco (hacia +z) y el andén de llegada
-ramp(JS[0], JS[1] - 0.2, w=1.6, d=1.6, dir=(0, 1), h=0.32, lift=0.45, maxV=9.0)
-GAP0, GAP1 = JS[1] + 0.62, JS[1] + 3.05
-an = line('anden', Pluma(JS[0], GAP1, -90, 22.6, 1.6))
-an.recta(4.6, h=22.55).marca('molino2').recta(3.6, h=22.45)
-an.suave(1.0)
-VOIDS.append(rect(JS[0] - 2.4, GAP0, JS[0] + 2.4, GAP1 - 0.02))
-# viento de costado sobre el barranco: hacia el oeste, con ráfagas cada 6 s
-F['winds'].append({'p': quad([(JS[0] - 2.6, GAP0 - 1.0), (JS[0] + 2.6, GAP0 - 1.0), (JS[0] + 2.6, GAP1 + 0.6), (JS[0] - 2.6, GAP1 + 0.6)]),
-                   'dir': [-1, 0], 'a': 1.2, 'gust': {'a': 3.2, 'period': 6.0, 'phase': 0.0, 'on': 0.45}})
-M2 = at(an, an.marcas['molino2'][0])
-windmill(M2[0], M2[1], 1.3, 1.5, -1, M2[0] - 1.6, M2[0] + 1.6, -1.0, blades=3, phase=0.6)
+ramp(JS[0], JS[1] - 0.2, w=1.6, d=1.6, dir=(0, 1), h=0.32, lift=0.45, maxV=8.6)
+GAP0, GAP1 = JS[1] + 0.62, JS[1] + 3.2
+an = line('anden', Pluma(JS[0], GAP1, -90, 11.0, 1.15))
+an.recta(1.8, h=10.97, w=1.15).recta(1.4, h=10.95, w=1.6).marca('fin')
+an.suave(0.8)
+VOIDS.append(rect(JS[0] - 3.2, GAP0, JS[0] + 3.2, GAP1 + 1.8).difference(corridor(an).buffer(0.0)))
+WIND = {'p': quad([(JS[0] - 3.0, GAP0 - 0.9), (JS[0] + 3.0, GAP0 - 0.9), (JS[0] + 3.0, GAP1 + 1.2), (JS[0] - 3.0, GAP1 + 1.2)]),
+        'dir': [-1, 0], 'a': 4.6}
+F['winds'].append(WIND)
 AN_END = at(an, an.s)
-DECOR['molinos'] = {'m1': [R2(M1[0]), R2(M1[1])], 'm2': [R2(M2[0]), R2(M2[1])], 'm3': [R2(M2[0] + 6.5), R2(M2[1] - 2.0)]}
-
+DECOR['molinos'] = {'m1': [R2(M1[0]), R2(M1[1])], 'm2': [R2(J[0] + 5.5), R2(J[1] - 1.5)], 'm3': [R2(JS[0] + 6.0), R2(JS[1] + 4.0)]}
 
 # =====================================================================================================================
-# ZONA 5: El Gran Salto de la Cascada. Bajada fuerte y peraltada hasta el rellano de la rampa; la rampa lanza la bola
-# al oeste por encima del cañón, delante de la gran cascada. Tres sitios donde caer: abajo (grande y seguro, pero
-# luego hay que subir), en medio (la ruta) y arriba (pequeño: el atajo secreto por detrás de la cascada).
+# ZONA 5: El Gran Salto de la Cascada. Bajada peraltada hasta la rampa, que lanza la bola al oeste por encima del cañón,
+# delante de la gran cascada. Dos sitios donde caer: el rellano de en medio (la ruta) y, más lejos y pequeño, la cornisa
+# alta, con el túnel secreto que se salta la gruta de hielo.
 # =====================================================================================================================
-de = line('bajada', Pluma(AN_END[0], AN_END[1], -90, 22.45, 1.6, grip=0.45))
-de.recta(0.8).arco(5.6, -90, h=20.6, bank=0.2).recta(0.6, bank=0.0, h=20.5)
-de.suave(2.0)
-re_ = line('rellano-salto', Pluma(de.x, de.z, 180, 20.5, 1.75))
-re_.recta(2.6, h=20.45).marca('rampa')
+de = line('bajada', Pluma(AN_END[0], AN_END[1], -90, 10.95, 1.6, grip=0.75))
+de.recta(0.6).arco(4.4, -90, h=9.6, bank=0.2).recta(0.5, bank=0.0, h=9.55)
+de.suave(1.6)
+re_ = line('rellano-salto', Pluma(de.x, de.z, 180, 9.55, 1.7))
+re_.recta(3.6, h=9.5).marca('rampa')
 AP = at(re_, re_.s)
-LIP = AP[0] - 1.6  # el labio de la rampa (hacia -x)
+LIP = AP[0] - 1.6
 ramp(AP[0] - 0.8, AP[1], w=1.6, d=1.6, dir=(-1, 0), h=0.32, lift=0.5)
 JZ = AP[1]
-NEAR = (LIP - 1.7, LIP - 3.5)
-MID = (LIP - 4.85, LIP - 6.55)
-FAR = (LIP - 7.5, LIP - 9.0)
-cerca = line('cerca', Pluma(sum(NEAR) / 2, JZ - 1.9, -90, 17.9, 0.95))
-cerca.recta(8.0, h=17.8).arco(2.2, -90, h=17.75).recta(3.0, h=17.7).marca('sube').arco(2.0, -90, h=17.95).recta(1.6, h=18.9)
-cerca.suave(1.0)
-medio = line('medio', Pluma(sum(MID) / 2, JZ - 1.2, -90, 19.2, 0.9))
-medio.recta(2.6, h=19.15).arco(2.0, -90, h=19.1)
-medio.suave(1.0)
-alto = line('alto', Pluma(sum(FAR) / 2, JZ + 0.75, 90, 20.1, 0.78))
-alto.recta(5.0, h=20.1).arco(2.0, 90, h=20.05).recta(2.0, h=20.0)
-alto.suave(1.0)
+MID = (LIP - 2.4, LIP - 5.0)       # el rellano de en medio: la pista de la galería empieza ahí
+medio = line('medio', Pluma(LIP - 3.6, JZ, 180, 8.4, 1.2))
+medio.recta(2.4, h=8.35)
+medio.suave(0.8)
+FAR = MID
 ME = at(medio, medio.s)
-# muros de fondo de los aterrizajes (la bola que vuela alto los salta; la que rueda se para)
-WALLS.append([[R2(NEAR[1] - 0.05), R2(JZ - 1.6)], [R2(NEAR[1] - 0.05), R2(JZ + 2.1)]])
-WALLS.append([[R2(MID[1] - 0.05), R2(JZ - 1.1)], [R2(MID[1] - 0.05), R2(JZ + 1.3)]])
-CANYON_N = JZ - 7.5
-CASCADA = (R2((LIP + FAR[1]) / 2 - 0.6), R2(JZ - 6.0))
-DECOR['cascada'] = {'salto': [R2(LIP), R2(JZ)], 'cascada': list(CASCADA), 'cerca': list(NEAR), 'medio': list(MID), 'alto': list(FAR)}
+CASCADA = (R2((LIP + FAR[1]) / 2 - 0.4), R2(JZ - 5.2))
+DECOR['cascada'] = {'salto': [R2(LIP), R2(JZ)], 'cascada': list(CASCADA), 'medio': list(MID), 'alto': list(FAR)}
 
 # =====================================================================================================================
-# ZONA 6: La Mina de los Cristales. Galería con una vagoneta que cruza; espiral que baja dando vuelta y cuarto alrededor
-# de una formación de cristal; en el centro, el pozo (tubo) que sale bajo la espiral a la boca sur. Atajos: el túnel de
-# detrás de la cascada entra en la última vuelta, y una grieta estrecha entre cristales salta de una vuelta a la otra.
+# ZONA 6: La Gruta de Hielo. La galería de la mina baja a una gruta helada: un estanque de hielo donde la bola apenas
+# frena, con columnas de cristal en medio. La salida está en la esquina de enfrente: hay que medir el golpe (o
+# rebotar en las paredes) para no pasarse.
 # =====================================================================================================================
-gal = line('galeria', Pluma(ME[0], ME[1], 180, 19.1, 1.2))
-gal.recta(3.6, h=19.05).marca('vagoneta').recta(5.6, h=19.0)
-gal.suave(1.0)
-CV = at(gal, gal.marcas['vagoneta'][0])
-F['movers'].append({'x': R2(CV[0]), 'z': R2(CV[1]), 'w': 0.9, 'd': 0.6, 'axis': 'z', 'range': 2.2, 'speed': 0.75, 'phase': 0.4, 'look': 'cart'})
+gal = line('galeria', Pluma(ME[0], ME[1], 180, 8.35, 1.1))
+gal.recta(1.6, h=8.05).marca('vagoneta').recta(1.0, h=8.0)
+gal.suave(0.8)
 G1 = at(gal, gal.s)
-sp = line('espiral', Pluma(G1[0], G1[1], 180, 19.0, 1.15, grip=0.5))
-r_ = 7.4
-for i in range(12):  # una vuelta entera, bajando 6 m
-    sp.arco(r_, 30, h=19.0 - 6.0 * (i + 1) / 12)
-    r_ -= 0.28
-sp.suave(1.5)
-SPC = sp.pts[-1]
-SPS = sp.s
-# la grieta entre cristales: corta de la primera vuelta a la segunda (estrecha, recta)
-GS0 = 9.0
-g0 = at(sp, GS0)
-GS1 = sp.s - 4.5  # sale a la última media vuelta, lejos de la boca del pozo (no encadena dos túneles)
-g1 = at(sp, GS1)
-# boca de la grieta: en el borde de dentro de la primera vuelta; cae a la vuelta de abajo (un tubo corto)
-gm = side(sp, GS0, 0.78)
-F['portals'].append({'id': 'grieta', 'a': [R2(gm[0]), R2(gm[1])], 'b': [R2(g1[0]), R2(g1[1])], 'r': 0.36, 'drop': -0.6, 'exit': 1.6,
-                     'out': [R2(math.cos(math.radians(g1[3]))), R2(-math.sin(math.radians(g1[3])))], 'hidden': True})
-# el pozo: tubo del centro de la espiral a la boca sur de la mina (pasa por debajo de las vueltas)
-X = (SPC[0] + 10.0, SPC[1] + 4.6)
-F['portals'].append({'id': 'pozo', 'a': [R2(SPC[0]), R2(SPC[1])], 'b': [R2(X[0]), R2(X[1])], 'r': 0.42, 'out': [1, 0], 'drop': -0.9, 'exit': 3.2, 'hidden': True})
-F.setdefault('mounds', []).append({'x': R2(SPC[0]), 'z': R2(SPC[1]), 'top': 0.12, 'base': 1.1, 'accel': -2.2})
-# el atajo secreto: el túnel de detrás de la cascada (tubo) sale a la última vuelta de la espiral
-AE = at(alto, alto.s)
-SEC = at(sp, sp.s - 7.0)
-F['portals'].append({'id': 'secreto', 'a': [R2(AE[0] - 0.3), R2(AE[1])], 'b': [R2(SEC[0]), R2(SEC[1])], 'r': 0.42, 'drop': -0.9, 'exit': 2.4,
-                     'out': [R2(math.cos(math.radians(SEC[3]))), R2(-math.sin(math.radians(SEC[3])))], 'hidden': True})
-F['mounds'].append({'x': R2(AE[0] - 0.3), 'z': R2(AE[1]), 'top': 0.12, 'base': 0.9, 'accel': -2.2})
-DECOR['mina'] = {'galeria': [R2(ME[0]), R2(ME[1])], 'espiral': [R2(SPC[0]), R2(SPC[1])], 'boca': [R2(X[0]), R2(X[1])]}
-
-# =====================================================================================================================
-# ZONA 7: Los Puentes del Abismo. Desde la boca sur de la mina, muy alto sobre el cañón: puente colgante a la isla de
-# roca y, de ahí, al otro lado. Tres maneras: los dos puentes del sur (seguro y largo), esperar a la balsa que va y
-# viene, o saltar con la rampa y dejar que la corriente de aire que sube lleve la bola hasta el otro lado.
-# =====================================================================================================================
-bo = line('boca', Pluma(X[0], X[1], 0, 12.9, 1.2))
-bo.recta(2.0, h=12.87)
+ICE_H, ICE_W, ICE_L, ICE_R = 8.0, 1.05, 5.6, 1.6   # alto, medio ancho, largo del tramo recto y radio de la curva
+hi_ = line('hielo', Pluma(G1[0], G1[1], 180, ICE_H, ICE_W))
+hi_.recta(ICE_L).arco(ICE_R, 90).recta(0.4)
+K = at(hi_, ICE_L)                       # donde empieza la curva
+CC = (K[0], K[1] + ICE_R)                # centro de la curva (a la izquierda yendo al oeste: al sur)
+# placas de hielo (rectángulos sin solaparse): el tramo recto y el cuadrado de la curva
+F['ice'].append({'x': R2((G1[0] + K[0]) / 2), 'z': R2(G1[1]), 'w': R2(G1[0] - K[0]), 'd': R2(2 * ICE_W + 0.1)})
+F['ice'].append({'x': R2(K[0] - (ICE_R + ICE_W) / 2), 'z': R2(G1[1] + (ICE_R + ICE_W) / 2 - ICE_W), 'w': R2(ICE_R + ICE_W), 'd': R2(ICE_R + ICE_W)})
+# columnas de cristal junto a las paredes: hay que pasar entre ellas
+for f_, off, r_ in [(0.3, 0.62, 0.3), (0.62, -0.62, 0.3)]:
+    x_, z_ = side(hi_, ICE_L * f_, off)
+    F['bumpers'].append({'x': R2(x_), 'z': R2(z_), 'r': r_})
+GO = at(hi_, hi_.s)
+bo = line('boca', Pluma(GO[0], GO[1], -90, ICE_H, 1.1))
+bo.recta(1.8, h=7.95).arco(1.8, 90, h=7.9).recta(1.2, h=7.9)
 bo.suave(0.8)
-I1 = (X[0] + 7.0, X[1])
-p1 = line('puente1', Pluma(X[0] + 1.8, X[1], 0, 12.87, 0.72))
-p1.recta(I1[0] - 1.3 - p1.x, h=12.8).suave(0.6)
-for off in (0.74, -0.74):
-    WALLS.append([[R2(v) for v in side(p1, s_, off)] for s_ in [0.3, p1.s - 0.05]])
-isla1 = rect(I1[0] - 1.3, I1[1] - 2.3, I1[0] + 1.3, I1[1] + 2.4)
-SOLID.append(isla1)
-line('isla1', Pluma(I1[0] - 1.3, I1[1], 0, 12.8, 2.0)).recta(2.6)
-RIM = I1[0] + 1.3 + 5.3  # el borde de enfrente
-# balsa: va y viene entre la isla y el borde de enfrente (en sus extremos tapa del todo el muelle)
-FZ = I1[1] + 1.15
-dockA, dockB = I1[0] + 1.3 - 0.8, RIM + 0.8
-F['platforms'].append({'x': R2((dockA + dockB) / 2), 'z': R2(FZ), 'w': 1.6, 'd': 1.4, 'axis': 'x', 'range': R2((dockB - dockA) / 2), 'speed': 0.45})
-# rampa corta hacia el este (con tope: sola no llega) y corriente de aire en medio del hueco
-UZ = I1[1] - 1.25
-ramp(I1[0] + 0.5, UZ, w=1.6, d=1.4, dir=(1, 0), h=0.3, lift=0.55, maxV=6.2)
-F['updrafts'].append({'x': R2((I1[0] + 1.3 + RIM) / 2 + 0.3), 'z': R2(UZ), 'r': 1.55, 'lift': 7.6})
-# el camino seguro: dos puentes por el sur, con una isla pequeña en medio
-I2 = (I1[0] + 3.4, I1[1] + 6.4)
-p2 = line('puente2', Pluma(I1[0], I1[1] + 2.3, -90, 12.8, 0.7))
-p2.hacia(I2[0], I2[1] - 1.2, h=12.65).suave(0.6)
-SOLID.append(Point(I2).buffer(1.7, 28))
-line('isla2', Pluma(I2[0] - 0.01, I2[1], 0, 12.65, 1.7)).recta(0.02)
-p3 = line('puente3', Pluma(I2[0] + 1.1, I2[1] - 0.6, 30, 12.65, 0.7))
-p3.hacia(RIM + 1.2, I1[1] + 2.0, h=12.6).suave(0.6)
-for pn in (p2, p3):
-    for off in (0.72, -0.72):
-        WALLS.append([[R2(v) for v in side(pn, s_, off)] for s_ in [0.6, pn.s - 0.6]])
-ABYSS = rect(X[0] + 1.6, I1[1] - 7.0, RIM + 0.02, I2[1] + 4.0)
-DECOR['puentes'] = {'isla1': [R2(I1[0]), R2(I1[1])], 'isla2': [R2(I2[0]), R2(I2[1])], 'borde': R2(RIM), 'balsa': R2(FZ), 'salto': R2(UZ)}
+X = at(bo, bo.s)
+DECOR['mina'] = {'galeria': [R2(ME[0]), R2(ME[1])], 'espiral': [R2(K[0] - 0.4), R2(CC[1] - 0.4)], 'boca': [R2(X[0]), R2(X[1])], 'hielo': [R2(G1[0]), R2(G1[1]), R2(K[0])]}
 
 # =====================================================================================================================
-# ZONA 8: El Descenso del Dragón. Tobogán por la ladera de fuera de la montaña: curvas peraltadas, aceleradores, un
-# salto, la ese, la horquilla, la espiral alrededor de la torre vieja y la boca abierta del dragón. Bien medido, un
-# golpe llega muy lejos.
+# ZONA 7: Los Puentes del Abismo. Puente colgante a la isla de roca y, de ahí, el puente largo (estrecho, con
+# barandillas) o el atajo por el aire: la rampa corta y la corriente de aire que sube llevan la bola al otro lado.
 # =====================================================================================================================
-er = line('borde', Pluma(RIM, I1[1], 0, 12.6, 2.4))
-er.recta(3.0, h=12.55)
+I1 = (X[0] + 5.0, X[1] - 0.9)
+p1 = line('puente1', Pluma(X[0], X[1], 0, 7.9, 0.7))
+p1.recta(I1[0] - 1.2 - X[0], h=7.85).suave(0.6)
+for off in (0.72, -0.72):
+    WALLS.append([[R2(v) for v in side(p1, s_, off)] for s_ in [1.4, p1.s - 0.05]])
+isla1 = rect(I1[0] - 1.2, I1[1] - 2.3, I1[0] + 1.2, I1[1] + 1.4)
+SOLID.append(isla1)
+line('isla1', Pluma(I1[0] - 1.2, I1[1] + 0.6, 0, 7.85, 1.85)).recta(2.4)
+RIM = I1[0] + 1.2 + 4.8
+UZ = I1[1] - 1.15
+ramp(I1[0] + 0.5, UZ, w=1.4, d=1.3, dir=(1, 0), h=0.3, lift=0.55, maxV=6.0)
+F['updrafts'].append({'x': R2((I1[0] + 1.2 + RIM) / 2 + 0.3), 'z': R2(UZ), 'r': 1.4, 'lift': 7.6})
+p2 = line('puente2', Pluma(I1[0] + 1.2, I1[1] + 0.6, 0, 7.85, 0.68))
+p2.recta(RIM - I1[0] - 1.2, h=7.7).suave(0.6)
+for off in (0.7, -0.7):
+    WALLS.append([[R2(v) for v in side(p2, s_, off)] for s_ in [0.5, p2.s - 0.3]])
+I2 = (I1[0] + 2.4, I1[1] + 3.0)  # (sin isla 2: solo para Blender)
+ABYSS = rect(X[0] + 1.2, I1[1] - 5.0, RIM + 0.02, I1[1] + 4.0)
+DECOR['puentes'] = {'isla1': [R2(I1[0]), R2(I1[1])], 'isla2': [R2(I2[0]), R2(I2[1] + 2.0)], 'borde': R2(RIM), 'salto': R2(UZ)}
+
+# =====================================================================================================================
+# ZONA 8: El Descenso del Dragón. Tobogán de piedra pulida por la ladera: curvas peraltadas, aceleradores, la ese, la
+# horquilla y media vuelta alrededor de la torre vieja hasta la boca del dragón (túnel al jardín). Un golpe bien medido
+# llega muy lejos.
+# =====================================================================================================================
+er = line('borde', Pluma(RIM, I1[1] - 0.3, 0, 7.7, 2.2))
+er.recta(2.4, h=7.65)
 er.suave(0.8)
-dr = line('dragon', Pluma(RIM + 3.0, I1[1], 0, 12.55, 1.55, grip=0.45))
-dr.recta(1.0).arco(6.0, -60, h=11.4, bank=0.2).recta(0.6, bank=0.0, h=11.3).marca('turbo1').recta(4.6, h=10.4)
-dr.arco(5.0, 60, h=9.7, bank=-0.16).recta(0.6, bank=0.0, h=9.6).marca('turbo2').recta(3.0, h=9.1).marca('salto').recta(3.2, h=8.8)
-dr.arco(4.6, -55, h=8.2, bank=0.16).arco(4.6, 55, h=7.6, bank=-0.16).recta(1.0, h=7.5, bank=0.0)
-dr.marca('horquilla').arco(3.4, -180, h=6.8, bank=0.28, w=1.65).recta(0.4, h=6.78, bank=0.0, w=1.55)
-dr.suave(2.0)
-rl = line('rellano', Pluma(dr.x, dr.z, dr.a, 6.76, 1.55))
-rl.recta(2.2, h=6.72).marca('tunel')
-d2 = line('dragon2', Pluma(rl.x, rl.z, rl.a, 6.72, 1.55, grip=0.45))
-d2.recta(4.2, h=6.0).arco(3.6, 90, h=5.4, bank=-0.18).recta(0.6, h=5.35, bank=0.0).marca('torre')
-d2.suave(1.5)
+dr = line('dragon', Pluma(RIM + 2.4, I1[1] - 0.3, 0, 7.65, 1.5, grip=0.45))
+dr.recta(0.8).arco(5.0, -60, h=6.9, bank=0.2).recta(0.5, bank=0.0, h=6.85).marca('turbo1').recta(3.0, h=6.3)
+dr.arco(4.4, 60, h=5.8, bank=-0.16).recta(0.5, bank=0.0, h=5.75).marca('turbo2').recta(2.0, h=5.4)
+dr.marca('horquilla').arco(3.0, -180, h=4.8, bank=0.26, w=1.6).recta(0.4, h=4.78, bank=0.0, w=1.5)
+dr.suave(1.8)
+rl = line('rellano', Pluma(dr.x, dr.z, dr.a, 4.76, 1.5))
+rl.recta(1.6, h=4.72).marca('tunel')
+d2 = line('dragon2', Pluma(rl.x, rl.z, rl.a, 4.72, 1.5, grip=0.45))
+d2.recta(2.4, h=4.3).arco(3.4, 90, h=3.9, bank=-0.18).recta(0.5, h=3.85, bank=0.0).marca('torre')
+d2.suave(1.4)
 TW = at(d2, d2.s)
-for mk, dirv in (('turbo1', None), ('turbo2', None)):
-    tx_, tz_, _, ta_ = at(dr, dr.marcas[mk][0] + 0.7)
+for mk in ('turbo1', 'turbo2'):
+    tx_, tz_, _, ta_ = at(dr, dr.marcas[mk][0] + 0.6)
     a_ = math.radians(ta_)
     F['boosts'].append({'x': R2(tx_), 'z': R2(tz_), 'w': 1.2, 'd': 1.2, 'dir': [R2(math.cos(a_)), R2(-math.sin(a_))], 'speed': 7.5})
-kx_, kz_, _, _ = at(dr, dr.marcas['salto'][0] + 0.5)
-ramp(kx_, kz_, w=0.8, d=3.0, dir=(1, 0), h=0.2, lift=0.32)  # baja y corta (w es el largo): en el tobogán la bola nunca se queda parada al pie
-# la espiral de la torre: vuelta entera hacia dentro alrededor de la torre vieja (a la izquierda), bajando
-to = line('torre', Pluma(TW[0], TW[1], TW[3], 5.35, 1.4, grip=0.45))
-r_ = 6.2
-# media vuelta larga (si diera la vuelta entera, el final tocaría la llegada del tobogán y la bola daría vueltas)
-for i in range(7):
-    to.arco(r_, 28, h=5.35 - 2.9 * (i + 1) / 7, bank=-0.12 if i < 6 else -0.04)
-    r_ -= 0.12
-to.suave(1.5)
+to = line('torre', Pluma(TW[0], TW[1], TW[3], 3.85, 1.35, grip=0.45))
+r_ = 5.0
+for i in range(6):
+    to.arco(r_, 28, h=3.85 - 1.9 * (i + 1) / 6, bank=-0.12 if i < 5 else -0.04)
+    r_ -= 0.1
+to.suave(1.4)
 TC = at(to, to.s)
 F['mounds'].append({'x': R2(TC[0]), 'z': R2(TC[1]), 'top': 0.12, 'base': 1.3, 'accel': -2.2})
-# el centro de la torre (para Blender): media vuelta antes del final, el centro de los arcos
-TOWER = (R2(TW[0] - 6.2 * math.sin(math.radians(TW[3]))), R2(TW[1] - 6.2 * math.cos(math.radians(TW[3]))))
+TOWER = (R2(TW[0] - 5.0 * math.sin(math.radians(TW[3]))), R2(TW[1] - 5.0 * math.cos(math.radians(TW[3]))))
 DECOR['dragon'] = {'torre': list(TOWER), 'tunel': [R2(rl.x), R2(rl.z)]}
 
 # =====================================================================================================================
-# ZONA 9: El Jardín del Templo. La boca del dragón (túnel bajo la espiral) sale al jardín de la orilla del lago. Senda
-# de precisión entre estanques, con dos puertas de piedra que se abren y se cierran; o el salto por encima de los
-# estanques, derecho a la entrada del templo.
+# ZONA 9: El Jardín del Templo. La boca del dragón sale al jardín de la orilla del lago: senda entre estanques con dos
+# puertas de piedra que se abren y se cierran, o el salto por encima de los estanques.
 # =====================================================================================================================
-GA = (TOWER[0] + 6.0, TOWER[1] + 9.5)
+GA = (TOWER[0] + 4.0, TOWER[1] + 8.0)
 F['portals'].append({'id': 'dragon', 'a': [R2(TC[0]), R2(TC[1])], 'b': [R2(GA[0]), R2(GA[1])], 'r': 0.42, 'out': [1, 0], 'drop': -0.9, 'exit': 1.4, 'hidden': True})
-ja = line('jardin', Pluma(GA[0] - 0.6, GA[1], 0, 1.6, 1.7))
-ja.recta(2.4, h=1.55).marca('salto').arco(6.0, -35, h=1.5).arco(5.0, 70, h=1.45).arco(6.0, -35, h=1.4).marca('puertas').recta(3.6, h=1.35).marca('templo')
-ja.suave(1.5)
-# las puertas de piedra: dos hojas que se cierran y se abren a la vez (bloques en contrafase)
-PD = at(ja, ja.marcas['puertas'][0] + 1.6)
+ja = line('jardin', Pluma(GA[0] - 0.6, GA[1], 0, 1.6, 1.6))
+ja.recta(2.2, h=1.55).marca('salto').arco(5.0, -30, h=1.5).arco(4.4, 60, h=1.45).arco(5.0, -30, h=1.4).marca('puertas').recta(2.6, h=1.35)
+ja.suave(1.2)
+PD = at(ja, ja.marcas['puertas'][0] + 1.2)
 F['movers'] += [
-    {'x': R2(PD[0]), 'z': R2(PD[1] - 0.9), 'w': 0.5, 'd': 0.7, 'axis': 'z', 'range': 0.35, 'speed': 0.9, 'look': 'gate'},
-    {'x': R2(PD[0]), 'z': R2(PD[1] + 0.9), 'w': 0.5, 'd': 0.7, 'axis': 'z', 'range': 0.35, 'speed': 0.9, 'phase': math.pi, 'look': 'gate'},
+    {'x': R2(PD[0]), 'z': R2(PD[1] - 0.75), 'w': 0.5, 'd': 0.6, 'axis': 'z', 'range': 0.25, 'speed': 0.9, 'look': 'gate'},
+    {'x': R2(PD[0]), 'z': R2(PD[1] + 0.75), 'w': 0.5, 'd': 0.6, 'axis': 'z', 'range': 0.25, 'speed': 0.9, 'phase': math.pi, 'look': 'gate'},
 ]
 JT = at(ja, ja.s)
-# estanques: entre las curvas (agua honda: vuelve al sitio del golpe)
+SOLID.append(corridor(ja).buffer(1.3).difference(Point(JT[0], JT[1]).buffer(2.6)).union(corridor(ja)))
 ESTANQUES = []
-for s_, off in [(5.6, -3.2), (10.6, 3.2)]:
+for s_, off in [(4.8, -2.0)]:  # uno solo: el de después de las puertas devolvía al agua la bola que rebotaba en ellas
     x_, z_ = side(ja, s_, off)
-    ESTANQUES.append(Point(x_, z_).buffer(1.25, 28))
-# el salto: rampa hacia +x al principio del jardín, por encima de los estanques
-ramp(GA[0] + 1.7, GA[1], w=1.4, d=1.4, dir=(1, 0), h=0.3, lift=0.5, maxV=9.2)
+    ESTANQUES.append(Point(x_, z_).buffer(1.05, 28))
+ramp(GA[0] + 2.6, GA[1], w=1.4, d=1.4, dir=(1, 0), h=0.3, lift=0.5, maxV=8.6)
 
 # =====================================================================================================================
-# ZONA 10: El Templo del Valle. El último puente lleva a la isla redonda del templo, en medio del lago. Dos anillos de
-# piedra giran en sentidos contrarios alrededor del hoyo; hay que pasar por sus aberturas.
+# ZONA 10: El Templo del Valle. El último puente lleva a la isla del templo, en medio del lago. Dos anillos de piedra
+# giran en sentidos contrarios alrededor del hoyo: hay que pasar por sus aberturas.
 # =====================================================================================================================
-tp = line('ultimo-puente', Pluma(JT[0], JT[1], 0, 1.35, 0.85))
-tp.recta(5.0, h=1.2).suave(0.8)
-for off in (0.86, -0.86):
+tp = line('ultimo-puente', Pluma(JT[0], JT[1], 0, 1.35, 1.0))
+tp.recta(3.6, h=1.2).suave(0.8)
+for off in (1.01, -1.01):
     WALLS.append([[R2(v) for v in side(tp, s_, off)] for s_ in [0.6, tp.s - 0.4]])
-IS = (tp.x + 5.6, tp.z)
+ISR = 4.8
+IS = (tp.x + ISR - 0.1, tp.z)
 CUP = (R2(IS[0]), R2(IS[1]))
-SOLID.append(Point(IS).buffer(5.7, 56))
-line('isla', Pluma(IS[0] - 0.01, IS[1], 0, 1.15, 5.7)).recta(0.02)
+SOLID.append(Point(IS).buffer(ISR, 56))
+line('isla', Pluma(IS[0] - 0.01, IS[1], 0, 1.15, ISR)).recta(0.02)
 F['rings'] += [
-    {'x': CUP[0], 'z': CUP[1], 'r': 3.2, 'speed': 0.3, 'n': 32, 'gaps': [[0.0, 0.8], [1.57, 2.37], [3.14, 3.94], [4.71, 5.51]]},
-    {'x': CUP[0], 'z': CUP[1], 'r': 1.7, 'speed': -0.45, 'n': 20, 'gaps': [[0.0, 1.0], [3.14, 4.14]]},
+    {'x': CUP[0], 'z': CUP[1], 'r': 2.6, 'speed': 0.25, 'n': 26, 'gaps': [[0.0, 1.2], [1.57, 2.77], [3.14, 4.34], [4.71, 5.91]]},
+    {'x': CUP[0], 'z': CUP[1], 'r': 1.3, 'speed': -0.3, 'n': 16, 'gaps': [[0.0, 1.55], [2.09, 3.64], [4.19, 5.74]]},
 ]
-# el pretil de piedra de la isla: un muro bajo alrededor, abierto solo donde llega el puente (al oeste)
-_a0, _n = math.pi + 0.22, 72
-WALLS.append([[R2(IS[0] + 5.62 * math.cos(_a0 + (2 * math.pi - 0.44) * i / _n)), R2(IS[1] + 5.62 * math.sin(_a0 + (2 * math.pi - 0.44) * i / _n))]
+_a0, _n = math.pi + 0.3, 64
+WALLS.append([[R2(IS[0] + (ISR - 0.08) * math.cos(_a0 + (2 * math.pi - 0.6) * i / _n)), R2(IS[1] + (ISR - 0.08) * math.sin(_a0 + (2 * math.pi - 0.6) * i / _n))]
               for i in range(_n + 1)])
-LAKE = Point(IS).buffer(14.0, 64)
-WATER.append(LAKE.difference(Point(IS).buffer(5.7, 56)).difference(corridor(tp).buffer(0.01)).difference(corridor(ja).buffer(0.2))
-             .intersection(Point(IS).buffer(11.0, 64)).difference(rect(JT[0] - 3, JT[1] - 20, JT[0] + 0.6, JT[1] + 20)))
+LAKE_LEVEL = 0.67  # el lago de Blender está a 0,55; el motor dibuja el agua 12 cm por debajo de su nivel
+WATER.append((Point(IS).buffer(ISR + 1.6, 64).difference(Point(IS).buffer(ISR, 56)).difference(corridor(tp).buffer(0.01)), {'level': LAKE_LEVEL}))
 for e in ESTANQUES:
-    WATER.append(e)
-DECOR['templo'] = {'isla': [R2(IS[0]), R2(IS[1])], 'arbol': [R2(IS[0] + 1.2), R2(IS[1] - 4.3)], 'jardin': [R2(GA[0]), R2(GA[1])]}
+    WATER.append((e, {'level': R2(at(ja, 6.0)[2] - 0.05)}))
+DECOR['templo'] = {'isla': [R2(IS[0]), R2(IS[1])], 'arbol': [R2(IS[0] + 1.0), R2(IS[1] - 3.6)], 'jardin': [R2(GA[0]), R2(GA[1])], 'r': ISR}
 
-# los huecos grandes: el cañón de los puentes (lo que no es isla ni puente)
-_puentes = ('puente1', 'puente2', 'puente3', 'isla1', 'isla2', 'boca', 'borde')
-_otras = [corridor(v).buffer(0.5) for k, v in LINES.items() if k not in _puentes]  # el abismo no se come otras zonas
-VOIDS.append(ABYSS.difference(unary_union([corridor(LINES[k]) for k in _puentes] + [isla1, Point(I2).buffer(1.7, 28)] + _otras)))
-# el cañón de la cascada: entre el labio de la rampa y los aterrizajes, y entre ellos
-SOLID.append(rect(LIP - 0.2, JZ - 3.4, LIP + 0.05, JZ + 2.9))  # el labio, sin rendijas entre rampa y cañón
-VOIDS.append(rect(LIP - 0.15, JZ - 3.4, FAR[1] - 0.6, JZ + 2.9).difference(unary_union([corridor(LINES[k]) for k in ('cerca', 'medio', 'alto', 'bajada')])))
+# los huecos grandes: el abismo de los puentes (lo que no es isla ni puente) y el cañón de la cascada
+_puentes = ('puente1', 'puente2', 'isla1', 'boca', 'borde')
+_otras = [corridor(v).buffer(0.5) for k, v in LINES.items() if k not in _puentes and k != 'rio']
+VOIDS.append(ABYSS.difference(unary_union([corridor(LINES[k]) for k in _puentes] + [isla1] + _otras)))
+SOLID.append(rect(LIP - 0.2, JZ - 2.4, LIP + 0.05, JZ + 2.4))
+VOIDS.append(rect(LIP - 0.15, JZ - 2.4, MID[0] + 0.02, JZ + 2.4).difference(unary_union([corridor(LINES[k]) for k in ('medio', 'bajada')])))
 
-WAYPOINTS += []
-print('X', [round(v, 2) for v in X], 'RIM', round(RIM, 2), 'TOWER', TOWER, 'GA', GA, 'CUP', CUP)
+print('X', [round(v, 2) for v in X[:2]], 'RIM', round(RIM, 2), 'TOWER', TOWER, 'GA', GA, 'CUP', CUP)
 
 # =====================================================================================================================
 # La ruta de los rivales (la segura) y la salida a courses.js / layout.json
 # =====================================================================================================================
-ROUTE = ['mirador', 'curva', 'bosque', 'seguro', 'orilla', 'puente', 'aldea', 'canal', 'vado', 'molinos', '|', 'anden', 'bajada', 'rellano-salto',
-         '|', 'cerca', 'galeria', 'espiral', 'tubo:pozo', 'boca', 'puente1', 'isla1', 'puente2', 'isla2', 'puente3', 'borde', 'dragon',
+EXTRA = {'salto:': [[R2(at(re_, 0.8)[0]), R2(at(re_, 0.8)[1])]]}  # sin punto al pie de la rampa: desde ahí se apunta al otro lado
+ROUTE = ['mirador', 'curva', 'bosque', 'seguro', 'orilla', 'puente', 'aldea', 'molinos', '|', 'anden', 'bajada', 'rellano-salto',
+         'medio', 'galeria', 'hielo', 'boca', 'puente1', 'isla1', 'puente2', 'borde', 'dragon',
          'rellano', 'dragon2', 'torre', 'tubo:dragon', 'jardin', 'ultimo-puente']
 
 
@@ -516,6 +443,9 @@ def waypoints():
     out = []
     for name in ROUTE:
         if name == '|':
+            continue
+        if name in EXTRA:
+            out += EXTRA[name]
             continue
         if name.startswith('tubo:'):
             pa = next(p_ for p_ in F['portals'] if p_.get('id') == name[5:])['a']
@@ -530,7 +460,7 @@ def waypoints():
 
 
 def check_route(wps):
-    malos = [w for w in wps if any(v.contains(Point(*w)) for v in VOIDS + WATER)]
+    malos = [w for w in wps if any(v.contains(Point(*w)) for v in VOIDS + [WG(w) for w in WATER])]
     if malos:
         print('OJO: puntos de paso en el vacío o el agua:', malos)
 
@@ -570,7 +500,7 @@ def build():
     """El suelo jugable. Las zonas que solo se unen por un tubo se cosen con una tira de 6 cm (CONNECTORS): el contorno
     tiene que ser un solo polígono, y en una rendija así no cabe la bola."""
     from shapely.ops import nearest_points
-    play = unary_union([corridor(pn) for pn in LINES.values()] + SOLID + VOIDS + WATER).buffer(0.0)
+    play = unary_union([corridor(pn) for pn in LINES.values()] + SOLID + VOIDS + [WG(w) for w in WATER]).buffer(0.0)
     play = play.difference(unary_union(BLOCKS)).buffer(0.0)
     CONNECTORS.clear()
     while isinstance(play, MultiPolygon):
@@ -590,16 +520,17 @@ def flyover():
     T, CU = TEE, CUP
     casc, mol, mina = DECOR['cascada']['cascada'], DECOR['molinos']['m1'], DECOR['mina']['espiral']
     tw, isl = DECOR['dragon']['torre'], DECOR['templo']['isla']
+    th = 14.0
     return {'seconds': 10.0, 'keys': [
-        k(T[0] - 14, T[1] - 12, 40, T[0] + 6, T[1] + 10, 26),
-        k(T[0] + 4, T[1] + 4, 36, -24, -8, 22),
-        k(-14, 0, 32, mol[0], mol[1] + 8, 22),
-        k(mol[0] + 10, mol[1] + 4, 30, casc[0], casc[1], 18),
-        k(casc[0] + 12, casc[1] + 10, 26, mina[0], mina[1], 14),
-        k(mina[0] + 8, mina[1] + 16, 24, tw[0], tw[1], 6),
-        k(tw[0] + 6, tw[1] + 14, 16, isl[0], isl[1], 1),
-        k(isl[0] - 4, isl[1] + 12, 12, isl[0], isl[1], 1),
-        k(T[0] - 6, T[1] - 8, 32, T[0], T[1], 28),
+        k(T[0] - 10, T[1] - 10, th + 14, T[0] + 6, T[1] + 8, th),
+        k(T[0] + 8, T[1] - 2, th + 10, mol[0], mol[1], 11),
+        k(mol[0] + 9, mol[1] - 4, th + 8, casc[0], casc[1], 8),
+        k(casc[0] + 8, casc[1] - 6, th + 6, mina[0], mina[1], 7),
+        k(mina[0] + 4, mina[1] - 8, th + 4, tw[0], tw[1], 4),
+        k(tw[0] - 6, tw[1] - 8, th + 2, isl[0], isl[1], 1),
+        k(isl[0] - 12, isl[1] - 8, 9, isl[0], isl[1], 1),
+        k(isl[0] - 6, isl[1] + 9, 7, isl[0], isl[1], 1),
+        k(T[0] - 6, T[1] - 7, th + 7, T[0], T[1], th),
     ]}
 
 
@@ -620,11 +551,11 @@ def export():
     # Como hoyo abierto, caer ahí la devuelve al último sitio seguro.
     pits += [{'open': True, 'poly': ring(Polygon(h.coords).buffer(-0.05).simplify(0.03).exterior.coords)}
              for h in play.interiors if Polygon(h.coords).buffer(-0.05).geom_type == 'Polygon' and Polygon(h.coords).area > 0.3]
-    water = [{'water': True, 'poly': ring(q.simplify(0.03).exterior.coords)} for v in WATER for q in no_holes(v)]
+    water = [{'water': True, **(v[1] if isinstance(v, tuple) else {}), 'poly': ring(q.simplify(0.03).exterior.coords)} for v in WATER for q in no_holes(WG(v))]
     path = {'lines': [{'id': k, **({'grip': pn.grip} if pn.grip != 1 else {}), 'pts': pn.puntos()} for k, pn in LINES.items()]}
     data = {
         'tee': list(TEE), 'cup': list(CUP), 'outline': outline, 'walls': walls, 'pits': pits, 'water': water, 'path': path,
-        'feats': {**F, 'cup': list(CUP), 'flyover': flyover()}, 'waypoints': WPS, 'decor': DECOR, 'connectors': CONNECTORS,
+        'feats': {**F, 'tee': list(TEE), 'cup': list(CUP), 'flyover': flyover()}, 'waypoints': WPS, 'decor': DECOR, 'connectors': CONNECTORS,
     }
     return data
 
@@ -666,7 +597,7 @@ def plot(path):
         for g in (v.geoms if hasattr(v, 'geoms') else [v]):
             x, y = g.exterior.xy
             ax.fill(x, y, color='#333', alpha=0.6)
-    for wt in WATER:
+    for wt in map(WG, WATER):
         for g in (wt.geoms if hasattr(wt, 'geoms') else [wt]):
             x, y = g.exterior.xy
             ax.fill(x, y, color='#1d6fd1', alpha=0.7)

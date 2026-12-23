@@ -9,7 +9,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 const { buildCourse, wallBlocksBall, wallFamilyOf, WALL_FAMILY } = await import('../src/game/render/course.js');
 const { COURSES, COURSE_SLOTS } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
-const { WALL_HALF, inPit, wallSegmentsOf } = await import('../src/game/physics.js');
+const { WALL_HALF, inPit, insidePoly, pathAt, wallSegmentsOf } = await import('../src/game/physics.js');
 const { WALL_BODY_H_NEW, WALL_BODY_H_OLD } = await import('../src/game/render/assets/wallsCommon.js');
 const { setQuality, quality } = await import('../src/game/render/quality.js');
 const { treeLevel } = await import('../src/game/render/assets/treeKit.js');
@@ -73,7 +73,17 @@ test('muros: la tabla tema -> familia es la del laboratorio y cubre los 22 temas
 });
 
 /** Los segmentos que se dibujan: con course.openEdges, el muro que cae dentro de un foso a la vista no lleva barandilla. */
-const drawnSegments = (c) => wallSegmentsOf(c).filter(([[ax, az], [bx, bz]]) => !(c.openEdges && inPit({ pits: c.pits.filter((p) => !p.hidden) }, (ax + bx) / 2, (az + bz) / 2)));
+// con relieve de verdad (course.path) tampoco se dibuja el tramo que bordea el agua honda (la orilla es del modelo)
+const besideWater = (c, [[ax, az], [bx, bz]]) => {
+  const L = Math.hypot(bx - ax, bz - az) || 1;
+  const mx = (ax + bx) / 2, mz = (az + bz) / 2, nx = (-(bz - az) / L) * 0.06, nz = ((bx - ax) / L) * 0.06;
+  return (c.lava ?? []).some((l) => l.water && (insidePoly(l.poly, mx + nx, mz + nz) || insidePoly(l.poly, mx - nx, mz - nz)));
+};
+const drawnSegments = (c) => wallSegmentsOf(c).filter((s) => {
+  const [[ax, az], [bx, bz]] = s;
+  if (c.openEdges && inPit({ pits: c.pits.filter((p) => !p.hidden) }, (ax + bx) / 2, (az + bz) / 2)) return false;
+  return !(c.openEdges && c.path && besideWater(c, s));
+});
 
 test('muros: cada hoyo construye un muro de su familia por segmento, con el material del módulo', () => {
   for (const c of ALL) {
@@ -277,17 +287,27 @@ test('relieve: los muros siguen el césped (la Herradura y el Molino del Prado)'
         let top = -Infinity, at = null;
         for (let i = 0; i < p.count; i++) {
           v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
-          const lift = groundHeight(c, v.x, v.z);
+          // relieve de verdad: en la orilla donde se juntan dos alturas (puente y cauce) cuenta el suelo más alto a medio metro (lo que mide un trozo de muro)
+          const lift = c.path
+            ? Math.max(...[[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].map(([dx, dz]) => pathAt(c.path, v.x + dx, v.z + dz).h))
+            : groundHeight(c, v.x, v.z);
           if (v.y - lift > top) (top = v.y - lift), (at = v.clone());
         }
         // lo más alto del muro sobre el césped que tiene debajo no pasa de la altura nueva (+ coronación)
-        assert.ok(top <= WALL_BODY_H_NEW + 0.06 + 1e-6, `${c.name}: ${top.toFixed(3)} en ${at.x.toFixed(2)},${at.z.toFixed(2)}`);
+        // (con relieve de verdad el muro va en trozos de medio metro: en las curvas peraltadas se pasa unos centímetros)
+        assert.ok(top <= WALL_BODY_H_NEW + (c.path ? 0.12 : 0.06) + 1e-6, `${c.name}: ${top.toFixed(3)} en ${at.x.toFixed(2)},${at.z.toFixed(2)}`);
       }
       // y en el centro del tramo la cima queda a ~0,37 del césped
       const box = new THREE.Box3();
       const [mx, mz] = [g.position.x, g.position.z];
       for (const m of meshesOf(g)) if (!m.isInstancedMesh && m.visible) box.expandByObject(m);
-      assert.ok(box.max.y >= groundHeight(c, mx, mz) + WALL_BODY_H_NEW - 0.06, `${c.name}: el muro sube con el césped`);
+      // con relieve de verdad el tramo corto va a la altura más baja de sus puntos (no flota donde se juntan dos líneas)
+      const dir = new THREE.Vector3(1, 0, 0).applyQuaternion(g.quaternion);
+      const half = g.userData.courseWall.wall.len / 2 - WALL_HALF;
+      const g0 = c.path
+        ? Math.min(...[-half, 0, half].map((d) => pathAt(c.path, mx + dir.x * d, mz + dir.z * d).h))
+        : groundHeight(c, mx, mz);
+      assert.ok(box.max.y >= g0 + WALL_BODY_H_NEW - 0.06, `${c.name}: el muro sube con el césped`);
     }
   }
 });

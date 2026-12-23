@@ -218,7 +218,8 @@ export function buildCourse(scene, course, theme) {
     // un embudo (montículo hundido, accel < 0) baja del suelo: la plataforma va por debajo de su fondo o lo tapa
     const dip = Math.min(0, ...(course.mounds ?? []).map((m) => m.accel / GRAVITY));
     geo.translate(0, -0.03 + dip, 0);
-    scene.add(reliefSurface(course, grassMat));
+    // relieve de verdad con el césped del modelo (El Valle): la malla del motor no se vería, no se hace
+    if (!(course.path && course.model?.turf)) scene.add(reliefSurface(course, grassMat));
   }
   tagLayer(scene, mark, 'floor');
 
@@ -246,7 +247,8 @@ export function buildCourse(scene, course, theme) {
 
   // ríos y charcos de lava que corren por los canales
   // en un terreno a niveles (course.levels) el agua va a la altura de su terraza, con su orilla de tierra
-  const lavaMats = (course.lava ?? []).map((l) => buildLava(scene, l, course.levels ? waterLevelOf(l, lift) : 0, course.levels ? platformMat : null));
+  // l.level: nivel del agua dado por el hoyo (El Valle: el río y el lago a su altura del relieve)
+  const lavaMats = (course.lava ?? []).map((l) => buildLava(scene, l, l.level ?? (course.levels ? waterLevelOf(l, lift) : 0), course.levels ? platformMat : null));
   // un hueco puede quitar el remate de un lado (edges: { x0: false }): el que da a un borde de la pista que no es el del
   // recuadro (puentes sin barandilla)
   const pits = pitRects.map((r, i) => makePit(r, { level: getQuality(), style: pitStyleOf(theme) ?? pitStyleOf(THEMES.volcano), depth: PLATFORM_DEPTH - 0.2, edges: { ...pitEdges(course.outline, r), ...shutPits[i].edges } }));
@@ -306,6 +308,8 @@ export function buildCourse(scene, course, theme) {
   wallSegmentsOf(course).forEach(([[ax, az], [bx, bz]], i) => {
     // course.openEdges: el muro que cae dentro de un foso no se dibuja (tramo sin barandilla; la física no cambia)
     if (course.openEdges && inPit({ pits: shownPits }, (ax + bx) / 2, (az + bz) / 2)) return;
+    // relieve de verdad: tampoco el que bordea el agua honda (la orilla del río y del lago es del modelo)
+    if (course.openEdges && course.path && besideWater(course, ax, az, bx, bz)) return;
     const onDeck = deckAt(decks, (ax + bx) / 2, (az + bz) / 2);
     const len = Math.hypot(bx - ax, bz - az) + WALL_HALF * 2;
     const segs = relief ? Math.max(1, Math.ceil(len / 0.2)) : 1;
@@ -328,8 +332,12 @@ export function buildCourse(scene, course, theme) {
     if (wallFamily) {
       // un hoyo con relieve de verdad y modelo que trae sus bordes (El Valle: 1400 tramos): el muro de repuesto va entero
       // a la altura de su punto medio, sin trocear (trocear cada tramo cada 20 cm eran segundos al cargar)
-      if (flatSpare) walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base: lift((ax + bx) / 2, (az + bz) / 2), sink, relief: false, lift, raise }));
-      else walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base, sink, relief, lift, raise }));
+      if (flatSpare) walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base: Math.min(lift(ax, az), lift((ax + bx) / 2, (az + bz) / 2), lift(bx, bz)), sink, relief: false, lift, raise }));
+      // relieve de verdad (course.path): es suave, así que el tramo corto va entero a la altura de su punto medio y el
+      // largo se trocea cada 50 cm (cada 20 cm, con cientos de tramos, eran segundos al cargar)
+      // tramo corto: entero a la altura más baja de sus puntos (donde se juntan dos líneas del relieve no flota)
+      else if (course.path && len < 0.8) walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base: Math.min(lift(ax, az), lift((ax + bx) / 2, (az + bz) / 2), lift(bx, bz)), sink, relief: false, lift, raise }));
+      else walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base, sink, relief, lift, raise, slice: course.path ? 0.5 : 0.2 }));
       if (onDeck) walls.at(-1).group.userData.gcbLayer = DECK_LAYER;
       return;
     }
@@ -418,6 +426,7 @@ export function buildCourse(scene, course, theme) {
     if (smooth?.has(k)) continue;
     const [x, z] = k.split(',').map(Number);
     if (course.openEdges && inPit({ pits: shownPits }, x, z)) continue;
+    if (course.openEdges && course.path && besideWater(course, x - 0.05, z - 0.05, x + 0.05, z + 0.05)) continue;
     const h = lift(x, z);
     const corner = makeWallCorner(wallTheme, { level: wallLevel, colorIndex: cornerIndex, seed: cornerIndex });
     cornerIndex++;
@@ -599,7 +608,7 @@ export function buildCourse(scene, course, theme) {
   const attachModel = ({ show = true } = {}) => {
     if (!model && course.model) {
       try {
-        model = attachCourseModel(scene, course, { segments: wallSegmentsOf(course), add: false });
+        model = attachCourseModel(scene, course, { segments: wallSegmentsOf(course), add: false, turf: course.model.turf ? grassMat : null });
         // carrera: el suelo del glb (casi toda la pantalla) con el PCF de 5 lecturas en vez de 17 (lightPcf.js)
         if (course.race) model?.root.traverse((o) => o.isMesh && [].concat(o.material).forEach(useLightPcf));
       } catch (err) {
@@ -793,7 +802,7 @@ export function buildCourse(scene, course, theme) {
  * - Con relieve el cuerpo se trocea cada 0,2 m a lo largo y la parte de arriba sube con el césped; la base (por
  *   debajo de 5 cm) se queda abajo: muro de contención, como hoy.
  */
-function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, relief, lift, raise = false }) {
+function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, relief, lift, raise = false, slice = 0.2 }) {
   const [ax, az] = a, [bx, bz] = b;
   const group = WALL_MAKERS[family](len, theme, i, level);
   const wall = group.userData.wall;
@@ -828,7 +837,7 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
     }
     if (relief) {
       const src = o.geometry;
-      let g = sliceAlongX(src, 0.2);
+      let g = sliceAlongX(src, slice);
       if (src.index) {
         const m = mergeVertices(g);
         g.dispose();
@@ -1035,6 +1044,13 @@ function smoothJoints(segs) {
     if (dirs.length === 2 && dirs[0][0] * dirs[1][0] + dirs[0][1] * dirs[1][1] < -0.766) out.add(k);
   }
   return out;
+}
+
+/** ¿Tiene el tramo agua honda a un lado (a 6 cm de su punto medio)? */
+function besideWater(course, ax, az, bx, bz) {
+  const L = Math.hypot(bx - ax, bz - az) || 1;
+  const mx = (ax + bx) / 2, mz = (az + bz) / 2, nx = (-(bz - az) / L) * 0.06, nz = ((bx - ax) / L) * 0.06;
+  return (course.lava ?? []).some((l) => l.water && (insidePoly(mx + nx, mz + nz, l.poly) || insidePoly(mx - nx, mz - nz, l.poly)));
 }
 
 /** Altura del terreno bajo un charco o río (la más baja de sus puntos): solo en terrenos a niveles. */

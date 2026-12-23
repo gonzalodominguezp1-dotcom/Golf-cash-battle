@@ -228,7 +228,7 @@ function ringsLetThrough(course, segs, from, dirX, dirZ, power, t) {
   return Math.hypot(sim.x - free.x, sim.z - free.z) < 0.6;
 }
 // lo más que espera un rival una abertura de los anillos antes de tirar igual (s)
-const RING_PATIENCE = 8;
+const RING_PATIENCE = 16;
 
 const SEARCH_POWERS = Array.from({ length: 32 }, (_, i) => 0.06 + i * 0.03);
 

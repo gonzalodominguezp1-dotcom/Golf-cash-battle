@@ -1,14 +1,13 @@
-// El Valle de los Molinos Perdidos: un solo hoyo muy largo (diez zonas) sobre relieve de verdad (course.path). Se
-// comprueba que la física y Blender usan la misma pista, que baja del mirador al templo, y que lo nuevo (corrientes,
-// viento, corriente de aire, balsa, anillos, túneles escondidos y sobrevuelo) hace lo que promete sin dejar la bola
-// rodando para siempre.
+// El Valle de los Molinos Perdidos: un hoyo largo (diez zonas, unos 180 m) sobre relieve de verdad (course.path). Se
+// comprueba que la física y Blender usan la misma pista, que baja del mirador al templo, y que lo nuevo (río, viento de
+// costado en el salto, hielo, corriente de aire, anillos, túnel escondido y sobrevuelo) hace lo que promete sin dejar la
+// bola rodando para siempre. El banco de pruebas (scripts/playtest-hole.mjs) busca además fallos con golpes al azar.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { COURSE_SLOTS, MATCH_COURSE_COUNT } from '../src/game/courses.js';
 import {
-  DT, currentAt, flowOf, inPit, insidePoly, isMoving, moverPos, pathAt, platformAt, ringSegments, segmentsOf, shotVelocity,
-  step, windAt, windStrength,
+  DT, inPit, insidePoly, isMoving, onIce, pathAt, ringSegments, segmentsOf, shotVelocity, step, windAt, windStrength,
 } from '../src/game/physics.js';
 
 const index = COURSE_SLOTS.findIndex((c) => c?.name === 'El Valle de los Molinos Perdidos');
@@ -19,12 +18,13 @@ const GLB = new URL('../public/models/valle-blender.glb', import.meta.url);
 const inWater = (x, z) => course.lava.some((l) => insidePoly(l.poly, x, z));
 
 /** Deja correr la bola desde t0 hasta que se para (o hasta s segundos) y cuenta lo que le pasa. */
-function run(ball, t0 = 0, s = 30) {
+function run(ball, t0 = 0, s = 30, c = course) {
+  const sg = c === course ? segs : segmentsOf(c);
   const seen = { air: false, lava: false, pit: false, rode: false, steps: 0 };
   let t = t0;
   for (let i = 0; i < s / DT; i++) {
     t += DT;
-    const r = step(course, segs, ball, t, DT);
+    const r = step(c, sg, ball, t, DT);
     seen.steps++;
     if (ball.air) seen.air = true;
     if (ball.ride) seen.rode = true;
@@ -59,13 +59,14 @@ test('salida, hoyo y puntos de paso en suelo firme', () => {
   }
 });
 
-test('un recorrido largo que baja del mirador al templo', () => {
+test('un recorrido de unos 180 m que baja del mirador al templo (12-16 golpes, no 25)', () => {
   let len = 0;
   const w = [course.tee, ...course.waypoints, course.cup];
   for (let i = 1; i < w.length; i++) len += Math.hypot(w[i][0] - w[i - 1][0], w[i][1] - w[i - 1][1]);
-  assert.ok(len > 300, `recorrido ${len.toFixed(0)} m`);
+  assert.ok(len > 150 && len < 230, `recorrido ${len.toFixed(0)} m`);
   const drop = pathAt(course.path, ...course.tee).h - pathAt(course.path, ...course.cup).h;
-  assert.ok(drop > 20, `baja ${drop.toFixed(1)} m`);
+  assert.ok(drop > 10, `baja ${drop.toFixed(1)} m`);
+  assert.ok(course.par >= 12 && course.par <= 16, `par ${course.par}`);
 });
 
 test('el relieve es el mismo en cada llamada (el servidor repite los golpes igual)', () => {
@@ -77,54 +78,60 @@ test('el relieve es el mismo en cada llamada (el servidor repite los golpes igua
   assert.deepEqual(shoot(), shoot());
 });
 
-test('el río: el agua del canal arrastra la bola hacia la rampa natural, y el remanso la deja parar', () => {
-  const flows = course.currents.filter((c) => c.flow && (c.flow[0] || c.flow[1]));
-  assert.ok(flows.length > 5 && course.currents.some((c) => c.swirl), 'canal con corrientes y un remolino');
-  const still = course.currents.find((c) => c.flow && !c.flow[0] && !c.flow[1]);
-  const ball = { x: still.x, z: still.z, vx: 0.6, vz: 0 };
-  run(ball);
-  assert.ok(!isMoving(ball), 'en el remanso la bola se para');
-  // soltada al principio del canal, sin golpe, el agua la lleva río abajo
-  const first = flows.at(0);
-  const [cx, cz] = first.p.reduce(([a, b], [x, z]) => [a + x / first.p.length, b + z / first.p.length], [0, 0]);
-  const [fx, fz] = flowOf(first, cx, cz);
-  const b2 = { x: cx, z: cz, vx: fx * 0.1, vz: fz * 0.1 };
-  run(b2, 0, 4);
-  assert.ok((b2.x - cx) * fx + (b2.z - cz) * fz > 1, 'avanza con el agua');
-  assert.ok(currentAt(course, cx, cz));
+test('el río corre de verdad: agua con corriente a su altura, y la bola que cae vuelve a su sitio', () => {
+  const river = course.lava.filter((l) => l.water && l.flow);
+  assert.ok(river.length >= 1, 'hay río');
+  for (const r of river) {
+    assert.ok(Math.hypot(...r.flow) > 0.5, 'con corriente');
+    const [cx, cz] = r.poly.reduce(([a, b], [x, z]) => [a + x / r.poly.length, b + z / r.poly.length], [0, 0]);
+    assert.ok(Math.abs(r.level - pathAt(course.path, cx, cz).h) < 1.5, 'el agua se dibuja a la altura del cauce');
+    const ball = { x: cx, z: cz, vx: 0.5, vz: 0 };
+    const r1 = step(course, segs, ball, 0, DT);
+    assert.ok(r1?.lava && r1.water, 'la bola cae al agua');
+  }
+  for (const l of course.lava) assert.ok(typeof l.level === 'number', 'toda el agua lleva su altura');
 });
 
-test('el viento de los molinos sopla a ráfagas predecibles y nunca impide parar', () => {
+test('el viento sopla de costado en el salto de los molinos: hay que apuntar contra él', () => {
   const [w] = course.winds;
-  const vals = Array.from({ length: 60 }, (_, i) => windStrength(w, i * 0.1));
-  assert.ok(Math.max(...vals) > w.a + 2 && Math.min(...vals) === w.a, 'ráfagas que suben y bajan');
-  assert.equal(windStrength(w, 1.234), windStrength(w, 1.234));
+  assert.equal(windStrength(w, 0), windStrength(w, 3.7), 'viento fijo, sin ráfagas: se puede calcular');
+  const ramp = course.ramps.find((r) => insidePoly(w.p, r.x, r.z));
+  assert.ok(ramp, 'la rampa del salto está dentro del viento');
+  assert.ok(Math.abs(ramp.dir[0] * w.dir[0] + ramp.dir[1] * w.dir[1]) < 0.01, 'sopla de costado al salto');
+  // el mismo golpe, con y sin viento: con viento cae desviado hacia donde sopla
+  const shoot = (c) => {
+    const s2 = segmentsOf(c);
+    const yaw = Math.atan2(ramp.dir[0], -ramp.dir[1]);
+    const ball = { x: ramp.x - ramp.dir[0] * 2, z: ramp.z - ramp.dir[1] * 2, ...shotVelocity(yaw, 0.9) };
+    let t = 0;
+    for (let i = 0; i < 20 / DT; i++) {
+      t += DT;
+      const r = step(c, s2, ball, t, DT);
+      if (r?.lava || r?.pit || r?.sunk || (!ball.air && !isMoving(ball))) break;
+      if (!ball.air && Math.hypot(ball.x - ramp.x, ball.z - ramp.z) > 4) break;
+    }
+    return ball;
+  };
+  const withWind = shoot(course), noWind = shoot({ ...course, winds: [] });
+  const drift = (withWind.x - noWind.x) * w.dir[0] + (withWind.z - noWind.z) * w.dir[1];
+  assert.ok(drift > 0.3, `desvío ${drift.toFixed(2)} m`);
   const [cx, cz] = w.p.reduce(([a, b], [x, z]) => [a + x / w.p.length, b + z / w.p.length], [0, 0]);
   assert.ok(windAt(course, cx, cz, 0));
-  for (const t0 of [0, 1, 2, 3, 4, 5]) {
-    const ball = { x: cx, z: cz, vx: 0.4, vz: 0 };
-    run(ball, t0);
-    assert.ok(!isMoving(ball), `parada con viento (t ${t0})`);
-  }
+  const still = { x: cx + 1.5, z: cz - 1.5, vx: 0.3, vz: 0 };
+  run(still);
+  assert.ok(!isMoving(still), 'con viento la bola acaba parada');
 });
 
-test('la balsa del abismo lleva la bola de una orilla a la otra', () => {
-  const [m] = course.platforms;
-  const t0 = 0;
-  const p0 = moverPos(m, t0);
-  assert.ok(inPit(course, p0.x, p0.z), 'la balsa va sobre el hueco');
-  assert.equal(platformAt(course, p0.x, p0.z, t0), 0);
-  const ball = { x: p0.x, z: p0.z, vx: 0, vz: 0 };
-  // un instante encima: viaja con ella y no cae
-  let t = t0;
-  for (let i = 0; i < 60; i++) {
-    t += DT;
-    const r = step(course, segs, ball, t, DT);
-    assert.ok(!r?.pit, 'no cae al vacío');
-  }
-  const p1 = moverPos(m, t);
-  assert.ok(Math.hypot(ball.x - p1.x, ball.z - p1.z) < 0.05, 'sigue encima de la balsa');
-  assert.ok(Math.hypot(ball.x - p0.x, ball.z - p0.z) > 0.1, 'y se ha movido con ella');
+test('el tramo de hielo de la gruta: la bola patina más que en el césped', () => {
+  assert.ok(course.ice.length >= 1);
+  for (const r of course.ice) assert.ok(onIce(course, r.x, r.z) && insidePoly(course.outline, r.x, r.z));
+  const [r] = course.ice;
+  const roll = (c) => {
+    const ball = { x: r.x + r.w / 2 - 0.3, z: r.z, vx: -1.2, vz: 0 };
+    run(ball, 0, 20, c);
+    return Math.hypot(ball.x - (r.x + r.w / 2 - 0.3), ball.z - r.z);
+  };
+  assert.ok(roll(course) > roll({ ...course, ice: [] }) * 1.5, 'en hielo llega más lejos');
 });
 
 test('la corriente de aire alarga el vuelo sobre el abismo', () => {
@@ -146,9 +153,9 @@ test('los anillos del templo giran en sentidos contrarios y dejan pasar por sus 
   }
 });
 
-test('los túneles escondidos llevan a suelo firme', () => {
+test('el túnel escondido del dragón lleva a suelo firme', () => {
   const hidden = course.portals.filter((p) => p.hidden);
-  assert.ok(hidden.length >= 3);
+  assert.ok(hidden.length >= 1);
   for (const p of hidden) {
     const [x, z] = p.b;
     assert.ok(insidePoly(course.outline, x, z) && !inWater(x, z), `${p.id}: salida en tierra`);

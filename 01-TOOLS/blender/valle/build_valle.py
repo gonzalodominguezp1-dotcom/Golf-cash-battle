@@ -47,10 +47,10 @@ WHITE = [0xf2eee4, 0xe8e2d4, 0xfaf6ec]
 GOLD = 0xe8b84a
 ROCK = [0x8d857a, 0x7e776d, 0x9a9184]
 
-WOOD_LINES = {'puente', 'puente1', 'puente2', 'puente3', 'ultimo-puente', 'raiz', 'isla1'}
+WOOD_LINES = {'puente', 'puente1', 'puente2', 'ultimo-puente', 'raiz'}
 FAST_LINES = {'curva', 'bajada', 'atajo-rocas'}
 SLIDE_LINES = {'dragon', 'dragon2', 'torre'}
-MINE_LINES = {'galeria', 'espiral'}
+MINE_LINES = {'galeria', 'hielo'}
 GRAVEL_LINES = {'jardin'}
 WHITE_LINES = {'isla'}
 
@@ -146,12 +146,9 @@ def surface_color(lid, rng, x, z):
 
 
 def surface_kind(lid):
+    # todo lo que no es madera lleva el césped del motor (course.model.turf: su textura y su sombreado)
     if lid in WOOD_LINES:
         return 'wood'
-    if lid in SLIDE_LINES or lid in MINE_LINES:
-        return 'stone'
-    if lid in GRAVEL_LINES:
-        return 'gravel'
     return 'turf'
 
 
@@ -271,6 +268,8 @@ def terrain(L, A, rng, play):
             # las montañas del valle: suben a lo lejos
             base += 0.0018 * max(0.0, r - 26.0) ** 2 * (1 + 0.5 * noise.noise(Vector((x * 0.02, z * 0.02, 1.7))))
             base += 1.4 * noise.noise(Vector((x * 0.07, z * 0.07, 0.4)))
+            if r < 4.0:
+                base = min(base, h[i] - 0.7 - 0.2 * r)  # junto a la pista, siempre por debajo de ella
             q = Point(x, z)
             if any(pp.contains(q) for pp in pits):
                 base = h[i] - 16.0
@@ -310,24 +309,18 @@ def terrain(L, A, rng, play):
 
 def river_line(L):
     dc = L.decor
-    r0 = dc['rio']['puente'][1]
+    x0, x1 = dc['rio']['cauce']
+    rx = (x0 + x1) / 2
+    r0 = dc['rio']['puente'][0]
     casc = dc['cascada']['cascada']
     cup = L.cup
-    return LineString([(r0[0] + 2, r0[1] + 14), (casc[0] + 3, casc[1] - 4), (casc[0], casc[1]), (casc[0] - 6, casc[1] + 14),
-                       (casc[0] + 8, casc[1] + 34), (cup[0] - 28, cup[1] - 6), (cup[0] - 12, cup[1] - 2)])
+    return LineString([(rx, r0[1] - 34), (rx, r0[1] - 16), (rx, r0[1] + 13), (rx - 1, casc[1] - 2), (casc[0], casc[1]),
+                       (casc[0] - 4, casc[1] + 10), (casc[0] + 6, casc[1] + 24), (cup[0] - 20, cup[1] - 4), (cup[0] - 10, cup[1] - 1)])
 
 
 def water(L, A):
-    """Agua honda (lagos, estanques, el río bajo el puente) y el agua poco honda del canal que arrastra."""
-    for w in L.water:
-        c = w.centroid
-        h = L.R.h(c.x, c.y) - 0.12
-        for tri in parts(constrained_delaunay_triangles(w.buffer(0.3).intersection(L.outline.buffer(0.3)).buffer(0))):
-            vs = [Vector((p[0], -p[1], h)) for p in list(tri.exterior.coords)[:3]]
-            if (vs[1] - vs[0]).cross(vs[2] - vs[0]).z < 0:
-                vs.reverse()
-            A['pool'].face(vs, (1, 1, 1, 1), uvs=[(v.x / 4, v.y / 4) for v in vs])
-    # el gran lago (fuera de la pista)
+    """El agua del campo (río, estanques, el anillo del lago) es del motor (con su sombreador). Aquí, el gran lago de
+    fuera y el río del valle por fuera del campo: entra por el norte y, pasada la aldea, baja a la cascada y al lago."""
     cx, cz = L.cup
     lake = Point(cx, cz).buffer(15.5, quad_segs=24).difference(L.outline)
     for tri in parts(constrained_delaunay_triangles(lake.buffer(0))):
@@ -335,41 +328,34 @@ def water(L, A):
         if (vs[1] - vs[0]).cross(vs[2] - vs[0]).z < 0:
             vs.reverse()
         A['pool'].face(vs, (1, 1, 1, 1), uvs=[(v.x / 4, v.y / 4) for v in vs])
-    # el canal: una lámina de agua sobre el fondo de piedras
-    ca = L.lines['canal']
-    lst = [(p[0], p[1]) for p in ca['pts']]
-    poly = LineString(lst).buffer(1.1, cap_style=2).intersection(L.outline)
-    for t in parts(constrained_delaunay_triangles(LineString(lst).buffer(1.05, cap_style=2).segmentize(0.8))):
-        vs = [Vector((p[0], -p[1], L.R.h(p[0], p[1]) + 0.035)) for p in list(t.exterior.coords)[:3]]
-        if (vs[1] - vs[0]).cross(vs[2] - vs[0]).z < 0:
-            vs.reverse()
-        A['stream'].face(vs, (1, 1, 1, 1), uvs=[(v.x / 3, v.y / 3) for v in vs])
-    del poly
-    # el río del valle (cinta de agua por el cauce)
     river = river_line(L)
-    cs = list(river.segmentize(2.0).coords)
+    cs = list(river.segmentize(1.5).coords)
     for (ax, az), (bx, bz) in zip(cs, cs[1:]):
+        if L.outline.buffer(0.3).contains(Point((ax + bx) / 2, (az + bz) / 2)):
+            continue
         d = Vector((bx - ax, -(bz - az), 0)).normalized()
-        s = Vector((-d.y, d.x, 0)) * 2.2
+        s_ = Vector((-d.y, d.x, 0)) * 1.8
         za, zb = river_z(L, ax, az), river_z(L, bx, bz)
         a, b = Vector((ax, -az, za)), Vector((bx, -bz, zb))
-        A['stream'].face([a - s, b - s, b + s, a + s], (1, 1, 1, 1), uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
+        A['stream'].face([a - s_, b - s_, b + s_, a + s_], (1, 1, 1, 1), uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
 
 
 def river_z(L, x, z):
-    """Altura del río del valle: baja de la meseta del río al pie de la cascada y de ahí al lago."""
+    """Altura del río del valle: la del campo arriba, luego baja al pie de la cascada y de ahí al lago."""
     casc = L.decor['cascada']['cascada']
-    d = math.hypot(x - casc[0], z - casc[1])
+    top = L.R.h(*L.decor['rio']['puente'][0]) - 0.55
     if z < casc[1] - 1:
-        return 19.5 + 0.02 * d
-    return max(0.6, 6.0 - 0.09 * d)
+        return top
+    d = math.hypot(x - casc[0], z - casc[1])
+    return max(0.55, top - 5.5 - 0.08 * d)
 
 
 def waterfall(L, A, rng):
     """La gran cascada: cae del borde de la meseta al cañón, delante del salto."""
     cx, cz = L.decor['cascada']['cascada']
-    top, bot = 31.0, 5.5
-    w = 7.0
+    top = L.R.h(*L.decor['rio']['puente'][0]) - 0.45
+    bot = top - 9.0
+    w = 6.0
     # la pared de roca de detrás
     for k in range(14):
         x = cx - w / 2 - 1.5 + rng.random() * (w + 3)
@@ -611,7 +597,7 @@ def build_all(L, M, rng):
     A = M['A']
     play = lay_track(L, A, rng)
     skirts(L, A, rng, play)
-    borders(L, A, rng)
+    # los muros son los del motor (familia de piedra del tema, con sus texturas)
     terrain(L, A, rng, play)
     water(L, A)
     waterfall(L, A, rng)
@@ -629,9 +615,6 @@ def build_all(L, M, rng):
 
     # --- zona 1: el mirador ---
     tx, tz = dc['mirador']['arco']
-    arch(A, rng, tx, tz, H(tx, tz), math.pi / 2, 5.6, 2.6, 0xb58250, 'wood', 0.32)
-    A['cloth'].face([Vector((tx - 0.05, -(tz - 1.4), H(tx, tz) + 3.1)), Vector((tx - 0.05, -(tz + 1.4), H(tx, tz) + 3.1)),
-                     Vector((tx - 0.05, -(tz + 1.4), H(tx, tz) + 3.7)), Vector((tx - 0.05, -(tz - 1.4), H(tx, tz) + 3.7))], lin(0xd9482f))
     # banderines en una cuerda
     for i in range(12):
         t = i / 11
@@ -640,14 +623,14 @@ def build_all(L, M, rng):
         c = [0xd9482f, 0xf0c040, 0x3f8fe0, 0x5ab848][i % 4]
         A['cloth'].face([Vector((x - 0.18, -z, hh)), Vector((x + 0.18, -z, hh)), Vector((x, -z, hh - 0.42))], lin(c))
     cx, cz = dc['mirador']['cabana']
-    house(A, rng, cx, cz, H(-38, -46) - 0.4, 0.2, 1.1)
+    house(A, rng, cx, cz, H(*L.tee) - 0.4, 0.2, 1.1)
     for k in range(3):
-        A['wood'].mesh(*prism(10, 0.3, 0.3, 0.7), lin(0x8a5a32), TRS((cx + 2.0 + k * 0.7, -(cz + 1.2), H(-38, -46) - 0.4)))
+        A['wood'].mesh(*prism(10, 0.3, 0.3, 0.7), lin(0x8a5a32), TRS((cx + 2.0 + k * 0.7, -(cz + 1.2), H(*L.tee) - 0.4)))
     # el cofre escondido
-    A['wood'].mesh(*beam(Vector((0, 0, 0)), Vector((0, 0, 0.35)), 0.6, 0.4), lin(0x7a4a24), TRS((cx - 2.2, -(cz - 0.8), H(-38, -46) - 0.4)))
-    A['gold'].mesh(*beam(Vector((0, 0, 0.35)), Vector((0, 0, 0.42)), 0.62, 0.42), lin(GOLD), TRS((cx - 2.2, -(cz - 0.8), H(-38, -46) - 0.4)))
+    A['wood'].mesh(*beam(Vector((0, 0, 0)), Vector((0, 0, 0.35)), 0.6, 0.4), lin(0x7a4a24), TRS((cx - 2.2, -(cz - 0.8), H(*L.tee) - 0.4)))
+    A['gold'].mesh(*beam(Vector((0, 0, 0.35)), Vector((0, 0, 0.42)), 0.62, 0.42), lin(GOLD), TRS((cx - 2.2, -(cz - 0.8), H(*L.tee) - 0.4)))
     ax_, az_ = dc['mirador']['arbol']
-    big_tree(A, rng, ax_, az_ - 1.5, H(-34, -46) - 0.6, 0.8)
+    big_tree(A, rng, ax_, az_ - 1.5, H(*L.tee) - 0.6, 0.8)
     # rocas del atajo entre dos rocas: dos peñas grandes junto a las setas de roca
     for b in L.feats['bumpers'][:2]:
         A['rock'].mesh(*stone(rng, b['r'] * 2.2, b['r'] * 2.2, 0.9), jit(rng, lin(ROCK[1]), 0.06), TRS((b['x'], -b['z'], H(b['x'], b['z']) - 0.1), rng.random()))
@@ -664,17 +647,7 @@ def build_all(L, M, rng):
                 x, z = p[0] - math.sin(a) * off * side, p[1] + math.cos(a) * off * side
                 if free(x, z, 1.4):
                     flora['trees'].append(g(x, z, ground_at(x, z), 2.6 + rng.random() * 1.6, 0))
-    # setas gigantes y troncos caídos de túnel
-    for ln, s_ in (('bosque', 0.25), ('bosque', 0.6), ('seguro', 0.5)):
-        pts = L.lines[ln]['pts']
-        p = pts[int(len(pts) * s_)]
-        q = pts[min(len(pts) - 1, int(len(pts) * s_) + 1)]
-        a = math.atan2(q[1] - p[1], q[0] - p[0])
-        # el tronco caído cruza por encima, de lado a lado (túnel)
-        nx_, nz_ = -math.sin(a), math.cos(a)
-        w = p[4] + 1.6
-        A['bark'].mesh(*tube([Vector((p[0] - nx_ * w, -(p[1] - nz_ * w), p[2] - 0.3)), Vector((p[0], -p[1], p[2] + 1.9)),
-                              Vector((p[0] + nx_ * w, -(p[1] + nz_ * w), p[2] - 0.3))], 0.45, 8), lin(0x6e4a30))
+    # (sin troncos caídos por encima de la pista: la cámara de juego pasaba por dentro)
     for k in range(10):
         pts = L.lines['bosque']['pts']
         p = pts[rng.randrange(len(pts))]
@@ -684,10 +657,20 @@ def build_all(L, M, rng):
             mushroom(A, rng, x, z, ground_at(x, z) + 0.2, 1.4 + rng.random() * 1.5)
 
     # --- zona 3: el río ---
-    for k in range(8):
-        x, z = dc['rio']['puente'][0][0] + 2 + rng.random() * 10, 9 + rng.random() * 8
-        if free(x, z, 0.6):
-            A['rock'].mesh(*stone(rng, 0.8 + rng.random(), 0.7 + rng.random(), 0.5), jit(rng, lin(ROCK[2]), 0.06), TRS((x, -z, 22.3), rng.random()))
+    rx0, rx1 = dc['rio']['cauce']
+    bz = dc['rio']['puente'][0][1]
+    hr = H(*dc['rio']['puente'][0])
+    for k in range(22):
+        # piedras del río por fuera del campo (al norte y al sur del tramo jugable) y en las orillas
+        x, z = rx0 - 1.5 + rng.random() * (rx1 - rx0 + 3), bz - 30 + rng.random() * 60
+        if free(x, z, 0.3):
+            A['rock'].mesh(*stone(rng, 0.6 + rng.random() * 0.9, 0.5 + rng.random() * 0.8, 0.5), jit(rng, lin(ROCK[2]), 0.06), TRS((x, -z, hr - 0.9), rng.random()))
+    # juncos en las orillas del río
+    for k in range(40):
+        side = rng.choice((rx0 - 0.3, rx1 + 0.3))
+        x, z = side + (rng.random() - 0.5) * 0.6, bz - 14 + rng.random() * 26
+        if free(x, z, 0.15):
+            flora['grass'].append(g(x, z, hr - 0.45, 0.9 + rng.random() * 0.5))
 
     # --- zona 4: los molinos ---
     m3 = dc['molinos']['m3']
@@ -713,72 +696,68 @@ def build_all(L, M, rng):
                 A['wood'].mesh(*prism(6, 0.06, 0.05, 2.2), lin(0x6e4526), TRS((xx, -zz, hh - 0.3)))
 
     # --- zona 5: la cascada (ya hecha) y la niebla: rocas de la orilla ---
-    # --- zona 6: la mina ---
-    sp = L.feats['portals']
-    pozo = next(p for p in sp if p['id'] == 'pozo')
-    cxm, czm = pozo['a']
-    hm = H(cxm, czm)
-    for k in range(9):
-        a = TAU * k / 9
-        crystal(A, rng, cxm + math.cos(a) * 0.9, czm + math.sin(a) * 0.9, hm - 0.2, 2.2 + rng.random() * 1.5, [0x8a6cff, 0x4ab8ff, 0xc77dff][k % 3], 0.6)
-    # cristales fuera de la espiral, en las paredes de la cueva
-    esp = L.lines['espiral']['pts']
-    for p in esp[::2]:
-        for side in (-1, 1):
-            if rng.random() < 0.5:
-                continue
-            x, z = p[0] + side * (p[4] + 0.6) * (rng.random() * 0.4 + 0.8), p[1] + (rng.random() - 0.5)
-            if not L.solid.contains(Point(x, z)):
-                crystal(A, rng, x, z, H(x, z) - 0.4, 0.8 + rng.random() * 0.9, [0x8a6cff, 0x4ab8ff, 0xffb86a][rng.randrange(3)])
-    # la galería: arcos de madera de mina y raíles
+    # --- zona 6: la gruta de hielo (la galería de la mina baja a un tramo helado) ---
     gal = L.lines['galeria']['pts']
-    for p in gal[::2]:
-        arch(A, rng, p[0], p[1], p[2], 0.0, p[4] * 2 + 0.7, 1.7, 0x6e4526, 'wood', 0.22)
     for p, q in zip(gal, gal[1:]):
         for side in (-0.35, 0.35):
             A['stone'].mesh(*beam(Vector((p[0], -(p[1] + side), p[2] + 0.02)), Vector((q[0], -(q[1] + side), q[2] + 0.02)), 0.05, 0.04), lin(0x8a8f96))
-    # la montaña de la mina: roca alrededor
-    for k in range(26):
-        a = TAU * k / 26
-        x, z = cxm + math.cos(a) * 11, czm + math.sin(a) * 11
-        if free(x, z, 2.5):
-            A['rock'].mesh(*stone(rng, 4 + rng.random() * 3, 4 + rng.random() * 3, 5 + rng.random() * 5), jit(rng, lin(ROCK[k % 3]), 0.07), TRS((x, -z, hm - 3), rng.random()))
-    for k in range(14):
+    # carbonera y farol a la entrada de la galería
+    gx, gz = dc['mina']['galeria']
+    lantern(A, rng, gx + 0.4, gz - 1.6, H(gx, gz) - 0.05)
+    lantern(A, rng, gx + 0.4, gz + 1.6, H(gx, gz) - 0.05)
+    # la gruta: bóveda de roca alrededor del tramo de hielo, con carámbanos y cristales de hielo
+    hielo = L.lines['hielo']['pts']
+    ICE_COLS = [0xaee8ff, 0x7fd0ff, 0xd6f4ff]
+    for i, p in enumerate(hielo[::2]):
+        for side in (-1, 1):
+            x, z = p[0] + side * 0.0, p[1]
+            q = hielo[min(len(hielo) - 1, i * 2 + 1)]
+            a = math.atan2(q[1] - p[1], q[0] - p[0])
+            nx_, nz_ = -math.sin(a), math.cos(a)
+            x, z = p[0] + nx_ * side * (p[4] + 0.55), p[1] + nz_ * side * (p[4] + 0.55)
+            if not L.solid.contains(Point(x, z)):
+                crystal(A, rng, x, z, H(p[0], p[1]) - 0.3, 0.7 + rng.random() * 1.1, ICE_COLS[rng.randrange(3)], 0.5)
+            # roca de la bóveda, por fuera
+            x2, z2 = p[0] + nx_ * side * (p[4] + 2.2), p[1] + nz_ * side * (p[4] + 2.2)
+            if free(x2, z2, 0.8):
+                A['rock'].mesh(*stone(rng, 2.6, 2.2, 3.4 + rng.random() * 2), jit(rng, mix(lin(ROCK[1]), lin(0xcfe9f5), 0.35), 0.05),
+                               TRS((x2, -z2, H(p[0], p[1]) - 1.4), rng.random()))
+    for k in range(5):
         bx_, bz_ = dc['mina']['boca']
-        x, z = bx_ - 2 + rng.random() * 2, bz_ + (rng.random() - 0.5) * 6
-        if free(x, z, 0.6):
+        x, z = bx_ - 1.5 - rng.random() * 2, bz_ + 1.6 + rng.random() * 0.8
+        if free(x, z, 0.5):
             lantern(A, rng, x, z, H(bx_, bz_) - 0.1)
             break
 
     # --- zona 7: los puentes del abismo ---
-    for ln in ('puente1', 'puente2', 'puente3'):
+    for ln in ('puente1', 'puente2'):
         pts = L.lines[ln]['pts']
+        a = math.atan2(pts[-1][1] - pts[0][1], pts[-1][0] - pts[0][0])
         for p in (pts[0], pts[-1]):
             for side in (-1, 1):
-                a = math.atan2(pts[-1][1] - pts[0][1], pts[-1][0] - pts[0][0])
                 x, z = p[0] - math.sin(a) * 0.9 * side, p[1] + math.cos(a) * 0.9 * side
                 A['wood'].mesh(*prism(6, 0.1, 0.08, 1.2), lin(0x6e4526), TRS((x, -z, p[2] - 0.2)))
         for side in (-1, 1):
-            a = math.atan2(pts[-1][1] - pts[0][1], pts[-1][0] - pts[0][0])
             path = []
             for t in np.linspace(0, 1, 9):
                 x = pts[0][0] + (pts[-1][0] - pts[0][0]) * t - math.sin(a) * 0.9 * side
                 z = pts[0][1] + (pts[-1][1] - pts[0][1]) * t + math.cos(a) * 0.9 * side
                 path.append(Vector((x, -z, pts[0][2] + 0.95 - 0.35 * math.sin(t * math.pi))))
             A['wood'].mesh(*tube(path, 0.03, 4), lin(0xc9a46a))
-    for isl in ('isla1', 'isla2'):
-        ix, iz = dc['puentes'][isl]
-        A['rock'].mesh(*lathe(10, [(0.5, -14), (2.4, -6), (2.9, -1.0), (2.6, -0.1), (0, -0.1)]), jit(rng, lin(ROCK[0]), 0.05), TRS((ix, -iz, H(ix, iz))))
-        flora['shrubs'].append(g(ix + 1.6, iz + 1.4, H(ix, iz) - 0.05, 0.6))
-    # banderas en lo alto
-    for k, (x, z) in enumerate((dc['puentes']['isla1'], dc['puentes']['isla2'])):
-        hh = H(x, z)
-        A['wood'].mesh(*prism(6, 0.05, 0.04, 3.0), lin(0x6e4526), TRS((x + 1.9, -(z - 1.9), hh)))
-        A['cloth'].face([Vector((x + 1.9, -(z - 1.9), hh + 2.9)), Vector((x + 2.9, -(z - 1.9), hh + 2.65)), Vector((x + 1.9, -(z - 1.9), hh + 2.4))], lin(0xd9482f))
+    ix, iz = dc['puentes']['isla1']
+    A['rock'].mesh(*lathe(10, [(0.5, -14), (2.3, -6), (2.8, -1.0), (2.5, -0.1), (0, -0.1)]), jit(rng, lin(ROCK[0]), 0.05), TRS((ix, -iz, H(ix, iz))))
+    hh = H(ix, iz)
+    A['wood'].mesh(*prism(6, 0.05, 0.04, 3.0), lin(0x6e4526), TRS((ix - 0.9, -(iz + 1.8), hh)))
+    A['cloth'].face([Vector((ix - 0.9, -(iz + 1.8), hh + 2.9)), Vector((ix + 0.1, -(iz + 1.8), hh + 2.65)), Vector((ix - 0.9, -(iz + 1.8), hh + 2.4))], lin(0xd9482f))
+    # pilares de roca sueltos en el abismo
+    for k in range(6):
+        x, z = ix + 2 + rng.random() * 3, iz + 3 + rng.random() * 3
+        if free(x, z, 1.2):
+            A['rock'].mesh(*lathe(8, [(0.4, -14), (1.2, -5), (1.0, -0.6), (0, -0.4)]), jit(rng, lin(ROCK[k % 3]), 0.05), TRS((x, -z, hh - 1 - rng.random() * 3)))
 
     # --- zona 8: el descenso del dragón ---
     tw = dc['dragon']['torre']
-    tower(A, rng, tw[0], tw[1], H(*tw) - 2.5, 16.0)
+    tower(A, rng, tw[0], tw[1], H(*tw) - 2.5, H(*tw) + 6.0)
     drg = L.lines['dragon']['pts']
     for k, f in enumerate((0.15, 0.45, 0.75)):
         p = drg[int(len(drg) * f)]
@@ -788,16 +767,11 @@ def build_all(L, M, rng):
         x, z = p[0] - math.sin(a) * (p[4] + 2.0) * side, p[1] + math.cos(a) * (p[4] + 2.0) * side
         if free(x, z, 1.0):
             statue(A, rng, x, z, ground_at(x, z) + 0.4, -a + (math.pi / 2) * side, 1.4)
-    dg = next(p for p in sp if p['id'] == 'dragon')
+    dg = next(p for p in L.feats['portals'] if p['id'] == 'dragon')
     tor = L.lines['torre']['pts']
     a = math.atan2(tor[-1][1] - tor[-2][1], tor[-1][0] - tor[-2][0])
-    statue(A, rng, dg['a'][0] - math.cos(a) * 1.4, dg['a'][1] - math.sin(a) * 1.4, H(*dg['a']) - 2.6, -a, 1.6, mouth=True)
-    # túneles de piedra: arcos sobre el tobogán
-    for f in (0.3, 0.31, 0.32, 0.33, 0.6, 0.61, 0.62):
-        p = drg[int(len(drg) * f)]
-        q = drg[int(len(drg) * f) + 1]
-        a = math.atan2(q[1] - p[1], q[0] - p[0])
-        arch(A, rng, p[0], p[1], p[2], -a + math.pi / 2, p[4] * 2 + 0.8, 1.5, 0x9a9184, 'stone', 0.4)
+    statue(A, rng, dg['a'][0] + math.cos(a) * 2.6, dg['a'][1] + math.sin(a) * 2.6, H(*dg['a']) - 1.6, -a + math.pi, 1.6, mouth=True)
+    # (sin arcos por encima del tobogán: la cámara de juego pasaba por dentro de la piedra)
 
     # --- zona 9: el jardín ---
     ja = L.lines['jardin']['pts']
@@ -827,14 +801,15 @@ def build_all(L, M, rng):
     A['rock'].mesh(*lathe(12, [(0.5, -6), (4.6, -1.5), (4.8, 0.0), (4.2, 0.35), (0, 0.35)]), lin(ROCK[1]), TRS((ix + 1.0, -(iz - 11.0), 0)))
     for k in range(10):
         a = TAU * k / 10 + 0.3
-        crystal(A, rng, ix + math.cos(a) * 6.2, iz + math.sin(a) * 6.2, 0.9, 0.9, [0x5ad8e8, 0xf2c14a, 0x8a6cff][k % 3])
+        crystal(A, rng, ix + math.cos(a) * (dc['templo']['r'] + 2.2), iz + math.sin(a) * (dc['templo']['r'] + 2.2), 0.3, 0.9, [0x5ad8e8, 0xf2c14a, 0x8a6cff][k % 3])
     # el pretil: pilares bajos sobre el muro del borde de la isla
     for k in range(16):
         a = TAU * k / 16
         if abs(math.atan2(math.sin(a - math.pi), math.cos(a - math.pi))) < 0.3:
             continue
-        A['white'].mesh(*prism(6, 0.2, 0.18, 0.62), lin(WHITE[0]), TRS((ix + math.cos(a) * 5.62, -(iz + math.sin(a) * 5.62), 1.1)))
-        A['gold'].mesh(*prism(6, 0.21, 0.0, 0.18), lin(GOLD), TRS((ix + math.cos(a) * 5.62, -(iz + math.sin(a) * 5.62), 1.72)))
+        rr = dc['templo']['r'] - 0.08
+        A['white'].mesh(*prism(6, 0.2, 0.18, 0.62), lin(WHITE[0]), TRS((ix + math.cos(a) * rr, -(iz + math.sin(a) * rr), 1.1)))
+        A['gold'].mesh(*prism(6, 0.21, 0.0, 0.18), lin(GOLD), TRS((ix + math.cos(a) * rr, -(iz + math.sin(a) * rr), 1.72)))
     # cascaditas del islote del templo al lago
     for k in range(3):
         a = -0.8 + k * 0.8

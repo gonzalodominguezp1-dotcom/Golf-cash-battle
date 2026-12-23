@@ -19,7 +19,27 @@ celebración al embocar. En su rama, sin romper lo que ya hay.
   Solo en Mapas (`mapsOnly: true`), al final de `COURSE_SLOTS` (el índice 24 queda reservado para La Ruleta).
 - Fuera: mesas online (sin migración ni despliegue de `submit-hole`; la copia del servidor está sincronizada).
 
-## Zonas
+## Segunda versión (2026-12-23, tras probarlo Gonzalo)
+
+Gonzalo: el concepto le gusta, pero era demasiado largo (unos 25 golpes; quiere 10-15), tenía fallos, faltaba el río,
+quería un tramo de hielo, viento lateral en un salto para tener que calcular, y volver a las texturas, shaders y decorado
+de los otros mapas. Cambios:
+
+- Recorrido de 378 m a unos 190 m (`trazado.py` reescrito, zonas más compactas). Par 15, máximo 25.
+- Río de verdad: agua con corriente y altura propia (`level` en el agua, solo dibujo), visible bajo el puente.
+- Viento fijo de costado (sin ráfagas) en el salto del barranco de los molinos: hay que apuntar contra él.
+- Gruta de hielo: tramo y curva helados (`course.ice`) con columnas de cristal.
+- Gráficos: la pista del modelo usa el césped del motor (`turf: true` en el modelo) y los muros de piedra del motor
+  siguen el relieve; se quitaron arcos y troncos que tapaban la cámara.
+- Banco de pruebas nuevo, `scripts/playtest-hole.mjs`: revisa el trazado (bloques que aprietan la bola contra un muro,
+  puntos de paso en hueco, agua o pegados a un muro, setas fuera, hielo en cuesta, agua sin altura), lanza golpes al azar
+  desde la salida y cada punto de paso (NaN, velocidad loca, bola que no para, fuera del campo, en el vacío o dentro de un
+  muro, parada en una rampa) y juega con rivales contando dónde se atascan. Sale con código 1 si hay fallos.
+  Fallos que encontró y se arreglaron: vagoneta que metía la bola en un muro, puertas del jardín que la apretaban contra
+  la pared, estanques sin altura, una rampa en la llegada del puente, el estanque que devolvía al agua la bola que
+  rebotaba en las puertas y la salida fija en un sitio que ya no existía.
+
+## Zonas (primera versión; la segunda las compacta)
 
 | Zona | Qué se decide |
 |---|---|
@@ -52,9 +72,15 @@ celebración al embocar. En su rama, sin romper lo que ya hay.
 - [x] Efectos, sobrevuelo y celebración
 - [x] Rivales: todos terminan (media 27-31 golpes según la tanda); par 30, máximo 40 (el tope del servidor)
 - [x] Tests del mapa (`tests/valle-molinos.test.js`, 14) y suite completa (2490 de 2490, 2026-12-23)
+- [x] Segunda versión: más corto (par 15), río, hielo, viento lateral, texturas del motor, banco de pruebas sin fallos
+- [x] Tests de la segunda versión (14 del mapa; suite completa 2490 de 2490)
 - [ ] Prueba jugando (la hace Gonzalo)
 
 ## Evidencia
+
+- Segunda versión: `node scripts/playtest-hole.mjs "El Valle de los Molinos Perdidos" --shots 24 --bots 12`:
+  1536 golpes al azar, 0 fallos, 0 avisos; 12 rivales (nivel 0,85) con media 16,5, el mejor 12, todos terminan.
+  Donde más se atascan: el salto con viento (a propósito) y los anillos del templo. Recorrido 191 m.
 
 - Rivales (12 con nivel 0,85, semilla 777): 12 de 12 embocan, media 27 golpes; en el test de todos los hoyos, media 31,2 (par 30).
 - Capturas del juego real con `scripts/hole-shots.mjs` (Chromium sin ventana): cada zona se ve con su decorado.
