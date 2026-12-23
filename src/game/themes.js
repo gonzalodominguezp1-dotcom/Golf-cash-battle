@@ -650,6 +650,37 @@ export const THEMES = {
     fogFar: 2200,
     grassMix: 'meadow', attractions: 'night',
   },
+  // El Valle de los Molinos Perdidos (hoyo 26): tarde clara de valle alpino. Sol cálido y alto desde el oeste (de la
+  // cima hacia el lago), cielo azul limpio, niebla suave que deja ver las montañas lejanas y relleno frío desde el lago.
+  // El valle, la pista, los molinos, la cascada, la mina, el dragón y el templo son del modelo (01-TOOLS/blender/valle)
+  valle: {
+    sound: 'birds',
+    skyTop: 0x3a8fe0,
+    skyHorizon: 0xd6ecf2,
+    skyFirst: true,
+    sunColor: 0xffe6b8,
+    sunIntensity: 3.0,
+    sunGlow: 1.4,
+    sunDir: [-0.5, 0.74, -0.45],
+    ambient: 0.9,
+    hemiSky: 0xcfe6ff,
+    hemiGround: 0x6f8a4a,
+    fill: { color: 0x9fd4ff, intensity: 0.45, dir: [12, 6, 10] },
+    groundLow: 0x4f8f3a,
+    groundMid: 0x6aae48,
+    groundHigh: 0x8cc95a,
+    grass: ['#5cb845', '#4aa53c'],
+    terrainOffset: -0.4,
+    waterLevel: -40,
+    trees: ['round', 'pine'],
+    leaves: [0x6fbf45, 0x4fa33a, 0x8fce52, 0x3c8f3a],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    fogColor: 0xcfe3ea,
+    fogNear: 140,
+    fogFar: 900,
+    grassMix: 'lush', fishPalette: 'temperate', attractions: 'day',
+  },
 };
 
 /** Tema de un hoyo: el modo carrera (course.race) usa siempre la hora dorada, sea cual sea su course.theme. */

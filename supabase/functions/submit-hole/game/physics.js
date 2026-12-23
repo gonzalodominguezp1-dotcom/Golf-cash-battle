@@ -157,6 +157,24 @@ function collideSegment(ball, seg, surfVx, surfVz, rest, half = WALL_HALF) {
   return 0;
 }
 
+/** Lo que queda de la aceleración (ax, az) quitando lo que empuja contra los muros que toca la bola. */
+function heldAccel(segs, ball, ax, az) {
+  for (const seg of nearWalls(segs, ball.x, ball.z)) {
+    const a = seg[0], b = seg[1];
+    const vx = b[0] - a[0], vz = b[1] - a[1];
+    const u = Math.max(0, Math.min(1, ((ball.x - a[0]) * vx + (ball.z - a[1]) * vz) / (vx * vx + vz * vz)));
+    const dx = ball.x - (a[0] + vx * u), dz = ball.z - (a[1] + vz * u);
+    const d = hyp(dx, dz);
+    if (d < 1e-6 || d > BALL_R + WALL_HALF + 0.01) continue;
+    const dot = (ax * dx + az * dz) / d;
+    if (dot < 0) {
+      ax -= (dot * dx) / d;
+      az -= (dot * dz) / d;
+    }
+  }
+  return hyp(ax, az);
+}
+
 export function moverPos(m, t) {
   const o = dsin(t * m.speed + (m.phase ?? 0)) * m.range;
   const v = dcos(t * m.speed + (m.phase ?? 0)) * m.range * m.speed;
@@ -446,8 +464,216 @@ function rampBack(course, ball, px, pz, y = 0) {
 function burn(course, ball) {
   const at = [ball.x, ball.z];
   const [x, z] = ball.from ?? course.tee;
-  Object.assign(ball, { x, z, vx: 0, vz: 0, air: null, from: null });
+  Object.assign(ball, { x, z, vx: 0, vz: 0, air: null, from: null, ride: null });
   return at;
+}
+
+// ---------- relieve de verdad, agua que arrastra, viento, balsas y anillos (El Valle de los Molinos Perdidos) ----------
+//
+// Todo es opcional y solo actúa en los hoyos que lo traen: los demás no cambian.
+//
+// course.path: el relieve sale de unas líneas centrales con altura. { lines: [{ pts: [[x, z, h, bank, w], ...] }] }:
+// h es la altura del césped en el eje, bank cuánto sube por metro hacia la izquierda del sentido de la línea (peralte)
+// y w el medio ancho del tramo. La altura de un punto es la de la línea más cercana (en medios anchos, w), así dos
+// tramos juntos de anchos distintos no se roban el relieve. La bola nota la cuesta de verdad: g · pendiente, a lo
+// largo y a lo ancho (en una curva peraltada el peralte la empuja hacia dentro). Lo mismo dibuja terrain.js.
+const PATH_CELL = 4;
+const PATH_PAD = 4.5;
+const pathIndex = new WeakMap();
+
+function pathSegs(path) {
+  let idx = pathIndex.get(path);
+  if (idx) return idx;
+  const segs = [];
+  for (const line of path.lines) {
+    const p = line.pts;
+    const grip = line.grip ?? 1;
+    for (let i = 0; i + 1 < p.length; i++) {
+      const a = p[i], b = p[i + 1];
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const L = Math.sqrt(dx * dx + dz * dz);
+      if (L < 1e-9) continue;
+      // first/last: los extremos de la línea (pasado el final, el suelo no sigue bajando)
+      segs.push({ a, b, dx, dz, L, tx: dx / L, tz: dz / L, grip, first: i === 0, last: i + 2 === p.length });
+    }
+  }
+  const grid = new Map();
+  for (const s of segs) {
+    const x0 = Math.floor((Math.min(s.a[0], s.b[0]) - PATH_PAD) / PATH_CELL), x1 = Math.floor((Math.max(s.a[0], s.b[0]) + PATH_PAD) / PATH_CELL);
+    const z0 = Math.floor((Math.min(s.a[1], s.b[1]) - PATH_PAD) / PATH_CELL), z1 = Math.floor((Math.max(s.a[1], s.b[1]) + PATH_PAD) / PATH_CELL);
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cz = z0; cz <= z1; cz++) {
+        const k = gridKey(cx, cz);
+        const list = grid.get(k);
+        if (list) list.push(s);
+        else grid.set(k, [s]);
+      }
+    }
+  }
+  idx = { segs, grid };
+  pathIndex.set(path, idx);
+  return idx;
+}
+
+/**
+ * Relieve en (x, z): { h, gx, gz, grip } (altura, pendiente: lo que sube por metro hacia +x y hacia +z, y el agarre del
+ * suelo de esa línea: 1 el césped; menos, los toboganes de piedra pulida, que casi no frenan). Determinista: solo
+ * + - * / y Math.sqrt, y siempre las mismas líneas candidatas en el mismo orden.
+ */
+export function pathAt(path, x, z) {
+  const idx = pathSegs(path);
+  const near = idx.grid.get(gridKey(Math.floor(x / PATH_CELL), Math.floor(z / PATH_CELL))) ?? idx.segs;
+  let best = null, bestScore = Infinity, bu = 0;
+  for (let i = 0; i < near.length; i++) {
+    const s = near[i];
+    const u = Math.max(0, Math.min(1, ((x - s.a[0]) * s.dx + (z - s.a[1]) * s.dz) / (s.L * s.L)));
+    const cx = s.a[0] + s.dx * u, cz = s.a[1] + s.dz * u;
+    const ex = x - cx, ez = z - cz;
+    const w = s.a[4] + (s.b[4] - s.a[4]) * u;
+    const score = Math.sqrt(ex * ex + ez * ez) / w;
+    if (score < bestScore) { bestScore = score; best = s; bu = u; }
+  }
+  if (!best) return { h: 0, gx: 0, gz: 0, grip: 1 };
+  const s = best, a = s.a, b = s.b;
+  // a la izquierda del sentido de la línea: (tz, -tx) con -z hacia delante
+  const lat = (x - a[0]) * s.tz - (z - a[1]) * s.tx;
+  const bank = a[3] + (b[3] - a[3]) * bu;
+  const h = a[2] + (b[2] - a[2]) * bu + bank * lat;
+  // la pendiente del tramo también fuera de sus extremos (en la cara de fuera de una curva manda el vértice), salvo
+  // pasado el principio o el final de la línea: ahí es llano (si no, empujaría la bola contra el muro del fondo)
+  const along = (bu === 0 && s.first) || (bu === 1 && s.last) ? 0 : (b[2] - a[2]) / s.L;
+  return { h, gx: along * s.tx + bank * s.tz, gz: along * s.tz - bank * s.tx, grip: s.grip };
+}
+
+/** La cuesta del relieve en (x, z): la aceleración que nota la bola (cuesta abajo), su tamaño y el agarre del suelo. */
+export function pathAccel(path, x, z) {
+  const { gx, gz, grip } = pathAt(path, x, z);
+  const k = -GRAVITY / Math.sqrt(1 + gx * gx + gz * gz);
+  const ax = gx * k, az = gz * k;
+  return { ax, az, a: Math.sqrt(ax * ax + az * az), grip };
+}
+
+// Zonas: un cuadrilátero convexo (p) o un círculo (x, z, r)
+const inZone = (zn, x, z) => (zn.p ? inConvex(zn.p, x, z) : (x - zn.x) * (x - zn.x) + (z - zn.z) * (z - zn.z) < zn.r * zn.r);
+
+// course.currents: agua poco honda que arrastra la bola. { p | x,z,r, flow: [vx, vz], pull, swirl?, out? }: la
+// velocidad de la bola tiende a la del agua (flow) con fuerza pull (1/s). Con swirl es un remolino: el agua gira
+// alrededor del centro a swirl m/s y empuja hacia fuera a out m/s (nunca atrapa). flow [0, 0] es agua quieta: frena
+// mucho y deja parar la bola.
+export function currentAt(course, x, z) {
+  const list = course.currents;
+  if (list) for (let i = 0; i < list.length; i++) if (inZone(list[i], x, z)) return list[i];
+  return undefined;
+}
+/** Velocidad del agua en (x, z) dentro de la corriente c. */
+export function flowOf(c, x, z) {
+  if (!c.swirl) return c.flow;
+  const dx = x - c.x, dz = z - c.z;
+  const d = Math.sqrt(dx * dx + dz * dz);
+  if (d < 1e-6) return [0, 0];
+  const f = d / c.r; // el borde gira más que el ojo, como un remolino de río
+  return [(-dz / d) * c.swirl * f + (dx / d) * (c.out ?? 0.4), (dx / d) * c.swirl * f + (dz / d) * (c.out ?? 0.4)];
+}
+
+// course.winds: viento que sopla por zonas. { p, dir: [x, z] (unitario), a (m/s²), gust: { a, period, phase, on } }:
+// la ráfaga sube y baja suave (seno al cuadrado) durante la fracción on de cada periodo; es predecible: sale del reloj
+// compartido del hoyo (t), igual para todos. En el aire empuja entero; en el suelo solo WIND_GROUND y solo a la bola
+// que rueda deprisa, así nunca impide que se pare donde se tira.
+const WIND_GROUND = 0.12;
+const WIND_GROUND_MIN = 0.6;
+export function windStrength(w, t) {
+  const g = w.gust;
+  if (!g) return w.a;
+  const ph = (t + (g.phase ?? 0)) / g.period;
+  const f = ph - Math.floor(ph);
+  const on = g.on ?? 0.4;
+  if (f >= on) return w.a;
+  const s = dsin((HALF_TURN_RAD * f) / on);
+  return w.a + g.a * s * s;
+}
+const HALF_TURN_RAD = 3.141592653589793;
+export function windAt(course, x, z, t) {
+  const list = course.winds;
+  if (!list) return null;
+  let ax = 0, az = 0, any = false;
+  for (let i = 0; i < list.length; i++) {
+    const w = list[i];
+    if (!inZone(w, x, z)) continue;
+    const s = windStrength(w, t);
+    ax += w.dir[0] * s;
+    az += w.dir[1] * s;
+    any = true;
+  }
+  return any ? { ax, az } : null;
+}
+
+// course.updrafts: corrientes de aire que suben (x, z, r, lift en m/s²): la bola que vuela por encima cae mucho más
+// despacio y llega más lejos. A la que rueda no le hacen nada (suelen estar sobre el vacío).
+export function updraftAt(course, x, z) {
+  const list = course.updrafts;
+  if (list) for (let i = 0; i < list.length; i++) if (inZone(list[i], x, z)) return list[i];
+  return undefined;
+}
+
+// course.platforms: balsas que van y vienen sobre un hueco (como los bloques: { x, z, w, d, axis, range, speed, phase }).
+// Sobre ellas no se cae al vacío: la bola que está encima viaja con la balsa (ball.ride) y, al pisar tierra, se queda
+// con la velocidad de la balsa. En sus extremos la balsa tapa del todo el muelle, así nunca deja la bola en el aire.
+export function platformAt(course, x, z, t) {
+  const list = course.platforms;
+  if (list) {
+    for (let i = 0; i < list.length; i++) {
+      const m = list[i], p = moverPos(m, t);
+      if (Math.abs(x - p.x) < m.w / 2 && Math.abs(z - p.z) < m.d / 2) return i;
+    }
+  }
+  return -1;
+}
+
+// course.rings: anillos de piedra que giran con aberturas. { x, z, r, speed (rad/s), n, gaps: [[desde, hasta], ...] }:
+// n tramos de muro alrededor del centro; faltan los que caen en una abertura (ángulos en radianes, en el sistema del
+// anillo, antes de girar). Las esquinas van precalculadas con dsin/dcos.
+const ringCache = new WeakMap();
+function ringLocal(rg) {
+  let c = ringCache.get(rg);
+  if (c) return c;
+  const pts = [], solid = [];
+  const TWO = 6.283185307179586;
+  for (let k = 0; k <= rg.n; k++) pts.push([dcos((TWO * k) / rg.n) * rg.r, dsin((TWO * k) / rg.n) * rg.r]);
+  for (let k = 0; k < rg.n; k++) {
+    const mid = (TWO * (k + 0.5)) / rg.n;
+    solid.push(!(rg.gaps ?? []).some(([a, b]) => mid >= a && mid <= b));
+  }
+  c = { pts, solid };
+  ringCache.set(rg, c);
+  return c;
+}
+/** Tramos de muro del anillo en el tiempo t (para la física y para dibujarlo). */
+export function ringSegments(rg, t) {
+  const { pts, solid } = ringLocal(rg);
+  const a = rg.speed * t + (rg.phase ?? 0);
+  const ca = dcos(a), sa = dsin(a);
+  const out = [];
+  for (let k = 0; k < rg.n; k++) {
+    if (!solid[k]) continue;
+    const p = pts[k], q = pts[k + 1];
+    out.push([[rg.x + p[0] * ca - p[1] * sa, rg.z + p[0] * sa + p[1] * ca], [rg.x + q[0] * ca - q[1] * sa, rg.z + q[0] * sa + q[1] * ca]]);
+  }
+  return out;
+}
+const RING_HALF = 0.12;
+function collideRings(course, ball, t, rest = RESTITUTION) {
+  let hit = 0;
+  for (const rg of course.rings) {
+    const dx = ball.x - rg.x, dz = ball.z - rg.z;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if (d < rg.r - 0.6 || d > rg.r + 0.6) continue;
+    for (const seg of ringSegments(rg, t)) {
+      // velocidad de la piedra en el punto de contacto (gira con el anillo)
+      const svx = -rg.speed * (ball.z - rg.z), svz = rg.speed * (ball.x - rg.x);
+      hit = Math.max(hit, collideSegment(ball, seg, svx, svz, rest, RING_HALF));
+    }
+  }
+  return hit;
 }
 
 /**
@@ -455,15 +681,25 @@ function burn(course, ball) {
  * más baja que su remate (WALL_TOP); por encima las salta, y si cae fuera
  * del campo vuelve al sitio del golpe, como en el agua.
  */
-function airStep(course, segs, ball, dt) {
+function airStep(course, segs, ball, dt, t = 0) {
   const a = ball.air;
   let vy = a.vy - GRAVITY * dt;
+  // corriente de aire que sube: la bola cae más despacio (no sube más de lo que salió)
+  const up = course.updrafts ? updraftAt(course, ball.x, ball.z) : undefined;
+  if (up) vy += up.lift * dt;
+  // el viento empuja entera a la bola que vuela
+  const wind = course.winds ? windAt(course, ball.x, ball.z, t) : null;
+  if (wind) {
+    ball.vx += wind.ax * dt;
+    ball.vz += wind.az * dt;
+  }
   let y = a.y + vy * dt;
   const px = ball.x, pz = ball.z;
   ball.x += ball.vx * dt;
   ball.z += ball.vz * dt;
   let hit = 0;
   if (y < WALL_TOP) for (const seg of nearWalls(segs, ball.x, ball.z)) hit = Math.max(hit, collideSegment(ball, seg, 0, 0, AIR_WALL_RESTITUTION));
+  if (course.rings && y < WALL_TOP) hit = Math.max(hit, collideRings(course, ball, t, AIR_WALL_RESTITUTION));
   if (course.ramps) hit = Math.max(hit, rampBack(course, ball, px, pz, Math.max(0, y)));
   // las setas también paran la bola que vuela más baja que su sombrero
   let bumper = -1;
@@ -501,7 +737,8 @@ function airStep(course, segs, ball, dt) {
     out.lava = burn(course, ball);
     return out;
   }
-  const pit = inPit(course, ball.x, ball.z);
+  // sobre una balsa no hay vacío: cae en ella
+  const pit = inPit(course, ball.x, ball.z) && !(course.platforms && platformAt(course, ball.x, ball.z, t) >= 0);
   const lava = pit ? null : inLava(course, ball.x, ball.z);
   if (pit || lava) {
     out.pit = !!pit;
@@ -859,18 +1096,37 @@ export function step(course, segs, ball, t, dt) {
   let portal = -1;
   // de dónde sale el golpe: allí vuelve la bola si cae en la lava
   if (!ball.from && hasHazards(course) && (ball.vx !== 0 || ball.vz !== 0)) ball.from = [ball.x, ball.z];
-  if (ball.air) return airStep(course, segs, ball, dt);
+  if (ball.air) return airStep(course, segs, ball, dt, t);
   if (ball.track) {
     const ev = trackStep(course, ball, dt);
     return { sunk: false, hit, bumper, portal, track: ball.track?.kind ?? null, trackExit: ev === 'exit' };
   }
   const speed = hyp(ball.vx, ball.vz);
+  // relieve de verdad (course.path): cuesta, peralte y agarre del suelo donde está la bola
+  const pa = course.path ? pathAccel(course.path, ball.x, ball.z) : null;
+  const surf = pa ? grip(course, ball.x, ball.z) * pa.grip : 0;
   if (speed > 0) {
-    const g = grip(course, ball.x, ball.z);
+    const g = pa ? surf : grip(course, ball.x, ball.z);
     const newSpeed = Math.max(0, speed - (ROLL_DECEL * g + ROLL_DRAG * g * speed) * dt);
     const k = newSpeed / speed;
     ball.vx *= k;
     ball.vz *= k;
+  }
+  // agua poco honda: la bola va tomando la velocidad del agua
+  const cur = course.currents ? currentAt(course, ball.x, ball.z) : undefined;
+  if (cur) {
+    const f = flowOf(cur, ball.x, ball.z);
+    const k = Math.min(1, cur.pull * dt);
+    ball.vx += (f[0] - ball.vx) * k;
+    ball.vz += (f[1] - ball.vz) * k;
+  }
+  // el viento, en el suelo, solo se nota en la bola que rueda deprisa (nunca impide que se pare)
+  if (course.winds && speed > WIND_GROUND_MIN) {
+    const w = windAt(course, ball.x, ball.z, t);
+    if (w) {
+      ball.vx += w.ax * WIND_GROUND * dt;
+      ball.vz += w.az * WIND_GROUND * dt;
+    }
   }
   const boost = onBoost(course, ball.x, ball.z);
   if (boost) {
@@ -890,6 +1146,17 @@ export function step(course, segs, ball, t, dt) {
     ball.vx += slope.dir[0] * incline * dt;
     ball.vz += slope.dir[1] * incline * dt;
   }
+  // relieve de verdad: cuesta a lo largo y peralte a lo ancho (en un embudo manda el embudo: si no, la cuesta la
+  // sujetaría en su borde sin dejarla caer ni pararse)
+  // nax, naz: la suma de lo que tira cuesta abajo (solo con relieve de verdad: decide si la bola puede pararse)
+  let nax = 0, naz = 0;
+  if (pa && !(course.mounds && onMound(course, ball.x, ball.z))) {
+    ball.vx += pa.ax * dt;
+    ball.vz += pa.az * dt;
+    if (pa.a > incline) incline = pa.a;
+    nax = pa.ax;
+    naz = pa.az;
+  }
   const mound = slope ? null : onMound(course, ball.x, ball.z);
   if (mound) {
     const dx = ball.x - mound.x, dz = ball.z - mound.z;
@@ -897,6 +1164,8 @@ export function step(course, segs, ball, t, dt) {
     incline = moundAccel(mound, d);
     ball.vx += (dx / d) * incline * dt;
     ball.vz += (dz / d) * incline * dt;
+    nax += (dx / d) * incline;
+    naz += (dz / d) * incline;
   }
   const ramp = slope || mound ? null : onRamp(course, ball.x, ball.z);
   if (ramp) {
@@ -904,11 +1173,32 @@ export function step(course, segs, ball, t, dt) {
     incline = rampAccel(ramp);
     ball.vx -= ramp.dir[0] * incline * dt;
     ball.vz -= ramp.dir[1] * incline * dt;
+    nax -= ramp.dir[0] * incline;
+    naz -= ramp.dir[1] * incline;
   }
   const px = ball.x, pz = ball.z;
   ball.x += ball.vx * dt;
   ball.z += ball.vz * dt;
 
+  // balsas: la bola que está sobre una (encima del vacío) viaja con ella; al pisar tierra se queda su velocidad
+  let riding = false;
+  if (course.platforms) {
+    const overPit = !!(course.pits && inPit(course, ball.x, ball.z));
+    const pi = overPit ? platformAt(course, ball.x, ball.z, t) : -1;
+    if (pi >= 0) {
+      const m = course.platforms[pi], p1 = moverPos(m, t), p0 = moverPos(m, t - dt);
+      ball.x += p1.x - p0.x;
+      ball.z += p1.z - p0.z;
+      ball.ride = { i: pi, vx: p1.vx, vz: p1.vz };
+      riding = true;
+    } else if (ball.ride) {
+      if (!overPit) {
+        ball.vx += ball.ride.vx;
+        ball.vz += ball.ride.vz;
+      }
+      ball.ride = null;
+    }
+  }
   const air = ramp ? rampLaunch(course, ball, px, pz) : null;
   if (air) {
     ball.air = { y: air.y, vy: air.vy, lx: px, lz: pz };
@@ -941,6 +1231,7 @@ export function step(course, segs, ball, t, dt) {
   for (const wm of course.windmills ?? []) {
     if (windmillBlocks(wm, t)) hit = Math.max(hit, collideBox(ball, wm.x, wm.gateZ, wm.w / 2, WINDMILL_GATE_HALF, 0, 0));
   }
+  if (course.rings) hit = Math.max(hit, collideRings(course, ball, t));
   course.bumpers.forEach((b, i) => {
     const dx = ball.x - b.x, dz = ball.z - b.z;
     const d = hyp(dx, dz);
@@ -968,7 +1259,7 @@ export function step(course, segs, ball, t, dt) {
 
   const lava = course.lava ? inLava(course, ball.x, ball.z) : null;
   if (lava) return { sunk: false, hit, bumper, portal, lava: burn(course, ball), water: !!lava.water };
-  if (course.pits && inPit(course, ball.x, ball.z)) return { sunk: false, hit, bumper, portal, pit: true, lava: burn(course, ball) };
+  if (course.pits && !riding && inPit(course, ball.x, ball.z)) return { sunk: false, hit, bumper, portal, pit: true, lava: burn(course, ball) };
 
   // el hoyo tiene boca y canto: la bola cae al pasar por encima y, si va rápida, choca con el borde
   // (el modo carrera no tiene hoyo: se acaba al cruzar la meta, src/game/race/raceRules.js)
@@ -978,14 +1269,17 @@ export function step(course, segs, ball, t, dt) {
   }
   const v = hyp(ball.vx, ball.vz);
   // en cuesta (también la de un embudo, que tira hacia dentro: incline < 0) no se para
-  const rolls = Math.abs(incline) > ROLL_DECEL * grip(course, ball.x, ball.z);
+  let rolls = Math.abs(incline) > ROLL_DECEL * (pa ? surf : grip(course, ball.x, ball.z));
+  // relieve de verdad: apoyada en un muro, la parte de la cuesta que empuja contra él no cuenta (si no, temblaría
+  // contra el muro para siempre)
+  if (pa && rolls && v < STOP_SPEED) rolls = heldAccel(segs, ball, nax, naz) > ROLL_DECEL * surf;
   if (v < STOP_SPEED && !rolls) ball.vx = ball.vz = 0;
-  if (ball.from && ball.vx === 0 && ball.vz === 0) ball.from = null;
+  if (ball.from && ball.vx === 0 && ball.vz === 0 && !ball.ride) ball.from = null;
   return { sunk: false, hit, bumper, portal };
 }
 
 export function isMoving(ball) {
-  return ball.vx !== 0 || ball.vz !== 0 || !!ball.track || !!ball.air || !!ball.cup;
+  return ball.vx !== 0 || ball.vz !== 0 || !!ball.track || !!ball.air || !!ball.cup || !!ball.ride;
 }
 
 // ---------- el hoyo: boca y canto ----------

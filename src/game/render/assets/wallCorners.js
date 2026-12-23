@@ -53,6 +53,7 @@ const THEME_FAMILY = Object.freeze({
   casino: 'casino',
   space: 'space',
   galaxia: 'space',
+  valle: 'stone',
 });
 
 /** Familia de muro del tema (o null: el tema usa el bloque genérico). */

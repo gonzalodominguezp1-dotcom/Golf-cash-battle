@@ -1,4 +1,4 @@
-import { BALL_R, GRAVITY, LOOP_LANE, LOOP_PAD, insidePoly, loopTable, rampHeight, sampleAt, tubeTable } from '../physics.js';
+import { BALL_R, GRAVITY, LOOP_LANE, LOOP_PAD, insidePoly, loopTable, pathAt, rampHeight, sampleAt, tubeTable } from '../physics.js';
 import { bridgeHeight, bridgesOf } from './courseModelRules.js';
 
 // Relieve que se ve: la física es plana (x, z) y aquí se saca la altura del
@@ -9,7 +9,7 @@ import { bridgeHeight, bridgesOf } from './courseModelRules.js';
 
 /** ¿El hoyo tiene cuestas que se tienen que ver en el suelo? */
 export function hasRelief(course) {
-  return (course.slopes ?? []).length > 0 || (course.mounds ?? []).length > 0 || (course.levels ?? []).length > 0;
+  return (course.slopes ?? []).length > 0 || (course.mounds ?? []).length > 0 || (course.levels ?? []).length > 0 || !!course.path;
 }
 
 // integral de easeFactor de 0 a b en una cuesta de largo len (la subida acumulada)
@@ -95,6 +95,8 @@ export function groundHeight(course, x, z) {
   }
   if (local !== null) h += local;
   else if (course.levels) h += levelHeight(course, x, z);
+  // relieve de verdad (course.path): la misma altura que usa la física
+  if (course.path) h += pathAt(course.path, x, z).h;
   for (const m of course.mounds ?? []) {
     const d = Math.hypot(x - m.x, z - m.z);
     h += (m.accel / GRAVITY) * easedRise(m.base - d, m.base - m.top);
@@ -176,6 +178,11 @@ export function ballPose(course, ball) {
     const q = loopPoint(course.loops[tr.i], tr.s, tr.lat);
     return { x: q.x + q.dx * q.nAlong * BALL_R, y: loopBase + q.y + q.nY * BALL_R, z: q.z + q.dz * q.nAlong * BALL_R, ground: loopBase, onTrack: true };
   }
+  if (tr?.kind === 'tube' && course.portals[tr.i].hidden) {
+    // túnel por dentro de la montaña (portal `hidden`): no se ve; la bola espera en la boca de salida
+    const [bx, bz] = course.portals[tr.i].b, g = groundHeight(course, bx, bz);
+    return { x: bx, y: g + BALL_R, z: bz, ground: g, onTrack: true, hidden: true };
+  }
   if (tr?.kind === 'tube') {
     const p = course.portals[tr.i], table = tubeTable(p);
     const q = sampleAt(table, tr.s);
@@ -189,7 +196,7 @@ export function ballPose(course, ball) {
   }
   // terreno a niveles: en el aire la bola va de la altura del sitio del salto (air.lx, air.lz) a la del sitio donde
   // caerá (se calcula con su vuelo), poco a poco según lo recorrido; si no, al saltar a otro nivel daría un tirón
-  if (ball.air && course.levels && ball.air.lx !== undefined) return { ...airPose(course, ball), onTrack: false };
+  if (ball.air && (course.levels || course.path) && ball.air.lx !== undefined) return { ...airPose(course, ball), onTrack: false };
   // las rampas son una cuña encima del césped; en el aire la bola va por encima. Los puentes del modelo glTF
   // (course.model.bridges) la suben solo a la vista: la física sigue plana
   const g = groundHeight(course, ball.x, ball.z) + (course.ramps ? rampHeight(course, ball.x, ball.z) : 0)

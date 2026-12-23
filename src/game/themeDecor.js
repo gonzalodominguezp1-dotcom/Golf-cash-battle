@@ -339,6 +339,18 @@ export const THEME_DECOR = {
     ramp: { kind: 'ice', slab: 0.05, inset: 0.05, speed: 0.8, deck: 0xcfc4aa, edge: 0xf2c65a, under: 0x7d735f, support: 0xa79b82, arrow: 0x35d6ff, arrowGlow: 0.9, accent: 0x7be9ff, accentGlow: 0.6, stripeA: 0xe6dcc2, stripeB: 0xd9a23a, seam: 0xa79b82 },
     bunker: { snow: false, tint: 0xf3dfae, glow: 0.05, glowColor: 0xfff0cc, height: 0.05, rim: 0.85, damp: [0, 1], grain: [0.08, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xffffff, b: 0xffffff }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
   },
+  // El Valle de los Molinos Perdidos: setas de bosque, borde de hoyo de oro (el templo), molinos de madera con velas
+  // blancas y rojas, rampas de tablas y turbos de piedra con flechas de oro (el descenso del dragón)
+  valle: {
+    obstacles: { kind: 'mushroom', colors: [0xd9482f, 0xf0a43a, 0x8a5cc9], body: 0xfff1d6, trim: 0xffffff, wood: 0x8a5a32, warn: [0xd9482f, 0xfff6e6], glow: 0.05, warnGlow: 0.05 },
+    cupRim: { kind: 'sunburst', ring: 0xfff6dc, ringGlow: 0.5, a: 0xf2c14a, b: 0xfff3cf, c: 0x3fbfae, tip: 0xffffff, glow: 0.45, pulse: 0.3 },
+    mill: {
+      kind: 'wood', base: 0x9c958a, body: 0xb07a45, bodyAlt: 0x93613a, trim: 0x5e3b1e, roof: 0x8e4a32, roofAlt: 0x7a3d29,
+      window: 0xffd27a, windowGlow: 0.6, door: 0x3a2a1e, arm: 0x6e4526, sail: 0xfff8ea, sailAlt: 0xd9482f, cap: 0x5e3b1e, tip: null, edge: null, glow: 0, bulbs: false,
+    },
+    boost: { kind: 'fair', base: 0x6f6a62, baseAlt: 0x8a847a, arrow: 0xf2c14a, arrowEdge: 0xfff3cf, frame: 0x4f4a44, frameAlt: 0x3a3630, accent: 0xf2c14a, speed: 1.6, glow: 0.15, pulse: false },
+    ramp: { kind: 'wood', slab: 0.05, inset: 0.04, speed: 0.6, deck: 0xb58250, edge: 0x8a5a32, under: 0x3a2616, support: 0x7d776a, arrow: 0xfff6e6, arrowGlow: 0, accent: 0xd9482f, accentGlow: 0, stripeA: 0xd9482f, stripeB: 0xfff6e6, seam: 0x5e3b1e },
+  },
 };
 
 // goldenHour (modo carrera) lleva las mismas fichas que meadowDay (copia: ningun tema comparte objetos con otro)

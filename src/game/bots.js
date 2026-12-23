@@ -155,7 +155,7 @@ function chooseTarget(ball, course, allSegs, from = 0) {
 /** Distancia recorrida por un tiro (sin aspas, bloques ni molinos, para que sea estable). */
 function travel(course, segs, from, dirX, dirZ, power) {
   const sim = { x: from.x, z: from.z, vx: dirX * power * MAX_SHOT_SPEED, vz: dirZ * power * MAX_SHOT_SPEED };
-  const c = { ...course, spinners: [], movers: [], windmills: [] };
+  const c = { ...course, spinners: [], movers: [], windmills: [], rings: [] };
   let d = 0;
   for (let i = 0; i < 2400 && isMoving(sim); i++) {
     const px = sim.x, pz = sim.z;
@@ -180,7 +180,7 @@ function powerFor(course, segs, from, dirX, dirZ, dist) {
 /** Dónde para un tiro (o null si entra en el hoyo o, si se apunta a uno, en ese portal). */
 function landing(course, segs, from, dirX, dirZ, power, portal = -1) {
   const sim = { x: from.x, z: from.z, vx: dirX * power * MAX_SHOT_SPEED, vz: dirZ * power * MAX_SHOT_SPEED };
-  const c = { ...course, spinners: [], movers: [], windmills: [] };
+  const c = { ...course, spinners: [], movers: [], windmills: [], rings: [] };
   for (let i = 0; i < 3600 && isMoving(sim); i++) {
     const r = step(c, segs, sim, 0, DT);
     if (r.sunk || (portal >= 0 && r.portal === portal)) return null;
@@ -189,6 +189,46 @@ function landing(course, segs, from, dirX, dirZ, power, portal = -1) {
   }
   return sim;
 }
+
+/**
+ * Lo bueno que es dejar la bola en end apuntando a target (menos es mejor): la distancia al objetivo. Con
+ * course.routeSearch (hoyos largos con toboganes y curvas) cuenta también lo que se avanza por la ruta: si la bola
+ * para más cerca de un punto de paso posterior al objetivo, mejor cuanto más lejos (aunque el objetivo no se viera).
+ */
+function routeScore(course, target, end) {
+  const d = Math.hypot(end.x - target.x, end.z - target.z);
+  if (!course.routeSearch || target.index === undefined) return d;
+  const wps = course.waypoints;
+  let best = -1, bestD = Infinity;
+  for (let i = 0; i < wps.length; i++) {
+    const di = Math.hypot(end.x - wps[i][0], end.z - wps[i][1]);
+    if (di < bestD) [best, bestD] = [i, di];
+  }
+  return best > target.index && bestD < 2.5 ? -(best - target.index) + bestD * 0.01 : d;
+}
+
+/**
+ * Anillos que giran (course.rings): ¿el tiro planeado pasa ahora? Se repite con los anillos en su sitio a partir de t
+ * (el reloj del hoyo es el mismo para todos) y se compara con el tiro sin anillos: si un anillo lo para lejos de donde
+ * iba, mejor esperar a que llegue una abertura.
+ */
+function ringsLetThrough(course, segs, from, dirX, dirZ, power, t) {
+  if (!course.rings) return true;
+  const near = course.rings.some((rg) => Math.hypot(from.x - rg.x, from.z - rg.z) < rg.r + 4);
+  if (!near) return true;
+  const free = landing(course, segs, from, dirX, dirZ, power);
+  const sim = { x: from.x, z: from.z, vx: dirX * power * MAX_SHOT_SPEED, vz: dirZ * power * MAX_SHOT_SPEED };
+  const c = { ...course, spinners: [], movers: [], windmills: [] };
+  for (let i = 0; i < 3600 && isMoving(sim); i++) {
+    const r = step(c, segs, sim, t + i * DT, DT);
+    if (r.sunk) return true;
+    if (r.lava) return false;
+  }
+  if (!free) return false; // sin anillos entraba y con ellos no
+  return Math.hypot(sim.x - free.x, sim.z - free.z) < 0.6;
+}
+// lo más que espera un rival una abertura de los anillos antes de tirar igual (s)
+const RING_PATIENCE = 8;
 
 const SEARCH_POWERS = Array.from({ length: 32 }, (_, i) => 0.06 + i * 0.03);
 
@@ -211,7 +251,7 @@ class PowerSearch {
   advance() {
     const p = SEARCH_POWERS[this.i++];
     const end = landing(this.course, this.segs, this.from, this.dirX, this.dirZ, p, this.portal);
-    this.scored.push({ p, d: !end ? 0 : end.lost ? 1e3 : Math.hypot(end.x - this.target.x, end.z - this.target.z) });
+    this.scored.push({ p, d: !end ? 0 : end.lost ? 1e3 : routeScore(this.course, this.target, end) });
   }
 
   best() {
@@ -253,6 +293,15 @@ export class Bot {
     return { dirX, dirZ, power };
   }
 
+  /** ¿Espera a que los anillos que giran abran paso al tiro planeado? (hasta RING_PATIENCE segundos) */
+  #waitForRings(t) {
+    const nx = this.next;
+    if (!this.course.rings || !nx.search || (this.held ?? 0) >= RING_PATIENCE / 0.2) return false;
+    if (ringsLetThrough(this.course, this.segs, this.ball, nx.dirX, nx.dirZ, nx.search.best(), t)) return false;
+    this.held = (this.held ?? 0) + 1;
+    return true;
+  }
+
   /** Lanza el tiro planeado. */
   shoot() {
     const { ball, rng } = this;
@@ -280,7 +329,10 @@ export class Bot {
       this.next ??= this.plan();
       if (this.next.search && !this.next.search.done) this.next.search.advance();
       this.wait -= dt;
-      if (this.wait <= 0 && !(this.next.search && !this.next.search.done)) {
+      const ready = this.wait <= 0 && !(this.next.search && !this.next.search.done);
+      if (ready && this.#waitForRings(t)) this.wait = 0.2;
+      else if (ready) {
+        this.held = 0;
         // modo carrera: el ritmo depende del nivel (los flojos se lo piensan más entre golpe y golpe)
         this.wait = (1 + this.rng() * 1.8) * (this.course.race ? 1 + (1 - this.player.skill) * 1.6 : 1);
         const r = { shot: this.shoot(), ...step(this.course, this.segs, this.ball, t, dt) };
@@ -305,7 +357,9 @@ export class Bot {
   /** Juega lo que le queda del hoyo sin render (cuando tú ya has terminado). */
   finishInstantly(t0) {
     let t = t0;
-    for (let i = 0; i < 120 * 300 && !this.done; i++) {
+    // 5 minutos de juego (más en los hoyos larguísimos: 12 s por golpe permitido)
+    const limit = 120 * Math.max(300, maxStrokesOf(this.course) * 12);
+    for (let i = 0; i < limit && !this.done; i++) {
       this.wait = Math.min(this.wait, 0);
       this.tick(t, DT);
       t += DT;

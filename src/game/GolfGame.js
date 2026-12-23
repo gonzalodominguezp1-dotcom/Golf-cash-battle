@@ -1624,6 +1624,31 @@ export class GolfGame {
     return { pos: new THREE.Vector3(hx + Math.sin(a) * 2.4, hc + 1.3, hz - Math.cos(a) * 2.4), look: new THREE.Vector3(hx, hc + 0.3, hz) };
   }
 
+  /** ¿Entrada con sobrevuelo (course.flyover)? Solo fuera del vivo y sin venir de otra secuencia. */
+  #flyover() {
+    return !!this.course?.flyover && !this.live && !this.introFrom;
+  }
+
+  /**
+   * Sobrevuelo de la entrada (course.flyover: { seconds, keys: [[px, py, pz, lx, ly, lz], ...] }): la cámara pasa por
+   * las claves en una curva suave y, al final, baja hasta la cámara de juego detrás de la bola.
+   */
+  #flyoverTarget(u) {
+    const fo = this.course.flyover;
+    if (this.flyCurves?.fo !== fo) {
+      const v = (k, o) => new THREE.Vector3(k[o], k[o + 1], k[o + 2]);
+      this.flyCurves = { fo, pos: new THREE.CatmullRomCurve3(fo.keys.map((k) => v(k, 0))), look: new THREE.CatmullRomCurve3(fo.keys.map((k) => v(k, 3))) };
+    }
+    const END = 0.86, f = this.#followTarget();
+    const s = Math.min(1, u / END);
+    // suave al arrancar y al llegar
+    const e = s * s * (3 - 2 * s) * 0.3 + s * 0.7;
+    const pos = this.flyCurves.pos.getPointAt(e), look = this.flyCurves.look.getPointAt(e);
+    if (u <= END) return { pos, look };
+    const k = ease((u - END) / (1 - END));
+    return { pos: pos.lerp(f.pos, k), look: look.lerp(f.look, k) };
+  }
+
   #placeCamera(dt, snap = false) {
     this.#stepZoom(dt, snap);
     let target;
@@ -1631,6 +1656,9 @@ export class GolfGame {
       // entrada de La Ruleta: la cámara la lleva la secuencia (rouletteCine.js)
       const c = this.cine.camera();
       target = { pos: c.pos.clone(), look: c.look.clone() };
+      snap = true;
+    } else if (this.intro < 1 && this.#flyover()) {
+      target = this.#flyoverTarget(this.intro);
       snap = true;
     } else if (this.intro < 1) {
       // venimos de la secuencia de La Ruleta: el movimiento sale desde donde quedó la cámara (sin corte)
@@ -2274,7 +2302,7 @@ export class GolfGame {
     const realDt = Math.min(this.clock.getDelta(), 0.1);
     if (this.course?.cine && this.courseView && this.cineFor !== this.course && this.intro < 1) this.#startCine();
     if (this.cine) { if (!this.paused) this.#stepCine(realDt); }
-    else if (this.intro < 1) this.intro = Math.min(1, this.intro + realDt / (this.introFrom ? INTRO_SECONDS * 1.5 : INTRO_SECONDS));
+    else if (this.intro < 1) this.intro = Math.min(1, this.intro + realDt / (this.#flyover() ? this.course.flyover.seconds : this.introFrom ? INTRO_SECONDS * 1.5 : INTRO_SECONDS));
     if (this.intro >= 1) this.introFrom = null;
     this.timeScale += ((this.#willSinkSoon() ? SLOWMO : 1) - this.timeScale) * damp(this.timeScale > 0.6 ? 14 : 5, realDt);
     // la cámara lenta solo estira el tiempo: la física sigue a paso fijo y el servidor ve los mismos pasos
@@ -2447,6 +2475,7 @@ export class GolfGame {
         if (this.theme?.sound === 'stadium') crowdCheer(); // la grada del estadio ruge
         const cupPos = raceDone ? this.#fxCup.set(this.ball.x, BALL_R, this.ball.z) : this.#fxCup.set(this.course.cup[0], groundHeight(this.course, ...this.course.cup), this.course.cup[1]);
         this.skinFx.onSink(cupPos);
+        this.courseView?.celebrate?.(this.t);
         this.onCup?.(this.strokes);
         if (this.genericFx.sink) this.particles.confetti(new THREE.Vector3().copy(cupPos));
         this.waves.emit(cupPos.x, cupPos.z, 0xffe066, 2.4, 1.4);
@@ -2509,7 +2538,9 @@ export class GolfGame {
     this.ballPop = Math.min(1, (this.ballPop ?? 1) + realDt / 0.5);
     const pop = this.ballPop >= 1 ? 1 : Math.max(0.001, 1 + 2.4 * (this.ballPop - 1) ** 3 + 1.4 * (this.ballPop - 1) ** 2);
     this.ballRoot.scale.set((1 + wob * 0.5) * pop, (1 - wob) * pop, (1 + wob * 0.5) * pop);
-    this.ballRoot.visible = !this.cine;
+    // dentro de un túnel de la montaña (portal hidden) la bola no se ve
+    const inTunnel = this.ball.track?.kind === 'tube' && !!this.course.portals?.[this.ball.track.i]?.hidden;
+    this.ballRoot.visible = !this.cine && !inTunnel;
     this.ballShadow.position.set(pose.x, pose.ground + 0.004, pose.z);
     this.ballShadow.visible = !this.sunk && !pose.onTrack && !this.cine;
     this.trauma = Math.max(0, this.trauma - realDt * 2.2);

@@ -40,6 +40,8 @@ const BEFORE = {
   galaxia: ['meadow', null, 'temperate', 'night'],
   // 2026-12-21: Islas en las Nubes (hoyo 23): césped frondoso, sin flores del motor
   skyIsles: ['lush', null, 'temperate', 'day'],
+  // 2026-12-23: El Valle de los Molinos Perdidos (hoyo 26): césped frondoso; la flora es del modelo
+  valle: ['lush', null, 'temperate', 'day'],
 };
 
 const pick = (theme) => {
@@ -87,7 +89,7 @@ const SHARED = { neonPink: ['Doble Looping', 'Tubos Neón'], meadowDay: ['El Mol
 
 test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la pareja acordada) y no sobra ninguno', () => {
   const all = COURSES;
-  assert.equal(all.length, 24);
+  assert.equal(all.length, 25);
   const byTheme = {};
   for (const c of all) {
     assert.ok(THEMES[c.theme], `${c.name}: tema ${c.theme}`);

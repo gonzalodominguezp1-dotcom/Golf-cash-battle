@@ -18,6 +18,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [La Estación Orbital](ftd/mapa-estacion-orbital.md): hoyo 22 en una estación espacial (tema `space`), modelo de Blender; solo en Mapas (en curso).
 - [Islas en las Nubes](ftd/mapa-islas-en-las-nubes.md): hoyo 23 de islas flotantes con vacío y atajos (tema `skyIsles`), modelo de Blender; en Mapas y en las mesas.
 - [La Galaxia Arcoíris](ftd/mapa-galaxia-arcoiris.md): hoyo 24, una sola cinta en espiral sobre el espacio (tema `galaxia`), modelo de Blender; solo en Mapas.
+- [El Valle de los Molinos Perdidos](ftd/mapa-valle-molinos.md): hoyo 26, un solo hoyo de diez zonas del mirador al templo del lago (tema `valle`), relieve real, corrientes, viento y anillos; modelo de Blender; solo en Mapas.
 
 ## Gobierno y normas
 

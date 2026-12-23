@@ -6,6 +6,7 @@ import { dirtMaps, feltMaps, grassMaps, iceTexture, rockFloorMaps, roughTone, sl
 import { grassMixOf } from './assets/grass.js';
 import { buildPortal } from './portal.js';
 import { groundHeight, hasRelief, tierHeight } from './terrain.js';
+import { buildValleFx } from './valleFx.js';
 import { lavaMaterial, waterMaterial } from './lava.js';
 import { attractionStyle, buildTube, buildTunnel, neonGridTexture } from './attractions.js';
 import { loopStyleOf, makeLoop } from './assets/loopings.js';
@@ -54,6 +55,7 @@ export const WALL_FAMILY = Object.freeze({
   // La Estación Orbital: mamparos de casco con franja de aviso y tira LED (spaceWalls.js)
   space: 'space',
   galaxia: 'space', // solo si el modelo, que trae las barandillas, no carga
+  valle: 'stone', // solo si el modelo, que trae los bordes de cada zona, no carga
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
@@ -484,14 +486,15 @@ export function buildCourse(scene, course, theme) {
     ...(course.tunnels ?? []).map((tn, i) => buildTunnel(scene, tn, style, lift(tn.x, tn.z), i)),
   ];
   if (course.liftTracks) (course.loops ?? []).forEach((l, i) => (attractions[i].group.position.y += lift(l.x, l.z)));
-  const tubes = (course.portals ?? []).map((p, i) => (p.drop ? buildChute(scene, p, lift(...p.a)) : p.tube ? buildTube(scene, p, style, i, lift(...p.a)) : null));
+  // los portales `hidden` (túneles que van por dentro de la montaña) no se dibujan: sus bocas son del decorado
+  const tubes = (course.portals ?? []).map((p, i) => (p.hidden ? null : p.drop ? buildChute(scene, p, lift(...p.a)) : p.tube ? buildTube(scene, p, style, i, lift(...p.a)) : null));
 
   // portales: entrada morada y salida naranja, con espiral de plasma y luz que tiembla (o los colores del tema:
   // decor.portal, p. ej. el gol del estadio en azul y oro)
   const portalTime = { value: 0 };
   const portalIn = decor.portal?.in ?? 0xb46cff, portalOut = decor.portal?.out ?? 0xffb020;
   const portals = (course.portals ?? [])
-    .filter((p) => !p.tube)
+    .filter((p) => !p.tube && !p.hidden)
     .flatMap((p, i) => [
       buildPortal(scene, p.a, p.r, portalIn, lift(...p.a), portalTime, i * 2),
       buildPortal(scene, p.b, p.r * 0.8, portalOut, lift(...p.b), portalTime, i * 2 + 1),
@@ -506,6 +509,8 @@ export function buildCourse(scene, course, theme) {
     Object.assign(g.userData, { opacity: 1, w: m.w, d: m.d, h: y + MOVER_TOP });
     return g;
   });
+  // El Valle de los Molinos Perdidos: anillos, balsa, agua, viento, corrientes de aire, túneles y celebración (valleFx.js)
+  const valleFx = course.rings || course.platforms || course.currents || course.winds || course.updrafts ? buildValleFx(scene, course, lift, movers) : null;
 
   // bandera: el banderín del hub (logo bordado, ambas caras) con el mismo viento que el hub.
   // El pivote va en el eje del mástil; la tela cuelga a su derecha (x > 0), como en el hub.
@@ -633,6 +638,10 @@ export function buildCourse(scene, course, theme) {
       best.w.wall.hit(best.along, strength);
       return best.w.wall;
     },
+    /** La bola ha entrado (solo los hoyos con efectos propios, como el templo del valle). */
+    celebrate(t) {
+      valleFx?.celebrate(t);
+    },
     /** Quita los muros nuevos de la escena y libera sus geometrías y materiales propios (las texturas compartidas se quedan). */
     dispose() {
       for (let k = walls.length - 1; k >= 0; k--) {
@@ -648,6 +657,7 @@ export function buildCourse(scene, course, theme) {
         walls.splice(k, 1);
       }
       animatedWalls.length = 0;
+      valleFx?.dispose();
       // modelo glTF: fuera de la escena y sus materiales propios liberados
       model?.dispose();
       model = null;
@@ -677,6 +687,7 @@ export function buildCourse(scene, course, theme) {
         movers[i].position.x = p.x;
         movers[i].position.z = p.z;
       });
+      valleFx?.update(t);
       // ondeo del hub (sin viento con calidad baja o reduced-motion: la tela queda quieta); la carrera no tiene bandera
       if (windSpec && !course.race) {
         const p = clothGeo.attributes.position;
