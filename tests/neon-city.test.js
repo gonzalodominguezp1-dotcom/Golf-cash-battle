@@ -27,7 +27,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 
 const { buildEnvironment, courseBounds } = await import('../src/game/render/environment.js');
 const { setupCyberpunkEnvironment, SKYWAY_Y } = await import('../src/game/render/cyberpunkEnvironment.js');
-const { COURSES } = await import('./helpers/catalog.js');
+const { COURSES } = await import('../src/game/courses.js');
 const { setQuality, isAutoQuality, getQuality, qualityPreset } = await import('../src/game/render/quality.js');
 
 function withQuality(level, fn) {
@@ -179,7 +179,7 @@ test('distancia mínima a la pista y fuera de los letreros del hoyo 15, en todos
 
 test('no toca física: sin sombras, sin rayos, sin colliders; el hoyo no cambia', () => {
   for (const k of NEON) {
-    const c = COURSES.find((c) => c.theme === k);
+    const [c] = neonCourses(); // los tres temas neón, sobre el hoyo neón en juego
     const before = JSON.stringify(c);
     const scene = new THREE.Scene();
     const h = addNeonCity(scene, { bounds: courseBounds(c), theme: THEMES[k], level: 'high' });
@@ -201,7 +201,7 @@ test('no toca física: sin sombras, sin rayos, sin colliders; el hoyo no cambia'
   assert.doesNotMatch(src, /physics|course\.js/, 'no importa la física ni el hoyo');
 });
 
-test('entorno neón real: la ciudad nueva sale en los 4 hoyos neón y en ningún tema natural; los focos nacen en sus torres', () => {
+test('entorno neón real: la ciudad nueva sale en el hoyo neón y en ningún tema natural; los focos nacen en sus torres', () => {
   for (const level of LEVELS)
     withQuality(level, () => {
       for (const c of neonCourses()) {
@@ -230,7 +230,7 @@ test('entorno neón real: la ciudad nueva sale en los 4 hoyos neón y en ningún
 
 test('niebla: la ciudad la recibe (cyberFog en el hoyo 15) y queda dentro de su alcance', () => {
   for (const k of NEON) {
-    const c = COURSES.find((c) => c.theme === k);
+    const [c] = neonCourses(); // los tres temas neón, sobre el hoyo neón en juego
     const scene = new THREE.Scene();
     const env = buildEnvironment(scene, c, THEMES[k], lcg(7));
     assert.equal(scene.fog.color.getHex(), new THREE.Color(THEMES[k].cyberFog ?? THEMES[k].skyHorizon).getHex(), k);
@@ -247,16 +247,12 @@ test('niebla: la ciudad la recibe (cyberFog en el hoyo 15) y queda dentro de su 
 test('rng del hoyo: la ciudad no tira (0 tiradas propias) y el decorado neón no se mueve', () => {
   // la ciudad vieja tiraba 3 veces por torre (12 torres); se conservan esas tiradas fuera del módulo nuevo
   assert.equal(CITY_LEGACY_DRAWS, 36);
-  const c = COURSES.find((c) => c.theme === 'neon');
+  const [c] = neonCourses();
   const rng = lcg(7);
   setupCyberpunkEnvironment(new THREE.Scene(), new THREE.Group(), courseBounds(c), THEMES.neon, rng, [], qualityPreset('high'));
   assert.equal(rng.calls, CITY_LEGACY_DRAWS, 'mismas tiradas que la ciudad vieja');
   // totales medidos con la ciudad vieja (N0/N6/N7): el resto del decorado sale en el mismo sitio
-  const BASE = {
-    low: { 'Looping Neón': 1419, 'Doble Looping': 1418, 'Tubos Neón': 1419, Cyberpunk2078: 1435 },
-    medium: { 'Looping Neón': 1434, 'Doble Looping': 1434, 'Tubos Neón': 1434, Cyberpunk2078: 1449 },
-    high: { 'Looping Neón': 1447, 'Doble Looping': 1447, 'Tubos Neón': 1445, Cyberpunk2078: 1475 },
-  };
+  const BASE = { low: { Cyberpunk2078: 1435 }, medium: { Cyberpunk2078: 1449 }, high: { Cyberpunk2078: 1475 } };
   for (const level of LEVELS)
     withQuality(level, () => {
       for (const c of neonCourses()) {
