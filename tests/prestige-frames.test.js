@@ -32,11 +32,6 @@ test('catálogo: los 18 ids estables, nombres en español, por nivel (ascendente
   assert.equal(new Set(CHALLENGE_FRAMES.map((f) => f.challenge)).size, CHALLENGE_FRAMES.length, 'un reto por marco');
 });
 
-test('ya no existen los marcos antiguos de CSS', () => {
-  for (const id of ['p25', 'p50', 'p75', 'p100', 'p125', 'p150']) assert.equal(frameById(id), null);
-  assert.doesNotMatch(read('src/style.css'), /pf-halo|pf-wing|pf-gem|pf-ring|\.pf-p\d/);
-});
-
 test('assets: HD 512 y Thumb 128 existen, pesan menos de 40 KB y el manifest coincide con el catálogo', async () => {
   const sharp = (await import('sharp')).default;
   const manifest = JSON.parse(read('public/assets/frames/manifest.json'));

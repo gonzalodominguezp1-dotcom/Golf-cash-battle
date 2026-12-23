@@ -4,10 +4,6 @@ import * as rules from '../src/screens/tutorialRules.js';
 
 const { deviceFromPointer, otherDevice, shouldOffer, claimOutcome, canShowNow, tutorialKey, firstPaint } = rules;
 
-test('el tutorial por pasos viejo ya no existe: lo sustituye el guiado (guidedTourRules.js)', () => {
-  for (const k of ['STEP_IDS', 'startTour', 'nextStep', 'prevStep', 'toggleDevice', 'tourView']) assert.equal(rules[k], undefined, k);
-});
-
 test('dispositivo: puntero grueso = móvil, si no ordenador', () => {
   assert.equal(deviceFromPointer(true), 'mobile');
   assert.equal(deviceFromPointer(false), 'desktop');

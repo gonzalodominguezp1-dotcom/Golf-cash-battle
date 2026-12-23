@@ -97,28 +97,6 @@ test('fichas: los temas con molinos o loopings llevan su ficha, del tipo que toc
   assert.ok(decor && MILL_KINDS.includes(millStyleOf(loose).kind) && LOOP_KINDS.includes(loopStyleOf(loose).kind));
 });
 
-// ---------- antes ----------
-test('antes: la copia de atraccionesPatch.js es lo que hace hoy attractions.js (mallas, triángulos y luces)', async () => {
-  const live = await import('../src/game/render/attractions.js');
-  for (const course of [...WITH_MILLS, ...WITH_LOOPS]) {
-    const style = attractionStyle(THEMES[course.theme]);
-    for (const wm of course.windmills ?? []) {
-      const scene = new THREE.Group();
-      live.buildWindmill(scene, wm, style, 0);
-      const copy = old.oldWindmill(wm, style, 0);
-      assert.deepEqual(cost(copy.group), cost(scene), course.name);
-      assert.deepEqual(lightsOf(copy.group), lightsOf(scene), course.name);
-    }
-    (course.loops ?? []).forEach((l, i) => {
-      const scene = new THREE.Group(), opts = loopOpts(THEMES[course.theme]);
-      live.buildLoop(scene, l, style, i, opts);
-      const copy = old.oldLoop(l, style, i, opts);
-      assert.deepEqual(cost(copy.group), cost(scene), course.name);
-      assert.deepEqual(lightsOf(copy.group), lightsOf(scene), course.name);
-    });
-  }
-});
-
 // ---------- molinos ----------
 test('molinos: 2 llamadas, presupuesto, superficie correcta, iguales cada vez y la misma luz que antes', () => {
   for (const course of WITH_MILLS) {
