@@ -10,7 +10,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 const { buildCourse } = await import('../src/game/render/course.js');
 const { BOOST_LIFT } = await import('../src/game/render/assets/aceleradores.js');
 const { groundHeight, hasRelief, tierHeight } = await import('../src/game/render/terrain.js');
-const { COURSES } = await import('./helpers/catalog.js');
+const { COURSES } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { QUALITY_LEVELS, setQuality } = await import('../src/game/render/quality.js');
 
@@ -18,6 +18,17 @@ const ALL = COURSES;
 const FAR = new THREE.Vector3(0, 60, 60);
 const liftOf = (c) => (hasRelief(c) ? (x, z) => groundHeight(c, x, z) : c.tiers ? (x, z) => tierHeight(c, x, z) : () => 0);
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} != ${b}`);
+
+// los dos tests recorren los mismos hoyos y calidades: comparten la construcción
+const built = new Map();
+const courseIn = (course, level) => {
+  const key = `${course.name}|${level}`;
+  if (!built.has(key)) {
+    const scene = new THREE.Scene();
+    built.set(key, { scene, view: buildCourse(scene, course, THEMES[course.theme]) });
+  }
+  return built.get(key);
+};
 
 // todas las mallas de la escena con un nombre dado (la rampa va en un grupo que se llama 'ramp')
 const named = (scene, name, type = 'isMesh') => {
@@ -34,9 +45,7 @@ test('cada hoyo monta una malla por rampa, acelerador, hueco y búnker, en x/z d
     for (const level of QUALITY_LEVELS) {
       setQuality(level);
       for (const course of ALL) {
-        const theme = THEMES[course.theme];
-        const scene = new THREE.Scene();
-        buildCourse(scene, course, theme);
+        const { scene } = courseIn(course, level);
         const lift = liftOf(course), what = `${course.name} (${level})`;
 
         // rampas: un grupo 'ramp' por rampa, girado en el origen y colocado en su x/z; ninguna suelta fuera del grupo
@@ -92,8 +101,7 @@ test('update(t) de la pista corre sin errores para t = 0, 1 y 100 en todos los h
   for (const level of QUALITY_LEVELS) {
     setQuality(level);
     for (const course of ALL) {
-      const scene = new THREE.Scene();
-      const view = buildCourse(scene, course, THEMES[course.theme]);
+      const { view } = courseIn(course, level);
       const ball = { x: course.tee[0], z: course.tee[1] };
       for (const t of [0, 1, 100]) {
         assert.doesNotThrow(() => view.update(t, FAR, ball, null, false), `${course.name} ${level} t=${t}`);

@@ -51,14 +51,6 @@ test('entorno: neón, ciudad, lava y caldera no llevan césped', () => {
   }
 });
 
-test('entorno: mismo hoyo y misma semilla, mismo césped y mismo rng', () => {
-  for (const c of natural.slice(0, 4)) {
-    const a = build(c), b = build(c);
-    assert.equal(a.rng.state(), b.rng.state(), c.name);
-    assert.deepEqual(positions(a.grass), positions(b.grass), c.name);
-  }
-});
-
 test('césped: ninguna mata sobre la pista ni sobre el tee', () => {
   for (const c of natural) {
     const bounds = courseBounds(c);

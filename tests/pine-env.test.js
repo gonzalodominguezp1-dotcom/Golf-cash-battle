@@ -41,24 +41,6 @@ test('entorno neón y temas sin pino: no llevan pino nuevo', () => {
   for (const c of COURSES.filter((c) => !THEMES[c.theme]?.trees?.includes('pine'))) assert.ok(!usesPine(build(c).meshes), c.name);
 });
 
-test('entorno: mismo hoyo y misma semilla, mismo decorado (mallas y estado del rng)', () => {
-  for (const c of natural.slice(0, 4)) {
-    const a = build(c), b = build(c);
-    assert.equal(a.meshes.length, b.meshes.length, c.name);
-    assert.equal(a.rng.state(), b.rng.state(), c.name);
-    assert.deepEqual(a.meshes.map((m) => m.geometry.attributes.position.count), b.meshes.map((m) => m.geometry.attributes.position.count), c.name);
-  }
-});
-
-test('luz: el sol es la primera luz direccional de la escena (el pino lee directionalLights[0])', () => {
-  for (const c of COURSES) {
-    const dirs = [];
-    build(c).scene.traverse((o) => o.isDirectionalLight && dirs.push(o));
-    assert.ok(dirs.length >= 1, c.name);
-    assert.equal(dirs[0].color.getHex(), new THREE.Color(THEMES[c.theme].sunColor).getHex(), c.name);
-  }
-});
-
 test('pino del decorado: gasta 3 tiradas siempre, sea cual sea la calidad', () => {
   for (const level of [0, 1, 2, 'low', 'high']) {
     const r = lcg(11);

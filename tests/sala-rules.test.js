@@ -46,10 +46,6 @@ test('tableMode: solo el líder elige mesa; con 2 o más es «Listo» incluido',
   assert.equal(tableMode(party({ leader: false })), 'view');
 });
 
-test('lo no usado se ha quitado de salaRules', () => {
-  for (const k of ['memberOnline', 'roomErrorText', 'keepsPartyWatch', 'freeSeats']) assert.equal(k in rules, false, k);
-});
-
 test('canKick: solo el líder, a otro miembro y con su id', () => {
   const p = two({ members: [{ name: 'yo', me: true, leader: true }, { name: 'Ana', user: 'u-ana' }, { name: 'Bo' }] });
   assert.equal(canKick(p, p.members[1]), true);

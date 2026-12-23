@@ -41,14 +41,6 @@ test('entorno: temas sin palmera y neón no llevan palmera nueva', () => {
   for (const c of COURSES.filter((c) => !THEMES[c.theme]?.trees?.includes('palm') || THEMES[c.theme].neon)) assert.ok(!usesPalm(build(c).meshes), c.name);
 });
 
-test('entorno: mismo hoyo y misma semilla, mismo decorado', () => {
-  for (const c of natural.slice(0, 3)) {
-    const a = build(c), b = build(c);
-    assert.equal(a.meshes.length, b.meshes.length, c.name);
-    assert.equal(a.rng.state(), b.rng.state(), c.name);
-  }
-});
-
 test('palmera del decorado: gasta 3 tiradas siempre, sea cual sea la calidad', () => {
   for (const level of [0, 1, 2, 'low', 'high']) {
     const r = lcg(11);

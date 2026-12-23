@@ -8,7 +8,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 const THREE = await import('three');
 const { RAMP_CALLS, RAMP_FICHAS, RAMP_KINDS, RAMP_SURF, RAMP_TRIS, makeRamp, rampRotation, rampSize, rampStyleOf } = await import('../src/game/render/assets/rampas.js');
 const { rampHeight } = await import('../src/game/physics.js');
-const { COURSES } = await import('./helpers/catalog.js');
+const { COURSES } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { qualityPreset } = await import('../src/game/render/quality.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');

@@ -1,13 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { isDeepStrictEqual } from 'node:util';
 
 // El decorado crea texturas con canvas: en node no hay, y un doble mínimo basta.
 const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
-const { buildEnvironment, makeNatureRoundTree, roundTreePalette, ROUND_TREE_SCALE } = await import('../src/game/render/environment.js');
+const { buildEnvironment, courseBounds, makeNatureRoundTree, roundTreePalette, ROUND_TREE_SCALE } = await import('../src/game/render/environment.js');
 const { makeRoundTree, roundTreeMaterials } = await import('../src/game/render/assets/roundTree.js');
+const { windUniforms } = await import('../src/game/render/assets/wind.js');
 const { COURSES } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { seededRng } = await import('../src/lab/assetRegistry.js');
@@ -21,10 +23,10 @@ function lcg(seed) {
 function build(course) {
   const scene = new THREE.Scene();
   const rng = lcg(7);
-  buildEnvironment(scene, course, THEMES[course.theme], rng);
+  const env = buildEnvironment(scene, course, THEMES[course.theme], rng);
   const meshes = [];
   scene.traverse((o) => o.isMesh && meshes.push(o));
-  return { scene, rng, meshes };
+  return { scene, rng, env, meshes };
 }
 const usesRound = (meshes) => {
   const m = roundTreeMaterials();
@@ -44,14 +46,38 @@ test('entorno neón y temas sin árbol redondo: no llevan árbol nuevo', () => {
   for (const c of COURSES.filter((c) => !THEMES[c.theme]?.trees?.includes('round'))) assert.ok(!usesRound(build(c).meshes), c.name);
 });
 
-test('entorno: mismo hoyo y misma semilla, mismo decorado (mallas y estado del rng)', () => {
-  for (const c of natural.slice(0, 4)) {
+// Un solo test para todo el decorado (antes, uno igual por pieza: árboles, arbustos, flores, césped, rocas, agua y peces).
+test('entorno: mismo hoyo y misma semilla, mismo decorado en todos los hoyos en juego (mallas, instancias, orilla, peces y rng)', () => {
+  const sig = ({ scene, rng }) => {
+    const parts = [];
+    scene.traverse((o) => {
+      if (!o.isMesh && !o.isPoints) return;
+      const { position, waterShore } = o.geometry.attributes;
+      parts.push({ name: o.name, at: o.position.toArray(), position: position.array, shore: waterShore?.array, instances: o.instanceMatrix?.array, count: o.count });
+    });
+    return { rng: rng.state(), parts };
+  };
+  let fishSeen = 0;
+  for (const c of COURSES) {
     const a = build(c), b = build(c);
-    assert.equal(a.meshes.length, b.meshes.length, c.name);
-    assert.equal(a.rng.state(), b.rng.state(), c.name);
-    const pa = a.meshes.map((m) => m.geometry.attributes.position.count), pb = b.meshes.map((m) => m.geometry.attributes.position.count);
-    assert.deepEqual(pa, pb, c.name);
+    assert.ok(isDeepStrictEqual(sig(a), sig(b)), c.name);
+    // el salto del pez depende del tiempo: se compara a lo largo de dos minutos
+    const [fa, fb] = [a, b].map((x) => x.meshes.find((o) => o.name === 'fish'));
+    assert.equal(!!fa, !!fb, `${c.name}: peces`);
+    if (!fa) continue;
+    const box = courseBounds(c), cam = new THREE.Vector3((box.minX + box.maxX) / 2, 2, (box.minZ + box.maxZ) / 2);
+    for (let t = 0; t <= 120; t += 0.5) {
+      windUniforms.uWind.value.w = t;
+      a.env.lod(cam);
+      b.env.lod(cam);
+      assert.equal(fa.visible, fb.visible, `${c.name} t=${t}`);
+      if (!fa.visible) continue;
+      fishSeen++;
+      assert.ok(isDeepStrictEqual(fa.instanceMatrix.array, fb.instanceMatrix.array), `${c.name} t=${t}: peces`);
+    }
+    windUniforms.uWind.value.w = 0;
   }
+  assert.ok(fishSeen > 0, 'algún pez salta');
 });
 
 test('luz: el sol es la primera luz direccional de la escena (roundTree lee directionalLights[0])', () => {

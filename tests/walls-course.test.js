@@ -7,7 +7,7 @@ const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), 
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
 const { buildCourse, wallBlocksBall, wallFamilyOf, WALL_FAMILY } = await import('../src/game/render/course.js');
-const { COURSES } = await import('./helpers/catalog.js');
+const { COURSES, COURSE_SLOTS } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { WALL_HALF, inPit, wallSegmentsOf } = await import('../src/game/physics.js');
 const { WALL_BODY_H_NEW, WALL_BODY_H_OLD } = await import('../src/game/render/assets/wallsCommon.js');
@@ -111,17 +111,18 @@ test('muros: cada muro va de un extremo al otro de su segmento (WALL_HALF de má
 
 test('física: WALL_HALF y wallSegmentsOf no cambian (valores de antes)', () => {
   assert.equal(WALL_HALF, 0.15);
-  // los 17 hoyos de antes (los hoyos nuevos van al final y no cuentan)
-  const before = COURSES.slice(0, 17);
+  // los hoyos en juego de los 17 primeros huecos (los hoyos nuevos van al final y no cuentan)
+  const before = COURSE_SLOTS.slice(0, 17).filter(Boolean);
+  assert.equal(before.length, 11);
   const s = JSON.stringify(before.map(wallSegmentsOf));
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
     h = Math.imul(h, 0x01000193) >>> 0;
   }
-  assert.equal(s.length, 4699);
-  assert.equal(h.toString(16), '59a23b51');
-  assert.equal(before.reduce((a, c) => a + wallSegmentsOf(c).length, 0), 187);
+  assert.equal(s.length, 3737);
+  assert.equal(h.toString(16), 'bfb72a9b');
+  assert.equal(before.reduce((a, c) => a + wallSegmentsOf(c).length, 0), 145);
 });
 
 test('wallBlocksBall: usa la altura nueva del muro (0,37 + 0,04 de margen)', () => {
@@ -141,9 +142,8 @@ test('wallBlocksBall: usa la altura nueva del muro (0,37 + 0,04 de margen)', () 
 });
 
 test('transparencia: cada muro tiene materiales propios (los reales de sus mallas) y solo se aclara el que tapa la bola', () => {
-  for (const theme of ['meadowDay', 'beach', 'caldera', 'neon', 'glacier', 'autumn']) {
+  for (const theme of ['meadowDay', 'beach', 'caldera', 'cyber2078', 'glacier']) {
     const c = courseOf(theme);
-    if (!c) continue;
     const { scene, v } = view(c);
     const groups = wallGroups(scene);
     const seen = new Set();
@@ -173,7 +173,7 @@ test('transparencia: cada muro tiene materiales propios (los reales de sus malla
 });
 
 test('neón: el golpe y la animación están conectados (hitWall y update)', () => {
-  const c = courseOf('neon');
+  const c = courseOf('cyber2078');
   const { scene, v } = view(c);
   const groups = wallGroups(scene);
   const [[ax, az], [bx, bz]] = wallSegmentsOf(c)[0];
@@ -195,24 +195,21 @@ test('neón: el golpe y la animación están conectados (hitWall y update)', () 
   assert.equal(v.hitWall(1000, 1000, 1), null);
 });
 
-test('neón: en el hoyo todos los muros llevan el mismo color (azul en neon y cyber2078, rosa en neonPink)', () => {
-  for (const [theme, hex] of [['neon', 0x00f0ff], ['neonPink', 0xff007f], ['cyber2078', 0x00f0ff]]) {
-    const c = courseOf(theme);
-    if (!c) continue;
-    const { scene } = view(c);
-    const groups = wallGroups(scene);
-    assert.ok(groups.length > 1, theme);
-    for (const g of groups) {
-      const w = g.userData.courseWall.wall;
-      assert.equal(w.uniforms.uNwColA.value.getHex(), hex, `${c.name}: caracteres`);
-      assert.equal(w.uniforms.uNwColB.value.getHex(), hex, `${c.name}: glitch`);
-      assert.equal(w.mats[0].emissive.getHex(), hex, `${c.name}: tira`);
-    }
+test('neón: en el hoyo todos los muros llevan el mismo color (azul en Cyberpunk2078)', () => {
+  const c = courseOf('cyber2078'), hex = 0x00f0ff;
+  const { scene } = view(c);
+  const groups = wallGroups(scene);
+  assert.ok(groups.length > 1);
+  for (const g of groups) {
+    const w = g.userData.courseWall.wall;
+    assert.equal(w.uniforms.uNwColA.value.getHex(), hex, `${c.name}: caracteres`);
+    assert.equal(w.uniforms.uNwColB.value.getHex(), hex, `${c.name}: glitch`);
+    assert.equal(w.mats[0].emissive.getHex(), hex, `${c.name}: tira`);
   }
 });
 
 test('neón: la calidad sale de quality().lod (programa por nivel)', () => {
-  const c = courseOf('neon');
+  const c = courseOf('cyber2078');
   try {
     for (const q of ['low', 'medium', 'high']) {
       setQuality(q);
@@ -294,7 +291,7 @@ test('relieve: los muros siguen el césped (la Herradura y el Molino del Prado)'
 });
 
 test('dispose: libera geometrías y materiales propios de cada muro y deja los compartidos', () => {
-  for (const theme of ['meadowDay', 'beach', 'caldera', 'neon', 'glacier']) {
+  for (const theme of ['meadowDay', 'beach', 'caldera', 'cyber2078', 'glacier']) {
     const c = courseOf(theme);
     const { scene, v } = view(c);
     const groups = wallGroups(scene);

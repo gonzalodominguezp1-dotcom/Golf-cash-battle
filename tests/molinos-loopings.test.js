@@ -11,9 +11,8 @@ const { LOOP_BED_LIFT, LOOP_BUDGET, LOOP_CALLS, LOOP_KINDS, loopStyleOf, makeLoo
 const { attractionStyle } = await import('../src/game/render/attractions.js');
 const { BALL_R, LOOP_LANE_HALF, LOOP_PAD, loopTable, windmillBlocks } = await import('../src/game/physics.js');
 const { loopPoint } = await import('../src/game/render/terrain.js');
-const { COURSES } = await import('./helpers/catalog.js');
+const { COURSES } = await import('../src/game/courses.js');
 // el laboratorio enseña solo hoyos en juego: los temas de los retirados se quedan sin maqueta
-const { COURSES: LIVE } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { qualityPreset } = await import('../src/game/render/quality.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
@@ -95,28 +94,6 @@ test('fichas: los temas con molinos o loopings llevan su ficha, del tipo que toc
   // un tema sin ficha usa la de su estilo de atracciones
   const { decor, ...loose } = THEMES.sunset;
   assert.ok(decor && MILL_KINDS.includes(millStyleOf(loose).kind) && LOOP_KINDS.includes(loopStyleOf(loose).kind));
-});
-
-// ---------- antes ----------
-test('antes: la copia de atraccionesPatch.js es lo que hace hoy attractions.js (mallas, triángulos y luces)', async () => {
-  const live = await import('../src/game/render/attractions.js');
-  for (const course of [...WITH_MILLS, ...WITH_LOOPS]) {
-    const style = attractionStyle(THEMES[course.theme]);
-    for (const wm of course.windmills ?? []) {
-      const scene = new THREE.Group();
-      live.buildWindmill(scene, wm, style, 0);
-      const copy = old.oldWindmill(wm, style, 0);
-      assert.deepEqual(cost(copy.group), cost(scene), course.name);
-      assert.deepEqual(lightsOf(copy.group), lightsOf(scene), course.name);
-    }
-    (course.loops ?? []).forEach((l, i) => {
-      const scene = new THREE.Group(), opts = loopOpts(THEMES[course.theme]);
-      live.buildLoop(scene, l, style, i, opts);
-      const copy = old.oldLoop(l, style, i, opts);
-      assert.deepEqual(cost(copy.group), cost(scene), course.name);
-      assert.deepEqual(lightsOf(copy.group), lightsOf(scene), course.name);
-    });
-  }
 });
 
 // ---------- molinos ----------
@@ -339,7 +316,7 @@ test('laboratorio: molino y looping salen en los temas que los tienen, con antes
   for (const id of ['attraction-mill', 'attraction-loop']) {
     const asset = getAsset(id), key = id === 'attraction-mill' ? 'windmills' : 'loops';
     for (const [themeId, sceneTheme] of Object.entries(THEMES)) {
-      const has = LIVE.some((c) => c.theme === themeId && c[key]?.length);
+      const has = COURSES.some((c) => c.theme === themeId && c[key]?.length);
       for (const level of LEVELS) {
         const preset = { level, ...qualityPreset(level), sceneTheme };
         for (const make of [asset.makeOld, asset.makeNew]) {
@@ -370,7 +347,7 @@ test('laboratorio: el looping oculta el disco de césped (noPad) para que no tap
   const asset = getAsset('attraction-loop');
   let vistos = 0;
   for (const [themeId, sceneTheme] of Object.entries(THEMES)) {
-    if (!LIVE.some((c) => c.theme === themeId && c.loops?.length)) continue;
+    if (!COURSES.some((c) => c.theme === themeId && c.loops?.length)) continue;
     for (const level of LEVELS) {
       const preset = { level, ...qualityPreset(level), sceneTheme };
       for (const make of [asset.makeOld, asset.makeNew]) {

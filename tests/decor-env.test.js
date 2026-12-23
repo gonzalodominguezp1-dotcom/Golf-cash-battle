@@ -9,8 +9,7 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const THREE = await import('three');
 const { buildEnvironment } = await import('../src/game/render/environment.js');
 const { getQuality, isAutoQuality, setQuality } = await import('../src/game/render/quality.js');
-const { COURSES: HOLES } = await import('./helpers/catalog.js');
-const COURSES = HOLES;
+const { COURSES } = await import('../src/game/courses.js');
 const { TORCH_FIRE_Y } = await import('../src/game/render/assets/antorchas.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { VOLCANIC_SMOKE_COUNT, VOLCANIC_SMOKE_MARGIN, VOLCANIC_SMOKE_MASKED } = await import('../src/game/render/assets/volcanicLake.js');
@@ -43,10 +42,18 @@ function build(id, level, { theme = THEMES[id], seed = 4242, course = courseOf(i
   }
 }
 
+// la construcción normal de cada tema y calidad la comparten los dos tests que solo la leen
+const full = new Map();
+const shared = (id, level) => {
+  const key = `${id}|${level}`;
+  if (!full.has(key)) full.set(key, build(id, level));
+  return full.get(key);
+};
+
 test('juego: cada tema dibuja justo los elementos de su ficha, en las tres calidades', () => {
   for (const [id, theme] of Object.entries(THEMES)) {
     for (const level of LEVELS) {
-      const { decor, env } = build(id, level);
+      const { decor } = shared(id, level);
       const d = theme.decor ?? {};
       const expected = [];
       if (d.clouds) expected.push('decor-clouds');
@@ -62,7 +69,6 @@ test('juego: cada tema dibuja justo los elementos de su ficha, en las tres calid
       const found = Object.keys(decor).filter((n) => theme.lanterns === 'many' || !n.startsWith('lantern'));
       assert.deepEqual(found.sort(), expected.sort(), `${id} ${level}`);
       if (d.motes) assert.equal(decor[`motes-${d.motes.kind}`].geometry.attributes.position.count, motesCount(d.motes, level));
-      env.dispose();
     }
   }
 });
@@ -166,9 +172,8 @@ test('caldera: el humo del lago solo nace sobre lava (lago o canales), con aire 
   }
 });
 
-test('juego: antorchas solo en La Herradura y los hoyos de selva, en tierra firme, lejos de la pista y del tee, y sin luces', () => {
-  // La Selva Esmeralda también es jungle (su modelo de Blender oculta el decorado del tema con model.hide)
-  assert.deepEqual(COURSES.filter((c) => THEMES[c.theme].torches).map((c) => c.name).sort(), ['El Templo de la Selva', 'La Herradura', 'La Selva Esmeralda']);
+test('juego: antorchas solo en La Herradura y El Templo de la Selva, en tierra firme, lejos de la pista y del tee, y sin luces', () => {
+  assert.deepEqual(COURSES.filter((c) => THEMES[c.theme].torches).map((c) => c.name).sort(), ['El Templo de la Selva', 'La Herradura']);
   for (const id of ['beachNight', 'jungle']) {
     const course = courseOf(id), theme = THEMES[id], { near, far, gap } = theme.decor.torches;
     let ref = null;
@@ -248,12 +253,11 @@ test('rng: nubes, estrellas y motas no cambian el total de tiradas (guirnalda, a
     // los farolillos no se quitan: su luz y su sitio dependen de la ficha
     const decor = theme.decor?.lanterns ? { lanterns: theme.decor.lanterns } : {};
     for (const level of LEVELS) {
-      const full = build(id, level), bare = build(id, level, { theme: { ...theme, decor } });
+      const full = shared(id, level), bare = build(id, level, { theme: { ...theme, decor } });
       // las montañas de jungle y glacier ocupan las 96 de antes (no cuentan); las de los temas sin fondo gastan una
       const mountainDraw = theme.decor?.mountains && !theme.mountains ? 1 : 0;
       assert.equal(full.draws - bare.draws, ['festoon', 'torches', 'backVolcano'].filter((k) => theme.decor?.[k]).length + mountainDraw, `${id} ${level}`);
       assert.deepEqual(sig(full.rest), sig(bare.rest), `${id} ${level}`);
-      full.env.dispose();
       bare.env.dispose();
     }
   }

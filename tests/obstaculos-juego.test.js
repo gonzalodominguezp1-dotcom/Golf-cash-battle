@@ -11,13 +11,19 @@ const { buildCourse } = await import('../src/game/render/course.js');
 const { bumperHeight, MOVER_TOP, SPINNER_TOP } = await import('../src/game/render/assets/obstaculos.js');
 const { groundHeight, hasRelief, tierHeight } = await import('../src/game/render/terrain.js');
 const { BALL_R, CUP_R, moverPos } = await import('../src/game/physics.js');
-const { COURSES } = await import('./helpers/catalog.js');
+const { COURSES } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 
 const ALL = COURSES;
 const build = (course, theme = THEMES[course.theme]) => {
   const scene = new THREE.Scene();
   return { scene, view: buildCourse(scene, course, theme) };
+};
+// los tests que solo miran la pista recién montada comparten la construcción
+const built = new Map();
+const still = (course) => {
+  if (!built.has(course)) built.set(course, build(course));
+  return built.get(course);
 };
 const liftOf = (c) => (hasRelief(c) ? (x, z) => groundHeight(c, x, z) : c.tiers ? (x, z) => tierHeight(c, x, z) : () => 0);
 const FAR = new THREE.Vector3(0, 60, 60);
@@ -28,7 +34,7 @@ const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} !=
 
 test('cada hoyo coloca sus setas, aspas y bloques en su sitio, a la altura del suelo y con su altura real', () => {
   for (const course of ALL) {
-    const { scene, view } = build(course);
+    const { scene, view } = still(course);
     const lift = liftOf(course), movers = moversIn(scene);
     assert.equal(view.bumpers.length, course.bumpers.length, course.name);
     assert.equal(view.spinners.length, course.spinners.length, course.name);
@@ -144,7 +150,7 @@ test('transparencia: con dos setas separadas, la que no tapa sigue opaca', () =>
 
 test('borde del hoyo: uno por hoyo con copa, en su sitio y por debajo de la sombra de la bola', () => {
   for (const course of ALL) {
-    const { scene } = build(course);
+    const { scene } = still(course);
     const rims = [];
     scene.traverse((o) => o.name === 'cup-rim' && rims.push(o));
     assert.equal(rims.length, 1, course.name);
@@ -162,7 +168,7 @@ test('borde del hoyo: uno por hoyo con copa, en su sitio y por debajo de la somb
 
 test('borde del hoyo: nada opaco lo tapa en ningún hoyo, y lo que se pinta encima no escribe profundidad', () => {
   for (const course of COURSES) {
-    const { scene } = build(course);
+    const { scene } = still(course);
     scene.updateMatrixWorld(true);
     const rim = scene.getObjectByName('cup-rim');
     const y = rim.getWorldPosition(new THREE.Vector3()).y;

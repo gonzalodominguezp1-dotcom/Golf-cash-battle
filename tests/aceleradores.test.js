@@ -9,9 +9,8 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 const THREE = await import('three');
 const { BOOST_BEVEL, BOOST_BUDGET, BOOST_CALLS, BOOST_FICHAS, BOOST_FRAME, BOOST_KINDS, BOOST_LIFT, BOOST_SINK, BOOST_TOP, boostStyleOf, makeBoost } = await import('../src/game/render/assets/aceleradores.js');
 const { onBoost } = await import('../src/game/physics.js');
-const { COURSES } = await import('./helpers/catalog.js');
+const { COURSES } = await import('../src/game/courses.js');
 // el laboratorio enseña solo hoyos en juego: los temas de los retirados se quedan sin maqueta
-const { COURSES: LIVE } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { qualityPreset } = await import('../src/game/render/quality.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
@@ -92,11 +91,11 @@ function boostPrint(id, level) {
   return createHash('sha256').update(txt).digest('hex').slice(0, 16);
 }
 
-test('hay 12 aceleradores, en los temas del inventario', () => {
-  // 6 + los 4 de El Santuario Celestial (heaven) + los 4 de El Gran Estadio (stadium) + los 2 de La Estación Orbital (space)
+test('hay 23 aceleradores, en los temas del inventario', () => {
+  // los 3 de La Herradura, El Molino del Prado y Cyberpunk2078 + los 4 de El Santuario Celestial (heaven) + los 4 de El Gran Estadio (stadium) + los 2 de La Estación Orbital (space)
   // + los 8 de La Galaxia Arcoíris (galaxia) + los 2 del descenso del dragón de El Valle de los Molinos Perdidos (valle)
-  assert.equal(BOOSTS.length, 26);
-  assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'heaven', 'meadowDay', 'neonPink', 'snow', 'stadium', 'space', 'galaxia', 'valle'].sort());
+  assert.equal(BOOSTS.length, 23);
+  assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'heaven', 'meadowDay', 'stadium', 'space', 'galaxia', 'valle'].sort());
 });
 
 test('fichas completas, una por tema, sin objetos compartidos', () => {
@@ -253,8 +252,8 @@ test('sombreador: un programa por tipo y calidad, con #if cerrados', () => {
   assert.equal(depth, 0);
   const keys = new Set();
   for (const y of BOOSTS) for (const level of LEVELS) keys.add(JSON.stringify(build(y, level).mesh.material.defines));
-  // 6 tipos (Turbo repite; el estadio con el suyo) por 3 calidades
-  assert.equal(keys.size, 18);
+  // 5 tipos en los hoyos en juego, por 3 calidades
+  assert.equal(keys.size, 15);
 });
 
 test('determinismo y rng: el mismo acelerador sale igual y no gasta tiradas (30 semillas)', () => {
@@ -281,7 +280,7 @@ test('determinismo y rng: el mismo acelerador sale igual y no gasta tiradas (30 
 test('laboratorio: antes y después solo en los temas con acelerador y sin luces', () => {
   const asset = getAsset('track-boost');
   assert.ok(asset);
-  const withBoost = new Set(LIVE.filter((c) => c.boosts?.length).map((c) => c.theme));
+  const withBoost = new Set(COURSES.filter((c) => c.boosts?.length).map((c) => c.theme));
   for (const [id, sceneTheme] of Object.entries(THEMES)) for (const level of LEVELS) {
     const preset = { level, ...qualityPreset(level), sceneTheme };
     const before = asset.makeOld(seededRng(1), preset), after = asset.makeNew(seededRng(1), preset);

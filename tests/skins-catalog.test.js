@@ -7,44 +7,43 @@ import { Progress } from '../src/progress/Progress.js';
 
 // Tope de partículas vivas por tier según ideas_skins/_plan/spec-skins.md §0.3 (siempre ≤ 20)
 const TIER_CAP = { epic: 16, legendary: 18, mythic: 20 };
-const SPEC_IDS = ['antimatter_void', 'tormenta_voltaica', 'anima_errante', 'abyssal_tide'];
-const SPEC_NAMES = {
-  antimatter_void: 'Antimateria del Vacío',
-  tormenta_voltaica: 'Tormenta Voltaica',
-  anima_errante: 'Ánima Errante',
-  abyssal_tide: 'Marea Abisal',
-};
+const NEW_SKINS = [
+  { id: 'antimatter_void', name: 'Antimateria del Vacío', tier: 'legendary', pattern: 'void_cracks', unlock: { challenge: 'bigwins5' } },
+  { id: 'tormenta_voltaica', name: 'Tormenta Voltaica', tier: 'epic', pattern: 'plasma', unlock: { level: 15 } },
+  { id: 'anima_errante', name: 'Ánima Errante', tier: 'mythic', pattern: 'spirit', unlock: { challenge: 'matches150' } },
+  { id: 'abyssal_tide', name: 'Marea Abisal', tier: 'mythic', pattern: 'abyss_veins', unlock: { challenge: 'birdies50' } },
+];
+const SPEC_IDS = NEW_SKINS.map((s) => s.id);
 const HEX = /^#[0-9a-f]{6}$/i;
 const mem = (data) => {
   const store = new Map(data ? [['gcb.progress.v1', JSON.stringify(data)]] : []);
   return new Progress({ getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) });
 };
 
-test('SPEC: las 5 skins están registradas, con id único', () => {
-  for (const id of SPEC_IDS) assert.equal(SKINS.filter((s) => s.id === id).length, 1, id);
-  assert.equal(new Set(SKINS.map((s) => s.id)).size, SKINS.length);
-});
-
-test('SPEC: campos obligatorios completos (incluido shader) y nombre exacto', () => {
-  for (const id of SPEC_IDS) {
+test('las 4 skins nuevas: nombre, tier, desbloqueo, shader propio, campos completos y tope de partículas', () => {
+  for (const { id, name, tier, pattern, unlock } of NEW_SKINS) {
     const s = skinById(id);
-    assert.equal(typeof s.name, 'string');
-    assert.equal(s.name.trim(), SPEC_NAMES[id], id);
-    assert.ok(TIERS[s.tier], `${id}: tier`);
+    assert.equal(s.id, id);
+    assert.equal(s.name.trim(), name, id);
+    assert.equal(s.tier, tier, id);
     assert.ok(s.lore.trim().length > 0, `${id}: lore`);
-    assert.ok(s.pattern, `${id}: pattern`);
+    assert.equal(s.pattern, pattern, id);
     assert.equal(s.shader, id, `${id}: shader`);
     assert.ok(PATTERN_IDS.includes(s.shader), `${id}: shader en PATTERN_IDS`);
     for (const k of ['base', 'accent', 'secondary', 'glow']) assert.match(s.palette[k], HEX, `${id}.palette.${k}`);
     assert.match(s.trail, HEX, `${id}.trail`);
     assert.ok(s.finish && Number.isFinite(s.finish.roughness) && Number.isFinite(s.finish.metalness), `${id}: finish`);
     assert.ok(s.sfx.set, `${id}: sfx`);
-    assert.ok(s.unlock && (s.unlock.challenge || s.unlock.level), `${id}: unlock`);
+    assert.deepEqual(s.unlock, unlock, id);
     assert.equal(s.counter, s.tier === 'legendary' || s.tier === 'mythic', `${id}: counter`);
+    const cap = TIER_CAP[s.tier]; // siempre ≤ 20
+    assert.ok(Number.isInteger(s.fx.maxParticles) && s.fx.maxParticles > 0 && s.fx.maxParticles <= cap, `${id}: ${s.fx.maxParticles} partículas, tope ${cap}`);
+    // estela continua: ritmo fijo y no más que el tope
+    assert.ok(s.fx.trailRate > 0 && s.fx.trailRate <= s.fx.maxParticles, `${id}: trailRate`);
   }
 });
 
-test('SPEC: todas las skins del juego tienen nombre no vacío y único', () => {
+test('todas las skins del juego tienen nombre no vacío y único', () => {
   const names = new Set();
   for (const s of SKINS) {
     assert.ok(typeof s.name === 'string' && s.name.trim().length > 0, `${s.id}: nombre`);
@@ -52,19 +51,6 @@ test('SPEC: todas las skins del juego tienen nombre no vacío y único', () => {
     names.add(s.name);
   }
   for (const c of CHALLENGES) assert.ok(c.name.trim().length > 0, `desafío ${c.id}`);
-});
-
-test('SPEC: tope de partículas ≤ 20 y ≤ tope del tier', () => {
-  for (const id of SPEC_IDS) {
-    const s = skinById(id);
-    const cap = TIER_CAP[s.tier];
-    assert.ok(cap, `${id}: tier sin tope`);
-    assert.ok(Number.isInteger(s.fx.maxParticles), `${id}: maxParticles`);
-    assert.ok(s.fx.maxParticles > 0 && s.fx.maxParticles <= 20, `${id}: ≤ 20`);
-    assert.ok(s.fx.maxParticles <= cap, `${id}: ${s.fx.maxParticles} > ${cap} del tier ${s.tier}`);
-    // estela continua: ritmo fijo y no más que el tope
-    assert.ok(s.fx.trailRate > 0 && s.fx.trailRate <= s.fx.maxParticles, `${id}: trailRate`);
-  }
 });
 
 test('cada skin nueva tiene shader en patterns/ con GLSL y calidades', () => {
@@ -160,26 +146,6 @@ test('los desafíos wins50 y aces5 desbloquean las míticas', () => {
   assert.deepEqual(skinById('event_horizon').unlock, { challenge: 'wins50' });
   assert.deepEqual(skinById('midas_touch').unlock, { challenge: 'aces5' });
   for (const s of SKINS) if (s.unlock?.challenge) assert.ok(CHALLENGES.some((c) => c.id === s.unlock.challenge), s.id);
-});
-
-const NEW_SKINS = [
-  { id: 'antimatter_void', tier: 'legendary', pattern: 'void_cracks', unlock: { challenge: 'bigwins5' } },
-  { id: 'tormenta_voltaica', tier: 'epic', pattern: 'plasma', unlock: { level: 15 } },
-  { id: 'anima_errante', tier: 'mythic', pattern: 'spirit', unlock: { challenge: 'matches150' } },
-  { id: 'abyssal_tide', tier: 'mythic', pattern: 'abyss_veins', unlock: { challenge: 'birdies50' } },
-];
-
-test('las 5 skins nuevas: tier, desbloqueo, shader propio y tope de partículas', () => {
-  for (const n of NEW_SKINS) {
-    const s = skinById(n.id);
-    assert.equal(s.id, n.id);
-    assert.equal(s.tier, n.tier, n.id);
-    assert.equal(s.pattern, n.pattern, n.id);
-    assert.deepEqual(s.unlock, n.unlock, n.id);
-    assert.equal(s.shader, n.id, `${n.id}: shader obligatorio`);
-    assert.ok(s.fx.trailRate > 0, `${n.id}: trailRate`);
-    assert.ok(s.lore.length > 0, `${n.id}: lore`);
-  }
 });
 
 test('cada desafío nuevo desbloquea una sola skin', () => {

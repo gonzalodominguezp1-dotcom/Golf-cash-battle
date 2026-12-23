@@ -1,13 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { COURSES } from './helpers/catalog.js';
-import { MATCH_COURSE_COUNT } from '../src/game/courses.js';
+import { COURSE_SLOTS, MATCH_COURSE_COUNT } from '../src/game/courses.js';
 import { THEMES } from '../src/game/themes.js';
 import { DT, inPit, insidePoly, isMoving, portalAt, segmentsOf, shotVelocity, step, wallSegmentsOf } from '../src/game/physics.js';
 
 // La Estación Orbital (hoyo 22, índice 21): spec en 02-DOCS/wiki/ftd/mapa-estacion-orbital.md
-const c = COURSES[21];
+const c = COURSE_SLOTS[21];
 const segs = segmentsOf(c);
 
 function shoot(from, yaw, power) {

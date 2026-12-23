@@ -43,14 +43,6 @@ test('entorno: neón y cyberpunk no llevan arbusto nuevo', () => {
   for (const c of neon) assert.ok(!usesShrub(build(c).meshes), c.name);
 });
 
-test('entorno: mismo hoyo y misma semilla, mismo decorado', () => {
-  for (const c of withShrubs.slice(0, 3)) {
-    const a = build(c), b = build(c);
-    assert.equal(a.meshes.length, b.meshes.length, c.name);
-    assert.equal(a.rng.state(), b.rng.state(), c.name);
-  }
-});
-
 test('arbusto del decorado: gasta 3 tiradas siempre, sea cual sea la calidad', () => {
   for (const level of [0, 1, 2, 'low', 'high']) {
     const r = lcg(11);

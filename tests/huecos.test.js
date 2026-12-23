@@ -8,7 +8,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContex
 const THREE = await import('three');
 const { makePit, pitEdges, pitStyleOf, PIT_FICHAS, PIT_BUDGET_PER_M, PIT_CALLS, RIM_MAX_Y, RIM_Y } = await import('../src/game/render/assets/huecos.js');
 const { oldPits, pitRect, PLATFORM_DEPTH } = await import('../src/lab/assets/huecosPatch.js');
-const { COURSES } = await import('./helpers/catalog.js');
+const { COURSES } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
 await import('../src/lab/assets/huecosEjemplos.js');
