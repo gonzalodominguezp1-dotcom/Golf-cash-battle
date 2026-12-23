@@ -838,7 +838,8 @@ def main():
     bajos(T, A)
     R = rocas(M)
     jardin(T, A, R)
-    faro(T, M, A, R)
+    AF = {'laton': Acc(0.5), 'metal': Acc(1.0), 'luz': Acc(), 'cristal': Acc()}  # el faro: sus propias mallas, aparte de la cinta
+    faro(T, M, AF, R)
     puerta(T, M)
     astrolabio(T, M, R)
     manta(T, M)
@@ -847,6 +848,8 @@ def main():
     cielo(M, a.tmp)
     for k, n in (('laton', 'vis_laton'), ('metal', 'vis_metal'), ('luz', 'nocast_luz'), ('cristal', 'vis_cristal')):
         A[k].build(n, M[k])
+    for k, n in (('laton', 'vis_faro_laton'), ('metal', 'vis_faro_metal'), ('luz', 'nocast_faro_luz'), ('cristal', 'vis_faro_cristal')):
+        AF[k].build(n, M[k])
     malos, total, por = comprueba(T)
     for n, nombre in por[:16]:
         print(f'   {nombre:36s} {n:7d}')

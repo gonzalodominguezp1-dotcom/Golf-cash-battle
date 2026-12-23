@@ -48,7 +48,8 @@ perfil de anillos, esferas) y `pack_glb` de `espacio/build_espacio.py`.
 |---|---|
 | `floor_cinta`, `floor_nucleo`, `floor_faldon` | Suelo |
 | `nocast_floor_aviso`, `nocast_floor_lines` | Tiras de aviso y filetes, 1,2 y 2,4 cm por encima |
-| `vis_laton`, `vis_metal`, `nocast_luz`, `vis_cristal` | Barandilla, canto, costillas, luces, racimos y faro, juntos por material |
+| `vis_laton`, `vis_metal`, `nocast_luz`, `vis_cristal` | Barandilla, canto, costillas, luces y racimos, juntos por material |
+| `vis_faro_laton`, `vis_faro_metal`, `vis_faro_cristal`, `nocast_faro_luz`, `vis_faro_roca` | El faro, con sus mallas aparte. La vista previa de Mapas los oculta (`previewSceneryOf`) |
 | `nocast_anim_bob_puerta_*` | Aro de cristal roto de la salida |
 | `anim_orbit_astrolabio_*` | Tres anillos anidados que voltean, y su núcleo |
 | `nocast_anim_orbit_faro`, `nocast_anim_orbit_manta`, `nofog_nocast_anim_orbit_cometa` | Haz, manta y cometa |
