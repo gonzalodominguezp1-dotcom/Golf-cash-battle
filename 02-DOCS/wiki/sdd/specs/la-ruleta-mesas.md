@@ -6,13 +6,13 @@ tags: [sdd, spec, mapas, mesas, ruleta]
 timestamp: 2026-12-16T18:00:00Z
 topic: sdd
 slug: la-ruleta-mesas
-status: draft
+status: approved
 branch: la-chaqueta-bionica
 ---
 
 # Spec — La Ruleta en las partidas de mesa
 
-> Slug: `la-ruleta-mesas` · Status: draft (pendiente de aprobación de la persona) · Created: 2026-12-16
+> Slug: `la-ruleta-mesas` · Status: approved (aprobada por la persona el 2026-12-23; par del hoyo fijado en 3) · Created: 2026-12-16
 > Inherits: [constitution](../constitution.md) · Riesgo 2 o más: cambia la base de datos, el servidor de validación y el sorteo de las partidas.
 
 ## Problem & why
@@ -49,7 +49,7 @@ tenga el suyo.
 Jugadores de Golf Cash Battle en mesas locales (con bots) y online (con otros jugadores), con cuenta o invitados.
 
 ## What it must respect
-- Los hoyos 0 a 21 no cambian de índice ni de máximo de golpes. La Ruleta entra como índice 22, al final.
+- Los hoyos 0 a 23 no cambian de índice ni de máximo de golpes (el 22 y el 23 son Islas en las Nubes y La Galaxia Arcoíris, solo de Mapas). La Ruleta entra como índice 24, al final. Corrección de 2026-12-23: la versión anterior decía índice 22, que ya no está libre.
 - El servidor no confía en lo que mande el cliente sobre el bolsillo ni la franja: los toma de la partida guardada.
 - Migraciones nuevas y ordenadas; ninguna migración anterior se edita.
 - Los archivos compartidos con el servidor se sincronizan con `pnpm run sync:functions`, y `submit-hole` se redespliega.
@@ -73,10 +73,10 @@ Jugadores de Golf Cash Battle en mesas locales (con bots) y online (con otros ju
 - Given la pantalla Mapas, When se juega La Ruleta en local, Then sigue girando como ahora.
 
 ## Points to clarify
-- **pendiente** — **Par del hoyo.** El par depende del bolsillo y de la franja, así que los bots y el marcador de golpes necesitan un par fijo para La Ruleta. Propuesta: par fijo de 3. ¿De acuerdo?
-- **pendiente** — **Bots en La Ruleta.** ¿Cada bot elige franja al azar o todos juegan la misma? Propuesta: franja al azar por bot.
-- **pendiente** — **Máximo de golpes.** Propuesta: 8 (el valor por defecto), salvo que prefieras otro.
-- **pendiente** — **Modos.** ¿Entra en mesas locales, online y matchmaking, o solo en locales? Propuesta: todos, como el resto de hoyos.
+- **aprobado** — **Par del hoyo.** Es el número de golpes que se considera normal para completar el hoyo; el marcador lo usa para calcular si un jugador va bajo o sobre par. Como el bolsillo y la franja cambian la distancia real, hace falta un par fijo para que bots y marcador sepan qué cuenta como normal. Par 3, aprobado.
+- **aprobado** — **Bots en La Ruleta.** Cada bot elige franja al azar.
+- **aprobado** — **Máximo de golpes.** 8, el valor por defecto.
+- **aprobado** — **Modos.** Entra en mesas locales, online y matchmaking, como el resto de hoyos.
 - **suposición tomada** — El bolsillo se sortea al crear la partida, no al llegar al hoyo. *Riesgo:* si se quiere sortear al llegar, la validación cambia.
 - **suposición tomada** — El modo local de Mapas no cambia. *Riesgo:* ninguno; se mantiene como ahora.
 
