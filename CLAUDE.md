@@ -19,7 +19,7 @@ Cada persona trabaja en su propia rama y desde ahí se sube a `main`:
 Obligatorio en `la-yuinta-mangante`. El hook `.claude/equipo-arranque.mjs` lo prepara al abrir sesión y bloquea las ediciones si faltan las skills o origin/main. Si la sesión empezó en otra rama, hazlo tú:
 
 1. **Al día:** `git fetch origin main` y `git merge origin/main`.
-2. **Harness:** si falta `.claude/skills/suggest/SKILL.md`, `pnpm dlx @ericrisco/rsc@<catalogVersion de .rsc.json> sync`.
+2. **Harness:** si falta `.claude/skills/suggest/SKILL.md`, o `.rsc/.version` es menor que `catalogVersion` de `.rsc.json`, `pnpm dlx @ericrisco/rsc@<catalogVersion de .rsc.json> sync`.
 3. **Skills:** usa la que toque en cada tarea (`ftd` o `asdd` para construir, `design` y `ux` para pantallas, `verify` antes de dar algo por hecho). Todo cambio lleva su ficha en `02-DOCS/wiki/`.
 
 Para un mapa, además:
