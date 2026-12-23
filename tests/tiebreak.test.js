@@ -82,7 +82,7 @@ test('ruleta: el instante de cada tic es el de la curva CSS', () => {
 test('la ruleta gira sobre el mismo pool que sortea el desempate: sin mapas que no puede tocar', () => {
   assert.equal(TIEBREAK_POOL.length, MATCH_COURSE_IDS.length);
   assert.deepEqual(TIEBREAK_POOL.map((c) => COURSE_SLOTS.indexOf(c)), MATCH_COURSE_IDS);
-  assert.equal(TIEBREAK_POOL.some((c) => c.mapsOnly), false, 'La Galaxia y La Ruta solo salen en Mapas');
+  assert.equal(TIEBREAK_POOL.some((c) => c.mapsOnly), false, 'La Galaxia Arcoíris solo sale en Mapas');
   for (const id of ['partida-1', 'partida-2', 'x']) assert.ok(TIEBREAK_POOL.includes(COURSE_SLOTS[tiebreakCourseId(id)]));
 });
 

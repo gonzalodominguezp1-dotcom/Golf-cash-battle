@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LocalWallet } from '../src/wallet/LocalWallet.js';
 import { MatchService, settle } from '../src/match/MatchService.js';
+import { tiebreakScore } from '../src/game/courses.js';
 import { TIERS, STARTING_DEMO_CREDITS, placePrizesCents, settleCents, podiumFor, PLAYERS_PER_MATCH } from '../src/config.js';
 
 const gold = TIERS.find((t) => t.id === 'gold');
@@ -41,8 +42,11 @@ test('sin saldo no se puede entrar', async () => {
   await assert.rejects(svc.join(diamond), /Saldo insuficiente/);
 });
 
-test('desempate: gana quien queda más cerca del objetivo', () => {
-  const r = settle(players([7, 7, 10, 8, 11, 12, 9, 10]), gold, { me: 1.4, p1: 0.6 });
+test('desempate: con la mesa empatada, cobra el primero quien hizo menos golpes en el mapa sorteado', () => {
+  const r = settle(players([7, 7, 10, 8, 11, 12, 9, 10]), gold, {
+    me: tiebreakScore({ strokes: 4, sunk: true, sunkTick: 1200 }),
+    p1: tiebreakScore({ strokes: 3, sunk: true, sunkTick: 6000 }),
+  });
   assert.equal(r.ranking[0].id, 'p1');
   assert.equal(r.ranking[0].payout, 51);
   assert.equal(r.ranking[1].id, 'me');
@@ -50,9 +54,12 @@ test('desempate: gana quien queda más cerca del objetivo', () => {
   assert.equal(r.ranking[1].payout, 12);
 });
 
-test('desempate en práctica: posición 1 para el más cercano aunque el payout sea 0', () => {
+test('desempate en práctica: a iguales golpes gana quien emboca antes, posición 1 aunque el premio sea 0', () => {
   const practice = TIERS.find((t) => t.id === 'practice');
-  const r = settle(players([7, 7, 10, 8, 11, 12, 9, 10]), practice, { me: 0.4, p1: 1.2 });
+  const r = settle(players([7, 7, 10, 8, 11, 12, 9, 10]), practice, {
+    me: tiebreakScore({ strokes: 3, sunk: true, sunkTick: 1200 }),
+    p1: tiebreakScore({ strokes: 3, sunk: true, sunkTick: 2400 }),
+  });
   assert.equal(r.ranking[0].id, 'me');
   assert.equal(r.ranking[0].position, 1);
   assert.equal(r.ranking[0].payout, 0);
