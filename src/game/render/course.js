@@ -302,6 +302,7 @@ export function buildCourse(scene, course, theme) {
   const decks = decksOf(course);
   // con un modelo que flota sobre el vacío el muro sube entero con el suelo (si no, baja como contención hasta y = 0)
   const raise = decks.length > 0;
+  const flatSpare = !!course.path && !!course.model?.hide?.includes('walls');
   wallSegmentsOf(course).forEach(([[ax, az], [bx, bz]], i) => {
     // course.openEdges: el muro que cae dentro de un foso no se dibuja (tramo sin barandilla; la física no cambia)
     if (course.openEdges && inPit({ pits: shownPits }, (ax + bx) / 2, (az + bz) / 2)) return;
@@ -325,7 +326,10 @@ export function buildCourse(scene, course, theme) {
     }
     if (!onDeck) aoStrips.push(ao);
     if (wallFamily) {
-      walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base, sink, relief, lift, raise }));
+      // un hoyo con relieve de verdad y modelo que trae sus bordes (El Valle: 1400 tramos): el muro de repuesto va entero
+      // a la altura de su punto medio, sin trocear (trocear cada tramo cada 20 cm eran segundos al cargar)
+      if (flatSpare) walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base: lift((ax + bx) / 2, (az + bz) / 2), sink, relief: false, lift, raise }));
+      else walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base, sink, relief, lift, raise }));
       if (onDeck) walls.at(-1).group.userData.gcbLayer = DECK_LAYER;
       return;
     }
@@ -578,8 +582,8 @@ export function buildCourse(scene, course, theme) {
     if (decks.length) hideLayers(scene, new Set([DECK_LAYER]));
     // sus muros se transparentan como los de siempre cuando tapan la bola
     walls.push(...model.walls);
-    if (course.race) {
-      // carrera: three recalculaba en cada fotograma la matriz de los ~2000 nodos de la escena (la raíz, con
+    if (course.race || course.path) {
+      // carrera (y El Valle, con miles de tramos de muro bajo el modelo): three recalculaba en cada fotograma la matriz de los ~2000 nodos de la escena (la raíz, con
       // matrixAutoUpdate, obliga a todos), y casi todos son lo que tapa el modelo (muros, esquinas, césped, terreno,
       // agua), que no vuelve a verse en el hoyo. La escena no se mueve nunca: su raíz deja de obligar y lo oculto
       // deja de recalcularse; lo que se mueve (bolas, cámara, sol, partículas...) se sigue actualizando solo
@@ -1254,10 +1258,13 @@ const insidePoly = (x, z, poly) => {
  * Césped con relieve: rejilla fina recortada por el contorno (las paredes
  * tapan el borde dentado) y con un agujero en el hoyo que tapa cupCollar.
  */
+// lo más que se teje en el césped con relieve: en un hoyo enorme (El Valle, 76 x 140 m) la rejilla de 12 cm eran 1,4
+// millones de triángulos y más de un minuto colgado al cargar; ahí la celda crece hasta quedarse en este tope
+const RELIEF_MAX_VERTS = 60000;
 function reliefSurface(course, material) {
-  const step = 0.12;
   const xs = course.outline.map((p) => p[0]), zs = course.outline.map((p) => p[1]);
   const x0 = Math.min(...xs), z0 = Math.min(...zs);
+  const step = Math.max(0.12, Math.sqrt(((Math.max(...xs) - x0) * (Math.max(...zs) - z0)) / RELIEF_MAX_VERTS));
   const nx = Math.ceil((Math.max(...xs) - x0) / step) + 1, nz = Math.ceil((Math.max(...zs) - z0) / step) + 1;
   const [hx, hz] = course.cup;
   const pos = [], uv = [], idx = [];
@@ -1271,9 +1278,31 @@ function reliefSurface(course, material) {
   const near = (k) => Math.hypot(pos[k * 3] - hx, pos[k * 3 + 2] - hz) < CUP_R + 0.01;
   // terreno a niveles: el agua lleva su canal recortado en el césped (debajo va el agua, a la altura de su terraza)
   const cut = course.levels ? [...(course.lava ?? []), ...(course.pits ?? []).filter((p) => p.open)].map((l) => l.poly) : [];
+  // dentro del contorno: los cruces de cada fila de centros con el contorno, calculados una vez (con miles de puntos de
+  // contorno, mirar el polígono entero por triángulo era lo que más tardaba)
+  const rows = new Map();
+  const crossings = (z) => {
+    let r = rows.get(z);
+    if (!r) {
+      r = [];
+      const poly = course.outline;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, zi] = poly[i], [xj, zj] = poly[j];
+        if (zi > z !== zj > z) r.push(((xj - xi) * (z - zi)) / (zj - zi) + xi);
+      }
+      r.sort((p, q) => p - q);
+      rows.set(z, r);
+    }
+    return r;
+  };
+  const inOutline = (x, z) => {
+    let n = 0;
+    for (const cx of crossings(z)) if (x < cx) n++;
+    return n % 2 === 1;
+  };
   const tri = (a, b, c) => {
     const cx = (pos[a * 3] + pos[b * 3] + pos[c * 3]) / 3, cz = (pos[a * 3 + 2] + pos[b * 3 + 2] + pos[c * 3 + 2]) / 3;
-    if (!insidePoly(cx, cz, course.outline)) return;
+    if (!inOutline(cx, cz)) return;
     if (cut.some((p) => insidePoly(cx, cz, p))) return;
     if (near(a) || near(b) || near(c)) return;
     idx.push(a, b, c);
