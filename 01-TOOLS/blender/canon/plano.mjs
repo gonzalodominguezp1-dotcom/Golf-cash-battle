@@ -21,7 +21,7 @@ o.push(mesa([[12.2, 3.8], [16, 4], [19, 2], [19, -8], [16, -9.8], [11.4, -9.4], 
 for (const p of c.pits) o.push(`<polygon points="${P(p.poly)}" fill="#3a1d16" opacity=".5"/>`);
 const holes = c.pits.map((p) => `M${p.poly.map(([x, z]) => `${X(x)} ${Y(z)}`).join('L')}Z`).join('');
 o.push(`<path fill-rule="evenodd" fill="#4c9a3a" d="M${c.outline.map(([x, z]) => `${X(x)} ${Y(z)}`).join('L')}Z${holes}"/>`);
-for (const d of c.decks) { const l = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) * K, x = Math.min(d.a[0], d.b[0]); o.push(`<rect x="${X(x)}" y="${Y(d.a[1] - d.w / 2)}" width="${l}" height="${d.w * K}" fill="url(#tablas)"/>`); }
+for (const d of c.model.decks) { const l = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) * K, x = Math.min(d.a[0], d.b[0]); o.push(`<rect x="${X(x)}" y="${Y(d.a[1] - d.w / 2)}" width="${l}" height="${d.w * K}" fill="url(#tablas)"/>`); }
 for (const s of c.slopes) { o.push(rect(s, 'fill="#fff" opacity=".2"')); for (let i = -1; i <= 1; i++) { const x = s.x + i * s.w / 3.4, k = -s.dir[0] * .28; o.push(`<polyline points="${P([[x - k, s.z - .45], [x + k, s.z], [x - k, s.z + .45]])}" fill="none" stroke="#fff" stroke-width="5"/>`); } }
 for (const b of c.boosts) o.push(rect(b, 'fill="#39c6e6" opacity=".85" rx="8"'), `<path d="M${X(b.x)} ${Y(b.z - .6)}l-16 24h32z" fill="#fff"/>`);
 for (const s of c.sand) o.push(`<ellipse cx="${X(s.x)}" cy="${Y(s.z)}" rx="${s.w / 2 * K}" ry="${s.d / 2 * K}" fill="#efd49a" stroke="#c9a566" stroke-width="3"/>`);

@@ -1,12 +1,12 @@
 ---
 author: Chakets (compañero, rama la-chaqueta-bionica)
 branch: la-chaqueta-bionica-gran-canon
-status: draft
+status: approved
 ---
 
 # El Gran Cañón (mapa y tema nuevos)
 
-Estado: **plano pendiente del visto bueno**. No se modela ni se toca el juego hasta tenerlo.
+Estado: **plano aprobado por Chakets el 2026-12-24**. En construcción.
 
 ## Qué es
 
