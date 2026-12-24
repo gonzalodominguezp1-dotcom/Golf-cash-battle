@@ -218,10 +218,17 @@ export function buildCourse(scene, course, theme) {
     // un embudo (montículo hundido, accel < 0) baja del suelo: la plataforma va por debajo de su fondo o lo tapa
     const dip = Math.min(0, ...(course.mounds ?? []).map((m) => m.accel / GRAVITY));
     geo.translate(0, -0.03 + dip, 0);
-    // relieve de verdad con el césped del modelo (El Valle): la malla del motor no se vería, no se hace
     if (!(course.path && course.model?.turf)) scene.add(reliefSurface(course, grassMat));
   }
   tagLayer(scene, mark, 'floor');
+  // relieve de verdad con el césped del modelo (El Valle): la malla del motor va 20 cm por debajo (en las juntas de puente y orilla no asoma) y no se oculta con el
+  // modelo. Si el modelo tarda, no carga o algún móvil no dibuja su césped, el hoyo sigue teniendo suelo
+  if (relief && course.path && course.model?.turf) {
+    const under = reliefSurface(course, grassMat);
+    under.position.y -= 0.2;
+    under.name = 'relief-under-model';
+    scene.add(under);
+  }
 
   // interior del hoyo
   const cupInside = new THREE.Mesh(
