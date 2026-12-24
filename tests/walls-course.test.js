@@ -26,6 +26,8 @@ const EXPECTED = {
   heaven: 'stone',
   // 2026-12-21: Islas en las Nubes, muros de piedra
   skyIsles: 'stone',
+  // El Gran Cañón: sillares con albardilla (sillares.js), dentro de la familia de piedra
+  granCanon: 'stone',
   // 2026-12-09: el estadio pasa de los muros de neón a sus vallas LED propias
   stadium: 'stadium',
   // 2026-12-09: el casino (La Ruleta) estrena su barandilla de caoba, latón y cuero
@@ -269,13 +271,16 @@ test('relieve: los muros siguen el césped (la Herradura y el Molino del Prado)'
     assert.ok(wallGroups(scene).length > 0, c.name);
     for (const g of wallGroups(scene)) {
       g.updateMatrixWorld(true);
+      const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(g.quaternion);
       for (const m of meshesOf(g)) {
         if (m.isInstancedMesh || !m.visible) continue;
         const p = m.geometry.attributes.position, v = new THREE.Vector3();
         let top = -Infinity, at = null;
         for (let i = 0; i < p.count; i++) {
           v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
-          const lift = groundHeight(c, v.x, v.z);
+          // el muro sigue la altura de su línea central (igual en sus dos caras): fuera puede acabar ya la cuesta
+          const along = (v.x - g.position.x) * axis.x + (v.z - g.position.z) * axis.z;
+          const lift = groundHeight(c, g.position.x + axis.x * along, g.position.z + axis.z * along);
           if (v.y - lift > top) (top = v.y - lift), (at = v.clone());
         }
         // lo más alto del muro sobre el césped que tiene debajo no pasa de la altura nueva (+ coronación)

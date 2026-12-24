@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { COURSES } from '../src/game/courses.js';
 import { DT, segmentsOf, step, isMoving, shotVelocity } from '../src/game/physics.js';
 
-test('catálogo de juego libre: 17 hoyos en juego y ningún hueco retirado', () => {
-  assert.equal(COURSES.length, 17, 'los 24 huecos menos los 7 retirados');
+test('catálogo de juego libre: 18 hoyos en juego y ningún hueco retirado', () => {
+  assert.equal(COURSES.length, 18, 'los 25 huecos menos los 7 retirados');
   assert.ok(COURSES.every(Boolean), 'sin huecos vacíos');
   for (let i = 0; i < COURSES.length; i++) {
     const c = COURSES[i];

@@ -22,7 +22,10 @@ const THREE = await import('three');
 const { mergeGeometries } = await import('three/examples/jsm/utils/BufferGeometryUtils.js');
 const LEVELS = ['low', 'medium', 'high'];
 const ALL = COURSES;
-const RADII = [...new Set(ALL.flatMap((c) => c.bumpers.map((b) => b.r)))];
+const radiiOf = (courses) => [...new Set(courses.flatMap((c) => c.bumpers.map((b) => b.r)))];
+// la roca pequeña de El Gran Cañón (r 0,22) solo la lleva su familia (mine): las demás no llegan a ese tamaño
+const RADII = radiiOf(ALL.filter((c) => c.theme !== 'granCanon')), CANON_RADII = radiiOf(ALL);
+const radiiFor = (kind) => (kind === 'mine' ? CANON_RADII : RADII);
 const LENS = [...new Set(ALL.flatMap((c) => c.spinners.map((s) => s.len)))];
 const sizesOf = (courses) => [...new Set(courses.flatMap((c) => (c.movers ?? []).map((m) => `${m.w},${m.d}`)))].map((s) => s.split(',').map(Number));
 // las filas de jugadores del estadio (3 o 4 en hilera, hasta 0,3 de fondo) solo las dibuja la familia stadium
@@ -146,7 +149,7 @@ test('huecos: en ninguna seta, aspa ni bloque se ve una cara por dentro (todas l
   for (const [kind, style] of kinds) {
     for (const level of LEVELS) {
       const pieces = [
-        ...[Math.min(...RADII), Math.max(...RADII)].map((r, index) => ['seta', makeBumper({ r, level, style, index }), r * 1.3]),
+        ...[Math.min(...radiiFor(kind)), Math.max(...radiiFor(kind))].map((r, index) => ['seta', makeBumper({ r, level, style, index }), r * 1.3]),
         ...[Math.min(...LENS), Math.max(...LENS)].map((len) => ['aspa', makeSpinner({ len, level, style }), len / 2 + 0.1]),
         ...(level === 'low' ? extremes(sizesFor(kind)).map(([w, d]) => ['bloque', makeMover({ w, d, style }), Math.max(w, d) / 2 + 0.2]) : []),
       ];
@@ -181,7 +184,7 @@ test('fichas: cada tema tiene sus obstáculos y su borde de hoyo, y se usan toda
 test('setas: presupuesto, 1 malla con su propio material, superficie correcta e iguales cada vez', () => {
   for (const [id, style] of styles) {
     for (const level of LEVELS) {
-      for (const r of RADII) {
+      for (const r of radiiFor(style.kind)) {
         for (const index of [0, 1, 2]) {
           const g = makeBumper({ r, level, style, index }), what = `${id} ${level} r=${r} #${index}`;
           const c = cost(g);
@@ -201,7 +204,7 @@ test('setas: presupuesto, 1 malla con su propio material, superficie correcta e 
 test('setas: lo que se ve es lo que choca (radio a la altura de la bola) y el sombrero sobresale como antes', () => {
   for (const [id, style] of styles) {
     for (const level of LEVELS) {
-      for (const r of RADII) {
+      for (const r of radiiFor(style.kind)) {
         const mesh = makeBumper({ r, level, style, index: 1 }).children[0], what = `${id} ${level} r=${r}`;
         const p = mesh.geometry.attributes.position;
         for (let i = 0; i < p.count; i++) {

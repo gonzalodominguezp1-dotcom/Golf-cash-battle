@@ -18,7 +18,7 @@
 //   snow     { kind: 'snow' y lo mismo que motes } (nieve que cae)
 //   backVolcano { rock, ash, burnt, lava, lavaHot, glow, glowSize (m) } (volcán de fondo)
 //   cupHalo  { base, top, spark, height (m), flare (radio de arriba, en radios del hoyo), strength (0..0,6) }
-//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon' | 'stadium' | 'casino'), colors[] (uno por
+//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon' | 'stadium' | 'casino' | 'mine'), colors[] (uno por
 //              obstáculo, en orden; en casino, los colores de las fichas), body, trim, wood (mushroom, totem, buoy, cactus y
 //              casino), lamp (buoy), die (casino: el dado), warn[2] (colores de aviso), glow, warnGlow }
 //   cupRim   { kind ('petals' | 'shells' | 'glyphs' | 'frost' | 'sunburst' | 'leaves' | 'stars' | 'magma' | 'tech' | 'stadium' | 'casino'), ring y
@@ -35,12 +35,13 @@
 //              marcos), roof, roofAlt (hiladas), window, windowGlow, door (paso), arm, sail, sailAlt (lona a rayas), cap
 //              (buje), tip (bombilla de las puntas, o null), edge (aristas de luz, o null), glow, bulbs } (molinos.js;
 //              en laboratorio, sin visto bueno)
-//   loop     { kind ('day' | 'night' | 'neon'), colors[] (uno por looping, en orden: los de su luz), bed, line, curb, curbAlt
+//   loop     { kind ('day' | 'night' | 'neon' | 'barrel': tonel.js, con hull las duelas, curb el canto, spine los caballetes,
+//              frame y lip el hierro y sus remaches, y sign las flechas), colors[] (uno por looping, en orden: los de su luz), bed, line, curb, curbAlt
 //              (null = el color del looping), hull, rail, accentRails, frame, spine, plate, plateAlt, lip, sign, glow }
 //              (loopings.js; en laboratorio, sin visto bueno)
-//   ramp     { kind ('basalt' | 'wood' | 'ice' | 'stadium'), slab y inset (m: losa y apoyo metido), speed (flechas, m/s), deck, edge, under,
+//   ramp     { kind ('basalt' | 'wood' | 'ice' | 'stadium' | 'timber'), slab y inset (m: losa y apoyo metido), speed (flechas, m/s), deck, edge, under,
 //              support, arrow, arrowGlow, accent, accentGlow, stripeA y stripeB (labio), seam } (rampas.js; en laboratorio)
-//   boost    { kind ('ice' | 'planks' | 'cyber' | 'ascii' | 'sign' | 'fair' | 'stadium' | 'racing'), base, baseAlt, arrow, arrowEdge, frame, frameAlt, accent,
+//   boost    { kind ('ice' | 'planks' | 'cyber' | 'ascii' | 'sign' | 'fair' | 'stadium' | 'racing' | 'dust'), base, baseAlt, arrow, arrowEdge, frame, frameAlt, accent,
 //              speed, glow, pulse (pulso del hoyo 15) } (aceleradores.js; en laboratorio)
 //   pit      { wall (paradas [profundidad m, color, brillo]), shadeJitter, floor { color, glow, open (sin fondo: se ve el modelo) }, veins { count por calidad, len,
 //              width, color, glow }, icicles { count por calidad, len [min, max], radius, color, tip, glow }, rim (remate de aviso:
@@ -56,6 +57,7 @@
 //              anuncio), ink[3] (texto de cada anuncio), glow } (vallas LED, stadiumWalls.js; y sus postes, wallCorners.js)
 //            { kind ('space'), hull y hullDark (casco), stripeA y stripeB (franja de aviso), led (tira del filo), glow }
 //              (mamparos de estación espacial, spaceWalls.js; y sus postes, wallCorners.js)
+//            { kind ('ashlar'), stones[] y cap[] (tonos de los sillares y de las losas de la tapa), mortar } (sillares.js)
 //            { kind ('casino'), wood y woodDark (caoba), brass y brassHi (latón), leather (cuero), glow } (barandilla de mesa
 //              de casino, casinoWalls.js; y sus postes de latón, wallCorners.js)
 
@@ -338,6 +340,20 @@ export const THEME_DECOR = {
     cupRim: { kind: 'sunburst', ring: 0xffffff, ringGlow: 0.7, a: 0xf2c65a, b: 0xfff3cf, c: 0x35d6ff, tip: 0xffffff, glow: 0.5, pulse: 0.3 },
     ramp: { kind: 'ice', slab: 0.05, inset: 0.05, speed: 0.8, deck: 0xcfc4aa, edge: 0xf2c65a, under: 0x7d735f, support: 0xa79b82, arrow: 0x35d6ff, arrowGlow: 0.9, accent: 0x7be9ff, accentGlow: 0.6, stripeA: 0xe6dcc2, stripeB: 0xd9a23a, seam: 0xa79b82 },
     bunker: { snow: false, tint: 0xf3dfae, glow: 0.05, glowColor: 0xfff0cc, height: 0.05, rim: 0.85, damp: [0, 1], grain: [0.08, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xffffff, b: 0xffffff }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  // El Gran Cañón: madera curtida, hierro forjado y piedra gris cálida sobre roca roja; el dorado del polvo marca lo que
+  // empuja. Los mismos colores de madera, hierro y piedra que el modelo (01-TOOLS/blender/canon)
+  granCanon: {
+    obstacles: { kind: 'mine', colors: [0xa8604a, 0x9a5642, 0xe0a83a], body: 0xa8604a, trim: 0xd9a888, wood: 0x7c6048, warn: [0xd8b484, 0x5e4030], glow: 0.12, warnGlow: 0 },
+    cupRim: { kind: 'sunburst', ring: 0xffffff, ringGlow: 0.3, a: 0xf2dcb0, b: 0xc8452c, c: 0x8a3a26, tip: 0xfff2d8, glow: 0.05, pulse: 0 },
+    loop: {
+      kind: 'barrel', colors: [0xc8452c, 0xe0a83a, 0xf2dcb0], bed: 0x407c2a, line: 0x4e8c34, curb: 0x957558, curbAlt: 0x806148, hull: 0x86694f,
+      rail: 0x6b5341, accentRails: false, frame: 0x6c737e, spine: 0x6b5341, plate: 0x6c737e, plateAlt: 0x50565f, lip: 0xaab0b8, sign: 0xf6e3b4, glow: 0,
+    },
+    ramp: { kind: 'timber', slab: 0.05, inset: 0.05, speed: 0.8, deck: 0x957558, edge: 0x6b5341, under: 0x2c1a10, support: 0x6b5341, arrow: 0xf6e3b4, arrowGlow: 0.05, accent: 0x6c737e, accentGlow: 0, stripeA: 0x6b5341, stripeB: 0x26150d, seam: 0x3a2214 },
+    boost: { kind: 'dust', base: 0xa87e58, baseAlt: 0x8a6244, arrow: 0xfff3d2, arrowEdge: 0x4a2a1a, frame: 0x6b5341, frameAlt: 0x50565f, accent: 0xf6d896, speed: 1.6, glow: 0.3, pulse: false },
+    bunker: { snow: false, tint: 0xf6e2b8, glow: 0.05, glowColor: 0xffe8c0, height: 0.05, rim: 0.6, damp: [0.05, 1.3], grain: [0.14, 90], deco: { shape: 'pebble', density: 0.07, size: 0.035, scale: 3, a: 0xb06a48, b: 0xc9a27c }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+    walls: { kind: 'ashlar', stones: [0x9c8064, 0xa68a6c, 0x8e7258, 0xae9274, 0x96785c], cap: [0xae9474, 0xa48a6a, 0xb69c7c], mortar: 0x5e4836 },
   },
 };
 

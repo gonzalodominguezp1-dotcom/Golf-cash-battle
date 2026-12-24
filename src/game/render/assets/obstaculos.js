@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WALL_HALF } from '../../physics.js';
 import { DecorBuilder, decorLevel, glowLambert } from './decorKit.js';
+import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
 
 // Obstáculos de pista por tema: setas rebotadoras, aspas giratorias y bloques móviles. SOLO ASPECTO: la física no lee
 // nada de aquí. Los coloca course.js (visto bueno del 2026-12-01).
@@ -14,6 +15,8 @@ import { DecorBuilder, decorLevel, glowLambert } from './decorKit.js';
 //   basalt    corona de obsidiana con el núcleo encendido / cuchillas con vetas de lava / gólem de magma
 //   neon      reactor con anillo y cristal / barra de energía / cubo con circuitos
 //   stadium   balón de fútbol (pentágonos y hexágonos) / barra de futbolín con dos jugadores / fila de jugadores del Madrid
+//   mine      roca rojiza facetada / balancín de viga con contrapeso y tirantes / vagoneta de mina con ruedas (sobre los
+//             raíles de makeMoverTrack). Madera, hierro y roca con su dibujo (rustico.js)
 //   casino    pila de fichas de póker / rastrillo de crupier / dado (o fila de dados) de casino
 // - Lo que se ve es lo que choca: a la altura de la bola la seta mide su radio (como mucho, 4 cm de hueco); el aspa, su
 //   largo y 2 · WALL_HALF de grueso (como mucho, 1,2 cm de hueco a cada lado); y el bloque, su planta (la barca lleva
@@ -25,7 +28,7 @@ import { DecorBuilder, decorLevel, glowLambert } from './decorKit.js';
 // - El aspa lleva siempre dos colores de aviso (`warn`) a tramos simétricos, para leer el giro en todos los temas.
 // - Sin rng: las irregularidades salen del índice. La calidad solo cambia las caras.
 
-export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino'];
+export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine'];
 export const OBSTACLE_CALLS = 1;
 /**
  * Tope de triángulos por pieza. Antes, en todas las calidades: seta 2.740 (2.540 con lava), aspa 364 y bloque 24, en
@@ -467,6 +470,32 @@ function chip(b, { cx, cz, y0, y1, R, rot, L, color, stripe, label, full }) {
   }
 }
 
+// ---------- mina: roca, balancín y vagoneta (familia mine) ----------
+
+/** Remache: pirámide baja apoyada en `c`, con la cara hacia `n`. */
+const rivet = (b, c, n, radius, color) => dot(b, c, n, radius, 5, color, 0.0005, 0.55);
+/** Viga recta de p a q, de sección cuadrada (medio lado `h`), cerrada por las dos puntas. */
+function girder(b, p, q, h, color, end = color) {
+  const t = unit(sub(q, p)), [u, v] = basis(t);
+  const ring = (o) => [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([i, j]) => add(add(o, u, i * h), v, j * h));
+  const A = ring(p), B = ring(q);
+  for (let k = 0; k < 4; k++) quad(b, A[k], A[(k + 1) % 4], B[(k + 1) % 4], B[k], color);
+  quad(b, B[0], B[1], B[2], B[3], end);
+  quad(b, A[3], A[2], A[1], A[0], end);
+}
+/** Rueda de vagoneta en una cara: llanta y buje de hierro, con cuatro radios. */
+function wheel(b, f, s, R) {
+  const c = onFace(f, s, R, 0), up = [0, 1, 0];
+  dot(b, c, f.n, R, 12, shade(MINE_IRON, 0.62), 0.004, 0);
+  dot(b, c, f.n, R * 0.74, 12, shade(MINE_IRON, 0.28), 0.006, 0);
+  for (const [a, e] of [[1, 0], [0, 1]]) {
+    const d = add(f.u.map((x) => x * a * R * 0.72), up, e * R * 0.72), o = add(c, f.n, 0.0075 + e * 0.0005);
+    strip(b, sub(o, d), add(o, d), f.n, R * 0.1, shade(MINE_IRON, 0.8));
+  }
+  dot(b, c, f.n, R * 0.28, 6, paint(0x9aa0a8), 0.0085, 0.12);
+}
+const MINE_IRON = 0x6c737e;
+
 /** Fichas de la pila. */
 const CHIP_COUNT = 5;
 
@@ -573,6 +602,41 @@ function rakeTip(b, x0, x1, c, ch, steps, side, top, sign) {
 // r = radio de choque; H = alto total. Por debajo de BUMPER_BASE_H nada pasa de 1,06 r; por encima, de 1,26 r.
 
 const BUMPERS = {
+  // roca de arenisca: anillos de vértices irregulares y caras planas. A la altura de la bola no se aparta del radio de
+  // choque (como mucho 4 cm por dentro y un 5 % por fuera); por arriba se tumba hacia un lado
+  mine(b, r, H, s, main, L, index) {
+    const n = { low: 8, medium: 9, high: 9 }[L] + (r > 0.36 ? 2 : 0), stone = s.colors[index % 2], turn = fixed(index, 3) * TAU, lean = fixed(index, 5) * TAU;
+    const top = 0.33 + (H - 0.3) * (0.3 + 0.3 * fixed(index, 8));
+    // [radio, altura, cuánto varía el radio, cuánto varía la altura, cuánto se tumba]
+    const rings = [[1.04, 0, 0.02, 0, 0], [1.035, 0.17, 0.02, 0.02, 0], [0.92, 0.27, 0.06, 0.03, 0.02], [0.56, top - 0.03, 0.14, 0.03, 0.1]];
+    const at = rings.map(([k, y, dr, dy, tilt], i) => Array.from({ length: n }, (_, j) => {
+      const a = turn + ((j + (i % 2) * 0.5 + 0.22 * (fixed(j + index * 13, i) - 0.5)) / n) * TAU;
+      const p = polar(r * (k + dr * (2 * fixed(j + index * 7, i + 20) - 1)), a, y + dy * (2 * fixed(j + index * 5, i + 40) - 1));
+      return add(p, polar(r * tilt, lean, 0));
+    }));
+    // cada cara, de un tono; las que miran arriba, con el polvo claro del cañón
+    const rock = (p, q, t, k) => {
+      const up = Math.max(0, unit(cross(sub(q, p), sub(t, p)))[1]);
+      tri(b, p, q, t, blend(shade(stone, 0.7 + 0.42 * fixed(k, index)).color, s.trim, up * 0.55));
+    };
+    rusticSurf(b).as(SURF.rock, () => {
+      for (let i = 0; i + 1 < rings.length; i++) {
+        for (let j = 0; j < n; j++) {
+          const j1 = (j + 1) % n, [lo, hi] = [at[i], at[i + 1]], id = i * 50 + j;
+          // las filas van al tresbolillo: el triángulo de abajo apunta al vértice de arriba que cae en medio
+          if (i % 2) {
+            rock(lo[j], hi[j1], lo[j1], id);
+            rock(lo[j], hi[j], hi[j1], id + 25);
+          } else {
+            rock(lo[j], hi[j], lo[j1], id);
+            rock(lo[j1], hi[j], hi[j1], id + 25);
+          }
+        }
+      }
+      const last = at[rings.length - 1], peak = add(polar(r * 0.14, lean, top), [0, 0, 0]);
+      for (let j = 0; j < n; j++) rock(last[j], peak, last[(j + 1) % n], 300 + j);
+    });
+  },
   mushroom(b, r, H, s, main, L) {
     const n = SIDES[L], y = BUMPER_BASE_H, top = H - 0.055, skirt = y + (top - y) * 0.12, h = top - skirt, R = r * 1.25;
     lathe(b, n, [
@@ -791,6 +855,43 @@ function hub(b, L, top, segs, flat = false) {
 }
 
 const SPINNERS = {
+  // balancín: viga a tramos claros y oscuros con zunchos, sobre un poste con herraje; dos tirantes de hierro a las
+  // puntas y, en una, el contrapeso (una piedra zunchada, por encima de la bola)
+  mine(b, len, s, main, L) {
+    const surf = rusticSurf(b), top = 0.7, y = SPINNER_LIFT + SPINNER_H, iron = paint(MINE_IRON), dark = shade(MINE_IRON, 0.65);
+    surf.as(SURF.wood, () => warnBar(b, len, s, { ch: 0.03, inset: 0.008 }), (p) => [p[0], (p[1] + p[2]) / 0.17 + 0.3], 2);
+    surf.as(SURF.iron, () => {
+      for (const side of [-1, 1]) {
+        for (const [a, c] of [[len / 2 - 0.075, len / 2], [HUB_R + 0.03, HUB_R + 0.085]]) log(b, Math.min(side * a, side * c), Math.max(side * a, side * c), { ch: 0.03 }, dark, iron);
+        // tirante de la cabeza del poste a la punta
+        cord(b, [[side * 0.06, top - 0.07, 0], [side * (len / 2 - 0.04), y - 0.004, 0]], 0.014, iron);
+        for (const z of [-0.09, 0.09]) rivet(b, [side * (len / 2 - 0.0375), y, z], [0, 1, 0], 0.018, paint(0x9aa0a8));
+      }
+    });
+    surf.as(SURF.wood, () => hub(b, L, top, [
+      [1, 0, 0.98, 0.1, shade(s.wood, 0.5), shade(s.wood, 0.8)],
+      [0.72, 0.12, 0.62, 0.86, shade(s.wood, 0.75), paint(s.wood)],
+    ]), (p) => [p[1], (Math.atan2(p[2], p[0]) / TAU) * 8 + 8], 4);
+    surf.as(SURF.iron, () => hub(b, L, top, [
+      [0.74, 0.86, 0.74, 0.96, dark, iron],
+      [0.74, 0.96, 0.3, 1, iron],
+      [0.3, 1, 0.24, 1.07, paint(0x9aa0a8)],
+      [0.24, 1.07, 0, 1.09, paint(0x9aa0a8)],
+    ]));
+    const cx = len / 2 - 0.17, hx = 0.085, hz = 0.1;
+    surf.as(SURF.rock, () => {
+      const start = b.pos.length;
+      block(b, hx * 2, 0.17, hz * 2, 0.025, shade(main, 0.7), paint(main), blend(main, s.trim, 0.4));
+      for (let i = start; i < b.pos.length; i += 3) {
+        b.pos[i] += cx;
+        b.pos[i + 1] += y - 0.002;
+      }
+    });
+    surf.as(SURF.iron, () => {
+      for (const g of [-1, 1]) strip(b, [cx, y, g * (hz + 0.002)], [cx, y + 0.148, g * (hz + 0.002)], [0, 0, g], 0.022, dark, iron);
+      strip(b, [cx, y + 0.17, -hz + 0.024], [cx, y + 0.17, hz - 0.024], [0, 1, 0], 0.022, iron);
+    });
+  },
   mushroom(b, len, s, main, L) {
     const gold = 0xe8b83c;
     warnBar(b, len, s, { band: gold, inset: 0.008 });
@@ -1021,6 +1122,51 @@ const SPINNERS = {
 // Planta w x d (la de choque), con los adornos pegados a cada cara. Hasta MOVER_TOP de alto.
 
 const MOVERS = {
+  // vagoneta de mina: caja de tablas con cercos y esquineras de hierro, ruedas en las dos caras que siguen los raíles y
+  // un montón de mineral con pepitas. La caja llega a la altura de la bola en todo el contorno
+  mine(b, w, d, s, main, L, index, axis = 'x') {
+    const surf = rusticSurf(b), x = w / 2, z = d / 2, y0 = 0.085, h = 0.375, t = 0.035, sides = faces(w, d);
+    const iron = paint(MINE_IRON), dark = shade(MINE_IRON, 0.6), bolt = paint(0x9aa0a8);
+    surf.as(SURF.iron, () => {
+      box(b, [-x + 0.03, x - 0.03], [0, y0], [-z + 0.03, z - 0.03], shade(MINE_IRON, 0.32));
+      // vuelo del suelo de la caja sobre el bastidor
+      const low = [[-x, y0, z], [x, y0, z], [x, y0, -z], [-x, y0, -z]], inn = [[-x + 0.03, y0, z - 0.03], [x - 0.03, y0, z - 0.03], [x - 0.03, y0, -z + 0.03], [-x + 0.03, y0, -z + 0.03]];
+      for (let k = 0; k < 4; k++) quad(b, low[(k + 1) % 4], low[k], inn[k], inn[(k + 1) % 4], shade(MINE_IRON, 0.3));
+    });
+    for (const f of sides) {
+      surf.as(SURF.wood, () => quad(b, onFace(f, 0, y0, 0), onFace(f, f.len, y0, 0), onFace(f, f.len, h, 0), onFace(f, 0, h, 0), shade(s.wood, 0.72), paint(s.wood)), (p) => [p[0] * f.u[0] + p[2] * f.u[2], (p[1] - y0) / 0.0967], 1);
+      surf.as(SURF.iron, () => {
+        for (const [yy, half, c] of [[y0 + 0.02, 0.02, dark], [h - 0.022, 0.022, iron]]) strip(b, onFace(f, 0, yy, 0.004), onFace(f, f.len, yy, 0.004), f.n, half, c);
+        for (const e of [0.026, f.len - 0.026]) {
+          strip(b, onFace(f, e, y0, 0.006), onFace(f, e, h, 0.006), f.n, 0.026, dark, iron);
+          for (const yy of [0.2]) dot(b, onFace(f, e, yy, 0.006), f.n, 0.012, 3, bolt, 0.0005, 0.35);
+        }
+      });
+    }
+    surf.as(SURF.iron, () => {
+      const along = axis === 'x' ? [sides[0], sides[2]] : [sides[1], sides[3]];
+      for (const f of along) for (const u of [0.24, 0.76]) wheel(b, f, f.len * u, 0.084);
+    });
+    const plan = (k, y) => [[-x + k, y, z - k], [x - k, y, z - k], [x - k, y, -z + k], [-x + k, y, -z + k]];
+    const rim = plan(0, h), lip = plan(t, h), heap = plan(t, h - 0.03), mid = plan(Math.min(x, z) * 0.55, h + 0.055);
+    const tone = (k) => shade(main, 0.6 + 0.35 * fixed(k, 71));
+    surf.as(SURF.iron, () => {
+      for (let k = 0; k < 4; k++) {
+        const j = (k + 1) % 4;
+        quad(b, rim[k], rim[j], lip[j], lip[k], shade(MINE_IRON, 1.15));
+        quad(b, heap[j], heap[k], lip[k], lip[j], dark);
+      }
+    });
+    surf.as(SURF.rock, () => {
+      for (let k = 0; k < 4; k++) quad(b, heap[k], heap[(k + 1) % 4], mid[(k + 1) % 4], mid[k], tone(k), tone(k + 4));
+      quad(b, ...mid, tone(9));
+      for (let k = 0; k < 7; k++) {
+        const size = 0.06 + 0.035 * fixed(k, 62), gold = k % 3 === 1;
+        const at = [(fixed(k, 63) - 0.5) * w * 0.62, h + 0.03 + 0.018 * fixed(k, 60), (((k * 3) % 7) / 6 - 0.5) * d * 0.55];
+        gem(b, at, size, size * 0.85, size, 5, gold ? paint(s.colors[2] ?? 0xe0a83a, s.glow) : blend(tone(k + 11).color, s.trim, 0.35), gold ? shade(s.colors[2] ?? 0xe0a83a, 0.7) : tone(k + 20));
+      }
+    });
+  },
   // cofre del tesoro: cuerpo de tablas, tapa curva, bandas doradas y gema en el cierre
   mushroom(b, w, d, s, main) {
     const x = w / 2, z = d / 2, y = 0.25, gold = paint(0xe8b83c, 0.08), bronze = shade(0xe8b83c, 0.7);
@@ -1271,10 +1417,11 @@ const MOVERS = {
 
 // ---------- API ----------
 
-function finish(b, name) {
-  const mat = glowLambert();
+function finish(b, name, level = 'low') {
+  // con superficies apuntadas (familia mine) el material lleva su dibujo; si no, el de siempre
+  const mat = b.surf ? rusticMaterial(decorLevel(level)) : glowLambert();
   mat.transparent = true; // el juego baja su opacidad cuando tapa la bola
-  const mesh = new THREE.Mesh(b.geometry(), mat);
+  const mesh = new THREE.Mesh(b.surf ? rusticGeometry(b) : b.geometry(), mat);
   mesh.name = name;
   mesh.castShadow = mesh.receiveShadow = true;
   const group = new THREE.Group();
@@ -1289,7 +1436,7 @@ const mainOf = (style, index) => style.colors[index % style.colors.length];
 export function makeBumper({ r, level, style, index = 0 }) {
   const b = new DecorBuilder();
   BUMPERS[familyOf(style)](b, r, bumperHeight(r), style, mainOf(style, index), decorLevel(level), index);
-  return finish(b, 'obstacle-bumper');
+  return finish(b, 'obstacle-bumper', level);
 }
 
 /**
@@ -1299,12 +1446,46 @@ export function makeBumper({ r, level, style, index = 0 }) {
 export function makeSpinner({ len, level, style, index = 0, half = WALL_HALF }) {
   const b = new DecorBuilder();
   SPINNERS[familyOf(style)](b, len, style, mainOf(style, index), decorLevel(level), half);
-  return finish(b, 'obstacle-spinner');
+  return finish(b, 'obstacle-spinner', level);
 }
 
-/** Bloque móvil con la base en el origen, de planta w x d (la de choque). Igual en las tres calidades. */
-export function makeMover({ w, d, style, index = 0 }) {
+/**
+ * Bloque móvil con la base en el origen, de planta w x d (la de choque). La misma malla en las tres calidades; level y
+ * axis (por dónde se mueve) solo los usa la vagoneta: su dibujo y las caras que llevan ruedas.
+ */
+export function makeMover({ w, d, style, index = 0, level = 'low', axis = 'x' }) {
   const b = new DecorBuilder();
-  MOVERS[familyOf(style)](b, w, d, style, mainOf(style, index), 'low', index);
-  return finish(b, 'obstacle-mover');
+  MOVERS[familyOf(style)](b, w, d, style, mainOf(style, index), 'low', index, axis);
+  return finish(b, 'obstacle-mover', level);
+}
+
+/** Alto de los raíles (m): la bola rueda por encima, la física no los ve. */
+export const TRACK_H = 0.014;
+/** Tope de triángulos de la vía de una vagoneta. */
+export const TRACK_BUDGET = 260;
+
+/**
+ * Vía de una vagoneta (familia mine; las demás no llevan): dos raíles y traviesas casi a ras del césped, a lo largo de
+ * todo el recorrido del bloque (m.range a cada lado de su centro). Quieta, con el centro del recorrido en el origen.
+ * Devuelve la malla, o null si el tema no la lleva.
+ */
+export function makeMoverTrack(m, style, level = 'medium') {
+  if (style?.kind !== 'mine') return null;
+  const b = new DecorBuilder(), surf = rusticSurf(b), [along, across] = m.axis === 'x' ? [m.w, m.d] : [m.d, m.w];
+  const L = m.range + along / 2 + 0.05, gauge = across / 2 - 0.02, n = Math.max(4, Math.min(12, Math.round((2 * L) / 0.24)));
+  const y1 = TRACK_H * 0.55;
+  surf.as(SURF.wood, () => {
+    for (let k = 0; k < n; k++) {
+      const c = -L + 0.06 + ((2 * L - 0.12) * k) / (n - 1), e = 0.03 * (fixed(k, 81) - 0.5), o = gauge + 0.075 + e;
+      box(b, [c - 0.042, c + 0.042], [-0.004, y1], [-o, o], shade(style.wood, 0.5), shade(style.wood, 0.62 + 0.2 * fixed(k, 80)));
+    }
+  }, (p) => [p[2], 0.5], 3);
+  surf.as(SURF.iron, () => {
+    for (const g of [-1, 1]) box(b, [-L, L], [-0.004, TRACK_H], [g * gauge - 0.016, g * gauge + 0.016], shade(MINE_IRON, 0.7), shade(0x9aa0a8, 0.95));
+  });
+  const mesh = new THREE.Mesh(rusticGeometry(b), rusticMaterial(decorLevel(level)));
+  mesh.name = 'mover-track';
+  mesh.receiveShadow = true;
+  if (m.axis !== 'x') mesh.rotation.y = Math.PI / 2;
+  return mesh;
 }

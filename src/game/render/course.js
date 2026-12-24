@@ -9,6 +9,7 @@ import { groundHeight, hasRelief, tierHeight } from './terrain.js';
 import { lavaMaterial, waterMaterial } from './lava.js';
 import { attractionStyle, buildTube, buildTunnel, neonGridTexture } from './attractions.js';
 import { loopStyleOf, makeLoop } from './assets/loopings.js';
+import { BARREL_HALF } from './assets/tonel.js';
 import { makeWindmill, millStyleOf } from './assets/molinos.js';
 import { getQuality, quality } from './quality.js';
 import { createPuddles } from './cyberpunkPuddles.js';
@@ -29,7 +30,7 @@ import { makeRamp, rampStyleOf } from './assets/rampas.js';
 import { BOOST_LIFT, RACE_BOOST_LIFT, boostStyleOf, makeBoost } from './assets/aceleradores.js';
 import { makePit, pitEdges, pitStyleOf } from './assets/huecos.js';
 import { bunkerStyleOf, makeBunker } from './assets/bunkeres.js';
-import { bumperHeight, makeBumper, makeMover, makeSpinner, MOVER_TOP, SPINNER_TOP } from './assets/obstaculos.js';
+import { bumperHeight, makeBumper, makeMover, makeMoverTrack, makeSpinner, MOVER_TOP, SPINNER_TOP } from './assets/obstaculos.js';
 import { treeLevel } from './assets/treeKit.js';
 import { flagWaveOffset, flagWindSpec } from './hubSceneRules.js';
 import { reducedMotion } from './skins/fxRules.js';
@@ -48,7 +49,7 @@ export const WALL_FAMILY = Object.freeze({
   caldera: 'volcanic', volcano: 'volcanic',
   neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
-  heaven: 'stone', skyIsles: 'stone',
+  heaven: 'stone', skyIsles: 'stone', granCanon: 'stone',
   stadium: 'stadium',
   casino: 'casino',
   // La Estación Orbital: mamparos de casco con franja de aviso y tira LED (spaceWalls.js)
@@ -60,7 +61,7 @@ export const WALL_FAMILY = Object.freeze({
 // Neón e hielo: semilla = índice del segmento (determinista, sin el rng del hoyo). Color del neón: fijo en neon (azul)
 // y neonPink (rosa) y cyber2078 (azul) (fixedNeonColor, el módulo ignora colorIndex).
 const WALL_MAKERS = {
-  stone: (len, theme) => makeStoneWall(len, theme),
+  stone: (len, theme, i, level, ends) => makeStoneWall(len, theme, { index: i, ends }),
   'fence-beach': (len, theme) => makeFenceWall(len, theme, { variant: 'beach' }),
   'fence-autumn': (len, theme) => makeFenceWall(len, theme, { variant: 'autumn' }),
   volcanic: (len, theme) => makeVolcanicWall(len, theme),
@@ -300,6 +301,12 @@ export function buildCourse(scene, course, theme) {
   const decks = decksOf(course);
   // con un modelo que flota sobre el vacío el muro sube entero con el suelo (si no, baja como contención hasta y = 0)
   const raise = decks.length > 0;
+  // sillares con albardilla (theme.decor.walls 'ashlar'): en las curvas los tramos se cortan a inglete y no llevan pilar
+  const wallSegs = wallSegmentsOf(course);
+  const wallMid = ([[ax, az], [bx, bz]]) => [(ax + bx) / 2, (az + bz) / 2];
+  // el inglete solo casa con un vecino que se vaya a ver igual que él: ni en un vacío ni con uno sobre puente y otro no
+  const wallSpot = (seg) => (course.openEdges && inPit({ pits: shownPits }, ...wallMid(seg)) ? 'void' : deckAt(decks, ...wallMid(seg)) ? 'deck' : 'solid');
+  const miters = wallTheme?.decor?.walls?.kind === 'ashlar' ? wallMiters(wallSegs, wallSegs.map(wallSpot)) : null;
   wallSegmentsOf(course).forEach(([[ax, az], [bx, bz]], i) => {
     // course.openEdges: el muro que cae dentro de un foso no se dibuja (tramo sin barandilla; la física no cambia)
     if (course.openEdges && inPit({ pits: shownPits }, (ax + bx) / 2, (az + bz) / 2)) return;
@@ -323,7 +330,7 @@ export function buildCourse(scene, course, theme) {
     }
     if (!onDeck) aoStrips.push(ao);
     if (wallFamily) {
-      walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base, sink, relief, lift, raise }));
+      walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base, sink, relief, lift, raise, ends: miters?.[i] }));
       if (onDeck) walls.at(-1).group.userData.gcbLayer = DECK_LAYER;
       return;
     }
@@ -406,7 +413,7 @@ export function buildCourse(scene, course, theme) {
     for (const p of [a, b]) corners.set(p.join(','), [...(corners.get(p.join(',')) ?? []), dir]);
   }
   // muros redondos (course.roundWalls): sin esquina en los empalmes de una curva (dos tramos que giran poco)
-  const smooth = course.roundWalls ? smoothJoints(wallSegmentsOf(course)) : null;
+  const smooth = course.roundWalls || miters ? smoothJoints(wallSegmentsOf(course)) : null;
   let cornerIndex = 0;
   for (const [k, dirs] of corners) {
     if (smooth?.has(k)) continue;
@@ -477,7 +484,7 @@ export function buildCourse(scene, course, theme) {
   // atracciones: molinos y loopings de assets/ (mismo sitio, misma firma update(t, ball, cam)); cada uno añade su malla
   const attach = (a) => (scene.add(a.group), a);
   const attractions = [
-    // solo el hoyo 15 (tema cyber2078) transparenta el looping cuando tapa la bola
+    // solo el hoyo 15 (tema cyber2078) y el tonel transparentan el looping cuando tapa la bola
     ...(course.loops ?? []).map((l, i) =>
       attach(makeLoop(l, style, { level: getQuality(), decor: loopStyleOf(theme), index: i, ...(theme.cyberCity
         ? {
@@ -487,6 +494,8 @@ export function buildCourse(scene, course, theme) {
             plainPlate: true,
             blocks: (cam, ball) => loopBlocksBall(cam, ball, { x: l.x, z: l.z, dir: l.dir, radius: l.radius, halfWidth: LOOP_LANE + LOOP_LANE_HALF }),
           }
+        : theme.decor?.loop?.kind === 'barrel'
+        ? { ghost: 0.22, blocks: (cam, ball) => loopBlocksBall(cam, ball, { x: l.x, z: l.z, dir: l.dir, radius: l.radius, halfWidth: BARREL_HALF }) }
         : {}) }))),
     // course.liftTracks: el looping del motor sube a la altura de su terraza
     ...(course.windmills ?? []).map((wm) => attach(makeWindmill(wm, style, { level: getQuality(), decor: millStyleOf(theme), lift: lift(wm.x, wm.z) }))),
@@ -508,8 +517,14 @@ export function buildCourse(scene, course, theme) {
 
   // bloques que se mueven
   const movers = (course.movers ?? []).map((m, i) => {
-    const g = makeMover({ w: m.w, d: m.d, style: decor.obstacles, index: i });
+    const g = makeMover({ w: m.w, d: m.d, style: decor.obstacles, index: i, level: obstacleLevel, axis: m.axis });
     const y = lift(m.x, m.z);
+    // vagoneta (familia mine): su vía, quieta, a lo largo del recorrido
+    const track = makeMoverTrack(m, decor.obstacles, obstacleLevel);
+    if (track) {
+      track.position.set(m.x, y, m.z);
+      scene.add(track);
+    }
     g.position.y = y; // x y z las pone update con moverPos
     scene.add(g);
     Object.assign(g.userData, { opacity: 1, w: m.w, d: m.d, h: y + MOVER_TOP });
@@ -778,9 +793,9 @@ export function buildCourse(scene, course, theme) {
  * - Con relieve el cuerpo se trocea cada 0,2 m a lo largo y la parte de arriba sube con el césped; la base (por
  *   debajo de 5 cm) se queda abajo: muro de contención, como hoy.
  */
-function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, relief, lift, raise = false }) {
+function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, relief, lift, raise = false, ends = undefined }) {
   const [ax, az] = a, [bx, bz] = b;
-  const group = WALL_MAKERS[family](len, theme, i, level);
+  const group = WALL_MAKERS[family](len, theme, i, level, ends);
   const wall = group.userData.wall;
   const rot = -Math.atan2(bz - az, bx - ax);
   const cx = (ax + bx) / 2, cz = (az + bz) / 2;
@@ -1020,6 +1035,32 @@ function smoothJoints(segs) {
     if (dirs.length === 2 && dirs[0][0] * dirs[1][0] + dirs[0][1] * dirs[1][1] < -0.766) out.add(k);
   }
   return out;
+}
+
+/**
+ * Ingletes de cada tramo de muro en las curvas (los mismos empalmes que smoothJoints): por tramo, [inicio, fin] con la
+ * tangente de medio giro (positiva si la curva gira hacia el +z local del muro) o null si ese extremo no es de curva.
+ * spots (opcional): dónde cae cada tramo; dos vecinos de sitios distintos no llevan inglete.
+ */
+export function wallMiters(segs, spots = []) {
+  const smooth = smoothJoints(segs), at = new Map();
+  const dirs = segs.map(([a, b]) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+  });
+  segs.forEach(([a, b], i) => {
+    for (const [p, out] of [[a, 1], [b, -1]]) at.set(p.join(','), [...(at.get(p.join(',')) ?? []), { i, out }]);
+  });
+  return segs.map((seg, i) => seg.map((p, end) => {
+    const k = p.join(',');
+    if (!smooth.has(k)) return null;
+    const other = at.get(k).find((o) => o.i !== i);
+    if (spots[other.i] !== spots[i]) return null;
+    // sentido de marcha del vecino, siguiendo el de este tramo
+    const flip = other.out * (end ? 1 : -1), [ox, oz] = dirs[other.i].map((v) => v * flip), [dx, dz] = dirs[i];
+    const [fx, fz, tx, tz] = end ? [dx, dz, ox, oz] : [ox, oz, dx, dz];
+    return (fx * tz - fz * tx) / (1 + fx * tx + fz * tz); // tan(giro / 2)
+  }));
 }
 
 /** Altura del terreno bajo un charco o río (la más baja de sus puntos): solo en terrenos a niveles. */
