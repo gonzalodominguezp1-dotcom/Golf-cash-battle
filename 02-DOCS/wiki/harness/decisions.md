@@ -21,3 +21,12 @@
 - Sin «Ahora no» en «Volver a jugar»: se rechaza dejando caducar (15 s) o yendo al Lobby.
 - La Sala ya no gestiona amistades; solo invita a conectados desde el «+». Añadir/quitar amigos, en Amigos.
 - La partida del grupo se abre también desde el hub (sondeo `hubWatch`).
+
+## 2026-12-10 — Capas planas del suelo en modelos de Blender
+- Decisión del usuario: el parpadeo de dibujos planos (alfombras, filetes de oro) ocurre siempre y se arregla mal de primeras; se documenta la receta para aplicarla desde el principio: [Capas planas que parpadean](capas-planas-parpadeo.md).
+- Regla corta: un nodo `nocast_floor_<capa>` por capa, el suelo base como `nocast_floor_field`, 1-2 cm entre capas.
+
+## 2026-12-24 — El Umbral Rúnico
+- Salida orientada de portal: campo opcional `face` en `portals`; conserva la rapidez y orienta la salida. Sin el campo, nada cambia.
+- El hoyo va en el índice 24. El Gran Cañón, en otra rama, querrá el mismo: se renumera el segundo en integrarse (índice, miniatura y recuentos de tests).
+- La ruta este queda como rescate más difícil para quien falla el arco (media 11,01 frente a 8,06 libre, medida previa al alta; ver evidencia en [la ficha](../ftd/mapa-umbral-runico.md)).

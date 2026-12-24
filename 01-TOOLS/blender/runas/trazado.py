@@ -192,8 +192,12 @@ hoyo = dict(
     levels=[nivel(-15, -17, 15, -8, H2), nivel(-15, -8, -7, 4, H1), nivel(-7, -8, 7, 6, H1), nivel(7, -8, 15, -1.2, H1)],
     pits=[dict(open=True, poly=arroyo)] + [dict(open=True, poly=anillo(f.exterior)) for f in ROTO_FUERA],
     # face: se entra hacia el norte y se sale hacia el sur, hacia la rampa
-    portals=[dict(a=list(ARCO_A), b=list(SALE), r=cm(R_PORTAL), face=[0, 1])],
-    waypoints=[[-3.6, 10], [9.6, 9.6], list(ARCO_A), [EJE, -11.4], [EJE, -3.6]],
+    # arch.b: centro del arco de salida, donde se dibuja el vórtice (solo visual: la física no lo lee)
+    portals=[dict(a=list(ARCO_A), b=list(SALE), r=cm(R_PORTAL), face=[0, 1], arch=dict(b=list(ARCO_B)))],
+    # para los rivales, que solo apuntan a lo que ven: uno en cada paso entre columnas y otro al lado del brasero (sin
+    # ellos se quedan yendo y viniendo). El del portal es su `a`; los tres del este sirven a quien falla el arco
+    waypoints=[[-3.6, 10], [2.4, 9.2], [5.7, 10.8], [9.6, 9.7], list(ARCO_A), [11, 1.9], [11, -4.5], [10.9, -11.7],
+               [EJE, -11.4], [EJE, -3.6], [1.4, 0.3]],
 )
 
 
