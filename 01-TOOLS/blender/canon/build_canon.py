@@ -301,6 +301,25 @@ def contrafuertes(L, R, mesas, todo, rng):
     return puestas
 
 
+def tapon(R, x, y, z0, z1):
+    """Bloque de roca pegado a la pared bajo el green: tapa la testa del muro del motor, que asoma sobre el salto."""
+    rng = random.Random('tapon')
+    aros = []
+    # (z, borde izquierdo, borde derecho, frente): anchos desiguales, cantos vivos y arriba en rampa, como un estrato más
+    for z, a, b, f in ((z0, -0.3, 0.3, 0.1), (z0 + 0.7, -0.55, 0.42, 0.18), (z0 + 1.2, -0.4, 0.34, 0.11),
+                       (z0 + 1.28, -0.66, 0.55, 0.19), (z1 - 0.3, -0.6, 0.38, 0.17), (z1, -0.44, 0.28, 0.14)):
+        aros.append([R.vert((x + dx + rng.uniform(-0.04, 0.04), y - dy + rng.uniform(-0.012, 0.012), z - (0.2 if z == z1 and dx == a else 0)))
+                     for dx, dy in ((a, -0.1), (a * 0.7, f * 0.8), (-0.14, f), (0.2, f), (b, f * 0.45), (b * 0.8, -0.2), (a * 0.8, -0.2))])
+    tonos = [shade(lin(T.ROCA_BAJA[0]), 0.9), lin(T.ROCA_ALTA[1]), shade(lin(T.ROCA_ALTA[3]), 0.62), lin(T.ROCA_ALTA[0]), lin(T.ROCA_ALTA[2]), shade(lin(T.ROCA_ALTA[2]), 1.1)]
+    uv = lambda i: ((R.v[i].x + R.v[i].y) / 4, R.v[i].z / 4)
+    for a, (A, B) in enumerate(zip(aros, aros[1:])):
+        for i in range(7):
+            q = (A[i], A[(i + 1) % 7], B[(i + 1) % 7], B[i])
+            R.cara(q, (tonos[a], tonos[a], tonos[a + 1], tonos[a + 1]), [uv(k) for k in q], [0.0] * 4)
+    for aro, c in ((aros[-1], tonos[-1]), (aros[0][::-1], tonos[0])):
+        R.cara(aro, [c] * 7, [uv(k) for k in aro], [0.0] * 7)
+
+
 def arco(R, p0, p1, z0, ztop, ancho, grueso, rng, bloques=7):
     """Puente natural: bloques en arco con surco entre uno y otro, plano por arriba."""
     a, b = Vector((*p0, 0)), Vector((*p1, 0))
@@ -929,6 +948,7 @@ def main():
         T.peña(R, rng, x, -z, r, alt(x, z) + h, alt(x, z) - 0.9, 0.7, tierra=0.3)
     vec = vecinas(R, rng)
     lejania(R, rng)
+    tapon(R, -12.27, 9.2, -0.9, 1.33)
     R.sin_espaldas()
     print('roca', R.tris())
     hora('roca')
@@ -968,7 +988,7 @@ def main():
     A.tipo('cartel', 'vis_cartel', props.cartel_madera)
     A.tipo('torre', 'vis_torre', props.torre_vigia)
     # molino: torre y cola fijas; las aspas en su nodo, con el eje de giro en su Y local (la Z de three)
-    asp = Acc()
+    asp = Acc(0.8)
     gm = -0.35
     A.tipo('molino', 'vis_molino', lambda A_, x, y, z: props.molino_viento(A_, Acc(), x, y, z))
     eje, _ = props.molino_viento(props.acumuladores(), asp, 0, 0, 0)
@@ -987,7 +1007,7 @@ def main():
         coloca(c, x, z, rot, k)
     coloca('molino', *MOLINO, gm, 1.12)
     m_ = A.sitios[-1]
-    asp_ob = asp.build('anim_spin_aspas', mats['hierro'], origin=eje)
+    asp_ob = asp.build('anim_spin_aspas', mats['madera'], origin=eje)
     asp_ob.location = Matrix.Translation(m_[1:4]) @ Matrix.Rotation(gm, 4, 'Z') @ (eje * 1.12)
     asp_ob.rotation_euler, asp_ob.scale = (0, 0, gm), (1.12,) * 3
     # vida en las mesas vecinas

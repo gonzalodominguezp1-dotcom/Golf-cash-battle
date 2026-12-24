@@ -19,6 +19,10 @@ const BEVEL = 0.018;
 const LAP = 0.0015; // lo que se pisan dos tramos en el inglete: sin él se cuelan puntos de luz por la junta
 const TW = 512, ROW = 32, TH = 128; // textura: dos hiladas de 32 texels y las losas en los 64 de arriba
 const TILE = 2.96; // metros que ocupa la textura a lo largo (la de stoneWall.js)
+const SHORT = 0.95; // hasta aquí una pieza suelta lleva una sola losa
+// junta, en texels: medio ancho, borde, ondulación y cuánto se hunde. La albardilla se ve de plano: fina, casi recta y somera
+const BODY_JOINT = { half: 0.7, soft: 2, wobble: 1.2, depth: 0.55 };
+const CAP_JOINT = { half: 0.6, soft: 1.2, wobble: 0.3, depth: 0.2 };
 
 // sección, de la base izquierda a la derecha: [z, y, v de la textura]
 const SECTION = (() => {
@@ -36,9 +40,10 @@ const CAP_FROM = 3, CAP_TO = 8; // puntos de la tapa en SECTION
 
 /**
  * Geometría del muro, centrada en x. ends = [inicio, fin]: null (extremo recto, con WALL_HALF de más como siempre) o la
- * tangente de medio giro de la curva (inglete en el vértice; positiva si gira hacia +z). start corre el despiece.
+ * tangente de medio giro de la curva (inglete en el vértice; positiva si gira hacia +z). start corre el despiece; slab
+ * (ashlarSlab) es la losa en la que se centra la tapa de una pieza corta, para que no le caiga una junta en medio.
  */
-export function ashlarGeometry(len, { ends = [null, null], start = 0 } = {}) {
+export function ashlarGeometry(len, { ends = [null, null], start = 0, slab } = {}) {
   const half = len / 2, inner = half - WALL_HALF;
   const x0 = (z) => (ends[0] === null ? -half : Math.min(-0.002, -inner - LAP + z * ends[0]));
   const x1 = (z) => (ends[1] === null ? half : Math.max(0.002, inner + LAP - z * ends[1]));
@@ -53,7 +58,9 @@ export function ashlarGeometry(len, { ends = [null, null], start = 0 } = {}) {
   for (let i = 0; i + 1 < SECTION.length; i++) {
     const p = SECTION[i], q = SECTION[i + 1], cap = i >= CAP_FROM && i < CAP_TO;
     const back = i > SECTION.length / 2 && !cap ? 0.47 : 0; // la cara de atrás no repite el despiece
-    const u = (x) => (x + half + start) / TILE + back + (cap ? 0.31 : 0);
+    // pieza corta y suelta: la tapa cae entera dentro de una losa (se estira la textura si hace falta)
+    const one = cap && slab && len <= SHORT && ends[0] === null && ends[1] === null;
+    const u = (x) => (one ? slab.mid + (x * Math.min(1, (slab.width - 0.03) / len)) / TILE : (x + half + start) / TILE + back + (cap ? 0.31 : 0));
     // el vuelo de la tapa por debajo toma la v de la tapa para no cruzar la junta
     const vp = i === CAP_FROM - 1 ? q[2] : p[2], vq = i === CAP_TO ? p[2] : q[2];
     const A = [x0(p[0]), p, vp, tone(i)], B = [x1(p[0]), p, vp, tone(i)], C = [x1(q[0]), q, vq, tone(i + 1)], D = [x0(q[0]), q, vq, tone(i + 1)];
@@ -80,6 +87,16 @@ export function ashlarGeometry(len, { ends = [null, null], start = 0 } = {}) {
   return g;
 }
 
+/** La losa más ancha del despiece de la tapa: centro en u de textura y ancho en metros. */
+export function ashlarSlab({ joints }) {
+  let best = { mid: 0, width: 0 };
+  joints.forEach((j, k) => {
+    const w = ((joints[(k + 1) % joints.length] - j + TW) % TW) || TW;
+    if ((w / TW) * TILE > best.width) best = { mid: (j + w / 2) / TW, width: (w / TW) * TILE };
+  });
+  return best;
+}
+
 function hash(x, y, s) {
   let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(s | 0, 83492791);
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
@@ -103,7 +120,7 @@ export function ashlarTextures(style, layouts) {
   const rows = [{ y: 0, h: ROW, c: layouts[0][0], pal: style.stones }, { y: ROW, h: ROW, c: layouts[0][1], pal: style.stones }, { y: ROW * 2, h: ROW * 2, c: layouts[1][0], pal: style.cap }];
   const mortar = rgbOf(style.mortar);
   rows.forEach((r, ri) => {
-    const joints = r.c.joints;
+    const joints = r.c.joints, joint = ri < 2 ? BODY_JOINT : CAP_JOINT;
     for (let x = 0; x < TW; x++) {
       let block = joints.length - 1, dx = Infinity;
       joints.forEach((j, k) => {
@@ -113,14 +130,14 @@ export function ashlarTextures(style, layouts) {
       });
       const base = rgbOf(r.pal[Math.floor(hash(block, ri, 5) * r.pal.length)]), tint = 0.92 + 0.16 * hash(block, ri, 9);
       for (let ly = 0; ly < r.h; ly++) {
-        const y = r.y + ly, d = Math.min(dx, ly + 0.5, r.h - ly - 0.5) + (noise(x, y, 4, 3) - 0.5) * 2;
-        const edge = clamp01((d - 0.9) / 3.2), face = edge * edge * (3 - 2 * edge);
+        const y = r.y + ly, d = Math.min(dx, ly + 0.5, r.h - ly - 0.5) + (noise(x, y, 4, 3) - 0.5) * joint.wobble;
+        const edge = clamp01((d - joint.half) / joint.soft), face = edge * edge * (3 - 2 * edge);
         const grain = 0.8 + 0.2 * noise(x, y, 16, 21 + block) + 0.12 * noise(x, y, 4, 8) + 0.08 * hash(x, y, 4);
         const pit = noise(x, y, 8, 33) > 0.8 ? 0.9 : 1; // picadura de cantera
         const i = (y * TW + x) * 4;
-        for (let k = 0; k < 3; k++) color[i + k] = Math.round(255 * clamp01(((mortar[k] * (1 - face) + base[k] * tint * pit * face) / 255) * grain));
+        for (let k = 0; k < 3; k++) color[i + k] = Math.round(255 * clamp01((mortar[k] * (1 - face) + base[k] * tint * pit * face * grain) / 255));
         color[i + 3] = 255;
-        height[y * TW + x] = face * (0.72 + 0.28 * noise(x, y, 8, 12)) + 0.06 * noise(x, y, 4, 8);
+        height[y * TW + x] = 1 - joint.depth * (1 - face) - face * 0.2 * (1 - noise(x, y, 8, 12)) + 0.06 * noise(x, y, 4, 8);
       }
     }
   });
@@ -157,4 +174,25 @@ export function ashlarMaterial(style, layouts) {
   const mat = new THREE.MeshStandardMaterial({ ...maps, vertexColors: true, roughness: 0.92, transparent: true });
   mat.name = 'stone-wall';
   return mat;
+}
+
+/**
+ * uv del poste de esquina (geometría sin índice, centrada y de alto `height`): cada cara cae dentro de una sola piedra,
+ * sin juntas verticales en medio. La testa, en una losa de la albardilla; los lados, en un sillar de su hilada.
+ * layouts = [despiece del cuerpo, despiece de las losas], como en ashlarMaterial.
+ */
+export function ashlarCornerUv(geo, height, [body, cap]) {
+  const stones = body.map(ashlarSlab), slab = ashlarSlab(cap[0]);
+  const p = geo.attributes.position, uv = geo.attributes.uv;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i), b.fromBufferAttribute(p, i + 1), c.fromBufferAttribute(p, i + 2);
+    n.subVectors(b, a).cross(c.clone().sub(a)).normalize();
+    const top = n.y > 0.5, row = (a.y + b.y + c.y) / 3 < height / 2 ? 0 : 1;
+    for (let k = i; k < i + 3; k++) {
+      const x = p.getX(k), y = p.getY(k), z = p.getZ(k);
+      if (top) uv.setXY(k, slab.mid + x / TILE, 0.75 + z);
+      else uv.setXY(k, stones[row].mid + (Math.abs(n.x) > Math.abs(n.z) ? z : x) / TILE, (0.499 * y) / height);
+    }
+  }
 }

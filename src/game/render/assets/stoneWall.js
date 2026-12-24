@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { WALL_HALF } from '../../physics.js';
 import { WALL_BODY_H_NEW } from './wallsCommon.js';
-import { ashlarGeometry, ashlarMaterial } from './sillares.js';
+import { ashlarGeometry, ashlarMaterial, ashlarSlab } from './sillares.js';
 
 const ROWS = 2; // hiladas de sillares
 const ROW_PX = 32; // alto de una hilada en la textura
@@ -276,6 +276,8 @@ export function stonePalette(theme) {
 }
 
 const matCache = new Map();
+let capSlab = null;
+const slabOfCap = () => (capSlab ??= ashlarSlab(stoneLayout(0x3c19)[0]));
 /** Ficha de sillares con albardilla del tema (sillares.js), o null: el muro de arenisca de siempre. */
 const ashlarOf = (theme) => (theme?.decor?.walls?.kind === 'ashlar' ? theme.decor.walls : null);
 function stoneMat(theme) {
@@ -307,7 +309,7 @@ function stoneMat(theme) {
  */
 export function makeStoneWall(len, theme, { index = 0, ends } = {}) {
   const mat = stoneMat(theme);
-  const mesh = new THREE.Mesh(ashlarOf(theme) ? ashlarGeometry(len, { ends, start: (index * 0.83) % 2.96 }) : stoneGeometry(len), mat);
+  const mesh = new THREE.Mesh(ashlarOf(theme) ? ashlarGeometry(len, { ends, start: (index * 0.83) % 2.96, slab: slabOfCap() }) : stoneGeometry(len), mat);
   const group = new THREE.Group();
   group.add(mesh);
   group.userData.wall = { len, mats: [mat], baseEmissive: 0 };

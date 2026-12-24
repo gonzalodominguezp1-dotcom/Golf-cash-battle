@@ -24,7 +24,8 @@ import { THEMES } from '../../themes.js';
 import { WALL_BODY_H_NEW } from './wallsCommon.js';
 import { treeLevel } from './treeKit.js';
 import { makePlankWall } from './walls.js';
-import { makeStoneWall } from './stoneWall.js';
+import { makeStoneWall, stoneLayout } from './stoneWall.js';
+import { ashlarCornerUv } from './sillares.js';
 import { makeVolcanicWall } from './volcanicWall.js';
 import { makeIceWall } from './iceWalls.js';
 import { fixedNeonColor } from './neonWalls.js';
@@ -246,6 +247,8 @@ function stoneCorner(theme) {
   const parts = [chamferBlock(0, H / 2, 0.01), chamferBlock(H / 2, H, 0.012)];
   // cada cara toma otro trozo de la tesela (en uv): las cuatro caras no repiten el mismo sillar
   const geo = finish(parts, { uv: STONE_UV, color: ao(0.45, 0.1) });
+  // sillares con albardilla: su textura no reparte igual, cada cara toma una sola piedra
+  if (theme?.decor?.walls?.kind === 'ashlar') ashlarCornerUv(geo, H, [stoneLayout(0x57a1), stoneLayout(0x3c19)]);
   return [mesh(geo, stoneMat(theme), 'wall-corner-stone')];
 }
 
