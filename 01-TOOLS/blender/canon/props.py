@@ -36,8 +36,9 @@ ROCK = (0xc2643f, 0xb5583a, 0xc97650, 0xa85238)
 STONE = (0x9c8f82, 0x8a8078, 0xa89a8a)
 IRON = 0x50565f
 STEEL = 0x6c737e
-CACTUS = 0x4f8f34
-PAD = 0x66a13c
+CACTUS = 0x5c7a3f  # verde apagado de desierto: crestas
+CACTUS_SURCO = 0x364d27
+PAD = 0x688246
 FRUIT = 0xd2486a
 AGAVE = 0x6d9a55
 GRASS = (0xb9a558, 0x9d9a4a, 0xcbb468)
@@ -148,6 +149,18 @@ def _tabla(acc, M, a, b, w, t, rng, color=None, b_=0.012, up=Z, z0=0.0, alto=0.5
         acc.face(pts, [shade(c, 0.78) for c in f(pts)], [(sec[k][0] / rep * 3 + ou, sec[k][1] / rep + ov) for k in idx])
 
 
+def _recorta(pol, z, lado):
+    """Parte del polígono [(y, z)] con lado·(pz − z) ≥ 0."""
+    out = []
+    for p, q in zip(pol, pol[1:] + pol[:1]):
+        a, b = lado * (p[1] - z), lado * (q[1] - z)
+        if a >= 0:
+            out.append(p)
+        if a * b < 0:
+            out.append((p[0] + (q[0] - p[0]) * a / (a - b), z))
+    return out
+
+
 def _M(x, y, z, rot, escala):
     return TRS((x, y, z), rot, escala)
 
@@ -158,7 +171,8 @@ def _barrido(acc, M, camino, radios, rng, z0, costillas=7):
     n = costillas * 2
     P = [Vector(p) for p in camino]
     V, C, F = [], [], []
-    base = jit(rng, lin(CACTUS), 0.08)
+    k_tono = rng.uniform(0.94, 1.07)
+    base, surco = shade(lin(CACTUS), k_tono), shade(lin(CACTUS_SURCO), k_tono)
     s = None
     for i, p in enumerate(P):
         d = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
@@ -170,7 +184,7 @@ def _barrido(acc, M, camino, radios, rng, z0, costillas=7):
             r = radios[i] * (1.0 if cresta else 0.78)
             q = p + s * math.cos(a) * r + u * math.sin(a) * r
             V.append(q)
-            col = shade(base, 1.18 if cresta else 0.68)
+            col = base if cresta else surco
             C.append(shade(col, 0.55 + 0.45 * smooth(z0, z0 + 0.45, (M @ q).z)))
     for i in range(len(P) - 1):
         for k in range(n):
@@ -179,7 +193,7 @@ def _barrido(acc, M, camino, radios, rng, z0, costillas=7):
     d = (P[-1] - P[-2]).normalized()
     punta = len(V)
     V.append(P[-1] + d * radios[-1] * 0.3)
-    C.append(shade(base, 1.25))
+    C.append(shade(base, 1.08))
     F += [((len(P) - 1) * n + k, (len(P) - 1) * n + (k + 1) % n, punta) for k in range(n)]
     _suave(acc, V, F, C, M)
 
@@ -478,7 +492,7 @@ def torre_vigia(A, x, y, z, rot=0.0, escala=1.0, seed=0):
 
 # ---------- molino ----------
 def molino_viento(A, rotor, x, y, z, rot=0.0, escala=1.0, seed=0):
-    """Molino de ~3,1 m. La torre y la cola van a A; las aspas, al Acc `rotor` (material M['hierro']), en coordenadas de
+    """Molino de ~3,1 m. La torre y la cola van a A; las aspas, al Acc `rotor` (material M['madera']), en coordenadas de
     mundo. Devuelve (punto del eje, dirección unitaria del eje hacia el frente): rotor.build(nombre, mat, origin=eje)."""
     rng = random.Random(f'molino:{seed}')
     M = _M(x, y, z, rot, escala)
@@ -511,10 +525,15 @@ def molino_viento(A, rotor, x, y, z, rot=0.0, escala=1.0, seed=0):
     T((0, 0.1, hz), (0, 1.0, hz + 0.02), 0.04, 0.05, WOOD_DARK)
     T((0, 0.02, hz - 0.2), (0, 0.62, hz), 0.025, 0.025, WOOD_DARK)
     cola = [(0.62, -0.09), (1.14, -0.25), (1.06, 0.02), (1.14, 0.29), (0.62, 0.13)]
-    n = len(cola)
-    v = [(sx, py, hz + pz) for sx in (-0.028, 0.028) for py, pz in cola]
-    f = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))] + [(k, (k + 1) % n, n + (k + 1) % n, n + k) for k in range(n)]
-    _poly(I, v, f, M, jit(rng, lin(0x9a6f58), 0.05), z, 0.1)
+    for (z_a, z_b), tono in zip(((-0.26, -0.074), (-0.064, 0.102), (0.112, 0.30)), (0xb89c78, 0xa3855f, 0xc4aa86)):
+        tabla = _recorta(_recorta(cola, z_a, 1), z_b, -1)
+        n, ou, col = len(tabla), rng.random(), jit(rng, lin(tono), 0.06)
+        v = [(sx, py, hz + pz) for sx in (-0.036, 0.036) for py, pz in tabla]
+        f = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))] + [(k, (k + 1) % n, n + (k + 1) % n, n + k) for k in range(n)]
+        for cara in f:  # veta a lo largo de la cola
+            W.face([M @ Vector(v[k]) for k in cara], col, [((v[k][2] + v[k][0]) / W.rep + ou, v[k][1] / W.rep + ou) for k in cara])
+    for sx in (-1, 1):  # listones que cosen las tablas
+        T((sx * 0.046, 0.74, hz - 0.13), (sx * 0.046, 0.74, hz + 0.17), 0.06, 0.022, WOOD_DARK, up=X)
     # rotor: plano y = -0,44, simétrico alrededor del eje
     c = Vector((0, -0.44, hz))
     Rm = M.to_3x3()
@@ -532,24 +551,28 @@ def molino_viento(A, rotor, x, y, z, rot=0.0, escala=1.0, seed=0):
         for k in range(N):
             j = (k + 1) % N
             F += [(k * 4 + i, j * 4 + i, j * 4 + (i + 1) % 4, k * 4 + (i + 1) % 4) for i in range(4)]
-        R_(v, F, lin(IRON))
+        R_(v, F, lin(0x8a745c))
     palas = 14
     for k in range(palas):
         a = TAU * k / palas
         o = Vector((math.cos(a), 0, math.sin(a)))
         s = Vector((-math.sin(a), 0, math.cos(a)))
-        _tabla(rotor, M, c + o * 0.06, c + o * 0.31, 0.022, 0.022, rng, IRON, 0, Y, z - 1)
-        # pala trapecial con paso
-        v = []
+        _tabla(rotor, M, c + o * 0.06, c + o * 0.31, 0.022, 0.022, rng, WOOD_DARK, 0, Y, z - 1)
+        # pala trapecial con paso: tabla clara y gastada, cada una con su tono; veta a lo largo y más sucia junto al buje
+        v, uv, ks = [], [], []
+        ou, ov = rng.random(), rng.random()
         for dy in (-0.006, 0.006):
             for r, w in ((0.2, 0.033), (0.67, 0.105)):
                 for lado in (-1, 1):
-                    v.append(c + o * r + s * lado * w + Y * (lado * w * 0.32 + dy - 0.028))
-        F = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]
-        R_(v, F, jit(rng, lin(STEEL), 0.1))
+                    v.append(M @ (c + o * r + s * lado * w + Y * (lado * w * 0.32 + dy - 0.028)))
+                    uv.append(((lado * w + dy * 4) / rotor.rep * 2.5 + ou, r / rotor.rep + ov))
+                    ks.append(0.68 if r < 0.4 else 1.06)
+        col = jit(rng, lin((0xd9c29c, 0xbfa47f, 0xcdbb9e, 0xa98d6b, 0xe0ccaa)[k * 3 % 5]), 0.07)
+        for cara in ((0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)):
+            rotor.face([v[i] for i in cara], [shade(col, ks[i]) for i in cara], [uv[i] for i in cara])
     v, f = kit.lathe(10, [(0, -0.09), (0.1, -0.07), (0.1, 0.05), (0, 0.11)])
     buje = [c + Vector((px, -pz, py)) for px, py, pz in v]
-    R_(buje, f, lin(IRON))
+    R_(buje, f, lin(0x6b5844))
     eje = M @ c
     return eje, (Rm @ Vector((0, -1, 0))).normalized()
 
@@ -653,7 +676,7 @@ def _prueba(salida):
         extra = Acc()
         if fn is molino_viento:
             eje, d = fn(A, extra, x, y, 0.0, **kw)
-            extra.build('rotor', M['hierro'], origin=eje)
+            extra.build('rotor', M['madera'], origin=eje)
         else:
             fn(A, x, y, 0.0, **kw)
         V = [v for a in [*A.values(), extra] for v in a.v]

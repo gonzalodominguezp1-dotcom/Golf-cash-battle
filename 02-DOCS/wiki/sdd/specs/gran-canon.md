@@ -6,7 +6,7 @@ status: approved
 
 # El Gran Cañón (mapa y tema nuevos)
 
-Estado: **plano aprobado por Chakets el 2026-12-24**. En construcción.
+Estado: **plano aprobado por Chakets el 2026-12-24**. Construido, solo en Mapas; falta que Chakets y Gonzalo lo prueben para pasarlo a las mesas.
 
 ## Qué es
 
@@ -43,6 +43,12 @@ Medido el 2026-12-24 con `scripts/difficulty-lab.mjs` (jugador simulado con ruid
 - Mínimo jugando perfecto: 4 golpes (`scripts/route-planner.mjs`).
 - Rivales: nivel 0,85, 12,0 en las 12 partidas de `courses.test.js` (tope 12,5) y 11,7 en otras 60; nivel 0,7, 13,2 en 40. Todos embocan por debajo de 22.
 - El par se queda en 10: con 9, los rivales pasarían de par + 2,5.
+
+Modelo: `public/models/canon-blender.glb` (topes: 4 MB y 160.000 triángulos), hecho con `01-TOOLS/blender/canon/` desde `layout.json`.
+
+Pasada visual (Haiku, en el navegador y a 844x390; revisada a mano): sin fallos graves ni errores de consola. Se retocaron
+las aspas y la veleta del molino, el verde de los cactus, la testa de un muro del motor que asomaba bajo el green (tapada con roca, `tapon()`) y las
+juntas de la albardilla. Solo se miraron capturas fijas: el parpadeo en movimiento queda por comprobar jugando.
 
 ## Reparto
 
