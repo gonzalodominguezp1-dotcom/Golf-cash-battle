@@ -48,7 +48,7 @@ def malla(n, v, f, m):
     return ob
 
 
-piedra, tapa, arena, duela, hierro, rojo, blanco, tablon = (mat(*q) for q in (('piedra', 0x94826f), ('tapa', 0xb8a690), ('arena', 0xe8d0a0), ('duela', 0x9c6236), ('hierro', 0x565c66), ('rojo', 0xc8452c), ('blanco', 0xf4f4f4), ('tablon', 0xa8703f)))
+piedra, tapa, arena, duela, hierro, rojo, blanco, tablon = (mat(*q) for q in (('piedra', 0x9c8064), ('tapa', 0xae9474), ('arena', 0xe8d0a0), ('duela', 0x9c6236), ('hierro', 0x50565f), ('rojo', 0xc8452c), ('blanco', 0xf4f4f4), ('tablon', 0xa8703f)))
 verde = mat('verde', 0x4b9a2e)
 caja = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
 for p0, p1 in L.segs:
@@ -101,7 +101,7 @@ bpy.context.object.data.materials.append(blanco)
 
 # luz y niebla del tema granCanon (themes.js)
 sol = bpy.data.objects.new('sol', bpy.data.lights.new('sol', 'SUN'))
-sol.data.energy, sol.data.color, sol.data.angle = 4.6, T.lin(0xffd49c)[:3], 0.01
+sol.data.energy, sol.data.color, sol.data.angle = 4.6, T.lin(0xffd6a4)[:3], 0.01
 sol.rotation_euler = Vector((-0.7, -0.34, 0.56)).to_track_quat('Z', 'Y').to_euler()
 C.objects.link(sol)
 w = bpy.data.worlds.new('w')

@@ -16,7 +16,7 @@ cactus y faroles. Referencias y plano: `02-DOCS/attachments/gran-canon/`. Tema n
 ## Trazado
 
 Sale de `01-TOOLS/blender/canon/trazado.py` → `trazado.json`; `plano.mjs` dibuja el plano con esos mismos números.
-Física con piezas que ya existen: no se toca `physics.js`. Par 10, máximo 22 (provisional hasta la medición fina).
+Física con piezas que ya existen: no se toca `physics.js`. Par 10, máximo 22.
 
 ## Criterios de aceptación
 
@@ -26,6 +26,23 @@ Física con piezas que ya existen: no se toca `physics.js`. Par 10, máximo 22 (
 4. Se ve como las referencias: roca, muros, madera y metal con texturas propias, sin costuras ni piezas flotando.
 5. Sale en la pantalla Mapas (`mapsOnly: true`) y no en las mesas, el desempate ni el servidor.
 6. `pnpm test` y `pnpm build` en verde.
+
+## Evidencia
+
+Medido el 2026-12-24 con `scripts/difficulty-lab.mjs` (jugador simulado con ruido 1, semilla 1):
+
+| Camino | Partidas | Media | Mediana | p95 | Sin embocar en 22 |
+|---|---|---|---|---|---|
+| Libre (opciones por defecto) | 600 | 8,93 | 9 | 13 | 0 % |
+| Tonel y salto corto | 200 | 9,22 | 9 | 13 | 0 % |
+| Molino y salto grande | 200 | 10,85 | 10 | 16 | 0,5 % |
+| Torre, sin saltos | 200 | 12,66 | 12 | 18 | 1,5 % |
+
+- Las rutas se fuerzan prohibiendo las otras rampas o el puente de la torre, con `--cell 1.5`. Jugando libre, el 83 % va por el salto corto y el 17 % por el grande.
+- El trazado del plano original, medido igual (200 partidas, `--cell 1.5`), da 9,16: el 11,2 que ponía el plano no se reproduce con estas opciones.
+- Mínimo jugando perfecto: 4 golpes (`scripts/route-planner.mjs`).
+- Rivales: nivel 0,85, 12,0 en las 12 partidas de `courses.test.js` (tope 12,5) y 11,7 en otras 60; nivel 0,7, 13,2 en 40. Todos embocan por debajo de 22.
+- El par se queda en 10: con 9, los rivales pasarían de par + 2,5.
 
 ## Reparto
 

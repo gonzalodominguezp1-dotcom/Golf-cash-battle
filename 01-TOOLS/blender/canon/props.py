@@ -30,12 +30,12 @@ from kit import TAU, TRS, Acc, jit, lin, mix, shade, smooth
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 CLAVES = ('madera', 'piedra', 'roca', 'hierro', 'planta', 'lamp_glow')
 
-WOOD = (0xb27a48, 0xa06a3c, 0xc08854)
-WOOD_DARK = 0x86572f
-ROCK = (0xc67d58, 0xb96a48, 0xce8a66, 0xb06448)
+WOOD = (0x9c8064, 0x8f755b, 0xad8f6f)
+WOOD_DARK = 0x7c6552
+ROCK = (0xc2643f, 0xb5583a, 0xc97650, 0xa85238)
 STONE = (0x9c8f82, 0x8a8078, 0xa89a8a)
-IRON = 0x4a4340
-STEEL = 0x8d8781
+IRON = 0x50565f
+STEEL = 0x6c737e
 CACTUS = 0x4f8f34
 PAD = 0x66a13c
 FRUIT = 0xd2486a

@@ -11,8 +11,10 @@ import json
 import math
 import os
 import random
+import shutil
 import struct
 import sys
+import time
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -82,7 +84,7 @@ class Cota:
         w = 1 / d2 ** 1.6
         d = math.sqrt(d2.min())
         h = float((w * a[:, 2]).sum() / w.sum())
-        baja = 0.05
+        baja = 0.03
         for hx, hz, rx, rz, b in HOYAS:
             baja += b * (1 - smooth(0.55, 1.0, math.hypot((x - hx) / rx, (-y - hz) / rz)))
         losa = any(z.distance(Point(x, y)) < 0.3 for z in LOSAS)
@@ -120,7 +122,7 @@ def suelo(L, mesas, centros, cesped, sombras, rng):
     copa = Point(L.copa).buffer(T.CUP_R, quad_segs=8)
     todo = unary_union(list(mesas.values()))
     finos = lambda g, s: g.segmentize(s)
-    trazos = set_precision(unary_union([finos(todo.boundary, 0.95), finos(verde.boundary, 0.45), copa.exterior]), 1e-4)
+    trazos = set_precision(unary_union([finos(todo.boundary, 1.1), finos(verde.boundary, 0.45), finos(L.firme.boundary, 0.28).intersection(verde), copa.exterior]), 1e-4)
     prepare(trazos)
     prepare(todo), prepare(verde)
     # puntos: rejilla fina a lo largo de las cuestas y en el green, 0,5 m en el resto, y al azar en la tierra
@@ -154,16 +156,27 @@ def suelo(L, mesas, centros, cesped, sombras, rng):
 
     M = {k: Malla() for k in ('cesped', 'tierra', 'sillar', 'roca')}
     de_mesa = lambda x, y: min(mesas, key=lambda k: mesas[k].distance(Point(x, y)))
-    vt, ve = {}, {}
+    vt, ve, vk = {}, {}, {}
+    cimas = {}  # altura del césped y de la coronación del muro
     borde_v, borde_m = verde.boundary, todo.boundary
     parches = [(rng.uniform(X0, X1), rng.uniform(Y0, Y1), rng.random()) for _ in range(260)]
     PX = np.array(parches)
     ct, ce = {}, {}
 
+    def cima(i):
+        if i not in cimas:
+            cimas[i] = Vector((*V[i], L.suelo(*V[i])))
+        return cimas[i]
+
+    def corona(i):
+        if i not in vk:
+            vk[i] = M['sillar'].vert(cima(i))
+        return vk[i]
+
     def turf(i):
         if i not in vt:
             x, y = V[i]
-            vt[i] = M['cesped'].vert((x, y, L.suelo(x, y)))
+            vt[i] = M['cesped'].vert(cima(i))
             tono = PX[np.argmin((PX[:, 0] - x) ** 2 + (PX[:, 1] - y) ** 2), 2]
             c = mix(lin(T.CESPED[0]), lin(T.CESPED[1]), 0.6 * tono + 0.4 * (0.5 + 0.8 * T.ruido(x, y, 0.5)))
             a = math.atan2(y - L.copa[1], x - L.copa[0])
@@ -178,7 +191,7 @@ def suelo(L, mesas, centros, cesped, sombras, rng):
             h = cota(de_mesa(x, y), x, y)
             en_borde = borde_v.distance(Point(x, y)) < 2e-3
             if en_borde:
-                h = min(h, L.suelo(x, y) - 0.05)
+                h = min(h, L.suelo(x, y) - 0.03)
             ve[i] = M['tierra'].vert((x, y, h))
             c = mix(lin(T.TIERRA[0]), lin(T.TIERRA[1]), 0.5 + 0.9 * T.ruido(x, y, 0.7))
             c = mix(c, lin(T.TIERRA[2]), smooth(0.05, 0.5, T.ruido(x, y, 1.3, 9)))
@@ -201,8 +214,10 @@ def suelo(L, mesas, centros, cesped, sombras, rng):
         if contains_xy(verde, x, y):
             if contains_xy(copa, x, y):
                 continue
-            ids = [turf(i) for i in t]
-            M['cesped'].cara(ids, [ct[i] for i in t], [(V[i].x / 1.6, V[i].y / 1.6) for i in t])
+            if contains_xy(L.firme, x, y):
+                M['cesped'].cara([turf(i) for i in t], [ct[i] for i in t], [(V[i].x / 1.6, V[i].y / 1.6) for i in t])
+            else:  # bajo la mitad de fuera del muro no hay césped, sino la coronación del muro de contención
+                M['sillar'].cara([corona(i) for i in t], [(0.5, 0.46, 0.43, 1)] * 3, [(V[i].x / 2, V[i].y / 2) for i in t])
             k = 'c'
         elif contains_xy(todo, x, y):
             ids = [tierra(i) for i in t]
@@ -219,7 +234,7 @@ def suelo(L, mesas, centros, cesped, sombras, rng):
         ids = cad + cad[:1] if cerr else cad
         s, cols = 0.0, []
         for i in ids:
-            a, b = M['cesped'].v[vt[i]], M['tierra'].v[ve[i]]
+            a, b = cima(i), M['tierra'].v[ve[i]]
             alto = a.z - b.z
             cols.append([S.vert(a.lerp(b, t)) for t in (0, 0.35, 1)] + [alto])
         for (i, j), A, B in zip(zip(ids, ids[1:]), cols, cols[1:]):
@@ -240,7 +255,7 @@ def suelo(L, mesas, centros, cesped, sombras, rng):
         n, anillo = len(cad), []
         kind = [lado[cad[i], cad[(i + 1) % n]] for i in range(n)]
         for i in range(n):
-            de = {'c': lambda q: M['cesped'].v[vt[q]], 't': lambda q: M['tierra'].v[ve[q]]}
+            de = {'c': lambda q: cima(q), 't': lambda q: M['tierra'].v[ve[q]]}
             ks = list(dict.fromkeys((kind[i - 1], kind[i])))
             p = [de[k](cad[i]) for k in ks]
             if len(p) == 2:  # la junta entre césped y tierra lleva el mismo punto intermedio que el muro
@@ -254,7 +269,8 @@ def suelo(L, mesas, centros, cesped, sombras, rng):
 # ---------- roca suelta ----------
 def contrafuertes(L, R, mesas, todo, rng):
     """Columnas más bajas arrimadas a las mesas: el escalonado de las referencias."""
-    fuera = unary_union([SALTOS.buffer(0.25), VANOS.buffer(-0.05), L.zona_puentes.buffer(0.3), L.pista.buffer(0.35)])
+    canones = unary_union([pol((-4, -5.6), (0, -5.2), (11.2, -5.8), (11.2, -0.4), (8.5, -0.9), (0.3, -0.9), (-4, -1)), pol((-16.8, -9.8), (-6.2, -9.8), (-4.4, -6.6), (-9, -6.8), (-16.8, -6.6))])
+    fuera = unary_union([SALTOS.buffer(0.25), canones, VANOS.buffer(-0.05), L.zona_puentes.buffer(0.3), L.pista.buffer(0.35)])
     puestas, n = [], 0
     anchas = {k: h.buffer(0.35) for k, h in mesas.items()}
     prepare(fuera)
@@ -358,7 +374,7 @@ def vecinas(R, rng):
         ant = -15.0
         cx, cz, kx, kz = x, z, rx, rz
         for i, h in enumerate(pisos):
-            g, f = T.meseta(R, rng, el(cx, cz, kx, kz), h, ant, 1.0 if i == 0 else 1.15, paso=(2.0, 3.6), seg=1.35, nest=5 if i == 0 else None)
+            g, f = T.meseta(R, rng, el(cx, cz, kx, kz), h, ant, 1.0 if i == 0 else 1.15, paso=(2.0, 3.6), seg=1.55, nest=5 if i == 0 else None)
             out.append((g, f, el(cx, cz, kx, kz)))
             ant = h - 0.5
             lejos = Vector((cx, cz)).normalized()
@@ -476,8 +492,8 @@ def puente(L, k, W, H, todo, rng):
         e = up * -0.03
         r = [k['w'] / 2 + rng.uniform(0.12, 0.24) for _ in (0, 1)]
         tm, zm = (t0 + t1) / 2, (z0 + z1) / 2
-        col = rng.choice((0xb27a48, 0xa06a3c, 0xbf8a58, 0x966238))
-        tabla(W, pt(tm, -r[0], zm) + e, pt(tm, r[1], zm) + e, t1 - t0, 0.06, rng, col, 0.008, up)
+        col = rng.choice((0x9c8064, 0x8f755b, 0xad8f6f, 0x87705a))
+        tabla(W, pt(tm, -r[0], zm) + e, pt(tm, r[1], zm) + e, t1 - t0, 0.06, rng, col, 0, up)
         alto += [(pt(t, u, 0), zm + (z1 - z0) * (t - tm) / (t1 - t0)) for t in (t0, tm, t1) for u in (-0.8, 0, 0.8)]
     # vano libre: donde no hay mesa debajo
     ts = [i * largo / 60 for i in range(61) if not todo.contains(Point(pt(i * largo / 60, 0, 0).xy))]
@@ -485,22 +501,22 @@ def puente(L, k, W, H, todo, rng):
     for u in (-0.78, 0, 0.78):
         for i in range(6):
             t0, t1 = largo * i / 6, largo * (i + 1) / 6
-            tabla(W, pt(t0, u * k['w'] / 2, z(t0) - 0.16), pt(t1, u * k['w'] / 2, z(t1) - 0.16), 0.13, 0.19, rng, 0x6f4526, 0)
+            tabla(W, pt(t0, u * k['w'] / 2, z(t0) - 0.16), pt(t1, u * k['w'] / 2, z(t1) - 0.16), 0.13, 0.19, rng, 0x6c5747, 0)
     vano = g1 - g0
     for t in ((g0 + vano * 0.28, g1 - vano * 0.28) if vano > 1.9 else ((g0 + g1) / 2,)):
         zt = z(t) - 0.36
         u = k['w'] / 2
-        tabla(W, pt(t, -u - 0.3, zt), pt(t, u + 0.3, zt), 0.2, 0.2, rng, 0x7a4c2a, 0.02)
+        tabla(W, pt(t, -u - 0.3, zt), pt(t, u + 0.3, zt), 0.2, 0.2, rng, 0x745d4c, 0.02)
         pie = lambda q, h: pt(t, q * (u - 0.12 + 0.07 * (zt - h)), h)
         for q in (-1, 1):
-            tabla(H, pie(q, zt - 0.08), pie(q, -10.5), 0.19, 0.19, rng, 0x7a4c2a, 0, s)
+            tabla(H, pie(q, zt - 0.08), pie(q, -10.5), 0.19, 0.19, rng, 0x745d4c, 0, s)
             fin = g0 if t < (g0 + g1) / 2 or vano <= 1.9 else g1
             for f in ({g0, g1} if vano <= 1.9 else {fin}):
-                tabla(H, pie(q, zt - 1.35), pt(f, q * u * 0.8, z(f) - 0.42), 0.12, 0.13, rng, 0x86572f, 0)
+                tabla(H, pie(q, zt - 1.35), pt(f, q * u * 0.8, z(f) - 0.42), 0.12, 0.13, rng, 0x7c6552, 0)
         for h0, h1 in ((zt - 0.25, zt - 1.9), (zt - 2.0, zt - 4.0), (zt - 4.1, zt - 6.4)):
-            tabla(H, pie(-1, h0) + d * 0.1, pie(1, h1) + d * 0.1, 0.1, 0.06, rng, 0x86572f, 0, d)
-            tabla(H, pie(1, h0) - d * 0.1, pie(-1, h1) - d * 0.1, 0.1, 0.06, rng, 0x86572f, 0, d)
-            tabla(H, pie(-1, h1 - 0.05) + d * 0.02, pie(1, h1 - 0.05) + d * 0.02, 0.12, 0.12, rng, 0x7a4c2a, 0)
+            tabla(H, pie(-1, h0) + d * 0.1, pie(1, h1) + d * 0.1, 0.1, 0.06, rng, 0x7c6552, 0, d)
+            tabla(H, pie(1, h0) - d * 0.1, pie(-1, h1) - d * 0.1, 0.1, 0.06, rng, 0x7c6552, 0, d)
+            tabla(H, pie(-1, h1 - 0.05) + d * 0.02, pie(1, h1 - 0.05) + d * 0.02, 0.12, 0.12, rng, 0x745d4c, 0)
     # barandilla: una por cada muro del trazado que cae en el puente
     for p0, p1 in L.segs:
         m = Vector(((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 0)) - a
@@ -514,11 +530,11 @@ def puente(L, k, W, H, todo, rng):
         m = max(2, round(ln / 1.15))
         ps = [0.16 + (ln - 0.32) * i / m for i in range(m + 1)]
         for t in ps:
-            tabla(W, q(t, -0.34), q(t, 0.6), 0.14, 0.14, rng, 0x86572f, 0.018, e)
-            tabla(W, q(t, 0.59), q(t, 0.63), 0.18, 0.18, rng, 0x6f4526, 0.012, e)
+            tabla(W, q(t, -0.34), q(t, 0.6), 0.14, 0.14, rng, 0x7c6552, 0, e)
+            tabla(W, q(t, 0.59), q(t, 0.63), 0.18, 0.18, rng, 0x6c5747, 0.012, e)
         for t0, t1 in zip(ps, ps[1:]):
             for h, w, g in ((0.1, 0.1, 0.17), (0.3, 0.07, 0.1), (0.49, 0.09, 0.11)):
-                tabla(W, q(t0 + 0.06, h), q(t1 - 0.06, h), w, g, rng, None, 0.012)
+                tabla(W, q(t0 + 0.06, h), q(t1 - 0.06, h), w, g, rng, None, 0.012 if h > 0.4 else 0)
     return alto
 
 
@@ -533,32 +549,32 @@ def puente_roto(W, H, p0, p1, z0, z1, ancho, rng):
     P = lambda t, u, h=0.0: a + d * t + s * u + up * h
     corte = L * 0.62
     for u in (-0.36, 0.36):
-        tabla(W, P(-0.3, u * ancho, -0.14), P(corte + rng.uniform(0, 0.4), u * ancho, -0.14), 0.14, 0.18, rng, 0x6f4526, 0.012)
-        tabla(W, P(L + 0.3, u * ancho, -0.14), P(L - 0.55 - rng.random() * 0.3, u * ancho, -0.14), 0.14, 0.18, rng, 0x6f4526, 0.012)
+        tabla(W, P(-0.3, u * ancho, -0.14), P(corte + rng.uniform(0, 0.4), u * ancho, -0.14), 0.14, 0.18, rng, 0x6c5747, 0.012)
+        tabla(W, P(L + 0.3, u * ancho, -0.14), P(L - 0.55 - rng.random() * 0.3, u * ancho, -0.14), 0.14, 0.18, rng, 0x6c5747, 0.012)
     t = 0.0
     while t < L:
         w = rng.uniform(0.19, 0.27)
         if (t < corte and rng.random() > 0.12) or t > L - 0.6:
             g = rng.uniform(-0.05, 0.05)
-            tabla(W, P(t + w / 2 + g, -ancho / 2 - rng.uniform(0, 0.12), -0.02), P(t + w / 2 - g, ancho / 2 + rng.uniform(0, 0.12), -0.02), w - 0.03, 0.055, rng, rng.choice((0x9c7450, 0x8a6442, 0xa9825c)), 0.012, up)
+            tabla(W, P(t + w / 2 + g, -ancho / 2 - rng.uniform(0, 0.12), -0.02), P(t + w / 2 - g, ancho / 2 + rng.uniform(0, 0.12), -0.02), w - 0.03, 0.055, rng, rng.choice((0x9c8064, 0x87705a, 0xad8f6f)), 0.012, up)
         t += w
     for i in range(3):  # tablas colgando del extremo partido
         u = (-0.3 + 0.3 * i) * ancho
         q = P(corte + 0.25, u, -0.2)
-        tabla(W, q, q + d * rng.uniform(0.1, 0.4) + Vector((0, 0, -rng.uniform(0.6, 1.0))) + s * rng.uniform(-0.2, 0.2), 0.18, 0.05, rng, 0x8a6442, 0.01, d)
+        tabla(W, q, q + d * rng.uniform(0.1, 0.4) + Vector((0, 0, -rng.uniform(0.6, 1.0))) + s * rng.uniform(-0.2, 0.2), 0.18, 0.05, rng, 0x87705a, 0.01, d)
     for u in (-1, 1):
         ps = [0.1, 1.15, 2.2]
         for t in ps:
-            tabla(W, P(t, u * ancho / 2, -0.35), P(t, u * ancho / 2, 0.78 if t < 2 else 0.6), 0.15, 0.15, rng, 0x86572f, 0.02, d)
+            tabla(W, P(t, u * ancho / 2, -0.35), P(t, u * ancho / 2, 0.78 if t < 2 else 0.6), 0.15, 0.15, rng, 0x7c6552, 0.02, d)
         tabla(W, P(0.0, u * ancho / 2 + 0.02 * u, 0.62), P(2.45, u * ancho / 2, 0.52), 0.09, 0.13, rng, None, 0.015)
         if u > 0:
             tabla(W, P(0.0, u * ancho / 2, 0.28), P(1.3, u * ancho / 2, 0.24), 0.07, 0.11, rng, None, 0.012)
-        tabla(W, P(L - 0.1, u * ancho / 2, -0.35), P(L - 0.1, u * ancho / 2, 0.7), 0.15, 0.15, rng, 0x86572f, 0.02, d)
-        tabla(H, P(corte - 0.7, u * ancho * 0.42, -0.24), Vector((*P(corte - 0.7, u * ancho * 0.5).xy, -10.5)), 0.17, 0.17, rng, 0x7a4c2a, 0, s)
-        tabla(H, P(corte - 0.7, u * ancho * 0.44, -1.5), P(0.35, u * ancho * 0.4, -0.3), 0.11, 0.12, rng, 0x86572f, 0)
+        tabla(W, P(L - 0.1, u * ancho / 2, -0.35), P(L - 0.1, u * ancho / 2, 0.7), 0.15, 0.15, rng, 0x7c6552, 0.02, d)
+        tabla(H, P(corte - 0.7, u * ancho * 0.42, -0.24), Vector((*P(corte - 0.7, u * ancho * 0.5).xy, -10.5)), 0.17, 0.17, rng, 0x745d4c, 0, s)
+        tabla(H, P(corte - 0.7, u * ancho * 0.44, -1.5), P(0.35, u * ancho * 0.4, -0.3), 0.11, 0.12, rng, 0x7c6552, 0)
     for h in (-0.4, -1.9, -3.9):
-        tabla(H, P(corte - 0.6, -ancho * 0.44, h), P(corte - 0.6, ancho * 0.44, h - 1.4), 0.09, 0.05, rng, 0x86572f, 0, d)
-        tabla(H, P(corte - 0.7, -ancho * 0.5, h - 0.02), P(corte - 0.7, ancho * 0.5, h - 0.02), 0.15, 0.15, rng, 0x7a4c2a, 0.0)
+        tabla(H, P(corte - 0.6, -ancho * 0.44, h), P(corte - 0.6, ancho * 0.44, h - 1.4), 0.09, 0.05, rng, 0x7c6552, 0, d)
+        tabla(H, P(corte - 0.7, -ancho * 0.5, h - 0.02), P(corte - 0.7, ancho * 0.5, h - 0.02), 0.15, 0.15, rng, 0x745d4c, 0.0)
 
 
 def a_malla(acc):
@@ -719,6 +735,25 @@ def comprobar(L, M, piezas, atrezo, tablones, todo):
 
 
 # ---------- glb ----------
+def indices_propios(path):
+    """El exportador comparte la lista de índices entre mallas de igual topología y pack_glb, al soldar, la reescribiría dos veces."""
+    raw = open(path, 'rb').read()
+    n = struct.unpack('<I', raw[12:16])[0]
+    j = json.loads(raw[20:20 + n])
+    vistos = set()
+    for m in j['meshes']:
+        for p in m['primitives']:
+            if p['indices'] in vistos:
+                j['accessors'].append(dict(j['accessors'][p['indices']]))
+                p['indices'] = len(j['accessors']) - 1
+            vistos.add(p['indices'])
+    js = json.dumps(j, separators=(',', ':'), ensure_ascii=False).encode()
+    js += b' ' * (-len(js) % 4)
+    resto = raw[20 + n:]
+    with open(path, 'wb') as fh:
+        fh.write(struct.pack('<4sII', b'glTF', 2, 20 + len(js) + len(resto)) + struct.pack('<I4s', len(js), b'JSON') + js + resto)
+
+
 def instanciar(path):
     """Agrupa los nodos que comparten malla en uno con EXT_mesh_gpu_instancing y pasa la UV de la bruma a 16 bits."""
     raw = open(path, 'rb').read()
@@ -739,6 +774,10 @@ def instanciar(path):
             j['bufferViews'][acc['bufferView']]['byteStride'] = 4
             acc.update(componentType=5123, normalized=True)
             acc.pop('min', None), acc.pop('max', None)
+    # el exportador no declara que la bruma va con la segunda UV, y el motor la leería con la primera
+    for m in j['materials']:
+        if 'emissiveTexture' in m:
+            m['emissiveTexture']['texCoord'] = 1
     grupos = {}
     for i, nd in enumerate(j['nodes']):
         if 'mesh' in nd:
@@ -803,11 +842,11 @@ def cuadrante(c):
     return ('n' if c.y > 1 else 's') + ('e' if c.x > 1 else 'o')
 
 
-_t0 = __import__('time').time()
+_t0 = time.time()
 
 
 def hora(q):
-    print(f'  [{__import__("time").time() - _t0:.0f} s] {q}')
+    print(f'  [{time.time() - _t0:.0f} s] {q}')
 
 
 def main():
@@ -848,7 +887,7 @@ def main():
         ('farol', -10.7, 13.0, math.pi * 0.2, 1.0), ('farol', 8.95, 7.5, math.pi * 1.0 - math.pi, 1.0), ('farol', 18.6, 0.9, -0.5, 1.0), ('farol', -13.5, 0.5, math.pi, 0.95),
         ('cartel', -17.0, 14.2, 0.35, 1.25), ('cajas0', -5.6, -2.1, 0.5, 1.0), ('cajas1', 9.7, 8.1, 0.8, 1.0), ('cajas2', -8.2, -5.0, 1.2, 1.0),
         ('torre', *TORRE, 0.0, 0.92),
-        ('grupo', 1.6, -10.9, 0.3, 1.25), ('grupo', -9.3, 13.6, 1.1, 1.1), ('grupo', -17.1, 9.3, 2.0, 1.2), ('grupo', -5.9, 10.9, 0.2, 1.0), ('grupo', 8.6, 10.2, 0.9, 1.1), ('grupo', -15.75, -14.6, 2.4, 0.9),
+        ('grupo', 1.6, -10.9, 0.3, 1.25), ('grupo', -10.9, 16.35, 1.1, 1.0), ('grupo', -17.1, 9.3, 2.0, 1.2), ('grupo', -5.9, 10.9, 0.2, 1.0), ('grupo', 8.6, 10.2, 0.9, 1.1), ('grupo', -15.75, -14.6, 2.4, 0.9),
         ('grupo', 18.75, -4.4, 0.8, 0.9), ('grupo', -8.0, 0.0 - 1.1, 1.3, 0.8), ('grupo', 4.9, -9.4, 2.0, 0.9),
     ]
     fijos = [f for f in fijos if f[4] > 0.05]
@@ -860,16 +899,16 @@ def main():
     ocup = [(x, y, r) for x, y, r, _ in sombras]
     suelto = []
     X0, Y0, X1, Y1 = libre.bounds
-    lleno = {'mata': 78, 'agave0': 15, 'agave1': 12, 'piedra0': 26, 'piedra1': 26, 'piedra2': 22, 'arbusto': 22}
+    lleno = {'mata': 54, 'agave0': 11, 'agave1': 12, 'piedra0': 15, 'piedra1': 15, 'piedra2': 12, 'piedra3': 8, 'arbusto': 22}
     for c, n in lleno.items():
         puestos = 0
         for _ in range(4000):
             if puestos >= n:
                 break
             x, y = rng.uniform(X0, X1), rng.uniform(Y0, Y1)
-            k = rng.uniform(0.75, 1.35) * (0.6 if c[0] == 'p' and rng.random() < 0.6 else 1.0)
+            k = rng.uniform(0.75, 1.35) if c[0] != 'p' else 0.35 + 1.25 * rng.random() ** 1.8
             r = {'m': 0.2, 'a': 0.4, 'p': 0.3}[c[0]] * k
-            if not contains_xy(libre, x, y) or L.pista.distance(Point(x, y)) < 0.4 + r or any(math.hypot(x - a_, y - b_) < r + q * 0.85 for a_, b_, q in ocup):
+            if not contains_xy(libre, x, y) or L.pista.distance(Point(x, y)) < 0.48 + r * 1.3 or any(math.hypot(x - a_, y - b_) < r + q * 0.85 for a_, b_, q in ocup):
                 continue
             if any(z.buffer(-0.1).contains(Point(x, y)) for z in LOSAS) and rng.random() < 0.8:
                 continue
@@ -890,6 +929,7 @@ def main():
         T.peña(R, rng, x, -z, r, alt(x, z) + h, alt(x, z) - 0.9, 0.7, tierra=0.3)
     vec = vecinas(R, rng)
     lejania(R, rng)
+    R.sin_espaldas()
     print('roca', R.tris())
     hora('roca')
 
@@ -917,6 +957,7 @@ def main():
         A.tipo(f'saguaro{v}', f'vis_saguaro{v}', props.saguaro, variante=v)
         A.tipo(f'piedra{v}', f'vis_piedra{v}', props.piedra, variante=v, seed=v)
         A.tipo(f'cajas{v}', f'vis_cajas{v}', props.carro_o_caja, variante=v)
+    A.tipo('piedra3', 'vis_piedra3', props.piedra, variante=0, seed=11)
     A.tipo('nopal', 'vis_nopal', props.nopal)
     A.tipo('agave0', 'nocast_agave0', props.agave, seed=1)
     A.tipo('agave1', 'nocast_lod1_agave1', props.agave, seed=2)
@@ -938,7 +979,7 @@ def main():
         base = Pm[Pm[:, 2] < 0.02]
         cs, sn = math.cos(rot) * k, math.sin(rot) * k
         hs = [piso(x + px * cs - py * sn, -z + px * sn + py * cs, desde) for px, py in base[::max(1, len(base) // 14), :2]]
-        if None in hs:
+        if None in hs or (max(hs) - min(hs) > 0.3 and c[0] in 'gpma' and c != 'molino'):
             return
         A.pon(c, x, -z, min(hs) + 0.02, rot, k)
 
@@ -951,7 +992,7 @@ def main():
     asp_ob.rotation_euler, asp_ob.scale = (0, 0, gm), (1.12,) * 3
     # vida en las mesas vecinas
     for g, f, el in vec:
-        for c, n in (('saguaro0', 1), ('saguaro1', 1), ('mata', 5), ('arbusto', 2), ('agave0', 1), ('grupo', 1), ('piedra0', 2), ('piedra1', 1)):
+        for c, n in ((rng.choice(('saguaro0', 'saguaro1')), 1), ('mata', 4), ('arbusto', 1), ('agave0', 1), ('grupo', rng.choice((0, 1))), ('piedra0', 1), ('piedra1', 1)):
             for _ in range(n):
                 for _ in range(12):
                     x0, y0, x1, y1 = g.bounds
@@ -972,8 +1013,10 @@ def main():
     # nodos
     for nombre, clave, mat, ang, br in (('floor_cesped', 'cesped', 'cesped', 40, False), ('nocast_tierra', 'tierra', 'tierra', 50, False), ('vis_sillares', 'sillar', 'sillar', 40, False)):
         M[clave].construir(nombre, mats[mat], ang, br)
+    for k, t in R.saca_tapas(4 / 3).trozos(lambda c: 'n' if c.y > 0 else 's').items():
+        t.construir(f'nocast_tapas_{k}', mats['tierra'], 34)
     for k, t in R.trozos(cuadrante).items():
-        t.construir(('nocast_' if 'lejos' in k else 'vis_') + f'roca_{k}', mats['canon'], 34, True)
+        t.construir(('nocast_' if 'lejos' in k else 'vis_') + f'roca_{k}', mats['canon'], 41, True)
     pil.construir('vis_pilotes', mats['pilote'], 20, True)
     W.build('vis_madera', mats['madera'])
     Lo.build('nocast_losas', mats['piedra'])
@@ -990,13 +1033,24 @@ def main():
         por[k] = por.get(k, 0) + cuenta(o)
     print({k: v for k, v in sorted(por.items(), key=lambda q: -q[1])})
     print('triangulos dibujados', sum(por.values()))
+    hora('nodos')
     os.makedirs(os.path.dirname(os.path.abspath(a.glb)), exist_ok=True)
+    obra = os.path.join(a.tmp, 'canon-blender.glb')  # se monta aparte: el juego puede tener abierto el de verdad
     bpy.ops.export_scene.gltf(
-        filepath=a.glb, export_format='GLB', export_yup=True, export_apply=True, export_vertex_color='MATERIAL', export_all_vertex_colors=False,
+        filepath=obra, export_format='GLB', export_yup=True, export_apply=True, export_vertex_color='MATERIAL', export_all_vertex_colors=False,
         export_lights=False, export_cameras=False, export_draco_mesh_compression_enable=False, export_extras=True, export_image_format='WEBP',
-        export_image_quality=80, export_tangents=False, export_animations=False)
-    kit.pack_glb(a.glb)
-    j = instanciar(a.glb)
+        export_image_quality=72, export_tangents=False, export_animations=False)
+    indices_propios(obra)
+    kit.pack_glb(obra)
+    j = instanciar(obra)
+    for intento in range(20):
+        try:
+            shutil.copyfile(obra, a.glb)
+            break
+        except OSError:
+            if intento == 19:
+                raise
+            time.sleep(0.5)
     print('vertices', quien_vertices(j))
     print('imagenes', {i.get('name'): j['bufferViews'][i['bufferView']]['byteLength'] for i in j['images']})
     q = next(nd for nd in j['nodes'] if nd['name'].startswith('anim_spin_')).get('rotation', [0, 0, 0, 1])

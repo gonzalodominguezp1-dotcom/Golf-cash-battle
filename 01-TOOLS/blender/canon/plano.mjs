@@ -19,7 +19,8 @@ o.push(mesa([[-3.6, -10.4], [-0.6, -9], [-1.4, -5], [6.6, -4.6], [7, -9.4], [1.5
 o.push(mesa([[12.2, 3.8], [16, 4], [19, 2], [19, -8], [16, -9.8], [11.4, -9.4], [11, -4.8], [13, -3.8], [13, -0.8], [12.2, -0.8]], '#cf7a50'));
 // vacío que salta la bola y pista
 for (const p of c.pits) o.push(`<polygon points="${P(p.poly)}" fill="#3a1d16" opacity=".5"/>`);
-const holes = c.pits.map((p) => `M${p.poly.map(([x, z]) => `${X(x)} ${Y(z)}`).join('L')}Z`).join('');
+const west = Math.min(...c.outline.filter(([, z]) => z < -7 && z > -9.4).map(([x]) => x)); // el vacío se sale 3 cm del contorno
+const holes = c.pits.map((p) => `M${p.poly.map(([x, z]) => `${X(Math.max(x, west))} ${Y(z)}`).join('L')}Z`).join('');
 o.push(`<path fill-rule="evenodd" fill="#4c9a3a" d="M${c.outline.map(([x, z]) => `${X(x)} ${Y(z)}`).join('L')}Z${holes}"/>`);
 for (const d of c.model.decks) { const l = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) * K, x = Math.min(d.a[0], d.b[0]); o.push(`<rect x="${X(x)}" y="${Y(d.a[1] - d.w / 2)}" width="${l}" height="${d.w * K}" fill="url(#tablas)"/>`); }
 for (const s of c.slopes) { o.push(rect(s, 'fill="#fff" opacity=".2"')); for (let i = -1; i <= 1; i++) { const x = s.x + i * s.w / 3.4, k = -s.dir[0] * .28; o.push(`<polyline points="${P([[x - k, s.z - .45], [x + k, s.z], [x - k, s.z + .45]])}" fill="none" stroke="#fff" stroke-width="5"/>`); } }
@@ -56,11 +57,11 @@ const px = W * K + 34; let y = 74; const q = [];
 const line = (t, s = 23, a = 'fill="#f6e7d6"', dy = 34) => { q.push(`<text x="${px}" y="${y}" font-size="${s}" ${a}>${t}</text>`); y += dy; };
 const key = (sw, t) => { q.push(`<g transform="translate(${px},${y - 20})">${sw}</g><text x="${px + 62}" y="${y}" font-size="22" fill="#f6e7d6">${t}</text>`); y += 42; };
 line('El Gran Cañón', 50, 'fill="#fff" font-weight="800"', 42); line('Plano desde arriba · escala real', 22, 'fill="#e9b48f"', 58);
-line(`Par ${c.par}  ·  Máximo ${c.maxStrokes}`, 34, 'fill="#ffd34d" font-weight="700"', 44); line('Mínimo encontrado: 4 golpes'); line('Media simulada: 11,2 golpes'); line('Tamaño: 34 × 32 m', 23, undefined, 62);
+line(`Par ${c.par}  ·  Máximo ${c.maxStrokes}`, 34, 'fill="#ffd34d" font-weight="700"', 44); line('Mínimo encontrado: 4 golpes'); line('Media simulada: 8,9 golpes'); line('Tamaño: 34 × 32 m', 23, undefined, 62);
 line('Los tres caminos', 30, 'fill="#fff" font-weight="700"', 44); const dash = (k) => `<path d="M0 12h48" stroke="${k}" stroke-width="7" stroke-dasharray="14 8"/>`;
-key(dash('#ff4d4d'), 'Molino: salto directo al green'); line('  media 12 · el viento da el impulso', 20, 'fill="#e9b48f"', 40);
-key(dash('#ffd34d'), 'Tonel y salto corto'); line('  media 10 · floja, cae al vacío', 20, 'fill="#e9b48f"', 40);
-key(dash('#5ab8ff'), 'Torre: por los puentes, sin saltos'); line('  media 14 · la más larga y segura', 20, 'fill="#e9b48f"', 56);
+key(dash('#ff4d4d'), 'Molino: salto directo al green'); line('  media 11 · el viento da el impulso', 20, 'fill="#e9b48f"', 40);
+key(dash('#ffd34d'), 'Tonel y salto corto'); line('  media 9 · floja, cae al vacío', 20, 'fill="#e9b48f"', 40);
+key(dash('#5ab8ff'), 'Torre: por los puentes, sin saltos'); line('  media 13 · la más larga y segura', 20, 'fill="#e9b48f"', 56);
 line('Leyenda', 30, 'fill="#fff" font-weight="700"', 44);
 key('<rect width="48" height="24" fill="#d9d0c3"/>', 'Muro de piedra'); key('<rect width="48" height="24" fill="url(#tablas)"/>', 'Puente de madera con barandilla'); key('<rect width="48" height="24" fill="#39c6e6"/>', 'Viento: acelera la bola'); key('<rect width="48" height="24" fill="#8a5a2f"/><path d="M24 2l-12 18h24z" fill="#ffd34d"/>', 'Rampa de salto'); key('<rect width="48" height="24" fill="#4c9a3a"/><path d="M12 3l12 9l-12 9M26 3l12 9l-12 9" fill="none" stroke="#fff" stroke-width="4"/>', 'Cuesta (la flecha sube)'); key('<ellipse cx="24" cy="12" rx="24" ry="12" fill="#efd49a"/>', 'Arena: frena'); key('<circle cx="24" cy="12" r="13" fill="#8b8078"/>', 'Roca: rebota'); key('<rect width="48" height="24" fill="#3a1d16"/>', 'Vacío: repites el golpe'); key('<circle cx="24" cy="12" r="11" fill="#2f7d3b"/>', 'Cactus'); key('<circle cx="24" cy="12" r="10" fill="#ffd97a"/>', 'Farol encendido');
 y += 14; line('La roca es orientativa: su forma', 20, 'fill="#e9b48f"', 27); line('final se modela en Blender.', 20, 'fill="#e9b48f"', 27);
