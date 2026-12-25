@@ -1,6 +1,6 @@
 # Nürburgring corto (Blender) — Modo Carrera
 
-Modelo visual del circuito **Nürburgring corto** (`src/game/race/`). El trazado y los 15 turbos salen del plano numerado
+Modelo visual del circuito **Nürburgring corto** (`src/game/race/`). El trazado y los 9 turbos salen del plano numerado
 (`trace.py`); la pista se dibuja con las piezas del karting (`../karting/build_karting.py`, importado) y el entorno es propio.
 
 ## Regenerar

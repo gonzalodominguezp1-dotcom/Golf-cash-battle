@@ -7,7 +7,7 @@ register('maps', {
   raceNew: 'NUEVO',
   // por circuito (ids de src/game/race/raceTracks.js); el título de la tarjeta es el nombre del circuito
   'raceAlt_nurburgring-corto': 'Circuito de carreras Nürburgring corto',
-  'raceSub_nurburgring-corto': 'Modo Carrera · 15 turbos · 1 vuelta contra 7 rivales · gana el mejor tiempo',
+  'raceSub_nurburgring-corto': 'Modo Carrera · 9 turbos · 1 vuelta contra 7 rivales · gana el mejor tiempo',
   'raceAlt_angel-burgueno': 'Circuito de karting Ángel Burgueño',
   'raceSub_angel-burgueno': 'Modo Carrera · 7 turbos · 1 vuelta contra 7 rivales · gana el mejor tiempo',
   racePlay: 'Correr',

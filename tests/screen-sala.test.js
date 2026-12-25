@@ -674,7 +674,7 @@ test('sala: la ventana de mapa (real) es un diálogo accesible: orden, foco, ele
   assert.equal(card().getAttribute('aria-modal'), 'true');
   assert.ok(card().getAttribute('aria-labelledby'));
   assert.deepEqual(tracks().map((b) => b.dataset.raceTrack), ['nurburgring-corto', 'angel-burgueno']);
-  assert.match(card().innerHTML, /carrera-nurburgring\.webp[\s\S]*Nürburgring corto[\s\S]*15 turbos/);
+  assert.match(card().innerHTML, /carrera-nurburgring\.webp[\s\S]*Nürburgring corto[\s\S]*9 turbos/);
   assert.equal(dom.doc.activeElement, tracks()[0]);
   fire(tracks()[0], 'keydown', { key: 'Escape' });
   assert.equal(h.closed, true);

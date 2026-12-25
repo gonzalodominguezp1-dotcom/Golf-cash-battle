@@ -2,7 +2,7 @@
 #
 # CENTER_PLAN es el eje de la pista sacado de los propios píxeles del plano (esqueleto del trazo negro, plano llevado a
 # 2000 px de ancho), no un calco a mano. Aquí se pasa a metros, se abren las curvas más cerradas que R_MIN y se ensancha.
-# BOOST_MARKS son los números 1..15 del plano: hay UN turbo por número, en el punto del eje más cercano a él.
+# BOOST_MARKS son los números del plano que llevan turbo: va en el punto del eje más cercano a él.
 #
 # Salen layout.json (lo lee build_nurburgring.py) y src/game/race/nurburgringTrack.data.js (física, bots y vueltas).
 # Uso: python3 01-TOOLS/blender/nurburgring/trace.py [--png overlay.png plano.jpg]   (numpy, shapely; Pillow para --png)
@@ -64,10 +64,10 @@ CENTER_PLAN = [
     (1632, 244.4), (1643.1, 255.8), (1647.4, 271), (1644.1, 286.5), (1634.8, 299.4), (1622.4, 309.4), (1608, 316.3), (1593, 321.8),
     (1577.9, 327.2), (1562.8, 332.4), (1547.7, 337.6), (1532.6, 343),
 ]
-# centro de cada número del plano (1..15)
+# centro de los números del plano que llevan turbo, en el orden de la vuelta. El plano trae 15; se quitó uno de cada pareja
+# pegada (2, 4, 6, 9, 10 y 14, a 4-12 m de su vecino): quedan 9, a 21 m o más por la pista, y los carteles van del 1 al 9.
 BOOST_MARKS = [
-    (968, 527), (1049, 391), (942, 357), (987, 411), (769, 712), (818, 834), (328, 943), (584, 786), (620, 691), (824, 462),
-    (748, 326), (1073, 143), (1412, 268), (1449, 179), (1681, 274),
+    (968, 527), (942, 357), (769, 712), (328, 943), (584, 786), (748, 326), (1073, 143), (1412, 268), (1681, 274),
 ]
 # calle de boxes (gris en el plano, corrida ~25 px hacia dentro: la pista del juego es más ancha), solo decorado
 PIT_PLAN = [(1530, 238), (1572, 254), (1580, 272), (1560, 286), (1470, 317), (1350, 359), (1230, 401), (1140, 433), (1085, 452)]
@@ -147,7 +147,7 @@ def main():
             if shapes[i].distance(shapes[j]) <= 0.4:
                 raise SystemExit(f'turbos {j + 1} y {i + 1} pegados: {[(round(float(boosts[q]["x"]) / SCALE + ORIGIN[0]), round(float(boosts[q]["z"]) / SCALE + ORIGIN[1]), boosts[q]["dist"]) for q in (j, i)]}')
     order = [b['i'] for b in boosts]
-    assert order == sorted(order), f'los turbos no siguen el orden 1..15: {order}'
+    assert order == sorted(order), f'los turbos no siguen el orden de la vuelta: {order}'
 
     pit = m_(PIT_PLAN)
     pit_m, _ = resample(catmull_open(pit, 8), 0.25)
@@ -207,7 +207,7 @@ def main():
     }
     with open(os.path.join(ROOT, 'src', 'game', 'race', 'nurburgringTrack.data.js'), 'w', encoding='utf-8', newline='\n') as f:
         f.write('// GENERADO por 01-TOOLS/blender/nurburgring/trace.py desde el plano numerado: no lo edites a mano.\n'
-                '// Nürburgring corto (modo carrera). Metros del juego: x a la derecha, z hacia abajo del plano. boosts[k] = número k + 1.\n'
+                '// Nürburgring corto (modo carrera). Metros del juego: x a la derecha, z hacia abajo del plano. boosts[k] = cartel k + 1.\n'
                 f'export const NURBURGRING_TRACK = {json.dumps(game, separators=(",", ":"))};\n')
     o = np.array(outline)
     print(f'{length:.1f} m, radio mínimo {r_min:.2f}, contorno {len(outline)}, isla {len(holes[0])} ({island.area:.0f} m2), '

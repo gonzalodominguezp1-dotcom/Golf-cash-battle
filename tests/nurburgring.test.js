@@ -1,4 +1,4 @@
-// Modo carrera, Nürburgring corto: 15 turbos sobre su número del plano, parrilla, sentido, misma velocidad que el
+// Modo carrera, Nürburgring corto: 9 turbos sobre su número del plano, parrilla, sentido, misma velocidad que el
 // Burgueño y que un bot completa la vuelta sin salirse.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,16 +25,17 @@ test('nürburgring: es el primero del catálogo y sin circuito (versión vieja) 
   assert.equal(raceTrackId('no-existe'), 'angel-burgueno');
 });
 
-test('nürburgring: 15 turbos en orden sobre la línea central, cada uno junto a su número del plano', () => {
-  assert.equal(course.boosts.length, 15);
-  assert.equal(corners.length, 15);
+test('nürburgring: 9 turbos en orden sobre la línea central, cada uno junto a su número del plano', () => {
+  assert.equal(course.boosts.length, 9);
+  assert.equal(corners.length, 9);
   course.boosts.forEach((b, k) => {
     assert.ok(Math.min(...C.map((c) => dist(c, [b.x, b.z]))) < 0.3, `turbo ${k + 1}: fuera de la línea central`);
     const d = dist([b.x, b.z], corners[k]);
     assert.ok(d < 5.1, `turbo ${k + 1}: a ${d.toFixed(2)} m de su número`);
   });
-  // en el orden de la vuelta: la posición sobre la línea central crece del 1 al 15 (con una sola vuelta al índice 0)
+  // en el orden de la vuelta: la posición sobre la línea central crece del 1 al 9 (con una sola vuelta al índice 0)
   const at = course.boosts.map((b) => nearestSample(C, b.x, b.z));
+  for (let k = 1; k < at.length; k++) assert.ok((at[k] - at[k - 1]) * (course.race.length / C.length) > 20, `turbos ${k} y ${k + 1} muy juntos`);
   assert.equal(at.filter((i, k) => at[(k + 1) % at.length] < i).length, 1, `orden: ${at}`);
 });
 

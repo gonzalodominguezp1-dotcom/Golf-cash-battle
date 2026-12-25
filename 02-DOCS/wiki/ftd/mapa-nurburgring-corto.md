@@ -17,7 +17,8 @@ que el Ángel Burgueño (`goldenHour`), un entorno mucho más lleno y sin empeor
   el segundo, con las 15 curvas numeradas. El eje sale de los píxeles del plano, no de un calco a mano.
 - **Medidas:** 311 m, 3,2 m de ancho, radio mínimo 2,24 m. Para que quepa ese ancho se abrieron las horquillas 1 y 13-14 y
   se separaron hasta 0,8 m los dos tramos entre las curvas 6-7 y 7-8.
-- **Turbos:** 15, en el punto de la pista más cercano a cada número (a 2-3 m del rótulo; el 1, a 5 m). Mismo tamaño y
+- **Turbos:** 9. Había 15, uno por número, y el usuario pidió separar o quitar los muy juntos: se quitaron 2, 4, 6, 9, 10 y 14
+  (a 4-12 m de su vecino) sin mover el resto. Quedan a 21 m o más por la pista, con carteles del 1 al 9. Van en el punto de la pista más cercano a cada número (a 2-3 m del rótulo; el 1, a 5 m). Mismo tamaño y
   velocidad que en el Burgueño (`BOOST_SPEED`).
 - **Catálogo:** `src/game/race/raceTracks.js` manda en el orden de Mapas y de la ventana de la sala. `raceCourse({ slot, track })`.
 - **Sala:** «Empezar carrera» abre `raceTrackDialog.js`; el circuito viaja en el `start` de `RaceRoom`. Sin circuito (versión
@@ -29,7 +30,7 @@ Modelo, contenido del entorno y medidas de dibujo: `01-TOOLS/blender/nurburgring
 ## Comprobado
 
 - [x] Suite completa: 2536 pruebas, 0 fallos (`tests/nurburgring.test.js` es la del circuito)
-- [x] Bots de nivel 0,55 a 0,95 acaban la vuelta entre 0:49 y 6:29 (límite 7:00)
+- [x] 200 de 200 rivales acaban la vuelta, entre 1:15 y 2:29 (mediana 1:38; límite 7:00)
 - [x] Navegador, modo local: `#carrera`, Mapas, ventana de la sala (backend falso), tiro con ratón y turbo (3 a 21,9 m/s)
 - [x] Los turbos no se veían desde lejos ni en «Ver mapa»: el asfalto no era la segunda capa del suelo y los tapaba.
   Arreglado en el modelo; lo vigila `tests/race-capas-turbo.test.js`

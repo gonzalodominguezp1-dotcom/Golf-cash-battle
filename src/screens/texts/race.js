@@ -27,7 +27,7 @@ register('race', {
   pickHint: 'La carrera empieza al momento para toda la sala.',
   pickCancel: 'Cancelar',
   pickChosen: 'Elegido',
-  'pickInfo_nurburgring-corto': '15 turbos · 311 m',
+  'pickInfo_nurburgring-corto': '9 turbos · 311 m',
   'pickInfo_angel-burgueno': '7 turbos · 251 m',
   retry: 'Otra carrera',
   maps: 'Mapas',

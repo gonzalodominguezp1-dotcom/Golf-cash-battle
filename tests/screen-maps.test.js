@@ -212,7 +212,7 @@ test('mapas: las dos primeras tarjetas son las de carrera (Nürburgring y luego 
   mount(root, ctx, {});
   await flush();
   const cards = host(root).innerHTML.split('<article class="map-card').slice(1);
-  assert.match(cards[0], /map-card--race[\s\S]*Nürburgring corto[\s\S]*courses\/carrera-nurburgring\.webp[\s\S]*15 turbos/);
+  assert.match(cards[0], /map-card--race[\s\S]*Nürburgring corto[\s\S]*courses\/carrera-nurburgring\.webp[\s\S]*9 turbos/);
   assert.match(cards[1], /map-card--race[\s\S]*Circuito Ángel Burgueño<\/h2>[\s\S]*courses\/carrera-karting\.webp[\s\S]*7 turbos/);
   assert.match(cards[2], /map-card--roulette/);
   assert.equal(cards.length, COURSES.length + RACE_TRACKS.length + 1);

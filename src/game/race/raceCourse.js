@@ -11,7 +11,7 @@ import { BURGUENO_ID, NURBURGRING_ID, RACE_TRACKS, raceTrackId } from './raceTra
 
 export const RACE_LAPS = 1;
 /** Sin acabar en este tiempo (s), fuera de carrera. */
-export const RACE_TIME_LIMIT = 7 * 60; // los rivales tardan ~1:20 (Burgueño) y ~0:45 (Nürburgring); con 3,2 m de ancho un humano torpe tarda bastante más
+export const RACE_TIME_LIMIT = 7 * 60; // los rivales tardan ~1:20 (Burgueño) y ~1:40 (Nürburgring); con 3,2 m de ancho un humano torpe tarda bastante más
 /** Cuenta atrás del semáforo antes de la salida (s). */
 export const RACE_COUNTDOWN = 3;
 /** Rivales en pista (bots). */
@@ -27,7 +27,7 @@ function tangent(T, i) {
 
 /**
  * Turbos: los coloca el trace.py de cada circuito (*Track.data.js: x, z, w, d, dir, r, pieces) sobre las marcas de su plano
- * (7 en el Burgueño, los 15 números en Nürburgring). Cada uno es un tramo de pista de 2,6 m x 2,6 m que sigue la curva y empuja en el sentido de carrera. speed: velocidad a la que el turbo deja de empujar (m/s).
+ * (7 en el Burgueño, 9 de los números en Nürburgring). Cada uno es un tramo de pista de 2,6 m x 2,6 m que sigue la curva y empuja en el sentido de carrera. speed: velocidad a la que el turbo deja de empujar (m/s).
  */
 export const BOOST_SPEED = 18;
 // cada turbo va en piezas convexas que siguen la curva (pieces: p = 4 vértices, dir = tangente local): cada pieza lleva
@@ -104,10 +104,10 @@ const NURBURGRING_ZONES = [
   { poly: [[63.0, -10.5], [60.2, -9.3], [59.0, -6.5], [62.7, 3.9], [67.2, 2.5], [66.8, -7.7], [65.5, -9.6]] }, // helipuerto
   { poly: [[-24.0, -14.3], [-26.7, -13.3], [-28.0, -9.8], [-27.1, -7.4], [-25.0, -6.5], [-22.0, -7.1], [-20.6, -9.1], [-22.2, -13.7]] }, // estanque
   { poly: [[-76.0, 2.4], [-84.5, 7.7], [-86.9, 13.2], [-90.2, 31.6], [-84.4, 40.2], [-68.4, 41.8], [-65.6, 40.7], [-59.8, 13.4], [-59.8, 7.8], [-61.4, 4.5]] }, // pueblo
-  { poly: [[2.9, 17.0], [-8.0, 17.7], [-11.7, 25.4], [-12.4, 29.2], [-11.2, 38.0], [-8.9, 39.3], [-5.2, 40.4], [-0.6, 39.7], [14.3, 35.6], [17.5, 32.9], [17.0, 30.7], [9.8, 23.1]] }, // camping sur
-  { poly: [[-15.2, 31.7], [-33.1, 33.5], [-44.2, 42.1], [-44.1, 43.7], [-36.9, 43.8], [-15.1, 41.4]] }, // camping 7
-  { poly: [[18.1, -51.4], [8.6, -50.7], [9.4, -45.2], [11.5, -41.9], [16.6, -39.5], [33.2, -36.5], [56.2, -38.4], [56.2, -43.9], [48.7, -47.6], [38.0, -49.4]] }, // camping norte
-  { poly: [[-36.3, 4.8], [-45.1, 4.6], [-48.4, 5.8], [-51.2, 6.9], [-58.3, 11.5], [-57.0, 20.3], [-42.9, 15.9], [-37.2, 12.9], [-34.7, 8.6], [-34.4, 6.4]] }, // camping 9
+  { poly: [[0.7, 16.9], [-8.0, 17.7], [-9.7, 21.0], [-12.4, 29.1], [-12.6, 34.5], [-12.5, 36.2], [-10.5, 39.5], [-6.6, 40.2], [11.2, 37.0], [17.5, 32.9], [17.1, 30.7], [11.9, 24.3]] }, // camping sur
+  { poly: [[-19.5, 30.4], [-32.4, 33.2], [-44.6, 41.4], [-44.9, 43.0], [-36.3, 43.6], [-15.4, 40.8], [-15.2, 31.8]] }, // camping 7
+  { poly: [[19.8, -51.4], [8.3, -51.0], [9.8, -43.4], [16.0, -40.3], [28.9, -37.1], [37.4, -36.3], [53.3, -37.3], [56.2, -38.4], [56.2, -43.9], [46.0, -48.0]] }, // camping norte
+  { poly: [[-41.9, 4.1], [-47.3, 5.1], [-57.3, 10.9], [-56.8, 20.1], [-55.0, 20.6], [-42.8, 16.8], [-36.0, 11.7], [-34.8, 5.0]] }, // camping 9
   { poly: [[58.1, 3.7], [45.2, 8.6], [48.9, 18.3], [61.8, 13.4]] }, // campo 0
   { poly: [[38.5, 26.0], [23.5, 31.1], [25.5, 37.0], [40.5, 31.9]] }, // campo 1
   { poly: [[-60.9, -48.4], [-67.0, -37.2], [-53.1, -29.6], [-47.0, -40.8]] }, // campo 2
@@ -129,7 +129,7 @@ const NURBURGRING_ZONES = [
 const TRACKS = {
   [NURBURGRING_ID]: {
     data: NURBURGRING_TRACK, url: '/models/nurburgring-blender.glb', zones: NURBURGRING_ZONES,
-    tip: 'Una vuelta a Nürburgring. ¡Gana el mejor tiempo! Hay un turbo azul en cada una de las 15 curvas',
+    tip: 'Una vuelta a Nürburgring. ¡Gana el mejor tiempo! Los turbos azules te lanzan',
   },
   [BURGUENO_ID]: {
     data: KART_TRACK, url: '/models/karting-blender.glb', zones: KARTING_ZONES,
