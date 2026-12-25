@@ -1,9 +1,10 @@
+import { raceTrackId } from '../game/race/raceTracks.js';
 import { skinLook } from '../game/rivalSkins.js';
 
 /**
  * Carrera en sala: canal en tiempo real (Supabase Realtime, broadcast) del grupo.
  * - «hello»: cada jugador dice qué skin de bola lleva ahora (se repite al llegar alguien nuevo).
- * - «start»: cualquiera arranca la carrera con una semilla y el orden de la parrilla (nombres).
+ * - «start»: cualquiera arranca la carrera con una semilla, el orden de la parrilla (nombres) y el circuito.
  * - «finish»: al acabar, cada uno manda su tiempo, y todos ven la misma clasificación.
  * Los tiros en directo van por LiveRoom (src/match/LiveRoom.js). Si el canal falla, tu carrera sigue igual.
  */
@@ -28,7 +29,8 @@ export class RaceRoom {
         if (!payload || !Number.isFinite(payload.seed) || !Array.isArray(payload.order)) return;
         if (payload.skin) this.skins.set(payload.name, skinLook(payload.skin));
         this.finishes.clear();
-        this.onStart?.({ seed: payload.seed, order: payload.order.filter((n) => typeof n === 'string').slice(0, 8) });
+        // las versiones anteriores no mandan circuito: raceTrackId deja el Burgueño, el único que tienen
+        this.onStart?.({ seed: payload.seed, order: payload.order.filter((n) => typeof n === 'string').slice(0, 8), track: raceTrackId(payload.track) });
       })
       .on('broadcast', { event: 'finish' }, ({ payload }) => {
         if (!payload || typeof payload.name !== 'string' || payload.name === this.name) return;
@@ -52,9 +54,9 @@ export class RaceRoom {
     return this.skins.get(name) ?? skinLook(null);
   }
 
-  start(seed, order) {
+  start(seed, order, track) {
     this.finishes.clear();
-    this.#send('start', { seed, order, name: this.name, skin: this.mySkin });
+    this.#send('start', { seed, order, track: raceTrackId(track), name: this.name, skin: this.mySkin });
   }
 
   finish({ time, strokes }) {
