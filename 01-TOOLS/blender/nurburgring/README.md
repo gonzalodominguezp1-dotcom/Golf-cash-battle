@@ -34,8 +34,8 @@ python3 01-TOOLS/blender/nurburgring/build_nurburgring.py --tmp <carpeta>
 - Una malla por material y sector (35 nodos, 30 en Bajo). `nocast_lod1_*` es el detalle que solo sale en Media y Alta.
 - `atlas.py` pinta (PIL) una textura de 1024 px con público, vallas, pantallas, fachadas y ruedas: una fila de público es un
   solo rectángulo. Otra imagen pequeña dice qué brilla (ventanas, pantallas, luces).
-- Alturas del suelo: campo 0, césped segado +1,2 cm, grava +2, carretera +3, pintura +5. Hay una solera a -4 cm bajo la pista
-  que tapa las juntas entre asfalto y goma. La capa del motor va por la altura **media** del nodo: no juntes la solera con el asfalto.
+- Alturas del suelo: campo 0, carretera +1 cm, césped segado +1,4, grava +2, pintura +3. Hay una solera a -4 cm bajo la pista
+  que tapa las juntas entre asfalto y goma. La capa del motor va por la altura **media** del nodo: no juntes la solera con el asfalto. El asfalto tiene que ser la segunda capa: si no, tapa los turbos vistos de lejos.
 - `cuantiza()` pasa posiciones a 16 bits y uv del atlas a 16 bits (KHR_mesh_quantization): sin Draco ni meshopt.
 
 ## Rendimiento

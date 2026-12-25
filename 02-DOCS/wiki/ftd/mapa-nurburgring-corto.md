@@ -31,6 +31,8 @@ Modelo, contenido del entorno y medidas de dibujo: `01-TOOLS/blender/nurburgring
 - [x] Suite completa: 2536 pruebas, 0 fallos (`tests/nurburgring.test.js` es la del circuito)
 - [x] Bots de nivel 0,55 a 0,95 acaban la vuelta entre 0:49 y 6:29 (límite 7:00)
 - [x] Navegador, modo local: `#carrera`, Mapas, ventana de la sala (backend falso), tiro con ratón y turbo (3 a 21,9 m/s)
+- [x] Los turbos no se veían desde lejos ni en «Ver mapa»: el asfalto no era la segunda capa del suelo y los tapaba.
+  Arreglado en el modelo; lo vigila `tests/race-capas-turbo.test.js`
 
 ## Pendiente
 

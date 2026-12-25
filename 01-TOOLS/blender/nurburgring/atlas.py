@@ -40,6 +40,54 @@ def texto(d, caja, s, col, margen=0.12, inclina=False):
     d.text((x + (w - b[2] - b[0]) / 2, y + (h - b[3] - b[1]) / 2), s, font=fuente(t), fill=rgb(col) if isinstance(col, int) else col)
 
 
+def persona(d, rng, cx, y1, alto, pie):
+    """Hincha visto de frente. pie: de cuerpo entero (los que pasean) o solo el torso (los de la grada)."""
+    ropa, piel, pelo = rgb(rng.choice(ROPA)), rgb(rng.choice(PIEL)), rgb(rng.choice(PELO))
+    k = alto / 100
+    r = lambda x0, ya, x1, yb, c: d.rounded_rectangle([cx + x0 * k, y1 - yb * k, cx + x1 * k, y1 - ya * k], radius=max(1, 5 * k), fill=c)
+    if pie:
+        pant = rgb(rng.choice([0x2b3550, 0x3a3f46, 0x6a5a44, 0x1c2030]))
+        r(-13, 0, -2, 46, pant), r(2, 0, 13, 46, pant)
+        b, t, c = 40, 76, 88
+    else:
+        b, t, c = 0, 58, 74
+    r(-17, b, 17, t, ropa)
+    if rng.random() < 0.3:
+        r(-17, b + 12, 17, b + 20, rgb(rng.choice(ROPA)))
+    brazos = rng.random()
+    for s in (-1, 1):
+        if brazos < 0.42 or (brazos < 0.6 and s > 0):  # brazos arriba
+            d.line([cx + s * 15 * k, y1 - (t - 6) * k, cx + s * 23 * k, y1 - (t + 26) * k], fill=ropa, width=max(2, int(8 * k)))
+            d.ellipse([cx + (s * 24 - 4) * k, y1 - (t + 32) * k, cx + (s * 24 + 4) * k, y1 - (t + 23) * k], fill=piel)
+        else:
+            r(s * 18 - 4, b + 8, s * 18 + 4, t - 3, ropa)
+    d.ellipse([cx - 11 * k, y1 - (c + 13) * k, cx + 11 * k, y1 - (c - 12) * k], fill=piel)
+    if rng.random() < 0.45:  # gorra
+        g = rgb(rng.choice(ROPA))
+        d.pieslice([cx - 12 * k, y1 - (c + 15) * k, cx + 12 * k, y1 - (c - 9) * k], 180, 360, fill=g)
+    else:
+        d.pieslice([cx - 12 * k, y1 - (c + 15) * k, cx + 12 * k, y1 - (c - 7) * k], 180, 360, fill=pelo)
+
+
+def acaba(im, luz, filas):
+    """Recorte limpio (sin halo negro en los bordes de lo recortado, que está en esas filas) y brillo a la mitad de tamaño."""
+    # el color bajo lo transparente: sin halo negro en los bordes recortados
+    fondo = im.convert('RGB').filter(ImageFilter.GaussianBlur(3))
+    a = im.getchannel('A')
+    ab = a.filter(ImageFilter.GaussianBlur(3))
+    base = Image.new('RGB', im.size, (120, 90, 80))
+    px, pa, pb = fondo.load(), ab.load(), base.load()
+    for yy in filas:
+        for xx in range(N):
+            if pa[xx, yy] > 8:
+                k = 255 / pa[xx, yy]
+                pb[xx, yy] = tuple(min(255, int(v * k)) for v in px[xx, yy])
+    base.paste(im.convert('RGB'), (0, 0), a.point(lambda v: 255 if v > 200 else 0))
+    a = a.point(lambda v: 255 if v > 110 else 0)
+    base.putalpha(a)
+    return base, luz.resize((N // 2, N // 2))
+
+
 def pinta():
     """(imagen RGBA con recorte, imagen RGB de brillo). Rellena REG."""
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0))
@@ -53,46 +101,18 @@ def pinta():
             e.rectangle([x, y, x + w - 1, y + h - 1], fill=(brillo, brillo, brillo))
         return (x, y, w, h)
 
-    def persona(cx, y1, alto, pie):
-        """Hincha visto de frente. pie: de cuerpo entero (los que pasean) o solo el torso (los de la grada)."""
-        ropa, piel, pelo = rgb(rng.choice(ROPA)), rgb(rng.choice(PIEL)), rgb(rng.choice(PELO))
-        k = alto / 100
-        r = lambda x0, ya, x1, yb, c: d.rounded_rectangle([cx + x0 * k, y1 - yb * k, cx + x1 * k, y1 - ya * k], radius=max(1, 5 * k), fill=c)
-        if pie:
-            pant = rgb(rng.choice([0x2b3550, 0x3a3f46, 0x6a5a44, 0x1c2030]))
-            r(-13, 0, -2, 46, pant), r(2, 0, 13, 46, pant)
-            b, t, c = 40, 76, 88
-        else:
-            b, t, c = 0, 58, 74
-        r(-17, b, 17, t, ropa)
-        if rng.random() < 0.3:
-            r(-17, b + 12, 17, b + 20, rgb(rng.choice(ROPA)))
-        brazos = rng.random()
-        for s in (-1, 1):
-            if brazos < 0.42 or (brazos < 0.6 and s > 0):  # brazos arriba
-                d.line([cx + s * 15 * k, y1 - (t - 6) * k, cx + s * 23 * k, y1 - (t + 26) * k], fill=ropa, width=max(2, int(8 * k)))
-                d.ellipse([cx + (s * 24 - 4) * k, y1 - (t + 32) * k, cx + (s * 24 + 4) * k, y1 - (t + 23) * k], fill=piel)
-            else:
-                r(s * 18 - 4, b + 8, s * 18 + 4, t - 3, ropa)
-        d.ellipse([cx - 11 * k, y1 - (c + 13) * k, cx + 11 * k, y1 - (c - 12) * k], fill=piel)
-        if rng.random() < 0.45:  # gorra
-            g = rgb(rng.choice(ROPA))
-            d.pieslice([cx - 12 * k, y1 - (c + 15) * k, cx + 12 * k, y1 - (c - 9) * k], 180, 360, fill=g)
-        else:
-            d.pieslice([cx - 12 * k, y1 - (c + 15) * k, cx + 12 * k, y1 - (c - 7) * k], 180, 360, fill=pelo)
-
     # público de la grada: 3 tiras de 30 hinchas
     for s in range(3):
         x, y, w, h = reg(f'grada{s}', 0, s * 72, N, 72, 46)
         d.rectangle([x, y + h - 9, x + w, y + h], fill=rgb([0x8a1f18, 0x1b3f86, 0x9a9a94][s]))
         for i in range(30):
             if rng.random() < 0.93:
-                persona(17 + i * 34 + rng.randint(-4, 4), y + h - 5 - rng.randint(0, 3), 58, False)
+                persona(d, rng, 17 + i * 34 + rng.randint(-4, 4), y + h - 5 - rng.randint(0, 3), 58, False)
     # gente de pie: 24 personas de cuerpo entero
     x, y, w, h = reg('gente', 0, 216, N, 84, 34)
     for i in range(24):
         if i % 6 != 5:
-            persona(21 + i * 42.6 + rng.randint(-8, 8), y + h, 76 + rng.randint(-6, 5), True)
+            persona(d, rng, 21 + i * 42.6 + rng.randint(-8, 8), y + h, 76 + rng.randint(-6, 5), True)
     # vallas con las marcas: 4 por fila, 2 filas
     for i, (t, f, c, k) in enumerate(MARCAS):
         x, y, w, h = reg(f'marca{i}', (i % 4) * 256, 300 + (i // 4) * 56, 256, 56, 40)
@@ -241,21 +261,7 @@ def pinta():
     x, y, w, h = reg('rueda_tapa', 144, 920, 96, 96)
     d.rectangle([x, y, x + w - 1, y + h - 1], fill=rgb(0x2c2e33))
     d.ellipse([x + 8, y + 8, x + 87, y + 87], fill=rgb(0x3c3f45)), d.ellipse([x + 26, y + 26, x + 69, y + 69], fill=rgb(0x0c0c0e))
-    # el color bajo lo transparente: sin halo negro en los bordes recortados
-    fondo = im.convert('RGB').filter(ImageFilter.GaussianBlur(3))
-    a = im.getchannel('A')
-    ab = a.filter(ImageFilter.GaussianBlur(3))
-    base = Image.new('RGB', im.size, (120, 90, 80))
-    px, pa, pb = fondo.load(), ab.load(), base.load()
-    for yy in list(range(0, 300)) + list(range(548, 692)):
-        for xx in range(N):
-            if pa[xx, yy] > 8:
-                k = 255 / pa[xx, yy]
-                pb[xx, yy] = tuple(min(255, int(v * k)) for v in px[xx, yy])
-    base.paste(im.convert('RGB'), (0, 0), a.point(lambda v: 255 if v > 200 else 0))
-    a = a.point(lambda v: 255 if v > 110 else 0)
-    base.putalpha(a)
-    return base, luz.resize((N // 2, N // 2))
+    return acaba(im, luz, list(range(0, 300)) + list(range(548, 692)))
 
 
 def uv(nombre, m=1.0):
