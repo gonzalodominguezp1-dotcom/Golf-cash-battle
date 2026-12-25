@@ -117,15 +117,14 @@ def franja_esquina(g0, g1):
 
 
 # ---------- bordes rotos ----------
+# las únicas zonas de caída: la bola vuelve al punto del golpe. Todo lo demás lleva muro
 # por fuera: el contorno se abre LABIO y esa franja es vacío. Por dentro: falta el muro, y al otro lado está el arroyo
 ROTO_FUERA = [
-    caja(12.5, -4.6, 12.5 + LABIO, -3.3),                        # este, junto al primer bloque
     franja_esquina(26, 50),                                      # la esquina, por fuera
 ]
 ROTO_DENTRO = [
     caja(9.3, -5.7, 9.7, -4.5),                                  # este, junto al segundo bloque
     caja(EJE - 1.2, HOYO[1] + R_PLAZA - 1.2, EJE + 1.2, HOYO[1] + R_PLAZA + 0.2),   # el desagüe de la plaza, enfilado con la rampa
-    caja(EJE - 2.8, -9.5, EJE - 1.25, -9.1), caja(EJE + 1.25, -9.5, EJE + 2.8, -9.1),   # la plataforma, a los lados de la rampa
     caja(-3.4, 8.3, -0.9, 8.7),                                  # la escalera rota, frente a la salida
 ]
 
@@ -140,6 +139,23 @@ for linea in (borde.geoms if hasattr(borde, 'geoms') else [borde]):
     muros += [[a, b] for a, b in zip(pts, pts[1:]) if a != b]
 
 
+# openEdges no dibuja los muros cuyo punto medio cae en un vacío. Con el foso justo en el eje del muro lo decidía el
+# redondeo (faltaban tramos sueltos), así que se aparta HOLGURA. Llega hasta el borde solo donde falta el muro
+HOLGURA = 0.05
+vacio = Polygon(todo.interiors[0]).buffer(-HOLGURA, join_style='mitre')
+labios = [f.buffer(-HOLGURA, join_style='mitre') for f in ROTO_DENTRO]
+arroyo_vacio = unary_union([vacio, *(Polygon(todo.interiors[0]).intersection(f) for f in labios)])
+assert arroyo_vacio.geom_type == 'Polygon' and not arroyo_vacio.interiors, arroyo_vacio.geom_type
+
+
+def vacio_de_fuera(franja):
+    """La franja, algo más allá del contorno por fuera (allí el límite no lleva muro) y sin tocar los postes de sus extremos."""
+    postes = [Point(p) for p in contorno if Point(p).distance(franja) < 0.02 and Point(p).distance(suelo) < 0.02]
+    fuera = franja.buffer(HOLGURA, join_style='mitre').difference(suelo.buffer(2 * HOLGURA))
+    g = unary_union([franja, fuera]).difference(unary_union([p.buffer(HOLGURA, quad_segs=1) for p in postes]))
+    return max(g.geoms, key=lambda q: q.area) if hasattr(g, 'geoms') else g
+
+
 def pilar(x0, x1, z):
     """Base de un pilar: su cara queda en x0..x1 y z ± FONDO/2 (el muro engorda MURO por cada lado)."""
     a, b, c, d = cm(x0 + MURO), cm(x1 - MURO), cm(z - FONDO / 2 + MURO), cm(z + FONDO / 2 - MURO)
@@ -147,8 +163,9 @@ def pilar(x0, x1, z):
     return [[q[i], q[(i + 1) % 4]] for i in range(4)]
 
 
-# columnas caídas: obligan a ir de lado a lado por la calle inferior
-COLUMNAS = [[[2.0, 11.5], [2.5, 10.05]], [[6.2, 8.5], [5.7, 9.95]],  [[-6.5, -10.5], [-6.0, -11.95]]]
+# columnas caídas: obligan a ir de lado a lado por la calle inferior. Arrancan 15 cm dentro del borde: en el eje del muro,
+# el poste asomaba por fuera del mapa
+COLUMNAS = [[[2.05, 11.35], [2.5, 10.05]], [[6.15, 8.65], [5.7, 9.95]], [[-6.45, -10.65], [-6.0, -11.95]]]
 muros += COLUMNAS
 
 ax, az = ARCO_A
@@ -190,7 +207,7 @@ hoyo = dict(
     slopes=CUESTAS,
     mounds=[dict(x=HOYO[0], z=HOYO[1], top=0.3, base=1.3, accel=-1.3)],
     levels=[nivel(-15, -17, 15, -8, H2), nivel(-15, -8, -7, 4, H1), nivel(-7, -8, 7, 6, H1), nivel(7, -8, 15, -1.2, H1)],
-    pits=[dict(open=True, poly=arroyo)] + [dict(open=True, poly=anillo(f.exterior)) for f in ROTO_FUERA],
+    pits=[dict(open=True, poly=anillo(g.exterior)) for g in [arroyo_vacio, *map(vacio_de_fuera, ROTO_FUERA)]],
     # face: se entra hacia el norte y se sale hacia el sur, hacia la rampa
     # arch.b: centro del arco de salida, donde se dibuja el vórtice (solo visual: la física no lo lee)
     portals=[dict(a=list(ARCO_A), b=list(SALE), r=cm(R_PORTAL), face=[0, 1], arch=dict(b=list(ARCO_B)))],

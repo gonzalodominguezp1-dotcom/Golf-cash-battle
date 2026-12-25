@@ -16,7 +16,7 @@ TMP_RUNAS=/c/ruta/temporal        # fuera del repo
 
 | Archivo | Qué hace |
 |---|---|
-| `trazado.py`, `trazado.json` | El trazado del hoyo: la única fuente de medidas |
+| `trazado.py`, `trazado.json` | El trazado del hoyo: la única fuente de medidas. `malla.py` saca los fosos de `trazado.py`: en el JSON van 5 cm apartados del muro |
 | `malla.py` | Suelos, bordes de cimiento y terreno; falla si la altura no es la del motor (`altura_motor.mjs`) |
 | `texturas.py` | Todas las texturas, con sus normales |
 | `piezas.py` | Sillares, tubos, hojas, musgo y runas |

@@ -24,7 +24,7 @@ propio. Spec aprobada: [umbral-runico](../sdd/specs/umbral-runico.md). [Plan](..
 | Calle inferior | ir por el oeste, entrar en el portal o pasar junto a él hacia el este |
 | Oeste | más largo, con muros |
 | Portal | tiro preciso: sale en la plataforma, mirando a la rampa |
-| Este | runa de impulso, bloques que se deslizan y borde roto |
+| Este | runa de impulso, bloques que se deslizan y borde roto por dentro |
 | Plataforma, rampa y plaza | bajar hasta el hoyo sorteando el brasero |
 
 ## Cómo está hecho
@@ -51,6 +51,41 @@ Detalle en la [verificación](../sdd/verifications/umbral-runico-2026-12-25.md).
 - Dificultad (`difficulty-lab`, 600 partidas): libre 8,06; oeste 8,05; este 11,01; sin embocar en 20, 0,0 %.
 - Rivales: 200 de 200 embocan con habilidad 0,85 y con 0,6.
 - Pilares bajos junto a la salida y la plaza: altos, tapaban la cámara (`01-TOOLS/blender/runas/camaras.py`).
+
+## Correcciones tras jugarlo (2026-12-25)
+
+- Muros cortados: el foso iba justo por el eje de los muros y `openEdges` ocultaba tramos según el redondeo (toda la
+  barandilla este de la plaza y la rampa y casi todo el interior oeste). `trazado.py` lo aparta 5 cm (`HOLGURA`), como en
+  El Gran Cañón, y solo llega al borde donde falta el muro.
+- Muro fuera del mapa: los dos bordes rotos de fuera dibujaban su límite, flotando más allá del vacío. Ya no se dibuja.
+- Las columnas caídas arrancan 15 cm dentro del borde: su poste asomaba por fuera.
+- Musgo a rayas: la textura del muro (`runeWalls.js`) solo se repetía en un eje.
+- La física no cambia: mismas caídas y rebotes. Los huecos de `ROTO_DENTRO` y `ROTO_FUERA` son a propósito.
+
+### Muros en los límites (segunda ronda)
+
+Seis capturas del móvil con huecos marcados. Eran de `main`, sin el arreglo de arriba: cuatro ya estaban resueltos en la
+rama. En las otras dos quedaban zonas de caída que se leían como fallos, y ahora llevan muro:
+
+- El borde este por fuera, junto al primer bloque (x 12,5, z de -4,6 a -3,3).
+- Los dos lados de la rampa, en la plataforma (z -9,3).
+
+Quedan cuatro zonas de caída, y en ellas la bola vuelve al punto del golpe: el este por dentro (x 9,5), la esquina del
+sureste, el desagüe de la plaza y la escalera rota frente a la salida. Un test lo comprueba. Para abrir o cerrar una:
+`ROTO_FUERA` y `ROTO_DENTRO` en `trazado.py`.
+
+### En `malla.py`: falta reexportar el modelo
+
+Cambios hechos sin Blender. **El juego sigue con el `.glb` anterior** hasta que se regenere con los comandos de
+`01-TOOLS/blender/runas/README.md`.
+
+- `malla.py` fallaba con el trazado corregido: al apartar el foso 5 cm quedaba una tira de suelo que unía los dos macizos.
+  Ahora toma los fosos exactos de `trazado.py`.
+- Césped a picos en los puentes: las losas sueltas no llegaban al tablero. Cada extremo lleva 40 cm de piedra de lado a
+  lado y el borde con el césped se redondea.
+- Dientes al pie del muro (sureste y otros tramos de fuera): el terreno bajaba al foso justo en el borde y asomaba la
+  niebla. Ahora baja a mitad del macizo.
+- [ ] Regenerar `runas-blender.glb`, pasar `comprobar.py` y mirarlo en el juego
 
 ## Siguiente
 

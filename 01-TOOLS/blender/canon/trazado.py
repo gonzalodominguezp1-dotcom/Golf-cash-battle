@@ -142,7 +142,7 @@ course = dict(
     movers=[dict(x=6.6, z=5.6, w=0.7, d=0.6, axis='x', range=0.7, speed=1.2)],   # la vagoneta
     boosts=[dict(x=3.96, z=7.95, w=1.1, d=2, dir=[0, -1], speed=9),
             dict(x=-11, z=-3.6, w=1.7, d=1.8, dir=[0, -1], speed=8.6)],   # el viento del molino, hacia la rampa,
-    loops=[dict(x=3.6, z=5.6, dir=[0, -1], len=4.4, w=2.4, radius=1)],
+    loops=[dict(x=3.6, z=5.6, dir=[0, -1], len=4.4, w=1.6, radius=1)],
     ramps=[R_CENTRO, R_OESTE],
     slopes=[
         slope(-10.2, -6.4, 7.4, 2.9, -1, H_LOW, H_TEE),

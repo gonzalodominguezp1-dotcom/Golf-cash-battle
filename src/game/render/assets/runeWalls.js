@@ -304,7 +304,7 @@ export function runeWallMaterial(style = DEFAULT_STYLE, level = 'medium') {
     const tex = (d, space, name) => {
       const t = new THREE.DataTexture(d, TEX_W, TEX_H);
       t.colorSpace = space;
-      t.wrapS = THREE.RepeatWrapping;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; // el musgo la lee por posición en el mundo, en los dos ejes
       t.magFilter = THREE.LinearFilter;
       t.minFilter = THREE.LinearMipmapLinearFilter;
       t.generateMipmaps = true;

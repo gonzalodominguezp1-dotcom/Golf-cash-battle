@@ -10,7 +10,7 @@ const { buildCourse } = await import('../src/game/render/course.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { CUP_R, WALL_HALF } = await import('../src/game/physics.js');
 const { ARCH_CALLS, archOf, buildArchPortal } = await import('../src/game/render/assets/portalArco.js');
-const { runeJoint, runeRuns, runeWallGeometry } = await import('../src/game/render/assets/runeWalls.js');
+const { runeJoint, runeRuns, runeWallGeometry, runeWallMaterial } = await import('../src/game/render/assets/runeWalls.js');
 const { makeWallCorner } = await import('../src/game/render/assets/wallCorners.js');
 const { MIST_LAYERS, makeMistSea } = await import('../src/game/render/assets/marNiebla.js');
 const { makeCupSwirl } = await import('../src/game/render/assets/espiralHoyo.js');
@@ -229,4 +229,9 @@ test('musgo: matas bajas en una malla, dentro de sus zonas, y runa de impulso pr
   }
   assert.ok(tris.low < tris.medium && tris.medium < tris.high && tris.high < 3000);
   assert.equal(T.decor.boost.kind, 'rune');
+});
+
+test('textura del muro: se repite en los dos ejes (el musgo la lee por posición en el mundo; si no, sale a rayas)', () => {
+  const { map } = runeWallMaterial(T.decor.walls);
+  assert.deepEqual([map.wrapS, map.wrapT], [THREE.RepeatWrapping, THREE.RepeatWrapping]);
 });
