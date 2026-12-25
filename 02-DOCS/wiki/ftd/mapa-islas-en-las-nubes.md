@@ -70,6 +70,8 @@ ortográfica de la escena real, hecha una vez al montar el hoyo o su modelo, sin
 pintan la salida, el hoyo, los puentes, la ruta de los `waypoints` con flechas, la bola con su dirección y los rivales con
 su color. Un toque o la tecla N lo amplía; se oculta en la vista completa del mapa.
 
+También lo llevan los demás mapas grandes: [minimapas-mapas-grandes](minimapas-mapas-grandes.md).
+
 ## Rendimiento
 
 El modelo va cuantizado y soldado, las plantas son instancias y las llamadas de dibujo se parten por cuadrantes. En calidad

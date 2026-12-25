@@ -559,6 +559,7 @@ export const COURSE_SLOTS = [
     // la U: calzada izquierda (x -12..-8), templo arriba (z -14..-10) y bajada
     // derecha (x 8..12) hasta el rincón del hoyo; el sendero (x -8..-4.6) y el
     // puente (z 2..4.5) rodean la laguna, encerrada por muros
+    minimap: true,
     outline: [[-12, 14], [-12, -14], [12, -14], [12, 4.5], [-8, 4.5], [-8, 14]],
     walls: [
       // la laguna del centro
@@ -707,6 +708,7 @@ export const COURSE_SLOTS = [
     aimYaw: 0,
     tee: [0, 20.2],
     cup: [6.6, -15],
+    minimap: true,
     outline: [
       // el islote de salida y el vacío hasta la isla (pits)
       [-1.4, 21.2], [1.4, 21.2], [2, 20.6], [2, 12.6],
@@ -810,6 +812,7 @@ export const COURSE_SLOTS = [
     aimYaw: 0,
     tee: [0, 21.2],
     cup: [0, -16.4],
+    minimap: true,
     outline: [[-13.5, 22.8], [13.5, 22.8], [14.3, 22], [14.3, -22], [13.5, -22.8], [-13.5, -22.8], [-14.3, -22], [-14.3, 22]],
     walls: [
       // las tres vallas a lo ancho: la abertura va a la izquierda, a la derecha y otra vez a la izquierda
@@ -880,6 +883,7 @@ export const COURSE_SLOTS = [
     aimYaw: 0,
     tee: [0, 21],
     cup: ESPACIO_CUP,
+    minimap: true,
     outline: [
       // el hangar de salida (9,2 m de ancho)
       [-4, 22.6], [4, 22.6], [4.6, 22], [4.6, 13],
@@ -1058,6 +1062,7 @@ export const COURSE_SLOTS = [
     aimYaw: 1.5708,
     tee: [-8.8, 19],
     cup: [2, -7],
+    minimap: true,
     outline: GALAXIA_OUTLINE,
     roundWalls: true,
     openEdges: true,
