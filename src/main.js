@@ -18,6 +18,7 @@ import { LocalWallet } from './wallet/LocalWallet.js';
 import { InsufficientFundsError } from './wallet/WalletService.js';
 import { MatchService, PLAYER_COLORS, leaders } from './match/MatchService.js';
 import { raceCourse, RACE_RIVALS } from './game/race/raceCourse.js';
+import { RACE_TRACKS } from './game/race/raceTracks.js';
 import { bestTime, formatRaceTime, saveBestTime } from './game/race/raceRules.js';
 import { mountRaceHud, raceHudHtml, raceResultView } from './ui/raceUi.js';
 import { ROULETTE_NAME, ZONES, colorOf, isPlenary, rouletteCourse, spinNumber, zoneOf } from './game/roulette/rouletteCourse.js';
@@ -1891,15 +1892,16 @@ function rouletteResult(zone, number, course, strokes) {
 }
 
 // ---------- modo carrera ----------
-// Una vuelta al circuito de karting contra 7 bots que corren a la vez: gana el mejor tiempo. Solo local (sin servidor).
+// Una vuelta al circuito elegido (src/game/race/raceTracks.js) contra 7 bots que corren a la vez: gana el mejor tiempo.
+// Solo local (sin servidor).
 const RACE_NAMES = ['Lucía', 'Marco', 'Sofía', 'Diego', 'Valen', 'Hugo', 'Nora', 'Iker', 'Alba', 'Leo', 'Carla', 'Mateo', 'Vera', 'Pablo'];
 
-export function playRace() {
+export function playRace(trackId) {
   const rng = Math.random;
   const names = [...RACE_NAMES].sort(() => rng() - 0.5);
   const rivals = names.slice(0, RACE_RIVALS).map((name, i) => ({ id: `bot${i}`, name, skill: 0.55 + rng() * 0.4, isBot: true, color: PLAYER_COLORS[i + 1] }));
   // tu casilla de la parrilla, al azar (como en una carrera de verdad)
-  const course = raceCourse({ slot: Math.floor(rng() * (RACE_RIVALS + 1)) });
+  const course = raceCourse({ slot: Math.floor(rng() * (RACE_RIVALS + 1)), track: trackId });
   const players = [{ id: 'me', name: 'Tú', color: PLAYER_COLORS[0], isBot: false }, ...rivals];
   const match = { id: `race-${Date.now()}`, tier: null, players };
   playScreen(match, {
@@ -1917,7 +1919,7 @@ export function playRace() {
 // Carrera con el grupo: mismo circuito y salida para todos. Los rivales son los demás de la sala en directo (sus tiros
 // llegan por LiveRoom y esta pantalla los repite con la física, con la skin que llevan ahora); al acabar cada uno manda
 // su tiempo y sale la clasificación con la foto y el marco de cada uno.
-function playRaceRoom({ room, seed, order, members }) {
+function playRaceRoom({ room, seed, order, track, members }) {
   const mine = members.find((m) => m.me);
   const mySeat = Math.max(0, order.indexOf(mine?.name));
   const live = new LiveRoom(backend.db, `race-${seed}-${order.join('_')}`, mySeat, order.map((_, i) => i).filter((i) => i !== mySeat));
@@ -1929,7 +1931,7 @@ function playRaceRoom({ room, seed, order, members }) {
   });
   const me = players[mySeat];
   const rivals = players.filter((p) => !p.me);
-  const course = raceCourse({ slot: mySeat });
+  const course = raceCourse({ slot: mySeat, track });
   const match = { id: `race-room-${seed}`, tier: null, players };
   let closed = false, gRef = null;
   const close = () => { if (!closed) { closed = true; room.close(); live.close(); } };
@@ -1979,7 +1981,7 @@ function raceDone(g, course, players) {
     results,
     record,
     newRecord,
-    onRetry: () => playRace(),
+    onRetry: () => playRace(course.race.id), // el mismo circuito
     onMaps: () => go('freeplay'),
     onExit: () => goHome(),
   }));
@@ -2186,7 +2188,7 @@ function startRouting(b) {
       // llegar al hub (también con la búsqueda activa) descarta el hoyo preparado antes de que el hub recree su escena 3D
       reviveHubScene: () => { gamePreloader.release(); reviveHubScene(); },
       playFreePlay: (i) => playFreePlay(i),
-      playRace: () => playRace(),
+      playRace: (id) => playRace(id),
       playRaceRoom: (o) => playRaceRoom(o),
       playRoulette: () => playRoulette(),
       openTutorial: () => openTutorialNow(), // «Ver tutorial» de Ajustes
@@ -2227,7 +2229,7 @@ function startRouting(b) {
   // #carrera: directo al modo carrera (pruebas y enlaces), en cuanto el hub está montado
   if (RACE_HASH && !raceHashUsed) {
     raceHashUsed = true;
-    screenHost.whenIdle(() => setTimeout(() => playRace(), 400));
+    screenHost.whenIdle(() => setTimeout(() => playRace(RACE_TRACKS[0].id), 400));
   }
   ctx.notifier = notifier;
   ctx.partyWatch = partyWatch;

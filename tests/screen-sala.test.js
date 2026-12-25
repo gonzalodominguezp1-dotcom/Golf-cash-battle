@@ -7,8 +7,9 @@ const { createScope } = await import('../src/screens/lifecycle.js');
 const { mount } = await import('../src/screens/sala.js');
 const { createRoutes } = await import('../src/screens/routes.js');
 const { GO_ROUTES } = await import('../src/screens/navigate.js');
+const { preselectedRaceTrack, preselectRaceTrack } = await import('../src/game/race/raceTracks.js');
 
-const BOXES = new Set(['data-sala-body', 'data-sala-party', 'data-sala-tables', 'data-sala-rooms']);
+const BOXES = new Set(['data-sala-body', 'data-sala-party', 'data-sala-race', 'data-sala-tables', 'data-sala-rooms']);
 function fakeNode(env, parent = null) {
   const stubs = new Map(), kids = new Map();
   let html = '';
@@ -555,4 +556,147 @@ test('sala: el menú se cierra al irse el jugador de la sala o al destruir la pa
   root.querySelector('[data-sala-party]').querySelector('[data-party-open="Ana"]').emit('click'); await settle();
   screen.destroy();
   assert.equal(closed.length, 2);
+});
+
+// ---------- carrera en sala: ventana para elegir mapa ----------
+function fakeDb() {
+  const channels = [], sent = [];
+  return {
+    channels, sent,
+    channel() {
+      const on = {};
+      const ch = {
+        on(_, { event }, fn) { on[event] = fn; return ch; },
+        subscribe() { return ch; },
+        send: async (m) => { sent.push(m); },
+        fire: (event, payload) => on[event]?.({ payload }),
+      };
+      channels.push(ch);
+      return ch;
+    },
+    removeChannel: async () => {},
+  };
+}
+
+async function raceRoomSala(over = {}) {
+  const env = fakeEnv(); const root = fakeNode(env);
+  const db = fakeDb();
+  const dialogs = [], races = [];
+  const base = makeCtx(env, {
+    openRaceTrackDialog: (o) => { const h = { opts: o, closed: false, close() { h.closed = true; } }; dialogs.push(h); return h; },
+    actions: { playRaceRoom: (o) => races.push(o) },
+    ...over,
+  });
+  base.ctx.backend.db = db;
+  base.partyWatch.state = IN_ROOM();
+  const screen = await mount(root, base.ctx); await settle();
+  const go = () => root.querySelector('[data-sala-race]').querySelector('[data-sala-race-go]').emit('click');
+  return { ...base, env, root, db, dialogs, races, screen, go, starts: () => db.sent.filter((m) => m.event === 'start') };
+}
+
+test('sala: «Empezar carrera» abre la ventana y no empieza nada hasta elegir', async () => {
+  const s = await raceRoomSala();
+  s.go();
+  assert.equal(s.dialogs.length, 1);
+  assert.equal(s.races.length, 0);
+  assert.equal(s.starts().length, 0);
+});
+
+test('sala: elegir un mapa lo manda a la sala y arranca la carrera con ese circuito', async () => {
+  for (const id of ['nurburgring-corto', 'angel-burgueno']) {
+    const s = await raceRoomSala();
+    s.go();
+    s.dialogs[0].opts.onPick(id);
+    assert.equal(s.starts().length, 1);
+    assert.equal(s.starts()[0].payload.track, id);
+    assert.deepEqual(s.starts()[0].payload.order, ['yo', 'Ana']);
+    assert.equal(s.races.length, 1);
+    assert.equal(s.races[0].track, id);
+    assert.equal(s.races[0].seed, s.starts()[0].payload.seed);
+  }
+});
+
+test('sala: si otro empieza con la ventana abierta, se cierra y corro su circuito; sin track (versión vieja) el Burgueño', async () => {
+  for (const [sent, got] of [['nurburgring-corto', 'nurburgring-corto'], [undefined, 'angel-burgueno'], ['<otro>', 'angel-burgueno']]) {
+    const s = await raceRoomSala();
+    s.go();
+    s.db.channels.at(-1).fire('start', { seed: 7, order: ['Ana', 'yo'], name: 'Ana', track: sent });
+    assert.equal(s.dialogs[0].closed, true);
+    assert.equal(s.races.length, 1);
+    assert.equal(s.races[0].track, got);
+    s.dialogs[0].opts.onPick('nurburgring-corto'); // un toque que llega tarde no empieza otra
+    assert.equal(s.races.length, 1);
+    assert.equal(s.starts().length, 0);
+  }
+});
+
+test('sala: la ventana se cierra sola si quedan menos de 2, si se sale de la sala, si cambia o si se desmonta', async () => {
+  const alone = () => { const x = IN_ROOM(); x.party.members.pop(); return x; };
+  const other = () => { const x = IN_ROOM(); x.party.id = 'p2'; return x; };
+  for (const next of [alone, () => SOLO, other]) {
+    const s = await raceRoomSala();
+    s.go();
+    await s.partyWatch.apply(async () => next());
+    assert.equal(s.dialogs[0].closed, true);
+    assert.equal(s.races.length, 0);
+  }
+  const s = await raceRoomSala();
+  s.go();
+  s.screen.destroy();
+  assert.equal(s.dialogs[0].closed, true);
+  s.dialogs[0].opts.onPick('nurburgring-corto');
+  assert.equal(s.races.length, 0);
+});
+
+test('sala: la ventana trae marcado el circuito con el que se llegó o el de la última carrera', async () => {
+  preselectRaceTrack('nurburgring-corto');
+  const s = await raceRoomSala();
+  s.go();
+  assert.equal(s.dialogs[0].opts.selected, 'nurburgring-corto');
+  s.dialogs[0].opts.onPick('angel-burgueno');
+  assert.equal(preselectedRaceTrack(), 'angel-burgueno');
+});
+
+test('sala: la ventana de mapa (real) es un diálogo accesible: orden, foco, elegir, cancelar y Escape', async () => {
+  const { openRaceTrackDialog } = await import('../src/screens/raceTrackDialog.js');
+  const { installMiniDom } = await import('./helpers/miniDom.js');
+  const dom = installMiniDom({ matchMedia: () => ({ matches: false }) });
+  const scope = createScope({ win: dom.win ?? globalThis.window, doc: dom.doc });
+  const opener = dom.doc.createElement('button');
+  dom.body.append(opener);
+  const picks = [];
+  const open = (selected) => openRaceTrackDialog({ scope, doc: dom.doc, selected, returnTo: opener, onPick: (id) => picks.push(id) });
+  const fire = (el, type, init = {}) => el.dispatchEvent(dom.event(type, init));
+  const card = () => dom.doc.querySelector('[role="dialog"]');
+  const tracks = () => [...card().querySelectorAll('[data-race-track]')];
+
+  let h = open(null);
+  assert.equal(card().getAttribute('aria-modal'), 'true');
+  assert.ok(card().getAttribute('aria-labelledby'));
+  assert.deepEqual(tracks().map((b) => b.dataset.raceTrack), ['nurburgring-corto', 'angel-burgueno']);
+  assert.match(card().innerHTML, /carrera-nurburgring\.webp[\s\S]*Nürburgring corto[\s\S]*15 turbos/);
+  assert.equal(dom.doc.activeElement, tracks()[0]);
+  fire(tracks()[0], 'keydown', { key: 'Escape' });
+  assert.equal(h.closed, true);
+  assert.equal(card(), null);
+  assert.equal(dom.doc.activeElement, opener);
+  assert.deepEqual(picks, []);
+
+  h = open('angel-burgueno');
+  assert.equal(dom.doc.activeElement, tracks()[1]);
+  fire(card().querySelector('[data-race-cancel]'), 'click');
+  assert.equal(h.closed, true);
+  assert.deepEqual(picks, []);
+
+  h = open(null);
+  const second = tracks()[1];
+  fire(second, 'click');
+  fire(second, 'click');
+  assert.equal(h.closed, true);
+  assert.deepEqual(picks, ['angel-burgueno']);
+
+  h = open(null);
+  scope.dispose(); // la pantalla se desmonta
+  assert.equal(h.closed, true);
+  assert.equal(card(), null);
 });
