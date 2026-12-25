@@ -221,7 +221,7 @@ KIND_GLSL.timber = /* glsl */ `
 // Flechas que corren hacia el labio por la cubierta (todas las clases); se dejan 0,15 m a cada lado, como antes.
 const ARROW_GLSL = /* glsl */ `
   if (vSurf < 0.5) {
-    float inner = step(abs(u), uRamp.x * 0.5 - (RAMP_TIMBER ? 0.24 : 0.15)) * step(0.12, v) * step(v, uRamp.y - 0.12);
+    float inner = step(abs(u), uRamp.x * 0.5 - (RAMP_TIMBER == 1 ? 0.24 : 0.15)) * step(0.12, v) * step(v, uRamp.y - 0.12);
     float c = fract((v + abs(u) * 0.7 - uTime * uSpeed) / 0.42);
     float a = smoothstep(0.5, 0.54, c) * (1.0 - smoothstep(0.76, 0.8, c)) * inner;
     col = mix(col, uArrow, a);
@@ -243,7 +243,7 @@ function rampMaterial(s, kind, q, W, L, h, seed) {
     uStripeB: { value: new THREE.Color(s.stripeB) },
     uSeam: { value: new THREE.Color(s.seam) },
   };
-  mat.defines = { RAMP_Q: q, RAMP_TIMBER: kind === 'timber' };
+  mat.defines = { RAMP_Q: q, RAMP_TIMBER: kind === 'timber' ? 1 : 0 };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader

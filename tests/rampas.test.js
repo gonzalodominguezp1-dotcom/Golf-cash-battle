@@ -227,3 +227,16 @@ test('laboratorio: 30 semillas, determinista, sin tiradas de rng, solo en los te
     }
   }
 });
+
+test('ninguna definición del sombreador vale false: three no la escribe y la rampa no se pinta', async () => {
+  const { makeRamp, RAMP_KINDS, RAMP_FICHAS } = await import('../src/game/render/assets/rampas.js');
+  for (const kind of RAMP_KINDS) {
+    const style = { ...Object.values(RAMP_FICHAS)[0], kind };
+    for (const level of ['low', 'medium', 'high']) {
+      const ramp = makeRamp({ x: 0, z: 0, w: 2, d: 3, h: 0.5, dir: [0, -1] }, { level, style });
+      ramp.group.traverse((o) => {
+        for (const [name, v] of Object.entries(o.material?.defines ?? {})) assert.notEqual(v, false, `${kind}/${level}: ${name}`);
+      });
+    }
+  }
+});
