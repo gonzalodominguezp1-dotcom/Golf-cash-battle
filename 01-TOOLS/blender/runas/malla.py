@@ -17,6 +17,8 @@ from shapely import constrained_delaunay_triangles
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import unary_union
 
+import trazado
+
 HERE = Path(__file__).resolve().parent
 OUT = Path(sys.argv[1])
 OUT.mkdir(parents=True, exist_ok=True)
@@ -64,7 +66,12 @@ def alto(x, z):
 
 
 # ---------- zonas ----------
-pits = [Polygon(p['poly']).buffer(0) for p in H['pits']]
+# Los vacíos de verdad, no H['pits']: esos van apartados HOLGURA del muro para que openEdges no lo oculte, y con ellos
+# quedaría una tira de suelo de 5 cm alrededor del foso, que además une los dos macizos por los bordes de los puentes
+for a, b in ((trazado.contorno, H['outline']), *zip([p['poly'] for p in trazado.hoyo['pits']], [p['poly'] for p in H['pits']], strict=True)):
+    if Polygon(a).symmetric_difference(Polygon(b)).area > 0.02:      # con margen: otra versión de shapely puede redondear distinto
+        raise SystemExit('trazado.json no es el de trazado.py: ejecuta antes trazado.py --courses')
+pits = [Polygon(p).buffer(0) for p in (trazado.arroyo, *(trazado.anillo(f.exterior) for f in trazado.ROTO_FUERA))]
 calle = Polygon(H['outline']).difference(unary_union(pits)).buffer(0)
 calle = max(calle.geoms, key=lambda g: g.area) if hasattr(calle, 'geoms') else calle
 tableros = []
@@ -84,8 +91,8 @@ macizos = [g for g in getattr(macizo, 'geoms', [macizo]) if g.area > 1]
 
 
 # ---------- suelo ----------
-def losas_de(zona, n, margen=0.0):
-    """Losas enteras (Voronoi) que caen en la zona: el borde contra el césped queda a dientes de piedra."""
+def losas_de(zona, n):
+    """Losas enteras (Voronoi) que caen en la zona: el borde contra el césped queda irregular, a dientes de piedra."""
     x0, z0, x1, z1 = zona.bounds
     pts = MultiPoint([(rnd.uniform(x0 - 1, x1 + 1), rnd.uniform(z0 - 1, z1 + 1)) for _ in range(n)])
     return unary_union([c for c in shapely.voronoi_polygons(pts).geoms if zona.contains(c.centroid)])
@@ -98,10 +105,25 @@ pie = lambda x, z: Point(x, z + 0.25).buffer(1.02, quad_segs=10).intersection(bo
 zonas = [losas_de(rincones, 150), pie(*A), box(A[0] - 0.7, A[1] - 0.25, A[0] + 0.7, A[1] + 0.3), pie(*B), box(ex - 1.1, -15.1, ex + 1.1, -14.1),
          losas_de(box(-12.6, -1.0, -11.35, 1.35), 30), losas_de(box(-12.6, -1.0, -9.4, -0.45), 60), losas_de(box(-12.6, -5.75, -9.4, -5.0), 60),
          losas_de(box(8.0, -13.6, 8.65, -10.4), 45), box(-6.5, 14.05, -3.5, 14.6)]
+# Umbral de cada puente: piedra entera de lado a lado. Solo con losas sueltas quedaba césped contra el tablero, cortado a regla
+UMBRAL = 0.4
+umbrales = [box(-12.7, -1.1, -9.3, -1.0 + UMBRAL), box(-12.7, -5.0 - UMBRAL, -9.3, -4.9), box(7.9, -13.7, 8.0 + UMBRAL, -10.3), box(ex + 2.9 - UMBRAL, -14.2, 4.3, -9.2)]
+
+
+def sin_picos(piedra, r):
+    """Redondea a radio r las puntas de la piedra y las del césped que se mete en ella; los huecos menudos se cierran."""
+    return piedra.buffer(r).buffer(-2 * r).buffer(r)
+
+
 copa = Point(cx, cz).buffer(CUP_R, quad_segs=12)
-losas = unary_union(zonas).intersection(calle).difference(puentes).buffer(0)
-losas = unary_union([g for g in getattr(losas, 'geoms', [losas]) if g.area > 0.03])
-cesped = calle.difference(puentes).difference(losas).difference(copa)
+partes = lambda g: list(getattr(g, 'geoms', [g]))
+firme = calle.difference(puentes)
+# se redondea antes de recortar con la calle, para que contra los muros la piedra llegue hasta el borde
+losas = unary_union([sin_picos(unary_union([*zonas, *umbrales]), 0.18), *zonas[1:5]]).simplify(0.005).intersection(firme).buffer(0)
+losas = unary_union([g for g in partes(losas) if g.area > 0.03])
+restos = [g for g in partes(firme.difference(losas)) if g.area < 0.6]      # isletas de césped entre la piedra y el muro
+losas = unary_union([losas, *restos]).buffer(0)
+cesped = firme.difference(losas).difference(copa)
 patio = unary_union([terraza, *bastiones]).difference(calle).difference(canal)
 
 PTS, IDX = [], {}
@@ -143,7 +165,8 @@ def trocea(zona, paso, fino=None):
                 if (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]) > 0:
                     q.reverse()                               # normal hacia arriba con z hacia el sur
                 ids = tuple(P(*v) for v in q)
-                if len(set(ids)) == 3:
+                (ax_, az_), (bx_, bz_), (cx_, cz_) = (PTS[i] for i in ids)
+                if (bx_ - ax_) * (cz_ - az_) - (bz_ - az_) * (cx_ - ax_) < -1e-9:      # las astillas se quedan en nada, o del revés, al redondear a 1 mm
                     tris.append(ids)
     i0, i1, j0, j1 = math.floor(x0 / paso), math.ceil(x1 / paso), math.floor(z0 / paso), math.ceil(z1 / paso)
     for i in range(i0, i1):
@@ -208,6 +231,7 @@ def firmada(g):
 
 d_calle, d_macizo = firmada(calle), firmada(macizo)
 anillo_ext = Polygon(calle.exterior)                       # con el foso dentro
+foso_real = anillo_ext.difference(macizo)
 d_fuera = firmada(anillo_ext)
 
 # ---------- terreno ----------
@@ -238,13 +262,16 @@ ss = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 
 def terreno(x, z):
     p = shapely.points(x, z)
     dentro_ = shapely.contains(anillo_ext, p)
+    # bajo el macizo, la mitad de fuera sigue a la altura de fuera: si baja al foso en el mismo borde, los triángulos
+    # (de 1 m) que lo cruzan se hunden a dientes al pie del muro
+    en_foso = dentro_ & (shapely.distance(foso_real, p) < shapely.distance(anillo_ext.exterior, p))
     d = np.where(dentro_, 0, shapely.distance(anillo_ext, p))
     n = (ondas(x, z, 5.2, 0) - 0.5) * 1.0 + (ondas(x, z, 1.7, 1) - 0.5) * 0.5 + (ondas(x, z, 0.75, 2) - 0.5) * 0.2
     sur = ss(-4, 16, z)
     sube = (3.8 * (1 - sur) + 0.9 * sur) * ss(3.5, 19, d) + 7.0 * ss(26, 80, d) * (0.45 + ondas(x, z, 17, 3))
     h = -1.32 + n * (0.5 + 1.3 * ss(4, 18, d)) + sube
     foso = -3.0 + (ondas(x, z, 2.3, 4) - 0.5) * 1.3 + (ondas(x, z, 0.8, 2) - 0.5) * 0.25      # orillas sueltas en el foso
-    h = np.where(dentro_, foso, h)
+    h = np.where(en_foso, foso, h)
     c = shapely.distance(lechos, p) + (ondas(x, z, 2.1, 5) - 0.5) * 0.9
     ancho = 0.72 + 0.6 * ondas(x, z, 6, 3)
     k = 1 - ss(ancho, ancho + 1.5 + 1.3 * ss(6, 18, d), c)

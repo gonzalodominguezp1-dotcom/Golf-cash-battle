@@ -62,6 +62,19 @@ Detalle en la [verificación](../sdd/verifications/umbral-runico-2026-12-25.md).
 - Musgo a rayas: la textura del muro (`runeWalls.js`) solo se repetía en un eje.
 - La física no cambia: mismas caídas y rebotes. Los huecos de `ROTO_DENTRO` y `ROTO_FUERA` son a propósito.
 
+### En `malla.py`: falta reexportar el modelo
+
+Cambios hechos sin Blender. **El juego sigue con el `.glb` anterior** hasta que se regenere con los comandos de
+`01-TOOLS/blender/runas/README.md`.
+
+- `malla.py` fallaba con el trazado corregido: al apartar el foso 5 cm quedaba una tira de suelo que unía los dos macizos.
+  Ahora toma los fosos exactos de `trazado.py`.
+- Césped a picos en los puentes: las losas sueltas no llegaban al tablero. Cada extremo lleva 40 cm de piedra de lado a
+  lado y el borde con el césped se redondea.
+- Dientes al pie del muro (sureste y otros tramos de fuera): el terreno bajaba al foso justo en el borde y asomaba la
+  niebla. Ahora baja a mitad del macizo.
+- [ ] Regenerar `runas-blender.glb`, pasar `comprobar.py` y mirarlo en el juego
+
 ## Siguiente
 
 Prueba jugando. Si cambian el trazado o la física: `trazado.py --courses` y `pnpm run sync:functions`.
