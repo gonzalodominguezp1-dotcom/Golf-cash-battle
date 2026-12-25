@@ -187,6 +187,8 @@ for p, y, c_, grados, forma, zoom in poses(en, altura):
     if dd < 0.6 or dentro:
         # el canto de un suelo (terraza a 2,4 m, plaza a 1 m) no es un pilar: va aparte
         canto = not dentro and cam.y > q.y + 0.12 and any(v - 0.3 < q.y < v + 0.06 for v in (1.0, 2.4))
+        # tampoco el pretil del puente de piedra, que mide lo que los muros del motor (0,42 m)
+        canto = canto or (not dentro and 3.8 < q.x < 8.3 and min(abs(q.z + 13.1), abs(q.z + 10.9)) < 0.4 and q.y < 2.4 + 0.46)
         (arco_ if junto_arco(q) else canto_ if canto else cerca_).setdefault((round(q.x), round(q.z), zoom == 1), []).append((round(dd, 2), p.tolist(), grados, forma, zoom, round(q.y, 1)))
     c = tapado(cam, (p[0], y + 0.2, p[1]))
     if c and c[1] > y + 0.45:                                    # más bajo que eso ya tapan los muros del motor
@@ -198,7 +200,7 @@ for nombre, d_ in (('cerca', cerca_), ('tapa', tapa_), ('canto', canto_), ('arco
 suma = lambda d_, n: sum(len(l) for k_, l in d_.items() if k_[2] == n)
 mira(not cerca_, f'cámara a 0,6 m o más de la piedra (sin contar los arcos): {suma(cerca_, True)} poses mal con zoom normal, {suma(cerca_, False)} con zoom extremo')
 mira(not tapa_, f'nada tapa la bola (sin contar los arcos): {suma(tapa_, True)} con zoom normal, {suma(tapa_, False)} con zoom extremo')
-print(f'  AVISO  a menos de 0,6 m del canto de la terraza o la plaza, por encima del suelo: {suma(canto_, True)} y {suma(canto_, False)}')
+print(f'  AVISO  a menos de 0,6 m del canto de la terraza o la plaza, o del pretil bajo del puente: {suma(canto_, True)} y {suma(canto_, False)}')
 print(f'  AVISO  arcos de los portales, que son fijos: {suma(arco_, True)} poses con zoom normal y {suma(arco_, False)} con zoom extremo')
 print('RESULTADO:', 'todo bien' if not fallos else f'{len(fallos)} fallos: {fallos}')
 sys.exit(1 if fallos else 0)

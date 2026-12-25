@@ -60,7 +60,7 @@ def mezcla(a, b, t):
     return a * (1 - t[..., None]) + b * t[..., None]
 
 
-def piedra(N=768):
+def piedra(N=640):
     g, m, f = ruido(N, N, 1.6, 1), ruido(N, N, 1.1, 2), ruido(N, N, 0.5, 3)
     d1, r1, _ = celdas(N, 7, 4, 0.22)
     d2, _, _ = celdas(N, 26, 5, 0.16)
@@ -78,7 +78,7 @@ def piedra(N=768):
     normales('piedra_n', 1.5 * g + 0.9 * m + 0.14 * f + 0.30 * escama - 0.55 * grieta - 0.28 * fina - 0.30 * poro, 7.0)
 
 
-def losas(N=512):
+def losas(N=384):
     """Enlosado irregular con musgo en las juntas (2,4 m)."""
     d, r, _ = celdas(N, 17, 21, 0.05)
     g, m = ruido(N, N, 1.4, 22), ruido(N, N, 0.8, 23)

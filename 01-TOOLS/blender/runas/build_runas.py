@@ -470,7 +470,7 @@ for x, z, y, ry in ((1.0, 11.95, 0, 0), (7.7, 11.95, 0, 0), (13.06, 7.0, 0, math
 
 # ---------- pilares y monolitos ----------
 S_, E_, N_, O_ = 0, 1, 2, 3
-ALTO_DINTEL = min(TECHO(-6.05, -8.6, 1.5, 0.4) - 0.36, 2.44)
+ALTO_DINTEL = min(TECHO(-6.05, -8.6, 1.5, 0.4) - 0.36, 2.44, *(TECHO(x, -8.6, 0.54) - 0.1 for x in (-7.1, -5.0)))      # apoya en los dos
 for x, z, y0, alto, ancho, col, rem, ry, caras, pn in (
         # la altura la limita TECHO: cerca de la calle, bajos; los altos salen del foso o se apartan de la pista
         (-2.35, 13.3, -1.35, 2.2, 0.56, CIAN, 'plano', 0.05, (S_, O_, E_), (0.62, 0.62)),           # salida, a la derecha
@@ -598,7 +598,7 @@ for x, z, rx, rz, y in ((-13.7, 5.2, 0.9, 1.3, -0.5), (-13.8, 8.0, 0.8, 1.0, -0.
     if calle(x, z) > 0.35 + min(rx, rz) * 0.3:
         penasco(x, z, rx, rz, y)
 # cantos sueltos por el foso, las orillas y el bosque
-for _ in range(52):
+for _ in range(46):
     x, z = rng.uniform(-24, 24), rng.uniform(-22, 24)
     if lee('d_macizo', x, z) < 0.9:
         continue
@@ -630,7 +630,7 @@ for (p0, p1) in (((tx0, tz0), (tx0, tz1)), ((tx1, tz1), (tx1, tz0)), ((tx0, tz1)
     while v < L - 0.2:
         w = min(rng.uniform(0.45, 0.8), L - v)
         q = p0 + (p1 - p0) * (v + w / 2) / L
-        if rng.random() < 0.8 and TECHO(q[0], q[1], 0.25) > 1.27:
+        if rng.random() < 0.8 and TECHO(q[0], q[1], 0.25) > 1.42:
             S.sillar(Marco((q[0], 0.95, q[1]), ry + rng.uniform(-0.03, 0.03)), w - 0.015, rng.uniform(0.2, 0.3), 0.36, np.array(PIEDRA) * rng.uniform(0.9, 1.15), 0.8, 0.045, 0.018)
         v += w
 
@@ -983,7 +983,7 @@ def oclusion(quien, contra, rayos=18, alcance=1.7, fuerza=0.78):
         if m is G['cesped'] or m is G['losas'] or m is G['terreno']:
             continue
         cerca = (np.abs(p[:, [0, 2]]) < 42).all(1)
-        mudo = (tapado >= 0.55 * rayos) | (s >= 0.76 * rayos) | (cerca & (p[:, 1] < lee('tgy', p[:, 0], p[:, 2]) - 0.22)) | (p[:, 1] < -2.95)
+        mudo = (tapado >= 0.55 * rayos) | (s >= 0.72 * rayos) | (cerca & (p[:, 1] < lee('tgy', p[:, 0], p[:, 2]) - 0.22)) | (p[:, 1] < -2.95)
         t = t[~mudo[t].all(1)]
         u, inv = np.unique(t, return_inverse=True)
         m.p, m.n, m.uv, m.c, m.t, m.k = [p[u]], [n[u]], [uv[u]], [m.c[0][u]], [inv.reshape(-1, 3)], len(u)
