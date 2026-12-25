@@ -11,7 +11,7 @@ import { BURGUENO_ID, NURBURGRING_ID, RACE_TRACKS, raceTrackId } from './raceTra
 
 export const RACE_LAPS = 1;
 /** Sin acabar en este tiempo (s), fuera de carrera. */
-export const RACE_TIME_LIMIT = 7 * 60; // los bots tardan ~2:30; con 3,2 m de ancho un humano torpe tarda bastante más
+export const RACE_TIME_LIMIT = 7 * 60; // los rivales tardan ~1:20 (Burgueño) y ~0:45 (Nürburgring); con 3,2 m de ancho un humano torpe tarda bastante más
 /** Cuenta atrás del semáforo antes de la salida (s). */
 export const RACE_COUNTDOWN = 3;
 /** Rivales en pista (bots). */
@@ -27,7 +27,7 @@ function tangent(T, i) {
 
 /**
  * Turbos: los coloca el trace.py de cada circuito (*Track.data.js: x, z, w, d, dir, r, pieces) sobre las marcas de su plano
- * (9 en el Burgueño, los 15 números en Nürburgring). Cada uno es un tramo de pista de 2,6 m x 2,6 m que sigue la curva y empuja en el sentido de carrera. speed: velocidad a la que el turbo deja de empujar (m/s).
+ * (7 en el Burgueño, los 15 números en Nürburgring). Cada uno es un tramo de pista de 2,6 m x 2,6 m que sigue la curva y empuja en el sentido de carrera. speed: velocidad a la que el turbo deja de empujar (m/s).
  */
 export const BOOST_SPEED = 18;
 // cada turbo va en piezas convexas que siguen la curva (pieces: p = 4 vértices, dir = tangente local): cada pieza lleva

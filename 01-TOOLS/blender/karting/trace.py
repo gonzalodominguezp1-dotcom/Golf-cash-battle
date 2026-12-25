@@ -77,13 +77,13 @@ LIGHT_OFF = 2.0  # torres de focos a esta distancia del borde de la pista
 BOOST_LEN = 2.6  # largo del turbo (m, a lo largo de la línea central)
 BOOST_WIDTH = 2.6  # ancho del turbo (m): ±1,3 m de la línea central (la pista mide 3,2 m)
 BOOST_PIECES = 4  # piezas (cuadriláteros convexos) en las que se parte cada turbo para que siga las curvas
-# 9 turbos, uno por marca roja de la foto del usuario (metros del juego: x a la derecha, z hacia abajo). Cada turbo es el
+# 7 turbos: la foto traía 9 marcas y se quitaron las dos más juntas, (24.93, 0.98) y (34.05, 7.11). Uno por marca roja de la foto del usuario (metros del juego: x a la derecha, z hacia abajo). Cada turbo es el
 # tramo de línea central más cercano a su marca, centrado en el punto de la línea central más próximo a ella: si la
 # marca cae en una curva, el turbo va curvado. Las marcas se calcularon sobre la foto y algunas quedan a más de 1 m de
-# la línea central (R1, R5, R8, R9): el turbo va en la pista, no fuera de ella, así que ahí la distancia no baja de eso.
+# la línea central (R1, R5): el turbo va en la pista, no fuera de ella, así que ahí la distancia no baja de eso.
 BOOST_MARKS = (
     (-31.99, -1.25), (-22.39, 16.41), (-3.68, 3.61), (8.90, -5.65), (10.57, 12.76),
-    (20.34, -18.43), (23.69, -9.26), (24.93, 0.98), (34.05, 7.11),
+    (20.34, -18.43), (23.69, -9.26),
 )
 FINISH_W = 0.6  # ancho de la franja de meta a cuadros
 

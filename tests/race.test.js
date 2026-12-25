@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLapTracker, formatRaceTime, nearestSample, raceOrder, saveBestTime, bestTime } from '../src/game/race/raceRules.js';
 import { raceCourse, RACE_RIVALS, RACE_TIME_LIMIT } from '../src/game/race/raceCourse.js';
+import { RACE_TRACKS } from '../src/game/race/raceTracks.js';
 import { Bot } from '../src/game/bots.js';
 import { insidePoly, segmentsOf, step } from '../src/game/physics.js';
 
@@ -35,7 +36,7 @@ test('carrera: sentido horario, la pole es la casilla de delante y la parrilla v
 });
 
 test('carrera: los turbos están en pista, repartidos y empujan en el sentido de carrera', () => {
-  assert.equal(course.boosts.length, 9);
+  assert.equal(course.boosts.length, 7);
   const at = course.boosts.map((b) => nearestSample(C, b.x, b.z));
   for (const [k, b] of course.boosts.entries()) {
     // el turbo son piezas curvas (no un rectángulo): todos sus vértices tienen que estar en pista
@@ -111,8 +112,22 @@ test('carrera: un bot completa la vuelta en un tiempo razonable', () => {
   }
   assert.ok(lap.finished, `no acaba: ${(lap.progress * 100).toFixed(0)} %`);
   const s = tick / 120;
-  // cota = el límite de carrera del juego: con los 9 turbos del trazado nuevo el bot de esta semilla tarda ~5,5 min
+  // cota = el límite de carrera del juego: los rivales tardan entre 1:00 y 2:05
   assert.ok(s > 60 && s < RACE_TIME_LIMIT, `tiempo ${s} s`);
+});
+
+test('carrera: ningún rival se atasca en ninguno de los dos circuitos (un turbo no le hace perder la cuenta)', () => {
+  for (const { id } of RACE_TRACKS) for (let k = 0; k < 8; k++) {
+    let seed = 1000 + k * 77;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 5; i++) rng();
+    const c = raceCourse({ slot: k, track: id });
+    const bot = new Bot({ id: 'b', name: 'b', skill: 0.55 + k * 0.05 }, c, segmentsOf(c), rng);
+    const lap = createLapTracker(c.race.center, { x: bot.ball.x, z: bot.ball.z });
+    let tick = 0;
+    for (; tick < 120 * 240 && !lap.finished; tick++) { bot.tick(tick / 120, 1 / 120); lap.update(bot.ball.x, bot.ball.z); }
+    assert.ok(lap.finished, `${id}, rival ${k}: se queda en el ${(lap.progress * 100).toFixed(0)} %`);
+  }
 });
 
 test('carrera: el tiempo estimado de los que aún corren es instantáneo, a su ritmo y respeta el límite', async () => {

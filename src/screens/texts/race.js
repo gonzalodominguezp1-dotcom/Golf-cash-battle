@@ -28,7 +28,7 @@ register('race', {
   pickCancel: 'Cancelar',
   pickChosen: 'Elegido',
   'pickInfo_nurburgring-corto': '15 turbos · 311 m',
-  'pickInfo_angel-burgueno': '9 turbos · 251 m',
+  'pickInfo_angel-burgueno': '7 turbos · 251 m',
   retry: 'Otra carrera',
   maps: 'Mapas',
   exit: 'Salir',

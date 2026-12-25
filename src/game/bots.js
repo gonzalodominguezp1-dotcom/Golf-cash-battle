@@ -235,11 +235,25 @@ export class Bot {
     this.wait = 0.8 + rng() * 2.2;
   }
 
+  /**
+   * Modo carrera: el punto de paso junto a la bola, seguido mientras rueda (solo los de al lado: no salta a otro tramo).
+   * Sin esto, un turbo que la lleva más allá de lo que mira (course.lookahead) la deja buscando una curva ya pasada.
+   */
+  #followLap() {
+    const { ball, course: { waypoints } } = this;
+    let best = this.progress, bestD = Infinity;
+    for (let i = Math.max(0, this.progress - 3); i <= Math.min(waypoints.length - 1, this.progress + 6); i++) {
+      const d = Math.hypot(waypoints[i][0] - ball.x, waypoints[i][1] - ball.z);
+      if (d < bestD) [best, bestD] = [i, d];
+    }
+    this.progress = best;
+  }
+
   /** Decide el siguiente tiro: hacia dónde y, si hace falta, empieza a buscar la potencia. */
   plan() {
     const { ball, course, segs, rng } = this;
     const target = chooseTarget(ball, course, segs, this.progress);
-    if (target.index !== undefined) this.progress = target.index;
+    if (target.index !== undefined && !course.race) this.progress = target.index; // en carrera la lleva #followLap
     const dx = target.x - ball.x, dz = target.z - ball.z;
     const dist = Math.hypot(dx, dz);
     const miss = 1 - this.player.skill;
@@ -272,6 +286,7 @@ export class Bot {
    */
   tick(t, dt) {
     if (this.done) return null;
+    if (this.course.race) this.#followLap();
     if (!isMoving(this.ball)) {
       if (this.strokes >= maxStrokesOf(this.course)) {
         this.done = true;

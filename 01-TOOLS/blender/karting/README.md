@@ -32,10 +32,10 @@ python3 01-TOOLS/blender/karting/build_burgueno.py --tmp <carpeta>
   0,34 m de alto. Los **pianos son siempre azul/blanco** (curvas de radio < 4,5 m) y son solo dibujo.
 - Meta (muestra 0): pórtico META con semáforo (sus luces miran a la parrilla, +x local = sentido de carrera). Parrilla:
   4 filas x 2 columnas justo después de la meta; la casilla 0 (pole) es la de delante (mayor índice de muestra).
-- **Turbos** (`pick_boosts`): 9, uno por marca roja de la foto (`BOOST_MARKS`, metros del juego). Cada uno es el tramo de línea
+- **Turbos** (`pick_boosts`): 7, uno por marca roja de la foto (`BOOST_MARKS`, metros del juego). Cada uno es el tramo de línea
   central de 2,6 m centrado en el punto de la línea central más cercano a su marca, de 2,6 m de ancho, partido en 4 piezas
   (cuadriláteros convexos, cada una con su `dir` = tangente local). Si la marca cae en una curva, el turbo va curvado. Los
-  turbos van en la pista, no fuera: las marcas R1, R5, R8 y R9 caen a 1,5 / 1,4 / 0,9 / 2,9 m de la línea central y ahí la
+  turbos van en la pista, no fuera: las marcas R1 y R5 caen a 1,5 y 1,4 m de la línea central y ahí la
   distancia no baja de eso. `trace.py` para si una pieza no cabe en la pista o no es convexa. Salen en `layout.json` y en
   `kartTrack.data.js` (`boosts`: x, z, w, d, dir, r = radio de descarte, pieces: p, dir, s). `raceCourse.js` les pone la
   velocidad (`BOOST_SPEED`, 18) y `physics.js` (`onBoost`) comprueba punto en cuadrilátero convexo y devuelve la pieza (su
@@ -55,7 +55,7 @@ python3 01-TOOLS/blender/karting/build_burgueno.py --tmp <carpeta>
 - **Este**: feria con portada, tiovivo y sillas voladoras que giran, castillo hinchable y ocho casetas; chiringuito Bar La Curva.
 - **Sur y oeste**: paddock con tráileres, podio y grúa con pantalla; cortijo, trigo, girasoles, olivares, plaza de toros y ermita.
 - **Alrededor**: seis tribunas, comisarios, lomas de olivar con pinos y cipreses, tres globos y una avioneta con pancarta.
-- **Turbos**: tablero de azulejo con número y TURBO y conos en los nueve. La placa azul la dibuja el motor (`makeBoost`).
+- **Turbos**: tablero de azulejo con número y TURBO y conos en los siete. La placa azul la dibuja el motor (`makeBoost`).
 - Las marcas son inventadas.
 
 ## Cómo está hecho
