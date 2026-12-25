@@ -38,6 +38,9 @@ from build_karting import Acc, B, TRS, ao, jit, lin, lit, oface, shade  # noqa: 
 
 UP = Vector((0, 0, 1))
 MITAD = 1.6  # medio ancho de la pista
+# El motor ordena las capas planas por su altura media y pinta los turbos justo encima de la segunda: el asfalto tiene que
+# ser esa (campo, asfalto, hierba segada...). Si otra se cuela debajo, los turbos no se ven de lejos.
+H_VIA, H_HIERBA = 0.01, 0.014
 ALTO_LIBRE = 2.5  # nada de más de 1 m a menos de esto del borde
 
 # paleta
@@ -600,15 +603,15 @@ def recta(L, P):
     y1 = y0 - 10.4
     lot = huella(f, -15.5, 12.5, y1 - 9.6, y1)
     P.reserva('aparcamiento', lot, zona='parking')
-    capa('nocast_floor_asfalto', 'asfalto', [lot], 0.03, 0xc8c8c8, 4.0)
+    capa('nocast_floor_asfalto', 'asfalto', [lot], H_VIA, 0xc8c8c8, 4.0)
     for fila in range(4):
         y = y1 - 1.35 - [0, 2.4, 4.9, 7.0][fila] * 1.0
         for k in range(21):
             x = -14.7 + k * 1.3
             m = f.hijo(x - 0.65, y)
-            capa('nocast_floor_kerbs_via', 'mate', [huella(m, -0.03, 0.03, -1.1, 1.1)], 0.05, 0xf0f0ea)
+            capa('nocast_floor_kerbs_via', 'mate', [huella(m, -0.03, 0.03, -1.1, 1.1)], H_VIA + 0.02, 0xf0f0ea)
             if k < 20 and R.random() < 0.86:
-                c = f.hijo(x, y + R.uniform(-0.1, 0.1), math.pi / 2 * (1 if R.random() < 0.6 else -1) + R.uniform(-0.04, 0.04), 0.03)
+                c = f.hijo(x, y + R.uniform(-0.1, 0.1), math.pi / 2 * (1 if R.random() < 0.6 else -1) + R.uniform(-0.04, 0.04), H_VIA)
                 coche(c, R.choice(COCHES), 1 if (fila + k) % 2 else 0)
     for x in (-14.9, 11.9):
         q = f.hijo(x, y1 - 4.8)
@@ -937,7 +940,7 @@ def camping(L, P, nombre, poly, n, zona):
     """Camping de aficionados: tiendas, caravanas, barbacoas, banderas y guirnaldas dentro de un polígono."""
     x0, z0, x1, z1 = poly.bounds
     pp = prep(poly)
-    capa('nocast_floor_prado', 'prado', [poly.difference(P.pista.buffer(1))], 0.012, 0xe6e0b0, 8.0)
+    capa('nocast_floor_prado', 'prado', [poly.difference(P.pista.buffer(1))], H_HIERBA, 0xe6e0b0, 8.0)
     P.zonas.setdefault(zona, [])
     caravanas = puestas = 0
     postes = []
@@ -992,14 +995,14 @@ def carretera(L, P):
     P.eje = eje
     via = eje.buffer(2.5, cap_style=2)
     P.reserva('carretera', via.intersection(caja2d(-125, -95, 125, 75)))
-    capa('nocast_floor_asfalto', 'asfalto', [via], 0.03, 0xc4c4c4, 4.0)
+    capa('nocast_floor_asfalto', 'asfalto', [via], H_VIA, 0xc4c4c4, 4.0)
     for g in (-2.25, 2.25):
-        capa('nocast_floor_kerbs_via', 'mate', [eje.parallel_offset(abs(g), 'left' if g > 0 else 'right').buffer(0.06, cap_style=2)], 0.05, 0xf0f0ea)
+        capa('nocast_floor_kerbs_via', 'mate', [eje.parallel_offset(abs(g), 'left' if g > 0 else 'right').buffer(0.06, cap_style=2)], H_VIA + 0.02, 0xf0f0ea)
     d = 0.0
     while d < eje.length:
         a, b = eje.interpolate(d), eje.interpolate(d + 1.6)
         if max(abs(a.x), abs(a.y)) < 110:
-            capa('nocast_floor_kerbs_via', 'mate', [LineString([a, b]).buffer(0.06, cap_style=2)], 0.05, 0xf0f0ea)
+            capa('nocast_floor_kerbs_via', 'mate', [LineString([a, b]).buffer(0.06, cap_style=2)], H_VIA + 0.02, 0xf0f0ea)
         d += 3.6
     # tráfico: coches y autobuses por su derecha
     d, k = 62.0, 0
@@ -1008,7 +1011,7 @@ def carretera(L, P):
         t = math.atan2(-(b.y - a.y), b.x - a.x)
         for lado in (1, -1):
             if R.random() < 0.62:
-                s = Sitio(a.x, a.y, t + (0 if lado > 0 else math.pi), 0.03).hijo(R.uniform(-1.2, 1.2), -1.15)
+                s = Sitio(a.x, a.y, t + (0 if lado > 0 else math.pi), H_VIA).hijo(R.uniform(-1.2, 1.2), -1.15)
                 if k % 6 == 2:
                     autobus(s)
                 else:
@@ -1252,7 +1255,7 @@ def suelos(L, P):
         capa('nocast_floor_grava', 'grava', [LineString(c).buffer(0.6)], 0.018, 0xc8a878, 3.0)
     # césped segado a franjas por fuera de la pista
     franja = P.pista.buffer(2.6).difference(P.pista.buffer(0.1)).difference(P.pit.buffer(0.05)).difference(paddock)
-    capa('nocast_floor_prado', 'prado', [franja], 0.008, 0xd4ecae, 6.0)
+    capa('nocast_floor_prado', 'prado', [franja], H_HIERBA - 0.002, 0xd4ecae, 6.0)
 
 
 def estanque(L, P):
@@ -1418,11 +1421,11 @@ def relleno(L, P):
 
 
 # ---------- texturas y materiales ----------
-def guarda_imagen(nombre, arr):
+def guarda_imagen(nombre, arr, calidad=86):
     """Sustituye a K.make_image: las texturas opacas van en JPEG (el atlas, en PNG)."""
     a = (np.clip(arr[::-1], 0, 1) * 255).astype(np.uint8)
     p = os.path.join(K.TMP, nombre + '.jpg')
-    Image.fromarray(a[..., :3]).save(p, quality=86)
+    Image.fromarray(a[..., :3]).save(p, quality=calidad)
     return carga(nombre, p)
 
 
@@ -1538,7 +1541,7 @@ def junta(destino, otros):
     bpy.ops.object.join()
 
 
-def zonas_js(P):
+def zonas_js(P, medio=3.6):
     """Las zonas (course.model.zones) sin hierba, árboles ni rocas del motor: envolvente convexa de cada grupo de huellas."""
     fil = []
     for n, ps in P.zonas.items():
@@ -1550,9 +1553,37 @@ def zonas_js(P):
     pts = [P.eje.interpolate(d) for d in range(0, int(P.eje.length), 30)] + [P.eje.interpolate(P.eje.length)]
     for a, b in zip(pts, pts[1:]):
         if max(abs(a.x), abs(b.x)) < 118 and max(abs(a.y), abs(b.y)) < 90:
-            t = LineString([a, b]).buffer(3.6, cap_style=3)
+            t = LineString([a, b]).buffer(medio, cap_style=3)
             fil.append(('carretera', [[round(x, 1), round(z, 1)] for x, z in list(t.exterior.coords)[:-1]]))
     return '\n'.join(f'  {{ poly: {json.dumps(p)} }}, // {n}' for n, p in fil)
+
+
+def exporta(glb, blend):
+    """Suelda los suelos, cuenta triángulos y escribe el glb (cuantizado) y el .blend. También lo usa el karting."""
+    for o in K.COLL.objects:  # suelos y lomas: vértices comunes (cada triángulo traía los suyos)
+        if o.name.startswith(('nocast_floor_', 'nocast_lomas')):
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+            bm.to_mesh(o.data)
+            bm.free()
+
+    tri = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons)
+    mallas = [o for o in K.COLL.objects if o.type == 'MESH']
+    base = [o for o in mallas if 'lod1_' not in o.name]
+    for o in sorted(mallas, key=lambda o: -tri(o)):
+        print(f'   {o.name:32s} {tri(o):6d}')
+    print(f'triángulos: {sum(map(tri, mallas))} (en Bajo {sum(map(tri, base))})  nodos: {len(mallas)} (en Bajo {len(base)})')
+    bpy.ops.export_scene.gltf(
+        filepath=glb, export_format='GLB', export_yup=True, export_apply=True,
+        export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_lights=False, export_cameras=False,
+        export_draco_mesh_compression_enable=False, export_extras=True, export_image_format='AUTO', export_tangents=False,
+    )
+    K.pack_glb(glb)
+    cuantiza(glb)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True)
+    print('glb', glb, os.path.getsize(glb))
 
 
 def main():
@@ -1624,31 +1655,8 @@ def main():
     junta(ob['vis_z1'], [o for o in ob if 'gantry' in o.name or 'start_lights' in o.name])
     junta(ob['nocast_floor_asphalt'], [ob['nocast_floor_asfalto']])
     junta(ob['nocast_floor_field'], [ob['nocast_floor_solera']])  # con el campo: las capas se ordenan por su altura media
-    junta(ob['nocast_floor_kerbs'], [ob['nocast_floor_kerbs_via']])
-    for o in ob:  # suelos y lomas: vértices comunes (cada triángulo traía los suyos)
-        if o.name.startswith(('nocast_floor_', 'nocast_lomas')):
-            bm = bmesh.new()
-            bm.from_mesh(o.data)
-            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
-            bm.to_mesh(o.data)
-            bm.free()
-
-    tri = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons)
-    mallas = [o for o in K.COLL.objects if o.type == 'MESH']
-    base = [o for o in mallas if 'lod1_' not in o.name]
-    for o in sorted(mallas, key=lambda o: -tri(o)):
-        print(f'   {o.name:32s} {tri(o):6d}')
-    print(f'triángulos: {sum(map(tri, mallas))} (en Bajo {sum(map(tri, base))})  nodos: {len(mallas)} (en Bajo {len(base)})')
-    bpy.ops.export_scene.gltf(
-        filepath=a.glb, export_format='GLB', export_yup=True, export_apply=True,
-        export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_lights=False, export_cameras=False,
-        export_draco_mesh_compression_enable=False, export_extras=True, export_image_format='AUTO', export_tangents=False,
-    )
-    K.pack_glb(a.glb)
-    cuantiza(a.glb)
-    bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=a.blend, compress=True)
-    print('glb', a.glb, os.path.getsize(a.glb))
+    junta(ob['nocast_floor_kerbs'], [ob['nocast_floor_kerbs_via'], ob['nocast_floor_paint']])
+    exporta(a.glb, a.blend)
     print('zonas (NURBURGRING_ZONES de src/game/race/raceCourse.js):\n' + zonas_js(P))
     if a.render:
         os.makedirs(a.render, exist_ok=True)
