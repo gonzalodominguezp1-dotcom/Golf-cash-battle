@@ -17,7 +17,7 @@ function floors(url) {
   }).sort((a, b2) => a.y - b2.y);
 }
 
-for (const { id, name } of RACE_TRACKS.slice(0, 1)) {
+for (const { id, name } of RACE_TRACKS) {
   test(`${name}: el asfalto es la segunda capa del suelo (los turbos se ven de lejos)`, () => {
     const f = floors(raceCourse({ track: id }).model.url);
     assert.deepEqual(f.slice(0, 2).map((x) => x.name), ['nocast_floor_field', 'nocast_floor_asphalt'], JSON.stringify(f));
