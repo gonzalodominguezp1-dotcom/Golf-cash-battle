@@ -24,6 +24,7 @@ export const STATIC_COURSE_PREVIEWS = {
   'Islas en las Nubes': '/courses/course-23.webp',
   'La Galaxia Arcoíris': '/courses/course-24.webp',
   'El Gran Cañón': '/courses/course-25.webp',
+  'El Umbral Rúnico': '/courses/course-26.webp',
 };
 
 /** URL de la imagen estática de un mapa, o null si no tiene (hay que renderizarla con coursePreview.js). */

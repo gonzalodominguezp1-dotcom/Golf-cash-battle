@@ -14,14 +14,15 @@
 //   torches  { gap (m entre antorchas a lo largo del contorno), near y far (m: a qué distancia de la pista pueden ir),
 //              stone, cane, knot, basket, rim, ember, flame[3] (corazón, cuerpo, punta), halo, size } (solo en tierra firme)
 //   stars    { tints[], band (0..1, parte de las estrellas en la franja), tilt (rad), size (m), twinkle (0..1) }
-//   motes    { kind: 'firefly' | 'neon' | 'ember' | 'leaf' | 'stadium' (confeti que cae), count (en Alto), color, accent, size (m), rise (m/s), sway (m) }
+//   motes    { kind: 'firefly' | 'neon' | 'ember' | 'leaf' | 'stadium' (confeti que cae), count (en Alto), color, accent, size (m), rise (m/s), sway (m) },
+//              dual (firefly: unas de color y otras de accent, en vez de pasar de uno a otro)
 //   snow     { kind: 'snow' y lo mismo que motes } (nieve que cae)
 //   backVolcano { rock, ash, burnt, lava, lavaHot, glow, glowSize (m) } (volcán de fondo)
 //   cupHalo  { base, top, spark, height (m), flare (radio de arriba, en radios del hoyo), strength (0..0,6) }
-//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon' | 'stadium' | 'casino' | 'mine'), colors[] (uno por
+//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon' | 'stadium' | 'casino' | 'mine' | 'rune'), colors[] (uno por
 //              obstáculo, en orden; en casino, los colores de las fichas), body, trim, wood (mushroom, totem, buoy, cactus y
 //              casino), lamp (buoy), die (casino: el dado), warn[2] (colores de aviso), glow, warnGlow }
-//   cupRim   { kind ('petals' | 'shells' | 'glyphs' | 'frost' | 'sunburst' | 'leaves' | 'stars' | 'magma' | 'tech' | 'stadium' | 'casino'), ring y
+//   cupRim   { kind ('petals' | 'shells' | 'glyphs' | 'frost' | 'sunburst' | 'leaves' | 'stars' | 'magma' | 'tech' | 'stadium' | 'casino' | 'vortex'), ring y
 //              ringGlow (aro del hoyo), a, b, c, tip (colores del dibujo), glow, pulse (0..1, cuánto late) }
 //   mountains { kind ('terraces' | 'peaks' | 'mesas' | 'hills'), count, dist, height, width ([min, max]), sun, ambient,
 //              haze (color del aire), hazeAmt (bruma en toda la montaña), hazeFar (bruma de más en las lejanas),
@@ -52,12 +53,18 @@
 //              laboratorio). Conchas solo en beach y beachNight, hojas solo en autumn y jungle, matas de césped (turf) solo
 //              en stadium, glitch solo en neón
 //   portal   { in, out } (colores de la entrada y la salida del portal; sin ficha, morado y naranja, course.js)
+//            con kind: 'arch', vórtice en pie dentro de un arco (portalArco.js): a (entrada) y b (salida) son { rim (plasma del
+//              borde), arm y armB (brazos), hot (hebras claras), deep (núcleo), spark (chispas) }, y el paso de la bola usa in y out
+//   cupSwirl { r (radio, m), color, hot, strength (0..1), speed (vueltas/s), light, lightPower } (espiral de luz tenue
+//              alrededor del hoyo, espiralHoyo.js; sin ficha no hay)
 //   walls    { kind ('stadium'), housing (carcasa), top (cara de arriba), trim (filo y tapa del poste), stripe (azul de los
 //              testeros y del poste), lane (línea de LED de arriba y anillo oro del poste), screens[3] (fondo de cada
 //              anuncio), ink[3] (texto de cada anuncio), glow } (vallas LED, stadiumWalls.js; y sus postes, wallCorners.js)
 //            { kind ('space'), hull y hullDark (casco), stripeA y stripeB (franja de aviso), led (tira del filo), glow }
 //              (mamparos de estación espacial, spaceWalls.js; y sus postes, wallCorners.js)
 //            { kind ('ashlar'), stones[] y cap[] (tonos de los sillares y de las losas de la tapa), mortar } (sillares.js)
+//            { kind ('rune'), stone, light y dark (sillería, remate y juntas), moss y mossAmt (0..1), carve (0..1, hondura de la
+//              greca) } (ruinas rúnicas, runeWalls.js, sobre la familia 'stone'; y sus esquinas, wallCorners.js)
 //            { kind ('casino'), wood y woodDark (caoba), brass y brassHi (latón), leather (cuero), glow } (barandilla de mesa
 //              de casino, casinoWalls.js; y sus postes de latón, wallCorners.js)
 
@@ -354,6 +361,30 @@ export const THEME_DECOR = {
     boost: { kind: 'dust', base: 0xa87e58, baseAlt: 0x8a6244, arrow: 0xfff3d2, arrowEdge: 0x4a2a1a, frame: 0x6b5341, frameAlt: 0x50565f, accent: 0xf6d896, speed: 1.6, glow: 0.3, pulse: false },
     bunker: { snow: false, tint: 0xf6e2b8, glow: 0.05, glowColor: 0xffe8c0, height: 0.05, rim: 0.6, damp: [0.05, 1.3], grain: [0.14, 90], deco: { shape: 'pebble', density: 0.07, size: 0.035, scale: 3, a: 0xb06a48, b: 0xc9a27c }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
     walls: { kind: 'ashlar', stones: [0x9c8064, 0xa68a6c, 0x8e7258, 0xae9274, 0x96785c], cap: [0xae9474, 0xa48a6a, 0xb69c7c], mortar: 0x5e4836 },
+  },
+  // El Umbral Rúnico: piedra gris pizarra con musgo y tallas que brillan. El cian y el violeta son magia; el rosa marca lo
+  // que se mueve (los cubos de la calle este)
+  runas: {
+    obstacles: { kind: 'rune', colors: [0xff7fa6, 0xf07fc8, 0xff8f9e], body: 0x5c6167, trim: 0x8c9399, warn: [0x4fd8ff, 0x2e3237], glow: 1.1, warnGlow: 0.7 },
+    cupRim: { kind: 'vortex', ring: 0xf4eeff, ringGlow: 0.35, a: 0xb77bff, b: 0x7f5fd8, c: 0x4fd8ff, tip: 0xe6d6ff, glow: 0.55, pulse: 0.25 },
+    cupSwirl: { r: 1.15, color: 0xa78bff, hot: 0xe9dcff, strength: 0.5, speed: 0.35, light: 0xa27bff, lightPower: 0.9 },
+    motes: { kind: 'firefly', dual: true, count: 90, color: 0x5fe0ff, accent: 0xb06bff, size: 0.2, rise: 0.05, sway: 0.8 },
+    walls: { kind: 'rune', stone: 0x72757a, light: 0x9b9ea1, dark: 0x32353a, moss: 0x43592f, mossAmt: 0.5, carve: 0.6 },
+    loop: {
+      kind: 'night', colors: [0x4fd8ff, 0xb77bff, 0xe95bd9], bed: 0x2e3237, line: 0x9fe9ff, curb: 0x5c6167, curbAlt: 0x8c9399, hull: 0x24282c,
+      rail: 0x8c9399, accentRails: true, frame: 0x3a4046, spine: 0x5c6167, plate: 0x2e3237, plateAlt: 0x454b51, lip: 0x5c6167, sign: 0x24282c, glow: 0.7,
+    },
+    ramp: { kind: 'basalt', slab: 0.06, inset: 0.05, speed: 0.7, deck: 0x565c62, edge: 0x8c9399, under: 0x24282c, support: 0x3f454b, arrow: 0x4fd8ff, arrowGlow: 0.8, accent: 0xb77bff, accentGlow: 0.6, stripeA: 0x8c9399, stripeB: 0x2e3237, seam: 0x33383d },
+    boost: { kind: 'rune', base: 0x353b42, baseAlt: 0x20252b, arrow: 0x2bb4e0, arrowEdge: 0x7fe0f5, frame: 0x4b5259, frameAlt: 0x23282d, accent: 0xb77bff, speed: 0.9, glow: 0.35, pulse: false },
+    pit: { wall: [[0, 0x5c6167, 0.02], [0.15, 0x454b51, 0], [0.5, 0x2a3234, 0], [1, 0x18211f, 0.05], [1.6, 0x23403e, 0.2], [2.2, 0x3f6f6c, 0.35]], shadeJitter: 0.12, floor: { color: 0x3f6f6c, glow: 0.35 }, veins: { count: { low: 1, medium: 2, high: 3 }, len: 0.5, width: 0.02, color: 0x4fd8ff, glow: 0.8 }, icicles: { count: { low: 0, medium: 0, high: 0 }, len: [0.1, 0.2], radius: 0.03, color: 0x4d7a2e, tip: 0x6f9a3e, glow: 0 }, rim: { width: 0.18, edgeW: 0.03, stripe: 0.3, slant: 0, jag: 0.03, a: 0x8c9399, aGlow: 0, b: 0x5c6167, bGlow: 0, edge: 0x4fd8ff, edgeGlow: 0.5 }, pulse: { speed: 0.6, amount: 0.25 } },
+    // musgo húmedo: frena como la arena
+    bunker: { snow: false, tint: 0x64863f, glow: 0.02, glowColor: 0x5f9a4a, height: 0.045, rim: 0.7, damp: [0.75, 1.6], grain: [0.3, 70], deco: { shape: 'pebble', density: 0.1, size: 0.035, scale: 3, a: 0x7a828a, b: 0x565c62 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+    // vórtice en pie dentro de un arco de piedra (assets/portalArco.js); in y out, también las partículas y la onda del paso
+    portal: {
+      in: 0x8f6bff, out: 0x4fd8ff, kind: 'arch',
+      a: { rim: 0x9a6bff, arm: 0x7a5cff, armB: 0x8fa8ff, hot: 0xe2d8ff, deep: 0x0c0626, spark: 0xb79bff },
+      b: { rim: 0x3fcfff, arm: 0xe95bd9, armB: 0x7f6bff, hot: 0xffd6f6, deep: 0x090a2c, spark: 0x8fe6ff },
+    },
   },
 };
 

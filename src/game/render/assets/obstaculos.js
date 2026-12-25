@@ -28,7 +28,7 @@ import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
 // - El aspa lleva siempre dos colores de aviso (`warn`) a tramos simétricos, para leer el giro en todos los temas.
 // - Sin rng: las irregularidades salen del índice. La calidad solo cambia las caras.
 
-export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine'];
+export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine', 'rune'];
 export const OBSTACLE_CALLS = 1;
 /**
  * Tope de triángulos por pieza. Antes, en todas las calidades: seta 2.740 (2.540 con lava), aspa 364 y bloque 24, en
@@ -845,6 +845,22 @@ const BUMPERS = {
     const R = r, cy = H + 0.015 - R;
     football(b, R, cy, BALL_N[L], 0.9 * index + 0.3, paint(s.body), paint(main, s.glow), L === 'high' ? shade(s.body, 0.82) : null);
   },
+  // menhir de ruina: tambor de piedra con un anillo de luz tallado y, encima, un cristal
+  rune(b, r, H, s, main, L) {
+    const n = SIDES[L], light = paint(main, s.glow), y = BUMPER_BASE_H;
+    lathe(b, n, [
+      [r * 1.04, 0, r * 1.04, 0.05, shade(s.warn[1], 0.9), shade(s.body, 0.9)],
+      [r, 0.06, r, 0.16, shade(s.body, 0.75), paint(s.body)],
+      [r * 0.985, 0.165, r * 0.985, 0.19, light],
+      [r, 0.195, r, y - 0.03, paint(s.body), shade(s.body, 1.15)],
+      [r, y - 0.03, r * 0.9, y, paint(s.trim)],
+      [r * 0.9, y, r * 0.5, y + 0.02, paint(s.trim), shade(s.body, 0.9)],
+      [r * 0.5, y + 0.02, 0, y + 0.02, light, shade(s.body, 0.6)],
+    ]);
+    for (let k = 0; k < 6; k++) dot(b, polar(r * 0.7, (k / 6) * TAU, y + 0.012), [0, 1, 0], r * 0.07, DOT_SIDES[L], light);
+    const mid = y + 0.02 + (H - y - 0.02) * 0.45;
+    gem(b, [0, mid, 0], r * 0.32, H - mid, mid - y - 0.018, 6, paint(s.warn[0], 0.5), light);
+  },
 };
 
 // ---------- aspas ----------
@@ -1115,6 +1131,21 @@ const SPINNERS = {
       [0.5, 0.94, 0, 1, shade(s.trim, 0.6)],
     ]);
     gem(b, [0, 0.62, 0], 0.05, 0.12, 0.03, 6, paint(0xffffff, 0.5 + s.glow), paint(0xbfe6ff, 0.35 + s.glow));
+  },
+  // viga de piedra con tramos encendidos y, en el eje, un pilar con cristal
+  rune(b, len, s, main, L) {
+    warnBar(b, len, s, { ch: 0.03 });
+    const light = paint(main, s.glow), y = SPINNER_LIFT + SPINNER_H + 0.003;
+    for (const side of [-1, 1]) strip(b, [side * HUB_R, y, 0], [side * (len / 2 - 0.05), y, 0], [0, 1, 0], 0.012, light);
+    hub(b, L, 0.6, [
+      [1, 0, 1, 0.12, shade(s.body, 0.7), paint(s.body)],
+      [0.86, 0.13, 0.86, 0.62, shade(s.body, 0.8), paint(s.body)],
+      [0.88, 0.63, 0.88, 0.68, light],
+      [1, 0.7, 1, 0.9, paint(s.trim)],
+      [1, 0.9, 0.8, 1, paint(s.trim)],
+      [0.8, 1, 0, 1, shade(s.body, 0.8)],
+    ]);
+    gem(b, [0, 0.69, 0], 0.08, 0.13, 0.1, 6, paint(s.warn[0], 0.5), light);
   },
 };
 
@@ -1412,6 +1443,33 @@ const MOVERS = {
       b.nor[i] = -nz;
       b.nor[i + 2] = nx;
     }
+  },
+  // cubo rúnico: sillar oscuro con dos marcos cuadrados de luz, uno dentro del otro, en cada cara
+  rune(b, w, d, s, main) {
+    const h = MOVER_H, ch = 0.03, stone = shade(s.body, 0.82), foot = shade(s.body, 0.5), light = paint(main, s.glow), soft = paint(main, s.glow * 0.55);
+    block(b, w, h, d, ch, foot, stone, paint(s.trim));
+    // marco cuadrado centrado en c, con lados sobre u y v y las puntas a inglete
+    const frame = (c, u, v, n, half, t, color) => {
+      const at = (a, e, k) => add(add(c, u, a * k), v, e * k), o = half, i = half - t;
+      const turn = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+      const up = cross(u, v).reduce((q, x, k) => q + x * n[k], 0) > 0;
+      for (let k = 0; k < 4; k++) {
+        const [a, e] = turn[k], [p, q] = turn[(k + 1) % 4];
+        const pts = [at(a, e, o), at(p, q, o), at(p, q, i), at(a, e, i)];
+        quad(b, ...(up ? pts : pts.reverse()), color);
+      }
+    };
+    const y = (h - ch) / 2 + 0.005, max = (h - ch) / 2 - 0.025;
+    const pair = (c, u, v, n, k) => {
+      frame(c, u, v, n, k + 0.016, 0.016, foot); // surco alrededor de la luz
+      frame(c, u, v, n, k, 0.024, light);
+      frame(c, u, v, n, k * 0.52, 0.02, soft);
+    };
+    for (const f of faces(w, d)) {
+      const n = Math.max(1, Math.round(f.len / 0.55)), half = Math.min(max, f.len / n / 2 - 0.045);
+      for (let i = 0; i < n; i++) pair(onFace(f, (f.len * (i + 0.5)) / n, y, 0.003), f.u, [0, 1, 0], f.n, half);
+    }
+    pair([0, h + 0.003, 0], [1, 0, 0], [0, 0, -1], [0, 1, 0], Math.min(w, d) / 2 - ch - 0.04);
   },
 };
 

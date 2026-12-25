@@ -39,6 +39,8 @@ import { makeStars } from './assets/estrellas.js';
 import { makeMotes } from './assets/motas.js';
 import { makeDecorClouds } from './assets/nubesDecor.js';
 import { makeCloudSea, SKY_EVEN } from './assets/marNubes.js';
+import { makeMistSea } from './assets/marNiebla.js';
+import { reducedMotion } from './skins/fxRules.js';
 import { makeMountains } from './assets/montanas.js';
 import { neonGlowAttribute, neonRelief, neonTerrainMaterial } from './assets/neonTerrain.js';
 import { lushMountains, makeGrassClump, makeLushCloud, meadowGroundTexture } from './lushEnvironment.js';
@@ -662,6 +664,12 @@ export function buildEnvironment(scene, course, theme, rng) {
     });
     sea.group.userData.gcbLayer = 'cloudsea';
     addDecor(sea);
+  }
+  // manto de niebla por debajo de la pista (assets/marNiebla.js; nada en Bajo). La misma capa: alrededor, no sale en el minimapa
+  if (theme.mistSea) {
+    const mist = makeMistSea({ rng, level: q.lod, style: theme.mistSea, center: [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2], still: reducedMotion() });
+    if (mist) mist.group.userData.gcbLayer = 'cloudsea';
+    addDecor(mist);
   }
 
   if (theme.stars) {

@@ -1550,6 +1550,22 @@ export class GolfGame {
     };
   }
 
+  /** Colores del paso por un portal: los del tema solo en los de arco (los demás, morado y naranja, como siempre). */
+  #portalFx() {
+    const s = this.theme?.decor?.portal;
+    return s?.kind === 'arch' ? { in: s.in, out: s.out, arch: true } : { in: 0xb46cff, out: 0xffb020, arch: false };
+  }
+
+  /**
+   * Portal con `face`: la bola sale mirando a otro lado. Un corte seco, ya detrás de la bola y a la altura de la salida;
+   * girar o cruzar el hoyo poco a poco marea. En la vista general no se toca la cámara.
+   */
+  #cutToFace([dx, dz]) {
+    this.yaw = this.camYaw = Math.atan2(dx, -dz);
+    if (this.overview) return;
+    this.portalCut = true;
+  }
+
   #followTarget() {
     const fwd = forwardOf(this.camYaw);
     const isWidescreen = (this.container.clientWidth || 1) >= (this.container.clientHeight || 1);
@@ -1646,7 +1662,9 @@ export class GolfGame {
       if (drop && !this.inDrop) snap = true;
       this.inDrop = !!drop;
       target = drop ?? this.#followTarget();
+      if (this.portalCut) snap = true; // salida de un arco (#cutToFace)
     }
+    this.portalCut = false;
 
     this.camPos ??= target.pos.clone();
     this.camLook ??= target.look.clone();
@@ -1661,7 +1679,15 @@ export class GolfGame {
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
     // plano cercano según la distancia: en la vista general (lejos) evita el parpadeo de caras casi juntas
-    const near = cameraNear(this.camPos.distanceTo(this.camLook));
+    const reach = this.camPos.distanceTo(this.camLook);
+    const fog = this.theme?.fogFollow && this.scene?.fog;
+    if (fog) {
+      // 6 m: distancia normal de la cámara de juego a lo que mira
+      const extra = Math.max(0, reach - 6);
+      fog.near = this.theme.fogNear + extra;
+      fog.far = this.theme.fogFar + extra * 0.4; // detrás del hoyo la bruma sigue cerrándose
+    }
+    const near = cameraNear(reach);
     if (Math.abs(this.camera.near - near) > near * 0.05) {
       this.camera.near = near;
       this.camera.updateProjectionMatrix();
@@ -2234,7 +2260,7 @@ export class GolfGame {
         sfx.rivalHit(dist, pan);
         if (this.genericFx.hit) this.particles.puff(new THREE.Vector3(b.ball.x, 0.05, b.ball.z), 0x9be37f, 8 + Math.round(r.shot * 10), 1 + r.shot, 0.18);
       }
-      if (r.portal >= 0) this.particles.puff(new THREE.Vector3(b.ball.x, 0.1, b.ball.z), 0xffb020, 8, 1.2, 0.16);
+      if (r.portal >= 0) this.particles.puff(new THREE.Vector3(b.ball.x, this.#portalFx().arch ? b.mesh.position.y : 0.1, b.ball.z), this.#portalFx().out, 8, 1.2, 0.16);
       if (r.lava) this.particles.puff(new THREE.Vector3(r.lava[0], 0, r.lava[1]), r.pit ? 0x2a2420 : r.water ? 0x9fe8ff : 0xffa030, 10, 1.6, 0.12);
       if (r.bumper < 0 && r.hit > 2 && !r.shot) {
         if (this.genericFx.wall) this.particles.puff(new THREE.Vector3(b.ball.x, b.mesh.position.y, b.ball.z), 0xf3e3c3, 5, 0.8, 0.14);
@@ -2311,13 +2337,18 @@ export class GolfGame {
       } else if (r.portal >= 0) {
         const p = this.course.portals[r.portal];
         sfx.portal();
-        this.particles.puff(new THREE.Vector3(p.a[0], 0.1, p.a[1]), 0xb46cff, 14, 1.6, 0.2);
-        this.particles.puff(pos, 0xffb020, 14, 1.6, 0.2);
-        this.waves.emit(p.b[0], p.b[1], 0xffb020, 1.4, 2);
-        // la cámara salta con la bola en vez de cruzar el campo
-        const jump = new THREE.Vector3(p.b[0] - p.a[0], 0, p.b[1] - p.a[1]);
-        this.camPos?.add(jump);
-        this.camLook?.add(jump);
+        const fx = this.#portalFx();
+        const ya = fx.arch ? groundHeight(this.course, p.a[0], p.a[1]) : 0;
+        this.particles.puff(new THREE.Vector3(p.a[0], ya + 0.1, p.a[1]), fx.in, 14, 1.6, 0.2);
+        this.particles.puff(pos, fx.out, 14, 1.6, 0.2);
+        this.waves.emit(p.b[0], p.b[1], fx.out, 1.4, 2, fx.arch ? groundHeight(this.course, p.b[0], p.b[1]) : 0);
+        if (p.face) this.#cutToFace(p.face);
+        else {
+          // la cámara salta con la bola en vez de cruzar el campo
+          const jump = new THREE.Vector3(p.b[0] - p.a[0], 0, p.b[1] - p.a[1]);
+          this.camPos?.add(jump);
+          this.camLook?.add(jump);
+        }
         this.#addShake(0.25);
         this.#vibrate(20);
       }
@@ -2424,7 +2455,7 @@ export class GolfGame {
       const sand = inSand(this.course, this.ball.x, this.ball.z);
       if (sand && !this.wasInSand && wasMoving) {
         sfx.sand();
-        this.particles.puff(pos, 0xf0d58a, 14, 1.6, 0.2);
+        this.particles.puff(pos, this.theme?.sandMoss ? 0xc9dba6 : 0xf0d58a, 14, 1.6, 0.2);
       }
       this.wasInSand = sand;
       const boost = !!onBoost(this.course, this.ball.x, this.ball.z);

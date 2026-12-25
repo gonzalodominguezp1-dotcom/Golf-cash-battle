@@ -23,13 +23,17 @@ import { makeIceWall } from './assets/iceWalls.js';
 import { makeStadiumWall } from './assets/stadiumWalls.js';
 import { makeCasinoWall } from './assets/casinoWalls.js';
 import { makeSpaceWall } from './assets/spaceWalls.js';
+import { makeRuneWall, mergeRuneWalls, runeRuns, runeWallMaterial, runeWallStyleOf } from './assets/runeWalls.js';
+import { makeMossTufts } from './assets/matasMusgo.js';
+import { archOf, buildArchPortal } from './assets/portalArco.js';
+import { makeCupSwirl } from './assets/espiralHoyo.js';
 import { cornerFit, makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
 import { makeCupRim } from './assets/bordeHoyo.js';
 import { makeRamp, rampStyleOf } from './assets/rampas.js';
 import { BOOST_LIFT, RACE_BOOST_LIFT, boostStyleOf, makeBoost } from './assets/aceleradores.js';
 import { makePit, pitEdges, pitStyleOf } from './assets/huecos.js';
-import { bunkerStyleOf, makeBunker } from './assets/bunkeres.js';
+import { asMoss, bunkerStyleOf, makeBunker } from './assets/bunkeres.js';
 import { bumperHeight, makeBumper, makeMover, makeMoverTrack, makeSpinner, MOVER_TOP, SPINNER_TOP } from './assets/obstaculos.js';
 import { treeLevel } from './assets/treeKit.js';
 import { flagWaveOffset, flagWindSpec } from './hubSceneRules.js';
@@ -55,13 +59,15 @@ export const WALL_FAMILY = Object.freeze({
   // La Estación Orbital: mamparos de casco con franja de aviso y tira LED (spaceWalls.js)
   space: 'space',
   galaxia: 'space', // solo si el modelo, que trae las barandillas, no carga
+  runas: 'stone', // con su propia sillería (decor.walls.kind 'rune', runeWalls.js)
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
 // Neón e hielo: semilla = índice del segmento (determinista, sin el rng del hoyo). Color del neón: fijo en neon (azul)
 // y neonPink (rosa) y cyber2078 (azul) (fixedNeonColor, el módulo ignora colorIndex).
 const WALL_MAKERS = {
-  stone: (len, theme, i, level, ends) => makeStoneWall(len, theme, { index: i, ends }),
+  // las ruinas rúnicas son piedra con otro despiece: `rune` trae la tira y el relieve; `ends`, los ingletes de los sillares
+  stone: (len, theme, i, level, { ends, rune } = {}) => (runeWallStyleOf(theme) ? makeRuneWall(len, theme, { level, ...rune }) : makeStoneWall(len, theme, { index: i, ends })),
   'fence-beach': (len, theme) => makeFenceWall(len, theme, { variant: 'beach' }),
   'fence-autumn': (len, theme) => makeFenceWall(len, theme, { variant: 'autumn' }),
   volcanic: (len, theme) => makeVolcanicWall(len, theme),
@@ -155,7 +161,8 @@ export function buildCourse(scene, course, theme) {
   geo.rotateX(-Math.PI / 2);
   if (!grounded) geo.translate(0, -PLATFORM_DEPTH, 0);
   // paño de casino (GRASS_MIXES.casino.felt): fieltro en lugar de césped, sin franjas de corte
-  const felt = !neon && !theme.rockFloor ? grassMixOf(theme)?.felt : null;
+  // theme.felt: fieltro propio del tema, sobre tierra y no sobre la caoba de la mesa
+  const felt = theme.felt ?? (!neon && !theme.rockFloor ? grassMixOf(theme)?.felt : null);
   const grassM = neon ? { map: neonGridTexture(theme.grass, '#' + new THREE.Color(neon[0]).getHexString()) } : theme.rockFloor ? rockFloorMaps(theme.grass) : felt ? feltMaps(felt) : grassMaps(theme.grass);
   const grass = grassM.map;
   grass.repeat.set(felt ? 1 : 0.5, felt ? 1 : 0.5);
@@ -170,7 +177,7 @@ export function buildCourse(scene, course, theme) {
   if (!grounded) {
     // lateral de la maqueta: corte de terreno con capas de tierra y roca
     // casino: el canto de la mesa es caoba lacada (no un corte de terreno)
-    if (felt) {
+    if (felt && !theme.felt) {
       const woodM = woodMaps();
       woodM.map.repeat.set(1 / 1.5, 1);
       platformMat = [grassMat, new THREE.MeshStandardMaterial({ ...woodM, color: 0x6a3020, roughness: 0.4 })];
@@ -238,6 +245,18 @@ export function buildCourse(scene, course, theme) {
     cupRim.group.traverse((o) => (o.renderOrder = -1));
     scene.add(cupInside, cupBottom, cupRim.group);
   }
+  // espiral de luz del tema (assets/espiralHoyo.js): ella y el dibujo del aro siguen el embudo que haya en el hoyo
+  const cupSwirl = decor.cupSwirl && !cupless
+    ? makeCupSwirl({ level: getQuality(), style: decor.cupSwirl, drape: (x, z) => lift(hx + x, hz + z) - hc, still: reducedMotion() })
+    : null;
+  if (cupSwirl) {
+    cupSwirl.group.position.set(hx, hc, hz);
+    scene.add(cupSwirl.group);
+  }
+  if (cupRim && decor.cupSwirl) {
+    const p = cupRim.group.children[0].geometry.attributes.position;
+    for (let k = 0; k < p.count; k++) p.setY(k, lift(hx + p.getX(k), hz + p.getZ(k)) - hc);
+  }
   // volcán: el hoyo es un cráter con lava brillante dentro, luz y halo
   const lavaCup = theme.lava && !cupless ? lavaCrater(scene, hx, hz, cupInside, cupBottom, theme.decor?.cupHalo) : null;
   if (lavaCup) lavaCup.group.position.y = hc;
@@ -255,7 +274,9 @@ export function buildCourse(scene, course, theme) {
   // sin borde dibujado. La zona de juego (física) es el rectángulo; el fundido
   // queda repartido a ambos lados de su borde
   // la arena va a 2 mm del green: en el hoyo 15 a 6 mm, para no parpadear con el césped a distancia
-  const bunkers = course.sand.map((s, i) => { const bk = makeBunker(s, { level: getQuality(), style: decor.bunker ?? bunkerStyleOf(theme), seed: i }); bk.mesh.position.set(s.x, lift(s.x, s.z) + (theme.cyberCity ? 0.006 : 0.002), s.z); bk.mesh.userData.gcbLayer = 'sand'; scene.add(bk.mesh); return bk; });
+  const bunkers = course.sand.map((s, i) => { const bk = makeBunker(s, { level: getQuality(), style: decor.bunker ?? bunkerStyleOf(theme), seed: i }); if (theme.sandMoss) asMoss(bk.mesh.material); bk.mesh.position.set(s.x, lift(s.x, s.z) + (theme.cyberCity ? 0.006 : 0.002), s.z); bk.mesh.userData.gcbLayer = 'sand'; scene.add(bk.mesh); return bk; });
+  const tufts = theme.sandMoss && course.sand.length ? makeMossTufts(course.sand, { level: getQuality(), lift, color: 0x55783a, tip: 0x86a856 }) : null;
+  if (tufts) scene.add(tufts.group);
 
   // hielo: placas azules lisas que brillan con el sol; el agua que cae dentro
   // queda recortada para que se vea debajo
@@ -307,6 +328,10 @@ export function buildCourse(scene, course, theme) {
   // el inglete solo casa con un vecino que se vaya a ver igual que él: ni en un vacío ni con uno sobre puente y otro no
   const wallSpot = (seg) => (course.openEdges && inPit({ pits: shownPits }, ...wallMid(seg)) ? 'void' : deckAt(decks, ...wallMid(seg)) ? 'deck' : 'solid');
   const miters = wallTheme?.decor?.walls?.kind === 'ashlar' ? wallMiters(wallSegs, wallSegs.map(wallSpot)) : null;
+  // ruinas rúnicas: el despiece sigue por la tira de muros y las curvas se juntan a inglete (runeWalls.js)
+  const runeStyle = wallFamily === 'stone' ? runeWallStyleOf(wallTheme) : null;
+  const runeSmooth = runeStyle && course.roundWalls ? smoothJoints(wallSegmentsOf(course)) : null;
+  const runs = runeStyle ? runeRuns(wallSegmentsOf(course), (k) => !!runeSmooth?.has(k)) : null;
   wallSegmentsOf(course).forEach(([[ax, az], [bx, bz]], i) => {
     // course.openEdges: el muro que cae dentro de un foso no se dibuja (tramo sin barandilla; la física no cambia)
     if (course.openEdges && inPit({ pits: shownPits }, (ax + bx) / 2, (az + bz) / 2)) return;
@@ -330,7 +355,7 @@ export function buildCourse(scene, course, theme) {
     }
     if (!onDeck) aoStrips.push(ao);
     if (wallFamily) {
-      walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base, sink, relief, lift, raise, ends: miters?.[i] }));
+      walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base, sink, relief, lift, raise, ends: miters?.[i], run: runs?.[i] }));
       if (onDeck) walls.at(-1).group.userData.gcbLayer = DECK_LAYER;
       return;
     }
@@ -415,6 +440,7 @@ export function buildCourse(scene, course, theme) {
   // muros redondos (course.roundWalls): sin esquina en los empalmes de una curva (dos tramos que giran poco)
   const smooth = course.roundWalls || miters ? smoothJoints(wallSegmentsOf(course)) : null;
   let cornerIndex = 0;
+  const runeCorners = [];
   for (const [k, dirs] of corners) {
     if (smooth?.has(k)) continue;
     const [x, z] = k.split(',').map(Number);
@@ -431,6 +457,17 @@ export function buildCourse(scene, course, theme) {
       corner.scale.set(fit.scale * 1.04, 1, fit.scale * 1.04);
     }
     scene.add(corner);
+    if (runeStyle) runeCorners.push(corner);
+  }
+  // ruinas rúnicas: tramos y esquinas en dos mallas (los de los puentes aparte: el modelo los sustituye)
+  let runeMesh = null;
+  if (runeStyle) {
+    runeMesh = mergeRuneWalls(walls.filter((w) => w.group && w.group.userData.gcbLayer !== DECK_LAYER), runeCorners, runeWallMaterial(runeStyle, wallLevel));
+    for (const c of runeCorners) {
+      c.removeFromParent();
+      c.traverse((o) => o.isMesh && o.geometry.dispose());
+    }
+    scene.add(runeMesh.group);
   }
   tagLayer(scene, mark, 'walls');
 
@@ -508,9 +545,15 @@ export function buildCourse(scene, course, theme) {
   // decor.portal, p. ej. el gol del estadio en azul y oro)
   const portalTime = { value: 0 };
   const portalIn = decor.portal?.in ?? 0xb46cff, portalOut = decor.portal?.out ?? 0xffb020;
+  // con kind 'arch', vórtice en pie dentro del arco del modelo (assets/portalArco.js)
+  const arch = decor.portal?.kind === 'arch';
+  const archPortal = (p, end, seed) => {
+    const { at, w, h, face } = archOf(p, end);
+    return buildArchPortal(scene, { at, w, h, face, y: lift(...at), style: decor.portal[end], seed, level: getQuality(), still: reducedMotion(), ghost: end === 'b' });
+  };
   const portals = (course.portals ?? [])
     .filter((p) => !p.tube)
-    .flatMap((p, i) => [
+    .flatMap((p, i) => arch ? [archPortal(p, 'a', i * 2), archPortal(p, 'b', i * 2 + 1)] : [
       buildPortal(scene, p.a, p.r, portalIn, lift(...p.a), portalTime, i * 2),
       buildPortal(scene, p.b, p.r * 0.8, portalOut, lift(...p.b), portalTime, i * 2 + 1),
     ]);
@@ -536,16 +579,18 @@ export function buildCourse(scene, course, theme) {
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.7, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.3, roughness: 0.3 }));
   pole.position.set(hx, hc + 0.85, hz);
   pole.castShadow = true;
+  if (theme.flagCheck) Object.assign(pole.material, { map: poleStripes(theme.flagCheck), metalness: 0.05 });
   const windSpec = flagWindSpec(getQuality(), reducedMotion());
   const clothGeo = new THREE.PlaneGeometry(FLAG_W, FLAG_H, windSpec?.segW ?? 1, windSpec?.segH ?? 1);
   const clothBase = Float32Array.from(clothGeo.attributes.position.array);
   const frontMat = new THREE.MeshStandardMaterial({ color: 0xe01212, roughness: 0.8, transparent: true, alphaTest: 0.3, side: THREE.FrontSide });
   const backMat = new THREE.MeshStandardMaterial({ color: 0xe01212, roughness: 0.8, transparent: true, alphaTest: 0.3, side: THREE.BackSide });
+  if (theme.flagCheck) for (const m of [frontMat, backMat]) Object.assign(m, { map: checkTexture(theme.flagCheck), color: new THREE.Color(0xffffff) });
   const clothFront = new THREE.Mesh(clothGeo, frontMat);
   const clothBack = new THREE.Mesh(clothGeo, backMat);
   clothFront.position.x = clothBack.position.x = FLAG_W / 2;
   clothFront.castShadow = clothBack.castShadow = true;
-  clothBack.visible = false;
+  clothBack.visible = !!theme.flagCheck; // la lisa enseña solo la cara; la de cuadros, las dos
   const cloth = new THREE.Group(); // pivote en el mástil: la tela gira alrededor del palo
   cloth.position.set(hx, hc + 1.51, hz);
   cloth.add(clothFront, clothBack);
@@ -634,6 +679,7 @@ export function buildCourse(scene, course, theme) {
         cupRim.group.visible = k > 0.001;
         cupRim.group.scale.setScalar(Math.max(0.001, k));
       }
+      if (cupSwirl) cupSwirl.group.visible = k > 0.5;
       if (!course.race) {
         const f = Math.min(1, Math.max(0, (k - 0.45) / 0.55));
         pole.visible = cloth.visible = f > 0;
@@ -672,6 +718,8 @@ export function buildCourse(scene, course, theme) {
         walls.splice(k, 1);
       }
       animatedWalls.length = 0;
+      runeMesh?.dispose();
+      runeMesh = null;
       // modelo glTF: fuera de la escena y sus materiales propios liberados
       model?.dispose();
       model = null;
@@ -687,6 +735,7 @@ export function buildCourse(scene, course, theme) {
       attractions.forEach((a) => a.update(t, ball, cam));
       tubes.forEach((tb) => tb?.update(t));
       cupRim?.update(t);
+      cupSwirl?.update(t);
       lavaCup?.update(t);
       boosts.forEach((m) => m.update(t));
       ramps.forEach((rp) => rp.update(t));
@@ -728,6 +777,7 @@ export function buildCourse(scene, course, theme) {
       for (const w of fadeWalls) {
         const blocks = ball ? wallBlocksBall(cam, ball, w.a, w.b, lift, w.h) : false;
         w.opacity += ((blocks ? 0.1 : 1) - w.opacity) * 0.2;
+        w.solo?.(w.opacity < 0.995); // muros unidos en una malla: este se dibuja aparte mientras se transparenta
         for (const m of w.mats) {
           m.opacity = w.opacity;
           m.depthWrite = w.opacity > 0.95;
@@ -793,9 +843,11 @@ export function buildCourse(scene, course, theme) {
  * - Con relieve el cuerpo se trocea cada 0,2 m a lo largo y la parte de arriba sube con el césped; la base (por
  *   debajo de 5 cm) se queda abajo: muro de contención, como hoy.
  */
-function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, relief, lift, raise = false, ends = undefined }) {
+function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, relief, lift, raise = false, ends = undefined, run = null }) {
   const [ax, az] = a, [bx, bz] = b;
-  const group = WALL_MAKERS[family](len, theme, i, level, ends);
+  const dx = (bx - ax) / (len - WALL_HALF * 2 || 1), dz = (bz - az) / (len - WALL_HALF * 2 || 1);
+  const along = relief ? (x) => lift((ax + bx) / 2 + dx * x, (az + bz) / 2 + dz * x) : null;
+  const group = WALL_MAKERS[family](len, theme, i, level, { ends, rune: run && { run, sink, raise, lift: along } });
   const wall = group.userData.wall;
   const rot = -Math.atan2(bz - az, bx - ax);
   const cx = (ax + bx) / 2, cz = (az + bz) / 2;
@@ -812,6 +864,8 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
     if (!clones.has(m)) {
       const c = m.clone();
       c.transparent = true;
+      // clone() no copia el sombreador propio (musgo y alfa del muro rúnico)
+      if (wall.placed) Object.assign(c, { onBeforeCompile: m.onBeforeCompile, customProgramCacheKey: m.customProgramCacheKey });
       clones.set(m, c);
       own.add(c);
     }
@@ -821,6 +875,7 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
     if (!o.isMesh) return;
     o.material = mine(o.material);
     if (o === wall.crack || o === wall.shards) return;
+    if (wall.placed) return void (o.castShadow = o.receiveShadow = true); // ya sigue el suelo
     // cuerpo del muro
     if (sink) {
       o.geometry.scale(1, k, 1);
@@ -1004,6 +1059,25 @@ function buildChute(scene, portal, y) {
     },
   };
 }
+
+/** Textura mínima de w x h casillas con dos colores (hex sRGB): pick(x, y) dice cuál. */
+function twoTone([a, b], w, h, pick) {
+  const data = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = pick(x, y) ? a : b;
+    data.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, 255], (y * w + x) * 4);
+  }
+  const tex = new THREE.DataTexture(data, w, h);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
+/** Banderín a cuadros y mástil a franjas (theme.flagCheck: [color, color]). */
+const checkTexture = (colors) => twoTone(colors, 5, 3, (x, y) => (x + y) % 2 === 0);
+const poleStripes = (colors) => twoTone(colors, 1, 8, (x, y) => y % 2 === 0);
 
 /** Rectángulo de un agujero, recortado unos centímetros dentro del contorno. */
 function pitRect(course, p) {

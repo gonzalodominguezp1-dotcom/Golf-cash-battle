@@ -834,10 +834,14 @@ function flyStep(l, table, ball, dt) {
   return null;
 }
 
+/** Rapidez mínima al salir de un portal con face: rueda unos 0,75 m en llano, fuera de la boca. */
+export const PORTAL_MIN_EXIT = 1.5;
+
 /**
  * Portales de un solo sentido: la bola que entra en a sale por b con la misma
- * velocidad. Los tubos (portales con out) llevan la bola por dentro hasta b y
- * la sueltan hacia out.
+ * velocidad. Con `face` ([dx, dz], unitario) conserva la rapidez pero sale hacia
+ * face: un arco por el que se entra hacia el norte y se sale hacia el sur. Los
+ * tubos (portales con out) llevan la bola por dentro hasta b y la sueltan hacia out.
  */
 export function portalAt(course, x, z) {
   const ps = course.portals ?? [];
@@ -964,6 +968,12 @@ export function step(course, segs, ball, t, dt) {
     }
     ball.x = p.b[0];
     ball.z = p.b[1];
+    if (p.face) {
+      // salida orientada: la rapidez que traía, hacia face (y nunca tan despacio que se quede en la boca)
+      const v = Math.max(PORTAL_MIN_EXIT, hyp(ball.vx, ball.vz));
+      ball.vx = p.face[0] * v;
+      ball.vz = p.face[1] * v;
+    }
   }
 
   const lava = course.lava ? inLava(course, ball.x, ball.z) : null;

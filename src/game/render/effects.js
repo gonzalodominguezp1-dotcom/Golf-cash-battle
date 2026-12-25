@@ -595,11 +595,11 @@ export class Shockwaves {
     this.next = 0;
   }
 
-  emit(x, z, color = 0xffffff, size = 0.8, speed = 2.5) {
+  emit(x, z, color = 0xffffff, size = 0.8, speed = 2.5, y = 0) {
     const it = this.items[this.next++ % this.items.length];
     Object.assign(it, { life: 1, size, speed });
     it.m.material.color.set(color);
-    it.m.position.set(x, 0.012, z);
+    it.m.position.set(x, y + 0.012, z);
     it.m.visible = true;
   }
 
