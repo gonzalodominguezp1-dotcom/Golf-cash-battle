@@ -18,6 +18,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [La Estación Orbital](ftd/mapa-estacion-orbital.md): hoyo 22 en una estación espacial (tema `space`), modelo de Blender; solo en Mapas (en curso).
 - [Islas en las Nubes](ftd/mapa-islas-en-las-nubes.md): hoyo 23 de islas flotantes con vacío y atajos (tema `skyIsles`), modelo de Blender; en Mapas y en las mesas.
 - [La Galaxia Arcoíris](ftd/mapa-galaxia-arcoiris.md): hoyo 24, una sola cinta en espiral sobre el espacio (tema `galaxia`), modelo de Blender; solo en Mapas.
+- [El Umbral Rúnico](ftd/mapa-umbral-runico.md): hoyo 26, ruinas rúnicas en un bosque de noche con portal de arco (tema `runas`), modelo de Blender; solo en Mapas.
 
 ## Gobierno y normas
 
@@ -25,6 +26,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [Configuración SDD](sdd/config.yaml): comandos de prueba y verificación que usa el flujo SDD.
 - [Spec: UI por pantallas](sdd/specs/ui-pantallas.md): hub de iconos, pantallas completas con router de pila y splash de marca (borrador).
 - [Spec: Amigos y Mesas, grupo con conectados](sdd/specs/amigos-mesas-grupo-conectados.md): invitaciones de grupo en Amigos (Aceptar/Rechazar) y Mesas solo con amigos conectados (pendiente de revisión humana, escrita tras implementar).
+- [Spec: El Umbral Rúnico](sdd/specs/umbral-runico.md): mapa de ruinas rúnicas con portales de arco y tema propio (aprobada). [Plan](sdd/plans/umbral-runico.md).
 - [Plan: UI por pantallas](sdd/plans/ui-pantallas.md): router de pila, ciclo de vida de pantallas, hub 3D, splash, migración de `main.js` y tareas T001-T044 por fases.
 - [Análisis: UI por pantallas](sdd/analysis/ui-pantallas.md): cruce de constitución, spec y plan antes de implementar; hallazgos H1-H6 y M1-M12 (aplicados al plan).
 - [Pausa: cómo retomar la UI por pantallas](sdd/progress/ui-pantallas-pausa.md): estado, reglas de orquestación, brief de subagentes y prompt para retomar.

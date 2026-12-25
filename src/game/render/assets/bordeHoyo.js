@@ -7,13 +7,13 @@ import { DecorBuilder, decorLevel, disposeDecor, glowLambert } from './decorKit.
 //
 // - UNA malla plana (1 llamada), pegada al green: la bola rueda por encima sin hundirse y no puede tapar el hoyo.
 // - Siempre empieza con un aro claro (`ring`) del ancho de siempre: el hoyo se distingue igual en todos los temas.
-// - Dibujos (theme.decor.cupRim.kind): petals, shells, glyphs, frost, sunburst, leaves, stars, magma, tech, stadium y casino.
+// - Dibujos (theme.decor.cupRim.kind): petals, shells, glyphs, frost, sunburst, leaves, stars, magma, tech, stadium, casino y vortex.
 // - Las piezas que se solapan se pintan por orden de triángulos: no escribe profundidad y va desplazada hacia la
 //   cámara (polygonOffset), para no parpadear ni con el césped ni entre piezas.
 // - Lo que brilla (aGlow) puede latir (`pulse`): en JS solo cambia un uniforme. Sin luces.
 // - Sin rng: las irregularidades son fijas. La calidad solo cambia en cuántos tramos se parten los arcos.
 
-export const CUP_RIM_KINDS = ['petals', 'shells', 'glyphs', 'frost', 'sunburst', 'leaves', 'stars', 'magma', 'tech', 'stadium', 'casino'];
+export const CUP_RIM_KINDS = ['petals', 'shells', 'glyphs', 'frost', 'sunburst', 'leaves', 'stars', 'magma', 'tech', 'stadium', 'casino', 'vortex'];
 export const CUP_RIM_CALLS = 1;
 /** Tope de triángulos. Antes: aro de 80; con lava, además, 194 entre roca, anillo y grietas (11 llamadas más). */
 export const CUP_RIM_BUDGET = { low: 195, medium: 260, high: 340 };
@@ -165,6 +165,11 @@ const DRAW = {
     for (let k = 0; k < 10; k++) disc(b, polar(R0 + 0.16, ((k + 0.5) / 10) * TAU), 0.045, 5, paint(k % 2 ? s.c : s.b, s.glow), ((k + 0.5) / 10) * TAU);
     for (let k = 0; k < 20; k++) arc(b, R0 + 0.3, R0 + 0.33, (k / 20) * TAU + 0.05, ((k + 1) / 20) * TAU - 0.05, ARC_SEGS[L], chalk);
     for (let k = 0; k < 4; k++) leaf(b, (k / 4) * TAU, R0 + 0.4, 0.12, 0.1, paint(s.c, s.glow), paint(s.tip, s.glow), 0, 0.05);
+  },
+  // ruinas: el ojo de la espiral de luz (espiralHoyo.js). Un filo violeta pegado al aro y trazos finos que se enroscan
+  vortex(b, s, L) {
+    arc(b, R0, R0 + 0.022, 0, TAU, RING_SEGS[L] / 2, paint(s.a, s.glow), paint(s.b, s.glow * 0.4));
+    for (let k = 0; k < 9; k++) leaf(b, (k / 9) * TAU, R0 + 0.035, 0.13 + 0.05 * (k % 3), 0.016, paint(k % 3 ? s.a : s.c, s.glow), paint(s.tip, s.glow * 0.6), 1.05, 0.35);
   },
   // casino: el plato de una ruleta. Las 37 casillas (rojo y negro alternos, el 0 verde con destello) que se oscurecen
   // hacia el hoyo (el bolsillo cónico), separadas por trastes de latón (Medio y Alto), aro de latón pulido, los ocho

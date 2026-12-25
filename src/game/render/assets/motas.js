@@ -80,7 +80,11 @@ const VERTEX = [
   '  #if KIND == 0',
   '    float lit = smoothstep(0.0, 0.12, beat) * (1.0 - smoothstep(0.15, 0.8, beat));',
   '    vA = 0.12 + 0.88 * lit;',
-  '    vCol = mix(uAccent, uColor, 0.35 + 0.65 * lit);',
+  '    #ifdef DUAL',
+  '      vCol = mix(uColor, uAccent, step(0.5, fract(aMix * 13.0)));',
+  '    #else',
+  '      vCol = mix(uAccent, uColor, 0.35 + 0.65 * lit);',
+  '    #endif',
   '  #elif KIND == 1',
   '    vA = 0.6 + 0.4 * sin(turn);',
   '    vCol = mix(uColor, uAccent, step(0.8, aMix));',
@@ -210,7 +214,7 @@ export function makeMotes({ rng, level, style }) {
   geo.setAttribute('aMove', new THREE.BufferAttribute(move, 4));
   geo.setAttribute('aMix', new THREE.BufferAttribute(mix, 1));
   const points = trackViewport(new THREE.Points(geo, new THREE.ShaderMaterial({
-    defines: { KIND: MOTE_KINDS.indexOf(kind) },
+    defines: { KIND: MOTE_KINDS.indexOf(kind), ...(style.dual ? { DUAL: 1 } : {}) },
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
       {

@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs';
 // por hueco: los índices son los de las migraciones y las partidas (null = hoyo retirado)
 import { COURSE_SLOTS as COURSES, MATCH_COURSE_COUNT } from '../src/game/courses.js';
 
-test('mapsOnly: los hoyos solo de Mapas van al final y las partidas no los cuentan (hoy, La Galaxia Arcoíris)', () => {
+test('mapsOnly: los hoyos solo de Mapas van al final y las partidas no los cuentan (hoy, La Galaxia Arcoíris y El Umbral Rúnico)', () => {
   const first = COURSES.findIndex((c) => c?.mapsOnly);
   assert.equal(MATCH_COURSE_COUNT, first);
-  assert.deepEqual(COURSES.slice(first).map((c) => c.name), ['La Galaxia Arcoíris']);
+  assert.deepEqual(COURSES.slice(first).map((c) => c.name), ['La Galaxia Arcoíris', 'El Umbral Rúnico']);
   assert.ok(COURSES.slice(first).every((c) => c.mapsOnly), 'tras el primero mapsOnly, todos lo son');
 });
 

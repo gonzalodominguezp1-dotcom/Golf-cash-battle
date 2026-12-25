@@ -650,6 +650,56 @@ export const THEMES = {
     fogFar: 2200,
     grassMix: 'meadow', attractions: 'night',
   },
+  // El Umbral Rúnico: ruinas de piedra en un bosque lúgubre, de noche. Luna fría por detrás y arriba (las sombras vienen
+  // hacia el jugador), relleno verde azulado desde la salida para que la cara que se ve al jugar no quede negra, y el
+  // color vivo solo en lo mágico: runas cian y magenta, llamas azul y violeta y los vórtices de los arcos.
+  runas: {
+    sound: 'runas',
+    // cielo casi del color de la bruma: si es más oscuro, los troncos lejanos salen claros sobre negro
+    // (el cielo se ve más oscuro que su número: 0x7d9da4 sale como 0x34565e)
+    skyTop: 0x69858d,
+    skyHorizon: 0x8babb1,
+    skyAway: 0x82a2a9,
+    skyEven: true, // mismo cielo con y sin resplandor
+    skyFirst: true, // el bosque lejano del modelo no queda detrás del cielo
+    sunColor: 0xc8dbf6,
+    sunIntensity: 1.95, // menos de 2: brillo de noche y sin reflejos de estudio
+    sunGlow: 0.35,
+    sunDir: [-0.42, 0.78, -0.5],
+    ambient: 1,
+    hemiSky: 0x9fbdc8,
+    hemiGround: 0x333a34,
+    fill: { color: 0x9cc8bd, intensity: 0.6, dir: [6, 7, 12] },
+    // tela a cuadros rojos y blancos y mástil a franjas, sin el logo (course.js)
+    flagPlain: true,
+    flagCheck: [0xb3202c, 0xf1ece2],
+    groundLow: 0x1c2a20,
+    groundMid: 0x2c4028,
+    groundHigh: 0x3f5a30,
+    grass: ['#2a7a44', '#1b5530'],
+    // fieltro (feltMaps de textures.js): color, fibra, pelusa y cuánto se aclara el centro de la pista
+    felt: { color: 0x2c6e34, fiber: 0.1, lint: 0.025, center: 0.1, centerR: [3, 17] },
+    sandMoss: true, // las zonas `sand` son musgo húmedo (bunkeres.js)
+    terrainOffset: -2.2,
+    // agua y árboles de reserva: con el modelo de Blender no se ven (él trae su arroyo, a -2,5, y su bosque)
+    waterLevel: -2.95,
+    water: 0x5fa3a0,
+    trees: ['round', 'rockpile'],
+    leaves: [0x2d4a2a, 0x3a5a2e, 0x24402c],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    // manto de niebla por debajo de la pista (assets/marNiebla.js): y, el nivel medio en metros respecto a la salida
+    mistSea: { y: -1.5, light: 0x8fa8a4, deep: 0x3f5552, glow: 0x4fbfc4, opacity: 0.56, clear: 9, radius: 95 },
+    // bruma azul verdosa que se traga el bosque. fogFollow: las distancias valen con la cámara junto a la bola; al alejarse
+    // (vista general) se alejan con ella, y la pista no se vela (GolfGame)
+    fogColor: 0x45666e,
+    fogNear: 14,
+    fogFar: 100,
+    fogFollow: true,
+    exposure: 1.12,
+    floaters: { color: 0x4fd8ff, count: 90, size: 0.09, speed: 0.05, glow: true },
+    grassMix: 'jungle', attractions: 'night',
+  },
 };
 
 /** Tema de un hoyo: el modo carrera (course.race) usa siempre la hora dorada, sea cual sea su course.theme. */

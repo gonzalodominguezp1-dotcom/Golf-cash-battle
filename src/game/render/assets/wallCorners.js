@@ -31,6 +31,7 @@ import { fixedNeonColor } from './neonWalls.js';
 import { stadiumWallStyleOf } from './stadiumWalls.js';
 import { CASINO_RAIL, casinoWallStyleOf } from './casinoWalls.js';
 import { spaceWallStyleOf } from './spaceWalls.js';
+import { RUNE_TILE, runeWallMaterial, runeWallStyleOf } from './runeWalls.js';
 
 /** Lado de la esquina (= grosor del muro). */
 export const CORNER_SIZE = WALL_HALF * 2;
@@ -54,6 +55,7 @@ const THEME_FAMILY = Object.freeze({
   casino: 'casino',
   space: 'space',
   galaxia: 'space',
+  runas: 'stone',
 });
 
 /** Familia de muro del tema (o null: el tema usa el bloque genérico). */
@@ -249,6 +251,29 @@ function stoneCorner(theme) {
   return [mesh(geo, stoneMat(theme), 'wall-corner-stone')];
 }
 
+// ruina rúnica: pilar de tres piezas, con el material del muro. Zócalo y capitel llenan el cuadrado, el fuste va algo metido
+// y la coronilla es una pirámide baja de losa partida
+function runeCorner(style, level) {
+  const inner = 0.86, parts = [
+    chamferBlock(0, 0.07, 0.01), prism(0.07, 0.36, { scale: inner }), prism(0.36, 0.38, { scale: inner, top: 1 / inner }),
+    chamferBlock(0.38, 0.45, 0.012), prism(0.45, H, { scale: 0.9, top: 0.5 }),
+  ];
+  const geo = finish(parts, { uv: { tu: RUNE_TILE, tv: 1 }, color: (x, y) => {
+    const k = (0.55 + 0.45 * smooth(0, 0.1, y)) * (y > 0.3 && y < 0.375 ? 0.7 : 1) * (y > 0.44 ? 1.12 : 0.95);
+    return [k, k, k];
+  } });
+  // la mitad de arriba de la textura es piedra lisa (la de abajo lleva la greca)
+  const { uv, position: p, normal: n } = geo.attributes;
+  for (let i = 0; i < uv.count; i++) {
+    const flat = n.getY(i) > 0.5, across = Math.abs(n.getX(i)) > Math.abs(n.getZ(i));
+    uv.setXY(i, (flat || !across ? p.getX(i) : p.getZ(i)) / RUNE_TILE + 0.31, 0.62 + (flat ? p.getZ(i) : p.getY(i) - 0.2) * 0.42);
+  }
+  const base = runeWallMaterial(style, level), mat = cornerMat(base);
+  // clone() no copia el sombreador propio (el musgo)
+  Object.assign(mat, { onBeforeCompile: base.onBeforeCompile, customProgramCacheKey: base.customProgramCacheKey });
+  return [mesh(geo, mat, 'wall-corner-stone')];
+}
+
 // volcán: pedrusco de roca con grietas incandescentes (el material del muro). La base llena el cuadrado; arriba se
 // estrecha y los vértices se hunden hacia dentro (hasta 2,5 cm) y bajan en la coronilla (hasta 3 cm): roca partida.
 function volcanicCorner(theme, level, seed) {
@@ -412,7 +437,7 @@ function genericCorner() {
 
 const MAKERS = {
   wood: (t) => woodCorner(t),
-  stone: (t) => stoneCorner(t),
+  stone: (t, l) => (runeWallStyleOf(t) ? runeCorner(runeWallStyleOf(t), l) : stoneCorner(t)),
   volcanic: (t, l, o) => volcanicCorner(t, l, o.seed),
   neon: (t, l, o) => neonCorner(t, o.colorIndex),
   ice: (t, l, o) => iceCorner(t, l, o.seed),

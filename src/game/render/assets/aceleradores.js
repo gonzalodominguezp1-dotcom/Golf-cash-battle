@@ -43,14 +43,14 @@ export const BOOST_BEVEL = 0.01;
 /** Detalle del sombreador por calidad: 0 = Bajo (sin ruido ni destellos), 1 = Medio (ruido), 2 = Alto (ruido y destellos). */
 const DETAIL = { low: 0, medium: 1, high: 2 };
 // 3 y 4 eran meadow y neon (primera vuelta, sustituidos por fair y ascii): no se reutilizan esos números
-const KINDS = { plain: 0, ice: 1, planks: 2, cyber: 5, ascii: 6, sign: 7, fair: 8, stadium: 9, racing: 10 };
+const KINDS = { plain: 0, ice: 1, planks: 2, cyber: 5, ascii: 6, sign: 7, fair: 8, stadium: 9, racing: 10, rune: 11 };
 export const BOOST_KINDS = Object.keys(KINDS);
 const TWINKLE_PERIOD = 60;
 
 /**
  * Fichas por tema (temas con acelerador y neon, por coherencia con neonPink). Una ficha completa por tema, sin
  * herencia ni objetos compartidos: se pasan a themeDecor.js como theme.decor.boost.
- * - kind: estilo (ice, planks, cyber, ascii, sign, fair, stadium; plain sin adornos).
+ * - kind: estilo (ice, planks, cyber, ascii, sign, fair, stadium, rune; plain sin adornos).
  * - base / baseAlt: suelo (en ascii, panel y celda apagada; en sign, panel y relleno de la flecha; en fair, pista y su centro).
  * - arrow / arrowEdge: flecha y su canto (en ascii, celda encendida y cabeza; en sign, tubo y su núcleo; en fair, pintura y
  *   su borde). frame / frameAlt: marco y canto (en sign, el tubo del borde; en fair, el bordillo rojo y su bisel).
@@ -248,6 +248,31 @@ const FRAGMENT = [
   '    float coord = q.x > q.y ? vAt.y : vAt.x;',
   '    float chk = mod(floor(coord / 0.03) + floor(max(inner, 0.0) / 0.03), 2.0);',
   '    frameCol = mix(uFrameAlt, uFrameC, chk);',
+  '  #elif KIND == 11',
+  // rune: losa de piedra oscura con las flechas talladas; dentro del surco corre la luz hacia dir
+  '    float grain = 0.5;',
+  '    #if DETAIL >= 1',
+  '      grain = 0.6 * bNoise(vAt * 9.0) + 0.4 * bNoise(vAt * 46.0);',
+  '    #endif',
+  '    col = mix(uBaseAlt, uBase, grain);',
+  // juntas de tres losas a lo ancho y canto gastado
+  '    float jx = abs(abs(vAt.x) - uHalf.x / 3.0);',
+  '    col *= mix(0.4, 1.0, smoothstep(0.004, 0.012 + aa, jx));',
+  '    col *= mix(0.6, 1.0, smoothstep(0.0, 0.07, -inner));',
+  // flechas quietas (están talladas): cheurón doble por losa, con su punta y dos trazos de runa
+  '    vec2 q = vec2((fract((vAt.x + uHalf.x) / (uHalf.x * 2.0 / 3.0)) - 0.5) * (uHalf.x * 2.0 / 3.0), vAt.y);',
+  '    float d = 1.0;',
+  '    for (int i = 0; i < 2; i++) {',
+  '      vec2 k = vec2(abs(q.x), q.y + abs(q.x) * 0.8 - (float(i) * 0.3 - 0.02) * uHalf.y * 2.0);',
+  '      d = min(d, max(abs(k.y) * 0.78 - 0.026, k.x - 0.24));',
+  '    }',
+  '    d = min(d, max(abs(q.x) - 0.016, abs(q.y + uHalf.y * 0.56) - uHalf.y * 0.26));',
+  '    d = min(d, max(abs(abs(q.x) - 0.12) - 0.012, abs(q.y + uHalf.y * 0.62) - uHalf.y * 0.13));',
+  '    float run = pow(0.5 + 0.5 * cos(6.2831853 * (vAt.y / (uHalf.y * 2.0) - uPhase)), 3.0);',
+  '    col *= mix(0.35, 1.0, smoothstep(0.0, 0.022 + aa, d));', // hondura del surco
+  '    col += uArrow * uGlow * (0.1 + 0.3 * run) * exp(-max(d, 0.0) / 0.035);',
+  '    col = mix(col, mix(uArrow, uArrowEdge, run * 0.6) * (0.55 + 0.45 * run), 1.0 - smoothstep(-aa, aa, d));',
+  '    frameCol = mix(uFrameAlt, uFrameC, 0.35 + 0.5 * grain);',
   '  #endif',
   '  col = mix(frameCol, col, pad);',
   '  col = mix(col, uFrameAlt * 0.6, step(0.5, vSide));', // bisel: el canto del marco, más oscuro

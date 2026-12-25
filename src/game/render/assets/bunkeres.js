@@ -328,6 +328,46 @@ export function bunkerMaterial(w, d, seed, style) {
   return mat;
 }
 
+/** Musgo en vez de arena (theme.sandMoss): sin las texturas ni las ondas de la arena; almohadillas con su relieve. */
+export function asMoss(mat) {
+  Object.assign(mat, { map: null, normalMap: null, roughnessMap: null, emissiveMap: null });
+  const base = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh) => {
+    base(sh);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', `float mossH(vec2 p) {
+        p += (vec2(bNoise(p * 3.1), bNoise(p * 3.1 + 9.0)) - 0.5) * 0.22; // los bordes de cada almohadilla no son rectos
+        // almohadillas: cúpulas pegadas unas a otras, con el hueco hondo entre ellas
+        vec2 g = p * 8.0, c = floor(g);
+        float d1 = 4.0;
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+          vec2 o = vec2(float(i), float(j));
+          vec2 r = o + 0.5 + 0.7 * (vec2(bHash(c + o), bHash(c + o + 31.7)) - 0.5) - fract(g);
+          d1 = min(d1, dot(r, r));
+        }
+        return 0.72 * (1.0 - smoothstep(0.0, 0.62, d1)) + 0.18 * bNoise(p * 24.0 + 4.0) + 0.1 * bNoise(p * 60.0);
+      }
+      void main() {`)
+      // borde de almohadilla, sin los granos sueltos de la arena, y una sombra fina al pie
+      .replace('diffuseColor.a *= max(body, scatter);', `float lip = smoothstep(-0.05, -0.02, e + (bNoise(vBunker * 16.0) - 0.5) * 0.07);
+        diffuseColor.a *= max(lip, 0.5 * smoothstep(-0.13, -0.04, e));
+        diffuseColor.rgb *= mix(0.12, 1.0, lip);`)
+      .replace('diffuseColor.rgb *= mix(uRim, 1.0, thick);', '')
+      .replace('// manchas de humedad: más', `float mossy = mossH(vBunker + uBunker.w * 2.3);
+        diffuseColor.rgb *= mix(0.55, 1.2, smoothstep(0.08, 0.75, mossy));
+        diffuseColor.rgb += vec3(0.025, 0.04, 0.014) * smoothstep(0.6, 0.9, mossy); // puntas claras
+        diffuseColor.rgb *= mix(vec3(0.72, 0.95, 0.9), vec3(1.12, 1.03, 0.8), bNoise(vBunker * 1.7 + 3.0));
+        // manchas de humedad: más`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        // relieve en el mundo: el búnker está tumbado (x, -z)
+        vec2 mossP = vBunker + uBunker.w * 2.3;
+        float mossN = mossH(mossP);
+        vec2 mossG = vec2(mossH(mossP + vec2(0.012, 0.0)) - mossN, mossH(mossP + vec2(0.0, 0.012)) - mossN) / 0.012 * 0.06;
+        normal = normalize(normal - (viewMatrix * vec4(mossG.x, 0.0, -mossG.y, 0.0)).xyz);`);
+  };
+  mat.customProgramCacheKey = () => `${BUNKER_PROGRAM}-moss`;
+}
+
 /**
  * Búnker de la zona de arena `s` ({ w, d }), centrado en el origen y tumbado en el plano XZ (lomo hacia +y).
  * El llamante pone la posición (x, altura del green + 2 mm, z), como hasta ahora. Una malla, transparente, renderOrder 1.

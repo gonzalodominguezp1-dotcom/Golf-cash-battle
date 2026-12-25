@@ -93,6 +93,7 @@ const WALL_FAMILY = {
   canyon: (t) => makeStoneWall(WALL_LAB_LEN, t),
   night: (t) => makeStoneWall(WALL_LAB_LEN, t),
   gardenNight: (t) => makeStoneWall(WALL_LAB_LEN, t),
+  runas: (t) => makeStoneWall(WALL_LAB_LEN, t),
   beach: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'beach' }),
   beachNight: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'beach' }),
   autumn: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'autumn' }),

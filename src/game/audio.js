@@ -1179,7 +1179,7 @@ function duckAmbient(secs) {
   p.setTargetAtTime(1, t + Math.max(0.2, secs), 0.4);
 }
 
-/** Sonido ambiente según el hoyo: pájaros, olas, viento, grillos, grada de estadio o sala de casino. */
+/** Sonido ambiente según el hoyo: pájaros, olas, viento, grillos, grada de estadio, sala de casino o bosque rúnico. */
 export function setAmbient(kind) {
   stopAmbient();
   const seq = ++ambientSeq;
@@ -1444,6 +1444,81 @@ function synthAmbient(kind, g, amb) {
     sw.connect(sa).connect(bed.gain);
     sw.start();
     lfos.push(sw);
+  } else if (kind === 'runas') {
+    // bosque nocturno de ruinas: viento grave que sube y baja, agua lejana, gotas sueltas y, muy tenue, el zumbido y la
+    // campanilla de las runas. Sintetizado A CIEGAS: no se ha escuchado.
+    const n = SR * 8;
+    const b = ctx.createBuffer(1, n, SR);
+    const d = b.getChannelData(0);
+    let lp = 0;
+    for (let i = 0; i < n; i++) {
+      lp += 0.05 * (Math.random() * 2 - 1 - lp);
+      d[i] = lp * 1.5;
+    }
+    src = ctx.createBufferSource();
+    src.buffer = b;
+    src.loop = true;
+    const lfo = (rate, depth, param) => {
+      const o = ctx.createOscillator(), a = ctx.createGain();
+      o.frequency.value = rate;
+      a.gain.value = depth;
+      o.connect(a).connect(param);
+      o.start();
+      lfos.push(o);
+    };
+    // el mismo ruido por dos caminos: el viento (grave) y el arroyo (una banda estrecha y bajita)
+    const layer = (type, freq, q, level) => {
+      const f = ctx.createBiquadFilter(), a = ctx.createGain();
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      a.gain.value = level;
+      src.connect(f).connect(a).connect(g);
+      return { f, a };
+    };
+    const wind = layer('lowpass', 320, 0.7, 0.85);
+    const stream = layer('bandpass', 1300, 1.2, 0.12);
+    lfo(0.06, 120, wind.f.frequency);
+    lfo(0.09, 0.3, wind.a.gain);
+    lfo(0.7, 250, stream.f.frequency);
+    for (const [f, a] of [[110, 0.035], [164.8, 0.02]]) {
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.frequency.value = f;
+      og.gain.value = a;
+      o.connect(og).connect(g);
+      o.start();
+      lfos.push(o);
+      lfo(f / 2000, a * 0.6, og.gain);
+    }
+    src.start();
+    /** Nota suelta que se apaga; `to` desliza el tono (la gota). */
+    const ping = (t, f, vol, dur, to) => {
+      const o = ctx.createOscillator(), e = ctx.createGain();
+      o.frequency.setValueAtTime(f, t);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur * 0.6);
+      e.gain.setValueAtTime(0, t);
+      e.gain.linearRampToValueAtTime(vol, t + 0.006);
+      e.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      o.connect(e).connect(g);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+    };
+    const drip = () => {
+      if (!ctx) return;
+      const t = ctx.currentTime, f = 700 + Math.random() * 500;
+      ping(t, f, 0.12, 0.14, f * 1.8);
+      if (Math.random() < 0.4) ping(t + 0.22, f * 1.15, 0.06, 0.12, f * 2);
+      timers.push(setTimeout(drip, 2500 + Math.random() * 5000));
+    };
+    timers.push(setTimeout(drip, 1500));
+    const chime = () => {
+      if (!ctx) return;
+      const t = ctx.currentTime, f = [880, 987.8, 1318.5][Math.floor(Math.random() * 3)];
+      ping(t, f, 0.03, 2.4);
+      ping(t + 0.35, f * 1.5, 0.018, 2);
+      timers.push(setTimeout(chime, 9000 + Math.random() * 11000));
+    };
+    timers.push(setTimeout(chime, 4000));
   } else if (kind === 'birds') {
     const loop = () => {
       chirp();
