@@ -70,7 +70,7 @@ test('ambiente: el tema suena a runas y audio.js lo sintetiza', () => {
 });
 
 // el foso no puede ir por el eje de los muros: openEdges oculta los que caen dentro y lo decidiría el redondeo
-test('muros: se ven todos menos el límite de los dos bordes rotos de fuera, con holgura en los dos casos', () => {
+test('muros: se ven todos menos el límite del borde roto de fuera, con holgura en los dos casos', () => {
   const segs = wallSegmentsOf(course), n = course.outline.length, posts = new Set();
   const toPits = (x, z) => Math.min(...course.pits.flatMap(({ poly }) => poly.map(([ax, az], i) => {
     const [bx, bz] = poly[(i + 1) % poly.length], ux = bx - ax, uz = bz - az, l2 = ux * ux + uz * uz;
@@ -86,9 +86,26 @@ test('muros: se ven todos menos el límite de los dos bordes rotos de fuera, con
       assert.ok(i < n && x > 11, `${what}: muro sin dibujar`);
     } else posts.add(a.join()).add(b.join());
   });
-  assert.equal(hidden, 11);
+  assert.equal(hidden, 8);
   // los postes de los muros que se ven también se dibujan (su extremo no cae en el foso)
   for (const p of posts) assert.ok(!inPit(course, ...p.split(',').map(Number)), `poste ${p}`);
+});
+
+// solo se cae por estas cuatro zonas; el borde este y los lados de la rampa llevan muro
+test('límites: la bola cae solo por las zonas de caída y vuelve al punto del golpe', () => {
+  const segs = segmentsOf(course);
+  const shoot = (x, z, vx, vz) => {
+    const ball = { x, z, vx, vz };
+    for (let i = 1; i <= 120 * 3; i++) if (step(course, segs, ball, i * DT, DT).pit) return [ball.x, ball.z];
+    return null;
+  };
+  for (const [what, x, z, vx, vz] of [
+    ['este, por dentro', 10, -5.1, -3, 0], ['esquina del sureste', 10.6, 9.1, 3, 2.5],
+    ['desagüe de la plaza', 1, 3, 0, 3], ['escalera rota', -2, 9.5, 0, -3],
+  ]) assert.deepEqual(shoot(x, z, vx, vz), [x, z], what);
+  for (const [what, x, z, vx, vz] of [
+    ['este, por fuera', 12, -4, 3, 0], ['plataforma, al este de la rampa', 3, -10, 0, 3], ['plataforma, al oeste de la rampa', -1, -10, 0, 3],
+  ]) assert.equal(shoot(x, z, vx, vz), null, what);
 });
 
 test('muros sueltos: ninguno asoma por fuera del muro del contorno', () => {

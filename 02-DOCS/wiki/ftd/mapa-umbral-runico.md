@@ -24,7 +24,7 @@ propio. Spec aprobada: [umbral-runico](../sdd/specs/umbral-runico.md). [Plan](..
 | Calle inferior | ir por el oeste, entrar en el portal o pasar junto a él hacia el este |
 | Oeste | más largo, con muros |
 | Portal | tiro preciso: sale en la plataforma, mirando a la rampa |
-| Este | runa de impulso, bloques que se deslizan y borde roto |
+| Este | runa de impulso, bloques que se deslizan y borde roto por dentro |
 | Plataforma, rampa y plaza | bajar hasta el hoyo sorteando el brasero |
 
 ## Cómo está hecho
@@ -61,6 +61,18 @@ Detalle en la [verificación](../sdd/verifications/umbral-runico-2026-12-25.md).
 - Las columnas caídas arrancan 15 cm dentro del borde: su poste asomaba por fuera.
 - Musgo a rayas: la textura del muro (`runeWalls.js`) solo se repetía en un eje.
 - La física no cambia: mismas caídas y rebotes. Los huecos de `ROTO_DENTRO` y `ROTO_FUERA` son a propósito.
+
+### Muros en los límites (segunda ronda)
+
+Seis capturas del móvil con huecos marcados. Eran de `main`, sin el arreglo de arriba: cuatro ya estaban resueltos en la
+rama. En las otras dos quedaban zonas de caída que se leían como fallos, y ahora llevan muro:
+
+- El borde este por fuera, junto al primer bloque (x 12,5, z de -4,6 a -3,3).
+- Los dos lados de la rampa, en la plataforma (z -9,3).
+
+Quedan cuatro zonas de caída, y en ellas la bola vuelve al punto del golpe: el este por dentro (x 9,5), la esquina del
+sureste, el desagüe de la plaza y la escalera rota frente a la salida. Un test lo comprueba. Para abrir o cerrar una:
+`ROTO_FUERA` y `ROTO_DENTRO` en `trazado.py`.
 
 ### En `malla.py`: falta reexportar el modelo
 

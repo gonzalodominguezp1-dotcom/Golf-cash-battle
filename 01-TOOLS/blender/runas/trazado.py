@@ -117,15 +117,14 @@ def franja_esquina(g0, g1):
 
 
 # ---------- bordes rotos ----------
+# las únicas zonas de caída: la bola vuelve al punto del golpe. Todo lo demás lleva muro
 # por fuera: el contorno se abre LABIO y esa franja es vacío. Por dentro: falta el muro, y al otro lado está el arroyo
 ROTO_FUERA = [
-    caja(12.5, -4.6, 12.5 + LABIO, -3.3),                        # este, junto al primer bloque
     franja_esquina(26, 50),                                      # la esquina, por fuera
 ]
 ROTO_DENTRO = [
     caja(9.3, -5.7, 9.7, -4.5),                                  # este, junto al segundo bloque
     caja(EJE - 1.2, HOYO[1] + R_PLAZA - 1.2, EJE + 1.2, HOYO[1] + R_PLAZA + 0.2),   # el desagüe de la plaza, enfilado con la rampa
-    caja(EJE - 2.8, -9.5, EJE - 1.25, -9.1), caja(EJE + 1.25, -9.5, EJE + 2.8, -9.1),   # la plataforma, a los lados de la rampa
     caja(-3.4, 8.3, -0.9, 8.7),                                  # la escalera rota, frente a la salida
 ]
 
