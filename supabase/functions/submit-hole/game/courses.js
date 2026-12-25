@@ -1162,7 +1162,7 @@ export const COURSE_SLOTS = [
       { x: -11, z: -3.6, w: 1.7, d: 1.8, dir: [0, -1], speed: 8.6 },
     ],
     // el tonel
-    loops: [{ x: 3.6, z: 5.6, dir: [0, -1], len: 4.4, w: 2.4, radius: 1 }],
+    loops: [{ x: 3.6, z: 5.6, dir: [0, -1], len: 4.4, w: 1.6, radius: 1 }],
     ramps: [CANON_SALTO_CORTO.ramp, CANON_SALTO_GRANDE.ramp],
     // el viaducto, la cuesta del molino, el puente de la torre y el del green
     slopes: [

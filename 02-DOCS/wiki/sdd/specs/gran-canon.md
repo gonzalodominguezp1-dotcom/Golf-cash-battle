@@ -18,6 +18,8 @@ cactus y faroles. Referencias y plano: `02-DOCS/attachments/gran-canon/`. Tema n
 Sale de `01-TOOLS/blender/canon/trazado.py` → `trazado.json`; `plano.mjs` dibuja el plano con esos mismos números.
 Física con piezas que ya existen: no se toca `physics.js`. Par 10, máximo 22.
 
+- 2026-12-25: el tonel pasa de `w` 2,4 a 1,6. El barril mide 0,74 m por lado y sus muros de guarda y travesaños llegaban a 1,2 m: jugando se veía y se notaba demasiado ancho. El modelo de Blender no cambia (el tonel lo pinta el motor). Entre el tonel y el muro de x = 5,1 queda un paso de 14 cm para el centro de la bola, antes cerrado por delante.
+
 ## Criterios de aceptación
 
 1. Lo construido coincide con el plano aprobado; el modelo sale del mismo trazado que la física.
