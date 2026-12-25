@@ -52,6 +52,16 @@ Detalle en la [verificación](../sdd/verifications/umbral-runico-2026-12-25.md).
 - Rivales: 200 de 200 embocan con habilidad 0,85 y con 0,6.
 - Pilares bajos junto a la salida y la plaza: altos, tapaban la cámara (`01-TOOLS/blender/runas/camaras.py`).
 
+## Correcciones tras jugarlo (2026-12-25)
+
+- Muros cortados: el foso iba justo por el eje de los muros y `openEdges` ocultaba tramos según el redondeo (toda la
+  barandilla este de la plaza y la rampa y casi todo el interior oeste). `trazado.py` lo aparta 5 cm (`HOLGURA`), como en
+  El Gran Cañón, y solo llega al borde donde falta el muro.
+- Muro fuera del mapa: los dos bordes rotos de fuera dibujaban su límite, flotando más allá del vacío. Ya no se dibuja.
+- Las columnas caídas arrancan 15 cm dentro del borde: su poste asomaba por fuera.
+- Musgo a rayas: la textura del muro (`runeWalls.js`) solo se repetía en un eje.
+- La física no cambia: mismas caídas y rebotes. Los huecos de `ROTO_DENTRO` y `ROTO_FUERA` son a propósito.
+
 ## Siguiente
 
 Prueba jugando. Si cambian el trazado o la física: `trazado.py --courses` y `pnpm run sync:functions`.
