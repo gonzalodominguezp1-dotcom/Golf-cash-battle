@@ -91,11 +91,11 @@ function boostPrint(id, level) {
   return createHash('sha256').update(txt).digest('hex').slice(0, 16);
 }
 
-test('hay 22 aceleradores, en los temas del inventario', () => {
+test('hay 24 aceleradores, en los temas del inventario', () => {
   // los 3 de La Herradura, El Molino del Prado y Cyberpunk2078 + los 4 de El Santuario Celestial (heaven) + los 4 de El Gran Estadio (stadium) + los 2 de La Estación Orbital (space)
-  // + los 8 de La Galaxia Arcoíris (galaxia) + la runa de impulso de El Umbral Rúnico (runas)
-  assert.equal(BOOSTS.length, 22);
-  assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'heaven', 'meadowDay', 'stadium', 'space', 'galaxia', 'runas'].sort());
+  // + los 8 de La Galaxia Arcoíris (galaxia) + los 2 de El Gran Cañón (granCanon) + la runa de El Umbral Rúnico (runas)
+  assert.equal(BOOSTS.length, 24);
+  assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'heaven', 'meadowDay', 'stadium', 'space', 'galaxia', 'granCanon', 'runas'].sort());
 });
 
 test('fichas completas, una por tema, sin objetos compartidos', () => {
@@ -252,8 +252,8 @@ test('sombreador: un programa por tipo y calidad, con #if cerrados', () => {
   assert.equal(depth, 0);
   const keys = new Set();
   for (const y of BOOSTS) for (const level of LEVELS) keys.add(JSON.stringify(build(y, level).mesh.material.defines));
-  // 6 tipos en los hoyos en juego (rune, el de El Umbral Rúnico), por 3 calidades
-  assert.equal(keys.size, 18);
+  // 7 tipos en los hoyos en juego, por 3 calidades
+  assert.equal(keys.size, 21);
 });
 
 test('determinismo y rng: el mismo acelerador sale igual y no gasta tiradas (30 semillas)', () => {

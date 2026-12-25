@@ -26,6 +26,8 @@ const EXPECTED = {
   heaven: 'stone',
   // 2026-12-21: Islas en las Nubes, muros de piedra
   skyIsles: 'stone',
+  // El Gran Cañón: sillares con albardilla (sillares.js), dentro de la familia de piedra
+  granCanon: 'stone',
   // 2026-12-24: El Umbral Rúnico, muros de piedra (rúnicos)
   runas: 'stone',
   // 2026-12-09: el estadio pasa de los muros de neón a sus vallas LED propias
@@ -63,7 +65,7 @@ const meshesOf = (root) => {
 const courseOf = (theme) => ALL.find((c) => c.theme === theme);
 const frame = (v, t, cam, ball) => v.update(t, new THREE.Vector3(...cam), { x: ball[0], z: ball[1] }, null, false);
 
-test('muros: la tabla tema -> familia es la del laboratorio y cubre los 22 temas (goldenHour, el del modo carrera, no lleva muro propio: las vallas van en el glb)', () => {
+test('muros: la tabla tema -> familia es la del laboratorio y cubre los 23 temas (goldenHour, el del modo carrera, no lleva muro propio: las vallas van en el glb)', () => {
   assert.deepEqual(Object.keys(EXPECTED).sort(), Object.keys(THEMES).filter((k) => k !== 'goldenHour').sort());
   for (const [k, fam] of Object.entries(EXPECTED)) {
     assert.equal(wallFamilyOf(THEMES[k]), fam, k);
@@ -271,13 +273,16 @@ test('relieve: los muros siguen el césped (la Herradura y el Molino del Prado)'
     assert.ok(wallGroups(scene).length > 0, c.name);
     for (const g of wallGroups(scene)) {
       g.updateMatrixWorld(true);
+      const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(g.quaternion);
       for (const m of meshesOf(g)) {
         if (m.isInstancedMesh || !m.visible) continue;
         const p = m.geometry.attributes.position, v = new THREE.Vector3();
         let top = -Infinity, at = null;
         for (let i = 0; i < p.count; i++) {
           v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
-          const lift = groundHeight(c, v.x, v.z);
+          // el muro sigue la altura de su línea central (igual en sus dos caras): fuera puede acabar ya la cuesta
+          const along = (v.x - g.position.x) * axis.x + (v.z - g.position.z) * axis.z;
+          const lift = groundHeight(c, g.position.x + axis.x * along, g.position.z + axis.z * along);
           if (v.y - lift > top) (top = v.y - lift), (at = v.clone());
         }
         // lo más alto del muro sobre el césped que tiene debajo no pasa de la altura nueva (+ coronación)

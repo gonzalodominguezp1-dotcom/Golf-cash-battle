@@ -617,6 +617,42 @@ export const THEMES = {
     fogFar: 620,
     grassMix: 'lush', attractions: 'day',
   },
+  // El Gran Cañón: tarde en el Gran Cañón. Sol dorado a unos 35° por la izquierda y algo por detrás de la salida (entra en
+  // el tonel, que mira de lado): sombras largas hacia la derecha, con un relleno frío y sin sombras del lado contrario y el
+  // rebote rojizo de la roca por debajo. La bruma anaranjada funde el fondo del cañón y las mesas lejanas (el modelo llega
+  // a unos 150 m). La roca, los puentes y el atrezo son del modelo (01-TOOLS/blender/canon)
+  granCanon: {
+    sound: 'wind',
+    skyTop: 0xe6cdb4,
+    skyHorizon: 0xffc88c,
+    skyAway: 0xffb988,
+    skyEven: true,
+    skyFirst: true, // las mesas lejanas están cerca de la cúpula del cielo (180 m)
+    sunColor: 0xffd6a4,
+    // sin pasarse: el tono de película (ACES) lava a rosa la roca roja en cuanto se quema
+    sunIntensity: 2.4,
+    exposure: 0.95,
+    sunDir: [-0.7, 0.56, 0.34],
+    ambient: 0.62,
+    hemiSky: 0xe6d8cc,
+    hemiGround: 0xa8603e,
+    fill: { color: 0xc3cde6, intensity: 0.4, dir: [12, 7, -7] },
+    // bandera roja lisa, como en las referencias
+    flagPlain: true,
+    groundLow: 0x8f5a48,
+    groundMid: 0xa86c54,
+    groundHigh: 0xc08c70,
+    grass: ['#45832f', '#3e782a'],
+    terrainOffset: -0.4,
+    waterLevel: -30,
+    trees: ['cactus', 'cactus', 'rockpile'],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    fogColor: 0xd9824e,
+    fogNear: 60,
+    fogFar: 330,
+    grassMix: 'lush', attractions: 'day',
+  },
   // La Galaxia Arcoíris (hoyo 24): espacio profundo casi negro para que mande la cinta. Luz blanca alta desde la derecha y
   // relleno turquesa desde la izquierda. La cinta, sus barandillas, los planetas, la nebulosa y las estrellas son del
   // modelo (01-TOOLS/blender/galaxia)

@@ -22,6 +22,8 @@ import { THEME_DECOR } from '../../themeDecor.js';
 //   beachNight (`planks`) y cyber2078 (`cyber`) se quedan como estaban (lo fija el test con su huella).
 // - `stadium` (tema estadio, 2026-12-09): césped artificial con franjas de segado, flechas de cal blanca con el filo oro
 //   encendido y marco de LED azul con puntos oro que corren hacia `dir`, como las vallas del estadio.
+// - `dust` (granCanon): ráfaga de polvo dorado sobre tierra pisada: vetas que corren hacia `dir` entre flechas claras con
+//   filo oscuro, y marco de tabla con pletinas.
 // - Sin rng. La calidad cambia solo el detalle del sombreador (Bajo: sin ruido ni destellos), no las flechas.
 // - El tiempo va en fases calculadas en la CPU (módulo 1 o 2π): sin saltos aunque la partida dure horas.
 
@@ -43,7 +45,7 @@ export const BOOST_BEVEL = 0.01;
 /** Detalle del sombreador por calidad: 0 = Bajo (sin ruido ni destellos), 1 = Medio (ruido), 2 = Alto (ruido y destellos). */
 const DETAIL = { low: 0, medium: 1, high: 2 };
 // 3 y 4 eran meadow y neon (primera vuelta, sustituidos por fair y ascii): no se reutilizan esos números
-const KINDS = { plain: 0, ice: 1, planks: 2, cyber: 5, ascii: 6, sign: 7, fair: 8, stadium: 9, racing: 10, rune: 11 };
+const KINDS = { plain: 0, ice: 1, planks: 2, cyber: 5, ascii: 6, sign: 7, fair: 8, stadium: 9, racing: 10, dust: 11, rune: 12 };
 export const BOOST_KINDS = Object.keys(KINDS);
 const TWINKLE_PERIOD = 60;
 
@@ -249,6 +251,38 @@ const FRAGMENT = [
   '    float chk = mod(floor(coord / 0.03) + floor(max(inner, 0.0) / 0.03), 2.0);',
   '    frameCol = mix(uFrameAlt, uFrameC, chk);',
   '  #elif KIND == 11',
+  // granCanon: tierra pisada y, encima, vetas de polvo que corren con las flechas (la rápida, al doble) y ondulan un poco
+  '    float side = smoothstep(1.0, 0.55, abs(across));',
+  '    #if DETAIL >= 1',
+  '      col = mix(uBaseAlt, uBase, 0.6 * bNoise(vAt * 7.0) + 0.4 * bNoise(vAt * 45.0));',
+  '      col = mix(col, uAccent, 0.5 * smoothstep(0.35, 0.9, bNoise(vec2(vAt.x * 5.0, vAt.y * 3.0 + 7.0))) * side);', // polvo posado
+  '    #endif',
+  '    float gust = 0.0;',
+  '    for (int i = 0; i < 2; i++) {',
+  '      float fi = float(i);',
+  '      float w = 0.075 - 0.03 * fi;',
+  '      float gx = (vAt.x + 0.05 * sin(vAt.y * 3.4 + fi * 2.0 + vAt.x * 5.0)) / w + fi * 0.37;',
+  '      float h = bHash(vec2(floor(gx), 3.0 + fi));',
+  '      float gy = fract(vAt.y / uSpacing + h - (1.0 + fi) * uPhase);', // 0 cola, 1 cabeza de la veta
+  '      float across2 = 1.0 - abs(fract(gx) - 0.5) * 2.0;',
+  '      gust += smoothstep(0.0, 0.8, gy) * (1.0 - smoothstep(0.86, 1.0, gy)) * smoothstep(0.15, 0.9, across2) * smoothstep(0.35, 0.8, h) * (0.8 - 0.15 * fi);',
+  '    }',
+  '    col = mix(col, uAccent * (1.0 + uGlow * 0.5), clamp(gust, 0.0, 1.0) * side);',
+  '    float d = chevD(vAt, 0.72);',
+  '    col *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.05, d));', // sombra pegada a la flecha: se lee sobre el polvo
+  '    col = mix(col, uArrowEdge, 1.0 - smoothstep(-aa, aa, d));',
+  '    col = mix(col, uArrow * (1.0 + uGlow * 0.25), 1.0 - smoothstep(-0.02 - aa, -0.02 + aa, d));',
+  '    col *= mix(0.72, 1.0, smoothstep(0.0, 0.12, -inner));',
+  // marco: tablas cosidas con una pletina en cada junta
+  '    vec2 q = abs(vAt) - uHalf;',
+  '    float coord = q.x > q.y ? vAt.y : vAt.x;',
+  '    float plankK = coord / 0.42;',
+  '    frameCol = uFrameC * (0.82 + 0.3 * bHash(vec2(floor(plankK), 7.0)));',
+  '    #if DETAIL >= 1',
+  '      frameCol *= 0.86 + 0.24 * bNoise(vec2(coord * 9.0, inner * 90.0));',
+  '    #endif',
+  '    frameCol = mix(frameCol, uFrameAlt, 1.0 - smoothstep(0.05, 0.05 + aa / 0.42, min(fract(plankK), 1.0 - fract(plankK))));',
+  '  #elif KIND == 12',
   // rune: losa de piedra oscura con las flechas talladas; dentro del surco corre la luz hacia dir
   '    float grain = 0.5;',
   '    #if DETAIL >= 1',

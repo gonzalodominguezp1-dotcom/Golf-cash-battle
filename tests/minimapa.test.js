@@ -16,7 +16,7 @@ const con = COURSES.filter((c) => c.minimap);
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg ?? ''} ${a} ≠ ${b}`);
 
 test('hay minimapa solo donde el hoyo lo pide', () => {
-  assert.deepEqual(con.map((c) => c.name), ['Islas en las Nubes', 'El Umbral Rúnico']);
+  assert.deepEqual(con.map((c) => c.name), ['Islas en las Nubes', 'El Gran Cañón', 'El Umbral Rúnico']);
 });
 
 test('norte (-z) arriba, este (+x) a la derecha y el centro del encuadre en medio', () => {
