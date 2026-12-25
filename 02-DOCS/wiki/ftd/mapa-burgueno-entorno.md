@@ -20,6 +20,6 @@ trazado, turbos y tiempos quedan igual (`kartTrack.data.js` no se toca, los réc
 
 ## Pendiente
 
-- [ ] Visto bueno del usuario antes de `main`
+- [x] Visto bueno del usuario; en `main`, fuera de las mesas
 - [ ] En calidad Baja las lomas quedan ralas
 - [ ] Fps en un móvil de verdad
