@@ -59,3 +59,8 @@ Comprobado en copias limpias con un remoto de prueba:
 
 Llevarlo a `main` (sigue en 5.0.0 y con el arranque anterior). Hasta entonces, una copia nueva que se abra en `main` o una
 que no baje su rama no recibe este arranque. En la nube, el entorno necesita red para `pnpm dlx`.
+
+## Actualización a rsc 5.1.6 (2026-12-25)
+
+A petición del usuario, `catalogVersion` pasa de 5.1.1 a 5.1.6 (`upgrade` y `sync`). Las menciones a 5.1.1 de arriba son el
+historial. `.rsc/.version` queda en 5.1.6 y el único archivo versionado que cambia es `.rsc.json`.
