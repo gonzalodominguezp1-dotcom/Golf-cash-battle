@@ -10,7 +10,7 @@ import numpy as np
 TAU = math.tau
 # tintes de vértice (lineales) sobre la textura clara de la piedra y del terreno
 PIEDRA, OSCURA = (0.84, 0.86, 0.90), (0.55, 0.57, 0.60)
-MUSGO, MUSGO_CLARO, TIERRA, TIERRA_OSC = (0.26, 0.47, 0.11), (0.52, 0.72, 0.17), (0.40, 0.25, 0.14), (0.16, 0.11, 0.075)
+MUSGO, MUSGO_CLARO, TIERRA, TIERRA_OSC = (0.20, 0.32, 0.11), (0.36, 0.48, 0.17), (0.34, 0.23, 0.15), (0.16, 0.11, 0.075)
 
 _R = np.random.default_rng(99).random((32, 32, 32))
 
@@ -146,37 +146,53 @@ CARAS = {'frente': (0, 1, 5, 4), 'der': (1, 2, 6, 5), 'atras': (2, 3, 7, 6), 'iz
 _plant = {}
 
 
-def _plantilla(quita, liso=False):
-    """Índices de un sillar biselado sin las caras de `quita`: vértices = 4 por cara, en el orden de `caras`."""
-    if (quita, liso) in _plant:
-        return _plant[quita, liso]
+# caras cuyo mapa sigue sin corte de una a otra (ver `vacia`); en las demás aristas el bisel lleva vértices propios
+SIGUEN = {('frente', 'der'), ('der', 'atras'), ('izq', 'frente'), ('frente', 'arriba'), ('frente', 'abajo')}
+
+
+def _plantilla(quita, liso=False, unido=True):
+    """Sillar biselado sin las caras de `quita`: (caras, triángulos, copias). Vértices: 4 por cara, en el orden de
+    `caras`, y luego las copias (vértice de origen, cara en cuyo mapa se mide su UV), para que el bisel no estire la textura."""
+    if (quita, liso, unido) in _plant:
+        return _plant[quita, liso, unido]
     caras = [k for k in CARAS if k not in quita]
     at = {(k, v): i * 4 + j for i, k in enumerate(caras) for j, v in enumerate(CARAS[k])}
+    copias = []
+
+    def en(k, v, base):
+        """Vértice v de la cara k con la UV en el mapa de `base`."""
+        if not unido or k == base or (k, base) in SIGUEN or (base, k) in SIGUEN:
+            return at[k, v]
+        c = (at[k, v], caras.index(base))
+        if c not in copias:
+            copias.append(c)
+        return len(caras) * 4 + copias.index(c)
     tr = []
     for i in range(len(caras)):
         tr += [(i * 4, i * 4 + 1, i * 4 + 2), (i * 4, i * 4 + 2, i * 4 + 3)]
+    orden = ['frente', 'atras', 'der', 'izq', 'arriba', 'abajo']      # la primera de la arista pone el mapa
     for k in () if liso else caras:
         f = CARAS[k]
         for j in range(4):
             a, b = f[j], f[(j + 1) % 4]
             for g in caras:
-                if g <= k:
+                if orden.index(g) <= orden.index(k):
                     continue
                 q = CARAS[g]
                 if a in q and b in q:
-                    Fa, Fb, Ga, Gb = at[k, a], at[k, b], at[g, a], at[g, b]
+                    Fa, Fb, Ga, Gb = at[k, a], at[k, b], en(g, a, k), en(g, b, k)
                     tr += [(Fb, Fa, Ga), (Fb, Ga, Gb)]
     for v in () if liso else range(8):
-        fs = [k for k in caras if v in CARAS[k]]
+        fs = sorted((k for k in caras if v in CARAS[k]), key=orden.index)
         if len(fs) == 3:
-            ids = [at[k, v] for k in fs]
+            ids = [en(k, v, fs[0]) for k in fs]
             c = np.array([[-1, -1, 1], [1, -1, 1], [1, -1, -1], [-1, -1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]], float)
             nn = {k: np.cross(c[CARAS[k][1]] - c[CARAS[k][0]], c[CARAS[k][2]] - c[CARAS[k][0]]) for k in fs}
             if np.dot(np.cross(nn[fs[1]] - nn[fs[0]], nn[fs[2]] - nn[fs[0]]), c[v]) < 0:
                 ids = [ids[0], ids[2], ids[1]]
             tr.append(tuple(ids))
-    _plant[quita, liso] = (caras, np.array(tr))
-    return _plant[quita, liso]
+    _plant[quita, liso, unido] = (caras, np.array(tr), copias)
+    return _plant[quita, liso, unido]
 
 
 class Cantera:
@@ -192,7 +208,7 @@ class Cantera:
         C = np.asarray(C, float)
         lejos = self.lejos and np.hypot(C[:, 0].mean(), C[:, 2].mean()) > self.lejos      # al fondo, sin bisel
         b = 0.0 if lejos else b
-        self.lote.setdefault((tuple(sorted(quita)), lejos), []).append((np.asarray(C, float), b, (tinte[0] * k * (1 + w), tinte[1] * k, tinte[2] * k * (1 - w)), musgo, tierra))
+        self.lote.setdefault((tuple(sorted(quita)), lejos, C[:, 1].max() > -1.0), []).append((np.asarray(C, float), b, (tinte[0] * k * (1 + w), tinte[1] * k, tinte[2] * k * (1 - w)), musgo, tierra))
 
     def sillar(self, M, sx, sy, sz, tinte=PIEDRA, musgo=0.0, b=0.035, jit=0.02, quita=('abajo',), centro=False, **k):
         """Bloque de sx (ancho) × sy (alto) × sz (fondo), apoyado en y = 0 local (o centrado)."""
@@ -208,8 +224,8 @@ class Cantera:
         self.sillar(M, sx, sy, sz, tinte, musgo, b=0.17 * min(sx, sy, sz), jit=jit * min(sx, sy, sz), quita=quita, **k)
 
     def vacia(self):
-        for (quita, liso), l in self.lote.items():
-            caras, tr = _plantilla(quita, liso)
+        for (quita, liso, unido), l in self.lote.items():
+            caras, tr, copias = _plantilla(quita, liso, unido)
             C = np.array([q[0] for q in l])
             det = np.einsum('ij,ij->i', np.cross(C[:, 1] - C[:, 0], C[:, 4] - C[:, 0]), C[:, 0] - C[:, 3])
             mal = det < 0
@@ -228,14 +244,26 @@ class Cantera:
             ex = unit(V[:, :, 1] - V[:, :, 0])
             ey = np.cross(nrm, ex)
             d = P - V[:, :, :1]
-            of = self.rng.random((N, F, 1, 2))
-            uv = np.stack([np.einsum('nfvk,nfk->nfv', d, ex), np.einsum('nfvk,nfk->nfv', d, ey)], -1) / self.rep + of
+            # un solo despliegue por bloque: las caras de alrededor en fila y las de arriba y abajo pegadas al frente
+            ancho = lambda p, q: np.linalg.norm(C[:, p] - C[:, q], axis=1)
+            w0, w1, w2, w3, h0 = ancho(0, 1), ancho(1, 2), ancho(2, 3), ancho(3, 0), ancho(0, 4)
+            cero = np.zeros(N)
+            org = {'frente': (cero, cero), 'der': (w0, cero), 'atras': (w0 + w1, cero), 'izq': (-w3, cero), 'arriba': (cero, h0), 'abajo': (cero, -w3)}
+            of = np.stack([np.stack(org[k], 1) for k in caras], 1)[:, :, None] + self.rng.random((N, 1, 1, 2)) * self.rep
+            uv = (np.stack([np.einsum('nfvk,nfk->nfv', d, ex), np.einsum('nfvk,nfk->nfv', d, ey)], -1) + of) / self.rep
             nv = np.repeat(nrm[:, :, None], 4, 2)
+            P, nv, uv = P.reshape(N, -1, 3), nv.reshape(N, -1, 3), uv.reshape(N, -1, 2)
+            if copias:
+                o_, b_ = np.array([q[0] for q in copias]), np.array([q[1] for q in copias])
+                e_ = P[:, o_] - V[:, b_, 0]
+                u_ = np.stack([np.einsum('nvk,nvk->nv', e_, ex[:, b_]), np.einsum('nvk,nvk->nv', e_, ey[:, b_])], -1)
+                P, nv, uv = np.concatenate([P, P[:, o_]], 1), np.concatenate([nv, nv[:, o_]], 1), np.concatenate([uv, (u_ + of[:, b_, 0]) / self.rep], 1)
+            K = P.shape[1]
             pf, nf = P.reshape(-1, 3), nv.reshape(-1, 3)
-            c = np.repeat(col, F * 4, 0)
-            mu, ti = np.repeat(mus, F * 4), np.repeat(tie, F * 4)
+            c = np.repeat(col, K, 0)
+            mu, ti = np.repeat(mus, K), np.repeat(tie, K)
             y = pf[:, 1]
-            top = np.repeat(C[:, 4:, 1].max(1), F * 4)
+            top = np.repeat(C[:, 4:, 1].max(1), K)
             g = ruido(pf, 1.3)
             c = c * (0.86 + 0.28 * ruido(pf, 0.45))[:, None]
             # la tierra tiñe por abajo; el musgo, las caras de arriba y lo que escurre por el canto alto
@@ -248,7 +276,7 @@ class Cantera:
             # humedad: más oscura y verdosa cerca del agua
             h = (1 - suave(-2.7, -0.4, y))[:, None] * 0.55
             c = c * (1 - h) + c * np.array([0.42, 0.62, 0.55]) * h
-            idx = (tr[None] + (np.arange(N) * F * 4)[:, None, None]).reshape(-1, 3)
+            idx = (tr[None] + (np.arange(N) * K)[:, None, None]).reshape(-1, 3)
             self.m.mete(pf, nf, uv.reshape(-1, 2), c, idx)
         self.lote = {}
 
@@ -416,6 +444,6 @@ def runa(luz, surco, M, x, y, alto, glifo, grueso=0.13):  # luz None: solo talla
             m.mete(M(P), M.v(np.tile([0, 0, 1.0], (4, 1))), np.zeros((4, 2)) + 0.5, (1, 1, 1) if m is luz else (0.10, 0.105, 0.12), [(0, 1, 2), (0, 2, 3)])
 
 
-def resplandor(m, M, x, y, sx, sy, z=0.016):
+def resplandor(m, M, x, y, sx, sy, z=0.006):
     P = np.array([[x - sx, y - sy, z], [x + sx, y - sy, z], [x + sx, y + sy, z], [x - sx, y + sy, z]])
     m.mete(M(P), M.v(np.tile([0, 0, 1.0], (4, 1))), [(0, 0), (1, 0), (1, 1), (0, 1)], (1, 1, 1), [(0, 1, 2), (0, 2, 3)])

@@ -91,13 +91,13 @@ def losas(N=512):
     normales('losas_n', suave(0, 0.035, d) * 0.9 + 0.5 * g + 0.25 * m + 0.35 * r * suave(0.0, 0.03, d), 5.0)
 
 
-def terreno(N=512):
+def terreno(N=384):
     """Suelo de musgo, hojarasca y tierra (3 m); neutro: el color lo pone el vértice."""
     g, f = ruido(N, N, 1.2, 31), ruido(N, N, 0.35, 32)
     d, r, c1 = celdas(N, 520, 33)
     bola = np.clip(1 - c1 * 30, 0, 1)
-    t = 0.60 + 0.42 * (g - 0.5) + 0.45 * (f - 0.5) + 0.22 * (bola - 0.4) + 0.12 * (r - 0.5)
-    c = np.clip(t, 0, 1)[..., None] * np.array([1.0, 1.0, 0.94]) * 1.12
+    t = 0.58 + 0.30 * (g - 0.5) + 0.30 * (f - 0.5) + 0.18 * (bola - 0.4) + 0.10 * (r - 0.5)
+    c = np.clip(t, 0, 1)[..., None] * np.array([0.97, 1.0, 1.0]) * 1.08
     guarda('terreno', c)
     normales('terreno_n', 0.9 * g + 0.35 * f + 0.55 * bola, 4.2)
 
@@ -113,7 +113,7 @@ def cesped(N=384):
     normales('cesped_n', h + 0.4 * g, 2.2)
 
 
-def corteza(N=512):
+def corteza(N=384):
     g = ruido(N, N, 1.25, 51, 1.0, 5.0)
     s = 1 - np.abs(ruido(N, N, 1.35, 52, 1.0, 6.0) * 2 - 1)
     f = ruido(N, N, 0.6, 53)
@@ -124,7 +124,7 @@ def corteza(N=512):
 
 
 # ---------- hojas (atlas 4 x 4; celda (columna, fila) contando desde abajo) ----------
-def hojas(N=1024, S=2):
+def hojas(N=768, S=2):
     M = N * S
     im = Image.new('RGBA', (M, M), (70, 104, 48, 0))
     d = ImageDraw.Draw(im)
@@ -193,11 +193,11 @@ def hojas(N=1024, S=2):
     for ci in range(4):
         x0, y0 = cell(ci, 2)
         cx, cy = x0 + q / 2, y0 + q / 2
-        base = ((62, 92, 46), (78, 108, 50), (52, 80, 50), (92, 110, 56))[ci]
-        for k in range(7):
+        base = ((62, 82, 70), (72, 90, 74), (56, 76, 70), (84, 92, 72))[ci]
+        for k in range(9):
             a = rnd.uniform(0, math.tau)
-            d.line([(cx, cy), (cx + math.cos(a) * q * 0.4, cy + math.sin(a) * q * 0.4)], fill=(58, 48, 36, 255), width=int(q * 0.012))
-        for k in range(210):
+            d.line([(cx, cy), (cx + math.cos(a) * q * 0.42, cy + math.sin(a) * q * 0.42)], fill=(70, 62, 52, 255), width=int(q * 0.013))
+        for k in range(95):
             a, r = rnd.uniform(0, math.tau), q * 0.43 * math.sqrt(rnd.random())
             k2 = 0.7 + 0.5 * (r / q / 0.43)
             hoja(cx + math.cos(a) * r, cy + math.sin(a) * r, a + rnd.uniform(-0.9, 0.9), q * rnd.uniform(0.05, 0.09), q * rnd.uniform(0.03, 0.045), tono(tuple(v * k2 for v in base), 0.25))

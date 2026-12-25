@@ -20,6 +20,8 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from camaras import poses  # noqa: E402
 ap = argparse.ArgumentParser()
 ap.add_argument('--glb', required=True)
 ap.add_argument('--tmp', required=True)
@@ -87,7 +89,7 @@ for o in bpy.data.objects:
         P += [v[t[cerca]].reshape(-1, 3), (q[i] * w[..., None]).sum(1)]
         quien += [len(nombres)] * (cerca.sum() * 3 + len(i))
         nombres.append(o.name)
-    if 'halo' not in o.name and 'water' not in o.name:
+    if not re.search('halo|water|copa|hiedra|helechos', o.name):      # las hojas se difuminan junto a la cámara
         V.append(v)
         T.append(t + k)
         k += len(v)
@@ -170,5 +172,33 @@ for b, m in tiros:
                 tapan += 1
                 print(f'    tapa {k_} desde {b} hacia {tuple(m)} en {forma}: {c}')
 mira(tapan == 0, f'cámaras de juego: {tapan} rayos tapados en {len(tiros)} poses x 2 formatos')
+
+# ---------- cámara detrás de la bola en todo el recorrido ----------
+# poses de camaras.py: cada punto de paso y una malla de 1 m, hacia el siguiente y a ±35°, zoom mínimo, normal y máximo
+en = lambda x, z: bool(D['en_calle'][int(np.clip(round((z + 17) / 0.1), 0, 339)), int(np.clip(round((x + 15) / 0.1), 0, 299))])
+junto_arco = lambda q: any(abs(q[0] - ex) < 1.6 and abs(q[2] - ez) < 0.75 for ex, ez in ((ax, az), (bx, bz)))
+cerca_, tapa_, arco_, canto_, n_poses = {}, {}, {}, {}, 0
+for p, y, c_, grados, forma, zoom in poses(en, altura):
+    n_poses += 1
+    cam = Vector(c_)
+    q, _, _, dd = bvh.find_nearest(cam)
+    _, na, _, _ = bvh.ray_cast(cam, Vector((0.01, 1, 0.013)).normalized(), 6)
+    dentro = na is not None and na.y > 0.2                       # hacia arriba se ve una cara por detrás
+    if dd < 0.6 or dentro:
+        # el canto de un suelo (terraza a 2,4 m, plaza a 1 m) no es un pilar: va aparte
+        canto = not dentro and cam.y > q.y + 0.12 and any(v - 0.3 < q.y < v + 0.06 for v in (1.0, 2.4))
+        (arco_ if junto_arco(q) else canto_ if canto else cerca_).setdefault((round(q.x), round(q.z), zoom == 1), []).append((round(dd, 2), p.tolist(), grados, forma, zoom, round(q.y, 1)))
+    c = tapado(cam, (p[0], y + 0.2, p[1]))
+    if c and c[1] > y + 0.45:                                    # más bajo que eso ya tapan los muros del motor
+        (arco_ if junto_arco(c) else tapa_).setdefault((round(c[0]), round(c[2]), zoom == 1), []).append((p.tolist(), grados, forma, zoom, c[1]))
+print(f'{n_poses} poses de cámara')
+for nombre, d_ in (('cerca', cerca_), ('tapa', tapa_), ('canto', canto_), ('arcos', arco_)):
+    for k_, l in sorted(d_.items(), key=lambda w: (not w[0][2], -len(w[1]))):
+        print(f'    {nombre} {k_[:2]} {"zoom normal" if k_[2] else "zoom extremo"}: {len(l)}, p. ej. {min(l, key=str)}')
+suma = lambda d_, n: sum(len(l) for k_, l in d_.items() if k_[2] == n)
+mira(not cerca_, f'cámara a 0,6 m o más de la piedra (sin contar los arcos): {suma(cerca_, True)} poses mal con zoom normal, {suma(cerca_, False)} con zoom extremo')
+mira(not tapa_, f'nada tapa la bola (sin contar los arcos): {suma(tapa_, True)} con zoom normal, {suma(tapa_, False)} con zoom extremo')
+print(f'  AVISO  a menos de 0,6 m del canto de la terraza o la plaza, por encima del suelo: {suma(canto_, True)} y {suma(canto_, False)}')
+print(f'  AVISO  arcos de los portales, que son fijos: {suma(arco_, True)} poses con zoom normal y {suma(arco_, False)} con zoom extremo')
 print('RESULTADO:', 'todo bien' if not fallos else f'{len(fallos)} fallos: {fallos}')
 sys.exit(1 if fallos else 0)

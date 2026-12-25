@@ -3,6 +3,7 @@
     blender -b -P build_runas.py -- [--glb F] [--blend F] [--tmp DIR] [--python python] [--sin-texturas]
 """
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -19,6 +20,7 @@ from mathutils.bvhtree import BVHTree
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 sys.path[:0] = [HERE, os.path.join(HERE, '..', 'islas')]
+from camaras import ZOOM, Techo  # noqa: E402
 import kit  # noqa: E402  (solo pack_glb)
 from piezas import *  # noqa: E402,F403
 from piezas import GLIFOS, MUSGO, MUSGO_CLARO, OSCURA, PIEDRA, ROMBO, TAU, TIERRA, TIERRA_OSC  # noqa: E402
@@ -59,6 +61,23 @@ def lee(campo, x, z):
 
 
 D_ = {k: D[k] for k in ('d_calle', 'd_macizo', 'd_fuera', 'tgy')}
+
+
+def techo_de_piedra():
+    """Altura máxima que deja la cámara de juego en cada sitio (camaras.py); se guarda en --tmp, que tarda medio minuto."""
+    huella = hashlib.sha256(b''.join(open(os.path.join(HERE, f), 'rb').read() for f in ('camaras.py', 'trazado.json')) + repr(ZOOM).encode()).hexdigest()[:16]
+    f = os.path.join(a.tmp, f'techo_{huella}.npy')
+    g, pts, alt = D['en_calle'], D['pts'], D['alt']
+    en = lambda x, z: bool(g[int(np.clip(round((z + 17) / 0.1), 0, 339)), int(np.clip(round((x + 15) / 0.1), 0, 299))])
+    t = Techo.__new__(Techo) if os.path.exists(f) else Techo(en, lambda x, z: float(alt[np.argmin((pts[:, 0] - x) ** 2 + (pts[:, 1] - z) ** 2)]))
+    if os.path.exists(f):
+        t.t = np.load(f)
+    else:
+        np.save(f, t.t)
+    return t
+
+
+TECHO = techo_de_piedra()
 calle = lambda x, z: float(lee('d_calle', x, z))
 suelo = lambda x, z: float(lee('tgy', x, z))
 TXZ = np.stack([D['tx'], D['tz']], 1)
@@ -72,10 +91,11 @@ def suelo_lejos(x, z):
 bpy.ops.wm.read_factory_settings(use_empty=True)
 RAIZ = bpy.data.objects.new('vis_runas_root', None)
 bpy.context.scene.collection.objects.link(RAIZ)
-G = {k: Malla() for k in ('piedra', 'ciego', 'terreno', 'musgo', 'cesped', 'losas', 'hojas', 'hiedra', 'corteza', 'surco', 'arroyo', 'caida', 'espuma', 'brasa', 'seta_c', 'seta_v', 'sombra')}
+G = {k: Malla() for k in ('piedra', 'ciego', 'terreno', 'musgo', 'cesped', 'losas', 'hojas', 'hiedra', 'corteza', 'surco', 'arroyo', 'caida', 'espuma', 'brasa', 'brasa_a', 'seta_c', 'seta_v', 'sombra')}
 LUZ = {k: Malla() for k in COLOR}
 HALO = {k: Malla() for k in COLOR}
 S = Cantera(G['piedra'], rng, lejos=20.5)
+ALMA = Cantera(G['ciego'], rng, lejos=0.001)      # núcleo liso y oscuro: por las juntas no se ve el otro lado
 FIRES = []
 Y = np.array([0.0, 1, 0])
 
@@ -215,6 +235,8 @@ for t in J['bordes']:
 def penasco(x, z, rx, rz, techo, pie=None, tinte=OSCURA, musgo=0.75):
     """Montón de bloques que sube desde el terreno hasta `techo`, con una losa casi llana arriba."""
     pie = min(suelo(x, z) if max(abs(x), abs(z)) < 43 else suelo_lejos(x, z), techo - 0.6) - 0.3 if pie is None else pie
+    techo = min(techo, TECHO(x, z, rx * 0.95, rz * 0.95) - 0.02)
+    pie = min(pie, techo - 0.6)
     y = pie
     H_ = techo - pie
     while y < techo - 0.35:
@@ -240,24 +262,27 @@ def inscripcion(M, color, x, y0, y1, n, alto=0.26, dentro=0.0):
     for i in range(n):
         y = y0 + (y1 - y0) * ((i + 0.5) / n)
         runa(LUZ[color], G['surco'], M, x, y, alto, GLIFOS[int(rng.integers(len(GLIFOS)))])
-    resplandor(HALO[color], M, x, (y0 + y1) / 2, min(alto * 0.95, 0.27), (y1 - y0) * 0.62)
+    resplandor(HALO[color], M, x, (y0 + y1) / 2, min(alto * 0.95, 0.25), (y1 - y0) * 0.6)
 
 
 def pilar(x, z, y0, alto, ancho=0.55, color=None, remate='losa', ry=0.0, caras=(0,), hundir=0.25):
     """Pilar de sillares: zócalo, fuste con runas en las `caras` (0 = sur, 1 = este, 2 = norte, 3 = oeste) y remate."""
+    remate_h = {'losa': 0.42, 'plano': 0.22}.get(remate, 0.06)
+    alto = min(alto, TECHO(x, z, ancho * 0.9) - 0.03 - y0 - remate_h)
     M = Marco((x, y0, z), ry)
     S.sillar(M.por((0, -hundir, 0)), ancho * 1.62, hundir + 0.16, ancho * 1.62, PIEDRA, 0.8, 0.04, 0.02)
     S.sillar(M.por((0, 0.16, 0), rng.uniform(-0.04, 0.04)), ancho * 1.34, 0.15, ancho * 1.34, np.array(PIEDRA) * 1.05, 0.6, 0.035, 0.015)
     y, n = 0.31, max(2, round((alto - 0.31) / 0.62))
-    h = (alto - 0.31) / n
+    ALMA.sillar(M.por((0, 0.1, 0)), ancho * 0.8, max(0.1, alto * 0.8 - 0.1), ancho * 0.8, np.array(OSCURA) * 0.35, 0, jit=0)
+    h = max(0.12, (alto - 0.31) / n)
     for i in range(n):
-        w = ancho * (1 - 0.05 * i / n)
-        N = M.por((rng.uniform(-0.012, 0.012), y, rng.uniform(-0.012, 0.012)), rng.uniform(-0.025, 0.025))
+        w = ancho * (1 - 0.02 * i / n)
+        N = M.por((rng.uniform(-0.004, 0.004), y, rng.uniform(-0.004, 0.004)), rng.uniform(-0.01, 0.01))
         if remate == 'roto' and i == n - 1:
             C = np.array([[-w / 2, 0, w / 2], [w / 2, 0, w / 2], [w / 2, 0, -w / 2], [-w / 2, 0, -w / 2], [-w / 2, h * 0.5, w / 2], [w / 2 * 0.8, h * 0.95, w / 2 * 0.9], [w / 2 * 0.7, h * 1.15, -w / 2], [-w / 2, h * 0.75, -w / 2]])
             S.esquinas(N(C), np.array(PIEDRA) * rng.uniform(0.85, 1.1), 0.8, 0.05, ('abajo',))
         else:
-            S.sillar(N, w, h - 0.012, w, np.array(PIEDRA) * rng.uniform(0.85, 1.12), 0.45, 0.045, 0.012)
+            S.sillar(N, w, h - 0.012, w, np.array(PIEDRA) * rng.uniform(0.85, 1.12), 0.45, 0.045, 0.005)
         y += h
     if remate == 'losa':
         S.sillar(M.por((0, y, 0), rng.uniform(-0.08, 0.08)), ancho * 1.3, 0.13, ancho * 1.3, PIEDRA, 0.5, 0.03, 0.015, quita=())
@@ -273,9 +298,9 @@ def pilar(x, z, y0, alto, ancho=0.55, color=None, remate='losa', ry=0.0, caras=(
         S.sillar(M.por((0, y, 0), rng.uniform(-0.06, 0.06)), ancho * 1.38, 0.2, ancho * 1.38, np.array(PIEDRA) * 1.05, 0.95, 0.06, 0.02, quita=())
         y += 0.2
         musgo_en(M(np.array([0.05, y - 0.01, 0.0])), ancho * 0.5)
-    if color:
+    if color and int((alto - 0.6) / 0.34) > 0:
         for c in caras:
-            inscripcion(M.por((0, 0, 0), c * math.pi / 2).por((0, 0, ancho / 2 + 0.012)), color, 0, 0.45, min(alto - 0.12, 0.45 + 0.34 * int((alto - 0.6) / 0.34)), int((alto - 0.6) / 0.34), 0.25)
+            inscripcion(M.por((0, 0, 0), c * math.pi / 2).por((0, 0, ancho / 2 + 0.006)), color, 0, 0.45, min(alto - 0.12, 0.45 + 0.34 * int((alto - 0.6) / 0.34)), int((alto - 0.6) / 0.34), 0.25)
     for _ in range(4):
         g = rng.uniform(0, TAU)
         p = M(np.array([math.cos(g) * ancho * 0.85, 0.0, math.sin(g) * ancho * 0.85]))
@@ -291,6 +316,7 @@ def arco(x, z, y0, fondo, jambas, clave, aro, contra):
     r0, r1, ys = 0.69, 1.24, 1.32
     for s in (-1, 1):
         m = lambda xx, yy, zz=0.0: M.por((s * xx, yy, zz))
+        ALMA.sillar(m(0.97, 0.1), 0.44, 1.22, fondo * 2 - 0.18, np.array(OSCURA) * 0.35, 0, jit=0)
         S.sillar(m(0.985, -0.06), 0.63, 0.62, fondo * 2 + 0.06, np.array(PIEDRA) * 0.95, 0.7, 0.03, 0.006)
         S.sillar(m(0.97, 0.56), 0.56, 0.36, fondo * 2 - 0.04, np.array(PIEDRA) * 1.08, 0.35, 0.035, 0.008)
         S.sillar(m(0.965, 0.92), 0.545, 0.33, fondo * 2 - 0.06, np.array(PIEDRA) * 0.96, 0.3, 0.035, 0.008)
@@ -325,8 +351,8 @@ def arco(x, z, y0, fondo, jambas, clave, aro, contra):
     for s in (-1, 1):
         cuelga(G['hiedra'], rng, M(np.array([s * 1.05, ys + 0.62, fondo - 0.02])), (0, 0, 1), 0.4, 0.55, (2, 1), (0.40, 0.45, 0.32), 0.02)
         if s in contra:                                           # losas de contrafuerte apoyadas en la jamba
-            S.sillar(M.por((s * 1.62, -0.1, 0.02), 0, 0, s * 0.24), 0.36, 1.35, fondo * 1.7, np.array(PIEDRA) * 0.8, 0.9, 0.06, 0.05)
-            S.sillar(M.por((s * 1.98, -0.1, 0.1), 0.3 * s, 0, s * 0.3), 0.34, 0.8, fondo * 1.4, np.array(PIEDRA) * 0.75, 0.9, 0.07, 0.06)
+            S.sillar(M.por((s * 1.62, -0.1, 0.02), 0, 0, s * 0.24), 0.36, 0.85, fondo * 1.7, np.array(PIEDRA) * 0.8, 0.9, 0.06, 0.05)
+            S.sillar(M.por((s * 1.98, -0.1, 0.1), 0.3 * s, 0, s * 0.3), 0.34, 0.5, fondo * 1.4, np.array(PIEDRA) * 0.75, 0.9, 0.07, 0.06)
             for _ in range(5):
                 p = M(np.array([s * rng.uniform(1.5, 2.2), 0.0, rng.uniform(-0.5, 0.6)]))
                 mata(G['hiedra'], rng, p, rng.uniform(0.2, 0.42))
@@ -336,9 +362,9 @@ A, B = J['arcos']
 # el paso libre queda al este del de entrada: ahí no hay contrafuerte
 arco(A[0], A[1], 0.0, 0.32, VIOLETA, VIOLETA, CIAN, ())
 arco(B[0], B[1], 2.4, 0.44, MAGENTA, CIAN, MAGENTA, (-1, 1))
-penasco(8.55, 3.3, 0.72, 0.95, 0.25)
-S.sillar(Marco((8.75, 0.2, 3.25), 0.2, 0, -0.14), 0.42, 1.25, 0.8, np.array(PIEDRA) * 0.8, 0.9, 0.07, 0.05)
-S.sillar(Marco((8.35, 0.2, 3.5), -0.2, 0, -0.22), 0.36, 0.7, 0.6, np.array(PIEDRA) * 0.72, 0.9, 0.07, 0.05)
+penasco(8.55, 3.3, 0.72, 0.95, -0.05)
+S.sillar(Marco((8.75, -0.1, 3.25), 0.2, 0, -0.1), 0.42, 0.42, 0.8, np.array(PIEDRA) * 0.8, 0.9, 0.07, 0.05)
+S.sillar(Marco((8.3, -0.1, 3.5), -0.2, 0, -0.12), 0.36, 0.3, 0.6, np.array(PIEDRA) * 0.72, 0.9, 0.07, 0.05)
 
 
 # ---------- puentes ----------
@@ -390,7 +416,7 @@ def murete(p0, p1, y, ancho=0.27, alto=0.36, losa=0.45):
         S.sillar(Marco((q[0], y + 0.25, q[1]), ry), L / n - 0.008, alto - 0.25 + rng.uniform(-0.01, 0.015), ancho, np.array(PIEDRA) * rng.uniform(0.95, 1.2), 0.75, 0.03, 0.008)
 
 
-def poste(x, z, y, alto=0.6, ancho=0.34):
+def poste(x, z, y, alto=0.42, ancho=0.34):
     S.sillar(Marco((x, y - 0.03, z)), ancho, alto - 0.08, ancho, np.array(PIEDRA) * 0.92, 0.35, 0.03, 0.006)
     S.sillar(Marco((x, y + alto - 0.11, z)), ancho * 1.22, 0.14, ancho * 1.22, np.array(PIEDRA) * 1.12, 0.9, 0.035, 0.008, quita=())
     musgo_en((x + 0.04, y + alto + 0.025, z), ancho * 0.42)
@@ -424,12 +450,12 @@ for s in (-1, 1):
     x = xo + s * 1.1
     balaustre((x, zo0 + 0.15), (x, zo1 - 0.15), 1.0)
     for z in (zo0, zo1):
-        poste(x + s * 0.07, z + (0.07 if z == zo0 else -0.07), 1.0, 0.66)
+        poste(x + s * 0.07, z + (0.07 if z == zo0 else -0.07), 1.0)
         murete((x + s * 0.16, z), (x + s * 0.55, z), 1.0, losa=0.4)
     z = pi_['a'][1] + s * 1.1
     murete((3.92, z), (8.0, z), 2.4)
-    poste(7.93, z + s * 0.07, 2.4, 0.62)
-    poste(4.2, z + s * 0.07, 2.4, 0.58)
+    poste(7.93, z + s * 0.07, 2.4)
+    poste(4.2, z + s * 0.07, 2.4)
     murete((8.0, z + s * 0.16), (8.0, z + s * 0.55), 2.4, losa=0.4)
 
 # postes con rombo en el bastión del sur y en las esquinas, por fuera del muro
@@ -437,49 +463,64 @@ for x, z, y, ry in ((1.0, 11.95, 0, 0), (7.7, 11.95, 0, 0), (13.06, 7.0, 0, math
     M = Marco((x, y, z), ry)
     for k in range(4):
         S.sillar(M.por((0, -0.62 * (k + 1), 0.0)), 0.46 + 0.05 * k, 0.61, 0.5 + 0.04 * k, np.array(PIEDRA) * rng.uniform(0.8, 1.05), 0.4, 0.035, 0.012)
-    S.sillar(M, 0.42, 0.42, 0.46, PIEDRA, 0.3, 0.03, 0.01)
-    S.sillar(M.por((0, 0.42, 0)), 0.54, 0.15, 0.56, np.array(PIEDRA) * 1.12, 0.95, 0.04, 0.012, quita=())
-    musgo_en(M(np.array([0.05, 0.56, 0.0])), 0.18)
-    runa(None, G['surco'], M.por((0, 0, 0.245)), 0, 0.2, 0.25, ROMBO)
+    S.sillar(M, 0.42, 0.27, 0.46, PIEDRA, 0.3, 0.03, 0.01)
+    S.sillar(M.por((0, 0.27, 0)), 0.54, 0.13, 0.56, np.array(PIEDRA) * 1.12, 0.95, 0.04, 0.012, quita=())
+    musgo_en(M(np.array([0.05, 0.39, 0.0])), 0.18, alto=0.02)
+    runa(None, G['surco'], M.por((0, 0, 0.245)), 0, 0.05, 0.25, ROMBO)
 
 # ---------- pilares y monolitos ----------
 S_, E_, N_, O_ = 0, 1, 2, 3
+ALTO_DINTEL = min(TECHO(-6.05, -8.6, 1.5, 0.4) - 0.36, 2.44)
 for x, z, y0, alto, ancho, col, rem, ry, caras, pn in (
-        (-2.45, 12.6, 0.0, 2.3, 0.56, CIAN, 'plano', 0.05, (S_, O_, E_), (0.62, 0.62)),            # salida, a la derecha
-        (-7.35, 12.25, 0.0, 1.15, 0.6, None, 'roto', 0.3, (), (0.75, 0.62)),                        # salida, a la izquierda
-        (-13.55, 10.6, -0.35, 1.35, 0.6, None, 'roto', -0.4, (), (0.8, 0.8)),
-        (-4.35, 7.5, 0.0, 1.35, 0.55, None, 'roto', 0.2, (), (0.72, 0.62)),                         # junto a la escalera rota
-        (-0.05, 7.45, 0.0, 2.3, 0.54, CIAN, 'plano', -0.04, (S_, O_, E_), (0.62, 0.62)),
-        (13.75, -11.9, 2.35, 2.1, 0.56, MAGENTA, 'losa', -0.3, (S_, O_), (0.85, 0.85)),             # pareja del noreste
-        (14.05, -9.3, 2.1, 1.9, 0.56, MAGENTA, 'losa', -0.95, (S_, O_), (0.8, 0.8)),
-        (4.55, -16.6, 2.0, 1.9, 0.55, None, 'losa', 0.15, (), (0.85, 0.8)),                          # sobre la poza
-        (8.6, -16.3, 1.8, 1.35, 0.5, None, 'roto', 0.5, (), (0.8, 0.8)),
-        (-4.45, -0.6, 1.0, 1.95, 0.5, CIAN, 'losa', 0.12, (E_, S_), None),                           # plaza, pareja con losa
-        (-3.55, -3.35, 1.0, 1.95, 0.5, CIAN, 'losa', 0.3, (E_, S_), None),
-        (-1.35, -3.75, 1.0, 1.15, 0.42, CIAN, 'roto', 0.1, (S_,), None),
-        (4.55, 1.35, 1.0, 1.3, 0.42, CIAN, 'roto', -0.15, (O_, S_), None),
-        (3.55, 4.55, 1.0, 0.95, 0.42, CIAN, 'roto', -0.35, (N_, S_), None)):
+        # la altura la limita TECHO: cerca de la calle, bajos; los altos salen del foso o se apartan de la pista
+        (-2.35, 13.3, -1.35, 2.2, 0.56, CIAN, 'plano', 0.05, (S_, O_, E_), (0.62, 0.62)),           # salida, a la derecha
+        (-7.65, 13.2, -1.2, 2.0, 0.6, None, 'roto', 0.3, (), (0.75, 0.62)),                         # salida, a la izquierda
+        (0.4, 18.6, suelo(0.4, 18.6), 2.5, 0.62, CIAN, 'plano', 0.1, (N_, O_, E_), None),            # pareja alta tras la escalinata
+        (-10.9, 19.6, suelo(-10.9, 19.6), 2.3, 0.62, CIAN, 'losa', -0.25, (N_, O_, E_), None),
+        (-14.6, 11.2, -1.0, 1.6, 0.6, None, 'roto', -0.4, (), (0.8, 0.8)),
+        (-4.35, 6.9, -1.6, 2.1, 0.55, None, 'roto', 0.2, (), (0.72, 0.62)),                         # foso sur
+        (0.0, 6.75, -1.7, 2.3, 0.54, CIAN, 'plano', -0.04, (S_, O_, E_), (0.62, 0.62)),
+        (15.1, -11.9, 1.0, 2.6, 0.56, MAGENTA, 'losa', -0.5, (S_, O_), (0.85, 0.85)),               # pareja del noreste
+        (15.4, -9.3, 0.8, 2.6, 0.56, MAGENTA, 'losa', -0.95, (S_, O_), (0.8, 0.8)),
+        (4.55, -17.3, 1.3, 1.9, 0.55, None, 'losa', 0.15, (), (0.85, 0.8)),                          # sobre la poza
+        (8.6, -16.6, 1.5, 1.7, 0.5, None, 'roto', 0.5, (), (0.8, 0.8)),
+        (-7.1, -8.6, -0.7, ALTO_DINTEL + 0.72, 0.6, CIAN, 'nada', 0.0, (S_, E_, O_), (0.8, 0.8)),                   # pareja con dintel, en el foso
+        (-5.0, -8.6, -0.7, ALTO_DINTEL + 0.72, 0.6, CIAN, 'nada', 0.0, (S_, E_, O_), (0.8, 0.8)),
+        (7.1, -8.4, -0.6, 3.6, 0.56, CIAN, 'losa', 0.1, (S_, O_, E_), (0.75, 0.75)),                 # junto a la cascada del puente
+        (-6.9, -2.9, -1.4, 3.2, 0.56, CIAN, 'plano', 0.08, (S_, E_), (0.75, 0.75)),
+        (6.9, -4.3, -1.5, 3.2, 0.56, CIAN, 'plano', -0.1, (S_, O_), (0.75, 0.75)),
+        (-6.9, 1.3, -1.4, 3.0, 0.56, None, 'roto', 0.2, (), (0.72, 0.72)),
+        (-4.75, -3.85, 1.0, 0.95, 0.44, CIAN, 'roto', 0.3, (E_, S_), None),                          # plaza
+        (-2.3, -3.85, 1.0, 0.9, 0.40, None, 'roto', 0.1, (), None),
+        (4.85, -3.6, 1.0, 0.95, 0.42, CIAN, 'roto', -0.15, (O_, S_), None)):
     if pn:
         penasco(x, z, pn[0] + 0.2, pn[1] + 0.2, y0)
-    pilar(x, z, y0, alto, ancho, col, rem, ry, caras, 0.25 if pn else 0.04)
+    pilar(x, z, y0, alto, ancho, col, rem, ry, caras, 0.25 if pn or abs(z) > 15 else 0.04)
+
+# dintel de la pareja del foso
+y = ALTO_DINTEL
+S.sillar(Marco((-6.05, y, -8.6), 0.02, 0, 0.015), 3.0, 0.32, 0.72, np.array(PIEDRA) * 1.05, 1.0, 0.06, 0.03, quita=())
+for k in range(5):
+    musgo_en((-7.2 + 0.55 * k, y + 0.3, -8.6 + rng.uniform(-0.2, 0.2)), rng.uniform(0.14, 0.26), alto=0.03)
+cuelga(G['hiedra'], rng, (-6.1, y + 0.02, -8.24), (0, 0, 1), 1.0, 0.8, (2, 1), (0.40, 0.45, 0.32), 0.03)
 
 # arco roto del oeste: dos pilares con runas y el arranque de las dovelas
-for z, s in ((2.35, -1), (-0.35, 1)):
-    penasco(-13.62, z, 0.85, 0.85, 0.72)
-    M, y = pilar(-13.62, z, 0.7, 1.75, 0.56, CIAN, 'nada', 0.0, (E_, S_))
+for z, s in ((1.75, -1), (-0.95, 1)):
+    penasco(-17.15, z, 0.85, 0.85, 0.72)
+    M, y = pilar(-17.15, z, 0.7, 1.75, 0.56, CIAN, 'nada', 0.0, (E_, S_))
     S.sillar(M.por((0, y, 0)), 0.74, 0.14, 0.74, np.array(PIEDRA) * 1.1, 0.7, 0.03, 0.01, quita=())
     # las dovelas van hacia el otro pilar (s: signo en z) y se cortan a medio camino
-    c = np.array([-13.62, 0.7 + y + 0.14, z + s * 1.35])
+    c = np.array([-17.15, 0.7 + y + 0.14, z + s * 1.35])
     for i in range(3 if s < 0 else 2):
         g0, g1 = 0.40 * i + 0.01, 0.40 * (i + 1) - 0.01
         q = lambda g, r, x: [c[0] + x, c[1] + math.sin(g) * r, c[2] - s * math.cos(g) * r]
         C = np.array([q(g0, 1.08, 0.25), q(g0, 1.62, 0.25), q(g0, 1.62, -0.25), q(g0, 1.08, -0.25), q(g1, 1.08, 0.25), q(g1, 1.62, 0.25), q(g1, 1.62, -0.25), q(g1, 1.08, -0.25)]) + rng.uniform(-0.03, 0.03, (8, 3))
         S.esquinas(C, np.array(PIEDRA) * rng.uniform(0.85, 1.1), 0.9, 0.05)
         musgo_en(q((g0 + g1) / 2, 1.6, 0.0), 0.2, normal=(0, 1, -s * 0.8))
-S.roca((-13.4, 0.72, 1.0), 0.6, 0.35, 0.5, tinte=PIEDRA)
+S.roca((-16.6, suelo(-16.6, 1.0) - 0.05, 1.0), 0.6, 0.35, 0.5, tinte=PIEDRA)
 
 # ---------- braseros ----------
-BRASEROS = [(-2.72, 2.4, -9.72, 'v', 1), (4.62, 2.4, -10.0, 'v', 1), (4.45, 1.0, 3.0, 'v', 1), (-4.45, 1.0, 2.6, 'a', 1), (-3.3, 1.0, 4.35, 'a', 0), (-1.55, 1.0, 5.0, 'a', 0), (4.5, 1.0, -2.6, 'a', 1)]
+BRASEROS = [(-3.1, 2.4, -9.6, 'v', 1), (5.0, 2.4, -9.8, 'v', 1), (4.6, 1.0, -2.3, 'v', 1), (-4.5, 1.0, 1.9, 'a', 1), (-4.6, 1.0, 0.2, 'a', 0), (-4.4, 1.0, -1.7, 'a', 1), (3.35, 1.0, -3.75, 'a', 0)]
 for x, y, z, c, tripode in BRASEROS:
     M = Marco((x, y, z), rng.uniform(0, 1))
     hierro, canto = np.array([0.085, 0.085, 0.12]), np.array([0.2, 0.19, 0.27])
@@ -499,7 +540,7 @@ for x, y, z, c, tripode in BRASEROS:
     torno(G['piedra'], M.por((0, y1, 0)), pf, 14, [hierro, hierro, hierro * 1.3, hierro * 1.4, canto, canto * 1.4, canto, hierro, hierro])
     for k in range(9):                                       # brasas
         g, r = rng.uniform(0, TAU), rng.uniform(0, 0.19) * e
-        cojin(G['brasa' if c == 'v' else 'seta_c'], rng, M(np.array([math.cos(g) * r, y1 + 0.17 * e, math.sin(g) * r])), 0.06, alto=0.03, n=5, col=(1, 1, 1), cae=0.02)
+        cojin(G['brasa' if c == 'v' else 'brasa_a'], rng, M(np.array([math.cos(g) * r, y1 + 0.17 * e, math.sin(g) * r])), 0.06, alto=0.03, n=5, col=(1, 1, 1), cae=0.02)
     resplandor(HALO[VIOLETA if c == 'v' else CIAN], M.por((0, y1 + 0.26, 0), 0, -math.pi / 2), 0, 0, 0.52, 0.52, 0.0)
     FIRES.append([round(x, 3), round(y + y1 + 0.19 * e, 3), round(z, 3), 0.62 if tripode else 0.52, FUEGO[c]])
 
@@ -544,6 +585,8 @@ penasco(-2.15, 6.4, 1.15, 1.2, -1.7)
 # remate de bloques en la esquina de la terraza (noroeste) y bloques caídos
 penasco(-11.75, -14.0, 1.5, 1.0, 2.2)
 for x, y, z, w, h, ry in ((-12.5, 2.2, -13.9, 0.85, 0.45, 0.2), (-11.5, 2.2, -14.1, 0.95, 0.5, -0.1), (-10.6, 2.15, -14.3, 0.8, 0.4, 0.3), (-12.0, 2.65, -13.95, 0.85, 0.42, 0.5), (-11.2, 2.7, -14.1, 0.7, 0.36, -0.3), (-11.65, 3.07, -14.0, 0.75, 0.42, 0.15)):
+    if y + h > TECHO(x, z, w / 2, 0.3):
+        continue
     S.sillar(Marco((x, y, z), ry, rng.uniform(-0.05, 0.05)), w, h, 0.6, np.array(PIEDRA) * rng.uniform(0.85, 1.1), 0.9, 0.06, 0.04)
 
 # ---------- peñascos que arropan el anillo ----------
@@ -555,7 +598,7 @@ for x, z, rx, rz, y in ((-13.7, 5.2, 0.9, 1.3, -0.5), (-13.8, 8.0, 0.8, 1.0, -0.
     if calle(x, z) > 0.35 + min(rx, rz) * 0.3:
         penasco(x, z, rx, rz, y)
 # cantos sueltos por el foso, las orillas y el bosque
-for _ in range(85):
+for _ in range(52):
     x, z = rng.uniform(-24, 24), rng.uniform(-22, 24)
     if lee('d_macizo', x, z) < 0.9:
         continue
@@ -587,7 +630,7 @@ for (p0, p1) in (((tx0, tz0), (tx0, tz1)), ((tx1, tz1), (tx1, tz0)), ((tx0, tz1)
     while v < L - 0.2:
         w = min(rng.uniform(0.45, 0.8), L - v)
         q = p0 + (p1 - p0) * (v + w / 2) / L
-        if rng.random() < 0.8:
+        if rng.random() < 0.8 and TECHO(q[0], q[1], 0.25) > 1.27:
             S.sillar(Marco((q[0], 0.95, q[1]), ry + rng.uniform(-0.03, 0.03)), w - 0.015, rng.uniform(0.2, 0.3), 0.36, np.array(PIEDRA) * rng.uniform(0.9, 1.15), 0.8, 0.045, 0.018)
         v += w
 
@@ -655,7 +698,7 @@ S.sillar(Marco((cxm, -0.6, 4.35)), 2.9, 0.98, 3.0, np.array(OSCURA) * 1.1, 0.2, 
 lamina_agua(-0.3, 2.3, 2.5, 5.72, 0.47, 0.5)
 caida((cxm, 0.48, 5.72), (0, 1), 1.9, 0.48, AGUA, 0.5)
 for s in (-1, 1):
-    S.sillar(Marco((cxm + s * 1.3, -0.2, 5.75)), 0.5, 1.45, 0.5, PIEDRA, 0.9, 0.05, 0.03)
+    S.sillar(Marco((cxm + s * 1.3, -0.2, 5.75)), 0.5, 1.18, 0.5, PIEDRA, 0.9, 0.05, 0.03)
 # 4: alcantarilla del este, con su chorro al arroyo de fuera; y arco de desagüe al sur
 def boca(x, z, ry, y, r=0.72, sal=0.62):
     M = Marco((x, y, z), ry)
@@ -754,6 +797,7 @@ for k in range(20):                                          # el sello: aro de 
         runa(LUZ[MAGENTA], G['surco'], F, math.cos(g + 0.3) * 0.68, math.sin(g + 0.3) * 0.68, 0.34, GLIFOS[k // 4 + 1])
 runa(LUZ[MAGENTA], G['surco'], F, 0, 0, 0.62, ROMBO)
 resplandor(HALO[MAGENTA], F, 0, 0, 1.5, 1.5)
+ALMA.vacia()
 S.vacia()
 
 # ---------- suelos ----------
@@ -789,10 +833,13 @@ for k in range(3):
     np.add.at(N, t[:, k], fn)
 N = unit(N)
 g, g2 = ruido(P, 0.28)[:, None], ruido(P + 30, 0.95)[:, None]
-verde = np.array([0.12, 0.20, 0.06]) + (np.array([0.29, 0.39, 0.12]) - [0.12, 0.20, 0.06]) * (0.65 * g + 0.35 * g2)
+verde = np.array([0.095, 0.125, 0.070]) + (np.array([0.200, 0.235, 0.120]) - [0.095, 0.125, 0.070]) * (0.65 * g + 0.35 * g2)
 c = verde * (0.8 + 0.4 * g2)
 k = np.clip(suave(0.50, 0.72, g2) * 0.8 + (1 - suave(0.72, 0.9, N[:, 1:2])) * 0.8, 0, 1)
-c = c * (1 - k) + np.array(TIERRA) * (0.55 + 0.5 * g) * k
+c = c * (1 - k) + np.array([0.260, 0.190, 0.135]) * (0.55 + 0.5 * g) * k
+# de lejos, un solo tono frío: el grano por vértice se ve en bandas y las lomas tienen que perderse en la niebla
+k = suave(17, 34, np.hypot(P[:, 0], P[:, 2]))[:, None]
+c = c * (1 - k) + np.array([0.095, 0.122, 0.112]) * k
 k = (1 - suave(AGUA - 0.15, AGUA + 0.75, P[:, 1]))[:, None]
 c = c * (1 - k) + np.array([0.17, 0.155, 0.13]) * (0.7 + 0.7 * g2) * k
 G['terreno'].mete(P, N, P[:, [0, 2]] / 3.0, c, t)
@@ -823,8 +870,9 @@ def seta(x, y, z, h, color):
     M = Marco((x, y - 0.03, z), rng.uniform(0, 6), rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18))
     torno(G['musgo'], M, np.array([(0.10, 0), (0.06, 0.35), (0.05, 0.86)]) * h, 4, np.array([0.55, 0.6, 0.62]))
     r = 0.42 if color == CIAN else 0.33
-    torno(G['seta_c' if color == CIAN else 'seta_v'], M, np.array([(0.05, 0.80), (r * 0.9, 0.70), (r, 0.76), (r * 0.72, 0.98), (r * 0.3, 1.1), (0, 1.12)]) * h, 7, (1, 1, 1))
-    resplandor(HALO[CIAN if color == CIAN else VIOLETA], Marco((x, y + h * 0.8, z), rng.uniform(-0.6, 0.6), -0.5), 0, 0, h * 1.1, h * 1.1, 0.0)
+    tinte = (0.10, 0.42, 0.55) if color == CIAN else (0.34, 0.17, 0.55)      # laminillas y borde oscuros, sombrero claro
+    torno(G['seta_c' if color == CIAN else 'seta_v'], M, np.array([(0.05, 0.80), (r * 0.9, 0.70), (r, 0.76), (r * 0.72, 0.98), (r * 0.3, 1.1), (0, 1.12)]) * h, 7, np.array(tinte)[None] * np.array([0.35, 0.55, 0.8, 1.0, 0.75, 0.6])[:, None])
+    resplandor(HALO[CIAN if color == CIAN else VIOLETA], Marco((x, y + h * 0.8, z), rng.uniform(-0.6, 0.6), -0.5), 0, 0, h * 0.95, h * 0.95, 0.0)
 
 
 for gx_, gz_, col in ((-15.4, -9.5, CIAN), (-16.3, 1.6, CIAN), (-15.6, 13.2, CIAN), (-9.8, 15.6, CIAN), (17.4, -6.5, VIOLETA), (18.6, 0.4, VIOLETA), (17.9, 9.4, VIOLETA), (12.6, 14.6, VIOLETA), (-16.0, -14.8, CIAN), (4.8, 15.8, CIAN), (10.5, -17.8, VIOLETA), (-9.5, -17.3, CIAN)):
@@ -832,7 +880,7 @@ for gx_, gz_, col in ((-15.4, -9.5, CIAN), (-16.3, 1.6, CIAN), (-15.6, 13.2, CIA
         x, z = gx_ + rng.normal(0, 0.55), gz_ + rng.normal(0, 0.55)
         if tierra_firme(x, z, suelo(x, z)):
             seta(x, suelo(x, z), z, rng.uniform(0.3, 0.95), col)
-for x, y, z, col in ((-4.95, 1.0, 1.3, CIAN), (5.1, 1.0, -0.9, VIOLETA), (-2.9, 1.0, 5.35, CIAN), (3.3, 2.4, -15.3, VIOLETA), (-1.0, 2.4, -15.45, CIAN), (-7.0, 0.0, 12.8, CIAN)):
+for x, y, z, col in ((-4.95, 1.0, 1.3, CIAN), (5.1, 1.0, -0.9, VIOLETA), (-4.95, 1.0, 3.3, CIAN), (3.3, 2.4, -15.3, VIOLETA), (-1.0, 2.4, -15.45, CIAN), (-7.0, 0.0, 12.8, CIAN)):
     for _ in range(3):
         seta(x + rng.normal(0, 0.13), y, z + rng.normal(0, 0.13), rng.uniform(0.13, 0.27), col)
 
@@ -842,36 +890,36 @@ def arbol(semilla, r0, alto, ramas, hojas, torsion):
     """Un tipo de árbol torcido, en el origen: (madera, hojas)."""
     R = np.random.default_rng(semilla)
     mad, hoj = Malla(), Malla()
-    marron = np.array([0.50, 0.42, 0.34])
+    marron = np.array([0.42, 0.38, 0.35])
 
     def tono(P, alt=1.0):
         P = np.asarray(P)
         k = np.clip(0.75 - P[:, 1] / (alto * 1.1), 0, 0.6)[:, None] * (0.5 + ruido(P + semilla, 0.9)[:, None])
-        return (marron * (1 - k) + np.array([0.36, 0.46, 0.17]) * k) * alt
+        return (marron * (1 - k) + np.array([0.24, 0.32, 0.17]) * k) * alt
 
     def ramo(p, d, e):
         for _ in range(hojas):
             q = p + R.normal(0, 0.55, 3) * e
             u = unit(R.normal(0, 1, 3) * [1, 0.45, 1])
             v = unit(np.cross(u, R.normal(0, 1, 3)))
-            w = R.uniform(0.75, 1.2) * e
-            n = unit((q - [0, alto * 0.8, 0]) * [1, 1.3, 1] + Y * 1.2)
-            k = R.uniform(0.55, 1.05)
-            lamina(hoj, [(q - u * w - v * w, q + u * w - v * w), (q - u * w + v * w, q + u * w + v * w)], (int(R.integers(4)), 2), np.array([0.80, 0.84, 0.76]) * k, normal=n)
+            w = R.uniform(0.6, 0.95) * e
+            n = unit(unit(q - [0, alto * 0.8, 0]) * 0.5 + Y * 1.4)              # casi al cielo: ninguna cara a contraluz
+            k = R.uniform(0.75, 1.05)
+            lamina(hoj, [(q - u * w - v * w, q + u * w - v * w), (q - u * w + v * w, q + u * w + v * w)], (int(R.integers(4)), 2), np.array([0.46, 0.52, 0.46]) * k, normal=n)
 
     def crece(p, d, l, r, nivel):
-        P, rr, m = [np.array(p)], [r], 5 if nivel else 9
+        P, rr, m = [np.array(p)], [r], (9, 5, 4)[nivel]
         giro_ = R.uniform(0, TAU)
         for i in range(m):
             giro_ += torsion
             lado = np.array([math.cos(giro_), 0, math.sin(giro_)])
-            d = unit(d + lado * (0.30 if nivel else 0.24) + R.normal(0, 0.09, 3) + Y * (0.05 if nivel < 2 else -0.05))
+            d = unit(d + lado * (0.42 if nivel else 0.27) + R.normal(0, 0.13 if nivel else 0.09, 3) + Y * (0.05 if nivel < 2 else -0.05))
             P.append(P[-1] + d * l / m)
             rr.append(r * (1 - (0.62 if nivel else 0.42) * (i + 1) / m))
         if nivel == 0:
             rr[0], rr[1] = r * 1.45, r * 1.12
         nudo = (lambda a_, s_: 1 + 0.16 * np.sin(a_ * 3 + s_[:, None] * 0.9) + 0.09 * np.sin(a_ * 5 - s_[:, None] * 1.7)) if nivel < 2 else None
-        tubo(mad, P, rr, (9, 6, 4, 3)[nivel], tono(P), 1.3, aplasta=nudo)
+        tubo(mad, P, rr, (9, 5, 3)[nivel], tono(P), 1.3, aplasta=nudo)
         if nivel < len(ramas):
             for k in range(ramas[nivel]):
                 f = R.uniform(0.45, 0.95) if nivel == 0 else R.uniform(0.35, 1.0)
@@ -881,9 +929,9 @@ def arbol(semilla, r0, alto, ramas, hojas, torsion):
                 crece(P[i], s, l * R.uniform(0.5, 0.72), rr[i] * 0.62, nivel + 1)
         if nivel == len(ramas) and hojas:
             ramo(P[-1], d, 0.95)
-        if nivel in (1, 2) and R.random() < 0.75:
+        for _ in range((0, 2, 1)[nivel] if R.random() < 0.8 else 0):
             q = P[int(R.integers(2, m))]
-            cuelga(hoj, R, q, unit(np.array([d[0], 0, d[2]]) + 1e-3), R.uniform(0.6, 1.1), R.uniform(0.7, 1.7), (2 + int(R.integers(2)), 1), (0.36, 0.42, 0.28), 0.0)
+            cuelga(hoj, R, q, unit(np.array([d[0], 0, d[2]]) + 1e-3), R.uniform(0.5, 1.1), R.uniform(0.7, 2.1), (2 + int(R.integers(2)), 1), (0.36, 0.42, 0.28), 0.0)
     crece((0, -0.4, 0), np.array([0.05, 1, 0.02]), alto, r0, 0)
     for k in range(7):                                       # raíces que reptan y se hunden
         g = TAU * k / 7 + R.uniform(-0.3, 0.3)
@@ -897,9 +945,9 @@ def arbol(semilla, r0, alto, ramas, hojas, torsion):
     return mad, hoj
 
 
-TIPOS = {'a': arbol(3, 0.62, 5.6, (5, 2), 7, 0.75), 'b': arbol(8, 0.46, 6.4, (4, 2), 8, -0.95), 'c': arbol(21, 0.4, 5.0, (5, 2), 0, 1.1)}
-ARBOLES = [('a', -19.8, 3.8, 1.35, 0.4), ('b', -18.6, -12.6, 1.15, 2.0), ('a', -20.8, 16.5, 1.2, 3.6), ('c', -16.6, -17.6, 1.1, 1.0), ('b', -7.6, -25.6, 1.35, 4.0), ('a', 6.6, -23.8, 1.4, 5.2), ('c', 12.6, -20.6, 1.15, 0.6),
-           ('a', 21.0, -10.2, 1.4, 2.7), ('b', 20.4, 6.2, 1.25, 1.2), ('c', 19.6, -2.2, 1.0, 5.0), ('a', 22.0, 17.2, 1.3, 0.1), ('c', -14.8, 21.8, 0.95, 2.2), ('b', 11.8, 24.0, 1.1, 3.3), ('b', -27.5, -6.0, 1.5, 0.9), ('a', 27.5, -20.5, 1.6, 2.1), ('b', -1.8, -30.0, 1.6, 1.7), ('c', -24.2, 9.6, 1.3, 3.0), ('b', 29.0, 1.5, 1.5, 4.4), ('a', -29.5, 22, 1.5, 5.5), ('a', -17.0, -29.5, 1.6, 0.3)]
+TIPOS = {'a': arbol(3, 0.62, 5.6, (6, 3), 1, 0.75), 'b': arbol(8, 0.46, 6.4, (5, 3), 1, -0.95), 'c': arbol(21, 0.4, 5.0, (6, 3), 0, 1.1)}
+ARBOLES = [('a', -19.8, 3.8, 1.35, 0.4), ('b', -18.6, -12.6, 1.15, 2.0), ('a', -20.8, 16.5, 1.2, 3.6), ('c', -19.0, -19.6, 1.1, 1.0), ('b', -7.6, -25.6, 1.35, 4.0), ('a', 6.6, -23.8, 1.4, 5.2), ('c', 13.6, -23.4, 1.15, 0.6),
+           ('a', 21.0, -10.2, 1.4, 2.7), ('b', 20.4, 6.2, 1.25, 1.2), ('c', 22.6, -1.6, 1.0, 5.0), ('a', 22.0, 17.2, 1.3, 0.1), ('c', -14.8, 21.8, 0.95, 2.2), ('b', 11.8, 24.0, 1.1, 3.3), ('b', -27.5, -6.0, 1.5, 0.9), ('a', 27.5, -20.5, 1.6, 2.1), ('b', -1.8, -30.0, 1.6, 1.7), ('c', -24.2, 9.6, 1.3, 3.0), ('b', 29.0, 1.5, 1.5, 4.4), ('a', -29.5, 22, 1.5, 5.5), ('a', -17.0, -29.5, 1.6, 0.3)]
 
 # ---------- sombra ambiental por vértice ----------
 def oclusion(quien, contra, rayos=18, alcance=1.7, fuerza=0.78):
@@ -935,7 +983,7 @@ def oclusion(quien, contra, rayos=18, alcance=1.7, fuerza=0.78):
         if m is G['cesped'] or m is G['losas'] or m is G['terreno']:
             continue
         cerca = (np.abs(p[:, [0, 2]]) < 42).all(1)
-        mudo = (tapado >= 0.55 * rayos) | (s >= 0.74 * rayos) | (cerca & (p[:, 1] < lee('tgy', p[:, 0], p[:, 2]) - 0.22)) | (p[:, 1] < -2.95)
+        mudo = (tapado >= 0.55 * rayos) | (s >= 0.76 * rayos) | (cerca & (p[:, 1] < lee('tgy', p[:, 0], p[:, 2]) - 0.22)) | (p[:, 1] < -2.95)
         t = t[~mudo[t].all(1)]
         u, inv = np.unique(t, return_inverse=True)
         m.p, m.n, m.uv, m.c, m.t, m.k = [p[u]], [n[u]], [uv[u]], [m.c[0][u]], [inv.reshape(-1, 3)], len(u)
@@ -1002,16 +1050,16 @@ def material(nombre, tex=None, normal=0.0, rug=0.9, alfa=False, luz=None, fuerza
 
 
 MAT = {
-    'piedra': material('runas_piedra', 'piedra', 0.9, 0.88), 'terreno': material('runas_terreno', 'terreno', 0.9, 0.95),
+    'piedra': material('runas_piedra', 'piedra', 0.55, 0.9), 'terreno': material('runas_terreno', 'terreno', 0.9, 0.95),
     'cesped': material('runas_cesped', 'cesped', 0.5, 0.92), 'losas': material('runas_losas', 'losas', 0.9, 0.85),
     'corteza': material('runas_corteza', 'corteza', 1.0, 0.92), 'hojas': material('runas_leaf', 'hojas', 0, 0.9, alfa=True, dos=True),
-    'seta_c': material('runas_seta_c', base=0x7FE3FF, luz=COLOR[CIAN], fuerza=0.42), 'seta_v': material('runas_seta_v', base=0xC79BFF, luz=COLOR[VIOLETA], fuerza=0.45),
+    'seta_c': material('runas_seta_c', luz=COLOR[CIAN], fuerza=0.20), 'seta_v': material('runas_seta_v', luz=COLOR[VIOLETA], fuerza=0.22),
     'liso': material('runas_liso', None, 0, 0.95),
     'arroyo': material('runas_agua', 'agua', 0, 0.5, alfa=True), 'caida': material('runas_cascada', 'cascada', 0, 0.35, alfa=True, luz_tex=True, fuerza=0.22, dos=True),
     'espuma': material('runas_espuma', 'espuma', 0, 0.5, alfa=True, luz_tex=True, fuerza=0.3, dos=True),
     'fondo': material('runas_fondo', 'fondo', 0, 1.0, alfa=True),
     **{'luz_' + k: material('runas_luz_' + k, base=0x101418, luz=v, fuerza=1.0) for k, v in COLOR.items()},
-    **{'halo_' + k: material('runas_halo_' + k, 'halo', 0, 1.0, alfa=True, base=0x000000, luz=v, fuerza=0.6, dos=True) for k, v in COLOR.items()},
+    **{'halo_' + k: material('runas_halo_' + k, 'halo', 0, 1.0, alfa=True, base=0x000000, luz=v, fuerza=0.6) for k, v in COLOR.items()},
 }
 # el terreno y el musgo comparten textura
 NODOS = []
@@ -1050,6 +1098,8 @@ for k in COLOR:
     m = LUZ[k]
     if k == VIOLETA:
         m.copia(G['brasa'], Marco())
+    if k == CIAN:
+        m.copia(G['brasa_a'], Marco())
     pon('nocast_runas_' + k, m, 'luz_' + k)
     pon('nocast_lod1_halo_' + k, HALO[k], 'halo_' + k)
 pon('nocast_anim_water_arroyo', G['arroyo'], 'arroyo')
@@ -1064,7 +1114,7 @@ for t, (mad, hoj) in TIPOS.items():
         p, n, uv, c, tr = m.junta()
         if parte == 'hojas':
             r = np.linalg.norm((p - [0, 5.5, 0]) * [1, 1.2, 1], axis=1)
-            m.c[0] = c * (0.45 + 0.55 * suave(1.0, 4.2, r))[:, None]
+            m.c[0] = c * (0.75 + 0.25 * suave(1.0, 4.2, r))[:, None]
         me = None
         for i, (q, x, z, e, ry) in enumerate(ARBOLES):
             if q != t:
