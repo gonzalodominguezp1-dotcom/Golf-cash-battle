@@ -57,6 +57,8 @@
   outline-offset: 2px;
 }
 
+.map-friends { margin-top: 0; border: 1px solid var(--line-light, rgba(255, 255, 255, 0.25)); border-radius: var(--radius-sm, 8px); background: rgba(255, 255, 255, 0.08); color: #fff; font: 800 0.95rem/1.2 var(--display, inherit); cursor: pointer; }
+
 @media (prefers-reduced-motion: reduce) {
   .map-card, .map-play { transition: none !important; animation: none !important; }
 }
