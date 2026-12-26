@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { COURSES } from '../src/game/courses.js';
 import { DT, segmentsOf, step, isMoving, shotVelocity } from '../src/game/physics.js';
 
-test('catálogo de juego libre: 19 hoyos en juego y ningún hueco retirado', () => {
-  assert.equal(COURSES.length, 19, 'los 26 huecos menos los 7 retirados');
+test('catálogo de juego libre: 11 hoyos en juego y ningún hueco retirado', () => {
+  assert.equal(COURSES.length, 11, 'los 26 huecos menos los 15 retirados');
   assert.ok(COURSES.every(Boolean), 'sin huecos vacíos');
   for (let i = 0; i < COURSES.length; i++) {
     const c = COURSES[i];
@@ -30,4 +30,16 @@ test('juego libre: en todos los hoyos en juego un tiro desde la salida se simula
     assert.ok(steps > 0, `el hoyo ${course.name} debe poder simular pasos físicos`);
     assert.ok(Number.isFinite(ball.x) && Number.isFinite(ball.z), `coordenadas válidas en ${course.name}`);
   }
+});
+
+// Lo que se juega hoy (2026-12-26, tras retirar los ocho hoyos sencillos).
+test('hoyos en juego: los once, y con qué mecánicas cuentan', () => {
+  assert.deepEqual(COURSES.map((c) => c.name), [
+    'Dentro del Volcán', 'El Templo de la Selva', 'El Glaciar', 'El Viejo Roble', 'El Santuario Celestial',
+    'El Gran Estadio', 'La Estación Orbital', 'Islas en las Nubes', 'La Galaxia Arcoíris', 'El Gran Cañón', 'El Umbral Rúnico',
+  ]);
+  const withKey = (key) => COURSES.filter((c) => c[key]?.length).map((c) => c.name);
+  assert.deepEqual(withKey('windmills'), [], 'ningún molino en juego');
+  assert.deepEqual(withKey('loops'), ['El Santuario Celestial', 'La Galaxia Arcoíris', 'El Gran Cañón']);
+  assert.ok(withKey('portals').length >= 3 && withKey('boosts').length >= 3 && withKey('ramps').length >= 1);
 });

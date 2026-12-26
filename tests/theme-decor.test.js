@@ -84,14 +84,14 @@ test('temas: ninguno comparte objetos con otro (tampoco cyber2078 con neon)', ()
   for (const [id, theme] of Object.entries(THEMES)) walk(theme, id, '');
 });
 
-// decisión del usuario (2026-12-04): El Viejo Roble usa la pradera de día, como El Molino del Prado
-const SHARED = { meadowDay: ['El Molino del Prado', 'El Viejo Roble'] };
+// ningún tema repetido desde que se retiró El Molino del Prado
+const SHARED = {};
 // temas que siguen en THEMES sin hoyo en juego: hoyos retirados, desempate antiguo (autumn), modo carrera (goldenHour) y La Ruleta (casino)
-const NO_HOLE = ['autumn', 'casino', 'gardenNight', 'goldenHour', 'meadow', 'neon', 'neonPink', 'snow'];
+const NO_HOLE = ['autumn', 'beach', 'beachNight', 'canyon', 'casino', 'cyber2078', 'gardenNight', 'goldenHour', 'meadow', 'neon', 'neonPink', 'night', 'snow', 'sunset', 'volcano'];
 
 test('temas (Paso T): cada hoyo en juego tiene su tema (salvo la pareja acordada) y los temas sin hoyo son los conocidos', () => {
   const all = COURSES;
-  assert.equal(all.length, 19);
+  assert.equal(all.length, 11);
   const byTheme = {};
   for (const c of all) {
     assert.ok(THEMES[c.theme], `${c.name}: tema ${c.theme}`);

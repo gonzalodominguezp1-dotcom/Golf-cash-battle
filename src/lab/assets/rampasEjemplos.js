@@ -36,7 +36,7 @@ function stage(content, update, r) {
 
 registerAsset({
   id: 'track-ramp',
-  label: 'Pista · rampa (Dentro del Volcán, El Abismo, El Templo de la Selva y El Glaciar)',
+  label: 'Pista · rampa (Dentro del Volcán, El Templo de la Selva y El Glaciar)',
   makeOld: (rng, preset) => {
     const r = labRampOf(preset.sceneTheme);
     if (!r) return null;

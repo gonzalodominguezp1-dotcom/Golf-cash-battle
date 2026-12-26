@@ -8,7 +8,9 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 
 const THREE = await import('three');
 const { BUNKER_CALLS, BUNKER_DECO_THEMES, BUNKER_FADE, BUNKER_FICHAS, BUNKER_PROGRAM, bunkerCorner, bunkerGeometry, bunkerRings, bunkerStyleOf, makeBunker } = await import('../src/game/render/assets/bunkeres.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
+// el laboratorio enseña solo hoyos en juego
+const { COURSES: JUEGO } = await import('../src/game/courses.js');
 // el laboratorio enseña solo hoyos en juego: los temas de los retirados se quedan sin maqueta
 const { THEMES } = await import('../src/game/themes.js');
 const { ROULETTE_BASE, ROULETTE_THEME } = await import('../src/game/roulette/rouletteCourse.js');
@@ -30,7 +32,7 @@ const roundedSd = (x, y, hw, hd, r) => {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 };
 
-test('hay 38 búnkeres en 16 temas, y todos tienen ficha', () => {
+test('catálogo de pruebas: hay 38 búnkeres en 16 temas, y todos tienen ficha', () => {
   assert.equal(SAND.length, 38);
   assert.equal(SAND_THEMES.length, 16);
   for (const id of SAND_THEMES) assert.ok(BUNKER_FICHAS[id], `ficha de ${id}`);
@@ -166,7 +168,7 @@ test('laboratorio: 0 tiradas de rng en los dos lados, 1 llamada, sale solo en lo
     const preset = { level, sceneTheme: theme };
     const neu = asset.makeNew(rng, preset), old = asset.makeOld(rng, preset);
     assert.equal(draws, 0, `${id}: tiradas`);
-    if (!SAND_THEMES.includes(id)) {
+    if (!JUEGO.some((c) => c.theme === id && c.sand?.length)) {
       assert.equal(neu, null, id);
       assert.equal(old, null, id);
       continue;
@@ -175,7 +177,7 @@ test('laboratorio: 0 tiradas de rng en los dos lados, 1 llamada, sale solo en lo
     let calls = 0;
     m.traverse((o) => o.isMesh && calls++);
     assert.equal(calls, 1, `${id}: llamadas`);
-    const s = ALL.find((c) => c.theme === id && c.sand.length).sand[0];
+    const s = JUEGO.find((c) => c.theme === id && c.sand?.length).sand[0];
     assert.equal(tris(old.userData.lab.measure.geometry), oldBunkerTris(s), `${id}: antes`);
     assert.equal(tris(m.geometry), tris(bunkerGeometry(s.w, s.d, level)), `${id}: después`);
     assert.equal(m.renderOrder, 1);

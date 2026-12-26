@@ -8,7 +8,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 
 const { buildEnvironment, courseBounds } = await import('../src/game/render/environment.js');
 const { grassMaterial, grassMixOf, GRASS_CLEAR, GRASS_MAX_CALLS } = await import('../src/game/render/assets/grass.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { floraOf } = await import('../src/game/render/flora.js');
 

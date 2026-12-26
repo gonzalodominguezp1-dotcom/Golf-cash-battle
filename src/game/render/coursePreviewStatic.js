@@ -6,15 +6,7 @@
  * Cada asset se sirve directamente desde /public/courses/.
  */
 export const STATIC_COURSE_PREVIEWS = {
-  'Zigzag': '/courses/course-1.webp',
-  'Bloques': '/courses/course-3.webp',
-  'La Herradura': '/courses/course-6.webp',
-  'Molinos de Noche': '/courses/course-10.webp',
-  'Las Tuberías': '/courses/course-11.webp',
   'Dentro del Volcán': '/courses/course-12.webp',
-  'El Molino del Prado': '/courses/course-13.webp',
-  'El Abismo': '/courses/course-14.webp',
-  'Cyberpunk2078': '/courses/course-15.webp',
   'El Templo de la Selva': '/courses/course-16.webp',
   'El Glaciar': '/courses/course-17.webp',
   'El Viejo Roble': '/courses/course-18.webp',

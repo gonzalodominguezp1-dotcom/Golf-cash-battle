@@ -15,7 +15,7 @@ Estado actual: prototipo jugable con créditos demo. No hay dinero real (ver [pe
 
 ## Hoyos
 
-- 15 hoyos en `src/game/courses.js`, en ambientes distintos: pradera, playa, atardecer, nieve, cañón, otoño, noche, volcán y la ciudad neón cyberpunk (Cyberpunk2078: rascacielos, cables y letreros, tema `cyber2078`). Ambientaciones en `src/game/themes.js`.
+- 11 hoyos en juego en `src/game/courses.js` (8 en el sorteo de partidas y 3 solo en Mapas). Ambientaciones en `src/game/themes.js`. El 2026-12-26 se retiraron los ocho más sencillos (ver `ftd/retirar-mapas-simples.md`).
 - Para añadir hoyos: añadirlos al final de `COURSE_SLOTS` en `courses.js` y subir `course_count` en `app_config` (migración nueva en `supabase/migrations/`).
 - Para retirar un hoyo: dejar `null` en su sitio de `COURSE_SLOTS` (el servidor guarda la posición) y añadirlo a `retired_courses` en `app_config`.
 

@@ -8,7 +8,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 
 const { buildEnvironment, courseBounds, FLOWER_GAME_DENSITY } = await import('../src/game/render/environment.js');
 const { flowerMaterial, makeFlowerField, FLOWER_MAX, FLOWER_MAX_CALLS, FLOWER_RNG_DRAWS, FLOWER_SPECIES } = await import('../src/game/render/assets/flower.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 
 // calidad del juego: sale del almacén de ajustes (settings); se fija y se restaura

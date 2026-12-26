@@ -8,7 +8,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 
 const { buildEnvironment, makeNaturePine, makeTree, pinePaletteOpts, PINE_SCALE } = await import('../src/game/render/environment.js');
 const { makePine, pineMaterials } = await import('../src/game/render/assets/pine.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { seededRng } = await import('../src/lab/assetRegistry.js');
 

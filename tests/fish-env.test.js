@@ -10,7 +10,7 @@ const { buildEnvironment, courseBounds } = await import('../src/game/render/envi
 const { addFish, fishSupported, FISH_CLEAR, FISH_FAR, FISH_RNG_DRAWS, FISH_MAX_CALLS, FISH_SPLASH_CALLS, FISH_SPLASH, splashLift } = await import('../src/game/render/assets/fish.js');
 const { waterMaterial, waterSupported, WATER_RIPPLES } = await import('../src/game/render/assets/water.js');
 const { windUniforms } = await import('../src/game/render/assets/wind.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 
 // Peces en los entornos naturales (entre los pasos 8 y 9, integrados): ver environment.js y assets/fish.js.
