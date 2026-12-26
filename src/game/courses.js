@@ -1104,6 +1104,36 @@ export const COURSE_SLOTS = [
     ],
   },
   // </runas>
+  {
+    // Jardín de noche con un estanque koi en medio. El estanque tapa la línea recta: el hoyo en uno solo sale de rebote.
+    // Medido con scripts/difficulty-lab.mjs (600 partidas): ver 02-DOCS/wiki/ftd/mapa-estanque-luciernagas.md
+    name: 'El Estanque de las Luciérnagas',
+    tip: 'Sube por la izquierda, esquiva la seta y gira hacia el hoyo. Por la derecha acabas en la arena. El hoyo en uno existe, pero solo de rebote',
+    par: 3,
+    maxStrokes: 6,
+    theme: 'gardenNight',
+    mapsOnly: true,
+    grounded: true,
+    model: { url: '/models/estanque-blender.glb', hide: ['floor', 'walls', 'water', 'banks', 'terrain', 'decor', 'backdrop'] },
+    aimYaw: 0,
+    tee: [-2.6, 6.6],
+    cup: [2.3, -5.3],
+    outline: [[-4, 8], [4, 8], [4, -7], [-4, -7]],
+    walls: [
+      // el estanque
+      [[-1.62, -1.74], [1.62, -1.74]], [[1.62, -1.74], [1.62, 4.02]], [[1.62, 4.02], [-1.62, 4.02]], [[-1.62, 4.02], [-1.62, -1.74]],
+      // el muro que separa el green de la calle derecha
+      [[0.4, -3.7], [4, -3.7]],
+    ],
+    bumpers: [{ x: -2.4, z: -4.3, r: 0.4 }],
+    sand: [{ x: 2.85, z: -2.65, w: 1.9, d: 1.7 }],
+    spinners: [],
+    // agua amurallada: la bola no llega; con el modelo la dibuja Blender
+    lava: [{ water: true, poly: [[-1.5, -1.62], [1.5, -1.62], [1.5, 3.9], [-1.5, 3.9]] }],
+    // green en cuenco: recoge el último golpe
+    mounds: [{ x: 2.3, z: -5.3, top: 0.3, base: 1.5, accel: -1.3 }],
+    waypoints: [[-2.8, -2.6], [-1.1, -5.1]],
+  },
 ];
 
 // Hoyos en juego, y sus posiciones en COURSE_SLOTS (lo que viaja en match.courses y guarda el servidor)

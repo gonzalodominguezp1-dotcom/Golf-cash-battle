@@ -489,6 +489,15 @@ def pack_glb(path):
     # soldar: el exportador separa vértices por diferencias de normal o color que ya no se distinguen
     prims = [p for m in j['meshes'] for p in m['primitives']]
     shared = [a for p in prims for a in p['attributes'].values()]
+    # el exportador comparte los índices entre mallas de igual topología: aquí cada una suelda los suyos, así que se separan
+    seen = set()
+    for p in prims:
+        a = p['indices']
+        if a in seen:
+            j['accessors'].append(dict(j['accessors'][a]))
+            p['indices'] = len(j['accessors']) - 1
+            blobs[p['indices']] = blobs[a]
+        seen.add(p['indices'])
     for p in prims:
         attrs = p['attributes']
         if any(shared.count(a) > 1 for a in attrs.values()):

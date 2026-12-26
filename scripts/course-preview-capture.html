@@ -20,7 +20,7 @@
     try {
       if (!course) throw new Error(`hoyo desconocido: ${name}`);
       // los hoyos con modelo de Blender (course.model) salen con él: se espera a que cargue
-      await preloadCourseModels([course]);
+      await preloadCourseModels([course], 45000); // con la CPU ocupada, los 8 s del juego no llegan y saldría sin modelo
       // y el logo del banderín, para que la foto no salga con la tela lisa
       if (!(await loadFlagTextures())) throw new Error('no cargó el banderín');
       // forceDynamic: renderiza de verdad, sin usar la imagen estática que ya existe.
