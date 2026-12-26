@@ -97,8 +97,8 @@ def sg(lado):
 M = p.marcas
 cinta = LINEA.buffer(HW, cap_style=2, join_style=1, quad_segs=8)
 salida = box(-10.4, 17.1, -6.4, 20.9)
-nicho = box(1.7, 14.5, 3.5, 18.2)                 # de donde sale el salto que recorta la horquilla
-# el andén del looping: dos carriles; en chaflán, para que la bola que sale del looping siga hacia la cinta
+nicho = box(1.4, 14.5, 4.2, 18.2)                 # de donde sale el salto que recorta la horquilla
+# el andén: plaza ancha, en chaflán hacia la cinta
 anden = Polygon([(-4.4, 3.6), (-3.0, 2.2), (2.7, 2.2), (4.1, 3.6), (4.1, 6.2), (-4.4, 6.2)])
 nucleo = Point(CUP).buffer(R_NUCLEO, quad_segs=6)
 suelo = unary_union([cinta, salida, nicho, anden, nucleo])
@@ -151,7 +151,7 @@ contorno = anillo(total)
 # alturas de la espiral (el resto son rectángulos, en courses.js): cada tramo entra 1,1 m bajo la cuesta vecina, que es la que manda ahí
 NIVELES = [altura(98.4, p.s, 2.6, Point(CUP).buffer(R_NUCLEO + 0.3)), altura(82.7, 97.8, 2.1), altura(69.8, 82.1, 1.5)]
 hueco = [[8.4, -0.7], [9.7, -0.7], [9.7, -2.2], [8.4, -2.2]]
-labio = [[1.6, 15.48], [3.6, 15.48], [3.6, 14.4], [1.6, 14.4]]   # vacío tras la rampa del salto
+labio = [[1.3, 15.48], [4.3, 15.48], [4.3, 14.4], [1.3, 14.4]]   # vacío tras la rampa del salto
 
 ini, fin = '// <galaxia: generado por 01-TOOLS/blender/galaxia/trazado.py>', '// </galaxia>'
 bloque = f"""{ini}

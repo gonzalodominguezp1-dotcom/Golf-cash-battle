@@ -1,4 +1,4 @@
-// La Galaxia Arcoíris: una sola cinta de la salida al núcleo. Se comprueba que se puede jugar (salto, corte, looping,
+// La Galaxia Arcoíris: una sola cinta de la salida al núcleo. Se comprueba que se puede jugar (salto, corte,
 // bordes), que la copia de Blender (layout.json) es la misma pista y que el modelo no se pasa de peso.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,10 +27,10 @@ function shoot(x, z, yaw, power, t0 = 0) {
   return { ball, ...seen };
 }
 
-test('es el hoyo 24 (índice 23), solo en Mapas, con par 12 y 20 golpes', () => {
+test('es el hoyo 24 (índice 23), solo en Mapas, con par 13 y 20 golpes', () => {
   assert.equal(index, 23);
   assert.ok(course.mapsOnly && index >= MATCH_COURSE_COUNT);
-  assert.equal(course.par, 12);
+  assert.equal(course.par, 13);
   assert.equal(course.maxStrokes, 20);
 });
 
@@ -54,14 +54,12 @@ test('salida, hoyo y puntos de paso en suelo firme', () => {
   }
 });
 
-test('el salto: casi a tope vuela por encima de la ola y cae en el andén; más flojo, al vacío', () => {
-  for (const power of [0.9, 0.95, 1]) {
-    const s = shoot(2.6, 19, 0, power);
-    assert.ok(s.air && !s.burned, `fuerza ${power}`);
-    assert.ok(s.ball.z > 2.2 && s.ball.z < 6.5, `fuerza ${power}: para en z ${s.ball.z.toFixed(1)}`);
+test('el salto: desde delante de la rampa, el acelerador hace que con cualquier fuerza caiga en la ola sin ir al vacío', () => {
+  for (const x of [2.2, 2.8, 3.4]) for (const power of [0.2, 0.5, 0.8, 1]) {
+    const s = shoot(x, 19, 0, power);
+    assert.ok(s.air && !s.burned, `x ${x}, fuerza ${power}`);
+    assert.ok(s.ball.z > 8.5 && s.ball.z < 13.4, `x ${x}, fuerza ${power}: para en z ${s.ball.z.toFixed(1)}`);
   }
-  const weak = shoot(2.6, 19, 0, 0.8);
-  assert.ok(weak.burned && Math.abs(weak.ball.z - 19) < 1e-6, 'floja: vuelve al sitio del golpe');
 });
 
 test('el corte: la rampa cruza el hueco y el paso de la derecha también sirve', () => {
@@ -71,10 +69,9 @@ test('el corte: la rampa cruza el hueco y el paso de la derecha también sirve',
   assert.ok(!side.air && !side.burned && side.ball.z < -2.2, `paso: z ${side.ball.z.toFixed(1)}`);
 });
 
-test('el looping: el acelerador da para la vuelta entera', () => {
-  const s = shoot(-3.6, 3.56, Math.PI / 2, 0.5);
-  assert.ok(s.loop, 'entra en el looping');
-  assert.ok(s.ball.x > 2.8, `sale por el otro lado: x ${s.ball.x.toFixed(1)}`);
+test('sin looping, sin embudo en el hoyo y sin arena junto a él', () => {
+  assert.ok(!course.loops && !course.mounds);
+  assert.ok(course.sand.every((s) => Math.hypot(s.x - course.cup[0], s.z - course.cup[1]) > 4));
 });
 
 test('los bordes sin barandilla: la bola cae y vuelve al sitio del golpe', () => {

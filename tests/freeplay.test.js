@@ -41,6 +41,6 @@ test('hoyos en juego: los doce, y con qué mecánicas cuentan', () => {
   ]);
   const withKey = (key) => COURSES.filter((c) => c[key]?.length).map((c) => c.name);
   assert.deepEqual(withKey('windmills'), [], 'ningún molino en juego');
-  assert.deepEqual(withKey('loops'), ['El Santuario Celestial', 'La Galaxia Arcoíris', 'El Gran Cañón']);
+  assert.deepEqual(withKey('loops'), ['El Santuario Celestial', 'El Gran Cañón']);
   assert.ok(withKey('portals').length >= 3 && withKey('boosts').length >= 3 && withKey('ramps').length >= 1);
 });

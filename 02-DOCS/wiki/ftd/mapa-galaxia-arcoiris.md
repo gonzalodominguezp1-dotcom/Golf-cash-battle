@@ -25,9 +25,9 @@ versión anterior eran seis plataformas unidas por puentes, sin texturas.
 
 | Zona | Qué se decide |
 |---|---|
-| Recta de salida | seguir la cinta o jugarse el salto: la rampa vuela por encima de la ola hasta el andén |
+| Recta de salida | seguir la cinta o saltar a la ola y ahorrarse la horquilla |
 | Ola | curva y contracurva con un tramo sin barandilla |
-| Andén | looping con acelerador, o el carril de abajo con un cometa que gira |
+| Andén | plaza ancha con un cometa que gira en el carril de abajo |
 | Corte | saltar el hueco con la rampa o el paso estrecho de la derecha |
 | Espiral | dos cuestas, dos tramos sin barandilla y un meteorito antes del núcleo |
 
@@ -59,6 +59,19 @@ Las alturas solo se ven; frenan las cuestas.
 - Suite completa (`pnpm test`, 2026-12-22): 2573 de 2573 en verde.
 - Test del mapa (`node --test tests/galaxia-arcoiris.test.js`): 10 de 10 en verde.
 - Build (`pnpm build`): termina bien. Solo avisa de chunks mayores de 500 kB, como antes.
+
+## Ajustes tras jugarlo (2026-12-26)
+
+Pedidos por el usuario:
+
+- [x] Salto más fácil y corto: rampa de 1,5 a 2,4 m, `lift` 0,92 a 0,5, `maxV` 6. Cae en la ola, ya no en el andén. Prueba: test del salto (3 posiciones x 4 fuerzas).
+- [x] Aceleradores más fuertes: 7-9 pasan a 10-12 (el de la rampa sigue en 9,5: lo limita el `maxV`).
+- [x] Sin inclinación alrededor del hoyo (`mounds`) y sin la arena pegada a él. Modelo regenerado en Blender.
+- [x] Looping quitado, con su acelerador: la salida daba contra el chaflán del andén.
+- [x] Par de 12 a 13: sin el embudo los rivales automáticos tardan unos 1,25 golpes más (48 partidas: 14,17 frente a 12,92 con embudo).
+- [ ] Prueba jugando (la hace el usuario).
+
+La tabla de zonas y la evidencia de arriba describen la versión anterior a estos ajustes.
 
 ## Siguiente
 

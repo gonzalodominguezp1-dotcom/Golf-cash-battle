@@ -67,7 +67,7 @@ const mouthBall = (l) => labBall(-l.dir[1] * 0.36 - l.dir[0] * 1.3, l.dir[0] * 0
 
 registerAsset({
   id: 'attraction-loop',
-  label: 'Atracciones · looping (El Santuario Celestial, La Galaxia Arcoíris y El Gran Cañón)',
+  label: 'Atracciones · looping (El Santuario Celestial y El Gran Cañón)',
   makeOld: (rng, preset) => {
     const course = courseOf(preset.sceneTheme, 'loops');
     if (!course) return null;

@@ -93,10 +93,10 @@ function boostPrint(id, level) {
   return createHash('sha256').update(txt).digest('hex').slice(0, 16);
 }
 
-test('catálogo de pruebas: hay 24 aceleradores, en los temas del inventario', () => {
+test('catálogo de pruebas: hay 23 aceleradores, en los temas del inventario', () => {
   // los 3 de La Herradura, El Molino del Prado y Cyberpunk2078 + los 4 de El Santuario Celestial (heaven) + los 4 de El Gran Estadio (stadium) + los 2 de La Estación Orbital (space)
-  // + los 8 de La Galaxia Arcoíris (galaxia) + los 2 de El Gran Cañón (granCanon) + la runa de El Umbral Rúnico (runas)
-  assert.equal(BOOSTS.length, 24);
+  // + los 7 de La Galaxia Arcoíris (galaxia) + los 2 de El Gran Cañón (granCanon) + la runa de El Umbral Rúnico (runas)
+  assert.equal(BOOSTS.length, 23);
   assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'heaven', 'meadowDay', 'stadium', 'space', 'galaxia', 'granCanon', 'runas'].sort());
 });
 

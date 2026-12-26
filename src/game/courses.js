@@ -157,9 +157,9 @@ const ISLAS_DENTRO_NORTE = [
 
 // La Galaxia Arcoíris: una sola cinta de arcoíris que flota en el espacio y acaba enroscándose como una galaxia, con el
 // hoyo en el núcleo. No hay bifurcaciones; lo que cambia es cuánto se arriesga en cada zona:
-// - la recta de salida baja y acelera hacia la horquilla. Una rampa (al norte), casi a tope, vuela por encima de la ola hasta el andén;
+// - la recta de salida baja y acelera hacia la horquilla. Una rampa ancha (al norte) salta a la ola y ahorra la horquilla;
 // - la ola: curva y contracurva sin barandilla;
-// - el andén: looping con acelerador, o el carril de abajo, con un cometa que gira;
+// - el andén: una plaza ancha, con un cometa que gira en el carril de abajo;
 // - el corte: la rampa salta el hueco; por la derecha queda un paso estrecho;
 // - la espiral: dos cuestas y dos tramos sin barandilla, y un meteorito que cruza antes del núcleo.
 // El contorno, los bordes y las alturas de la espiral salen de la línea central (trazado.py), como números fijos.
@@ -184,8 +184,8 @@ const GALAXIA_OUTLINE = [
   [-6.22, 13.29], [-5.66, 13.4], [-4.5, 13.45], [-3.95, 13.4], [-3.41, 13.29], [-2.88, 13.11], [-2.39, 12.86], [-1.92, 12.56], [-1.5, 12.2],
   [-1.07, 12.62], [-0.63, 12.16], [-0.31, 11.97], [0.07, 11.92], [0.45, 12], [0.61, 11.44], [1.04, 11.71], [1.51, 12.2], [1.93, 12.56],
   [2.39, 12.86], [2.89, 13.11], [3.42, 13.29], [3.96, 13.4], [5.47, 13.51], [5.7, 13.58], [6.13, 13.79], [6.49, 14.09], [6.64, 14.28],
-  [6.77, 14.48], [6.96, 14.91], [7.04, 15.38], [7.02, 15.86], [6.96, 16.09], [6.77, 16.52], [6.49, 16.91], [6.13, 17.21], [5.7, 17.42],
-  [5.24, 17.53], [4.96, 17.55], [3.5, 17.55], [3.5, 14.5], [1.7, 14.5], [1.7, 17.55], [-6.4, 17.55], [-6.4, 17.1], [-10.4, 17.1],
+  [6.77, 14.48], [6.96, 14.91], [7.04, 15.38], [7.02, 15.86], [6.96, 16.09], [6.77, 16.52], [6.49, 16.91], [6.32, 17.07], [5.92, 17.33],
+  [5.47, 17.49], [5.24, 17.53], [4.2, 17.55], [4.2, 14.5], [1.4, 14.5], [1.4, 17.55], [-6.4, 17.55], [-6.4, 17.1], [-10.4, 17.1],
   [-10.4, 20.9], [-6.4, 20.9], [-6.4, 20.45], [5, 20.45], [5.49, 20.42], [6.06, 20.33], [6.61, 20.18], [7.3, 19.88], [7.79, 19.59],
   [8.54, 18.96], [8.92, 18.52], [9.24, 18.05], [9.58, 17.38], [9.76, 16.84], [9.89, 16.28], [9.94, 15.7], [9.93, 15.13], [9.76, 14.16],
   [9.58, 13.62], [9.33, 13.1], [9.02, 12.61], [8.66, 12.17], [8.24, 11.76], [7.79, 11.41], [7.3, 11.12], [6.77, 10.88], [6.06, 10.67],
@@ -228,9 +228,8 @@ const GALAXIA_NIVELES = [{ h: 2.6, poly: [
   [4.34, -11.04], [5.2, -10.87], [6.18, -10.41], [7, -9.72], [7.61, -8.83], [7.91, -8.07], [8.04, -7.27], [8.05, -4.14], [11.95, -4.14],
 ] }];
 // </galaxia>
-const GALAXIA_SALTO = ramp({ x: 2.6, z: 16.3, w: 1.5, d: 1.6, dir: [0, -1], lift: 0.92, maxV: 8.2 });
+const GALAXIA_SALTO = ramp({ x: 2.8, z: 16.3, w: 2.4, d: 1.6, dir: [0, -1], lift: 0.5, maxV: 6 });
 const GALAXIA_CORTE = ramp({ x: 9.1, z: 0.05, w: 1, d: 1.5, dir: [0, -1], maxV: 9 });
-const GALAXIA_LOOP = { x: 0.6, z: 3.2, dir: [1, 0], len: 4.4, w: 1.6, radius: 0.85 };
 /** Cuesta de la galaxia: dir es hacia dónde baja; base, la altura del pie; rise, lo que sube. */
 const galaxiaCuesta = ({ x, z, w, d, dir, base, rise }) => ({ x, z, w, d, dir, base, accel: Math.round(((rise * 9.8) / ((dir[0] ? w : d) - 0.6)) * 1000) / 1000 });
 const galaxiaCaja = (x0, z0, x1, z1, h) => ({ h, poly: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] });
@@ -873,14 +872,14 @@ export const COURSE_SLOTS = [
   },
   {
     name: 'La Galaxia Arcoíris',
-    tip: 'Una sola cinta hasta el núcleo de la galaxia. La rampa de la recta, casi a tope, vuela por encima de la ola hasta el andén; el looping evita el cometa; y en la espiral, cuidado con los bordes sin barandilla',
-    par: 12,
+    tip: 'Una sola cinta hasta el núcleo de la galaxia. La rampa de la recta salta a la ola y ahorra la horquilla; en el andén, ojo al cometa; y en la espiral, cuidado con los bordes sin barandilla',
+    par: 13,
     maxStrokes: 20,
     theme: 'galaxia',
     // de momento solo en Mapas: el servidor sortea 22 hoyos (course_count)
     mapsOnly: true,
     // la cinta, sus barandillas y el espacio son del modelo de Blender (01-TOOLS/blender/galaxia). El motor pone lo que
-    // mueve la física: rampas, looping, aceleradores, estrellas, cometa, meteorito y el hoyo
+    // mueve la física: rampas, aceleradores, estrellas, cometa, meteorito y el hoyo
     model: { url: '/models/galaxia-blender.glb', hide: ['floor', 'walls', 'slopes', 'terrain', 'decor', 'backdrop', 'banks'], far: 2500, ceilingY: 5 },
     aimYaw: 1.5708,
     tee: [-8.8, 19],
@@ -893,20 +892,19 @@ export const COURSE_SLOTS = [
     walls: [...GALAXIA_SALTO.walls, ...GALAXIA_CORTE.walls],
     bumpers: [{ x: -9, z: 10.7, r: 0.26 }, { x: 10.7, z: -10.4, r: 0.26 }],
     // polvo de estrellas: frena
-    sand: [{ x: -5, z: 11.5, w: 1.4, d: 0.9 }, { x: 0.9, z: -8.2, w: 0.9, d: 0.7 }],
+    sand: [{ x: -5, z: 11.5, w: 1.4, d: 0.9 }],
     // el cometa del carril de abajo del andén
     spinners: [{ x: 0.6, z: 5.75, len: 1.2, speed: 1.1 }],
     // el meteorito que cruza la cinta antes del núcleo
     movers: [{ x: 6.2, z: -8, w: 0.5, d: 0.5, axis: 'x', range: 0.6, speed: 1.2 }],
     boosts: [
-      { x: -0.6, z: 19, w: 1.6, d: 1.6, dir: [1, 0], speed: 9 },
-      { x: 2.6, z: 17.7, w: 1.4, d: 1.1, dir: [0, -1], speed: 9.5 },
-      { x: 8.5, z: 15.3, w: 1.7, d: 1.2, dir: [0, -1], speed: 7 },
-      { x: -8.5, z: 8.7, w: 1.7, d: 1.2, dir: [0, -1], speed: 7 },
-      { x: -2.3, z: 3.56, w: 1.3, d: 0.9, dir: [1, 0], speed: 8.5 },
-      { x: 9.1, z: 1.5, w: 0.9, d: 1.2, dir: [0, -1], speed: 8.5 },
-      { x: 6.3, z: -12.2, w: 1.1, d: 1.9, dir: [-1, 0], speed: 7 },
-      { x: -2, z: -6.6, w: 1.5, d: 1.5, dir: [0, 1], speed: 7 },
+      { x: -0.6, z: 19, w: 1.6, d: 1.6, dir: [1, 0], speed: 12 },
+      { x: 2.8, z: 17.7, w: 2.4, d: 1.1, dir: [0, -1], speed: 9.5 },
+      { x: 8.5, z: 15.3, w: 1.7, d: 1.2, dir: [0, -1], speed: 10 },
+      { x: -8.5, z: 8.7, w: 1.7, d: 1.2, dir: [0, -1], speed: 10 },
+      { x: 9.1, z: 1.5, w: 0.9, d: 1.2, dir: [0, -1], speed: 11 },
+      { x: 6.3, z: -12.2, w: 1.1, d: 1.9, dir: [-1, 0], speed: 10 },
+      { x: -2, z: -6.6, w: 1.5, d: 1.5, dir: [0, 1], speed: 10 },
     ],
     slopes: [
       galaxiaCuesta({ x: -4, z: 19, w: 2.8, d: 3.1, dir: [1, 0], base: 0, rise: 0.9 }),
@@ -921,14 +919,12 @@ export const COURSE_SLOTS = [
       galaxiaCaja(6.9, -3.2, 13, 8, 0.6),
       galaxiaCaja(-12, 2, 12, 22, 0),
     ],
-    mounds: [{ x: 2, z: -7, top: 0.3, base: 1.3, accel: -2.4 }],
-    loops: [GALAXIA_LOOP],
     ramps: [GALAXIA_SALTO.ramp, GALAXIA_CORTE.ramp],
     // el vacío: los lados sin barandilla y el hueco del corte. Van open: el motor no dibuja pozo, se ve el espacio
     pits: [
       ...GALAXIA_BORDES.map((poly) => ({ open: true, poly })),
       { open: true, poly: [[8.4, -0.7], [9.7, -0.7], [9.7, -2.2], [8.4, -2.2]] },
-      { open: true, poly: [[1.6, 15.48], [3.6, 15.48], [3.6, 14.4], [1.6, 14.4]] },
+      { open: true, poly: [[1.3, 15.48], [4.3, 15.48], [4.3, 14.4], [1.3, 14.4]] },
     ],
     waypoints: [[4.6, 18.4], [7.8, 17.1], [7.3, 13.8], [1.4, 10.9], [-6.8, 11.2], [-8.2, 7.1], [-4.2, 5], [4.4, 4.7], [9.6, 3.6], [10.5, 0], [8.6, -12.2], [-0.3, -12.9], [-1.5, -4], [5.2, -3.7], [4.9, -9.1]],
   },
