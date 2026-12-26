@@ -15,14 +15,17 @@ export const DRIVE = Object.freeze({
   brake: 14, // tecla S
   boost: 15, // velocidad que da un turbo
   boostAccel: 45, // empuja seguido, sin salto
-  boostFollow: 0.7, // mientras dura el impulso la bola sigue sola la curva (1 = del todo) y el volante corrige encima
-  boostAlign: 2.5, // y si entró torcida, se endereza poco a poco (por segundo)
-  turn: 3.4, // giro máximo con el volante a tope
-  minRadius: 1.6, // despacio no gira sobre sí misma
-  wallLoss: 1.1, // parte de la velocidad que quita un choque de frente (en proporción al ángulo: rozar quita poco)
+  // El volante aparta la bola del sentido de la pista; al soltarlo, ella sola vuelve a ponerse recta.
+  turn: 2.2, // giro máximo con el volante a tope
+  maxAngle: 0.6, // desde aquí el volante ya no la cruza más (rad; en curva llega a unos 0,7): girando no se da la vuelta
+  follow: 0.35, // parte de la curva que sigue sola (1 = toda: no haría falta girar)
+  boostFollow: 0.8, // y con el impulso de un turbo, que va más rápido
+  align: 1.6, // lo deprisa que se endereza (por segundo)
+  easeSpeed: 4, // por debajo gira menos: despacio no da vueltas sobre sí misma
+  wallLoss: 1.6, // parte de la velocidad que quita un choque de frente (en proporción al ángulo: rozar quita poco)
   wallMin: 2.5, // un choque nunca la deja más lenta que esto: no se atasca
-  wallExit: 0.1, // ángulo con el que se separa del muro al rozarlo…
-  wallExitHard: 0.24, // …y lo que se le suma si choca de frente
+  wallExit: 0.05, // ángulo con el que se separa del muro al rozarlo…
+  wallExitHard: 0.12, // …y lo que se le suma si choca de frente
   stop: 0.12,
 });
 
@@ -105,18 +108,19 @@ export function driveStep(course, segs, ball, input, dt) {
   else if (!input.throttle) speed = Math.max(0, speed - (DRIVE.coastDecel + DRIVE.coastDrag * speed) * dt);
   else if (speed < cruise) speed = Math.min(cruise, speed + DRIVE.accel * dt);
   else speed = Math.max(cruise, speed - DRIVE.overDrag * (speed - cruise) * dt);
-  if ((input.throttle || input.brake) && input.steer) {
-    ball.yaw += clamp(input.steer, -1, 1) * Math.min(DRIVE.turn, speed / DRIVE.minRadius) * dt;
-  }
   // un turbo no arranca una bola parada antes de la salida
   if (speed > 0 && onBoost(course, ball.x, ball.z)) speed = Math.max(speed, Math.min(DRIVE.boost, speed + DRIVE.boostAccel * dt));
-  // impulso que queda (1 = todo): mientras dura, la bola sigue la curva sola; así no la estampa contra el muro
+  // soltando rueda recta; con un turbo la curva se sigue aunque se haya soltado: la ha lanzado él
   const rush = clamp((speed - DRIVE.cruise) / (DRIVE.boost - DRIVE.cruise), 0, 1);
-  if (rush > 0) {
+  if (input.throttle || input.brake || rush > 0) {
     const [fx, fz] = trackDirection(course, ball);
-    const off = wrap(Math.atan2(fx, -fz) - ball.yaw);
-    // si va cruzada o en sentido contrario a propósito, no se le quita el control
-    if (Math.abs(off) < 1.2) ball.yaw += (trackBend(course, ball.lane) * speed * DRIVE.boostFollow + off * DRIVE.boostAlign) * Math.sqrt(rush) * dt;
+    const off = wrap(ball.yaw - Math.atan2(fx, -fz)); // lo cruzada que va (+ = a la derecha de la pista)
+    const steer = input.throttle || input.brake ? clamp(input.steer ?? 0, -1, 1) : 0;
+    // cuanto más cruzada, menos gira hacia ese lado; enderezar siempre se puede
+    const room = steer * off > 0 ? Math.max(0, 1 - Math.abs(off) / DRIVE.maxAngle) : 1;
+    const follow = DRIVE.follow + (DRIVE.boostFollow - DRIVE.follow) * Math.sqrt(rush);
+    const turn = steer * room * DRIVE.turn + trackBend(course, ball.lane) * speed * follow - off * DRIVE.align;
+    ball.yaw += turn * Math.min(1, speed / DRIVE.easeSpeed) * dt;
   }
   speed = Math.min(MAX_SPEED, speed);
   if ((input.brake || !input.throttle) && speed < DRIVE.stop) speed = 0;
