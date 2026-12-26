@@ -278,6 +278,36 @@ test('una carga tardía no pisa a la pista siguiente ni suena tras parar o en el
   audio.stopMusic();
 });
 
+test('fin del hoyo: se apagan música, ambiente, rodada y carga; un toque no los reenciende y el hoyo siguiente sí', async () => {
+  audio.setMusic('lobby');
+  started.length = 0;
+  audio.setMusic('arcade');
+  audio.setAmbient('arcade');
+  await until(() => loops().length > 0);
+  await settle();
+  audio.endHoleAudio();
+  audio.unlockAudio(); // toque sobre el resultado
+  await settle(700);
+  assert.equal(loops().length, 1);
+  assert.ok(loops()[0].stopped);
+  // sigue pudiendo sonar el resultado (no es el silencio del final de partida)
+  const before = started.length;
+  audio.sfx.cup();
+  assert.ok(started.length > before);
+  // repetir o pasar de hoyo: vuelve la misma pista
+  audio.setMusic('arcade');
+  await until(() => loops().length > 1);
+  audio.stopMusic();
+});
+
+test('main.js apaga el sonido del hoyo al embocar, con el tiempo agotado y en cualquier otro final', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  for (const re of [/onEnd: \(g\) => \{\n\s+endHoleAudio\(\)/, /onCup: \(n\) => \{\n\s+endHoleAudio\(\)/, /onTimeUp: \(\) => \{\n\s+if \(freePlay\) return;\n\s+endHoleAudio\(\)/]) assert.match(main, re);
+  // la carrera con amigos no suelta el juego sin cerrarlo: lo cierra paintApp
+  const room = main.slice(main.indexOf('function playRaceRoom('), main.indexOf('function raceDone('));
+  assert.doesNotMatch(room, /game = null/);
+});
+
 test('la música del hoyo es la de su tema o la de partida', () => {
   assert.equal(audio.themeMusic({ music: 'arcade' }), 'arcade');
   assert.equal(audio.themeMusic({}), 'game');

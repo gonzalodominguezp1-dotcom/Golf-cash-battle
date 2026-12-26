@@ -1650,6 +1650,18 @@ export function stopRolling() {
   if (roll && ctx) roll.g.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
 }
 
+/**
+ * Fin de un hoyo (embocar, tiempo o tope de golpes): se apaga lo que suena sin parar, también la música. Los efectos
+ * sueltos siguen (hoyo, resultado). Lo vuelve a encender el hoyo siguiente: setMusic al abrir su pantalla y el ambiente
+ * con el primer toque.
+ */
+export function endHoleAudio() {
+  stopMusic();
+  stopAmbient();
+  stopRolling();
+  setCharge(0);
+}
+
 /** Fin de partida: corta lo que sigue sonando y no deja entrar nada más salvo endJingle. */
 export function enterFinale() {
   holdCharge(null);

@@ -44,6 +44,8 @@ Fuera:
 - **Sin fondos continuos (usuario, 2026-12-26):** fuera el ruido y los zumbidos del ambiente en todos los temas (viento, olas,
   grillos, runas, recreativa, casino, espacio). Quedan los sonidos sueltos, la música y la rodada con la bola en marcha.
   La grada sigue con sus cánticos grabados.
+- **Silencio al acabar (usuario, 2026-12-26):** música, ambiente, rodada y carga se apagan al embocar, con el tiempo agotado
+  y en cualquier otro final, en todos los modos (`endHoleAudio`). Los efectos sueltos del resultado siguen.
 
 ## Checklist
 - [x] T1 Tema unificado y muros con curva y ciclo de color — tests en verde; visto en el juego
@@ -56,7 +58,7 @@ Fuera:
 
 ## Evidence
 Estado, 2026-12-26, con el túnel:
-- `pnpm test` (repartido en partes): 2641 tests, 2641 bien, 0 mal (ya unido con `main`; es el hoyo 28).
+- `pnpm test` (repartido en partes): 2643 tests, 2643 bien, 0 mal (ya unido con `main`; es el hoyo 28).
 - `vite build`: correcto.
 - Dificultad (1500 partidas simuladas por nivel):
 

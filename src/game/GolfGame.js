@@ -1063,6 +1063,7 @@ export class GolfGame {
       if (this.running) {
         this.running = false;
         this.renderer.setAnimationLoop(null);
+        stopRolling(); // sin bucle nadie la bajaría si la bola aún rodaba (tiempo agotado)
       }
     } else if (!this.running && !this.disposed) this.#startLoop();
   }
@@ -1898,7 +1899,8 @@ export class GolfGame {
 
     this.#onPointerDown = (e) => {
       unlockAudio();
-      if (!this.ambientOn) {
+      // con el hoyo acabado, un toque no enciende el ambiente
+      if (!this.ambientOn && !this.sunk && !this.timedOut && !this.locked) {
         this.ambientOn = true;
         setAmbient(this.theme.sound);
       }
