@@ -8,7 +8,9 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 const THREE = await import('three');
 const { RAMP_CALLS, RAMP_FICHAS, RAMP_KINDS, RAMP_SURF, RAMP_TRIS, makeRamp, rampRotation, rampSize, rampStyleOf } = await import('../src/game/render/assets/rampas.js');
 const { rampHeight } = await import('../src/game/physics.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
+// el laboratorio enseña solo hoyos en juego
+const { COURSES: JUEGO } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { qualityPreset } = await import('../src/game/render/quality.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
@@ -201,7 +203,7 @@ test('laboratorio: 30 semillas, determinista, sin tiradas de rng, solo en los te
   for (const [id, theme] of Object.entries(THEMES)) {
     for (const level of LEVELS) {
       const preset = { level, ...qualityPreset(level), sceneTheme: theme };
-      const has = RAMP_THEMES.includes(id);
+      const has = JUEGO.some((c) => c.theme === id && c.ramps?.length);
       let first = null;
       for (const seed of SEEDS) {
         let draws = 0;

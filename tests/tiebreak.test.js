@@ -31,7 +31,7 @@ test('desempate: menos golpes; a igualdad, quien emboca antes; sin embocar, quie
 });
 
 test('un bot juega el hoyo del desempate entero y queda puntuado', () => {
-  const course = COURSE_SLOTS[0];
+  const course = COURSE_SLOTS[MATCH_COURSE_IDS[0]];
   let n = 7;
   const bot = new Bot({ id: 'b', skill: 0.9 }, course, segmentsOf(course), () => ((n = (n * 16807) % 2147483647) / 2147483647));
   bot.finishInstantly(0);
@@ -104,11 +104,11 @@ test('main.js: la ruleta gira sobre TIEBREAK_POOL y para en COURSE_SLOTS[courseI
 // La lista de retirados vive en dos sitios: la migración (lo que sortea el servidor) y los null de COURSE_SLOTS (lo que
 // juega el cliente). Si divergen, el servidor sortea un hoyo que el cliente no tiene, o al revés.
 test('migración y COURSE_SLOTS: los mismos índices retirados', () => {
-  const sql = readFileSync(new URL('../supabase/migrations/20261221120000_retirar_hoyos.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../supabase/migrations/20261226120000_retirar_hoyos_simples.sql', import.meta.url), 'utf8');
   const fromSql = JSON.parse(sql.match(/'retired_courses', '(\[[^\]]*\])'/)[1]);
   const fromSlots = COURSE_SLOTS.flatMap((c, i) => (c ? [] : [i]));
   assert.deepEqual(fromSql, fromSlots);
-  assert.deepEqual(fromSlots, [1, 3, 4, 6, 7, 8, 18]);
+  assert.deepEqual(fromSlots, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 18]);
 });
 
 // El mapa del desempate en partidas en vivo lo sortea el servidor y no sale de una cuenta del id (ver la migración).
@@ -142,7 +142,7 @@ test('pool del servidor = pool del cliente: course_count 23 menos los retirados 
   const sql = readFileSync(new URL('../supabase/migrations/20261222120000_islas_nubes_online.sql', import.meta.url), 'utf8');
   const count = Number(sql.match(/set value = '(\d+)'::jsonb where key = 'course_count'/)?.[1]);
   assert.equal(count, 23);
-  const retired = JSON.parse(readFileSync(new URL('../supabase/migrations/20261221120000_retirar_hoyos.sql', import.meta.url), 'utf8').match(/'retired_courses', '(\[[^\]]*\])'/)[1]);
+  const retired = JSON.parse(readFileSync(new URL('../supabase/migrations/20261226120000_retirar_hoyos_simples.sql', import.meta.url), 'utf8').match(/'retired_courses', '(\[[^\]]*\])'/)[1]);
   const serverPool = Array.from({ length: count }, (_, i) => i).filter((i) => !retired.includes(i));
   assert.deepEqual(serverPool, MATCH_COURSE_IDS);
 });
@@ -169,4 +169,11 @@ test('readTiebreak: un valor antiguo (distancia en metros) se lee como legacy y 
 test('submit-hole: el desempate pasa course -1 al antibots, no el mapa sorteado', () => {
   const fn = readFileSync(new URL('../supabase/functions/submit-hole/index.ts', import.meta.url), 'utf8');
   assert.match(fn, /hole, tiebreak \? -1 : courseIndex, r,/);
+});
+
+// La devolución de mesas abiertas cubre justo los hoyos que se retiran en esa migración.
+test('retirada de los sencillos: se anulan las mesas con esos ocho hoyos, en sus hoyos o en el desempate', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261226120000_retirar_hoyos_simples.sql', import.meta.url), 'utf8');
+  const arrays = [...sql.matchAll(/array\[([\d, ]+)\]/g)].map((m) => m[1].split(',').map(Number));
+  assert.deepEqual(arrays, [[0, 2, 5, 9, 10, 12, 13, 14], [0, 2, 5, 9, 10, 12, 13, 14]]);
 });

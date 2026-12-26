@@ -8,7 +8,9 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContex
 const THREE = await import('three');
 const { makePit, pitEdges, pitStyleOf, PIT_FICHAS, PIT_BUDGET_PER_M, PIT_CALLS, RIM_MAX_Y, RIM_Y } = await import('../src/game/render/assets/huecos.js');
 const { oldPits, pitRect, PLATFORM_DEPTH } = await import('../src/lab/assets/huecosPatch.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
+// el laboratorio enseña solo hoyos en juego
+const { COURSES: JUEGO } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
 await import('../src/lab/assets/huecosEjemplos.js');
@@ -62,7 +64,7 @@ function faceNormal(p, i) {
   return [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
 }
 
-test('hay 6 huecos reales (El Abismo ×2, El Glaciar ×1, El Santuario Celestial ×1, La Estación Orbital ×2) y todos tienen ficha', () => {
+test('catálogo de pruebas: hay 6 huecos reales (El Abismo ×2, El Glaciar ×1, El Santuario Celestial ×1, La Estación Orbital ×2) y todos tienen ficha', () => {
   assert.deepEqual(PITS.map((p) => p.course.theme), ['volcano', 'volcano', 'glacier', 'heaven', 'space', 'space']);
   for (const p of PITS) assert.ok(p.style, p.name);
 });
@@ -205,7 +207,7 @@ test('determinismo: igual en cada construcción, aunque Math.random cambie (thre
 test('laboratorio: 30 semillas, 0 tiradas del rng y la misma geometría con cualquier semilla', () => {
   const asset = getAsset('track-pit');
   assert.ok(asset);
-  for (const lv of LEVELS) for (const id of ['volcano', 'glacier', 'heaven', 'space']) {
+  for (const lv of LEVELS) for (const id of ['glacier', 'heaven', 'space']) {
     let ref = null;
     for (const seed of SEEDS) {
       let draws = 0;

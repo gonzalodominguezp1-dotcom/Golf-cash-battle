@@ -544,7 +544,7 @@ async function startMatch(tier, rematchOf = null) {
     const ids = fc?.filter((i) => COURSE_SLOTS[i]); // los retirados se ignoran
     if (ids?.length) match.courses = fitCourses(ids, match.courses.length);
   }
-  if (forced) Object.assign(match, { courses: [COURSE_SLOTS[forced.hole - 1] ? forced.hole - 1 : 0], holes: 1, forceTie: forced.tie });
+  if (forced) Object.assign(match, { courses: [COURSE_SLOTS[forced.hole - 1] ? forced.hole - 1 : MATCH_COURSE_IDS[0]], holes: 1, forceTie: forced.tie });
   let warm = null;
   // la búsqueda vive fuera de la pantalla: la sala (src/screens/matchmaking.js) y el aviso flotante la pintan,
   // y sigue aunque se vuelva al lobby; aquí solo se van rellenando los asientos

@@ -9,18 +9,6 @@ import { dcos, dsin } from './physics.js';
 // Un looping: la bola entra por un extremo (a lo largo de dir) y va por un
 // carril que da una vuelta de radio radius mientras avanza len por el suelo.
 // Si no llega con fuerza arriba, se cae y vuelve por donde ha entrado.
-// Un molino: casa que cruza la pista con una puerta de ancho w (a lo largo de
-// x) y aspas delante (del lado face) que tapan la puerta al pasar por abajo.
-function windmill({ x, z, w = 0.9, depth = 1.4, face = 1, left, right, speed, blades = 4, phase = 0 }) {
-  const back = z - face * depth, l = x - w / 2, r = x + w / 2;
-  const walls = [
-    [[left, z], [l, z]], [[r, z], [right, z]],
-    [[l, z], [l, back]], [[r, z], [r, back]],
-    [[left, back], [l, back]], [[r, back], [right, back]],
-  ];
-  return { windmill: { x, z, w, depth, face, left, right, speed, blades, phase, gateZ: z + face * 0.3 }, walls };
-}
-
 // Una rampa de salto: sube h a lo largo de dir (solo ejes) y lleva paredes a
 // los lados, así solo se entra por el pie. Al pasar por el labio la bola vuela
 // con salida lift (tangente del ángulo: el labio es un trampolín).
@@ -46,19 +34,6 @@ function ramp({ x, z, w = 1.7, d = 1.6, dir = [0, -1], h = 0.32, lift = 0.42, ma
 const VOLCANO_RAMP_A = ramp({ x: -3.4, z: 4.2 });
 const VOLCANO_SHORTCUT = ramp({ x: -2.15, z: 6.2, w: 1.6, d: 1.7, dir: [1, 0] });
 const VOLCANO_RAMP_B = ramp({ x: 3.4, z: -1.4 });
-
-// El Abismo: dos agujeros de pared a pared; cada uno se salta desde su rampa
-const ABYSS_RAMP_A = ramp({ x: -1.3, z: 7.2, w: 1.4 });
-const ABYSS_RAMP_B = ramp({ x: 0, z: -5.4, w: 2 });
-const band = (z0, z1) => ({ poly: [[-3, z0], [3, z0], [3, z1], [-3, z1]] });
-
-const MILL_N1 = windmill({ x: -1.2, z: 2.6, w: 1, left: -2.6, right: 2.6, speed: 1.2, blades: 3 });
-const MILL_N2 = windmill({ x: 1.2, z: -4, w: 1, left: -2.6, right: 2.6, speed: -1.3, blades: 3, phase: 0.7 });
-const MILL_PRADO = windmill({ x: 0, z: 0.8, w: 1.1, depth: 1.6, left: -1.6, right: 1.6, speed: 1.2 });
-const LOOP_PRADO = { x: 2.4, z: -6.6, dir: [0, -1], len: 4.4, w: 1.6, radius: 0.8 };
-// Cyberpunk2078: looping grande (radio 1,2) con la boca de entrada en z 0,6. El carril de entrada (x + LOOP_LANE = -1) queda en línea con el acelerador.
-const LOOP_CYBER = { x: -1.36, z: -0.3, dir: [0, -1], len: 4.4, w: 2.6, radius: 1.2 };
-const MILL_CYBER = windmill({ x: 2.2, z: -5.0, w: 1.0, depth: 1.4, left: 0.4, right: 4.0, speed: 1.2, blades: 3 });
 
 // El Templo de la Selva: una U alrededor de la laguna de la selva. Tres
 // maneras de llegar, parecidas en golpes pero con riesgos distintos:
@@ -335,98 +310,17 @@ const CANON_SALTO_GRANDE = ramp({ x: -11, z: -6.3, w: 1.6, d: 1.6, lift: 0.5, ma
 // Un hueco por hoyo, en orden fijo: el servidor guarda la posición. Un hoyo retirado deja un null en su sitio (no se
 // reutiliza) y los nuevos van al final.
 export const COURSE_SLOTS = [
-  {
-    name: 'Zigzag',
-    par: 4,
-    theme: 'sunset',
-    aimYaw: 0.73,
-    tee: [-2, 8.5],
-    cup: [2, -8.5],
-    outline: [[-3.5, 10], [3.5, 10], [3.5, -10], [-3.5, -10]],
-    walls: [
-      [[-3.5, 3.5], [1.6, 3.5]],
-      [[-1.6, -3.5], [3.5, -3.5]],
-    ],
-    bumpers: [{ x: -2.4, z: -7, r: 0.35 }],
-    sand: [{ x: 2.3, z: 6.6, w: 2, d: 2 }, { x: 0.2, z: -8.6, w: 1.6, d: 1.4 }],
-    spinners: [{ x: 0, z: 0, len: 2.6, speed: 1.4 }],
-    waypoints: [[2.5, 3.5], [-2.5, -3.5], [-2, -6]],
-  },
+  null, // retirado: Zigzag
   null, // retirado: Turbo
-  {
-    name: 'Bloques',
-    par: 3,
-    theme: 'canyon',
-    tee: [0, 9],
-    cup: [0, -8.8],
-    outline: [[-3, 10.5], [3, 10.5], [3, -10.5], [-3, -10.5]],
-    walls: [
-      [[-3, -5.8], [-1.1, -5.8]],
-      [[1.1, -5.8], [3, -5.8]],
-    ],
-    bumpers: [{ x: -1.6, z: 5, r: 0.35 }, { x: 1.6, z: 5, r: 0.35 }],
-    sand: [{ x: 0, z: 0.2, w: 2.4, d: 1.4 }, { x: -1.9, z: -8.6, w: 1.6, d: 1.6 }],
-    spinners: [],
-    movers: [
-      { x: 0, z: 2.8, w: 1.8, d: 0.5, axis: 'x', range: 1.9, speed: 1.3 },
-      { x: 0, z: -2.4, w: 1.8, d: 0.5, axis: 'x', range: 1.9, speed: 1.7, phase: Math.PI },
-      { x: 0, z: -5.8, w: 0.6, d: 0.6, axis: 'x', range: 0.5, speed: 2 },
-    ],
-    waypoints: [[0, -4]],
-  },
+  null, // retirado: Bloques
   null, // retirado: El Portal
   null, // retirado: Molinos
-  {
-    name: 'La Herradura',
-    tip: 'Usa el acelerador y sube la cuesta del final',
-    par: 4,
-    theme: 'beachNight',
-    aimYaw: 0,
-    tee: [-2.5, 8.6],
-    cup: [2.5, 8],
-    outline: [[-4, 10], [-1, 10], [-1, -3.6], [1, -3.6], [1, 10], [4, 10], [4, -10], [-4, -10]],
-    walls: [],
-    bumpers: [{ x: -3.2, z: -8.6, r: 0.35 }, { x: 3.2, z: -8.6, r: 0.35 }],
-    sand: [{ x: 3.25, z: -1, w: 1.3, d: 2.4 }, { x: -3.3, z: 5.4, w: 1.2, d: 2 }],
-    spinners: [{ x: 0, z: -7, len: 2.4, speed: 1.2 }],
-    boosts: [{ x: -2.5, z: 2.5, w: 1, d: 1.6, dir: [0, -1], speed: 9 }],
-    slopes: [{ x: 2.5, z: 3.6, w: 3, d: 2.4, dir: [0, -1], accel: 2.6 }],
-    waypoints: [[-2.5, -6.8], [2.5, -6.8]],
-  },
+  null, // retirado: La Herradura
   null, // retirado: Looping Neón
   null, // retirado: Doble Looping
   null, // retirado: Tubos Neón
-  {
-    name: 'Molinos de Noche',
-    tip: 'Dos molinos: busca el ritmo de cada uno',
-    par: 4,
-    theme: 'night',
-    tee: [-1.2, 9],
-    cup: [-0.6, -8.6],
-    outline: [[-2.6, 10.4], [2.6, 10.4], [2.6, -10.4], [-2.6, -10.4]],
-    walls: [...MILL_N1.walls, ...MILL_N2.walls],
-    bumpers: [{ x: 1.2, z: 6, r: 0.4 }, { x: -1.6, z: -1.2, r: 0.35 }, { x: -1.6, z: -6.8, r: 0.3 }],
-    sand: [{ x: 1.4, z: -9.2, w: 1.8, d: 1.4 }],
-    spinners: [],
-    windmills: [MILL_N1.windmill, MILL_N2.windmill],
-    waypoints: [[-1.2, 0.4], [1.2, -0.8], [1.2, -6.4]],
-  },
-  {
-    name: 'Las Tuberías',
-    tip: 'Por el pasadizo o por la tubería: tú eliges',
-    par: 3,
-    theme: 'beach',
-    tee: [0, 8.6],
-    cup: [-1, -7.6],
-    outline: [[-3, 10], [3, 10], [3, -10], [-3, -10]],
-    walls: [[[-2.1, 1.2], [-2.1, -1.2]], [[-2.1, 0], [3, 0]]],
-    bumpers: [{ x: 0.4, z: -4.6, r: 0.4 }, { x: -2.2, z: -6.4, r: 0.3 }],
-    sand: [{ x: 1.6, z: -8.2, w: 2, d: 1.8 }],
-    spinners: [{ x: 0.8, z: 5.2, len: 2.2, speed: 1.2 }],
-    portals: [{ a: [1.8, 2.4], b: [2.2, -2.4], r: 0.42, out: [-1, 0], tube: true }],
-    tunnels: [{ x: -2.55, z: 0, w: 0.9, d: 2.4 }],
-    waypoints: [[-2.55, 2.2], [-2.55, -2.2]],
-  },
+  null, // retirado: Molinos de Noche
+  null, // retirado: Las Tuberías
   {
     name: 'Dentro del Volcán',
     tip: 'Entra por la cueva y, dentro, salta la lava: recto por el camino largo o a la derecha por el atajo',
@@ -472,80 +366,9 @@ export const COURSE_SLOTS = [
     // los rivales cogen el atajo
     waypoints: [[-3.4, 17.2], [3.6, 6.2], [5.75, -1.2], [5.75, -5]],
   },
-  {
-    name: 'El Molino del Prado',
-    tip: 'Cruza la puerta del molino o arriésgate por el carril del looping',
-    par: 5,
-    theme: 'meadowDay',
-    tee: [0, 11.5],
-    cup: [0, -11.6],
-    // salida estrecha, ensanche con arena y setas, carriles a los lados del
-    // molino, zona alta con montículo y pasillo hasta el green
-    outline: [
-      [-1.4, 13], [-1.4, 9], [-3.2, 7], [-3.2, -10.2],
-      [-0.75, -10.2], [-0.75, -10.7], [-1.55, -11.3], [-1.55, -12.2], [-0.75, -12.9],
-      [0.75, -12.9], [1.55, -12.2], [1.55, -11.3], [0.75, -10.7], [0.75, -10.2],
-      [3.2, -10.2], [3.2, 6.5], [1.4, 9], [1.4, 13],
-    ],
-    grounded: true,
-    // paredes del molino y las que separan los carriles laterales de la zona central
-    walls: [...MILL_PRADO.walls, [[-1.6, 0.8], [-1.6, -5]], [[1.6, 0.8], [1.6, -9]]],
-    bumpers: [{ x: -1, z: 3.8, r: 0.4 }, { x: 1.15, z: 5.6, r: 0.4 }],
-    sand: [{ x: -2.35, z: 4, w: 1.5, d: 4 }],
-    // aspas pegadas a la pared derecha del carril: hay que subir por la izquierda
-    spinners: [{ x: 3, z: -1.6, len: 1.1, speed: 1.5 }, { x: 3, z: -3, len: 1.1, speed: -1.9 }],
-    boosts: [{ x: 2.4, z: 3.4, w: 1, d: 2.4, dir: [0, -1], speed: 9 }],
-    movers: [{ x: -2.4, z: -2.6, w: 0.6, d: 0.5, axis: 'x', range: 0.4, speed: 1.6 }],
-    // montículo suave al centro-izquierda: con poca fuerza desvía, con fuerza se sube
-    mounds: [{ x: -0.9, z: -7, top: 0.4, base: 1, accel: 5, tint: 0xdcffb0 }],
-    loops: [LOOP_PRADO],
-    windmills: [MILL_PRADO.windmill],
-    // al salir del looping, el portal deja la bola frente al pasillo del green
-    portals: [{ a: [2.4, -9.6], b: [0, -8.3], r: 0.42 }],
-    waypoints: [[0, 2.6], [0, -2.4], [0.6, -8]], // delante de la puerta, detrás y la zona alta
-  },
-  {
-    name: 'El Abismo',
-    tip: 'Salta los agujeros con las rampas: si caes, vuelves a tirar desde donde estabas',
-    par: 4,
-    theme: 'volcano',
-    tee: [-1.3, 11.6],
-    cup: [-0.8, -15],
-    outline: [[-3, 13.2], [3, 13.2], [3, -17.4], [-3, -17.4]],
-    walls: [...ABYSS_RAMP_A.walls, ...ABYSS_RAMP_B.walls],
-    bumpers: [{ x: 1.4, z: -13, r: 0.35 }],
-    sand: [],
-    spinners: [],
-    ramps: [ABYSS_RAMP_A.ramp, ABYSS_RAMP_B.ramp],
-    // de pared a pared: sin rampa no se puede pasar
-    pits: [band(6.4, 3.8), band(-6.2, -9)],
-    waypoints: [[-1.3, 9.6], [-1.3, 0.6], [0, -2.6], [0.8, -11.4]],
-  },
-  {
-    name: 'Cyberpunk2078',
-    tip: 'Ruta A: el portal te deja en el acelerador y el looping te lanza a la cup. Ruta B: rodea por la derecha entre el bloque y el molino',
-    par: 4,
-    theme: 'cyber2078',
-    tee: [-1.0, 8.6],
-    cup: [2.4, -8.4],
-    outline: [[-4, 10], [4, 10], [4, -10], [-4, -10]],
-    walls: [
-      // W1 y W2 (en L) separan la bolsa del looping del tee. Los muros de la bolsa se quitaron por orden de la persona (spec, enmienda 2026-10-30)
-      [[-4, 4.2], [0.4, 4.2]],
-      [[0.4, 4.2], [0.4, 0.6]],
-      ...MILL_CYBER.walls,
-    ],
-    bumpers: [{ x: 3.2, z: 2.6, r: 0.4 }, { x: 1.2, z: -0.8, r: 0.4 }],
-    sand: [{ x: -0.6, z: -8.1, w: 1.8, d: 3.0 }],
-    spinners: [],
-    movers: [{ x: 2.2, z: 1.2, w: 1.2, d: 0.6, axis: 'x', range: 1.0, speed: 1.2 }],
-    windmills: [MILL_CYBER.windmill],
-    boosts: [{ x: -1.0, z: 1.5, w: 0.6, d: 1.4, dir: [0, -1], speed: 11 }],
-    loops: [LOOP_CYBER],
-    // el único acceso al looping: la entrada por la boca sin portal es rara (ver test)
-    portals: [{ a: [-1.0, 5.6], b: [-1.0, 3.0], r: 0.42 }],
-    waypoints: [[-1.0, 5.6], [2.4, 3.2], [2.2, 0.2], [1.0, -3.6], [2.2, -4.0]],
-  },
+  null, // retirado: El Molino del Prado
+  null, // retirado: El Abismo
+  null, // retirado: Cyberpunk2078
   {
     name: 'El Templo de la Selva',
     tip: 'El hoyo está al fondo a la derecha. Tres caminos: por arriba cruzando el templo, por el sendero y el puente, o saltando la escuadra de la calzada. Llega suave: si vas fuerte la bola rebota en el borde del hoyo',
@@ -1281,6 +1104,36 @@ export const COURSE_SLOTS = [
     ],
   },
   // </runas>
+  {
+    // Jardín de noche con un estanque koi en medio. El estanque tapa la línea recta: el hoyo en uno solo sale de rebote.
+    // Medido con scripts/difficulty-lab.mjs (600 partidas): ver 02-DOCS/wiki/ftd/mapa-estanque-luciernagas.md
+    name: 'El Estanque de las Luciérnagas',
+    tip: 'Sube por la izquierda, esquiva la seta y gira hacia el hoyo. Por la derecha acabas en la arena. El hoyo en uno existe, pero solo de rebote',
+    par: 3,
+    maxStrokes: 6,
+    theme: 'gardenNight',
+    mapsOnly: true,
+    grounded: true,
+    model: { url: '/models/estanque-blender.glb', hide: ['floor', 'walls', 'water', 'banks', 'terrain', 'decor', 'backdrop'] },
+    aimYaw: 0,
+    tee: [-2.6, 6.6],
+    cup: [2.3, -5.3],
+    outline: [[-4, 8], [4, 8], [4, -7], [-4, -7]],
+    walls: [
+      // el estanque
+      [[-1.62, -1.74], [1.62, -1.74]], [[1.62, -1.74], [1.62, 4.02]], [[1.62, 4.02], [-1.62, 4.02]], [[-1.62, 4.02], [-1.62, -1.74]],
+      // el muro que separa el green de la calle derecha
+      [[0.4, -3.7], [4, -3.7]],
+    ],
+    bumpers: [{ x: -2.4, z: -4.3, r: 0.4 }],
+    sand: [{ x: 2.85, z: -2.65, w: 1.9, d: 1.7 }],
+    spinners: [],
+    // agua amurallada: la bola no llega; con el modelo la dibuja Blender
+    lava: [{ water: true, poly: [[-1.5, -1.62], [1.5, -1.62], [1.5, 3.9], [-1.5, 3.9]] }],
+    // green en cuenco: recoge el último golpe
+    mounds: [{ x: 2.3, z: -5.3, top: 0.3, base: 1.5, accel: -1.3 }],
+    waypoints: [[-2.8, -2.6], [-1.1, -5.1]],
+  },
 ];
 
 // Hoyos en juego, y sus posiciones en COURSE_SLOTS (lo que viaja en match.courses y guarda el servidor)

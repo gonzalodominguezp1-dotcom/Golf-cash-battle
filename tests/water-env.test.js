@@ -8,7 +8,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 
 const { buildEnvironment } = await import('../src/game/render/environment.js');
 const { addWater, waterSupported, WATER_MAX_CALLS, SHORE_RNG_DRAWS, makeReeds, makeLilyPad } = await import('../src/game/render/assets/water.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { warpCoord, floraOf } = await import('../src/game/render/flora.js');
 const await_import_shore = await import('../src/game/render/assets/water.js');

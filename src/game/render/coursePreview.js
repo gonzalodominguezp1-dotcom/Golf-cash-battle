@@ -6,7 +6,7 @@ import { THEMES, themeOf } from '../themes.js';
 import { groundHeight } from './terrain.js';
 import { STATIC_COURSE_PREVIEWS, getCourseDistance } from './coursePreviewStatic.js';
 import { preloadCourseModels } from './courseModel.js';
-import { isSceneryNode, modelFarOf, previewSceneryOf } from './courseModelRules.js';
+import { isSceneryNode, modelFarOf, previewCutOf, previewSceneryOf } from './courseModelRules.js';
 
 // La parte sin three.js (catálogo de WebP y distancia) vive en coursePreviewStatic.js.
 export { STATIC_COURSE_PREVIEWS, getCourseDistance };
@@ -181,6 +181,25 @@ function fitCameraToCourse(camera, center, dir, bounds) {
   return hi;
 }
 
+/** Quita (en una copia: la geometría es de la caché de modelos) los triángulos de previewCutOf. */
+function cutTriangles(root, { node, minX, minZ }) {
+  root.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), sum = new THREE.Vector3();
+  root.traverse((o) => {
+    if (!o.isMesh || !o.geometry.index || !isSceneryNode(o, [node], root.parent)) return;
+    const { index, attributes } = o.geometry;
+    const keep = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const tri = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      sum.set(0, 0, 0);
+      for (const k of tri) sum.add(v.fromBufferAttribute(attributes.position, k).applyMatrix4(o.matrixWorld));
+      if (!(sum.x / 3 > minX && sum.z / 3 > minZ)) keep.push(...tri);
+    }
+    o.geometry = o.geometry.clone();
+    o.geometry.setIndex(keep);
+  });
+}
+
 /**
  * Renderiza o devuelve la vista previa estática de un hoyo/mapa.
  * Si existe asset estático pre-renderizado, lo devuelve al instante (0 ms) sin usar Three.js.
@@ -313,6 +332,9 @@ export function getCoursePreview(course, { width = 1600, height = 900, format = 
       const root = view.model.root;
       root.traverse((o) => { if (isSceneryNode(o, scenery, root.parent)) o.visible = false; });
     }
+
+    const cut = previewCutOf(course);
+    if (cut && view.model) cutTriangles(view.model.root, cut);
 
     // Renderizar
     renderer.clear();

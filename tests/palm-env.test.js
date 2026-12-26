@@ -7,7 +7,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 
 const { buildEnvironment, makeNaturePalm, makeTree, palmPaletteOpts, PALM_SCALE } = await import('../src/game/render/environment.js');
 const { makePalm, palmMaterials } = await import('../src/game/render/assets/palm.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { seededRng } = await import('../src/lab/assetRegistry.js');
 

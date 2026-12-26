@@ -8,7 +8,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 
 const { buildEnvironment, courseBounds, makeNatureRock, natureTree, rockMaterialOf, ROCK_SCALE, ROCK_PILE_MIN_D, ROCK_JITTER, ROCK_RNG_DRAWS } = await import('../src/game/render/environment.js');
 const { rockMaterial } = await import('../src/game/render/assets/rock.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 
 // calidad del juego: sale del almacén de ajustes (settings); se fija y se restaura

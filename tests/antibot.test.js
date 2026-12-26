@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { assessRisk, holeSignals } from '../src/antibot/risk.js';
 import { replayHole } from '../src/game/replay.js';
-import { COURSES } from '../src/game/courses.js';
+import { ANTES as COURSES } from './helpers/catalog.js';
 
 let s = 12345;
 const rng = () => (s = (s * 16807) % 2147483647) / 2147483647;
