@@ -98,7 +98,7 @@
 .rr-pos--silver { color: var(--rs-silver); }
 .rr-pos--bronze { color: var(--rs-bronze); }
 .rr-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.rr-av { flex: none; display: inline-flex; }
+.rr-av { flex: none; display: inline-flex; justify-content: center; width: 60px; } /* cabe el marco más grande: con y sin marco, los nombres quedan alineados */
 .rr-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }
 .rr-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rr-row.is-me .rr-nm { color: var(--rs-a); }

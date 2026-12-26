@@ -50,6 +50,21 @@ hacia atrás. En 273 rebotes hacia atrás medidos, 232 tocaban un solo tramo de 
 - `race.test.js` y `nurburgring.test.js`: los rivales son `RaceBot` (ya no tiran golpes). La vuelta de un rival pasa de
   «más de 60 s» a «entre 20 y 45 s», y se quita `lookahead`, que ya no existe.
 
+## Ajustes tras la primera prueba (2026-12-26)
+
+Lo que dijo la persona al jugarlo: gira demasiado, los turbos se sienten raros, falta WASD y la clasificación debe llevar
+foto y marco. La cámara está bien y no se toca.
+
+- [x] Giro: tope de 4,4 a 3,4 rad/s, más recorrido de ratón o dedo hasta el tope y más suave junto al centro.
+- [x] Turbos: antes saltaban a 16 m/s casi de golpe y giraban la bola de un tirón hacia la flecha. Ahora empujan seguido
+  hasta 15 m/s y, mientras dura el impulso, la bola sigue la curva en parte (`boostFollow`); el volante sigue mandando.
+- [x] Teclado (`raceKeys.js`): W avanza, S frena, A y D giran; también las flechas.
+- [x] Clasificación (`raceLooks.js`): foto y marco de cada uno, en carrera individual y en sala. Los rivales simulados
+  llevan un icono distinto cada uno y un marco de nivel al azar.
+- Chocar cuesta más (`wallLoss` 1,1) y los rivales van algo más rápidos: 27-30 s en el Burgueño y 32-35 s en Nürburgring.
+  Sin girar se tarda 33 s y 37-38 s: sigue perdiendo contra todos.
+- **No ejecutado:** el navegador. El tacto nuevo y la tabla con marcos están sin ver en pantalla.
+
 ## Límites conocidos
 
 - Amigos: 2 mensajes por segundo y jugador. El plan gratuito de Supabase admite 100 por segundo de media en un minuto;

@@ -4,6 +4,7 @@ import { Bot } from './bots.js';
 import { RaceBot } from './race/raceBots.js';
 import { COAST, driveStep } from './race/raceDrive.js';
 import { RaceGhost, SAMPLE_TICKS } from './race/raceGhost.js';
+import { createKeys, isDriveKey } from './race/raceKeys.js';
 import { createLapTracker, estimateRaceTime, raceOrder } from './race/raceRules.js';
 import { grabWheel, turnWheel, wheelSteer } from './race/raceWheel.js';
 import { RemoteBall } from './remoteBall.js';
@@ -811,6 +812,7 @@ export class GolfGame {
     this.charging = false;
     this.chargeAnchor = null;
     this.wheel = null; // modo carrera: volante (raceWheel.js) mientras se pulsa
+    this.driveKeys = createKeys(); // modo carrera: WASD y flechas
     this.camRate = 4;
     this.orbiting = false;
     this.orbitYaw = 0;
@@ -847,7 +849,9 @@ export class GolfGame {
 
   /** Modo carrera: un paso conduciendo. Solo avanza después del semáforo (se puede tener ya pulsado). */
   #driveBall() {
-    const input = this.wheel && !this.overview && this.#raceGo() ? { throttle: true, steer: wheelSteer(this.wheel) } : COAST;
+    const keys = this.driveKeys, turn = keys.steer(DT);
+    if (this.overview || !this.#raceGo()) return driveStep(this.course, this.segs, this.ball, COAST, DT);
+    const input = { throttle: !!this.wheel || keys.gas, brake: keys.brake, steer: wheelSteer(this.wheel) + turn };
     return driveStep(this.course, this.segs, this.ball, input, DT);
   }
 
@@ -1163,6 +1167,7 @@ export class GolfGame {
    * No toca paused/locked/overview: esos solo los cambia el juego, nunca el navegador.
    */
   #resetInput() {
+    this.driveKeys?.clear(); // solo aquí: abrir el mapa o tocar la pantalla no suelta una tecla pulsada
     resetInput(this, this.#touches, this.renderer?.domElement, () => this.#cancelAim());
   }
 
@@ -2175,6 +2180,13 @@ export class GolfGame {
     };
 
     this.#onKeyDown = (e) => {
+      if (this.race && isDriveKey(e.code) && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? '')) {
+        if (e.ctrlKey || e.metaKey || e.altKey || this.paused || this.overview || this.sunk || this.timedOut || this.locked) return;
+        e.preventDefault(); // las flechas moverían la página
+        this.driveKeys.press(e.code);
+        if (this.driveKeys.gas) this.onDrive?.();
+        return;
+      }
       if (e.code === 'Space') {
         if (!this.sunk && this.intro >= 1) {
           e.preventDefault();
@@ -2192,7 +2204,7 @@ export class GolfGame {
       }
     };
 
-    this.#onKeyUp = () => {};
+    this.#onKeyUp = (e) => this.driveKeys?.release(e.code);
 
     // Avisos del navegador (permiso, notificación, cambio de app): pueden comerse el pointerup.
     this.#onBlur = () => this.#resetInput();
