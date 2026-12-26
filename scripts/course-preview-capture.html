@@ -9,6 +9,7 @@
        Renderiza un hoyo con el mismo renderer que la app y deja el WebP en el DOM. -->
   <pre id="out" data-status="pending"></pre>
   <script type="module">
+    import { loadFlagTextures } from '/src/game/render/course.js';
     import { COURSES } from '/src/game/courses.js';
     import { getCoursePreview, preloadCourseModels } from '/src/game/render/coursePreview.js';
 
@@ -20,6 +21,8 @@
       if (!course) throw new Error(`hoyo desconocido: ${name}`);
       // los hoyos con modelo de Blender (course.model) salen con él: se espera a que cargue
       await preloadCourseModels([course]);
+      // y el logo del banderín, para que la foto no salga con la tela lisa
+      if (!(await loadFlagTextures())) throw new Error('no cargó el banderín');
       // forceDynamic: renderiza de verdad, sin usar la imagen estática que ya existe.
       const dataUrl = getCoursePreview(course, { forceDynamic: true });
       if (!dataUrl.startsWith('data:image/webp;base64,')) throw new Error('el renderer no devolvió WebP');
