@@ -157,6 +157,8 @@ def pinta():
     for cx, cy, r, c in ((92, 104, 22, 0xffffff), (158, 84, 13, 0xf2c94c), (120, 72, 7, 0xe86a9a)):
         d.ellipse([x + cx - r, y + cy - r, x + cx + r, y + cy + r], fill=rgb(c), outline=rgb(0x33353c))
     d.rectangle([x + 8, y + 8, x + 62, y + 26], fill=rgb(0xd8261c)), texto(d, (x + 8, y + 8, 54, 18), 'LIVE', 0xffffff)
+    for _ in range(120):  # sorteos que gastaban las antiguas pintadas: sin ellos cambian las ventanas y la piedra
+        rng.randint(0, 1)
     # fachadas: entramado de madera (2), portón de garaje (3), autobús, camión (3)
     for i, (pared, viga) in enumerate(((0xf3ead6, 0x4a2c1a), (0xe8cfa0, 0x5a2f1c))):
         x, y, w, h = reg(f'casa{i}', i * 128, 692, 128, 96, 0)
