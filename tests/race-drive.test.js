@@ -41,14 +41,77 @@ test('pulsando avanza hasta el crucero; al soltar rueda y se para; sin pulsar no
   assert.ok(ticks * DT > 1.5 && ticks * DT < 3.5, `tarda ${ticks * DT} s en pararse`);
 });
 
-test('el volante a la derecha gira a la derecha, y parada no gira sobre sí misma', () => {
+// ángulo de la bola respecto a la pista (+ = cruzada a la derecha)
+const crossed = (course, b) => { const [x, z] = trackDirection(course, b); return Math.atan2(Math.sin(b.yaw - Math.atan2(x, -z)), Math.cos(b.yaw - Math.atan2(x, -z))); };
+const rolling = (course, speed = DRIVE.cruise) => { const b = start(course); b.vx = Math.sin(b.yaw) * speed; b.vz = -Math.cos(b.yaw) * speed; return b; };
+
+test('el volante aparta la bola hacia su lado sin cruzarla del todo, y al soltarlo se endereza sola', () => {
   const course = { ...tracks[0].course, boosts: [] };
-  const b = { x: 0, z: 0, vx: 0, vz: -DRIVE.cruise, yaw: 0 };
-  for (let i = 0; i < 20; i++) driveStep(course, [], b, { throttle: true, steer: 1 }, DT);
-  assert.ok(b.yaw > 0.3 && b.x > 0);
-  const still = { x: 0, z: 0, vx: 0, vz: 0, yaw: 0 };
-  driveStep(course, [], still, { throttle: true, steer: 1 }, DT);
-  assert.ok(Math.abs(still.yaw) < 0.01);
+  for (const side of [1, -1]) {
+    const b = rolling(course);
+    for (let i = 0; i < 24; i++) driveStep(course, [], b, { throttle: true, steer: side }, DT);
+    const max = crossed(course, b) * side;
+    assert.ok(max > 0.12 && max < DRIVE.maxAngle, `cruzada ${max} rad`);
+    for (let i = 0; i < 120; i++) driveStep(course, [], b, { throttle: true, steer: 0 }, DT);
+    assert.ok(Math.abs(crossed(course, b)) < max / 3, 'no se endereza');
+  }
+  const still = start(course);
+  for (let i = 0; i < 60; i++) driveStep(course, [], still, { brake: true, steer: 1 }, DT);
+  assert.equal(still.yaw, course.aimYaw, 'parada no gira sobre sí misma');
+  driveStep(course, [], still, { throttle: true }, DT);
+  assert.ok(Number.isFinite(still.yaw), 'sin volante no se rompe el rumbo');
+});
+
+test('un toque corto de tecla corrige poco', () => {
+  const course = { ...tracks[0].course, boosts: [] };
+  const b = rolling(course), k = createKeys();
+  k.press('KeyD');
+  for (let i = 0; i < 18; i++) {
+    if (i === 12) k.release('KeyD'); // 0,1 s pulsada
+    driveStep(course, [], b, { throttle: true, steer: k.steer(DT) }, DT);
+  }
+  const turned = (crossed(course, b) * 180) / Math.PI;
+  assert.ok(turned > 0.5 && turned < 6, `${turned}°`);
+});
+
+// Un conductor torpe (decide cada 0,25 s, tarda 0,2 s en reaccionar y solo tiene izquierda / nada / derecha).
+function clumsy({ course, segs }, seed) {
+  const C = course.race.center, n = C.length, rng = seeded(seed), b = start(course), k = createKeys();
+  const lap = createLapTracker(C, { x: b.x, z: b.z }), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const queue = [], out = { hits: 0, bend: 0, time: 0 };
+  let i = 0;
+  for (; i < 120 * 90 && !lap.finished; i++) {
+    trackDirection(course, b);
+    if (i % 30 === 0) {
+      const c = C[(b.lane + 9) % n], e = wrap(Math.atan2(c[0] - b.x, -(c[1] - b.z)) - b.yaw) + (rng() - 0.5) * 0.12;
+      queue.push([i + 24, Math.abs(e) < 0.12 ? null : e > 0 ? 'KeyD' : 'KeyA']);
+    }
+    while (queue[0]?.[0] <= i) {
+      const [, code] = queue.shift();
+      k.release('KeyA'); k.release('KeyD');
+      if (code) k.press(code);
+    }
+    const yaw = b.yaw, { hit } = driveStep(course, segs, b, { throttle: true, steer: k.steer(DT) }, DT);
+    if (hit) { out.hits++; out.bend += Math.abs(wrap(b.yaw - yaw)); }
+    lap.update(b.x, b.z);
+  }
+  assert.ok(lap.finished);
+  return { ...out, time: i * DT };
+}
+
+test('se deja conducir: con teclas y reflejos lentos choca poco, el choque desvía poco y gana a quien no gira', () => {
+  for (const track of tracks) {
+    const runs = [1, 2, 3, 4, 5, 6].map((s) => clumsy(track, 40 + s * 977));
+    const sum = (key) => runs.reduce((t, r) => t + r[key], 0);
+    const hits = sum('hits') / runs.length, bend = ((sum('bend') / Math.max(1, sum('hits'))) * 180) / Math.PI, time = sum('time') / runs.length;
+    if (process.env.RACE_LOG) console.log(track.id, 'torpe', hits.toFixed(1), 'choques', bend.toFixed(0), 'grados', time.toFixed(1), 's');
+    assert.ok(hits < 14, `${track.id}: ${hits} choques por vuelta`);
+    assert.ok(bend < 30, `${track.id}: cada choque desvía ${bend}°`);
+    const { course, segs } = track, b = start(course), lap = createLapTracker(course.race.center, { x: b.x, z: b.z });
+    let i = 0;
+    for (; i < 120 * 90 && !lap.finished; i++) { driveStep(course, segs, b, { throttle: true, steer: 0 }, DT); lap.update(b.x, b.z); }
+    assert.ok(time < i * DT, `${track.id}: ${time} s conduciendo y ${i * DT} s sin girar`);
+  }
 });
 
 test('saliendo de cualquier turbo, ningún muro manda la bola hacia atrás ni la saca de la pista', () => {
@@ -63,7 +126,6 @@ test('saliendo de cualquier turbo, ningún muro manda la bola hacia atrás ni la
         const r = driveStep(course, segs, b, { throttle: true, steer: 0 }, DT);
         if (!onTrack(b.x, b.z)) assert.fail(`${id}: fuera de la pista en ${b.x.toFixed(2)}, ${b.z.toFixed(2)}`);
         if (!(speedOf(b) > 2.4)) assert.fail(`${id}: se queda parada`);
-        // girando a mano sí se puede dar la vuelta; aquí solo se mira lo que hace el muro
         if (r.hit > 0 && along > 0 && !(alongTrack(course, b) > -0.5)) assert.fail(`${id}: rebota hacia atrás (${before} -> ${b.yaw})`);
       }
       for (const steer of [-1, 1]) for (let i = 0, c = { x: boost.x - dz * lat, z: boost.z + dx * lat, vx: Math.sin(yaw) * 8, vz: -Math.cos(yaw) * 8, yaw }; i < 120; i++) {
@@ -198,13 +260,25 @@ test('turbo: acelera seguido, sin salto, y siguiendo la línea ninguno estampa l
 test('turbo: el volante sigue mandando mientras dura el impulso', () => {
   const course = { ...tracks[0].course, boosts: [] };
   const run = (steer) => {
-    const c = start(course);
-    c.vx = Math.sin(c.yaw) * DRIVE.boost; c.vz = -Math.cos(c.yaw) * DRIVE.boost;
+    const c = rolling(course, DRIVE.boost);
     for (let i = 0; i < 24; i++) driveStep(course, [], c, { throttle: true, steer }, DT);
     return c.yaw;
   };
   const turned = Math.atan2(Math.sin(run(1) - run(-1)), Math.cos(run(1) - run(-1)));
-  assert.ok(turned > 0.6, `solo ${turned} rad entre izquierda y derecha`);
+  assert.ok(turned > 0.4, `solo ${turned} rad entre izquierda y derecha`);
+});
+
+test('soltar en pleno impulso de un turbo: no se cruza, no sale de la pista y acaba parándose', () => {
+  for (const { id, course, segs, onTrack } of tracks) for (const boost of course.boosts) {
+    const yaw = Math.atan2(boost.dir[0], -boost.dir[1]);
+    const b = { x: boost.x, z: boost.z, yaw, vx: Math.sin(yaw) * DRIVE.boost, vz: -Math.cos(yaw) * DRIVE.boost };
+    let i = 0;
+    for (; i < 120 * 15 && speedOf(b) > 0; i++) {
+      driveStep(course, segs, b, { ...COAST, steer: 1 }, DT);
+      assert.ok(onTrack(b.x, b.z) && alongTrack(course, b) >= 0, `${id}: turbo en ${boost.x}, ${boost.z}`);
+    }
+    assert.equal(speedOf(b), 0);
+  }
 });
 
 test('WASD y flechas: avanzar, frenar y girar poco a poco; soltar o limpiar lo quita', () => {
@@ -233,13 +307,13 @@ test('WASD y flechas: avanzar, frenar y girar poco a poco; soltar o limpiar lo q
 test('S frena antes que soltar, deja girar y no va marcha atrás', () => {
   const course = { ...tracks[0].course, boosts: [] };
   const stop = (input) => {
-    const b = { x: 0, z: 0, vx: 0, vz: -DRIVE.cruise, yaw: 0 };
-    let i = 0;
-    for (; speedOf(b) > 0 && i < 1000; i++) driveStep(course, [], b, input, DT);
-    return { t: i * DT, yaw: b.yaw, z: b.z };
+    const b = rolling(course);
+    let i = 0, back = false;
+    for (; speedOf(b) > 0 && i < 1000; i++) { driveStep(course, [], b, input, DT); back ||= alongTrack(course, b) < 0; }
+    return { t: i * DT, turned: crossed(course, b), back };
   };
   const brake = stop({ throttle: true, brake: true, steer: 1 });
-  assert.ok(brake.t < 1 && brake.t < stop(COAST).t && brake.yaw > 0.2 && brake.z < 0);
+  assert.ok(brake.t < 1 && brake.t < stop(COAST).t && brake.turned > 0.1 && !brake.back);
 });
 
 test('clasificación: tú con lo equipado, los amigos con lo suyo y los rivales con foto propia y sin repetir', () => {
