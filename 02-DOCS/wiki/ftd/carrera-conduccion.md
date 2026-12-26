@@ -72,12 +72,15 @@ La persona lo encontró muy difícil de controlar: chocar desviaba mucho la bola
 **Causa:** el volante giraba la bola sin límite en una pista de 3,2 m de ancho. Un conductor simulado con teclado y reflejos
 de persona chocaba 58 veces por vuelta y tardaba 58 s en Nürburgring; sin tocar el volante se tardaban 37 s.
 
-- [x] El volante ya no gira la bola sin más: la aparta del sentido de la pista, como mucho 34° (`maxAngle`).
+- [x] El volante ya no gira la bola sin más: la aparta del sentido de la pista, unos 34° como mucho en recta y 39° en curva (`maxAngle`).
 - [x] Al soltarlo, la bola se endereza sola (`align`) y sigue una parte de la curva (`follow`); el resto lo pone la persona.
 - [x] Choques: sale casi pegada al muro y se endereza enseguida. Quitan más velocidad (`wallLoss` 1,6) para que no girar
   siga siendo peor que conducir.
 - Los valores se eligieron comparando 16 combinaciones con ese mismo conductor. Está en `race-drive.test.js` («se deja
   conducir»), y con el modelo anterior esa prueba falla.
+- [x] Jugado en el navegador (Nürburgring, conductor automático): con teclas 31,4 s y primero; con ratón 33,6 s, un choque
+  y tercero. La clasificación muestra tu foto y tu marco. No se ha probado con una persona, en móvil real ni en sala.
+- [x] Botones «Otra carrera» (amarillo con cuadros) y «Mapas» (azul): solo cambia su aspecto; miden lo mismo que antes.
 - Consecuencia: no se puede dar la vuelta y correr en sentido contrario.
 
 ## Límites conocidos
