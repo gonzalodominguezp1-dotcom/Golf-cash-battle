@@ -16,7 +16,7 @@ Huecos 0, 2, 5, 9, 10, 12, 13 y 14 a `null`, sus miniaturas, migración de `reti
 - [x] Hoyos retirados en cliente y en la copia del servidor. Prueba: `sim-sync` y `determinism` en la suite.
 - [x] Migración `20261226120000_retirar_hoyos_simples.sql`. Prueba: tests de `tiebreak` (mismos índices y mismo pool).
 - [x] Tests: los de física y dibujo usan `ANTES` de `tests/helpers/catalog.js`. Prueba: `pnpm test` → 2546 pass, 0 fail; `pnpm build` correcto.
-- [ ] Aplicar la migración y desplegar `submit-hole` junto con el juego (pide permiso).
+- [x] Migración aplicada en producción y `submit-hole` desplegada (versión 21) el 2026-12-26.
 - [ ] Comprobación en el navegador (la hace el usuario).
 
 ## Evidence
@@ -24,4 +24,4 @@ Huecos 0, 2, 5, 9, 10, 12, 13 y 14 a `null`, sus miniaturas, migración de `reti
 - El laboratorio ya no tiene maqueta de molino: ningún hoyo en juego usa esa pieza.
 
 ## Next
-Commit, subida y despliegue, cuando el usuario lo pida.
+Comprobación en el navegador.
