@@ -26,7 +26,7 @@ El usuario quiere un mapa con un tema de los que ya existen. El hoyo en uno es p
 | Estanque | tapa la línea recta; está amurallado y la bola no cae al agua |
 | Calle izquierda | esquivar la seta y girar hacia el hoyo |
 | Calle derecha | acaba en la arena, frente al muro del green |
-| Green | cuenco que recoge el último golpe |
+| Green | plano (decisión del usuario, 2026-12-26): sin cuenco, para que el hoyo en uno sea muy difícil |
 
 ## Cómo está hecho
 
@@ -46,9 +46,10 @@ El hoyo está en `src/game/courses.js`. El modelo sale de `01-TOOLS/blender/esta
 
 ## Evidencia
 
-- Dificultad (hoyo definitivo, `node scripts/difficulty-lab.mjs "El Estanque de las Luciérnagas"`, 600 partidas, semilla 1):
-  media 3,18; mediana 3; p95 5; máximo 6; 4 hoyos en uno (0,7 %); sin embocar en 6 golpes, 0,3 %.
-- Hoyo en uno: barriendo la salida, 21 golpes de 64.836 embocan de una vez. Un test repite uno (yaw -0,3176, potencia 0,84).
+- Dificultad (`node scripts/difficulty-lab.mjs "El Estanque de las Luciérnagas"`, 600 partidas con cada una de las semillas
+  1, 2 y 3): media 3,60 a 3,65; mediana 3; p95 6; máximo 6; ningún hoyo en uno en 1.800; sin embocar en 6 golpes, 2,3 a 3,2 %.
+- Hoyo en uno: barriendo la salida, 10 golpes de 64.836 embocan de una vez (con el cuenco eran 21). Un test repite uno
+  (yaw -0,3176, potencia 0,9).
 - Modelo: 88.285 triángulos, 3,0 MB. En calidad alta, con las plantas repetidas y las sombras: 254.000 triángulos y 80 llamadas.
 - Banderín: visto en captura con el logo por las dos caras; lo pone el motor.
 
