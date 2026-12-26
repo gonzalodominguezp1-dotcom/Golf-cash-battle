@@ -1,8 +1,7 @@
 // Modo carrera: los circuitos (raceTracks.js) como «hoyo» para el motor del juego.
 //
 // No va en COURSES: no entra en torneos, ni en el servidor ni en la vista de mapas de siempre (es solo local).
-// La física es la de siempre (paredes = barreras del circuito); course.race quita el hoyo (physics.js no emboca) y
-// el juego cuenta vueltas con raceRules.js. El dibujo es el modelo de Blender de cada uno
+// Se conduce con raceDrive.js (paredes = barreras del circuito), no hay hoyo y el juego cuenta vueltas con raceRules.js. El dibujo es el modelo de Blender de cada uno
 // (01-TOOLS/blender/karting y 01-TOOLS/blender/nurburgring).
 import { KART_TRACK } from './kartTrack.data.js';
 import { NURBURGRING_TRACK } from './nurburgringTrack.data.js';
@@ -11,7 +10,7 @@ import { BURGUENO_ID, NURBURGRING_ID, RACE_TRACKS, raceTrackId } from './raceTra
 
 export const RACE_LAPS = 1;
 /** Sin acabar en este tiempo (s), fuera de carrera. */
-export const RACE_TIME_LIMIT = 7 * 60; // los rivales tardan ~1:20 (Burgueño) y ~1:40 (Nürburgring); con 3,2 m de ancho un humano torpe tarda bastante más
+export const RACE_TIME_LIMIT = 3 * 60; // los rivales tardan ~28 s (Burgueño) y ~34 s (Nürburgring); un humano torpe, bastante más
 /** Cuenta atrás del semáforo antes de la salida (s). */
 export const RACE_COUNTDOWN = 3;
 /** Rivales en pista (bots). */
@@ -27,7 +26,7 @@ function tangent(T, i) {
 
 /**
  * Turbos: los coloca el trace.py de cada circuito (*Track.data.js: x, z, w, d, dir, r, pieces) sobre las marcas de su plano
- * (7 en el Burgueño, 9 de los números en Nürburgring). Cada uno es un tramo de pista de 2,6 m x 2,6 m que sigue la curva y empuja en el sentido de carrera. speed: velocidad a la que el turbo deja de empujar (m/s).
+ * (7 en el Burgueño, 9 de los números en Nürburgring). Cada uno es un tramo de pista de 2,6 m x 2,6 m que sigue la curva y empuja en el sentido de carrera. La velocidad que da la pone DRIVE.boost (raceDrive.js); BOOST_SPEED es la de step().
  */
 export const BOOST_SPEED = 18;
 // cada turbo va en piezas convexas que siguen la curva (pieces: p = 4 vértices, dir = tangente local): cada pieza lleva
@@ -129,11 +128,11 @@ const NURBURGRING_ZONES = [
 const TRACKS = {
   [NURBURGRING_ID]: {
     data: NURBURGRING_TRACK, url: '/models/nurburgring-blender.glb', zones: NURBURGRING_ZONES,
-    tip: 'Una vuelta a Nürburgring. ¡Gana el mejor tiempo! Los turbos azules te lanzan',
+    tip: 'Una vuelta a Nürburgring. ¡Gana el mejor tiempo! Mantén pulsado para avanzar y gira a los lados. Los turbos azules te lanzan',
   },
   [BURGUENO_ID]: {
     data: KART_TRACK, url: '/models/karting-blender.glb', zones: KARTING_ZONES,
-    tip: 'Una vuelta al circuito de karting. ¡Gana el mejor tiempo! Los turbos azules te lanzan',
+    tip: 'Una vuelta al circuito de karting. ¡Gana el mejor tiempo! Mantén pulsado para avanzar y gira a los lados. Los turbos azules te lanzan',
   },
 };
 
@@ -164,8 +163,6 @@ export function raceCourse({ slot = 0, track } = {}) {
       grid: grid.filter((_, i) => i !== Math.min(slot, grid.length - 1)),
       timeLimit: RACE_TIME_LIMIT, countdown: RACE_COUNTDOWN,
     },
-    // los bots solo miran unos pocos puntos por delante: la pista da muchas vueltas y no se ven los de otro tramo
-    lookahead: 10,
     // el decorado del tema (árboles con viento, arbustos, rocas, hierba) lo pone el motor alrededor del circuito; las zonas
     // son lo que ocupa el modelo (edificios, aparcamiento, carretera, tribuna) para que no salga nada dentro
     model: { url, hide: ['floor', 'banks', 'walls', 'terrain'], zones },

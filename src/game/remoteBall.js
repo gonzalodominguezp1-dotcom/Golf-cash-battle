@@ -8,9 +8,9 @@ import { maxStrokesOf } from '../config.js';
 
 const MAX_CATCH_UP = 120 * 60 * 10;
 
-/** Lo que ha llegado de un jugador en un hoyo: sus tiros y, al acabar, su resultado. */
+/** Lo que ha llegado de un jugador en un hoyo: sus tiros y, al acabar, su resultado. samples y ended: modo carrera (raceGhost.js). */
 export function newFeed() {
-  return { shots: [], final: null };
+  return { shots: [], final: null, samples: [], ended: false };
 }
 
 /** Tiros válidos para repetir: enteros crecientes y números finitos (llegan de la red). */
@@ -43,8 +43,7 @@ export class RemoteBall {
   }
 
   reset() {
-    // modo carrera: GolfGame le pone su casilla de la parrilla en this.start
-    this.ball = { x: this.start?.x ?? this.course.tee[0], z: this.start?.z ?? this.course.tee[1], vx: 0, vz: 0 };
+    this.ball = { x: this.course.tee[0], z: this.course.tee[1], vx: 0, vz: 0 };
     this.rt = 0; // pasos de física simulados (en el reloj del otro jugador)
     this.applied = 0;
     this.seen = [];

@@ -7,7 +7,7 @@ import { createLapTracker, nearestSample } from '../src/game/race/raceRules.js';
 import { BOOST_SPEED, raceCourse, RACE_RIVALS, RACE_TIME_LIMIT } from '../src/game/race/raceCourse.js';
 import { NURBURGRING_TRACK as T } from '../src/game/race/nurburgringTrack.data.js';
 import { RACE_TRACKS, raceTrackId } from '../src/game/race/raceTracks.js';
-import { Bot } from '../src/game/bots.js';
+import { RaceBot } from '../src/game/race/raceBots.js';
 import { DT, insidePoly, onBoost, segmentsOf, step } from '../src/game/physics.js';
 
 const { corners } = JSON.parse(readFileSync(new URL('../01-TOOLS/blender/nurburgring/layout.json', import.meta.url), 'utf8'));
@@ -97,7 +97,7 @@ test('nürburgring: un bot completa la vuelta antes del límite y su bola no sal
   let seed = 3;
   const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const c = raceCourse({ slot: 3, track: 'nurburgring-corto' });
-  const bot = new Bot({ id: 'b', name: 'b', skill: 0.8 }, c, segmentsOf(c), rng);
+  const bot = new RaceBot({ id: 'b', name: 'b', skill: 0.8 }, c, segmentsOf(c), rng);
   const lap = createLapTracker(C, { x: bot.ball.x, z: bot.ball.z });
   let tick = 0, out = 0;
   for (; tick < 120 * RACE_TIME_LIMIT && !lap.finished; tick++) {

@@ -6,7 +6,7 @@ import { skinLook } from '../game/rivalSkins.js';
  * - «hello»: cada jugador dice qué skin de bola lleva ahora (se repite al llegar alguien nuevo).
  * - «start»: cualquiera arranca la carrera con una semilla, el orden de la parrilla (nombres) y el circuito.
  * - «finish»: al acabar, cada uno manda su tiempo, y todos ven la misma clasificación.
- * Los tiros en directo van por LiveRoom (src/match/LiveRoom.js). Si el canal falla, tu carrera sigue igual.
+ * Las posiciones en directo van por LiveRoom (src/match/LiveRoom.js). Si el canal falla, tu carrera sigue igual.
  */
 export class RaceRoom {
   constructor(db, partyId, myName, mySkin) {
@@ -16,7 +16,7 @@ export class RaceRoom {
     this.onStart = null;
     this.onFinish = null;
     this.skins = new Map(); // nombre -> { id, seed }
-    this.finishes = new Map(); // nombre -> { time, strokes }
+    this.finishes = new Map(); // nombre -> { time }
     this.channel = db.channel(`race:${partyId}`, { config: { broadcast: { self: false } } });
     this.channel
       .on('broadcast', { event: 'hello' }, ({ payload }) => {
@@ -35,7 +35,7 @@ export class RaceRoom {
       .on('broadcast', { event: 'finish' }, ({ payload }) => {
         if (!payload || typeof payload.name !== 'string' || payload.name === this.name) return;
         const time = Number.isFinite(payload.time) ? payload.time : null;
-        this.finishes.set(payload.name, { time, strokes: Number.isInteger(payload.strokes) ? payload.strokes : 0 });
+        this.finishes.set(payload.name, { time });
         this.onFinish?.(payload.name);
       })
       .subscribe((status) => { if (status === 'SUBSCRIBED') this.hello(); });
@@ -59,8 +59,8 @@ export class RaceRoom {
     this.#send('start', { seed, order, track: raceTrackId(track), name: this.name, skin: this.mySkin });
   }
 
-  finish({ time, strokes }) {
-    this.#send('finish', { name: this.name, time, strokes });
+  finish({ time }) {
+    this.#send('finish', { name: this.name, time });
   }
 
   close() {

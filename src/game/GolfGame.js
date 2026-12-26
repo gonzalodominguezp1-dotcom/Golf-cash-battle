@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { BALL_R, CUP_R, DT, MAX_SHOT_SPEED, inSand, isMoving, onBoost, quantizeShot, segmentsOf, shotVelocity, spinnerSegment, step, tubeTable } from './physics.js';
 import { Bot } from './bots.js';
+import { RaceBot } from './race/raceBots.js';
+import { COAST, driveStep } from './race/raceDrive.js';
+import { RaceGhost, SAMPLE_TICKS } from './race/raceGhost.js';
 import { createLapTracker, estimateRaceTime, raceOrder } from './race/raceRules.js';
+import { grabWheel, turnWheel, wheelSteer } from './race/raceWheel.js';
 import { RemoteBall } from './remoteBall.js';
 import { THEMES, themeOf } from './themes.js';
 import { buildEnvironment, courseBounds } from './render/environment.js';
@@ -49,6 +53,8 @@ const INTRO_SECONDS = 2.2;
 const FOLLOW_DIST = 3.2;
 const FOLLOW_HEIGHT = 1.45;
 const LOOK_AHEAD = 2.2;
+// modo carrera: cámara pegada a la bola, que gira con ella (rate: por segundo, más alto = más pegada)
+const RACE_CAM = { dist: 2, height: 0.95, ahead: 2.4, turnRate: 6.5, followRate: 24 };
 const SLOWMO = 0.35; // cámara lenta cuando la bola va a entrar
 const BALL_TOUCH_PX = 56; // radio mínimo en pantalla para coger la bola con el dedo
 
@@ -314,7 +320,9 @@ export class GolfGame {
   }
 
   /** Asigna los avisos a la interfaz (on*). Un juego preparado se crea sin ellos y los recibe al mostrarse. */
-  setHandlers({ onStroke, onSunk, onAim, onRest, onCup, onRival, onLip, onLava, onWater, onOut, onFall, onOpenSettings, onOverviewChange, onTimer, onTimeUp, onRace } = {}) {
+  setHandlers({ onStroke, onSunk, onAim, onRest, onCup, onRival, onLip, onLava, onWater, onOut, onFall, onOpenSettings, onOverviewChange, onTimer, onTimeUp, onRace, onDrive, onDriveSample } = {}) {
+    this.onDrive = onDrive; // modo carrera: el jugador empieza a pulsar
+    this.onDriveSample = onDriveSample; // modo carrera: tu posición cada SAMPLE_TICKS, para los amigos ({ t, x, z, end })
     this.onRace = onRace; // modo carrera: semáforo, crono y posición (#updateRace)
     this.onLava = onLava;
     this.onFall = onFall;
@@ -802,6 +810,8 @@ export class GolfGame {
     this.drag = null;
     this.charging = false;
     this.chargeAnchor = null;
+    this.wheel = null; // modo carrera: volante (raceWheel.js) mientras se pulsa
+    this.camRate = 4;
     this.orbiting = false;
     this.orbitYaw = 0;
     this.overview = false;
@@ -823,6 +833,7 @@ export class GolfGame {
     this.yaw = Math.atan2(course.cup[0] - course.tee[0], -(course.cup[1] - course.tee[1]));
     if (course.aimYaw !== undefined) this.yaw = course.aimYaw;
     this.camYaw = this.yaw;
+    if (course.race) this.ball.yaw = this.yaw; // en la carrera la bola lleva su rumbo (raceDrive.js)
     // modo carrera (course.race): vuelta de tu bola, salida tras el semáforo y llegada (src/game/race/raceRules.js)
     this.race = course.race
       ? { goTick: null, finishTick: null, shown: '', lap: createLapTracker(course.race.center, { x: course.tee[0], z: course.tee[1], laps: course.race.laps }) }
@@ -832,6 +843,21 @@ export class GolfGame {
   /** Modo carrera: ¿ya se ha dado la salida? */
   #raceGo() {
     return !this.race || (this.race.goTick != null && this.tick >= this.race.goTick);
+  }
+
+  /** Modo carrera: un paso conduciendo. Solo avanza después del semáforo (se puede tener ya pulsado). */
+  #driveBall() {
+    const input = this.wheel && !this.overview && this.#raceGo() ? { throttle: true, steer: wheelSteer(this.wheel) } : COAST;
+    return driveStep(this.course, this.segs, this.ball, input, DT);
+  }
+
+  /** Modo carrera: manda tu posición a los amigos. Al acabar, un punto más allá de la meta para que allí también la cruce. */
+  #sampleDrive(done) {
+    if (!this.onDriveSample || this.race.goTick == null) return;
+    const t = this.tick - this.race.goTick, { x, z, vx, vz } = this.ball;
+    if (t < 0 || (!done && t % SAMPLE_TICKS)) return;
+    this.onDriveSample({ t, x, z, end: false });
+    if (done) this.onDriveSample({ t: t + SAMPLE_TICKS, x: x + vx * SAMPLE_TICKS * DT, z: z + vz * SAMPLE_TICKS * DT, end: true });
   }
 
   /** Segundos de carrera de un paso (desde la salida). */
@@ -1122,6 +1148,7 @@ export class GolfGame {
     if (!keepDrag) this.drag = null;
     this.container?.classList.remove('aim-cancel');
     this.charging = false;
+    this.wheel = null;
     this.chargeAnchor = null;
     this.power = 0;
     this.fullPower = false;
@@ -1383,8 +1410,9 @@ export class GolfGame {
     this.ghostGeo ??= new THREE.SphereGeometry(BALL_R, 20, 14);
     this.ghostHandles ??= new Map();
     if (PERF) perf.mark('bots:start');
+    const racing = !!this.course.race;
     this.bots = this.botPlayers.map((p) => {
-      const bot = p.remote ? new RemoteBall(p, this.course, this.segs, p.remote) : new Bot(p, this.course, this.segs, p.rng ?? Math.random);
+      const bot = racing ? new (p.remote ? RaceGhost : RaceBot)(p, this.course, this.segs, p.remote ?? p.rng ?? Math.random) : p.remote ? new RemoteBall(p, this.course, this.segs, p.remote) : new Bot(p, this.course, this.segs, p.rng ?? Math.random);
       const { handle } = ghostHandleFor(this.ghostHandles, p.skin, (s, i) => this.#ghostHandle(s, i));
       const mesh = new THREE.Mesh(this.ghostGeo, handle.material);
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(p.name, p.color), transparent: true, depthWrite: false }));
@@ -1400,7 +1428,6 @@ export class GolfGame {
       this.bots.forEach((b, i) => {
         const [x, z] = race.grid[i % race.grid.length];
         Object.assign(b.ball, { x, z, vx: 0, vz: 0 });
-        if (b.remote) b.start = { x, z };
         b.lap = createLapTracker(race.center, { x, z, laps: race.laps });
         b.finishTick = null;
         b.dnf = false;
@@ -1566,7 +1593,21 @@ export class GolfGame {
     this.portalCut = true;
   }
 
+  /** Modo carrera: detrás de la bola, cerca y baja; la rueda del ratón sigue acercando o alejando. */
+  #raceTarget() {
+    const fwd = forwardOf(this.camYaw);
+    const zoom = this.zoomLevel ?? 1;
+    const pose = this.#renderPose();
+    const at = new THREE.Vector3(pose.x, pose.ground, pose.z);
+    const pos = at.clone().addScaledVector(fwd, -RACE_CAM.dist * zoom);
+    pos.y += RACE_CAM.height * (0.5 + 0.5 * zoom);
+    const look = at.addScaledVector(fwd, RACE_CAM.ahead);
+    look.y += 0.15;
+    return { pos, look };
+  }
+
   #followTarget() {
+    if (this.race) return this.#raceTarget();
     const fwd = forwardOf(this.camYaw);
     const isWidescreen = (this.container.clientWidth || 1) >= (this.container.clientHeight || 1);
     const zoom = this.zoomLevel ?? 1;
@@ -1672,7 +1713,10 @@ export class GolfGame {
       this.camPos.copy(target.pos);
       this.camLook.copy(target.look);
     } else {
-      const k = damp(this.overview ? 4 : 7, dt);
+      // en la carrera va casi fija a la bola (a 16 m/s, con 7 se quedaría 2 m atrás); al volver del mapa entra poco a poco
+      const close = this.race && !this.overview && !this.sunk;
+      this.camRate = close ? Math.min(RACE_CAM.followRate, this.camRate + dt * 25) : 4;
+      const k = damp(this.overview ? 4 : close ? this.camRate : 7, dt);
       this.camPos.lerp(target.pos, k);
       this.camLook.lerp(target.look, k);
     }
@@ -1869,6 +1913,10 @@ export class GolfGame {
       }
 
       const isMouse = e.pointerType === 'mouse';
+      if (this.race) {
+        this.#grabWheel(e, isMouse);
+        return;
+      }
       if (isMouse) {
         // Bloquear puntero en pantalla para no salir de ventana ni pasar a otros monitores
         this.requestPointerLock(e.pointerType);
@@ -1913,6 +1961,18 @@ export class GolfGame {
       if (this.paused) return;
       const f = this.#controls();
       const isMouse = e.pointerType === 'mouse';
+      if (this.race && !this.overview) {
+        // modo carrera: solo el volante (ni apuntar, ni girar la cámara, ni pellizco)
+        const w = this.wheel;
+        if (w?.id !== e.pointerId) return;
+        if (isMouse && !(e.buttons & 1)) { // el botón se soltó fuera de la ventana: no llegó el pointerup
+          this.wheel = null;
+          return;
+        }
+        turnWheel(w, isMouse ? (e.movementX ?? 0) : e.clientX - w.x);
+        w.x = e.clientX;
+        return;
+      }
       if (isMouse) {
         const isLocked = typeof document !== 'undefined' && document.pointerLockElement === el;
         if (this.overview) {
@@ -2055,6 +2115,10 @@ export class GolfGame {
 
     this.#onPointerUp = (e) => {
       const isMouse = e.pointerType === 'mouse';
+      if (this.wheel?.id === e.pointerId && (!isMouse || e.button === 0)) {
+        this.wheel = null; // soltar: rueda y frena sola
+        return;
+      }
       if (this.paused || this.overview) {
         if (!isMouse) touchUp(this, this.#touches, e.pointerId, true); // sin tiro, pero sin dejarlo colgado
         return;
@@ -2098,6 +2162,7 @@ export class GolfGame {
         // No cancelamos el tiro en ratón por este evento de transición.
         return;
       }
+      if (this.wheel?.id === e.pointerId) this.wheel = null;
       if (touchGone(this, this.#touches, e.pointerId)) this.#cancelAim();
     };
 
@@ -2135,6 +2200,7 @@ export class GolfGame {
     this.#onPageHide = () => this.#resetInput();
     // Captura perdida del dedo que lleva el drag sin haber llegado pointerup (el pointerup normal llega antes)
     this.#onLostCapture = (e) => {
+      if (this.wheel?.id === e.pointerId && e.pointerType !== 'mouse') this.wheel = null;
       if (touchGone(this, this.#touches, e.pointerId)) this.#resetInput();
     };
     // Tipo del último puntero en toda la página: main.js pide pointer lock en clics sin pasar el evento
@@ -2156,6 +2222,21 @@ export class GolfGame {
     }
     // iOS Safari: sin zoom de página con dos dedos (en el canvas; detach los quita y attach los vuelve a poner)
     this.#unblockGestures = blockPageGestures(el);
+  }
+
+  /** Modo carrera: pulsar en cualquier sitio acelera y fija ahí el centro del volante. Un segundo dedo no cuenta. */
+  #grabWheel(e, isMouse) {
+    const el = this.renderer.domElement;
+    if (isMouse) {
+      this.requestPointerLock(e.pointerType);
+      if (e.button !== 0) return;
+    } else {
+      // el dedo anterior manda mientras siga puesto; si se fue sin avisar (sin captura), lo sustituye el nuevo
+      if (this.wheel && this.wheel.id !== e.pointerId && el.hasPointerCapture?.(this.wheel.id)) return;
+      try { el.setPointerCapture?.(e.pointerId); } catch { /* sin captura: los eventos llegan por window */ }
+    }
+    this.wheel = grabWheel({ id: e.pointerId, x: e.clientX, width: el.clientWidth, aim: this.#controls().aim });
+    this.onDrive?.();
   }
 
   /** Toque nuevo en el canvas: descarta un gesto colgado y captura el dedo. 'start' = drag de un dedo, 'pinch' = pellizco. */
@@ -2244,7 +2325,7 @@ export class GolfGame {
       b.prevPose.y = p.y;
       b.prevPose.z = p.z;
       // modo carrera: el que ya ha llegado sigue rodando hasta pararse
-      if (this.race && b.finishTick != null && isMoving(b.ball)) step(this.course, this.segs, b.ball, this.t, DT);
+      if (this.race && b.finishTick != null && isMoving(b.ball)) driveStep(this.course, this.segs, b.ball, COAST, DT);
       const r = b.tick(this.t, DT);
       if (!r) continue;
       if (this.race && b.lap && b.finishTick == null && b.lap.update(b.ball.x, b.ball.z)) {
@@ -2321,12 +2402,12 @@ export class GolfGame {
       if (!this.sunk && !this.timedOut && this.deadlineTick != null && this.tick > this.deadlineTick) this.#timeUp();
       this.#keepPrevPose();
       // modo carrera: pasada la meta la bola sigue rodando hasta pararse (no cae en ningún hoyo)
-      if (this.race && this.sunk && isMoving(this.ball)) step(this.course, this.segs, this.ball, this.t, DT);
+      if (this.race && this.sunk && isMoving(this.ball)) driveStep(this.course, this.segs, this.ball, COAST, DT);
       if (this.sunk || this.paused || this.timedOut) continue;
       const wasMoving = isMoving(this.ball);
       const vx0 = this.ball.vx, vz0 = this.ball.vz;
       // se simula también con la bola parada: un aspa puede empujarla
-      const r = step(this.course, this.segs, this.ball, this.t, DT);
+      const r = this.race ? this.#driveBall() : step(this.course, this.segs, this.ball, this.t, DT);
       const pose = ballPose(this.course, this.ball);
       const pos = this.#pos.set(pose.x, pose.y, pose.z);
       if (r.portal >= 0) this.cyberFx?.onPortal(r.portal);
@@ -2462,11 +2543,13 @@ export class GolfGame {
       if (boost && !this.wasOnBoost) {
         sfx.boost();
         this.particles.puff(pos, 0x5fd0ff, 10, 1.4, 0.2);
+        if (this.race) this.fovKick = 9; // el turbo abre un poco la vista
       }
       this.wasOnBoost = boost;
       // modo carrera: cruzar la meta con la vuelta hecha es «embocar»
       const raceDone = !!this.race && this.race.finishTick == null && this.race.lap.update(this.ball.x, this.ball.z);
       if (raceDone) this.race.finishTick = this.tick;
+      if (this.race) this.#sampleDrive(raceDone);
       if (r.sunk || raceDone) {
         this.sunk = true;
         this.sunkAt = this.t;
@@ -2511,18 +2594,20 @@ export class GolfGame {
     // la cámara gira suavemente hacia donde rueda la bola
     const speed = Math.hypot(this.ball.vx, this.ball.vz);
     // en un looping o un tubo la dirección da vueltas: la cámara espera a la salida
-    if (speed > 1.2 && !this.drag && !this.charging && !this.timedOut && !this.ball.track) {
+    if (this.race) this.yaw = this.ball.yaw; // la cámara gira con la bola
+    else if (speed > 1.2 && !this.drag && !this.charging && !this.timedOut && !this.ball.track) {
       const velYaw = Math.atan2(this.ball.vx, -this.ball.vz);
       this.yaw = lerpAngle(this.yaw, velYaw, damp(1.2, dt));
     }
     const targetCamYaw = this.orbiting ? this.yaw + (this.orbitYaw || 0) : this.yaw;
-    this.camYaw = (this.drag || this.charging || this.orbiting)
+    if (this.race) this.camYaw = lerpAngle(this.camYaw, this.yaw, damp(RACE_CAM.turnRate, dt));
+    else this.camYaw = (this.drag || this.charging || this.orbiting)
       ? targetCamYaw
       : lerpAngle(this.camYaw, targetCamYaw, damp(10, dt));
 
     if (this.renderer?.domElement) {
       // solo se toca el estilo cuando cambia (cada escritura obliga al navegador a recalcular estilos)
-      const cursor = this.orbiting ? 'grabbing' : this.charging || (!isMoving(this.ball) && !this.sunk && this.intro >= 1) ? 'crosshair' : 'default';
+      const cursor = this.race ? 'default' : this.orbiting ? 'grabbing' : this.charging || (!isMoving(this.ball) && !this.sunk && this.intro >= 1) ? 'crosshair' : 'default';
       if (cursor !== this.cursorShown) this.renderer.domElement.style.cursor = this.cursorShown = cursor;
     }
 

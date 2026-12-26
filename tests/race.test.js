@@ -4,14 +4,14 @@ import assert from 'node:assert/strict';
 import { createLapTracker, formatRaceTime, nearestSample, raceOrder, saveBestTime, bestTime } from '../src/game/race/raceRules.js';
 import { raceCourse, RACE_RIVALS, RACE_TIME_LIMIT } from '../src/game/race/raceCourse.js';
 import { RACE_TRACKS } from '../src/game/race/raceTracks.js';
-import { Bot } from '../src/game/bots.js';
+import { RaceBot } from '../src/game/race/raceBots.js';
 import { insidePoly, segmentsOf, step } from '../src/game/physics.js';
 
 const course = raceCourse({ slot: 0 });
 const C = course.race.center;
 
 test('carrera: el circuito está bien formado (parrilla en pista, 8 casillas, sin hoyo)', () => {
-  assert.ok(course.race && course.lookahead > 0);
+  assert.ok(course.race);
   assert.equal(course.race.grid.length, RACE_RIVALS);
   for (const [x, z] of [course.tee, ...course.race.grid]) assert.ok(insidePoly(course.outline, x, z), `casilla ${x},${z} fuera`);
   assert.ok(course.race.length > 200 && course.race.length < 300);
@@ -103,7 +103,7 @@ test('carrera: un bot completa la vuelta en un tiempo razonable', () => {
   let seed = 3;
   const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const segs = segmentsOf(course);
-  const bot = new Bot({ id: 'b', name: 'b', skill: 0.8 }, course, segs, rng);
+  const bot = new RaceBot({ id: 'b', name: 'b', skill: 0.8 }, course, segs, rng);
   const lap = createLapTracker(C, { x: bot.ball.x, z: bot.ball.z });
   let tick = 0;
   for (; tick < 120 * 400 && !lap.finished; tick++) {
@@ -112,8 +112,8 @@ test('carrera: un bot completa la vuelta en un tiempo razonable', () => {
   }
   assert.ok(lap.finished, `no acaba: ${(lap.progress * 100).toFixed(0)} %`);
   const s = tick / 120;
-  // cota = el límite de carrera del juego: los rivales tardan entre 1:00 y 2:05
-  assert.ok(s > 60 && s < RACE_TIME_LIMIT, `tiempo ${s} s`);
+  // conduciendo sin parar, una vuelta de 251 m dura alrededor de medio minuto
+  assert.ok(s > 20 && s < 45 && s < RACE_TIME_LIMIT, `tiempo ${s} s`);
 });
 
 test('carrera: ningún rival se atasca en ninguno de los dos circuitos (un turbo no le hace perder la cuenta)', () => {
@@ -122,7 +122,7 @@ test('carrera: ningún rival se atasca en ninguno de los dos circuitos (un turbo
     const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 5; i++) rng();
     const c = raceCourse({ slot: k, track: id });
-    const bot = new Bot({ id: 'b', name: 'b', skill: 0.55 + k * 0.05 }, c, segmentsOf(c), rng);
+    const bot = new RaceBot({ id: 'b', name: 'b', skill: 0.55 + k * 0.05 }, c, segmentsOf(c), rng);
     const lap = createLapTracker(c.race.center, { x: bot.ball.x, z: bot.ball.z });
     let tick = 0;
     for (; tick < 120 * 240 && !lap.finished; tick++) { bot.tick(tick / 120, 1 / 120); lap.update(bot.ball.x, bot.ball.z); }

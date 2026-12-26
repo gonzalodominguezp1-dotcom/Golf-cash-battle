@@ -18,6 +18,7 @@ import { LocalWallet } from './wallet/LocalWallet.js';
 import { InsufficientFundsError } from './wallet/WalletService.js';
 import { MatchService, PLAYER_COLORS, leaders } from './match/MatchService.js';
 import { raceCourse, RACE_RIVALS } from './game/race/raceCourse.js';
+import { SAMPLE_BATCH } from './game/race/raceGhost.js';
 import { RACE_TRACKS } from './game/race/raceTracks.js';
 import { bestTime, formatRaceTime, saveBestTime } from './game/race/raceRules.js';
 import { mountRaceHud, raceHudHtml, raceResultView } from './ui/raceUi.js';
@@ -595,7 +596,7 @@ async function startMatch(tier, rematchOf = null) {
  * Pantalla de juego. mode 'hole' es un hoyo normal; 'tiebreak' es el hoyo
  * sin agujero del desempate (un tiro, gana el más cercano).
  */
-function playScreen(match, { course, title, subtitle, players, onDone, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, freePlay = false, onRestartHole = null, onSelectMap = null, rivals = null, live = false, onGame = null, onShots = null, prepared = null, reuse = false, courseNumber = null, place = () => ({}), race = false, tutorial = null, tiebreak = false }) {
+function playScreen(match, { course, title, subtitle, players, onDone, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, freePlay = false, onRestartHole = null, onSelectMap = null, rivals = null, live = false, onGame = null, onShots = null, onDriveSample = null, prepared = null, reuse = false, courseNumber = null, place = () => ({}), race = false, tutorial = null, tiebreak = false }) {
   // F3: hoyo siguiente de la misma partida (o Modo Libre siguiente/repetir): mismo juego, mismo renderer
   const keep = reusableGame({ reuse, live, prepared });
   // sin hoyo preparado (otro hoyo, Modo Libre, desempate…) no queda ninguno a medias: un solo contexto de partida
@@ -634,12 +635,13 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
       <div class="cup-banner"></div>
       <div class="hole-timer" hidden><small>Tiempo para embocar</small><b>${timeLimit ?? ''}</b></div>
       <div class="hint">
-        <span class="hint-touch">Desliza: cámara · Pellizca: zoom · Arrastra la bola hacia atrás: tiro</span>
-        <span class="hint-mouse">Ratón para apuntar · Clic Izquierdo para calcular y disparar · Rueda: zoom · <kbd>Espacio</kbd> Ver mapa · <kbd>Esc</kbd> Ajustes</span>
+        <span class="hint-touch">${race ? esc(t('race.hintTouch')) : 'Desliza: cámara · Pellizca: zoom · Arrastra la bola hacia atrás: tiro'}</span>
+        <span class="hint-mouse">${race ? esc(t('race.hintMouse')) : 'Ratón para apuntar · Clic Izquierdo para calcular y disparar'} · Rueda: zoom · <kbd>Espacio</kbd> Ver mapa · <kbd>Esc</kbd> Ajustes</span>
       </div>
       <div class="desktop-controls-bar">
-        <span><kbd>Ratón</kbd> Apuntar y Disparar</span>
-        <span><kbd>Clic Der</kbd> Cámara</span>
+        ${race ? `<span><kbd>Clic</kbd> ${esc(t('race.barHold'))}</span>
+        <span><kbd>Ratón</kbd> ${esc(t('race.barSteer'))}</span>` : `<span><kbd>Ratón</kbd> Apuntar y Disparar</span>
+        <span><kbd>Clic Der</kbd> Cámara</span>`}
         <span><kbd>Rueda</kbd> Zoom</span>
         <span><kbd>Espacio</kbd> Vista mapa completo</span>
         <span><kbd>Esc</kbd> Ajustes</span>
@@ -831,6 +833,12 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
         playScope.timeout(() => finish(maxStrokesOf(course)), 1600); // si sale antes, no acaba el hoyo de otra partida
       },
       onRace: (st) => raceHud?.update(st),
+      // modo carrera: al empezar a pulsar se va la ayuda; tus posiciones, para los amigos de la sala
+      onDrive: () => {
+        hint.classList.add('gone');
+        view.querySelector('.desktop-controls-bar')?.classList.add('fade-out');
+      },
+      onDriveSample,
       onLip: () => notify('¡Uy! Demasiado fuerte para entrar', '#ffffff'),
       onLava: () => notify(`${icon('fire')} ¡A la lava! Vuelves al sitio del golpe`, '#ff8a3a'),
       onWater: () => notify(`${icon('drop')} ¡Al agua! Vuelves al sitio del golpe`, '#7fdcff'),
@@ -1916,8 +1924,8 @@ export function playRace(trackId) {
   });
 }
 
-// Carrera con el grupo: mismo circuito y salida para todos. Los rivales son los demás de la sala en directo (sus tiros
-// llegan por LiveRoom y esta pantalla los repite con la física, con la skin que llevan ahora); al acabar cada uno manda
+// Carrera con el grupo: mismo circuito y salida para todos. Los rivales son los demás de la sala en directo (sus
+// posiciones llegan por LiveRoom y raceGhost.js las reproduce, con la skin que llevan ahora); al acabar cada uno manda
 // su tiempo y sale la clasificación con la foto y el marco de cada uno.
 function playRaceRoom({ room, seed, order, track, members }) {
   const mine = members.find((m) => m.me);
@@ -1933,23 +1941,24 @@ function playRaceRoom({ room, seed, order, track, members }) {
   const rivals = players.filter((p) => !p.me);
   const course = raceCourse({ slot: mySeat, track });
   const match = { id: `race-room-${seed}`, tier: null, players };
-  let closed = false, gRef = null;
+  let closed = false, batch = [];
   const close = () => { if (!closed) { closed = true; room.close(); live.close(); } };
   playScreen(match, {
     course, race: true, title: 'Carrera con amigos', subtitle: 'Carrera con amigos',
     players, rivals, timeLimit: null,
-    onGame: (g) => { gRef = g; },
-    // los tiros van contados desde la salida (cada uno sale en su momento): así se repiten en el mismo punto de la carrera
-    onShots: (shots) => {
-      const go = gRef?.race?.goTick;
-      if (go != null) live.sendShots(0, shots.map((s) => ({ tick: s.tick - go, yaw: s.yaw, power: s.power })));
+    // van contadas desde la salida (cada uno sale en su momento): así se ven en el mismo punto de la carrera
+    onDriveSample: ({ t: tick, x, z, end }) => {
+      batch.push([tick, Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000]);
+      if (batch.length < SAMPLE_BATCH && !end) return;
+      live.sendDrive(0, batch, end);
+      batch = [];
     },
     onDone: (g) => {
       const res = g.raceResults().find((r) => r.me);
-      room.finish({ time: res?.time ?? null, strokes: res?.strokes ?? 0 });
+      room.finish({ time: res?.time ?? null });
       g.locked = true;
       game = null;
-      const entry = (p, f) => ({ me: !!p.me, name: p.name, color: p.color, av: fromWire(p.avatar), frame: frameById(p.frame), time: f?.time ?? null, strokes: f?.strokes ?? 0 });
+      const entry = (p, f) => ({ me: !!p.me, name: p.name, color: p.color, av: fromWire(p.avatar), frame: frameById(p.frame), time: f?.time ?? null });
       const build = () => [entry(me, res), ...rivals.map((p) => entry(p, room.finishes.get(p.realName)))]
         .sort((a, b) => (a.time ?? Infinity) - (b.time ?? Infinity));
       const show = () => {

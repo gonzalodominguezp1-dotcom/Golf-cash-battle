@@ -120,9 +120,7 @@ function losSegs(course, segs) {
 function chooseTarget(ball, course, allSegs, from = 0) {
   const segs = losSegs(course, allSegs);
   const targets = [...(course.waypoints ?? []), course.cup];
-  // course.lookahead (modo carrera): solo los próximos puntos de paso; en un circuito se verían los de otro tramo
-  const last = course.lookahead ? Math.min(targets.length - 1, from + course.lookahead) : targets.length - 1;
-  for (let i = last; i >= from; i--) {
+  for (let i = targets.length - 1; i >= from; i--) {
     const [x, z] = targets[i];
     if (i < targets.length - 1 && Math.hypot(x - ball.x, z - ball.z) < 0.8) continue;
     if (!segBlocked(ball.x, ball.z, x, z, segs, course)) return { x, z, isCup: i === targets.length - 1, index: i };
@@ -235,25 +233,11 @@ export class Bot {
     this.wait = 0.8 + rng() * 2.2;
   }
 
-  /**
-   * Modo carrera: el punto de paso junto a la bola, seguido mientras rueda (solo los de al lado: no salta a otro tramo).
-   * Sin esto, un turbo que la lleva más allá de lo que mira (course.lookahead) la deja buscando una curva ya pasada.
-   */
-  #followLap() {
-    const { ball, course: { waypoints } } = this;
-    let best = this.progress, bestD = Infinity;
-    for (let i = Math.max(0, this.progress - 3); i <= Math.min(waypoints.length - 1, this.progress + 6); i++) {
-      const d = Math.hypot(waypoints[i][0] - ball.x, waypoints[i][1] - ball.z);
-      if (d < bestD) [best, bestD] = [i, d];
-    }
-    this.progress = best;
-  }
-
   /** Decide el siguiente tiro: hacia dónde y, si hace falta, empieza a buscar la potencia. */
   plan() {
     const { ball, course, segs, rng } = this;
     const target = chooseTarget(ball, course, segs, this.progress);
-    if (target.index !== undefined && !course.race) this.progress = target.index; // en carrera la lleva #followLap
+    if (target.index !== undefined) this.progress = target.index;
     const dx = target.x - ball.x, dz = target.z - ball.z;
     const dist = Math.hypot(dx, dz);
     const miss = 1 - this.player.skill;
@@ -286,7 +270,6 @@ export class Bot {
    */
   tick(t, dt) {
     if (this.done) return null;
-    if (this.course.race) this.#followLap();
     if (!isMoving(this.ball)) {
       if (this.strokes >= maxStrokesOf(this.course)) {
         this.done = true;
@@ -296,8 +279,7 @@ export class Bot {
       if (this.next.search && !this.next.search.done) this.next.search.advance();
       this.wait -= dt;
       if (this.wait <= 0 && !(this.next.search && !this.next.search.done)) {
-        // modo carrera: el ritmo depende del nivel (los flojos se lo piensan más entre golpe y golpe)
-        this.wait = (1 + this.rng() * 1.8) * (this.course.race ? 1 + (1 - this.player.skill) * 1.6 : 1);
+        this.wait = 1 + this.rng() * 1.8;
         const r = { shot: this.shoot(), ...step(this.course, this.segs, this.ball, t, dt) };
         if (r.sunk) Object.assign(this, { done: true, sunk: true, sunkTick: Math.round(t / DT) });
         return r;

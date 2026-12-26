@@ -1,0 +1,64 @@
+---
+author: Chakets
+branch: la-chaqueta-bionica
+status: in-progress
+---
+
+# Conducción continua en el modo carrera
+
+## Intención
+
+Los muros devolvían la bola hacia atrás al salir de un turbo. Se cambia el tiro por conducción: mientras se mantiene
+pulsado la bola avanza, y mover el ratón o el dedo a los lados la gira. La cámara va más cerca y gira con ella.
+
+**Causa del fallo:** el muro refleja la bola como un espejo. A 20 m/s en una curva, el choque es casi de frente y sale
+hacia atrás. En 273 rebotes hacia atrás medidos, 232 tocaban un solo tramo de muro: no son las juntas.
+
+## Decisiones (las eligió el usuario)
+
+- **Giro como un volante:** cuanto más lejos del punto donde se pulsó, más gira; al volver al centro, va recta.
+- **Al soltar:** sigue rodando y frena sola. Sin pulsar no se gira.
+- **Muros:** rebote suave, siempre hacia delante.
+- **Duración:** 1 vuelta.
+
+## Alcance
+
+- Dentro: los dos circuitos, en local y con amigos; rivales, cámara, textos y clasificación (sin golpes).
+- Fuera: el resto de modos. `physics.js` no se toca (la comparte el servidor y habría que volver a desplegar su función).
+
+## Tareas
+
+- [x] Física de conducción y rebote suave (`src/game/race/raceDrive.js`; todo lo ajustable está en `DRIVE`)
+- [x] Volante y cámara cercana (`raceWheel.js`, `GolfGame.js`, `RACE_CAM`)
+- [x] Rivales que conducen (`raceBots.js`) y amigos por posiciones (`raceGhost.js`, `LiveRoom.js`)
+- [x] Textos, marcador y clasificación sin golpes
+- [x] Suite completa (2555 pruebas, 0 fallos), build y revisión independiente sin bloqueantes
+- [ ] Prueba en el juego (la hace la persona): ratón, móvil, horquillas, turbo en curva, muro de frente, sala con dos cuentas
+
+## Evidencia (2026-12-26)
+
+- Saliendo de los 16 turbos con ángulos de -60° a 60°: ningún muro devuelve la bola hacia atrás y nunca sale de la pista.
+- Vuelta de los rivales: 27-30 s en el Burgueño y 32-35 s en Nürburgring. Pulsar sin girar tarda 33 s y 39 s: pierde contra
+  todos. Por eso chocar quita velocidad según el ángulo (`wallLoss`).
+- **No ejecutado:** nada en el navegador ni con dos cuentas reales. La cámara y el tacto están sin probar a mano.
+
+- Seguridad: sin dependencias nuevas; las posiciones que llegan de la red se validan (`mergeSamples`, con prueba).
+- Para deshacerlo: `git revert` del commit; no hay migraciones ni cambios en el servidor.
+
+## Pruebas cambiadas y por qué
+
+- `race.test.js` y `nurburgring.test.js`: los rivales son `RaceBot` (ya no tiran golpes). La vuelta de un rival pasa de
+  «más de 60 s» a «entre 20 y 45 s», y se quita `lookahead`, que ya no existe.
+
+## Límites conocidos
+
+- Amigos: 2 mensajes por segundo y jugador. El plan gratuito de Supabase admite 100 por segundo de media en un minuto;
+  varias salas llenas a la vez lo pasarían. No se ha comprobado qué plan tiene el proyecto.
+- En una sala, quien tenga abierta la versión anterior verá quietas las bolas de los demás hasta que recargue.
+- El límite de carrera baja de 7 a 3 minutos.
+- Un turbo lanza la bola aunque se haya soltado: es a propósito.
+- Si a un amigo se le corta la red, su bola puede cruzar un tramo en línea recta. Su tiempo no cambia: lo manda él.
+
+## Siguiente paso
+
+Probar en el juego y ajustar el tacto en `DRIVE` y `RACE_CAM`.
