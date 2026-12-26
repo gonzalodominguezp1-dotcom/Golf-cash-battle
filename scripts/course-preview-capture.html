@@ -9,6 +9,7 @@
        Renderiza un hoyo con el mismo renderer que la app y deja el WebP en el DOM. -->
   <pre id="out" data-status="pending"></pre>
   <script type="module">
+    import { previewSceneryOf } from '/src/game/render/courseModelRules.js';
     import { loadFlagTextures } from '/src/game/render/course.js';
     import { COURSES } from '/src/game/courses.js';
     import { getCoursePreview, preloadCourseModels } from '/src/game/render/coursePreview.js';
@@ -19,8 +20,9 @@
 
     try {
       if (!course) throw new Error(`hoyo desconocido: ${name}`);
-      // los hoyos con modelo de Blender (course.model) salen con él: se espera a que cargue
-      await preloadCourseModels([course], 45000); // con la CPU ocupada, los 8 s del juego no llegan y saldría sin modelo
+      // solo el terreno de juego: el modelo de Blender se carga únicamente donde dibuja el propio campo (y
+      // previewSceneryOf oculta su entorno); en los demás la tarjeta sale con la pista del motor
+      if (previewSceneryOf(course).length) await preloadCourseModels([course], 45000); // con la CPU ocupada, los 8 s del juego no llegan y saldría sin modelo
       // y el logo del banderín, para que la foto no salga con la tela lisa
       if (!(await loadFlagTextures())) throw new Error('no cargó el banderín');
       // forceDynamic: renderiza de verdad, sin usar la imagen estática que ya existe.
