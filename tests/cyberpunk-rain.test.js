@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { createRain } from '../src/game/render/cyberpunkRain.js';
 import { createPuddles, puddlePolygons, PUDDLE_LIFT } from '../src/game/render/cyberpunkPuddles.js';
 import { qualityPreset } from '../src/game/render/quality.js';
-import { COURSES } from '../src/game/courses.js';
+import { ANTES as COURSES } from './helpers/catalog.js';
 import { CUP_R, WALL_HALF } from '../src/game/physics.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');

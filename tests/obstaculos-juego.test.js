@@ -11,7 +11,7 @@ const { buildCourse } = await import('../src/game/render/course.js');
 const { bumperHeight, MOVER_TOP, SPINNER_TOP } = await import('../src/game/render/assets/obstaculos.js');
 const { groundHeight, hasRelief, tierHeight } = await import('../src/game/render/terrain.js');
 const { BALL_R, CUP_R, moverPos } = await import('../src/game/physics.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 
 const ALL = COURSES;

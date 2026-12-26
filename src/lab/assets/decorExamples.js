@@ -98,7 +98,7 @@ const torchView = { dist: 5, target: [0, 1, 0] };
 
 registerAsset({
   id: 'decor-torches',
-  label: 'Decorado · antorchas (en La Herradura y El Templo de la Selva)',
+  label: 'Decorado · antorchas (en El Templo de la Selva)',
   makeOld: (rng, preset) => {
     const t = oldTorches(TORCH_ROW);
     return stage(t.group, { update: t.update, extra: torchLights(preset), ...torchView });
@@ -181,7 +181,7 @@ const sunk = (group) => ((group.position.y = -3), group);
 
 registerAsset({
   id: 'back-volcano',
-  label: 'Volcán de fondo (El Abismo)',
+  label: 'Volcán de fondo',
   makeOld: (rng, preset) => {
     if (!decorOf(preset).backVolcano) return null;
     const v = oldBackVolcano();

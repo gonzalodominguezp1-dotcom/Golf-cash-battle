@@ -4,7 +4,8 @@ import { BALL_R, DT, LOOP_LANE, LOOP_PAD, MIN_SLOPE_ACCEL, inLava, inPit, inSand
 import { ballPose } from '../src/game/render/terrain.js';
 import { groundHeight } from '../src/game/render/terrain.js';
 import { replayHole } from '../src/game/replay.js';
-import { COURSES, COURSE_SLOTS } from '../src/game/courses.js';
+import { COURSE_SLOTS } from '../src/game/courses.js';
+import { ANTES as COURSES, COURSES as TODOS } from './helpers/catalog.js';
 import { Bot } from '../src/game/bots.js';
 import { THEMES } from '../src/game/themes.js';
 
@@ -534,7 +535,7 @@ const segDist = (x, z, [[ax, az], [bx, bz]]) => {
 };
 
 test('Cyberpunk2078: es el hoyo 15, con looping de radio 1,2 y tema propio', () => {
-  const c = COURSE_SLOTS[14];
+  const c = TODOS[14];
   assert.equal(c.name, 'Cyberpunk2078');
   assert.equal(c.par, 4);
   assert.equal(c.theme, 'cyber2078');
@@ -544,7 +545,7 @@ test('Cyberpunk2078: es el hoyo 15, con looping de radio 1,2 y tema propio', () 
 });
 
 test('Cyberpunk2078: portal obligatorio, entradas sin portal ≤ 2 % del barrido (boca y salida juntas)', () => {
-  const c = COURSE_SLOTS[14];
+  const c = TODOS[14];
   const segs = segmentsOf(c);
   // los 93 puntos libres del campo de la sonda (yaw completo cada 0,27 rad, un tercio de sus ángulos; potencia 0,3–1,0) y el tee (yaw ±45°)
   const starts = [];
@@ -575,7 +576,7 @@ test('Cyberpunk2078: portal obligatorio, entradas sin portal ≤ 2 % del barrido
 });
 
 test('Cyberpunk2078: la ruta A, por el portal, completa el looping con margen (≥ 95 %, velocidad ≥ umbral + 1)', () => {
-  const c = COURSE_SLOTS[14];
+  const c = TODOS[14];
   const [l] = c.loops;
   const segs = segmentsOf(c);
   let threshold = null;
@@ -600,7 +601,7 @@ test('Cyberpunk2078: la ruta A, por el portal, completa el looping con margen (�
 });
 
 test('Cyberpunk2078: la ruta B llega a la cup sin tocar el portal ni el looping', () => {
-  const c = COURSE_SLOTS[14];
+  const c = TODOS[14];
   // la ruta B son los waypoints sin el de la entrada del portal
   const cB = { ...c, waypoints: c.waypoints.slice(1) };
   const segs = segmentsOf(cB);

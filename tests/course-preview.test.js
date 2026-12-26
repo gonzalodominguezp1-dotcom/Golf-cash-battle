@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSES, COURSE_SLOTS } from '../src/game/courses.js';
+import { COURSE_SLOTS } from '../src/game/courses.js';
+import { ANTES as COURSES } from './helpers/catalog.js';
 import { getCoursePreview, getCourseDistance, preloadCoursePreviews } from '../src/game/render/coursePreview.js';
 
 test('cálculo de distancia tee-hoyo para todos los mapas', () => {
@@ -33,6 +34,7 @@ test('preloadCoursePreviews ejecuta sin errores en entornos seguros', () => {
 test('getCoursePreview devuelve rutas estáticas WebP para todos los hoyos (0 ms)', () => {
   for (const course of COURSES) {
     const n = COURSE_SLOTS.indexOf(course) + 1;
+    if (!n) continue; // retirado: sin imagen
     assert.equal(getCoursePreview(course), `/courses/course-${n}.webp`, `${course.name} debe usar /courses/course-${n}.webp`);
   }
 });
