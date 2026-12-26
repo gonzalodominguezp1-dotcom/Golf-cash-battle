@@ -80,10 +80,10 @@ test('estanque cerrado: ningún golpe desde la salida o las calles mete la bola 
   }
 });
 
-// Encontrado barriendo la salida: 21 golpes de 64.836 (ángulos cada 0,0035 rad y potencias de 0,30 a 1) embocan de una vez
+// Encontrado barriendo la salida: 10 golpes de 64.836 (ángulos cada 0,0035 rad y potencias de 0,30 a 1) embocan de una vez
 test('el hoyo en uno existe: un golpe de rebote desde la salida', () => {
   let wet = false;
-  const { sunk } = shoot(...course.tee, -0.3176, 0.84, (ball, r) => { wet ||= !!r.lava; });
+  const { sunk } = shoot(...course.tee, -0.3176, 0.9, (ball, r) => { wet ||= !!r.lava; });
   assert.equal(sunk, true);
   assert.equal(wet, false);
 });

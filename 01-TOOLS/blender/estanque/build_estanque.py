@@ -682,7 +682,7 @@ def main():
     flora = build_garden(L, M, random.Random(16))
     prototypes(M, random.Random(5))
     root['flora'] = json.dumps(flora, separators=(',', ':'))
-    assert abs(L.ground(*L.cup) - L.d['cupY']) < 1e-9, 'el cuenco no es el de groundHeight (render/terrain.js)'
+    assert abs(L.ground(*L.cup) - L.d['cupY']) < 1e-9, 'la altura del green no es la de groundHeight (render/terrain.js)'
     meshes = [o for o in kit.COLL.objects if o.type == 'MESH']
     count = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons)
     for o in sorted(meshes, key=count, reverse=True):

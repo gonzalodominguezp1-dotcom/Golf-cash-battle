@@ -1130,8 +1130,6 @@ export const COURSE_SLOTS = [
     spinners: [],
     // agua amurallada: la bola no llega; con el modelo la dibuja Blender
     lava: [{ water: true, poly: [[-1.5, -1.62], [1.5, -1.62], [1.5, 3.9], [-1.5, 3.9]] }],
-    // green en cuenco: recoge el último golpe
-    mounds: [{ x: 2.3, z: -5.3, top: 0.3, base: 1.5, accel: -1.3 }],
     waypoints: [[-2.8, -2.6], [-1.1, -5.1]],
   },
 ];
