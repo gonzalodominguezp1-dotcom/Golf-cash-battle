@@ -16,7 +16,8 @@ python3 01-TOOLS/blender/karting/build_burgueno.py --tmp <carpeta>
 ```
 
 - `build_burgueno.py` es el generador (entorno y exportación). `build_karting.py` ya no se ejecuta: es el módulo con las piezas
-  de la pista que comparte con `../nurburgring/`. `rotulos.py` pinta el atlas (público, vallas, fachadas, pantallas).
+  de la pista que comparte con `../nurburgring/`. `rotulos.py` pinta el atlas (público, vallas, fachadas, pantallas). La publicidad es solo de Golf
+  Cash Battle (`../nurburgring/publi.py`).
 - `karting.blend` se sobrescribe: cambia el script, no el .blend. Sin `--tmp`, las texturas van a `.tmp/` (en `.gitignore`).
 - El script imprime las **zonas** donde el motor no planta nada. Si mueves algo, cópialas a `KARTING_ZONES`
   (`src/game/race/raceCourse.js`).
@@ -56,7 +57,7 @@ python3 01-TOOLS/blender/karting/build_burgueno.py --tmp <carpeta>
 - **Sur y oeste**: paddock con tráileres, podio y grúa con pantalla; cortijo, trigo, girasoles, olivares, plaza de toros y ermita.
 - **Alrededor**: seis tribunas, comisarios, lomas de olivar con pinos y cipreses, tres globos y una avioneta con pancarta.
 - **Turbos**: tablero de azulejo con número y TURBO y conos en los siete. La placa azul la dibuja el motor (`makeBoost`).
-- Las marcas son inventadas.
+- La publicidad es solo de Golf Cash Battle; no hay pintadas en el asfalto.
 
 ## Cómo está hecho
 

@@ -1146,8 +1146,7 @@ def gradas_menores(L, P):
 
 
 def junto_a_pista(L, P):
-    """Tableros de curva con TURBO y conos en cada turbo, vallas publicitarias bajas, neumáticos y graffiti."""
-    gra = malla('nocast_floor_graffiti', 'atlas')
+    """Tableros de curva con TURBO y conos en cada turbo, vallas publicitarias bajas y neumáticos."""
     # solera bajo la pista: el asfalto y la goma se parten en vértices distintos y por esas juntas asomaba el cielo
     capa('nocast_floor_solera', 'prado', [P.pista.union(P.pit).simplify(0.06)], -0.04, 0x3a3440, 4.0)
     for k, b in enumerate(L.d['boosts']):
@@ -1215,26 +1214,6 @@ def junto_a_pista(L, P):
                 i += 6 if tanda < 4 else 16
                 tanda = 0
     print(f'  neumáticos {nr}, vallas {na}')
-    # graffiti pintado en el borde del asfalto, lejos de los turbos
-    puestos = 0
-    for n, i in enumerate(range(60, L.n, 62)):
-        if any(abs((i - b['i'] + L.n // 2) % L.n - L.n // 2) < 20 for b in L.d['boosts']) or abs(L.curv[i]) > 0.05:
-            continue
-        g = 1 if n % 2 else -1
-        c, t, nv = L.center[i], L.tangent(i), L.normal[i]
-        o = c + nv * 0.86 * g
-        u0, v0, u1, v1 = atlas.uv(f'graffiti{puestos % 4}')
-        # se lee en el sentido de la marcha: arriba = hacia delante no cabe, así que va a lo largo
-        e = t * 1.55
-        w = nv * 0.44 * g
-        q = [o - e + w, o + e + w, o + e - w, o - e - w]
-        uvs = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
-        P3 = [B(p, 0.02) for p in q]
-        if (P3[1] - P3[0]).cross(P3[3] - P3[0]).z < 0:  # del otro lado se lee al revés: se da la vuelta
-            P3 = [P3[1], P3[0], P3[3], P3[2]]
-        gra.face(P3, (0.85, 0.85, 0.85, 1), uvs)
-        puestos += 1
-
 
 def suelos(L, P):
     """Grava de las escapatorias, solera del paddock y la zona fan, césped segado, sotobosque y estanque."""

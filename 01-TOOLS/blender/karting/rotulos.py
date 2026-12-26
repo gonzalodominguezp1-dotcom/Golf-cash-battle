@@ -1,5 +1,6 @@
 # Atlas de rótulos, público, fachadas y pantallas del circuito Ángel Burgueño: una textura con recorte y otra pequeña con lo
-# que brilla. Usa las piezas de ../nurburgring/atlas.py y rellena su REG (de ahí salen las uv). Todas las marcas son inventadas.
+# que brilla. Usa las piezas de ../nurburgring/atlas.py y rellena su REG (de ahí salen las uv). La publicidad es solo de Golf
+# Cash Battle (../nurburgring/publi.py).
 import math
 import random
 
@@ -7,13 +8,8 @@ from PIL import Image, ImageDraw
 
 import atlas as A
 from atlas import N, REG, fuente, persona, rgb, texto
+from publi import anuncio
 
-MARCAS = [  # (texto, fondo, letra, detalle)
-    ('CHURROGÁS', 0xe0702a, 0xffffff, 0x5a2a10), ('SIESTA COLA', 0xc0281e, 0xfff2c4, 0xf2c94c),
-    ('OLIVAR 18', 0x55702c, 0xfff2c4, 0xc9d46a), ('BURGUEÑO', 0xf2c94c, 0x7a1a14, 0xc0281e),
-    ('RUEDALOCA', 0x16181b, 0xf2c94c, 0xc0281e), ('GAZPACHO GT', 0x2f8f4e, 0xffffff, 0xd8261c),
-    ('BOLA Y OLÉ', 0xf4f4f0, 0xc0281e, 0x1f6fd6), ('KARTING', 0x1b4fa8, 0xffffff, 0xf2c94c),
-]
 PUESTOS = [('CHURROS', 0xd8261c, 0xffffff), ('PAELLA', 0xf2c94c, 0x7a1a14), ('HELADOS', 0xe86a9a, 0xffffff), ('TÓMBOLA', 0xe0702a, 0xffffff),
            ('BOCATAS', 0x1f6fd6, 0xffffff), ('LIMONADA', 0x2f8f4e, 0xffffff), ('TAQUILLA', 0x1f6fd6, 0xfff2c4), ('MIEL', 0x8a5a34, 0xffe8c0)]
 
@@ -46,15 +42,10 @@ def pinta():
     for i in range(24):
         if i % 6 != 5:
             persona(d, rng, 21 + i * 42.6 + rng.randint(-8, 8), y + h, 76 + rng.randint(-6, 5), True)
-    # vallas
-    for i, (t, f, c, k) in enumerate(MARCAS):
+    # vallas publicitarias
+    for i in range(8):
         x, y, w, h = reg(f'marca{i}', (i % 4) * 256, 300 + (i // 4) * 56, 256, 56, 40)
-        q = Image.new('RGBA', (w, h), rgb(f))
-        dq = ImageDraw.Draw(q)
-        dq.ellipse([-24, 4, 22, h - 5], fill=rgb(k)), dq.ellipse([w - 23, 4, w + 23, h - 5], fill=rgb(k))
-        dq.rectangle([0, 0, w, 4], fill=rgb(k)), dq.rectangle([0, h - 5, w, h], fill=rgb(k))
-        texto(dq, (26, 4, w - 52, h - 8), t, c, 0.04)
-        im.paste(q, (x, y))
+        im.paste(anuncio(w, h, i, fuente), (x, y))
     # rótulos grandes
     x, y, w, h = reg('burgueno', 0, 412, 640, 72, 70, 0x9a1f16)
     d.rectangle([x + 4, y + 4, x + w - 5, y + h - 5], outline=rgb(0xf2c94c), width=4)
@@ -110,10 +101,6 @@ def pinta():
         t = a * math.pi / 2 + 0.5
         d.line([x + 211, y + 28, x + 211 + 24 * math.cos(t), y + 28 + 24 * math.sin(t)], fill=rgb(0x5a3a24), width=4)
     d.rectangle([x + 8, y + 8, x + 92, y + 26], fill=rgb(0xc0281e)), texto(d, (x + 8, y + 8, 84, 18), 'EN DIRECTO', 0xffffff)
-    # pintadas en el asfalto
-    for i, (t, c, o) in enumerate([('¡A FONDO!', 0xf2c94c, 0xc0281e), ('¡OLÉ!', 0xe0702a, 0xf4f4f0), ('BURGUEÑO', 0xf4f4f0, 0xc0281e), ('¡DALE!', 0x35b6c9, 0xf4f4f0)]):
-        x, y, w, h = reg(f'graffiti{i}', 512 + (i % 2) * 256, 548 + (i // 2) * 72, 256, 72)
-        d.text((x + 128, y + 36), t, font=fuente(38 if len(t) > 7 else 46), fill=rgb(c), anchor='mm', stroke_width=6, stroke_fill=rgb(o))
     # fachadas encaladas (3), garajes (3) y camiones (3)
     for i, (puerta, zocalo) in enumerate(((0x1b4fa8, 0x1b4fa8), (0x2f6a3a, 0xd9a03a), (0x6a3a20, 0xb5583a))):
         x, y, w, h = reg(f'casa{i}', i * 128, 692, 128, 96, 0, 0xf8f3e8)
@@ -134,9 +121,9 @@ def pinta():
         d.arc([x + 45, y + 31, x + 83, y + 67], 180, 360, fill=rgb(zocalo), width=4)
         d.line([x + 64, y + 36, x + 64, y + 95], fill=rgb(0x1c1410), width=2)
         d.rectangle([x + 100, y + 56, x + 116, y + 70], fill=rgb(0xf4f0e4), outline=rgb(0x1b4fa8), width=2)
-    for i, (a, b, t) in enumerate(((0xc0281e, 0xfff2c4, 'CHURROGÁS'), (0x1b4fa8, 0xf2c94c, 'RUEDALOCA'), (0x55702c, 0xfff2c4, 'OLIVAR 18'))):
+    for i, (a, b) in enumerate(((0xc0281e, 0xfff2c4), (0x1b4fa8, 0xf2c94c), (0x55702c, 0xfff2c4))):
         x, y, w, h = reg(f'garaje{i}', 384 + i * 96, 692, 96, 96, 0, 0xf4ede0)
-        d.rectangle([x + 3, y + 3, x + w - 4, y + 19], fill=rgb(a)), texto(d, (x + 3, y + 3, 90, 17), t, b)
+        im.paste(anuncio(90, 17, i, fuente, logo=False), (x + 3, y + 3))
         d.pieslice([x + 8, y + 22, x + w - 9, y + 66], 180, 360, fill=rgb(0x3a332c)), d.rectangle([x + 8, y + 43, x + w - 9, y + h - 1], fill=rgb(0x3a332c))
         e.pieslice([x + 8, y + 22, x + w - 9, y + 66], 180, 360, fill=(70, 46, 24)), e.rectangle([x + 8, y + 43, x + w - 9, y + h - 1], fill=(60, 40, 20))
         d.arc([x + 5, y + 19, x + w - 6, y + 69], 180, 360, fill=rgb(0xb5583a), width=4)
@@ -146,11 +133,9 @@ def pinta():
         d.ellipse([x + 41, y + 50, x + 54, y + 64], fill=rgb(b))
         for yy in (52, 60, 68):  # estantería
             d.line([x + 76, y + yy, x + 86, y + yy], fill=rgb(0xa08a68), width=3)
-    for i, (a, b, t) in enumerate(((0xc0281e, 0xf2c94c, 'CHURROGÁS RACING'), (0xf4f4f0, 0x1f6fd6, 'KARTING BURGUEÑO'), (0x16181b, 0xe0702a, 'RUEDALOCA'))):
-        x, y, w, h = reg(f'camion{i}', 672 + (i % 2) * 176, 692 + (i // 2) * 48, 176, 48, 26, a)
-        d.polygon([(x + w - 40, y), (x + w - 14, y), (x + w - 34, y + h), (x + w - 60, y + h)], fill=rgb(b))
-        d.rectangle([x, y + h - 8, x + w - 1, y + h - 1], fill=rgb(b))
-        texto(d, (x + 3, y + 2, w - 34, h - 12), t, 0xffffff if a != 0xf4f4f0 else 0x1b2f7a)
+    for i in range(3):
+        x, y, w, h = reg(f'camion{i}', 672 + (i % 2) * 176, 692 + (i // 2) * 48, 176, 48, 26)
+        im.paste(anuncio(w, h, (6, 3, 2)[i], fuente), (x, y))
     x, y, w, h = reg('bar', 848, 740, 176, 48, 90, 0x2f5a3a)
     d.rectangle([x + 3, y + 3, x + w - 4, y + h - 4], outline=rgb(0xf2c94c), width=3), texto(d, (x + 8, y + 5, w - 16, h - 10), 'BAR LA CURVA', 0xfff2c4, 0.02)
     # ventanas corridas, arcos de la plaza de toros, piedra seca

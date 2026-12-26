@@ -14,7 +14,7 @@ el trazado queda igual.
 ## Decisiones
 
 - Identidad propia: karting español en campo seco (boxes de cal y teja, molinos, pueblo blanco, feria, cortijo, olivar,
-  plaza de toros), sin repetir los elementos de Nürburgring. Marcas inventadas.
+  plaza de toros), sin repetir los elementos de Nürburgring. Publicidad: ver [carreras-publi-propia](carreras-publi-propia.md).
 - `build_burgueno.py` genera el modelo; `build_karting.py` queda como módulo de piezas de pista para los dos circuitos.
 - Contenido y medidas de dibujo: `01-TOOLS/blender/karting/README.md`.
 

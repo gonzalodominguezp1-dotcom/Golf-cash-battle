@@ -1517,20 +1517,6 @@ def junto_a_pista(L, P):
                 i += 5 if tanda < 3 else 12
                 tanda = 0
     print(f'  neumáticos {nr}, vallas {na}')
-    gra, puestos = malla('nocast_floor_graffiti', 'atlas'), 0
-    for i in range(20, L.n, 48):
-        if any(abs((i - b['i'] + L.n // 2) % L.n - L.n // 2) < 20 for b in L.d['boosts']) or abs(L.curv[i]) > 0.06:
-            continue
-        g = 1 if puestos % 2 else -1
-        o, t, nv = L.center[i] + L.normal[i] * 0.84 * g, L.tangent(i), L.normal[i]
-        e, w = t * 1.45, nv * 0.42 * g
-        u0, v0, u1, v1 = atlas.uv(f'graffiti{puestos % 4}')
-        P3 = [B(p, 0.02) for p in (o - e + w, o + e + w, o + e - w, o - e - w)]
-        if (P3[1] - P3[0]).cross(P3[3] - P3[0]).z < 0:
-            P3 = [P3[1], P3[0], P3[3], P3[2]]
-        gra.face(P3, (0.85, 0.85, 0.85, 1), [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
-        puestos += 1
-
 
 def suelos(L, P):
     """Albero en las escapatorias y en el paddock, caminos y ribera de hierba junto a la pista."""
