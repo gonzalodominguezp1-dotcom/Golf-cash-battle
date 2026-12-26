@@ -98,7 +98,7 @@ M = p.marcas
 cinta = LINEA.buffer(HW, cap_style=2, join_style=1, quad_segs=8)
 salida = box(-10.4, 17.1, -6.4, 20.9)
 nicho = box(1.4, 14.5, 4.2, 18.2)                 # de donde sale el salto que recorta la horquilla
-# el andén del looping: dos carriles; en chaflán, para que la bola que sale del looping siga hacia la cinta
+# el andén: plaza ancha, en chaflán hacia la cinta
 anden = Polygon([(-4.4, 3.6), (-3.0, 2.2), (2.7, 2.2), (4.1, 3.6), (4.1, 6.2), (-4.4, 6.2)])
 nucleo = Point(CUP).buffer(R_NUCLEO, quad_segs=6)
 suelo = unary_union([cinta, salida, nicho, anden, nucleo])

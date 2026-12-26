@@ -25,9 +25,9 @@ versión anterior eran seis plataformas unidas por puentes, sin texturas.
 
 | Zona | Qué se decide |
 |---|---|
-| Recta de salida | seguir la cinta o jugarse el salto: la rampa vuela por encima de la ola hasta el andén |
+| Recta de salida | seguir la cinta o saltar a la ola y ahorrarse la horquilla |
 | Ola | curva y contracurva con un tramo sin barandilla |
-| Andén | looping con acelerador, o el carril de abajo con un cometa que gira |
+| Andén | plaza ancha con un cometa que gira en el carril de abajo |
 | Corte | saltar el hueco con la rampa o el paso estrecho de la derecha |
 | Espiral | dos cuestas, dos tramos sin barandilla y un meteorito antes del núcleo |
 
