@@ -1,7 +1,7 @@
 // Sonidos generados en el navegador (sin archivos): síntesis modal de
 // madera, plástico y campanas, con una reverb suave. Cada sonido se
 // calcula una vez a un AudioBuffer y luego se reproduce con variaciones.
-
+import { ARCADE_SFX, SFX_RATE, createBumperRun } from './audio/arcadeSfx.js';
 
 let ctx = null;
 let master = null;
@@ -268,6 +268,42 @@ export function previewFile(path) {
     })
     .catch(() => {});
 }
+// ---- efectos por tema: un conjunto sustituye los efectos globales que tenga; el resto suena como siempre ----
+// Va en una capa aparte de `buffers`, para que los samples que llegan tarde no lo pisen.
+const SFX_SETS = { arcade: ARCADE_SFX };
+let sfxSet = null;
+const setBuffers = {}; // conjunto -> { efecto -> AudioBuffer }
+const bumperRun = createBumperRun();
+
+/** Conjunto de efectos del hoyo ('arcade') o null para los globales. Un nombre desconocido equivale a null. */
+export function setSfxSet(name) {
+  sfxSet = Object.hasOwn(SFX_SETS, name ?? '') ? name : null;
+  bumperRun.reset();
+  warmSfxSet();
+}
+/** De dónde sale un efecto ahora mismo: el nombre del conjunto o 'global'. */
+export function sfxSource(name) {
+  return sfxSet && Object.hasOwn(SFX_SETS[sfxSet], name) ? sfxSet : 'global';
+}
+/** Búfer del conjunto activo, calculado la primera vez; null si el efecto es global. */
+function setBuffer(name) {
+  if (!ctx || sfxSource(name) === 'global') return null;
+  const cache = (setBuffers[sfxSet] ??= {});
+  if (!cache[name]) {
+    const data = SFX_SETS[sfxSet][name]();
+    cache[name] = ctx.createBuffer(1, data.length, SFX_RATE);
+    cache[name].copyToChannel(data, 0);
+  }
+  return cache[name];
+}
+/** Prepara el conjunto de uno en uno, sin parar el juego; si un efecto hace falta antes, play() lo calcula. */
+function warmSfxSet() {
+  const set = sfxSet;
+  if (!ctx || !set) return;
+  const next = Object.keys(SFX_SETS[set]).find((k) => !setBuffers[set]?.[k]);
+  if (next) setTimeout(() => { if (sfxSet === set && ctx) { setBuffer(next); warmSfxSet(); } }, 30);
+}
+
 /** Estado para el laboratorio: contexto y samples cargados. */
 export function audioStatus() {
   return { ctx: ctx ? ctx.state : "sin contexto", loaded: Object.keys(samples).length, total: SAMPLE_SFX.length };
@@ -312,6 +348,7 @@ export function unlockAudio() {
         synthBuffers[k] = b;
       }
       loadSamples();
+      warmSfxSet(); // el hoyo pudo pedir su conjunto antes de haber contexto
     }
     // suspended o interrupted (iPhone al volver de otra app)
     if (ctx.state !== 'running') ctx.resume?.().catch(() => {});
@@ -351,38 +388,69 @@ export function setMusicVolume(v) {
   if (ctx && musicBus) musicBus.gain.setTargetAtTime(MUSIC * musicVolume, ctx.currentTime, 0.1);
 }
 
-// ---- música de fondo: archivos en /audio/music/<pista>.mp3 (bucle con fundido) ----
+// ---- música de fondo: archivos en /audio/music/<pista>.mp3 (bucle con fundido) o pistas compuestas por código ----
 // Si el archivo no existe, no suena nada y no hay error: así se puede probar pista a pista.
 const musicCache = {};
 let music = null; // { name, src, g }
 let musicWant = null; // pista pedida (por si llega la descarga tarde)
+let musicSeq = 0; // sube en cada setMusic/stopMusic: solo la última petición puede arrancar una pista
+// pistas compuestas por código (se calculan una vez, ver audio/arcadeMusic.js)
+const COMPOSED = { arcade: () => import('./audio/arcadeMusic.js').then((m) => m.renderArcadeMusic(ctx)) };
 
-/** Pone una pista en bucle ('lobby' | 'game'). Sin nombre, la para con un fundido. */
+/** Pista que suena en un hoyo: la de su tema o, si no tiene, la de partida. */
+export const themeMusic = (theme) => theme?.music ?? 'game';
+
+/** Pone una pista en bucle ('lobby' | 'game' | 'arcade'). Sin nombre, la para con un fundido. */
 export async function setMusic(name) {
+  const seq = ++musicSeq;
   musicWant = name || null;
+  // fuera de la partida no hace falta guardar las compuestas (unos 10 MB cada una)
+  if (name === 'lobby') for (const k of Object.keys(COMPOSED)) delete musicCache[k];
   if (music && music.name === name) return;
   stopMusicNow(1.2);
   if (!ctx || !name || finale) return;
   try {
     if (!musicCache[name]) {
-      musicCache[name] = fetch(`/audio/music/${name}.mp3`)
+      musicCache[name] = COMPOSED[name]?.() ?? fetch(`/audio/music/${name}.mp3`)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sin pista'))))
         .then((a) => ctx.decodeAudioData(a));
     }
     const buf = await musicCache[name];
-    if (musicWant !== name || !ctx || finale) return;
+    if (seq !== musicSeq || !ctx || finale) return;
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
     const g = ctx.createGain();
     g.gain.value = 0;
     g.gain.setTargetAtTime(1, ctx.currentTime, 0.6);
-    src.connect(g).connect(musicBus);
+    src.connect(g);
+    (COMPOSED[name] ? widen(g) : g).connect(musicBus);
     src.start();
     music = { name, src, g };
   } catch {
     delete musicCache[name];
+    // si no se puede calcular, suena la de partida (y no se reintenta en cada toque)
+    if (COMPOSED[name] && seq === musicSeq) setMusic('game');
   }
+}
+
+/** Anchura estéreo para una pista mono: suma una copia retrasada a un lado y la resta al otro (en mono se anula). */
+function widen(input) {
+  const out = ctx.createChannelMerger(2);
+  input.connect(out, 0, 0);
+  input.connect(out, 0, 1);
+  const hp = ctx.createBiquadFilter(); // los graves se quedan en el centro
+  hp.type = 'highpass';
+  hp.frequency.value = 300;
+  const late = ctx.createDelay(0.05);
+  late.delayTime.value = 0.013;
+  input.connect(hp).connect(late);
+  [0.4, -0.4].forEach((amount, side) => {
+    const g = ctx.createGain();
+    g.gain.value = amount;
+    late.connect(g).connect(out, 0, side);
+  });
+  return out;
 }
 
 function stopMusicNow(fade = 0.5) {
@@ -397,6 +465,7 @@ function stopMusicNow(fade = 0.5) {
 }
 
 export function stopMusic() {
+  musicSeq++;
   musicWant = null;
   if (ctx) stopMusicNow();
 }
@@ -406,9 +475,11 @@ export function isMuted() {
 }
 
 function play(name, { vol = 1, rate = 1, wet = true, pan = 0 } = {}) {
-  if (!ctx || !buffers[name] || finale) return;
+  if (!ctx || finale) return;
+  const buffer = setBuffer(name) ?? buffers[name];
+  if (!buffer) return;
   const src = ctx.createBufferSource();
-  src.buffer = buffers[name];
+  src.buffer = buffer;
   src.playbackRate.value = rate;
   const g = ctx.createGain();
   g.gain.value = vol;
@@ -1051,7 +1122,12 @@ const roulette = {
 export const sfx = {
   hit: (power) => play('putt', { vol: 0.35 + power * 0.65, rate: vary() * (0.94 + power * 0.12) }),
   wall: (strength) => play('wall', { vol: Math.min(1, 0.15 + strength / 9), rate: vary(0.1) }),
-  bumper: () => play('bumper', { vol: 0.7, rate: vary(0.08) }),
+  bumper: () => {
+    if (sfxSource('bumperCoil') === 'global') return play('bumper', { vol: 0.7, rate: vary(0.08) });
+    // recreativa: solenoide fijo y campana que sube por la escala en los golpes seguidos
+    play('bumperCoil', { vol: 0.8, rate: vary(0.06), wet: false });
+    play('bumper', { vol: 0.7, rate: bumperRun.hit(ctx?.currentTime ?? 0) });
+  },
   cup: () => play('cup', { vol: 0.9 }),
   sand: () => play('sand', { vol: 0.8, rate: vary(0.1) }),
   boost: () => play('boost', { vol: 0.7 }),
@@ -1179,7 +1255,7 @@ function duckAmbient(secs) {
   p.setTargetAtTime(1, t + Math.max(0.2, secs), 0.4);
 }
 
-/** Sonido ambiente según el hoyo: pájaros, olas, viento, grillos, grada de estadio, sala de casino o bosque rúnico. */
+/** Sonido ambiente según el hoyo: pájaros, olas, viento, grillos, grada de estadio, sala de casino, bosque rúnico o sala recreativa. */
 export function setAmbient(kind) {
   stopAmbient();
   const seq = ++ambientSeq;
@@ -1254,6 +1330,9 @@ function playChants(amb, g, seq) {
   });
 }
 
+// Sin fondos continuos (ruido de viento, olas, agua o zumbidos): sonaban como un siseo sin fin en casi todos los mapas y el
+// usuario los quitó. Solo sonidos sueltos; viento y espacio se quedan en silencio. La grada es la excepción: solo
+// se sintetiza si faltan sus cánticos.
 function synthAmbient(kind, g, amb) {
   const timers = amb.timers;
   const chirp = () => {
@@ -1341,8 +1420,8 @@ function synthAmbient(kind, g, amb) {
     };
     timers.push(setTimeout(shout, 3000));
   } else if (kind === 'casino') {
-    // sala de casino: murmullo de gente (ruido paso banda, más grave y recogido que la grada) con dos vaivenes lentos;
-    // de vez en cuando, lejos, el tintineo de una máquina (campanitas que suben) y el clac de unas fichas en la mesa
+    // sala de casino: de vez en cuando, lejos, el tintineo de una máquina (campanitas que suben) y el clac de unas fichas
+    // en la mesa
     const n = SR * 8;
     const b = ctx.createBuffer(1, n, SR);
     const d = b.getChannelData(0);
@@ -1351,27 +1430,6 @@ function synthAmbient(kind, g, amb) {
       lp += 0.18 * (Math.random() * 2 - 1 - lp);
       d[i] = lp * 1.8;
     }
-    src = ctx.createBufferSource();
-    src.buffer = b;
-    src.loop = true;
-    const f = ctx.createBiquadFilter();
-    f.type = 'bandpass';
-    f.frequency.value = 420;
-    f.Q.value = 0.7;
-    const bed = ctx.createGain();
-    bed.gain.value = 0.6;
-    src.connect(f).connect(bed).connect(g);
-    src.start();
-    const lfo = (rate, depth, param) => {
-      const o = ctx.createOscillator(), a = ctx.createGain();
-      o.frequency.value = rate;
-      a.gain.value = depth;
-      o.connect(a).connect(param);
-      o.start();
-      lfos.push(o);
-    };
-    lfo(0.11, 0.18, bed.gain);
-    lfo(0.05, 90, f.frequency);
     // máquina lejana: 4-7 campanitas en escala mayor, amortiguadas (paso bajo) y con su eco corto
     const far = ctx.createBiquadFilter();
     far.type = 'lowpass';
@@ -1422,75 +1480,8 @@ function synthAmbient(kind, g, amb) {
       timers.push(setTimeout(clack, 3000 + Math.random() * 6000));
     };
     timers.push(setTimeout(clack, 1500));
-  } else if (kind === 'space') {
-    // cabina de la estación: zumbido muy grave y casi inaudible (sin viento ni aire), con un leve vaivén
-    const hum = ctx.createBiquadFilter();
-    hum.type = 'lowpass';
-    hum.frequency.value = 220;
-    const bed = ctx.createGain();
-    bed.gain.value = 0.5;
-    hum.connect(bed).connect(g);
-    for (const [f, a] of [[48, 0.7], [96.5, 0.25]]) {
-      const o = ctx.createOscillator(), og = ctx.createGain();
-      o.frequency.value = f;
-      og.gain.value = a;
-      o.connect(og).connect(hum);
-      o.start();
-      lfos.push(o);
-    }
-    const sw = ctx.createOscillator(), sa = ctx.createGain();
-    sw.frequency.value = 0.07;
-    sa.gain.value = 0.15;
-    sw.connect(sa).connect(bed.gain);
-    sw.start();
-    lfos.push(sw);
   } else if (kind === 'runas') {
-    // bosque nocturno de ruinas: viento grave que sube y baja, agua lejana, gotas sueltas y, muy tenue, el zumbido y la
-    // campanilla de las runas. Sintetizado A CIEGAS: no se ha escuchado.
-    const n = SR * 8;
-    const b = ctx.createBuffer(1, n, SR);
-    const d = b.getChannelData(0);
-    let lp = 0;
-    for (let i = 0; i < n; i++) {
-      lp += 0.05 * (Math.random() * 2 - 1 - lp);
-      d[i] = lp * 1.5;
-    }
-    src = ctx.createBufferSource();
-    src.buffer = b;
-    src.loop = true;
-    const lfo = (rate, depth, param) => {
-      const o = ctx.createOscillator(), a = ctx.createGain();
-      o.frequency.value = rate;
-      a.gain.value = depth;
-      o.connect(a).connect(param);
-      o.start();
-      lfos.push(o);
-    };
-    // el mismo ruido por dos caminos: el viento (grave) y el arroyo (una banda estrecha y bajita)
-    const layer = (type, freq, q, level) => {
-      const f = ctx.createBiquadFilter(), a = ctx.createGain();
-      f.type = type;
-      f.frequency.value = freq;
-      f.Q.value = q;
-      a.gain.value = level;
-      src.connect(f).connect(a).connect(g);
-      return { f, a };
-    };
-    const wind = layer('lowpass', 320, 0.7, 0.85);
-    const stream = layer('bandpass', 1300, 1.2, 0.12);
-    lfo(0.06, 120, wind.f.frequency);
-    lfo(0.09, 0.3, wind.a.gain);
-    lfo(0.7, 250, stream.f.frequency);
-    for (const [f, a] of [[110, 0.035], [164.8, 0.02]]) {
-      const o = ctx.createOscillator(), og = ctx.createGain();
-      o.frequency.value = f;
-      og.gain.value = a;
-      o.connect(og).connect(g);
-      o.start();
-      lfos.push(o);
-      lfo(f / 2000, a * 0.6, og.gain);
-    }
-    src.start();
+    // bosque nocturno de ruinas: gotas sueltas y, muy tenue, la campanilla de las runas
     /** Nota suelta que se apaga; `to` desliza el tono (la gota). */
     const ping = (t, f, vol, dur, to) => {
       const o = ctx.createOscillator(), e = ctx.createGain();
@@ -1519,38 +1510,50 @@ function synthAmbient(kind, g, amb) {
       timers.push(setTimeout(chime, 9000 + Math.random() * 11000));
     };
     timers.push(setTimeout(chime, 4000));
+  } else if (kind === 'arcade') {
+    // sala recreativa lejana: de vez en cuando, unas notas de una máquina al fondo
+    // al fondo de la sala: todo pasa por un paso bajo
+    const far = ctx.createBiquadFilter();
+    far.type = 'lowpass';
+    far.frequency.value = 1500;
+    far.connect(g);
+    const scale = [57, 60, 62, 64, 67, 69, 72, 74, 76]; // la menor pentatónica: no choca con la música
+    const blips = () => {
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const count = 2 + Math.floor(Math.random() * 4);
+      let k = 2 + Math.floor(Math.random() * 5);
+      const pace = 0.08 + Math.random() * 0.06;
+      const vol = 0.03 + Math.random() * 0.04;
+      for (let i = 0; i < count; i++, k += dir) {
+        const at = t + i * pace;
+        const o = ctx.createOscillator(), e = ctx.createGain();
+        o.type = 'square';
+        o.frequency.value = note(scale[Math.max(0, Math.min(scale.length - 1, k))]);
+        e.gain.setValueAtTime(0, at);
+        e.gain.linearRampToValueAtTime(vol, at + 0.006);
+        e.gain.linearRampToValueAtTime(0, at + pace * 0.9);
+        o.connect(e).connect(far);
+        o.start(at);
+        o.stop(at + pace);
+      }
+      timers.push(setTimeout(blips, 3500 + Math.random() * 7000));
+    };
+    timers.push(setTimeout(blips, 2000));
   } else if (kind === 'birds') {
     const loop = () => {
       chirp();
       timers.push(setTimeout(loop, 1800 + Math.random() * 4000));
     };
     timers.push(setTimeout(loop, 800));
-  } else {
-    // olas o viento: ruido filtrado con un vaivén lento
-    const n = SR * 8;
-    const b = ctx.createBuffer(1, n, SR);
-    const d = b.getChannelData(0);
-    let lp = 0;
-    for (let i = 0; i < n; i++) {
-      lp += 0.05 * (Math.random() * 2 - 1 - lp);
-      const swell = kind === 'waves' ? 0.35 + 0.65 * Math.pow(Math.sin((Math.PI * i) / n), 2) : 0.6;
-      d[i] = lp * 2.5 * swell;
-    }
-    src = ctx.createBufferSource();
-    src.buffer = b;
-    src.loop = true;
-    const f = ctx.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = kind === 'waves' ? 900 : 500;
-    src.connect(f).connect(g);
-    src.start();
-    if (kind === 'waves') {
-      const loop = () => {
-        chirp();
-        timers.push(setTimeout(loop, 5000 + Math.random() * 6000));
-      };
-      timers.push(setTimeout(loop, 3000));
-    }
+  } else if (kind === 'waves') {
+    // playa: gaviotas sueltas
+    const loop = () => {
+      chirp();
+      timers.push(setTimeout(loop, 5000 + Math.random() * 6000));
+    };
+    timers.push(setTimeout(loop, 3000));
   }
   if (kind === 'crickets') {
     const loop = () => {
@@ -1645,6 +1648,18 @@ export function stopAmbient() {
 
 export function stopRolling() {
   if (roll && ctx) roll.g.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+}
+
+/**
+ * Fin de un hoyo (embocar, tiempo o tope de golpes): se apaga lo que suena sin parar, también la música. Los efectos
+ * sueltos siguen (hoyo, resultado). Lo vuelve a encender el hoyo siguiente: setMusic al abrir su pantalla y el ambiente
+ * con el primer toque.
+ */
+export function endHoleAudio() {
+  stopMusic();
+  stopAmbient();
+  stopRolling();
+  setCharge(0);
 }
 
 /** Fin de partida: corta lo que sigue sonando y no deja entrar nada más salvo endJingle. */

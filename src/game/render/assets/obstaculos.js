@@ -18,6 +18,8 @@ import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
 //   mine      roca rojiza facetada / balancín de viga con contrapeso y tirantes / vagoneta de mina con ruedas (sobre los
 //             raíles de makeMoverTrack). Madera, hierro y roca con su dibujo (rustico.js)
 //   casino    pila de fichas de póker / rastrillo de crupier / dado (o fila de dados) de casino
+//   arcade    rebote de pinball (destella y baja su anillo al golpearlo) / flipper con goma de neón / bloque biselado
+//             sobre un raíl con flechas dobles (makeMoverTrack). Si a la ficha le faltan campos, valen los de ARCADE
 // - Lo que se ve es lo que choca: a la altura de la bola la seta mide su radio (como mucho, 4 cm de hueco); el aspa, su
 //   largo y 2 · WALL_HALF de grueso (como mucho, 1,2 cm de hueco a cada lado); y el bloque, su planta (la barca lleva
 //   las esquinas achaflanadas 4,5 cm). Lo que sobresale va por encima de la bola.
@@ -28,7 +30,7 @@ import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
 // - El aspa lleva siempre dos colores de aviso (`warn`) a tramos simétricos, para leer el giro en todos los temas.
 // - Sin rng: las irregularidades salen del índice. La calidad solo cambia las caras.
 
-export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine', 'rune'];
+export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine', 'rune', 'arcade'];
 export const OBSTACLE_CALLS = 1;
 /**
  * Tope de triángulos por pieza. Antes, en todas las calidades: seta 2.740 (2.540 con lava), aspa 364 y bloque 24, en
@@ -861,6 +863,49 @@ const BUMPERS = {
     const mid = y + 0.02 + (H - y - 0.02) * 0.45;
     gem(b, [0, mid, 0], r * 0.32, H - mid, mid - y - 0.018, 6, paint(s.warn[0], 0.5), light);
   },
+  // rebote de pinball: base metálica, cuello luminoso, anillo de solenoide, tapa ancha abombada con bombillitas y disco
+  // central encendido. b.parts marca lo que se anima al golpearlo (aHit: 1 destella; 2 destella y baja)
+  arcade(b, r, H, s, unused, L, index) {
+    const main = s.lamps[index % s.lamps.length];
+    const n = SIDES[L], capY = H - 0.15, metal = paint(s.body), dark = shade(s.body, 0.6), steel = paint(s.trim);
+    const neck = paint(main, s.glow * 0.75), light = paint(main, s.glow), white = blend(main, 0xffffff, 0.7, s.glow);
+    const part = (value, draw) => {
+      const from = b.pos.length / 3;
+      draw();
+      b.parts.push([from, b.pos.length / 3, value]);
+    };
+    b.parts = [];
+    lathe(b, n, [
+      [r * 1.03, 0, r * 1.03, 0.03, steel],
+      [r, 0.03, r, 0.18, dark, metal],
+      [r, 0.18, r * 0.9, 0.2, steel],
+      [r * 0.9, 0.2, r * 0.7, 0.2, dark],
+    ]);
+    part(1, () => lathe(b, n, [[r * 0.7, 0.2, r * 0.7, capY, neck, light]]));
+    // anillo: aro metálico que abraza el cuello, justo bajo la tapa
+    part(2, () => lathe(b, n, [
+      [r * 0.68, capY - 0.07, r * 0.94, capY - 0.07, dark],
+      [r * 0.94, capY - 0.07, r * 0.94, capY - 0.035, steel],
+      [r * 0.94, capY - 0.035, r * 0.68, capY - 0.035, steel],
+    ]));
+    lathe(b, n, [[r * 0.68, capY, r * 1.14, capY, shade(s.body, 0.8)]]);
+    part(1, () => lathe(b, n, [
+      [r * 1.14, capY, r * 1.14, capY + 0.045, light],
+      [r * 1.14, capY + 0.045, r * 0.95, capY + 0.095, shade(main, 0.85, s.glow * 0.3), shade(main, 0.95, s.glow * 0.35)],
+      [r * 0.95, capY + 0.095, r * 0.55, H - 0.012, shade(main, 0.7, s.glow * 0.2), shade(main, 0.85, s.glow * 0.3)],
+    ]));
+    lathe(b, n, [[r * 0.55, H - 0.012, r * 0.44, H - 0.012, steel], [r * 0.44, H - 0.012, r * 0.4, H, steel]]);
+    part(1, () => {
+      lathe(b, n, [[r * 0.4, H, 0, H, light, white]]);
+      // bombillitas en el hombro de la tapa, en el centro de sus caras
+      const count = L === 'low' ? 8 : 10, t = 0.4, R = r * (0.95 - 0.4 * t), y = capY + 0.095 + (H - 0.012 - capY - 0.095) * t;
+      const up = r * 0.4, rise = H - 0.012 - capY - 0.095;
+      for (let k = 0; k < count; k++) {
+        const a = (Math.floor((k / count) * n) + 0.5) * (TAU / n);
+        dot(b, polar(R * Math.cos(Math.PI / n), a, y), [Math.cos(a) * rise, up, Math.sin(a) * rise], r * 0.075, DOT_SIDES[L], white, 0.006);
+      }
+    });
+  },
 };
 
 // ---------- aspas ----------
@@ -871,6 +916,51 @@ function hub(b, L, top, segs, flat = false) {
 }
 
 const SPINNERS = {
+  // flipper: cuerpo de metal con la goma de neón a todo el largo (lo que toca la bola) y, encima, dos palas afiladas
+  arcade(b, len, s, main, L) {
+    const H = WALL_HALF, end = len / 2, y0 = SPINNER_LIFT, top = SPINNER_LIFT + SPINNER_H, ch = 0.035;
+    const skirt = paint(s.warn[1]), rubber = paint(s.warn[0], s.warnGlow), steel = paint(s.trim), light = paint(main, s.glow);
+    // sección de la barra: [y, z] de un costado al otro, y el color de cada banda
+    const side = [[y0, H], [0.11, H], [0.24, H], [top - ch, H], [top, H - ch]];
+    const ring = [...side, ...side.map(([y, z]) => [y, -z]).reverse()];
+    const bands = [skirt, rubber, skirt, steel, shade(s.body, 1.2), steel, skirt, rubber, skirt];
+    for (let k = 0; k + 1 < ring.length; k++) {
+      const [ya, za] = ring[k], [yb, zb] = ring[k + 1];
+      quad(b, [-end, ya, za], [end, ya, za], [end, yb, zb], [-end, yb, zb], bands[k]);
+    }
+    // tapas: abanico desde el centro de la sección (sus costados tienen varios puntos en línea)
+    const mid = [(y0 + top) / 2, 0];
+    for (let k = 0; k < ring.length; k++) {
+      const q = ring[k], r = ring[(k + 1) % ring.length];
+      tri(b, [end, ...mid], [end, ...r], [end, ...q], skirt);
+      tri(b, [-end, ...mid], [-end, ...q], [-end, ...r], skirt);
+    }
+    // palas: anchas junto al eje y redondeadas en la punta, con canto de neón y tornillo
+    const far = end - 0.012, deck = top + 0.07;
+    const half = [[HUB_R * 0.8, H - 0.012], [Math.max(HUB_R * 0.9, far - 0.09), H * 0.55], [far - 0.03, H * 0.42], [far, H * 0.18]];
+    const outline = [...half, ...half.map(([x, z]) => [x, -z]).reverse()];
+    for (const g of [-1, 1]) {
+      // en el lado -x se recorre al revés para que las caras sigan mirando hacia fuera
+      const pts = g > 0 ? outline : [...outline].reverse();
+      const at = ([x, z], y) => [g * x, y, z];
+      for (let k = 0; k < pts.length; k++) {
+        const p = pts[k], q = pts[(k + 1) % pts.length];
+        quad(b, at(p, top), at(q, top), at(q, deck), at(p, deck), light);
+      }
+      for (let k = 1; k + 1 < pts.length; k++) tri(b, at(pts[0], deck), at(pts[k], deck), at(pts[k + 1], deck), steel);
+      dot(b, [g * (far - 0.06), deck, 0], [0, 1, 0], H * 0.24, DOT_SIDES[L], paint(s.body), 0.002, 0.3);
+    }
+    hub(b, L, 0.56, [
+      [1, 0, 1, 0.12, skirt],
+      [1, 0.12, 1, 0.24, rubber],
+      [1, 0.24, 0.8, 0.3, skirt],
+      [0.62, 0.3, 0.62, 0.8, shade(s.body, 0.8), paint(s.body)],
+      [0.86, 0.8, 0.86, 0.88, light],
+      [0.86, 0.88, 0.55, 1, steel],
+      [0.55, 1, 0, 1, paint(s.body)],
+    ]);
+    dot(b, [0, 0.56, 0], [0, 1, 0], HUB_R * 0.3, DOT_SIDES[L], rubber, 0.002, 0.4);
+  },
   // balancín: viga a tramos claros y oscuros con zunchos, sobre un poste con herraje; dos tirantes de hierro a las
   // puntas y, en una, el contrapeso (una piedra zunchada, por encima de la bola)
   mine(b, len, s, main, L) {
@@ -1153,6 +1243,31 @@ const SPINNERS = {
 // Planta w x d (la de choque), con los adornos pegados a cada cara. Hasta MOVER_TOP de alto.
 
 const MOVERS = {
+  // bloque de metal biselado con filo de neón, tornillos en las esquinas y flechas dobles en la tapa hacia donde va
+  arcade(b, w, d, s, main, L, index, axis) {
+    const h = MOVER_H, ch = 0.04, light = paint(main, s.glow), steel = paint(s.trim);
+    block(b, w, h, d, ch, shade(s.body, 0.6), paint(s.body), shade(s.body, 1.25));
+    for (const f of faces(w, d)) {
+      strip(b, onFace(f, 0.015, h - ch - 0.02), onFace(f, f.len - 0.015, h - ch - 0.02), f.n, 0.016, light);
+      strip(b, onFace(f, 0.05, 0.05), onFace(f, f.len - 0.05, 0.05), f.n, 0.008, steel);
+    }
+    const x = w / 2 - ch - 0.03, z = d / 2 - ch - 0.03, up = [0, 1, 0], y = h + 0.003;
+    for (const g of [-1, 1]) {
+      strip(b, [-x, y, g * z], [x, y, g * z], up, 0.01, light);
+      strip(b, [g * x, y + 0.001, -z], [g * x, y + 0.001, z], up, 0.01, light);
+      for (const e of [-1, 1]) dot(b, [g * (x - 0.04), h, e * (z - 0.04)], up, 0.018, 6, steel, 0.004, 0.4);
+    }
+    // flechas: en la tapa, a lo largo del eje del recorrido
+    const [along, across] = axis === 'x' ? [x, z] : [z, x];
+    const at = (u, v) => (axis === 'x' ? [u, y + 0.002, v] : [v, y + 0.002, u]);
+    const size = Math.max(0.03, Math.min(0.07, across - 0.07, (along - 0.06) / 3));
+    for (const g of [-1, 1]) {
+      for (const k of [1, 2]) {
+        const u = k * size * 1.1;
+        for (const e of [-1, 1]) strip(b, at(g * u, e * size), at(g * (u + size * 0.8), 0), up, 0.009, paint(s.warn[0], s.warnGlow));
+      }
+    }
+  },
   // vagoneta de mina: caja de tablas con cercos y esquineras de hierro, ruedas en las dos caras que siguen los raíles y
   // un montón de mineral con pepitas. La caja llega a la altura de la bola en todo el contorno
   mine(b, w, d, s, main, L, index, axis = 'x') {
@@ -1475,9 +1590,54 @@ const MOVERS = {
 
 // ---------- API ----------
 
+/** Valores de la ficha arcade para los campos que falten. */
+// (lamps: las luces del rebote, cian, magenta y amarillo por índice, aparte de los colores de aspa y bloque)
+const ARCADE = { colors: [0x35d6ff, 0xff4fd8, 0xffd23f], lamps: [0x35d6ff, 0xff4fd8, 0xffd23f], body: 0x2a3050, trim: 0x8a92b0, warn: [0xffd07a, 0x16142a], glow: 0.9, warnGlow: 0.6 };
+const styleOf = (style) => (style?.kind === 'arcade' ? { ...ARCADE, ...style } : style);
+/** squash con el que el destello va a tope (GolfGame pone 0,18 y course.js lo encoge un 15 % por fotograma). */
+const HIT_FULL = 0.15;
+/** Lo que baja el anillo del rebote al golpearlo (m). */
+const HIT_DROP = 0.06;
+
+/**
+ * El material de siempre más el golpe del pinball: uHit (0..1, propio de cada seta) enciende las partes marcadas en aHit
+ * y baja el anillo (aHit = 2). Sigue siendo una malla y una llamada.
+ */
+function pinballMaterial() {
+  const mat = glowLambert(), glow = mat.onBeforeCompile, uHit = { value: 0 };
+  mat.onBeforeCompile = (sh) => {
+    glow(sh);
+    sh.uniforms.uHit = uHit;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aHit;\nuniform float uHit;\nvarying float vHit;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  transformed.y -= step(1.5, aHit) * uHit * ${HIT_DROP};\n  vHit = step(0.5, aHit) * uHit;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vHit;')
+      .replace('totalEmissiveRadiance += vColor.rgb * vGlow;', 'totalEmissiveRadiance += vColor.rgb * vGlow;\n  totalEmissiveRadiance += vColor.rgb * vHit * 1.3;');
+  };
+  mat.customProgramCacheKey = () => 'arcade-bumper';
+  mat.userData.hit = uHit;
+  return mat;
+}
+
+/**
+ * Lee el golpe del propio objeto (userData.squash, que pone GolfGame y course.js va apagando) justo antes de dibujarlo:
+ * así course.js y GolfGame no cambian.
+ */
+function wireHit(group, mesh, b) {
+  const hit = new Float32Array(b.pos.length / 3);
+  for (const [from, to, value] of b.parts) hit.fill(value, from, to);
+  mesh.geometry.setAttribute('aHit', new THREE.BufferAttribute(hit, 1));
+  const uHit = mesh.material.userData.hit;
+  mesh.onBeforeRender = () => {
+    const k = (group.userData.squash ?? 0) / HIT_FULL;
+    uHit.value = k < 0.01 ? 0 : Math.min(1, k);
+  };
+}
+
 function finish(b, name, level = 'low') {
   // con superficies apuntadas (familia mine) el material lleva su dibujo; si no, el de siempre
-  const mat = b.surf ? rusticMaterial(decorLevel(level)) : glowLambert();
+  const mat = b.surf ? rusticMaterial(decorLevel(level)) : b.parts ? pinballMaterial() : glowLambert();
   mat.transparent = true; // el juego baja su opacidad cuando tapa la bola
   const mesh = new THREE.Mesh(b.surf ? rusticGeometry(b) : b.geometry(), mat);
   mesh.name = name;
@@ -1485,14 +1645,15 @@ function finish(b, name, level = 'low') {
   const group = new THREE.Group();
   group.add(mesh);
   group.userData.mats = [mat];
+  if (b.parts) wireHit(group, mesh, b);
   return group;
 }
 const familyOf = (style) => (OBSTACLE_KINDS.includes(style.kind) ? style.kind : 'mushroom');
 const mainOf = (style, index) => style.colors[index % style.colors.length];
 
 /** Seta rebotadora con el pie en el origen. r = radio de choque. style = theme.decor.obstacles. */
-export function makeBumper({ r, level, style, index = 0 }) {
-  const b = new DecorBuilder();
+export function makeBumper({ r, level, style: ficha, index = 0 }) {
+  const b = new DecorBuilder(), style = styleOf(ficha);
   BUMPERS[familyOf(style)](b, r, bumperHeight(r), style, mainOf(style, index), decorLevel(level), index);
   return finish(b, 'obstacle-bumper', level);
 }
@@ -1501,8 +1662,8 @@ export function makeBumper({ r, level, style, index = 0 }) {
  * Aspa giratoria con el eje en el origen y la barra a lo largo de x. len = largo de choque; half = medio grueso de
  * choque (el de las paredes salvo que el aspa lleve el suyo: course.spinners[i].half, la barra de futbolín).
  */
-export function makeSpinner({ len, level, style, index = 0, half = WALL_HALF }) {
-  const b = new DecorBuilder();
+export function makeSpinner({ len, level, style: ficha, index = 0, half = WALL_HALF }) {
+  const b = new DecorBuilder(), style = styleOf(ficha);
   SPINNERS[familyOf(style)](b, len, style, mainOf(style, index), decorLevel(level), half);
   return finish(b, 'obstacle-spinner', level);
 }
@@ -1511,8 +1672,8 @@ export function makeSpinner({ len, level, style, index = 0, half = WALL_HALF }) 
  * Bloque móvil con la base en el origen, de planta w x d (la de choque). La misma malla en las tres calidades; level y
  * axis (por dónde se mueve) solo los usa la vagoneta: su dibujo y las caras que llevan ruedas.
  */
-export function makeMover({ w, d, style, index = 0, level = 'low', axis = 'x' }) {
-  const b = new DecorBuilder();
+export function makeMover({ w, d, style: ficha, index = 0, level = 'low', axis = 'x' }) {
+  const b = new DecorBuilder(), style = styleOf(ficha);
   MOVERS[familyOf(style)](b, w, d, style, mainOf(style, index), 'low', index, axis);
   return finish(b, 'obstacle-mover', level);
 }
@@ -1522,12 +1683,34 @@ export const TRACK_H = 0.014;
 /** Tope de triángulos de la vía de una vagoneta. */
 export const TRACK_BUDGET = 260;
 
+/** Raíl del bloque arcade: chapa oscura, dos perfiles de acero y flechas dobles hacia fuera en cada extremo. */
+function arcadeTrack(m, s) {
+  const b = new DecorBuilder(), [along, across] = m.axis === 'x' ? [m.w, m.d] : [m.d, m.w];
+  // mismo margen que la vía de la mina: el raíl no atraviesa los muros que cierran el recorrido
+  const L = m.range + along / 2 + 0.05, half = Math.max(0.08, across / 2 - 0.04), up = [0, 1, 0], y = TRACK_H * 0.6;
+  box(b, [-L, L], [-0.004, TRACK_H * 0.4], [-half, half], shade(s.body, 0.5), shade(s.body, 0.7));
+  for (const g of [-1, 1]) box(b, [-L, L], [-0.004, TRACK_H], [g * half - 0.016, g * half + 0.016], shade(s.trim, 0.7), paint(s.trim));
+  const size = Math.min(0.1, half - 0.035), light = paint(s.warn[0], s.warnGlow);
+  for (const g of [-1, 1]) {
+    for (const k of [0, 1]) {
+      const tip = g * (L - 0.04 - k * 0.11);
+      for (const e of [-1, 1]) strip(b, [tip - g * size * 0.8, y, e * size], [tip, y, 0], up, 0.014, light);
+    }
+  }
+  const mesh = new THREE.Mesh(b.geometry(), glowLambert());
+  mesh.name = 'mover-track';
+  mesh.receiveShadow = true;
+  if (m.axis !== 'x') mesh.rotation.y = Math.PI / 2;
+  return mesh;
+}
+
 /**
- * Vía de una vagoneta (familia mine; las demás no llevan): dos raíles y traviesas casi a ras del césped, a lo largo de
- * todo el recorrido del bloque (m.range a cada lado de su centro). Quieta, con el centro del recorrido en el origen.
+ * Vía de una vagoneta (familia mine; la arcade lleva su raíl y las demás nada): dos raíles y traviesas casi a ras del
+ * césped, a lo largo de todo el recorrido del bloque (m.range a cada lado de su centro). Quieta, con el centro del recorrido en el origen.
  * Devuelve la malla, o null si el tema no la lleva.
  */
 export function makeMoverTrack(m, style, level = 'medium') {
+  if (style?.kind === 'arcade') return arcadeTrack(m, styleOf(style));
   if (style?.kind !== 'mine') return null;
   const b = new DecorBuilder(), surf = rusticSurf(b), [along, across] = m.axis === 'x' ? [m.w, m.d] : [m.d, m.w];
   const L = m.range + along / 2 + 0.05, gauge = across / 2 - 0.02, n = Math.max(4, Math.min(12, Math.round((2 * L) / 0.24)));

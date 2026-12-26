@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 
-// N4 (2026-11-23): suelo y montañas de los temas neón (neon, neonPink, cyber2078 / hoyo 15). Solo dibujo:
+// N4 (2026-11-23): suelo y montañas de los temas neón (neon, cyber2078 / hoyo 15). Solo dibujo:
 // - las montañas de delante ya no tapan la parte baja de la ciudad lejana (la base de las torres se ve desde el
 //   centro del hoyo); la sierra queda detrás del anillo de la ciudad;
 // - suelo con rejilla de neón de brillo suave en el color del tema, apagada bajo la pista;
@@ -169,9 +169,9 @@ test('presupuesto: triángulos del terreno por calidad bajo el tope y sin llamad
   assert.ok(NEON_TERRAIN.tris.high <= 34000, 'tope de Alto');
   // objetos que se dibujan, medidos antes de N4 (mismo rng): el suelo y las montañas son la misma malla de siempre
   const DRAWS = {
-    low: { 'Looping Neón': 43, 'Doble Looping': 42, 'Tubos Neón': 43, Cyberpunk2078: 50 },
-    medium: { 'Looping Neón': 48, 'Doble Looping': 47, 'Tubos Neón': 48, Cyberpunk2078: 51 },
-    high: { 'Looping Neón': 52, 'Doble Looping': 52, 'Tubos Neón': 49, Cyberpunk2078: 56 },
+    low: { 'Looping Neón': 43, 'Doble Looping': 42, 'Tubos Neón': 43, Cyberpunk2078: 50, 'Salón Arcade': 39 },
+    medium: { 'Looping Neón': 48, 'Doble Looping': 47, 'Tubos Neón': 48, Cyberpunk2078: 51, 'Salón Arcade': 48 },
+    high: { 'Looping Neón': 52, 'Doble Looping': 52, 'Tubos Neón': 49, Cyberpunk2078: 56, 'Salón Arcade': 51 },
   };
   const measured = {};
   for (const level of LEVELS)
@@ -193,7 +193,7 @@ test('presupuesto: triángulos del terreno por calidad bajo el tope y sin llamad
 });
 
 test('suelo: rejilla de neón con brillo suave del color del tema, apagada bajo la pista', () => {
-  for (const k of ['neon', 'neonPink', 'cyber2078']) {
+  for (const k of ['neon', 'cyber2078']) {
     const [c] = neonCourses(); // los tres temas neón, sobre el hoyo neón en juego
     const theme = THEMES[k];
     const scene = new THREE.Scene();

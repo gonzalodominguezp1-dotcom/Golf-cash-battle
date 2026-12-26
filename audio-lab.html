@@ -49,10 +49,14 @@
     <p class="note">▶ suena el efecto. En los que tienen alternativas (a, b, c), pulsa ▶ en cada una y marca 👍 la que quieras.</p>
     <div id="fx"></div>
 
+    <h2>Efectos de recreativa (tema neón)</h2>
+    <p class="note">Síntesis propia. Pulsa «bumper» varias veces seguidas: la campana sube por la escala y vuelve abajo tras 1,5 s sin golpes.</p>
+    <div id="arcade"></div>
+
     <h2>Interfaz y monedas</h2>
     <div id="ui"></div>
 
-    <h2>Ambiente (síntesis; sin archivos todavía)</h2>
+    <h2>Ambiente (síntesis; sin archivos todavía) · «arcade» es el del tema neón</h2>
     <div class="grid" id="ambient"></div>
     <div class="grid" style="margin-top:8px"><button id="amb-stop">Parar ambiente</button></div>
 
@@ -60,10 +64,11 @@
     <div class="grid"><button data-cheer>Grito de la grada</button></div>
 
     <h2>Música</h2>
-    <p class="note">Sin archivos todavía: estos botones no suenan nada.</p>
+    <p class="note">Lobby y partida no tienen archivo todavía y no suenan. La de recreativa se compone por código: la primera vez tarda un poco en calcularse.</p>
     <div class="grid">
       <button data-music="lobby">Música lobby</button>
       <button data-music="game">Música partida</button>
+      <button data-music="arcade">Música recreativa (neón)</button>
       <button id="music-stop">Parar música</button>
     </div>
 
@@ -74,7 +79,7 @@
     <script type="module">
       import {
         unlockAudio, setAmbient, stopAmbient, crowdCheer, sfx, setMusic, stopMusic,
-        setVolume, setMusicVolume, setSfxVolume, setAmbientVolume, setUseSamples,
+        setVolume, setMusicVolume, setSfxVolume, setAmbientVolume, setUseSamples, setSfxSet,
         audioStatus, previewFile,
       } from '/src/game/audio.js';
 
@@ -94,7 +99,7 @@
       };
       const ALTS = ["cup", "wall", "bumper", "lip", "sand", "lava"];
       const UI_SFX = { coins: () => sfx.coins(), tap: () => sfx.tap(), tick: () => sfx.tick(), full: () => sfx.full() };
-      const AMBIENTS = ['stadium', 'casino', 'waves', 'birds', 'crickets', 'wind'];
+      const AMBIENTS = ['stadium', 'casino', 'waves', 'birds', 'crickets', 'wind', 'arcade'];
 
       const $ = (s) => document.querySelector(s);
       const votes = JSON.parse(localStorage.getItem('lab-votes') || '{}');
@@ -103,19 +108,21 @@
         const s = audioStatus();
         $('#st').textContent = `contexto: ${s.ctx} · samples cargados: ${s.loaded}/${s.total}`;
       };
-      const play = (fn) => {
+      let labSet = null; // conjunto de efectos puesto; solo se cambia si hace falta (cambiarlo reinicia la racha del bumper)
+      const play = (fn, set = null) => {
         unlockAudio();
+        if (set !== labSet) setSfxSet((labSet = set));
         try { fn(); } catch (e) { console.error(e); }
         status();
       };
-      // fila con ▶ y votos; key = clave guardada, fn = función que suena
-      function voteRow(label, key, fn) {
+      // fila con ▶ y votos; key = clave guardada, fn = función que suena, set = conjunto de efectos del tema
+      function voteRow(label, key, fn, set = null) {
         const row = document.createElement("div");
         row.className = "row";
         row.innerHTML = `<span>${label}</span>`;
         const p = document.createElement("button");
         p.textContent = "▶";
-        p.onclick = () => play(fn);
+        p.onclick = () => play(fn, set);
         const up = document.createElement("button");
         up.textContent = "👍";
         const down = document.createElement("button");
@@ -142,6 +149,11 @@
         } else {
           $("#fx").append(voteRow(k, k, FX[k]));
         }
+      }
+      // los mismos disparadores del juego con el conjunto del tema puesto; las demás filas usan los globales
+      const ARCADE = { ...FX, tick: UI_SFX.tick };
+      for (const k of ['putt', 'wall', 'bumper', 'boost', 'cup', 'fall', 'portal', 'tick']) {
+        $("#arcade").append(voteRow(k, `arcade/${k}`, ARCADE[k], 'arcade'));
       }
       for (const k of Object.keys(UI_SFX)) $("#ui").append(voteRow(k, `ui/${k}`, UI_SFX[k]));
 

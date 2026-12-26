@@ -58,7 +58,7 @@ Fuera:
 
 ## Evidence
 Estado, 2026-12-26, con el túnel:
-- `pnpm test` (repartido en partes): 2641 tests, 2641 bien, 0 mal (ya unido con `main`; es el hoyo 28).
+- `pnpm test` (repartido en partes): 2643 tests, 2643 bien, 0 mal (ya unido con `main`; es el hoyo 28).
 - `vite build`: correcto.
 - Dificultad (1500 partidas simuladas por nivel):
 

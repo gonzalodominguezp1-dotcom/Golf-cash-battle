@@ -45,7 +45,7 @@ import { collectSceneResources, disposeSceneResources } from './render/sceneDisp
 import { recoverEnvironment } from './render/contextRecovery.js';
 import { createRouletteCine } from './render/rouletteCine.js';
 import { setWindField } from './render/assets/wind.js';
-import { crowdCheer, setAmbient, setCharge, setRolling, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
+import { crowdCheer, setAmbient, setCharge, setRolling, setSfxSet, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
 
 // Interruptor de rollback: false devuelve la carga anterior (compileAsync sin esperar y bucle directo).
 export const WARM_GPU = true;
@@ -225,6 +225,7 @@ export class GolfGame {
       stopAmbient();
       stopRolling();
     }
+    setSfxSet(themeOf(course).sfxSet ?? null); // efectos propios del tema del hoyo
     const fast = this.preparedKey != null && this.preparedKey === keyOf(course, skin, instance, getQuality());
     this.preparedKey = null; // una preparación vale para un solo arranque
     // F3: hoyo siguiente preparado con la misma clave (hoyo, skin, acabado y calidad) → intercambio de escenas
@@ -1062,6 +1063,7 @@ export class GolfGame {
       if (this.running) {
         this.running = false;
         this.renderer.setAnimationLoop(null);
+        stopRolling(); // sin bucle nadie la bajaría si la bola aún rodaba (tiempo agotado)
       }
     } else if (!this.running && !this.disposed) this.#startLoop();
   }
@@ -1261,6 +1263,7 @@ export class GolfGame {
     if (PERF) { perf.stopFrames(`hole${this.perfHole ?? 0}`); perf.mark('dispose:start'); }
     setCharge(0);
     stopAmbient();
+    if (this.#played) setSfxSet(null); // un juego preparado que no llegó a jugarse no toca los efectos del que suena
     stopRolling();
     this.running = false;
     this.renderer.setAnimationLoop(null);
@@ -1582,10 +1585,10 @@ export class GolfGame {
     };
   }
 
-  /** Colores del paso por un portal: los del tema solo en los de arco (los demás, morado y naranja, como siempre). */
+  /** Colores del paso por un portal: los del tema solo en los de arco y los de recreativa (los demás, morado y naranja, como siempre). */
   #portalFx() {
     const s = this.theme?.decor?.portal;
-    return s?.kind === 'arch' ? { in: s.in, out: s.out, arch: true } : { in: 0xb46cff, out: 0xffb020, arch: false };
+    return s?.kind === 'arch' || s?.kind === 'arcade' ? { in: s.in, out: s.out, arch: s.kind === 'arch' } : { in: 0xb46cff, out: 0xffb020, arch: false };
   }
 
   /**
@@ -1896,7 +1899,8 @@ export class GolfGame {
 
     this.#onPointerDown = (e) => {
       unlockAudio();
-      if (!this.ambientOn) {
+      // con el hoyo acabado, un toque no enciende el ambiente
+      if (!this.ambientOn && !this.sunk && !this.timedOut && !this.locked) {
         this.ambientOn = true;
         setAmbient(this.theme.sound);
       }

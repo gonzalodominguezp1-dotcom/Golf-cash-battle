@@ -8,7 +8,7 @@
 //   saliendo del sombreador, por píxel, como antes.
 // - Cada tema con su arena o su barro (ficha `bunker` del tema): tono, brillo propio, alto del lomo, granulado fino,
 //   manchas de humedad (barro) y, como mucho, un adorno: piedrecitas (cualquier tema, pocas), conchas (beach y
-//   beachNight), hojas (autumn y jungle) o matas de césped arrancado (turf: calvas de tierra pisada del estadio). En neon, neonPink y cyber2078, la arena se distorsiona (glitch): bandas que se
+//   beachNight), hojas (autumn y jungle) o matas de césped arrancado (turf: calvas de tierra pisada del estadio). En neon y cyber2078, la arena se distorsiona (glitch): bandas que se
 //   desplazan con aberración de color y algún bloque que salta, a pasos lentos (update(t)). Sin destellos ni brillos que
 //   cambien con la vista (revisión del usuario, 2026-12-02).
 // - glacier: nieve polvo, como hoy en el juego. snow (Turbo): arena fría, como hoy en el juego.
@@ -24,7 +24,7 @@ export const BUNKER_FADE = 0.35;
 /** Clave del programa: la misma para todos los temas y calidades. */
 export const BUNKER_PROGRAM = 'bunker-v3';
 /** Temas con adornos de cada forma (y con glitch): ninguna ficha puede salirse de aquí (lo comprueba el test). */
-export const BUNKER_DECO_THEMES = Object.freeze({ shell: ['beach', 'beachNight'], leaf: ['autumn', 'jungle'], turf: ['stadium'], glitch: ['neon', 'neonPink', 'cyber2078'] });
+export const BUNKER_DECO_THEMES = Object.freeze({ shell: ['beach', 'beachNight'], leaf: ['autumn', 'jungle'], turf: ['stadium'], glitch: ['neon', 'cyber2078'] });
 /** Llamadas de dibujo por búnker. */
 export const BUNKER_CALLS = 1;
 

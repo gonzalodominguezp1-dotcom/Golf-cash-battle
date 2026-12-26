@@ -20,6 +20,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [La Galaxia Arcoíris](ftd/mapa-galaxia-arcoiris.md): hoyo 24, una sola cinta en espiral sobre el espacio (tema `galaxia`), modelo de Blender; solo en Mapas.
 - [El Gran Cañón](sdd/specs/gran-canon.md): hoyo 25, mesas de roca con tres rutas, tonel y molino (tema `granCanon`), modelo de Blender; solo en Mapas. [Verificación](sdd/verifications/gran-canon-2026-12-24.md).
 - [El Umbral Rúnico](ftd/mapa-umbral-runico.md): hoyo 26, ruinas rúnicas en un bosque de noche con portal de arco (tema `runas`), modelo de Blender; solo en Mapas. [Verificación](sdd/verifications/umbral-runico-2026-12-25.md).
+- [Salón Arcade](ftd/salon-arcade.md): hoyo 28, pinball flotando sobre una ciudad arcade (tema `neon` unificado, con sonido y música propios), modelo de Blender; solo en Mapas. En curso: ver «Falta».
 - [El Estanque de las Luciérnagas](ftd/mapa-estanque-luciernagas.md): hoyo 27, jardín de noche con un estanque koi en medio (tema `gardenNight`), modelo de Blender; solo en Mapas.
 - [Nürburgring corto](ftd/mapa-nurburgring-corto.md): segundo circuito del modo carrera, 9 turbos, entorno de Blender y ventana para elegir mapa en la sala.
 - [Circuito Ángel Burgueño, entorno nuevo](ftd/mapa-burgueno-entorno.md): karting español rehecho en Blender, misma pista.

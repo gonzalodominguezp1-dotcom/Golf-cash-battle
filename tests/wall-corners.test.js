@@ -15,7 +15,7 @@ const corners = await import('../src/game/render/assets/wallCorners.js');
 const { makeWallCorner, cornerFamilyOf, CORNER_FAMILIES, NO_CORNER_FAMILIES, CORNER_H, CORNER_SIZE } = corners;
 
 const EPS = 1e-6;
-const FAMILIES = ['wood', 'stone', 'volcanic', 'neon', 'ice', 'stadium', 'casino', 'space'];
+const FAMILIES = ['wood', 'stone', 'volcanic', 'neon', 'ice', 'stadium', 'casino', 'space', 'arcade'];
 const LEVELS = ['low', 'medium', 'high'];
 
 const meshesOf = (root) => {
@@ -65,9 +65,9 @@ test('sin hiper top: no hay variantes, la esquina es siempre la normal de la fam
   }
 });
 
-test('neón: la línea de la esquina es azul fija en neon y cyber2078, rosa fija en neonPink', () => {
+test('neón: la línea de la esquina es azul fija en cyber2078', () => {
   const glow = (g) => meshesOf(g).filter((m) => m.name !== 'wall-corner-neon-body');
-  for (const [key, hex] of [['neon', 0x00f0ff], ['neonPink', 0xff007f], ['cyber2078', 0x00f0ff]]) {
+  for (const [key, hex] of [['cyber2078', 0x00f0ff]]) {
     for (const colorIndex of [0, 1, 2, 5]) {
       const ms = glow(makeWallCorner(THEMES[key], { colorIndex }));
       assert.equal(ms.length, 2, key);

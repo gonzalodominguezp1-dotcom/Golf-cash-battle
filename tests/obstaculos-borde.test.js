@@ -174,7 +174,7 @@ test('fichas: cada tema tiene sus obstáculos y su borde de hoyo, y se usan toda
     for (const k of ['ring', 'ringGlow', 'a', 'b', 'c', 'tip', 'glow', 'pulse']) assert.ok(Number.isFinite(c[k]), `${id}: cupRim.${k}`);
     assert.ok(c.pulse >= 0 && c.pulse <= 0.5);
     if (theme.lava) assert.equal(c.kind, 'magma', id);
-    if (theme.neon) assert.equal(c.kind, 'tech', id);
+    if (theme.neon) assert.ok(['tech', 'arcade'].includes(c.kind), id); // 'arcade': el tema neon unificado
   }
   assert.deepEqual([...new Set(styles.map(([, s]) => s.kind))].sort(), [...OBSTACLE_KINDS].sort());
   assert.deepEqual([...new Set(Object.values(THEMES).map((t) => t.decor.cupRim.kind))].sort(), [...CUP_RIM_KINDS].sort());
@@ -338,7 +338,7 @@ test('borde del hoyo: el aro va entero y lo último (encima del dibujo), y contr
     }
     // relación de contraste (WCAG) del aro con el color más parecido del césped; en neón el aro es el de siempre
     if (theme.neon) {
-      assert.equal(style.ring, theme.neon[0], id);
+      if (style.kind === 'tech') assert.equal(style.ring, theme.neon[0], id); // el arcade lleva el suyo
       continue;
     }
     const ratio = Math.min(...theme.grass.map((g) => {

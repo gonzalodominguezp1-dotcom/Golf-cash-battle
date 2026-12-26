@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CITY_LAYOUT, cityRing } from './neonCity.js';
 
-// Suelo y montañas de los temas neón (neon, neonPink, cyber2078 / hoyo 15), N4 2026-11-23. Solo dibujo: la física
+// Suelo y montañas de los temas neón (neon, cyber2078 / hoyo 15), N4 2026-11-23. Solo dibujo: la física
 // no usa este terreno, y heightAt no cambia en la pista ni en sus 5 m alrededor (allí la forma vieja ya es llana).
 //
 // - Montañas: la forma de crestas de antes (environment.js) se conserva, pero lo que SOBRESALE del llano se escala

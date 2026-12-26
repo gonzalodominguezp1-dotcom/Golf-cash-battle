@@ -374,7 +374,7 @@ test('pez: sin agua honda no hay peces (tierra seca, charca somera o pegada a la
 // ---------- temas ----------
 
 test('pez: temas sin peces (neón, ciudad, lava, caldera, glaciar helado) y paleta propia en el resto', () => {
-  for (const id of ['neon', 'neonPink', 'cyber2078', 'volcano', 'caldera', 'glacier']) {
+  for (const id of ['neon', 'cyber2078', 'volcano', 'caldera', 'glacier']) {
     assert.equal(fishSupported(THEMES[id]), false, id);
     assert.equal(fishPaletteName(THEMES[id]), null, id);
     assert.equal(planFish(hole(1, { theme: THEMES[id] })).fish.length, 0, id);

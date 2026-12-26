@@ -1,6 +1,6 @@
 {
  "name": "Salón Arcade",
- "tip": "El puente no tiene bordes: para la bola en el freno de la izquierda, enfílalo recto y la placa te lanzará al otro lado. Torcida, caes y repites el golpe. Con muros y más larga, la rampa lleva por la mesa de los rebotes",
+ "tip": "El puente no tiene bordes: para la bola en el freno de la izquierda, enfílalo recto y la placa te lanzará al otro lado. Torcida, caes y repites el golpe. Sin riesgo de caer: sube la rampa, pasa entre los rebotes y mete la bola en el túnel, que la deja al fondo del green, de cara al hoyo",
  "par": 6,
  "maxStrokes": 10,
  "theme": "neon",
@@ -521,6 +521,23 @@
     0
    ],
    "speed": 10
+  }
+ ],
+ "portals": [
+  {
+   "a": [
+    3.4,
+    -9.45
+   ],
+   "b": [
+    6.15,
+    11.5
+   ],
+   "r": 0.55,
+   "face": [
+    0,
+    -1
+   ]
   }
  ],
  "slopes": [

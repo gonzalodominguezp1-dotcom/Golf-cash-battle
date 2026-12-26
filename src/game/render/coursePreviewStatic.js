@@ -18,6 +18,7 @@ export const STATIC_COURSE_PREVIEWS = {
   'El Gran Cañón': '/courses/course-25.webp',
   'El Umbral Rúnico': '/courses/course-26.webp',
   'El Estanque de las Luciérnagas': '/courses/course-27.webp',
+  'Salón Arcade': '/courses/course-28.webp',
 };
 
 /** URL de la imagen estática de un mapa, o null si no tiene (hay que renderizarla con coursePreview.js). */

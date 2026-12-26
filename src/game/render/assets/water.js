@@ -323,7 +323,7 @@ export const riverHalfWidth = (river) => river.w + RIVER_FLOW.bank;
 
 /**
  * ¿Lleva este tema agua de la nueva? Lava y caldera no; una ciudad sin neón tampoco (siguen como estaban).
- * Neón (neon, neonPink y cyber2078, que es neón con ciudad) sí desde 2026-11-23: agua tóxica (assets/neonWater.js).
+ * Neón (neon y cyber2078, que es neón con ciudad) sí desde 2026-11-23: agua tóxica (assets/neonWater.js).
  */
 export const waterSupported = (theme) => !!theme && !theme.lava && !theme.caldera && (!!theme.neon || !theme.cyberCity);
 

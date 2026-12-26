@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 
-// N3 (2026-11-23): pilones y cristales holográficos rediseñados de los temas neón (neon, neonPink, cyber2078).
+// N3 (2026-11-23): pilones y cristales holográficos rediseñados de los temas neón (neon, cyber2078).
 // Solo entorno: sin física, sin rng nuevo, materiales y geometrías compartidos (ver assets/neonProps.js).
 
 // el resto del entorno usa canvas: un doble mínimo basta
@@ -20,7 +20,7 @@ const { COURSES } = await import('../src/game/courses.js');
 const { setQuality, isAutoQuality, getQuality, qualityPreset } = await import('../src/game/render/quality.js');
 
 const LEVELS = ['low', 'medium', 'high'];
-const NEON = ['neon', 'neonPink', 'cyber2078'];
+const NEON = ['neon', 'cyber2078'];
 const neonCourses = () => COURSES.filter((c) => THEMES[c.theme].neon);
 
 function withQuality(level, fn) {
@@ -92,7 +92,7 @@ test('rng del hoyo: el cristal tira UNA vez (el color), el pilón ninguna', () =
     assert.equal(r2.calls, 0);
   }
   // el color sale de la misma tirada: mismo índice que antes (floor(rng() * n))
-  const pal = THEMES.neonPink.neon;
+  const pal = THEMES.cyber2078.neon;
   for (let seed = 1; seed < 20; seed++) {
     const r = lcg(seed);
     const expect = pal[Math.floor(lcg(seed)() * pal.length)];

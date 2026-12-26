@@ -388,14 +388,14 @@ function mergeWorld(meshes) {
 /**
  * Todos los tramos (entradas de `walls` de course.js, con `group`) y las esquinas (`corners`, grupos) en dos mallas como mucho.
  * Cada tramo se queda oculto y entry.solo(true) lo saca de la malla y lo enseña (se está transparentando); solo(false) lo
- * devuelve. Devuelve { group, dispose() }.
+ * devuelve. name: nombre del grupo (los muros de recreativa, arcadeWalls.js, también se unen aquí). Devuelve { group, dispose() }.
  */
-export function mergeRuneWalls(entries, corners, material) {
+export function mergeRuneWalls(entries, corners, material, name = 'rune-walls') {
   const group = new THREE.Group();
-  group.name = 'rune-walls';
-  const add = (geometry, mat, name) => {
+  group.name = name;
+  const add = (geometry, mat, part) => {
     const mesh = new THREE.Mesh(geometry, mat);
-    mesh.name = name;
+    mesh.name = `${name}-${part}`;
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
   };
@@ -419,10 +419,10 @@ export function mergeRuneWalls(entries, corners, material) {
         index.needsUpdate = true;
       };
     });
-    add(geometry, material, 'rune-walls-body');
+    add(geometry, material, 'body');
   }
   const posts = corners.flatMap((c) => c.children);
-  if (posts.length) add(mergeWorld(posts).geometry, posts[0].material, 'rune-walls-corners');
+  if (posts.length) add(mergeWorld(posts).geometry, posts[0].material, 'corners');
   return {
     group,
     dispose() {

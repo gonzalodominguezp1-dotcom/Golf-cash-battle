@@ -323,7 +323,7 @@ test('laboratorio: molino y looping salen en los temas que los tienen, con antes
         const preset = { level, ...qualityPreset(level), sceneTheme };
         for (const make of [asset.makeOld, asset.makeNew]) {
           const side = make(seededRng(1), preset);
-          // el «después» del molino también sale en neon y neonPink (con el molino de Cyberpunk2078); el «antes» solo donde hay molino
+          // el «después» del molino también sale en neon (con el molino de Cyberpunk2078); el «antes» solo donde hay molino
           const want = has; // sin molinos en juego, los neón tampoco tienen maqueta
           assert.equal(!!side, want, `${id} ${themeId} ${level}`);
           if (!side) continue;

@@ -210,6 +210,8 @@ const PREVIEW_SCENERY = Object.freeze({
     'cajas', 'cartel', 'farol', 'grupo', 'sillares', 'molino', 'aspas', 'torre', 'pilotes']),
   // El Estanque de las Luciérnagas: solo el campo; fuera todo lo que rodea la pista (jardín, plantas, guirnaldas)
   'El Estanque de las Luciérnagas': Object.freeze(['terreno', 'arboleda', 'proto_', 'model-flora', 'postes', 'bombillas', 'cable', 'halos', 'piedras_jardin', 'hierba_muro']),
+  // Salón Arcade: fuera la ciudad entera; se queda la pista flotando
+  'Salón Arcade': Object.freeze(['ciudad', 'railes', 'vidrio', 'garra', 'coche', 'water_fall', 'nofog_']),
 });
 
 /**

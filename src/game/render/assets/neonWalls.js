@@ -1,4 +1,4 @@
-// Muros de pista de neón con caracteres ASCII (Paso M, temas neon, neonPink, cyber2078). Solo visual: la física
+// Muros de pista de neón con caracteres ASCII (Paso M, tema cyber2078; el tema neon lleva los de recreativa, arcadeWalls.js). Solo visual: la física
 // (WALL_HALF y los segmentos de wallSegmentsOf) no cambia; el ancho del muro es el mismo.
 //
 // Técnica:
@@ -9,7 +9,7 @@
 //   altura, máscara de cara, x real), glifo del atlas de asciiNeon.js (el mismo, ya pintado en JS) muestreado con
 //   textureGrad. Cada fila se desplaza despacio a su velocidad; los glifos cambian de vez en cuando (paso entero).
 //   Profundidad (NEON_WALL_DEPTH): copias del glifo, más tenues y desplazadas detrás, hacen de cara lateral y sombra.
-// - Color: neon, neonPink y cyber2078 llevan un color fijo (fixedNeonColor: el neón[0] de su paleta) en todo.
+// - Color: neon y cyber2078 llevan un color fijo (fixedNeonColor: el neón[0] de su paleta) en todo.
 // - Tira emisiva: la cara de arriba y los últimos NEON_WALL_STRIP m de las caras brillan con `emissive` del material
 //   (el neón del tema), así course.js la atenúa con emissiveIntensity igual que el remate de hoy. Una luz corre por
 //   ella y se enciende con el golpe.
@@ -239,9 +239,9 @@ function wallSeed(seed, len) {
 // wallNeon: tema que solo lleva los muros de neón, sin el entorno neón (La Estación Orbital: cian y blanco)
 const neonOf = (theme) => (theme?.neon?.length ? theme.neon : theme?.wallNeon?.length ? theme.wallNeon : [0x00f0ff, 0xff007f, 0xffd23f]);
 
-// temas neón de color fijo (2026-11-28, cyber2078 incluido): un solo color por tema, el de su paleta (neon[0]: azul
-// puro en neon y cyber2078, rosa puro en neonPink).
-const FIXED_NEON_THEMES = ['neon', 'neonPink', 'cyber2078'];
+// temas neón de color fijo (2026-11-28, cyber2078 incluido): un solo color por tema, el de su paleta (neon[0]: cian).
+// neon ya no usa estos muros en el juego, pero la regla vale si se le piden.
+const FIXED_NEON_THEMES = ['neon', 'cyber2078'];
 
 /** Color fijo del neón del tema (todo el muro, la esquina y el texto ASCII) o null si el tema reparte por índice. */
 export function fixedNeonColor(theme) {

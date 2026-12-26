@@ -30,7 +30,8 @@ import { createBackend } from './backend/index.js';
 import { COURSE_SLOTS, COURSES, MATCH_COURSE_IDS, TIEBREAK_POOL, readTiebreak, tiebreakCourseId, tiebreakScore } from './game/courses.js';
 import { Bot } from './game/bots.js';
 import { segmentsOf } from './game/physics.js';
-import { enterFinale, isMuted, leaveFinale, setAmbientVolume, setMusicVolume, setMuted, setMusic, setSfxVolume, setVolume, sfx, stopMusic, unlockAudio } from './game/audio.js';
+import { endHoleAudio, enterFinale, isMuted, leaveFinale, setAmbientVolume, setMusicVolume, setMuted, setMusic, setSfxVolume, setVolume, sfx, stopMusic, themeMusic, unlockAudio } from './game/audio.js';
+import { themeOf } from './game/themes.js';
 import { settings } from './settings/settings.js';
 import { lastSection, mountSettingsPanel } from './ui/settingsPanel.js';
 import { Progress } from './progress/Progress.js';
@@ -659,7 +660,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
     </main>`);
   const gameClass = loadGolfGame();
   paintApp(view, { keepGame: keep });
-  setMusic('game');
+  setMusic(themeMusic(themeOf(course))); // la del tema del hoyo o, si no tiene, la de partida
   const here = stillHere();
   gameClass.then((GolfGame) => {
     if (!here() || !view.isConnected) { prepared?.dispose(); return; } // se salió de la pantalla mientras cargaba el motor
@@ -709,6 +710,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
       getGame: () => holeGame,
       isCurrent: (g) => here() && game === g,
       onEnd: (g) => {
+        endHoleAudio(); // ningún resultado se ve con la música o el ambiente del hoyo, acabe como acabe
         perf.stopFrames(`hole${perf.hole()}`);
         perf.mark('hole:done', { gl: perf.gl(g.renderer, 'hole:done') });
       },
@@ -807,6 +809,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
         view.querySelector('.desktop-controls-bar')?.classList.add('fade-out');
       },
       onCup: (n) => {
+        endHoleAudio(); // ya mientras la cámara da la vuelta al hoyo, antes del resultado
         if (race) {
           banner(`¡META! ${formatRaceTime(game.raceSeconds(game.race?.finishTick ?? game.tick))}`);
           return;
@@ -828,6 +831,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
       },
       onTimeUp: () => {
         if (freePlay) return;
+        endHoleAudio();
         timerEl.hidden = true;
         setChip('me', 'DQ', true);
         banner('¡Tiempo! Descalificado');
@@ -1960,7 +1964,6 @@ function playRaceRoom({ room, seed, order, track, members }) {
       const res = g.raceResults().find((r) => r.me);
       room.finish({ time: res?.time ?? null });
       g.locked = true;
-      game = null;
       const entry = (p, f) => ({ me: !!p.me, name: p.name, color: p.color, ...raceFace(p, seatAvatar(me)), time: f?.time ?? null });
       const build = () => [entry(me, res), ...rivals.map((p) => entry(p, room.finishes.get(p.realName)))]
         .sort((a, b) => (a.time ?? Infinity) - (b.time ?? Infinity));

@@ -93,15 +93,15 @@ function boostPrint(id, level) {
   return createHash('sha256').update(txt).digest('hex').slice(0, 16);
 }
 
-test('catálogo de pruebas: hay 23 aceleradores, en los temas del inventario', () => {
+test('catálogo de pruebas: hay 24 aceleradores, en los temas del inventario', () => {
   // los 3 de La Herradura, El Molino del Prado y Cyberpunk2078 + los 4 de El Santuario Celestial (heaven) + los 4 de El Gran Estadio (stadium) + los 2 de La Estación Orbital (space)
-  // + los 7 de La Galaxia Arcoíris (galaxia) + los 2 de El Gran Cañón (granCanon) + la runa de El Umbral Rúnico (runas)
-  assert.equal(BOOSTS.length, 23);
-  assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'heaven', 'meadowDay', 'stadium', 'space', 'galaxia', 'granCanon', 'runas'].sort());
+  // + los 7 de La Galaxia Arcoíris (galaxia) + los 2 de El Gran Cañón (granCanon) + la runa de El Umbral Rúnico (runas) + la placa de Salón Arcade (neon)
+  assert.equal(BOOSTS.length, 24);
+  assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'heaven', 'meadowDay', 'stadium', 'space', 'galaxia', 'granCanon', 'runas', 'neon'].sort());
 });
 
 test('fichas completas, una por tema, sin objetos compartidos', () => {
-  for (const id of ['snow', 'beachNight', 'meadowDay', 'neonPink', 'neon', 'cyber2078', 'heaven', 'stadium', 'goldenHour']) {
+  for (const id of ['snow', 'beachNight', 'meadowDay', 'neon', 'cyber2078', 'heaven', 'stadium', 'goldenHour']) {
     const f = BOOST_FICHAS[id];
     assert.ok(f, id);
     assert.deepEqual(Object.keys(f).sort(), [...FICHA_KEYS].sort(), `${id}: campos`);
@@ -254,8 +254,8 @@ test('sombreador: un programa por tipo y calidad, con #if cerrados', () => {
   assert.equal(depth, 0);
   const keys = new Set();
   for (const y of BOOSTS) for (const level of LEVELS) keys.add(JSON.stringify(build(y, level).mesh.material.defines));
-  // 7 tipos en los hoyos en juego, por 3 calidades
-  assert.equal(keys.size, 21);
+  // 8 tipos en los hoyos en juego, por 3 calidades
+  assert.equal(keys.size, 24);
 });
 
 test('determinismo y rng: el mismo acelerador sale igual y no gasta tiradas (30 semillas)', () => {
@@ -301,7 +301,7 @@ test('laboratorio: antes y después solo en los temas con acelerador y sin luces
   }
 });
 
-// --- segunda vuelta (revisión del usuario, 2026-12-02): neon, neonPink y meadowDay nuevos; snow, beachNight y cyber2078 igual ---
+// --- segunda vuelta (revisión del usuario, 2026-12-02): neon y meadowDay nuevos; snow, beachNight y cyber2078 igual ---
 
 // huella de antes de la segunda vuelta (ficha, sombreadores resueltos, uniformes, placa y polygonOffset), con los números
 // redondeados a 1e-6 (2026-12-02: las de sin redondear daban otro hash con Node 22 en la CI). Regeneradas cuando la huella sin
@@ -316,14 +316,9 @@ test('snow, beachNight y cyber2078 no cambian: misma ficha y mismo dibujo que an
   for (const [id, byLevel] of Object.entries(KEPT)) for (const level of LEVELS) assert.equal(boostPrint(id, level), byLevel[level], `${id} ${level}`);
 });
 
-test('neon, neonPink y meadowDay: estilos propios del tema, distintos entre sí y de los de la primera vuelta', () => {
-  assert.deepEqual([BOOST_FICHAS.neon.kind, BOOST_FICHAS.neonPink.kind, BOOST_FICHAS.meadowDay.kind], ['ascii', 'sign', 'fair']);
+test('neon y meadowDay: estilos propios del tema, distintos entre sí y de los de la primera vuelta', () => {
+  assert.deepEqual([BOOST_FICHAS.neon.kind, BOOST_FICHAS.meadowDay.kind], ['arcade', 'fair']);
   assert.ok(!BOOST_KINDS.includes('meadow') && !BOOST_KINDS.includes('neon'), 'los tipos viejos ya no existen');
-  // neon y neonPink no son un recoloreado: tipo distinto y, en cada uno, el neón principal de su tema en la flecha
-  assert.equal(BOOST_FICHAS.neon.arrow, THEMES.neon.neon[0]);
-  assert.equal(BOOST_FICHAS.neonPink.arrow, THEMES.neonPink.neon[0]);
-  assert.ok(THEMES.neonPink.neon.includes(BOOST_FICHAS.neonPink.frame) && THEMES.neonPink.neon.includes(BOOST_FICHAS.neonPink.accent), 'neonPink: menta y violeta de su paleta');
-  assert.ok(THEMES.neon.neon.includes(BOOST_FICHAS.neon.accent), 'neon: rosa de su paleta');
   // meadowDay: el azul de la pista y el rojo y blanco de los bordillos de su looping
   const loop = THEMES.meadowDay.decor.loop;
   assert.deepEqual([BOOST_FICHAS.meadowDay.base, BOOST_FICHAS.meadowDay.frame, BOOST_FICHAS.meadowDay.accent], [loop.bed, loop.curb, loop.curbAlt]);
@@ -332,29 +327,23 @@ test('neon, neonPink y meadowDay: estilos propios del tema, distintos entre sí 
     const mat = makeBoost({ w: 1, d: 1.6, dir: [0, -1] }, { level, style: BOOST_FICHAS[id] }).mesh.material;
     return resolveGlsl(mat.fragmentShader, mat.defines);
   };
-  const codes = ['neon', 'neonPink', 'meadowDay'].map((id) => codeOf(id, 'high'));
-  assert.equal(new Set(codes).size, 3);
+  const codes = ['neon', 'meadowDay'].map((id) => codeOf(id, 'high'));
+  assert.equal(new Set(codes).size, 2);
   assert.ok(codes.every((c) => c.includes('boostStyle()')));
 });
 
 test('estilos nuevos en Bajo: sin ruido ni destellos (ni bHash ni bNoise en su dibujo), con bordes suavizados', () => {
-  for (const id of ['neon', 'neonPink', 'meadowDay']) {
+  for (const id of ['neon', 'meadowDay']) {
     const mat = makeBoost({ w: 1, d: 1.6, dir: [0, -1] }, { level: 'low', style: BOOST_FICHAS[id] }).mesh.material;
     const code = resolveGlsl(mat.fragmentShader, mat.defines);
     const body = code.slice(code.indexOf('vec3 boostStyle()'));
     assert.ok(!/bHash\(|bNoise\(/.test(body), `${id}: sin ruido en Bajo`);
     assert.ok(body.includes('fwidth'), `${id}: bordes suavizados con fwidth`);
-    // en Alto, neon sí lleva el parpadeo de celdas (un carácter que cambia)
-    if (id === 'neon') {
-      const hi = makeBoost({ w: 1, d: 1.6, dir: [0, -1] }, { level: 'high', style: BOOST_FICHAS[id] }).mesh.material;
-      const hc = resolveGlsl(hi.fragmentShader, hi.defines);
-      assert.ok(/bHash\(/.test(hc.slice(hc.indexOf('vec3 boostStyle()'))), 'neon Alto: parpadeo');
-    }
   }
 });
 
 test('estilos nuevos: la placa elevada con bisel, 1 malla, 10 triángulos y 0 tiradas, en los dos sentidos', () => {
-  for (const id of ['neon', 'neonPink', 'meadowDay']) for (const level of LEVELS) for (const dir of [[0, -1], [1, 0]]) {
+  for (const id of ['neon', 'meadowDay']) for (const level of LEVELS) for (const dir of [[0, -1], [1, 0]]) {
     const m = makeBoost({ w: 1.4, d: 1.4, dir }, { level, style: BOOST_FICHAS[id] });
     assert.deepEqual(cost(m.group), { tris: BOOST_BUDGET[level], calls: 1 }, `${id} ${level}`);
     const p = m.mesh.geometry.attributes.position, sd = m.mesh.geometry.attributes.aSide;

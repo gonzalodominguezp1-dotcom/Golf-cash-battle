@@ -77,7 +77,7 @@ function buildScene(theme, preset) {
     ),
   );
   scene.fog = new THREE.Fog(theme.skyHorizon, 40, 120);
-  scene.add(new THREE.HemisphereLight(theme.skyHorizon, theme.groundMid, theme.ambient));
+  scene.add(new THREE.HemisphereLight(theme.hemiSky ?? theme.skyHorizon, theme.hemiGround ?? theme.groundMid, theme.ambient));
   const sun = new THREE.DirectionalLight(theme.sunColor, theme.sunIntensity);
   sun.position.copy(sunDir).multiplyScalar(20);
   sun.castShadow = preset.shadows;

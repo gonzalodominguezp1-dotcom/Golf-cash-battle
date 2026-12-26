@@ -22,7 +22,7 @@ const EXPECTED = {
   meadowDay: 'stone', meadow: 'stone', jungle: 'stone', sunset: 'stone', canyon: 'stone', night: 'stone', gardenNight: 'stone',
   beach: 'fence-beach', beachNight: 'fence-beach', autumn: 'fence-autumn',
   caldera: 'volcanic', volcano: 'volcanic',
-  neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
+  neon: 'arcade', cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
   heaven: 'stone',
   // 2026-12-21: Islas en las Nubes, muros de piedra
@@ -50,6 +50,7 @@ const BODY = {
   stadium: (m) => m.name === 'stadium-wall',
   casino: (m) => m.name === 'casino-wall',
   space: (m) => m.name === 'space-wall',
+  arcade: (m) => m.name === 'arcade-wall',
 };
 
 const view = (course) => {

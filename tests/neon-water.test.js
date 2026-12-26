@@ -18,7 +18,7 @@ const { THEMES } = await import('../src/game/themes.js');
 const { setQuality, isAutoQuality, getQuality } = await import('../src/game/render/quality.js');
 
 const LEVELS = ['low', 'medium', 'high'];
-const NEON = ['neon', 'neonPink', 'cyber2078'];
+const NEON = ['neon', 'cyber2078'];
 function withQuality(level, fn) {
   const prev = isAutoQuality() ? null : getQuality();
   setQuality(level);
@@ -43,7 +43,7 @@ const neonWater = (level, theme = THEMES.neon) => {
 };
 const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
-test('neón lleva agua: waterSupported, material y addWater no nulos (neon, neonPink, cyber2078); lava y caldera siguen sin ella', () => {
+test('neón lleva agua: waterSupported, material y addWater no nulos (neon, cyber2078); lava y caldera siguen sin ella', () => {
   for (const k of NEON) {
     assert.equal(waterSupported(THEMES[k]), true, k);
     assert.ok(waterMaterial('medium', THEMES[k]), k);
@@ -184,7 +184,7 @@ test('dispose: quita el agua del neón y libera geometrías y materiales de mota
 
 test('entorno neón: agua tóxica con motas y vapor, sin pez, sin plano viejo, 0 tiradas del rng del hoyo y dispose', () => {
   const neonCourses = COURSES.filter((c) => THEMES[c.theme].neon);
-  assert.deepEqual(neonCourses.map((c) => c.name), ['Cyberpunk2078'], 'hoyos neón del catálogo de pruebas');
+  assert.deepEqual(neonCourses.map((c) => c.name), ['Cyberpunk2078', 'Salón Arcade'], 'hoyos neón del catálogo de pruebas');
   let withWater = 0;
   for (const level of LEVELS)
     withQuality(level, () => {
