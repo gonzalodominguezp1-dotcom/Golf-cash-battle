@@ -1284,7 +1284,7 @@ export const COURSE_SLOTS = [
   // <arcade: generado por 01-TOOLS/blender/arcade/trazado.py>
   {
     name: 'Salón Arcade',
-    tip: 'El puente no tiene bordes: para la bola en el freno de la izquierda, enfílalo recto y la placa te lanzará al otro lado. Torcida, caes y repites el golpe. Con muros y más larga, la rampa lleva por la mesa de los rebotes',
+    tip: 'El puente no tiene bordes: para la bola en el freno de la izquierda, enfílalo recto y la placa te lanzará al otro lado. Torcida, caes y repites el golpe. Sin riesgo de caer: sube la rampa, pasa entre los rebotes y mete la bola en el túnel, que la deja al fondo del green, de cara al hoyo',
     par: 6,
     maxStrokes: 10,
     theme: 'neon',
@@ -1324,6 +1324,7 @@ export const COURSE_SLOTS = [
     spinners: [],
     movers: [{ x: 6.15, z: -0.4, w: 0.95, d: 1, axis: 'x', range: 0.7, speed: 1.4 }],
     boosts: [{ x: -5, z: 1.8, w: 2, d: 1, dir: [1, 0], speed: 10 }],
+    portals: [{ a: [3.4, -9.45], b: [6.15, 11.5], r: 0.55, face: [0, -1] }],
     slopes: [{ x: -6.15, z: -4.6, w: 3, d: 3.4, dir: [0, 1], base: 0, accel: 4.2 }, { x: 6.15, z: -4.9, w: 3, d: 2.8, dir: [0, 1], base: 0, accel: 5.345 }],
     levels: [{ h: 1.2, poly: [[-9, -14], [9, -14], [9, -6.3], [-9, -6.3]] }],
     pits: [{ open: true, poly: [[-4.45, -6.7], [4.45, -6.7], [4.45, 1.2], [-4.45, 1.2]] }, { open: true, poly: [[-4.45, 2.4], [4.45, 2.4], [4.45, 6.89], [4.1, 7.18], [3.8, 7.51], [3.56, 7.89], [3.37, 8.3], [3.26, 8.73], [3.2, 9.18], [3.22, 9.63], [3.3, 10.07], [3.45, 10.49], [3.67, 10.89], [3.94, 11.25], [-4.45, 11.25]] }],

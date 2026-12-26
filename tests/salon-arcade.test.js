@@ -158,6 +158,25 @@ test('acelerador: enfilada por el centro cruza el puente sin caer; torcida, cae'
   for (const deg of [-8, 8]) for (const v of [7, 10, 13]) assert.ok(go(-6.3, 1.8, deg, v).pit, `${deg}°, ${v} m/s: debería caer`);
 });
 
+test('túnel: detrás de los rebotes y entre los topes; deja la bola al fondo del green, de cara al hoyo', () => {
+  assert.equal(course.portals.length, 1);
+  const [p] = course.portals;
+  for (const at of [p.a, p.b]) assert.ok(insidePoly(course.outline, ...at) && !inPit(course, ...at) && !inSand(course, ...at));
+  // la salida no cae en su propia boca y mira al hoyo
+  assert.ok(Math.hypot(p.a[0] - p.b[0], p.a[1] - p.b[1]) > 2 * p.r);
+  near(p.b[0], course.cup[0], 'salida enfilada');
+  assert.deepEqual(p.face, [0, -1]);
+  assert.ok(p.b[1] > course.cup[1] && p.b[1] < 12.05 - BALL_R, 'detrás del hoyo y dentro del green');
+  // despacio o deprisa, entra y acaba embocada o en el lado del green, sin caer
+  for (const v of [1.5, 3, 5, 8, 12]) for (const dz of [-0.3, 0, 0.3]) {
+    let went = false, pit = false;
+    const b = shoot(2.4, -9.45 + dz, v, 0, { cb: (_, r) => { went ||= r.portal === 0; pit ||= !!r.pit; } });
+    assert.ok(went && !pit && b.x > 3.2 && b.z > 0, `${v} m/s, ${dz}: ${JSON.stringify(b)}`);
+  }
+  // quien falla el túnel puede pasar por los lados y bajar la rampa: cabe la bola entre él y cada tope
+  for (const z of [-10.5, -8.4]) assert.ok(Math.abs(z - p.a[1]) - p.r > 2 * BALL_R, `z ${z}`);
+});
+
 test('ningún golpe sale de la pista: o para dentro o cae y vuelve', () => {
   let k = 0;
   for (const [x, z] of [[-6.8, 1.8], [-5, 1.8], [0, 1.8], [5.5, 1.8], course.tee, [6.15, 7]]) {

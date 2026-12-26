@@ -340,7 +340,7 @@ export function buildCourse(scene, course, theme) {
   const arcadeStyle = wallFamily === 'arcade' ? arcadeWallStyleOf(wallTheme) : null;
   const arcadeShared = arcadeStyle ? createArcadeShared(arcadeStyle, wallLevel) : null;
   // solo se juntan los vecinos que se ven igual y arrancan a la misma altura
-  const arcade = arcadeStyle ? arcadeRuns(wallSegs, wallSegs.map((seg) => `${wallSpot(seg)}|${relief ? 0 : lift(...wallMid(seg))}`)) : null;
+  const arcade = arcadeStyle ? arcadeRuns(wallSegs, wallSegs.map((seg) => (wallSpot(seg) === 'void' ? null : `${wallSpot(seg)}|${relief ? 0 : lift(...wallMid(seg))}`))) : null;
   const runs = arcade?.runs ?? (runeStyle ? runeRuns(wallSegmentsOf(course), (k) => !!runeSmooth?.has(k)) : null);
   wallSegmentsOf(course).forEach(([[ax, az], [bx, bz]], i) => {
     // course.openEdges: el muro que cae dentro de un foso no se dibuja (tramo sin barandilla; la física no cambia)
@@ -598,7 +598,8 @@ export function buildCourse(scene, course, theme) {
       track.position.set(m.x, y, m.z);
       scene.add(track);
     }
-    g.position.y = y; // x y z las pone update con moverPos
+    const at = moverPos(m, 0); // después las mueve update; la miniatura es quieta y se queda con estas
+    g.position.set(at.x, y, at.z);
     scene.add(g);
     Object.assign(g.userData, { opacity: 1, w: m.w, d: m.d, h: y + MOVER_TOP });
     return g;

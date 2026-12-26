@@ -103,7 +103,7 @@ vacio_s = [[cm(-xa + h), PUENTE[1]], [cm(xa - h), PUENTE[1]], *arco(GREEN, rg + 
 
 hoyo = dict(
     name='Salón Arcade',
-    tip='El puente no tiene bordes: para la bola en el freno de la izquierda, enfílalo recto y la placa te lanzará al otro lado. Torcida, caes y repites el golpe. Con muros y más larga, la rampa lleva por la mesa de los rebotes',
+    tip='El puente no tiene bordes: para la bola en el freno de la izquierda, enfílalo recto y la placa te lanzará al otro lado. Torcida, caes y repites el golpe. Sin riesgo de caer: sube la rampa, pasa entre los rebotes y mete la bola en el túnel, que la deja al fondo del green, de cara al hoyo',
     par=6, maxStrokes=10, theme='neon', mapsOnly=True,
     model=dict(url='/models/arcade-blender.glb', hide=['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes'], far=400),
     minimap=True, roundWalls=True, openEdges=True, aimYaw=0,
@@ -118,6 +118,9 @@ hoyo = dict(
     movers=[dict(x=EJE, z=-0.4, w=0.95, d=1, axis='x', range=0.7, speed=1.4)],
     # la placa entra 65 cm en el puente: endereza la bola que va enfilada; torcida, cae
     boosts=[dict(x=-5, z=1.8, w=2, d=1, dir=[1, 0], speed=10)],
+    # el premio de la mesa: detrás de los rebotes, entre los topes, un túnel al fondo del green, de cara al hoyo. Con la
+    # salida en la calle derecha (antes o después del bloque) no compensa: casi todas las partidas vuelven al puente
+    portals=[dict(a=[3.4, -9.45], b=[EJE, 11.5], r=0.55, face=[0, -1])],
     slopes=[cuesta(-EJE, Z_ALTO, Z_PIE_I, X1 - X0, 0, ALTO), cuesta(EJE, Z_ALTO, Z_PIE_D, X1 - X0, 0, ALTO)],
     levels=[dict(h=ALTO, poly=[[-9, -14], [9, -14], [9, Z_ALTO], [-9, Z_ALTO]])],
     pits=[dict(open=True, poly=vacio_n), dict(open=True, poly=vacio_s)],
@@ -189,6 +192,8 @@ def plano(f, h):
         rect(m, fill='#8a90c0'); rect(dict(m, w=m['w'] + 2 * m['range']), outline='#8a90c0', width=2)
     for b in h['bumpers']:
         disco((b['x'], b['z']), b['r'], fill='#40e8ff')
+    for q in h['portals']:
+        disco(q['a'], q['r'], outline='#ff4fd8', width=5); disco(q['b'], q['r'] * .8, outline='#35d6ff', width=5)
     for q in h['boosts']:
         rect(q, outline='#ffd080', width=4)
     for w in h['waypoints']:

@@ -204,6 +204,8 @@ const PREVIEW_SCENERY = Object.freeze({
   'La Galaxia Arcoíris': Object.freeze(['nofog_', 'roca', 'jardin', 'faro', 'manta', 'puerta', 'astrolabio', 'cristal']),
   // El Umbral Rúnico: árboles del bosque, fondo, arroyo y cascada de fuera, y la piedra lejana; el campo (suelo, musgo, runas) se queda
   'El Umbral Rúnico': Object.freeze(['arbol', 'copa', 'raices', 'fondo', 'terreno', 'piedra_lejos', 'water_arroyo', 'water_fall']),
+  // Salón Arcade: fuera la ciudad entera; se queda la pista flotando
+  'Salón Arcade': Object.freeze(['ciudad', 'railes', 'vidrio', 'garra', 'coche', 'water_fall', 'nofog_']),
 });
 
 /** Subcadenas de nodo que el modelo de este hoyo oculta solo en su vista previa (lista vacía si no hay). */

@@ -163,6 +163,12 @@ test('tramos escritos en sentidos distintos: la cadena casa igual', () => {
   assertSeamless(segs, 'high');
 });
 
+test('un muro que no se dibuja (null, cae en un vacío) no corta la unión de los que sí se ven', () => {
+  const c = Math.SQRT1_2 * 3, segs = [[[0, 0], [3, 0]], [[3, 0], [3 + c, c]], [[3, 0], [3, -2]]];
+  assert.equal(arcadeRuns(segs, ['a', 'a', 'a']).joined.size, 0);
+  assert.deepEqual([...arcadeRuns(segs, ['a', 'a', null]).joined], ['3,0']);
+});
+
 test('esquina viva: poste; giro mediano: inglete sin poste; cruce de tres y alturas distintas: poste', () => {
   const L = [[[0, 0], [3, 0]], [[3, 0], [3, 3]]];
   const sharp = arcadeRuns(L);

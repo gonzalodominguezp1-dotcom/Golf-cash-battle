@@ -1579,10 +1579,10 @@ export class GolfGame {
     };
   }
 
-  /** Colores del paso por un portal: los del tema solo en los de arco (los demás, morado y naranja, como siempre). */
+  /** Colores del paso por un portal: los del tema solo en los de arco y los de recreativa (los demás, morado y naranja, como siempre). */
   #portalFx() {
     const s = this.theme?.decor?.portal;
-    return s?.kind === 'arch' ? { in: s.in, out: s.out, arch: true } : { in: 0xb46cff, out: 0xffb020, arch: false };
+    return s?.kind === 'arch' || s?.kind === 'arcade' ? { in: s.in, out: s.out, arch: s.kind === 'arch' } : { in: 0xb46cff, out: 0xffb020, arch: false };
   }
 
   /**

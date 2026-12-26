@@ -94,7 +94,7 @@ const keyOf = (p) => p.join(',');
 
 /**
  * Cómo se encadena cada tramo de una lista de muros [[a, b], ...]. spots (opcional): dónde cae cada uno; dos vecinos de
- * sitios distintos (altura, puente, vacío) no se juntan. Devuelve { runs, joined }: joined, los puntos 'x,z' sin poste;
+ * sitios distintos (altura, puente) no se juntan, y uno con null no se dibuja: no cuenta como vecino. Devuelve { runs, joined }: joined, los puntos 'x,z' sin poste;
  * runs, por tramo, { ma, mb (tangente del medio giro en cada extremo, positiva hacia el +z local), sa, sb (true: curva
  * lisa), openA, openB (extremo sin empalme), pa, pb (fase del color, en vueltas), ua, ub (paneles; junta en los enteros) }.
  */
@@ -104,7 +104,7 @@ export function arcadeRuns(segs, spots = []) {
     return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, l];
   });
   const at = new Map();
-  segs.forEach((seg, i) => seg.forEach((p, e) => {
+  segs.forEach((seg, i) => spots[i] !== null && seg.forEach((p, e) => {
     const k = keyOf(p);
     if (!at.has(k)) at.set(k, []);
     at.get(k).push([i, e]);

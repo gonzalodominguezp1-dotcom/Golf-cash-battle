@@ -259,6 +259,8 @@ export const THEME_DECOR = {
     },
     // placa de metal con flechas ámbar
     boost: { kind: 'arcade', base: 0x14182f, baseAlt: 0x3a2a1c, arrow: 0xffd07a, arrowEdge: 0xfff4dc, frame: 0x56618f, frameAlt: 0x232a4a, accent: 0xff4fd8, speed: 1.6, glow: 0.9, pulse: false },
+    // túnel de pinball: entrada magenta y salida cian
+    portal: { kind: 'arcade', in: 0xff4fd8, out: 0x35d6ff },
     bunker: { snow: false, tint: 0x5a5470, glow: 0.22, glowColor: 0x6a64a0, height: 0.03, rim: 0.7, damp: [0, 1], grain: [0.22, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0x8a8070, b: 0x6a6256 }, glitch: { amount: 0.6, band: 9, shift: 0.05, speed: 1.4, a: 0x35d6ff, b: 0xff4fd8 } },
   },
   cyber2078: {
