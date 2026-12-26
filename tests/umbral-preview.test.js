@@ -37,8 +37,8 @@ test('el bosque y el fondo se ocultan y el campo no', () => {
     assert.ok(found.length > 0, `el modelo no tiene nodos ${re}`);
     for (const n of found) assert.equal(isSceneryNode(n, list), true, `debería ocultarse: ${n.name}`);
   }
-  // campo: suelo, musgo y runas de la pista
-  const field = [/floor_cesped/, /floor_losas/, /musgo/, /runas_cian/, /runas_root/];
+  // campo: el suelo de la pista
+  const field = [/floor_cesped/, /floor_losas/, /runas_root/];
   for (const re of field) {
     const found = is(re);
     assert.ok(found.length > 0, `el modelo no tiene nodos ${re}`);

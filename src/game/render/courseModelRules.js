@@ -202,9 +202,9 @@ export function modelSpecOf(course) {
  */
 const PREVIEW_SCENERY = Object.freeze({
   'La Galaxia Arcoíris': Object.freeze(['nofog_', 'roca', 'jardin', 'faro', 'manta', 'puerta', 'astrolabio', 'cristal']),
-  // El Umbral Rúnico: fuera bosque, ruinas, agua y adornos; se quedan el suelo, el musgo y las runas
+  // El Umbral Rúnico: fuera bosque, ruinas, agua y adornos; se queda el suelo
   'El Umbral Rúnico': Object.freeze(['arbol', 'copa', 'raices', 'fondo', 'terreno', 'piedra', 'water_arroyo', 'water_fall',
-    'helechos', 'hiedra', 'setas', 'halo']),
+    'helechos', 'hiedra', 'setas', 'halo', 'musgo', 'nocast_runas', 'bocas', 'surcos']),
   // Cañón: se quedan el césped y los puentes de madera; fuera rocas, plantas, agua y adornos
   'El Gran Cañón': Object.freeze(['roca', 'agave', 'arbusto', 'mata', 'losas', 'tierra', 'tapas', 'saguaro', 'nopal', 'piedra',
     'cajas', 'cartel', 'farol', 'grupo', 'sillares', 'molino', 'aspas', 'torre', 'pilotes']),
