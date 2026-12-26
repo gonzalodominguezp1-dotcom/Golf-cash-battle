@@ -35,7 +35,8 @@ Fuera:
 - **Contrato del tema:** `THEMES.neon` lleva `sound: 'arcade'`, `sfxSet: 'arcade'`, `music: 'arcade'`;
   `THEME_DECOR.neon` lleva `walls.kind`, `obstacles.kind`, `boost.kind` y `cupRim.kind` = `'arcade'`.
 - **Música:** compuesta por código (WebAudio). Sin descargas ni licencias.
-- **Puente:** conserva los bordes de las imágenes. La dificultad está en la boca estrecha (1,2 m), en perpendicular a la calle.
+- **Puente (usuario, 2026-12-26):** sin bordes, para que el atajo tenga riesgo: la bola puede caer a los dos lados. Solo
+  líneas de luz ámbar a ras de suelo. Sin acelerador nuevo en la zona de bumpers.
 
 ## Checklist
 - [ ] T1 Tema unificado y muros con curva y ciclo de color — tests de muros y temas en verde; captura
