@@ -1,20 +1,16 @@
 # Atlas de rótulos, público y pantallas del circuito «Nürburgring corto»: una sola textura (con recorte) para todo lo que
-# lleva dibujo, y otra pequeña con lo que brilla. Todas las marcas son inventadas. Lo usa build_nurburgring.py.
+# lleva dibujo, y otra pequeña con lo que brilla. La publicidad es solo de Golf Cash Battle (publi.py). Lo usa build_nurburgring.py.
 import math
 import random
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+from publi import anuncio
+
 N = 1024
 F_BOLD = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 REG = {}  # nombre -> (x, y, w, h) en píxeles, y hacia abajo
 
-MARCAS = [  # (texto, fondo, letra, detalle)
-    ('TURBOLINO', 0xd8261c, 0xffffff, 0xf2c94c), ('EIFELQUELL', 0x1f6fd6, 0xffffff, 0x9fe0ff),
-    ('BIRDIE OIL', 0xf2c94c, 0x16181b, 0xd8261c), ('KURVENKÖNIG', 0x16181b, 0xf2c94c, 0xf2c94c),
-    ('PUTTOMATIC', 0x2f8f4e, 0xffffff, 0xf2c94c), ('BREZELBLITZ', 0xe0702a, 0xffffff, 0x5a2a10),
-    ('NORDWIND', 0xf4f4f0, 0x1b2f7a, 0xd8261c), ('GUMMI+CO', 0x5b2a86, 0xffffff, 0x3ecf6e),
-]
 ROPA = [0xd8261c, 0x1f6fd6, 0xf4f4f0, 0xf2c94c, 0x2f8f4e, 0xe0702a, 0x2b2f36, 0x8a3fb0, 0x35b6c9, 0xe86a9a]
 PIEL = [0xf0c4a0, 0xe0a880, 0xc68a60, 0x8a5a3c]
 PELO = [0x2a1c14, 0x5a3a20, 0xc99a4a, 0x8a8a8a, 0x1a1a1a, 0xa04a20]
@@ -113,13 +109,10 @@ def pinta():
     for i in range(24):
         if i % 6 != 5:
             persona(d, rng, 21 + i * 42.6 + rng.randint(-8, 8), y + h, 76 + rng.randint(-6, 5), True)
-    # vallas con las marcas: 4 por fila, 2 filas
-    for i, (t, f, c, k) in enumerate(MARCAS):
+    # vallas publicitarias: 4 por fila, 2 filas
+    for i in range(8):
         x, y, w, h = reg(f'marca{i}', (i % 4) * 256, 300 + (i // 4) * 56, 256, 56, 40)
-        d.rectangle([x, y, x + w - 1, y + h - 1], fill=rgb(f))
-        d.polygon([(x, y), (x + 34, y), (x + 14, y + h), (x, y + h)], fill=rgb(k))
-        d.rectangle([x, y + h - 6, x + w - 1, y + h - 1], fill=rgb(k))
-        texto(d, (x + 30, y + 2, w - 36, h - 10), t, c)
+        im.paste(anuncio(w, h, i, fuente), (x, y))
     # rótulos grandes
     x, y, w, h = reg('nurburgring', 0, 412, 640, 72, 60)
     d.rectangle([x, y, x + w - 1, y + h - 1], fill=rgb(0x0f1b4a))
@@ -164,15 +157,9 @@ def pinta():
     for cx, cy, r, c in ((92, 104, 22, 0xffffff), (158, 84, 13, 0xf2c94c), (120, 72, 7, 0xe86a9a)):
         d.ellipse([x + cx - r, y + cy - r, x + cx + r, y + cy + r], fill=rgb(c), outline=rgb(0x33353c))
     d.rectangle([x + 8, y + 8, x + 62, y + 26], fill=rgb(0xd8261c)), texto(d, (x + 8, y + 8, 54, 18), 'LIVE', 0xffffff)
-    # graffiti para el borde de la pista (letras gruesas con contorno, fondo transparente)
-    for i, (t, c, o) in enumerate([('VOLLGAS!', 0xf2c94c, 0xd8261c), ('RING 15', 0x3ecf6e, 0xf4f4f0), ('GO GO GO', 0xe86a9a, 0xf4f4f0), ('PEDAL!', 0x35b6c9, 0xf4f4f0)]):
-        x, y, w, h = reg(f'graffiti{i}', 512 + (i % 2) * 256, 548 + (i // 2) * 72, 256, 72)
-        d.text((x + 128, y + 36), t, font=fuente(40), fill=rgb(c), anchor='mm', stroke_width=6, stroke_fill=rgb(o))
-        for _ in range(10):
-            a, b = x + rng.randint(12, 244), y + rng.randint(8, 64)
-            r = rng.randint(1, 3)
-            d.ellipse([a - r, b - r, a + r, b + r], fill=rgb(o))
-    # fachadas: entramado de madera (2), portón de garaje con su equipo (3), autobús, camión (3)
+    for _ in range(120):  # sorteos que gastaban las antiguas pintadas: sin ellos cambian las ventanas y la piedra
+        rng.randint(0, 1)
+    # fachadas: entramado de madera (2), portón de garaje (3), autobús, camión (3)
     for i, (pared, viga) in enumerate(((0xf3ead6, 0x4a2c1a), (0xe8cfa0, 0x5a2f1c))):
         x, y, w, h = reg(f'casa{i}', i * 128, 692, 128, 96, 0)
         d.rectangle([x, y, x + w - 1, y + h - 1], fill=rgb(pared))
@@ -188,7 +175,7 @@ def pinta():
     for i, (a, b, c) in enumerate(((0xd8261c, 0xf4f4f0, 'A'), (0x1f6fd6, 0xf2c94c, 'B'), (0x2f8f4e, 0xf4f4f0, 'C'))):
         x, y, w, h = reg(f'garaje{i}', 256 + i * 96, 692, 96, 96, 0)
         d.rectangle([x, y, x + w - 1, y + h - 1], fill=rgb(0xe9e6de))
-        d.rectangle([x + 3, y + 3, x + w - 4, y + 19], fill=rgb(a)), texto(d, (x + 3, y + 3, 90, 17), ['TURBOLINO', 'NORDWIND', 'PUTTOMATIC'][i], b)
+        im.paste(anuncio(90, 17, i, fuente, logo=False), (x + 3, y + 3))
         d.rectangle([x + 8, y + 24, x + w - 9, y + h - 1], fill=rgb(0x2a2d33))
         e.rectangle([x + 8, y + 24, x + w - 9, y + h - 1], fill=(26, 22, 16))
         d.rectangle([x + 10, y + 26, x + w - 11, y + 31], fill=rgb(0xfff0c4)), e.rectangle([x + 10, y + 26, x + w - 11, y + 31], fill=(255, 232, 180))
@@ -196,12 +183,9 @@ def pinta():
         d.ellipse([x + 38, y + 68, x + 58, y + 88], fill=rgb(0xf4f4f0))  # la bola en el foso
         for yy in (70, 80):
             d.line([x + 60, y + yy, x + 80, y + yy], fill=rgb(0x4a5058), width=2)
-    for i, (a, b, t) in enumerate(((0xd8261c, 0xf2c94c, 'TURBOLINO RACING'), (0xf4f4f0, 0x1f6fd6, 'NORDWIND TEAM'), (0x16181b, 0xe0702a, 'KURVENKÖNIG'))):
+    for i in range(3):
         x, y, w, h = reg(f'camion{i}', 544 + (i % 2) * 240, 692 + (i // 2) * 48, 240, 48, 26)
-        d.rectangle([x, y, x + w - 1, y + h - 1], fill=rgb(a))
-        d.polygon([(x + w - 70, y), (x + w - 30, y), (x + w - 60, y + h), (x + w - 100, y + h)], fill=rgb(b))
-        d.rectangle([x, y + h - 8, x + w - 1, y + h - 1], fill=rgb(b))
-        texto(d, (x + 4, y + 2, w - 60, h - 12), t, 0xffffff if a != 0xf4f4f0 else 0x1b2f7a)
+        im.paste(anuncio(w, h, (0, 3, 2)[i], fuente), (x, y))
     x, y, w, h = reg('bus', 784, 740, 240, 48, 0)
     d.rectangle([x, y, x + w - 1, y + h - 1], fill=rgb(0xf2c94c)), d.rectangle([x, y + 34, x + w - 1, y + h - 1], fill=rgb(0xd8261c))
     for a in range(8):

@@ -23,6 +23,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [Nürburgring corto](ftd/mapa-nurburgring-corto.md): segundo circuito del modo carrera, 9 turbos, entorno de Blender y ventana para elegir mapa en la sala.
 - [Circuito Ángel Burgueño, entorno nuevo](ftd/mapa-burgueno-entorno.md): karting español rehecho en Blender, misma pista.
 - [Conducción en el modo carrera](ftd/carrera-conduccion.md): mantener pulsado para avanzar, volante, rebote suave y cámara cercana (en curso).
+- [Publicidad propia en los circuitos](ftd/carreras-publi-propia.md): carteles solo de Golf Cash Battle y sin pintadas en el asfalto.
 
 ## Gobierno y normas
 

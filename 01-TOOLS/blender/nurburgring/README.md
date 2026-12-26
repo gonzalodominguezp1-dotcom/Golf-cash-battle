@@ -24,7 +24,7 @@ python3 01-TOOLS/blender/nurburgring/build_nurburgring.py --tmp <carpeta>
   puestos, mesas, escenario y noria que gira, y un aparcamiento lleno.
 - **Isla**: boxes con 7 garajes, terraza y torre de control, tráileres, carpas de equipo, ruedas y balas de paja.
 - **Curvas**: seis tribunas menores, nueve torres de comisarios, grava, neumáticos, conos, tablero con número y TURBO en cada
-  turbo, vallas de marcas inventadas y graffiti en el asfalto.
+  turbo, vallas publicitarias de Golf Cash Battle (`publi.py`; sin pintadas en el asfalto).
 - **Eifel**: colina con la torre en ruinas de Nürburg, estanque, pueblo de entramado con iglesia, viñedos, granja, cuatro
   campings, helipuerto, carretera con tráfico y pasarela, lomas de abetos que cierran el horizonte, globos y un helicóptero.
 
