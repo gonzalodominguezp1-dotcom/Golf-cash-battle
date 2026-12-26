@@ -210,6 +210,15 @@ const PREVIEW_SCENERY = Object.freeze({
     'cajas', 'cartel', 'farol', 'grupo', 'sillares', 'molino', 'aspas', 'torre', 'pilotes']),
 });
 
+/**
+ * Trozos de decorado que comparten malla con el campo (no se pueden ocultar por nombre): en la vista previa se quitan
+ * los triángulos de ese nodo con x > minX y z > minZ (mundo). En el Cañón, el puente roto suelto junto a la plaza.
+ */
+const PREVIEW_CUT = Object.freeze({
+  'El Gran Cañón': Object.freeze({ node: 'vis_madera', minX: 9.5, minZ: 6 }),
+});
+export const previewCutOf = (course) => PREVIEW_CUT[course?.name] ?? null;
+
 /** Subcadenas de nodo que el modelo de este hoyo oculta solo en su vista previa (lista vacía si no hay). */
 export function previewSceneryOf(course) {
   return PREVIEW_SCENERY[course?.name] ?? [];

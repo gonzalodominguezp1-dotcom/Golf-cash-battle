@@ -21,5 +21,5 @@ Todos los hoyos llevan el banderín con el logo del juego, sin excepciones.
 - [ ] Visual en partida (la hace la persona): que se distinga el banderín en el espacio y entre las ruinas.
 
 ## Miniaturas: solo el terreno de juego (2026-12-26)
-La regeneración dejó entorno en algunas tarjetas de Mapas. Ahora el modelo de Blender solo se carga en la captura si el hoyo tiene lista en `PREVIEW_SCENERY` (Galaxia, Gran Cañón, Umbral Rúnico), que oculta su entorno; el resto sale con la pista del motor. Carreras y La Ruleta no se tocan. Pendiente conocido: el Gran Cañón conserva un trozo de puente suelto a la derecha (comparte malla con los puentes de juego).
+La regeneración dejó entorno en algunas tarjetas de Mapas. Ahora el modelo de Blender solo se carga en la captura si el hoyo tiene lista en `PREVIEW_SCENERY` (Galaxia, Gran Cañón, Umbral Rúnico), que oculta su entorno; el resto sale con la pista del motor. Carreras y La Ruleta no se tocan. En el Gran Cañón, el puente roto suelto se recorta de la foto (`PREVIEW_CUT`), porque comparte malla con los puentes de juego.
 
