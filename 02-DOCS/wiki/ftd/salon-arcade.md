@@ -52,7 +52,7 @@ Fuera:
 
 ## Evidence
 Estado, 2026-12-26, con el túnel:
-- `pnpm test` (repartido en partes): 2624 tests, 2624 bien, 0 mal.
+- `pnpm test` (repartido en partes): 2640 tests, 2640 bien, 0 mal (ya unido con `main`; es el hoyo 28).
 - `vite build`: correcto.
 - Dificultad (1500 partidas simuladas por nivel):
 
@@ -80,4 +80,4 @@ Arreglado: miniatura y tarjeta de Mapas; poste suelto del green (un muro sin dib
    recorre el espectro en vez de un color por zona, como pidió el usuario.
 
 ## Next
-Jugar el mapa: `VITE_BACKEND=local pnpm dev`, abrir `/#hoyo27` y pulsar PRÁCTICA.
+Jugar el mapa: `VITE_BACKEND=local pnpm dev`, abrir `/#hoyo28` y pulsar PRÁCTICA.

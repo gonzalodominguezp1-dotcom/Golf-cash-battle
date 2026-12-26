@@ -584,8 +584,6 @@ export const THEMES = {
     hemiSky: 0xbfdcff,
     hemiGround: 0x8fa3b8,
     fill: { color: 0x9cc8ff, intensity: 0.5, dir: [10, 5, -12] },
-    // bandera roja lisa: el logo es oscuro y desde lejos se pierde entre las ruinas
-    flagPlain: true,
     groundLow: 0x5f8f3c,
     groundMid: 0x6fae45,
     groundHigh: 0x8cc95a,
@@ -622,8 +620,6 @@ export const THEMES = {
     hemiSky: 0xe6d8cc,
     hemiGround: 0xa8603e,
     fill: { color: 0xc3cde6, intensity: 0.4, dir: [12, 7, -7] },
-    // bandera roja lisa, como en las referencias
-    flagPlain: true,
     groundLow: 0x8f5a48,
     groundMid: 0xa86c54,
     groundHigh: 0xc08c70,
@@ -655,8 +651,6 @@ export const THEMES = {
     hemiSky: 0x9fb4ff,
     hemiGround: 0x2a1a48,
     fill: { color: 0x6fe3ff, intensity: 0.6, dir: [-10, 5, 7] },
-    // bandera lisa: el logo es oscuro y se perdería contra el espacio
-    flagPlain: true,
     groundLow: 0x0a0e26,
     groundMid: 0x141a3c,
     groundHigh: 0x222a5c,
@@ -691,9 +685,6 @@ export const THEMES = {
     hemiSky: 0x9fbdc8,
     hemiGround: 0x333a34,
     fill: { color: 0x9cc8bd, intensity: 0.6, dir: [6, 7, 12] },
-    // tela a cuadros rojos y blancos y mástil a franjas, sin el logo (course.js)
-    flagPlain: true,
-    flagCheck: [0xb3202c, 0xf1ece2],
     groundLow: 0x1c2a20,
     groundMid: 0x2c4028,
     groundHigh: 0x3f5a30,

@@ -102,9 +102,10 @@ const COLLAR_RINGS = [[0, -0.012, 1], [0.7, -0.016, 1], [1.0, -0.021, 0.6], [1.2
 const FLAG_W = 0.62;
 const FLAG_H = 0.38;
 let flagTextures = null; // una sola carga para todas las pistas; las texturas son compartidas (no se liberan con la escena)
+let flagLoaded = null; // las mismas, ya cargadas: la pista las pone al construirse (fotos de Mapas, que no esperan)
 
 /** Texturas del banderín (cara y trasera), o null si no cargan. Sin `document` (node) tampoco rompe. */
-function loadFlagTextures() {
+export function loadFlagTextures() {
   if (!flagTextures) {
     flagTextures = new Promise((ok) => {
       const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
@@ -116,7 +117,7 @@ function loadFlagTextures() {
         t.userData.gcbShared = true;
       });
       Promise.all([load('banderin.webp'), load('banderin-back.webp')])
-        .then(([front, back]) => ok({ front, back }))
+        .then(([front, back]) => ok((flagLoaded = { front, back })))
         .catch(() => ok(null));
     });
   }
@@ -610,32 +611,32 @@ export function buildCourse(scene, course, theme) {
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.7, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.3, roughness: 0.3 }));
   pole.position.set(hx, hc + 0.85, hz);
   pole.castShadow = true;
-  if (theme.flagCheck) Object.assign(pole.material, { map: poleStripes(theme.flagCheck), metalness: 0.05 });
   const windSpec = flagWindSpec(getQuality(), reducedMotion());
   const clothGeo = new THREE.PlaneGeometry(FLAG_W, FLAG_H, windSpec?.segW ?? 1, windSpec?.segH ?? 1);
   const clothBase = Float32Array.from(clothGeo.attributes.position.array);
   const frontMat = new THREE.MeshStandardMaterial({ color: 0xe01212, roughness: 0.8, transparent: true, alphaTest: 0.3, side: THREE.FrontSide });
   const backMat = new THREE.MeshStandardMaterial({ color: 0xe01212, roughness: 0.8, transparent: true, alphaTest: 0.3, side: THREE.BackSide });
-  if (theme.flagCheck) for (const m of [frontMat, backMat]) Object.assign(m, { map: checkTexture(theme.flagCheck), color: new THREE.Color(0xffffff) });
   const clothFront = new THREE.Mesh(clothGeo, frontMat);
   const clothBack = new THREE.Mesh(clothGeo, backMat);
   clothFront.position.x = clothBack.position.x = FLAG_W / 2;
   clothFront.castShadow = clothBack.castShadow = true;
-  clothBack.visible = !!theme.flagCheck; // la lisa enseña solo la cara; la de cuadros, las dos
+  clothBack.visible = false; // hasta que carga el logo, la tela lisa enseña solo la cara
   const cloth = new THREE.Group(); // pivote en el mástil: la tela gira alrededor del palo
   cloth.position.set(hx, hc + 1.51, hz);
   cloth.add(clothFront, clothBack);
   scene.add(pole, cloth);
   if (course.race) pole.visible = cloth.visible = false;
   // logo del hub: textura cargada en segundo plano; mientras tanto, tela roja lisa (sin error visible)
-  loadFlagTextures().then((tex) => {
-    if (!tex || theme.flagPlain) return;
+  const putLogo = (tex) => {
+    if (!tex) return; // todos los temas llevan el logo, sin excepciones
     const tint = new THREE.Color(theme.flagTint ?? 0xffffff);
     Object.assign(frontMat, { map: tex.front, color: tint });
     Object.assign(backMat, { map: tex.back, color: tint });
     clothBack.visible = true;
     for (const m of [frontMat, backMat]) m.needsUpdate = true;
-  });
+  };
+  if (flagLoaded) putLogo(flagLoaded);
+  else loadFlagTextures().then(putLogo);
 
   // salida: la misma alfombrilla circular en todos los temas (mismo tamaño, forma y color)
   const tee = new THREE.Mesh(new THREE.CircleGeometry(0.35, 24), new THREE.MeshStandardMaterial({ color: 0x2f7d32, roughness: 1 }));
@@ -1096,24 +1097,6 @@ function buildChute(scene, portal, y) {
   };
 }
 
-/** Textura mínima de w x h casillas con dos colores (hex sRGB): pick(x, y) dice cuál. */
-function twoTone([a, b], w, h, pick) {
-  const data = new Uint8Array(w * h * 4);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const c = pick(x, y) ? a : b;
-    data.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, 255], (y * w + x) * 4);
-  }
-  const tex = new THREE.DataTexture(data, w, h);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.needsUpdate = true;
-  return tex;
-}
-/** Banderín a cuadros y mástil a franjas (theme.flagCheck: [color, color]). */
-const checkTexture = (colors) => twoTone(colors, 5, 3, (x, y) => (x + y) % 2 === 0);
-const poleStripes = (colors) => twoTone(colors, 1, 8, (x, y) => y % 2 === 0);
 
 /** Rectángulo de un agujero, recortado unos centímetros dentro del contorno. */
 function pitRect(course, p) {

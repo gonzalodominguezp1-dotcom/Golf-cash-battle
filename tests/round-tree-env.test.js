@@ -10,7 +10,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 const { buildEnvironment, courseBounds, makeNatureRoundTree, roundTreePalette, ROUND_TREE_SCALE } = await import('../src/game/render/environment.js');
 const { makeRoundTree, roundTreeMaterials } = await import('../src/game/render/assets/roundTree.js');
 const { windUniforms } = await import('../src/game/render/assets/wind.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { seededRng } = await import('../src/lab/assetRegistry.js');
 

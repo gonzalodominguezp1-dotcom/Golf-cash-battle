@@ -42,7 +42,7 @@ function stage(content, update, b) {
 
 registerAsset({
   id: 'track-boost',
-  label: 'Pista · aceleradores (La Herradura, El Molino del Prado y Cyberpunk2078)',
+  label: 'Pista · aceleradores (El Santuario Celestial, El Gran Estadio y La Estación Orbital)',
   makeOld: (rng, preset) => {
     const theme = preset.sceneTheme;
     const src = boostOf(theme);

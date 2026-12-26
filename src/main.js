@@ -19,6 +19,7 @@ import { InsufficientFundsError } from './wallet/WalletService.js';
 import { MatchService, PLAYER_COLORS, leaders } from './match/MatchService.js';
 import { raceCourse, RACE_RIVALS } from './game/race/raceCourse.js';
 import { SAMPLE_BATCH } from './game/race/raceGhost.js';
+import { raceFace, rivalLooks } from './game/race/raceLooks.js';
 import { RACE_TRACKS } from './game/race/raceTracks.js';
 import { bestTime, formatRaceTime, saveBestTime } from './game/race/raceRules.js';
 import { mountRaceHud, raceHudHtml, raceResultView } from './ui/raceUi.js';
@@ -544,7 +545,7 @@ async function startMatch(tier, rematchOf = null) {
     const ids = fc?.filter((i) => COURSE_SLOTS[i]); // los retirados se ignoran
     if (ids?.length) match.courses = fitCourses(ids, match.courses.length);
   }
-  if (forced) Object.assign(match, { courses: [COURSE_SLOTS[forced.hole - 1] ? forced.hole - 1 : 0], holes: 1, forceTie: forced.tie });
+  if (forced) Object.assign(match, { courses: [COURSE_SLOTS[forced.hole - 1] ? forced.hole - 1 : MATCH_COURSE_IDS[0]], holes: 1, forceTie: forced.tie });
   let warm = null;
   // la búsqueda vive fuera de la pantalla: la sala (src/screens/matchmaking.js) y el aviso flotante la pintan,
   // y sigue aunque se vuelva al lobby; aquí solo se van rellenando los asientos
@@ -641,7 +642,8 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
       </div>
       <div class="desktop-controls-bar">
         ${race ? `<span><kbd>Clic</kbd> ${esc(t('race.barHold'))}</span>
-        <span><kbd>Ratón</kbd> ${esc(t('race.barSteer'))}</span>` : `<span><kbd>Ratón</kbd> Apuntar y Disparar</span>
+        <span><kbd>Ratón</kbd> ${esc(t('race.barSteer'))}</span>
+        <span><kbd>WASD</kbd> ${esc(t('race.barKeys'))}</span>` : `<span><kbd>Ratón</kbd> Apuntar y Disparar</span>
         <span><kbd>Clic Der</kbd> Cámara</span>`}
         <span><kbd>Rueda</kbd> Zoom</span>
         <span><kbd>Espacio</kbd> Vista mapa completo</span>
@@ -1908,7 +1910,8 @@ const RACE_NAMES = ['Lucía', 'Marco', 'Sofía', 'Diego', 'Valen', 'Hugo', 'Nora
 export function playRace(trackId) {
   const rng = Math.random;
   const names = [...RACE_NAMES].sort(() => rng() - 0.5);
-  const rivals = names.slice(0, RACE_RIVALS).map((name, i) => ({ id: `bot${i}`, name, skill: 0.55 + rng() * 0.4, isBot: true, color: PLAYER_COLORS[i + 1] }));
+  const looks = rivalLooks(RACE_RIVALS, rng);
+  const rivals = names.slice(0, RACE_RIVALS).map((name, i) => ({ id: `bot${i}`, name, skill: 0.55 + rng() * 0.4, isBot: true, color: PLAYER_COLORS[i + 1], ...looks[i] }));
   // tu casilla de la parrilla, al azar (como en una carrera de verdad)
   const course = raceCourse({ slot: Math.floor(rng() * (RACE_RIVALS + 1)), track: trackId });
   const players = [{ id: 'me', name: 'Tú', color: PLAYER_COLORS[0], isBot: false }, ...rivals];
@@ -1935,7 +1938,7 @@ function playRaceRoom({ room, seed, order, track, members }) {
   const look = (name) => members.find((m) => m.name === name) ?? {};
   const players = order.map((name, seat) => {
     const m = look(name);
-    const base = { name: seat === mySeat ? 'Tú' : name, realName: name, seat, color: PLAYER_COLORS[seat % PLAYER_COLORS.length], isBot: false, avatar: m.avatar ?? null, frame: m.frame ?? null };
+    const base = { name: seat === mySeat ? 'Tú' : name, realName: name, seat, color: PLAYER_COLORS[seat % PLAYER_COLORS.length], isBot: false, avatar: fromWire(m.avatar), frame: frameById(m.frame) };
     return seat === mySeat ? { ...base, id: 'me', me: true } : { ...base, id: `p:${name}`, skin: room.skinOf(name), remote: live.feed(seat, 0) };
   });
   const me = players[mySeat];
@@ -1959,7 +1962,7 @@ function playRaceRoom({ room, seed, order, track, members }) {
       room.finish({ time: res?.time ?? null });
       g.locked = true;
       game = null;
-      const entry = (p, f) => ({ me: !!p.me, name: p.name, color: p.color, av: fromWire(p.avatar), frame: frameById(p.frame), time: f?.time ?? null });
+      const entry = (p, f) => ({ me: !!p.me, name: p.name, color: p.color, ...raceFace(p, seatAvatar(me)), time: f?.time ?? null });
       const build = () => [entry(me, res), ...rivals.map((p) => entry(p, room.finishes.get(p.realName)))]
         .sort((a, b) => (a.time ?? Infinity) - (b.time ?? Infinity));
       const show = () => {
@@ -1980,7 +1983,7 @@ function playRaceRoom({ room, seed, order, track, members }) {
 
 function raceDone(g, course, players) {
   const byId = new Map(players.map((p) => [p.id, p]));
-  const results = g.raceResults().map((r) => ({ ...r, name: byId.get(r.id)?.name ?? r.id, color: byId.get(r.id)?.color }));
+  const results = g.raceResults().map((r) => ({ ...r, name: byId.get(r.id)?.name ?? r.id, color: byId.get(r.id)?.color, ...raceFace(byId.get(r.id), seatAvatar({ id: 'me' })) }));
   const store = safeStore('localStorage');
   const record = bestTime(store, course.race.id);
   const mine = results.find((r) => r.me);

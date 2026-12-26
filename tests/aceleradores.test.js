@@ -9,7 +9,9 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 const THREE = await import('three');
 const { BOOST_BEVEL, BOOST_BUDGET, BOOST_CALLS, BOOST_FICHAS, BOOST_FRAME, BOOST_KINDS, BOOST_LIFT, BOOST_SINK, BOOST_TOP, boostStyleOf, makeBoost } = await import('../src/game/render/assets/aceleradores.js');
 const { onBoost } = await import('../src/game/physics.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
+// el laboratorio enseña solo hoyos en juego
+const { COURSES: JUEGO } = await import('../src/game/courses.js');
 // el laboratorio enseña solo hoyos en juego: los temas de los retirados se quedan sin maqueta
 const { THEMES } = await import('../src/game/themes.js');
 const { qualityPreset } = await import('../src/game/render/quality.js');
@@ -91,7 +93,7 @@ function boostPrint(id, level) {
   return createHash('sha256').update(txt).digest('hex').slice(0, 16);
 }
 
-test('hay 25 aceleradores, en los temas del inventario', () => {
+test('catálogo de pruebas: hay 25 aceleradores, en los temas del inventario', () => {
   // los 3 de La Herradura, El Molino del Prado y Cyberpunk2078 + los 4 de El Santuario Celestial (heaven) + los 4 de El Gran Estadio (stadium) + los 2 de La Estación Orbital (space)
   // + los 8 de La Galaxia Arcoíris (galaxia) + los 2 de El Gran Cañón (granCanon) + la runa de El Umbral Rúnico (runas) + la placa de Salón Arcade (neon)
   assert.equal(BOOSTS.length, 25);
@@ -264,7 +266,7 @@ test('determinismo y rng: el mismo acelerador sale igual y no gasta tiradas (30 
     assert.deepEqual([...a.geometry.attributes.aAt.array], [...b.geometry.attributes.aAt.array]);
     assert.deepEqual(a.material.defines, b.material.defines);
   }
-  for (const id of ['beachNight', 'meadowDay', 'cyber2078', 'space', 'stadium']) {
+  for (const id of ['space', 'stadium', 'heaven'].filter((t) => JUEGO.some((c) => c.theme === t && c.boosts?.length))) {
     const preset = { level: 'medium', ...qualityPreset('medium'), sceneTheme: THEMES[id] };
     const ref = [...asset.makeNew(seededRng(SEEDS[0]), preset).userData.lab.measure.children[0].geometry.attributes.position.array];
     for (const seed of SEEDS) {
@@ -280,7 +282,7 @@ test('determinismo y rng: el mismo acelerador sale igual y no gasta tiradas (30 
 test('laboratorio: antes y después solo en los temas con acelerador y sin luces', () => {
   const asset = getAsset('track-boost');
   assert.ok(asset);
-  const withBoost = new Set(COURSES.filter((c) => c.boosts?.length).map((c) => c.theme));
+  const withBoost = new Set(JUEGO.filter((c) => c.boosts?.length).map((c) => c.theme));
   for (const [id, sceneTheme] of Object.entries(THEMES)) for (const level of LEVELS) {
     const preset = { level, ...qualityPreset(level), sceneTheme };
     const before = asset.makeOld(seededRng(1), preset), after = asset.makeNew(seededRng(1), preset);

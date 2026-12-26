@@ -2,11 +2,11 @@
 // Sin DOM: GolfGame le pasa los píxeles que se mueve.
 
 const DEAD = 0.05; // junto al centro va recta
-const CURVE = 1.3; // suave cerca del centro, entero en el tope
+const CURVE = 1.7; // suave cerca del centro, entero en el tope
 
 /** Volante nuevo. width: ancho de la pantalla; aim: sensibilidad de apuntado de Ajustes (negativa = invertido). */
 export function grabWheel({ id, x = 0, width, aim = 1 }) {
-  const range = Math.min(190, Math.max(70, (width || 1) * 0.2)) / Math.max(0.1, Math.abs(aim));
+  const range = Math.min(280, Math.max(100, (width || 1) * 0.3)) / Math.max(0.1, Math.abs(aim));
   return { id, x, range, dir: aim < 0 ? -1 : 1, off: 0 };
 }
 

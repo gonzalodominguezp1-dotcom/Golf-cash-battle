@@ -3,12 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COAST, DRIVE, driveStep, trackDirection } from '../src/game/race/raceDrive.js';
 import { grabWheel, turnWheel, wheelSteer } from '../src/game/race/raceWheel.js';
+import { createKeys, isDriveKey } from '../src/game/race/raceKeys.js';
+import { raceFace, rivalLooks } from '../src/game/race/raceLooks.js';
 import { RaceBot } from '../src/game/race/raceBots.js';
 import { mergeSamples, RaceGhost, SAMPLE_BATCH, SAMPLE_TICKS } from '../src/game/race/raceGhost.js';
 import { raceCourse } from '../src/game/race/raceCourse.js';
 import { createLapTracker } from '../src/game/race/raceRules.js';
 import { RACE_TRACKS } from '../src/game/race/raceTracks.js';
-import { DT, insidePoly, segmentsOf } from '../src/game/physics.js';
+import { DT, insidePoly, onBoost, segmentsOf } from '../src/game/physics.js';
 
 const seeded = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const tracks = RACE_TRACKS.map(({ id }) => {
@@ -170,4 +172,84 @@ test('amigos: la bola repite la vuelta seguida aunque los mensajes lleguen a tir
   assert.ok(lap.finished, `${(lap.progress * 100).toFixed(0)} %`);
   assert.ok(jump < 0.4, `da saltos de ${jump.toFixed(2)} m`);
   assert.ok(i - finish < 240, `llega ${((i - finish) * DT).toFixed(1)} s tarde`);
+});
+
+test('turbo: acelera seguido, sin salto, y siguiendo la línea ninguno estampa la bola contra el muro', () => {
+  for (const { id, course, segs } of tracks) for (const [k, boost] of course.boosts.entries()) {
+    const C = course.race.center, n = C.length;
+    const near = C.reduce((m, p, j) => (Math.hypot(p[0] - boost.x, p[1] - boost.z) < Math.hypot(C[m][0] - boost.x, C[m][1] - boost.z) ? j : m), 0);
+    const from = C[(near - 14 + n) % n], next = C[(near - 13 + n) % n], yaw = Math.atan2(next[0] - from[0], -(next[1] - from[1]));
+    const bot = new RaceBot({ skill: 1 }, course, segs, () => 0.5);
+    Object.assign(bot, { pace: 1, wander: 0, react: 0 });
+    Object.assign(bot.ball, { x: from[0], z: from[1], yaw, vx: Math.sin(yaw) * DRIVE.cruise, vz: -Math.cos(yaw) * DRIVE.cruise });
+    let top = 0, touched = false;
+    for (let i = 0; i < 240; i++) {
+      const before = speedOf(bot.ball);
+      const { hit } = bot.tick(0, DT);
+      touched ||= !!onBoost(course, bot.ball.x, bot.ball.z);
+      assert.ok(speedOf(bot.ball) - before < 0.5, `${id}, turbo ${k}: salto de velocidad`);
+      assert.equal(hit, 0, `${id}, turbo ${k}: choca`);
+      top = Math.max(top, speedOf(bot.ball));
+    }
+    assert.ok(touched && top > 13, `${id}, turbo ${k}: ${top} m/s`);
+  }
+});
+
+test('turbo: el volante sigue mandando mientras dura el impulso', () => {
+  const course = { ...tracks[0].course, boosts: [] };
+  const run = (steer) => {
+    const c = start(course);
+    c.vx = Math.sin(c.yaw) * DRIVE.boost; c.vz = -Math.cos(c.yaw) * DRIVE.boost;
+    for (let i = 0; i < 24; i++) driveStep(course, [], c, { throttle: true, steer }, DT);
+    return c.yaw;
+  };
+  const turned = Math.atan2(Math.sin(run(1) - run(-1)), Math.cos(run(1) - run(-1)));
+  assert.ok(turned > 0.6, `solo ${turned} rad entre izquierda y derecha`);
+});
+
+test('WASD y flechas: avanzar, frenar y girar poco a poco; soltar o limpiar lo quita', () => {
+  assert.ok(isDriveKey('KeyW') && isDriveKey('ArrowLeft') && !isDriveKey('Space') && !isDriveKey('toString'));
+  const k = createKeys();
+  k.press('KeyW'); k.press('KeyD'); k.press('Space');
+  assert.ok(k.gas && !k.brake);
+  const first = k.steer(DT);
+  assert.ok(first > 0 && first < 0.1, 'un toque corrige poco');
+  for (let i = 0; i < 60; i++) k.steer(DT);
+  const full = k.steer(DT);
+  assert.ok(full > 0.7 && full <= 1);
+  k.press('KeyA');
+  for (let i = 0; i < 60; i++) k.steer(DT);
+  assert.equal(k.steer(DT), 0, 'las dos a la vez se anulan');
+  k.release('KeyD');
+  for (let i = 0; i < 60; i++) k.steer(DT);
+  assert.ok(k.steer(DT) < -0.7);
+  k.press('ArrowUp'); k.release('KeyW');
+  assert.ok(k.gas, 'la flecha sigue pulsada');
+  k.press('KeyS'); assert.ok(k.brake);
+  k.clear();
+  assert.ok(!k.gas && !k.brake && k.steer(DT) === 0);
+});
+
+test('S frena antes que soltar, deja girar y no va marcha atrás', () => {
+  const course = { ...tracks[0].course, boosts: [] };
+  const stop = (input) => {
+    const b = { x: 0, z: 0, vx: 0, vz: -DRIVE.cruise, yaw: 0 };
+    let i = 0;
+    for (; speedOf(b) > 0 && i < 1000; i++) driveStep(course, [], b, input, DT);
+    return { t: i * DT, yaw: b.yaw, z: b.z };
+  };
+  const brake = stop({ throttle: true, brake: true, steer: 1 });
+  assert.ok(brake.t < 1 && brake.t < stop(COAST).t && brake.yaw > 0.2 && brake.z < 0);
+});
+
+test('clasificación: tú con lo equipado, los amigos con lo suyo y los rivales con foto propia y sin repetir', () => {
+  const mine = { avatar: { icon: 'wolf', image: null }, frame: { id: 'f_magma' } };
+  assert.deepEqual(raceFace({ id: 'me', isBot: false }, mine), { av: mine.avatar, frame: mine.frame });
+  const friend = { id: 'p:Ana', isBot: false, avatar: { icon: 'crown', image: null }, frame: { id: 'f_oni' } };
+  assert.deepEqual(raceFace(friend, mine), { av: friend.avatar, frame: friend.frame });
+  assert.deepEqual(raceFace(undefined, mine), { av: null, frame: null });
+  const looks = rivalLooks(7, seeded(5));
+  assert.equal(new Set(looks.map((l) => l.avatar.icon)).size, 7);
+  assert.ok(looks.some((l) => l.frame?.art));
+  for (const l of looks) assert.deepEqual(raceFace({ id: 'bot0', isBot: true, ...l }, mine), { av: l.avatar, frame: l.frame });
 });

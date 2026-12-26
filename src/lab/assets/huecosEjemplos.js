@@ -64,7 +64,7 @@ const pitOf = (theme) => {
 
 registerAsset({
   id: 'track-pit',
-  label: 'Pista · huecos (El Abismo y El Glaciar)',
+  label: 'Pista · huecos (El Glaciar)',
   makeOld: (rng, preset) => {
     const theme = preset.sceneTheme, at = pitOf(theme);
     if (!at) return null;

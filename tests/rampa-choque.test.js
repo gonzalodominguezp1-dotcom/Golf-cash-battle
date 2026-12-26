@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BALL_R, DT, isMoving, segmentsOf, step } from '../src/game/physics.js';
-import { COURSES } from '../src/game/courses.js';
+import { ANTES as COURSES } from './helpers/catalog.js';
 
 const ALL = COURSES;
 const len = (r) => (r.dir[0] !== 0 ? r.w : r.d);

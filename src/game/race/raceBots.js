@@ -11,7 +11,7 @@ export class RaceBot {
     this.strokes = 0;
     this.done = false;
     const skill = player.skill ?? 0.7;
-    this.pace = 0.64 + 0.28 * skill + (rng() - 0.5) * 0.04;
+    this.pace = 0.68 + 0.28 * skill + (rng() - 0.5) * 0.04;
     this.react = 0.15 + rng() * 0.25 + (1 - skill) * 0.4; // lo que tarda en salir (s)
     this.wander = 0.25 + (1 - skill) * 0.7; // cuánto se aparta del centro (m)
     this.phase = rng() * Math.PI * 2;

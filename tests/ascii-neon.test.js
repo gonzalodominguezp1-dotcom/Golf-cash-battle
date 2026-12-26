@@ -19,7 +19,7 @@ const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), 
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
 const { buildEnvironment, courseBounds } = await import('../src/game/render/environment.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { setQuality, isAutoQuality, getQuality } = await import('../src/game/render/quality.js');
 const { windUniforms } = await import('../src/game/render/assets/wind.js');
@@ -94,7 +94,7 @@ test('presupuesto por calidad: nubes, pilares y naves según Bajo < Medio < Alto
 
 test('entorno neón real: un grupo ascii-neon con ≤ 3 llamadas por hoyo, solo en temas neón; 0 tiradas del rng del hoyo', () => {
   const neonCourses = COURSES.filter((c) => THEMES[c.theme].neon);
-  assert.deepEqual(neonCourses.map((c) => c.name), ['Cyberpunk2078', 'Salón Arcade'], 'hoyos neón en juego');
+  assert.deepEqual(neonCourses.map((c) => c.name), ['Cyberpunk2078', 'Salón Arcade'], 'hoyos neón del catálogo de pruebas');
   for (const level of LEVELS)
     withQuality(level, () => {
       for (const c of neonCourses) {

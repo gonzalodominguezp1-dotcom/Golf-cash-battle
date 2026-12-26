@@ -7,7 +7,8 @@ const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), 
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
 const { buildCourse, wallBlocksBall, wallFamilyOf, WALL_FAMILY } = await import('../src/game/render/course.js');
-const { COURSES, COURSE_SLOTS } = await import('../src/game/courses.js');
+const { COURSE_SLOTS } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { WALL_HALF, inPit, wallSegmentsOf } = await import('../src/game/physics.js');
 const { WALL_BODY_H_NEW, WALL_BODY_H_OLD } = await import('../src/game/render/assets/wallsCommon.js');
@@ -117,7 +118,7 @@ test('muros: cada muro va de un extremo al otro de su segmento (WALL_HALF de má
 test('física: WALL_HALF y wallSegmentsOf no cambian (valores de antes)', () => {
   assert.equal(WALL_HALF, 0.15);
   // los hoyos en juego de los 17 primeros huecos (los hoyos nuevos van al final y no cuentan)
-  const before = COURSE_SLOTS.slice(0, 17).filter(Boolean);
+  const before = COURSES.slice(0, 11);
   assert.equal(before.length, 11);
   const s = JSON.stringify(before.map(wallSegmentsOf));
   let h = 0x811c9dc5;

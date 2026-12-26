@@ -1,4 +1,4 @@
-// Salón Arcade (hoyo 27, índice 26): alta del mapa, silueta, cuestas, acelerador, bloque y rivales. El trazado sale de
+// Salón Arcade (hoyo 28, índice 27): alta del mapa, silueta, cuestas, acelerador, bloque y rivales. El trazado sale de
 // 01-TOOLS/blender/arcade/trazado.py. La dificultad se mide con scripts/difficulty-lab.mjs, no en los tests.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,10 +26,10 @@ function shoot(x, z, vx, vz, { t = 0, cb, max = 120 * 25 } = {}) {
   return ball;
 }
 
-test('es el hoyo 27 (índice 26), el último, solo en Mapas y con el tema neón', () => {
-  assert.equal(index, 26);
-  assert.equal(COURSE_SLOTS.length, 27);
-  assert.equal(COURSE_SLOTS[25].name, 'El Umbral Rúnico');
+test('es el hoyo 28 (índice 27), el último, solo en Mapas y con el tema neón', () => {
+  assert.equal(index, 27);
+  assert.equal(COURSE_SLOTS.length, 28);
+  assert.equal(COURSE_SLOTS[26].name, 'El Estanque de las Luciérnagas');
   assert.ok(index >= MATCH_COURSE_COUNT);
   assert.equal(course.mapsOnly, true);
   assert.equal(course.theme, 'neon');

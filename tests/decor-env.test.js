@@ -9,7 +9,7 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const THREE = await import('three');
 const { buildEnvironment } = await import('../src/game/render/environment.js');
 const { getQuality, isAutoQuality, setQuality } = await import('../src/game/render/quality.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { TORCH_FIRE_Y } = await import('../src/game/render/assets/antorchas.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { VOLCANIC_SMOKE_COUNT, VOLCANIC_SMOKE_MARGIN, VOLCANIC_SMOKE_MASKED } = await import('../src/game/render/assets/volcanicLake.js');
@@ -172,7 +172,7 @@ test('caldera: el humo del lago solo nace sobre lava (lago o canales), con aire 
   }
 });
 
-test('juego: antorchas solo en La Herradura y El Templo de la Selva, en tierra firme, lejos de la pista y del tee, y sin luces', () => {
+test('catálogo de pruebas: antorchas solo en La Herradura y El Templo de la Selva, en tierra firme, lejos de la pista y del tee, y sin luces', () => {
   assert.deepEqual(COURSES.filter((c) => THEMES[c.theme].torches).map((c) => c.name).sort(), ['El Templo de la Selva', 'La Herradura']);
   for (const id of ['beachNight', 'jungle']) {
     const course = courseOf(id), theme = THEMES[id], { near, far, gap } = theme.decor.torches;
@@ -204,7 +204,7 @@ test('juego: antorchas solo en La Herradura y El Templo de la Selva, en tierra f
   }
 });
 
-test('volcano (El Abismo): la erupción sale del volcán de fondo, no de la pista, y la lava rodea la pista', () => {
+test('catálogo de pruebas, volcano (El Abismo): la erupción sale del volcán de fondo, no de la pista, y la lava rodea la pista', () => {
   const course = COURSES.find((c) => c.name === 'El Abismo'), theme = THEMES.volcano;
   assert.equal(course.theme, 'volcano');
   for (const level of LEVELS) {

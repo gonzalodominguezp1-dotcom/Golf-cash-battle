@@ -202,11 +202,26 @@ export function modelSpecOf(course) {
  */
 const PREVIEW_SCENERY = Object.freeze({
   'La Galaxia Arcoíris': Object.freeze(['nofog_', 'roca', 'jardin', 'faro', 'manta', 'puerta', 'astrolabio', 'cristal']),
-  // El Umbral Rúnico: árboles del bosque, fondo, arroyo y cascada de fuera, y la piedra lejana; el campo (suelo, musgo, runas) se queda
-  'El Umbral Rúnico': Object.freeze(['arbol', 'copa', 'raices', 'fondo', 'terreno', 'piedra_lejos', 'water_arroyo', 'water_fall']),
+  // El Umbral Rúnico: fuera bosque, ruinas, agua y adornos; se queda el suelo
+  'El Umbral Rúnico': Object.freeze(['arbol', 'copa', 'raices', 'fondo', 'terreno', 'piedra', 'water_arroyo', 'water_fall',
+    'helechos', 'hiedra', 'setas', 'halo', 'musgo', 'nocast_runas', 'bocas', 'surcos']),
+  // Cañón: se quedan el césped y los puentes de madera; fuera rocas, plantas, agua y adornos
+  'El Gran Cañón': Object.freeze(['roca', 'agave', 'arbusto', 'mata', 'losas', 'tierra', 'tapas', 'saguaro', 'nopal', 'piedra',
+    'cajas', 'cartel', 'farol', 'grupo', 'sillares', 'molino', 'aspas', 'torre', 'pilotes']),
+  // El Estanque de las Luciérnagas: solo el campo; fuera todo lo que rodea la pista (jardín, plantas, guirnaldas)
+  'El Estanque de las Luciérnagas': Object.freeze(['terreno', 'arboleda', 'proto_', 'model-flora', 'postes', 'bombillas', 'cable', 'halos', 'piedras_jardin', 'hierba_muro']),
   // Salón Arcade: fuera la ciudad entera; se queda la pista flotando
   'Salón Arcade': Object.freeze(['ciudad', 'railes', 'vidrio', 'garra', 'coche', 'water_fall', 'nofog_']),
 });
+
+/**
+ * Trozos de decorado que comparten malla con el campo (no se pueden ocultar por nombre): en la vista previa se quitan
+ * los triángulos de ese nodo con x > minX y z > minZ (mundo). En el Cañón, el puente roto suelto junto a la plaza.
+ */
+const PREVIEW_CUT = Object.freeze({
+  'El Gran Cañón': Object.freeze({ node: 'vis_madera', minX: 9.5, minZ: 6 }),
+});
+export const previewCutOf = (course) => PREVIEW_CUT[course?.name] ?? null;
 
 /** Subcadenas de nodo que el modelo de este hoyo oculta solo en su vista previa (lista vacía si no hay). */
 export function previewSceneryOf(course) {
