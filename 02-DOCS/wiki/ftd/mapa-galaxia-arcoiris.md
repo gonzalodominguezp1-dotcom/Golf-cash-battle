@@ -65,11 +65,15 @@ Las alturas solo se ven; frenan las cuestas.
 Pedidos por el usuario:
 
 - [x] Salto más fácil y corto: rampa de 1,5 a 2,4 m, `lift` 0,92 a 0,5, `maxV` 6. Cae en la ola, ya no en el andén. Prueba: test del salto (3 posiciones x 4 fuerzas).
-- [x] Aceleradores más fuertes: 7-9 pasan a 10-12 (el de la rampa sigue en 9,5: lo limita el `maxV`).
+- [x] Aceleradores más fuertes: 7-9 pasan a 10-12. Sin cambio el de la rampa (9,5, lo limita `maxV`) y el del corte (8,5): a 11 dejaba un 5,3 % de partidas sin acabar y a 9,5 daba más caídas.
 - [x] Sin inclinación alrededor del hoyo (`mounds`) y sin la arena pegada a él. Modelo regenerado en Blender.
 - [x] Looping quitado, con su acelerador: la salida daba contra el chaflán del andén.
 - [x] Par de 12 a 13: sin el embudo los rivales automáticos tardan unos 1,25 golpes más (48 partidas: 14,17 frente a 12,92 con embudo).
 - [ ] Prueba jugando (la hace el usuario).
+
+Evidencia final (`difficulty-lab`, 300 partidas): media 10,98 (antes 11,98), p95 15, sin embocar 0 %. El salto lo usa el 7,3 %
+(antes 23 %) y quien lo toma promedia 11,86: como atajo no compensa para los jugadores simulados. Tiros que lo completan desde
+(0, 19): 26,9 % frente a 8,1 % antes; desde la salida casi igual (0,7 % frente a 0,6 %).
 
 La tabla de zonas y la evidencia de arriba describen la versión anterior a estos ajustes.
 
