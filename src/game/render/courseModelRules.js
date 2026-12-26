@@ -202,8 +202,12 @@ export function modelSpecOf(course) {
  */
 const PREVIEW_SCENERY = Object.freeze({
   'La Galaxia Arcoíris': Object.freeze(['nofog_', 'roca', 'jardin', 'faro', 'manta', 'puerta', 'astrolabio', 'cristal']),
-  // El Umbral Rúnico: árboles del bosque, fondo, arroyo y cascada de fuera, y la piedra lejana; el campo (suelo, musgo, runas) se queda
-  'El Umbral Rúnico': Object.freeze(['arbol', 'copa', 'raices', 'fondo', 'terreno', 'piedra_lejos', 'water_arroyo', 'water_fall']),
+  // El Umbral Rúnico: fuera bosque, ruinas, agua y adornos; se quedan el suelo, el musgo y las runas
+  'El Umbral Rúnico': Object.freeze(['arbol', 'copa', 'raices', 'fondo', 'terreno', 'piedra', 'water_arroyo', 'water_fall',
+    'helechos', 'hiedra', 'setas', 'halo']),
+  // Cañón: se quedan el césped y los puentes de madera; fuera rocas, plantas, agua y adornos
+  'El Gran Cañón': Object.freeze(['roca', 'agave', 'arbusto', 'mata', 'losas', 'tierra', 'tapas', 'saguaro', 'nopal', 'piedra',
+    'cajas', 'cartel', 'farol', 'grupo', 'sillares', 'molino', 'aspas', 'torre', 'pilotes']),
 });
 
 /** Subcadenas de nodo que el modelo de este hoyo oculta solo en su vista previa (lista vacía si no hay). */
