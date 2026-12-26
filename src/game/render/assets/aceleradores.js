@@ -16,10 +16,12 @@ import { THEME_DECOR } from '../../themeDecor.js';
 // - Plana y sin luces (como el MeshBasicMaterial de antes): no recibe sombras ni le afectan las luces de F2.
 // - Opaca, con niebla. La física es plana: la bola rueda a ras del green y se hunde como mucho BOOST_TOP en la placa.
 // - Hoyo 15 (cyber): mismo amarillo y el mismo pulso de antes, y polygonOffset para ganar al césped a 30-40 m.
-// - Segunda vuelta (revisión del usuario, 2026-12-02): neon, neonPink y meadowDay rediseñados del todo, con el lenguaje de
-//   su tema: `ascii` (neon: matriz de LED como los caracteres de sus muros), `sign` (neonPink: rótulo de tubos de neón
-//   sobre un circuito) y `fair` (meadowDay: pista de feria como su looping, con bordillo rojo y blanco). snow (`ice`),
-//   beachNight (`planks`) y cyber2078 (`cyber`) se quedan como estaban (lo fija el test con su huella).
+// - Segunda vuelta (revisión del usuario, 2026-12-02): meadowDay rediseñado con el lenguaje de su tema, `fair` (pista de
+//   feria como su looping, con bordillo rojo y blanco). snow (`ice`), beachNight (`planks`) y cyber2078 (`cyber`) se
+//   quedan como estaban (lo fija el test con su huella).
+// - `arcade` (tema neon, Salón Arcade): placa de marco metálico con remaches y tres galones ámbar que se encienden en
+//   secuencia hacia `dir`, como las luces de una recreativa. Encendido y apagado suaves, como mucho unas 1,3 veces por
+//   segundo. Si a la ficha le faltan campos, valen los de ARCADE.
 // - `stadium` (tema estadio, 2026-12-09): césped artificial con franjas de segado, flechas de cal blanca con el filo oro
 //   encendido y marco de LED azul con puntos oro que corren hacia `dir`, como las vallas del estadio.
 // - `dust` (granCanon): ráfaga de polvo dorado sobre tierra pisada: vetas que corren hacia `dir` entre flechas claras con
@@ -44,20 +46,21 @@ export const BOOST_SINK = 0.006;
 export const BOOST_BEVEL = 0.01;
 /** Detalle del sombreador por calidad: 0 = Bajo (sin ruido ni destellos), 1 = Medio (ruido), 2 = Alto (ruido y destellos). */
 const DETAIL = { low: 0, medium: 1, high: 2 };
-// 3 y 4 eran meadow y neon (primera vuelta, sustituidos por fair y ascii): no se reutilizan esos números
-const KINDS = { plain: 0, ice: 1, planks: 2, cyber: 5, ascii: 6, sign: 7, fair: 8, stadium: 9, racing: 10, dust: 11, rune: 12 };
+// 3, 4, 6 y 7 eran estilos que ya no existen (meadow, neon, ascii y sign): no se reutilizan esos números
+const KINDS = { plain: 0, ice: 1, planks: 2, cyber: 5, fair: 8, stadium: 9, racing: 10, dust: 11, rune: 12, arcade: 13 };
 export const BOOST_KINDS = Object.keys(KINDS);
 const TWINKLE_PERIOD = 60;
+/** Valores de la ficha arcade para los campos que falten. */
+const ARCADE = { base: 0x141a30, baseAlt: 0x4a3818, arrow: 0xffd07a, arrowEdge: 0xfff1cf, frame: 0x8a92b0, frameAlt: 0x2a3050, accent: 0x35d6ff, speed: 1.2, glow: 0.7, pulse: false };
 
 /**
- * Fichas por tema (temas con acelerador y neon, por coherencia con neonPink). Una ficha completa por tema, sin
+ * Fichas por tema (temas con acelerador y neon). Una ficha completa por tema, sin
  * herencia ni objetos compartidos: se pasan a themeDecor.js como theme.decor.boost.
- * - kind: estilo (ice, planks, cyber, ascii, sign, fair, stadium, rune; plain sin adornos).
- * - base / baseAlt: suelo (en ascii, panel y celda apagada; en sign, panel y relleno de la flecha; en fair, pista y su centro).
- * - arrow / arrowEdge: flecha y su canto (en ascii, celda encendida y cabeza; en sign, tubo y su núcleo; en fair, pintura y
- *   su borde). frame / frameAlt: marco y canto (en sign, el tubo del borde; en fair, el bordillo rojo y su bisel).
- * - accent: detalles (destellos; en ascii, los carriles de guiones; en sign, las pistas del circuito; en fair, el blanco
- *   del bordillo y de las líneas).
+ * - kind: estilo (ice, planks, cyber, fair, stadium, rune, arcade; plain sin adornos).
+ * - base / baseAlt: suelo (en fair, pista y su centro; en arcade, panel y galón apagado).
+ * - arrow / arrowEdge: flecha y su canto (en fair, pintura y su borde; en arcade, galón encendido y su núcleo).
+ *   frame / frameAlt: marco y canto (en fair, el bordillo rojo y su bisel; en arcade, metal claro y azul noche).
+ * - accent: detalles (destellos; en fair, el blanco del bordillo y de las líneas; en arcade, las dos líneas de luz).
  * - speed: metros por segundo que corren las flechas. glow: brillo extra de la flecha (0..1; en Medio y Alto resplandece).
  * - pulse: el pulso de antes del hoyo 15 (solo cyber2078).
  */
@@ -137,58 +140,7 @@ const FRAGMENT = [
   '  float across = vAt.x / uHalf.x;',
   '  vec3 col = uBase;',
   '  vec3 frameCol = uFrameAlt;',
-  '  #if KIND == 6',
-  // neon: matriz de LED de 6 cm (los muros de neón son caracteres): flechas y carriles se encienden por celdas
-  '    float cs = 0.06;',
-  '    vec2 cell = floor(vAt / cs);',
-  '    vec2 cc = (cell + 0.5) * cs;',
-  '    vec2 cf = fract(vAt / cs) - 0.5;',
-  '    float ca = cc.x / uHalf.x;',
-  '    float f = fract(cc.y / uSpacing + abs(ca) * 0.55 - uPhase);',
-  '    float lit = step(f, 0.32) * step(abs(ca), 0.78);',
-  '    float head = smoothstep(0.0, 0.32, f);', // 0 cola, 1 cabeza (hacia dir)
-  // carriles: guiones del segundo neón en los bordes, que corren con las flechas (medio espaciado: sin saltos al dar la vuelta)
-  '    float rail = step(0.86, abs(ca)) * step(abs(ca), 0.97) * step(0.5, fract(cc.y / (uSpacing * 0.5) - uPhase * 2.0));',
-  '    vec3 on = mix(uArrow * 0.35, mix(uArrow, uArrowEdge, smoothstep(0.8, 1.0, head)), head) * (1.0 + uGlow * 0.6);',
-  '    vec3 cellCol = mix(uBaseAlt, on, lit);',
-  '    cellCol = mix(cellCol, uAccent * (1.0 + uGlow * 0.4), rail * (1.0 - lit));',
-  '    #if DETAIL >= 2',
-  // alguna celda apagada se enciende un instante, como un carácter que cambia
-  '      float tw = step(0.985, bHash(cell + floor(uTwinkle * 240.0)));',
-  '      cellCol = mix(cellCol, uArrow * 0.5, tw * (1.0 - lit) * (1.0 - rail));',
-  '    #endif',
-  '    #if DETAIL >= 1',
-  '      float dotm = 1.0 - smoothstep(0.32, 0.32 + aa / cs, max(abs(cf.x), abs(cf.y)));', // separación entre LED
-  '    #else',
-  '      float dotm = 1.0;', // Bajo: celdas llenas, sin rejilla fina
-  '    #endif',
-  '    col = mix(uBase, cellCol, dotm);',
-  // marco: metal oscuro con una línea de luz (la tira de sus muros)
-  '    float fl = 1.0 - smoothstep(0.008, 0.008 + aa, abs(inner - uFrame * 0.55));',
-  '    frameCol = mix(uFrameAlt, uFrameC * (1.0 + uGlow * 0.5), fl);',
-  '  #elif KIND == 7',
-  // neonPink: rótulo de neón. Pistas de circuito en el panel y flechas huecas de tubo (núcleo blanco y halo)
-  '    #if DETAIL >= 1',
-  '      float tx = abs(abs(vAt.x) - uHalf.x * 0.9);',
-  '      float trace = 1.0 - smoothstep(0.006, 0.006 + aa, tx);',
-  '      float node = 1.0 - smoothstep(0.016, 0.016 + aa, length(vec2(tx, (fract(vAt.y / 0.25) - 0.5) * 0.25)));',
-  '      float run = pow(fract(vAt.y / uSpacing - uPhase), 8.0);', // pulso de datos que corre con las flechas
-  '      col = mix(col, uAccent * (0.4 + 1.4 * run), max(trace, node));',
-  '    #endif',
-  '    float d = chevD(vAt, 0.74);',
-  '    float w = 0.022;',
-  '    float body = 1.0 - smoothstep(w, w + aa, abs(d));',
-  '    float core = 1.0 - smoothstep(w * 0.35, w * 0.35 + aa, abs(d));',
-  '    col = mix(col, uBaseAlt, (1.0 - smoothstep(-aa, aa, d)) * 0.7);', // relleno tenue dentro del tubo
-  '    col += uArrow * uGlow * 0.45 * exp(-max(abs(d) - w, 0.0) / 0.035) * (1.0 - body);', // halo
-  '    col = mix(col, uArrow * (1.0 + uGlow * 0.6), body);',
-  '    col = mix(col, uArrowEdge, core);',
-  // marco: tubo del segundo neón por el centro del marco
-  '    float fd = abs(inner - uFrame * 0.5);',
-  '    frameCol += uFrameC * uGlow * 0.35 * exp(-fd / 0.02);',
-  '    frameCol = mix(frameCol, uFrameC * (1.0 + uGlow * 0.5), 1.0 - smoothstep(0.012, 0.012 + aa, fd));',
-  '    frameCol = mix(frameCol, mix(uFrameC, vec3(1.0), 0.7), 1.0 - smoothstep(0.004, 0.004 + aa, fd));',
-  '  #elif KIND == 8',
+  '  #if KIND == 8',
   // meadowDay: pista de feria (el azul del looping), líneas de carril blancas y flechas pintadas, blancas con borde rojo
   '    #if DETAIL >= 1',
   '      col = mix(uBaseAlt, uBase, smoothstep(0.0, 0.7, abs(across)));', // centro algo más claro
@@ -307,6 +259,35 @@ const FRAGMENT = [
   '    col += uArrow * uGlow * (0.1 + 0.3 * run) * exp(-max(d, 0.0) / 0.035);',
   '    col = mix(col, mix(uArrow, uArrowEdge, run * 0.6) * (0.55 + 0.45 * run), 1.0 - smoothstep(-aa, aa, d));',
   '    frameCol = mix(uFrameAlt, uFrameC, 0.35 + 0.5 * grain);',
+  '  #elif KIND == 13',
+  // arcade: tres galones fijos que se encienden uno tras otro hacia dir (0, 1, 2) con un máximo suave
+  '    float pitch = uHalf.y * 2.0 / 3.0;',
+  '    float wide = uHalf.x * 0.72;',
+  '    float slope = min(0.6, pitch * 0.5 / wide);',
+  '    float thick = pitch * 0.17;',
+  '    float ax = abs(vAt.x);',
+  '    col = mix(uBase * 1.25, uBase, smoothstep(0.0, 0.8, abs(across)));',
+  '    for (int i = 0; i < 3; i++) {',
+  '      float fi = float(i);',
+  '      float ky = vAt.y + ax * slope - (fi - 1.0) * pitch - slope * wide * 0.5;',
+  '      float d = max(abs(ky) * 0.86 - thick, ax - wide);',
+  '      float lit = pow(0.5 + 0.5 * cos(6.2831853 * (uPhase - fi / 3.0)), 3.0);',
+  '      float shape = 1.0 - smoothstep(-aa, aa, d);',
+  '      col = mix(col, uBaseAlt * 0.45, 1.0 - smoothstep(0.012, 0.012 + aa, d));', // alojamiento de la luz
+  '      vec3 lamp = mix(uBaseAlt, uArrow * (1.0 + uGlow * 0.6), lit);',
+  '      lamp = mix(lamp, uArrowEdge * (1.0 + uGlow * 0.4), lit * (1.0 - smoothstep(-thick * 0.75, -thick * 0.2, d)));',
+  '      col = mix(col, lamp, shape);',
+  '      #if DETAIL >= 1',
+  '        col += uArrow * uGlow * 0.35 * lit * exp(-max(d, 0.0) / 0.035) * (1.0 - shape);', // halo
+  '      #endif',
+  '    }',
+  // dos líneas de luz finas a los lados
+  '    col = mix(col, uAccent * (1.0 + uGlow * 0.3), 1.0 - smoothstep(0.006, 0.006 + aa, abs(ax - uHalf.x * 0.88)));',
+  // marco: metal biselado, claro por el centro, con un remache en cada esquina
+  '    float ridge = 1.0 - smoothstep(uFrame * 0.2, uFrame * 0.5, abs(inner - uFrame * 0.5));',
+  '    frameCol = mix(uFrameAlt, uFrameC, ridge);',
+  '    float rivet = length(abs(vAt) - uHalf - uFrame * 0.5);',
+  '    frameCol = mix(frameCol, uFrameC * 1.5, 1.0 - smoothstep(0.014, 0.014 + aa, rivet));',
   '  #endif',
   '  col = mix(frameCol, col, pad);',
   '  col = mix(col, uFrameAlt * 0.6, step(0.5, vSide));', // bisel: el canto del marco, más oscuro
@@ -380,7 +361,8 @@ const FRAGMENT = [
  * @param {{ level?: string, style: object, cyber?: boolean }} opts calidad, ficha (theme.decor.boost) y hoyo 15
  * @returns {{ group: THREE.Group, mesh: THREE.Mesh, update(t: number): void, dispose(): void }}
  */
-export function makeBoost(b, { level, style, cyber = false, bias = false } = {}) {
+export function makeBoost(b, { level, style: ficha, cyber = false, bias = false } = {}) {
+  const style = ficha?.kind === 'arcade' ? { ...ARCADE, ...ficha } : ficha;
   const lv = decorLevel(level);
   const F = BOOST_FRAME;
   const H = BOOST_TOP, S = -BOOST_SINK, E = BOOST_BEVEL;
@@ -458,7 +440,8 @@ export function makeBoost(b, { level, style, cyber = false, bias = false } = {})
   geo.setAttribute('aAt', new THREE.Float32BufferAttribute(aAt, 2));
   geo.setAttribute('aSide', new THREE.Float32BufferAttribute(side, 1));
   geo.computeBoundingSphere();
-  const spacing = Math.max(0.24, halfAcross * 0.9);
+  // en arcade, el periodo de la secuencia: largo para que no parpadee (como mucho 1,3 ciclos por segundo)
+  const spacing = style.kind === 'arcade' ? Math.max(0.9, halfAcross * 0.9, (style.speed ?? 1.4) / 1.3) : Math.max(0.24, halfAcross * 0.9);
   const mat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,

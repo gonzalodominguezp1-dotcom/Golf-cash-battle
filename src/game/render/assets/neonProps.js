@@ -4,7 +4,7 @@ import { treeLevel } from './treeKit.js';
 import { softDotTexture } from '../textures.js';
 
 /**
- * N3 (2026-11-23): pilones y cristales holográficos de los temas neón (neon, neonPink, cyber2078).
+ * N3 (2026-11-23): pilones y cristales holográficos de los temas neón (neon, cyber2078).
  * Solo entorno: sin física, sin colisiones, sin rng propio y sin texturas nuevas (el halo reutiliza el punto suave).
  *
  * Todo se comparte para no gastar llamadas de dibujo ni memoria:

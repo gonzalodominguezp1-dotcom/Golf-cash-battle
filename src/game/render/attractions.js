@@ -781,7 +781,7 @@ export function buildTunnel(scene, tn, style, lift = 0, i = 0) {
 }
 
 /** Rejilla de neón para el césped oscuro. */
-export function neonGridTexture([a, b], line) {
+export function neonGridTexture([a, b], line, { alpha = 0.55, width = 3, step = 0.5 } = {}) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d');
@@ -790,9 +790,9 @@ export function neonGridTexture([a, b], line) {
   g.fillStyle = b;
   g.fillRect(0, 128, 256, 128);
   g.strokeStyle = line;
-  g.globalAlpha = 0.55;
-  g.lineWidth = 3;
-  for (let k = 0; k <= 256; k += 64) {
+  g.globalAlpha = alpha;
+  g.lineWidth = width;
+  for (let k = 0; k <= 256; k += step * 128) {
     g.beginPath();
     g.moveTo(k, 0);
     g.lineTo(k, 256);

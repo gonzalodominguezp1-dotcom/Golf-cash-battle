@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { treeLevel } from './treeKit.js';
 import { addAsciiNeon } from './asciiNeon.js';
 
-// Ciudad lejana de los temas neón (neon, neonPink, cyber2078 / hoyo 15), N2 2026-11-23. Solo dibujo y solo lejos:
+// Ciudad lejana de los temas neón (neon, cyber2078 / hoyo 15), N2 2026-11-23. Solo dibujo y solo lejos:
 // la física no la ve, no toca la pista, las atracciones ni el suelo de juego.
 //
 // - Torres escalonadas (1-3 cuerpos que se estrechan) con cima afilada (aguja), antena con baliza o helipuerto

@@ -19,10 +19,10 @@
 //   snow     { kind: 'snow' y lo mismo que motes } (nieve que cae)
 //   backVolcano { rock, ash, burnt, lava, lavaHot, glow, glowSize (m) } (volcán de fondo)
 //   cupHalo  { base, top, spark, height (m), flare (radio de arriba, en radios del hoyo), strength (0..0,6) }
-//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon' | 'stadium' | 'casino' | 'mine' | 'rune'), colors[] (uno por
+//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon' | 'stadium' | 'casino' | 'mine' | 'rune' | 'arcade'), colors[] (uno por
 //              obstáculo, en orden; en casino, los colores de las fichas), body, trim, wood (mushroom, totem, buoy, cactus y
 //              casino), lamp (buoy), die (casino: el dado), warn[2] (colores de aviso), glow, warnGlow }
-//   cupRim   { kind ('petals' | 'shells' | 'glyphs' | 'frost' | 'sunburst' | 'leaves' | 'stars' | 'magma' | 'tech' | 'stadium' | 'casino' | 'vortex'), ring y
+//   cupRim   { kind ('petals' | 'shells' | 'glyphs' | 'frost' | 'sunburst' | 'leaves' | 'stars' | 'magma' | 'tech' | 'stadium' | 'casino' | 'vortex' | 'arcade'), ring y
 //              ringGlow (aro del hoyo), a, b, c, tip (colores del dibujo), glow, pulse (0..1, cuánto late) }
 //   mountains { kind ('terraces' | 'peaks' | 'mesas' | 'hills'), count, dist, height, width ([min, max]), sun, ambient,
 //              haze (color del aire), hazeAmt (bruma en toda la montaña), hazeFar (bruma de más en las lejanas),
@@ -42,7 +42,7 @@
 //              (loopings.js; en laboratorio, sin visto bueno)
 //   ramp     { kind ('basalt' | 'wood' | 'ice' | 'stadium' | 'timber'), slab y inset (m: losa y apoyo metido), speed (flechas, m/s), deck, edge, under,
 //              support, arrow, arrowGlow, accent, accentGlow, stripeA y stripeB (labio), seam } (rampas.js; en laboratorio)
-//   boost    { kind ('ice' | 'planks' | 'cyber' | 'ascii' | 'sign' | 'fair' | 'stadium' | 'racing' | 'dust'), base, baseAlt, arrow, arrowEdge, frame, frameAlt, accent,
+//   boost    { kind ('ice' | 'planks' | 'cyber' | 'ascii' | 'sign' | 'fair' | 'stadium' | 'racing' | 'dust' | 'arcade'), base, baseAlt, arrow, arrowEdge, frame, frameAlt, accent,
 //              speed, glow, pulse (pulso del hoyo 15) } (aceleradores.js; en laboratorio)
 //   pit      { wall (paradas [profundidad m, color, brillo]), shadeJitter, floor { color, glow, open (sin fondo: se ve el modelo) }, veins { count por calidad, len,
 //              width, color, glow }, icicles { count por calidad, len [min, max], radius, color, tip, glow }, rim (remate de aviso:
@@ -65,6 +65,8 @@
 //            { kind ('ashlar'), stones[] y cap[] (tonos de los sillares y de las losas de la tapa), mortar } (sillares.js)
 //            { kind ('rune'), stone, light y dark (sillería, remate y juntas), moss y mossAmt (0..1), carve (0..1, hondura de la
 //              greca) } (ruinas rúnicas, runeWalls.js, sobre la familia 'stone'; y sus esquinas, wallCorners.js)
+//            { kind ('arcade'), metal, metalLight (remates y cantos), metalDark (zócalo y juntas), glow (brillo del tubo; su color
+//              recorre el espectro) } (muros de recreativa, arcadeWalls.js; y sus postes, wallCorners.js)
 //            { kind ('casino'), wood y woodDark (caoba), brass y brassHi (latón), leather (cuero), glow } (barandilla de mesa
 //              de casino, casinoWalls.js; y sus postes de latón, wallCorners.js)
 
@@ -242,32 +244,22 @@ export const THEME_DECOR = {
     clouds: { top: 0x5c3a36, belly: 0x2e1a1a, rim: 0xc8602c, y: [9, 15], r: [70, 92], puff: [3, 6], stretch: 1.3, height: 0.7, haze: 0.3 },
     ramp: { kind: 'basalt', slab: 0.06, inset: 0.04, speed: 0.9, deck: 0x2b2326, edge: 0x3b2d2b, under: 0x150e0e, support: 0x241b1b, arrow: 0xff7a1a, arrowGlow: 1.1, accent: 0xff5212, accentGlow: 0.9, stripeA: 0xffa53a, stripeB: 0x1a1414, seam: 0x0d0909 },
   },
-  // neón: estrellas blancas con algún destello de la paleta de su tema (theme.neon); sin nubes: las suyas son ASCII
+  // neón (Salón Arcade): metal azul noche y luces de recreativa; sin nubes: las suyas son ASCII
   neon: {
-    obstacles: { kind: 'neon', colors: [0x00f0ff, 0xff007f, 0xffd23f], body: 0x1a1830, trim: 0x2c2a4a, warn: [0xff007f, 0x16142a], glow: 0.9, warnGlow: 0.6 },
-    cupRim: { kind: 'tech', ring: 0x00f0ff, ringGlow: 0.7, a: 0x00f0ff, b: 0xff007f, c: 0xffd23f, tip: 0xffffff, glow: 0.6, pulse: 0.3 },
-    stars: { tints: [0xffffff, 0xffffff, 0x00f0ff, 0xff007f], band: 0.3, tilt: -0.4, size: 0.85, twinkle: 0.5 },
-    motes: { kind: 'neon', count: 120, color: 0x00f0ff, accent: 0xff007f, size: 0.16, rise: 0.25, sway: 0.3 },
-    // Looping Neón: pista oscura, bordillos y barandillas de luz cian, espinazo rosa
+    // rebotes magenta, cian y ámbar, como los tres de la mesa de las referencias
+    obstacles: { kind: 'arcade', colors: [0xff4fd8, 0x35d6ff, 0xffd07a], body: 0x232a4a, trim: 0x4a5580, warn: [0xffd07a, 0x161a30], glow: 0.9, warnGlow: 0.6 },
+    cupRim: { kind: 'arcade', ring: 0xffffff, ringGlow: 0.95, a: 0xffffff, b: 0x4dffb8, c: 0x35d6ff, tip: 0xffffff, glow: 0.7, pulse: 0.15 },
+    // muros de metal con tubo de neón (arcadeWalls.js): el color del tubo no va aquí, recorre el espectro
+    walls: { kind: 'arcade', metal: 0x3a446f, metalLight: 0x6f7db0, metalDark: 0x232a4c, glow: 1 },
+    stars: { tints: [0xffffff, 0xffffff, 0x35d6ff, 0xff4fd8], band: 0.3, tilt: -0.4, size: 0.85, twinkle: 0.5 },
+    motes: { kind: 'neon', count: 120, color: 0x35d6ff, accent: 0xff4fd8, size: 0.16, rise: 0.25, sway: 0.3 },
     loop: {
-      kind: 'neon', colors: [0x00f0ff, 0xff007f, 0xffd23f], bed: 0x161c3c, line: 0xffffff, curb: 0x1c2248, curbAlt: null, hull: 0x101428,
-      rail: 0x00f0ff, accentRails: true, frame: 0x2a3158, spine: 0xff007f, plate: 0x1c2030, plateAlt: 0x323a54, lip: 0x2a3158, sign: 0x0c0e1e, glow: 0.9,
+      kind: 'neon', colors: [0x35d6ff, 0xff4fd8, 0x9a5cff], bed: 0x1a2248, line: 0xffffff, curb: 0x2b3357, curbAlt: null, hull: 0x12162e,
+      rail: 0x35d6ff, accentRails: true, frame: 0x343d68, spine: 0x9a5cff, plate: 0x1e2444, plateAlt: 0x343d68, lip: 0x343d68, sign: 0x0e1126, glow: 0.9,
     },
-    boost: { kind: 'ascii', base: 0x03070f, baseAlt: 0x0a2230, arrow: 0x00f0ff, arrowEdge: 0xe8feff, frame: 0x00f0ff, frameAlt: 0x0a1626, accent: 0xff007f, speed: 1.6, glow: 0.8, pulse: false },
-    bunker: { snow: false, tint: 0x5a5470, glow: 0.22, glowColor: 0x6a64a0, height: 0.03, rim: 0.7, damp: [0, 1], grain: [0.22, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0x8a8070, b: 0x6a6256 }, glitch: { amount: 0.6, band: 9, shift: 0.05, speed: 1.4, a: 61695, b: 0xff007f } },
-  },
-  neonPink: {
-    obstacles: { kind: 'neon', colors: [0xff007f, 0x00ffa3, 0x8a5cff], body: 0x20142c, trim: 0x38244a, warn: [0x00ffa3, 0x1a1024], glow: 0.9, warnGlow: 0.6 },
-    cupRim: { kind: 'tech', ring: 0xff007f, ringGlow: 0.7, a: 0xff007f, b: 0x00ffa3, c: 0x8a5cff, tip: 0xffffff, glow: 0.6, pulse: 0.3 },
-    stars: { tints: [0xffffff, 0xffffff, 0xff007f, 0x00ffa3], band: 0.3, tilt: 0.6, size: 0.85, twinkle: 0.5 },
-    motes: { kind: 'neon', count: 120, color: 0xff4fd8, accent: 0x00ffa3, size: 0.16, rise: 0.25, sway: 0.3 },
-    // Doble Looping: el primero rosa y el segundo menta (los colores de sus luces), espinazo violeta
-    loop: {
-      kind: 'neon', colors: [0xff007f, 0x00ffa3, 0x8a5cff], bed: 0x1e1230, line: 0xffffff, curb: 0x2a1840, curbAlt: null, hull: 0x140a22,
-      rail: 0xff007f, accentRails: true, frame: 0x38244a, spine: 0x8a5cff, plate: 0x201628, plateAlt: 0x3a2a4e, lip: 0x38244a, sign: 0x120a1c, glow: 0.9,
-    },
-    boost: { kind: 'sign', base: 0x0e0418, baseAlt: 0x3a0a2c, arrow: 0xff007f, arrowEdge: 0xfff0f8, frame: 0x00ffa3, frameAlt: 0x160a24, accent: 0x8a5cff, speed: 1.4, glow: 0.9, pulse: false },
-    bunker: { snow: false, tint: 0x5c4470, glow: 0.22, glowColor: 0x80508c, height: 0.03, rim: 0.7, damp: [0, 1], grain: [0.22, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0x8a8070, b: 0x6a6256 }, glitch: { amount: 0.6, band: 9, shift: 0.05, speed: 1.4, a: 0xff007f, b: 65443 } },
+    // placa de metal con flechas ámbar
+    boost: { kind: 'arcade', base: 0x14182f, baseAlt: 0x3a2a1c, arrow: 0xffd07a, arrowEdge: 0xfff4dc, frame: 0x56618f, frameAlt: 0x232a4a, accent: 0xff4fd8, speed: 1.6, glow: 0.9, pulse: false },
+    bunker: { snow: false, tint: 0x5a5470, glow: 0.22, glowColor: 0x6a64a0, height: 0.03, rim: 0.7, damp: [0, 1], grain: [0.22, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0x8a8070, b: 0x6a6256 }, glitch: { amount: 0.6, band: 9, shift: 0.05, speed: 1.4, a: 0x35d6ff, b: 0xff4fd8 } },
   },
   cyber2078: {
     obstacles: { kind: 'neon', colors: [0x00f0ff, 0xff007f, 0xffd23f], body: 0x1a1830, trim: 0x2c2a4a, warn: [0xffd23f, 0x16142a], glow: 0.9, warnGlow: 0.6 },

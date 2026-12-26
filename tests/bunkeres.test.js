@@ -30,12 +30,12 @@ const roundedSd = (x, y, hw, hd, r) => {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 };
 
-test('hay 38 búnkeres en 16 temas, y todos tienen ficha', () => {
-  assert.equal(SAND.length, 38);
-  assert.equal(SAND_THEMES.length, 16);
+test('hay 41 búnkeres en 17 temas, y todos tienen ficha', () => {
+  assert.equal(SAND.length, 41);
+  assert.equal(SAND_THEMES.length, 17);
   for (const id of SAND_THEMES) assert.ok(BUNKER_FICHAS[id], `ficha de ${id}`);
   // temas que siguen en el juego sin ningún hoyo que los use (hoyos retirados y desempate antiguo)
-  const NO_HOLE = ['autumn', 'gardenNight', 'meadow', 'neon', 'neonPink', 'snow'];
+  const NO_HOLE = ['autumn', 'gardenNight', 'meadow', 'snow'];
   // + el terciopelo del casino: La Ruleta (rouletteCourse) tiene arena pero no está en COURSES
   assert.equal(ROULETTE_THEME, 'casino');
   assert.ok(ROULETTE_BASE.sand.length > 0);

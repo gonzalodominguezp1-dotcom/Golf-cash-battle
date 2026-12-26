@@ -25,7 +25,6 @@ const BEFORE = {
   volcano: [null, null, null, 'day'],
   caldera: [null, null, null, 'lava'],
   neon: [null, null, null, 'neon'],
-  neonPink: [null, null, null, 'neon'],
   gardenNight: ['meadow', 'night', 'koi', 'night'],
   beachNight: ['beach', null, 'tropical', 'night'],
   cyber2078: [null, null, null, 'neon'],
@@ -87,11 +86,11 @@ test('temas: ninguno comparte objetos con otro (tampoco cyber2078 con neon)', ()
 // decisión del usuario (2026-12-04): El Viejo Roble usa la pradera de día, como El Molino del Prado
 const SHARED = { meadowDay: ['El Molino del Prado', 'El Viejo Roble'] };
 // temas que siguen en THEMES sin hoyo en juego: hoyos retirados, desempate antiguo (autumn), modo carrera (goldenHour) y La Ruleta (casino)
-const NO_HOLE = ['autumn', 'casino', 'gardenNight', 'goldenHour', 'meadow', 'neon', 'neonPink', 'snow'];
+const NO_HOLE = ['autumn', 'casino', 'gardenNight', 'goldenHour', 'meadow', 'snow'];
 
 test('temas (Paso T): cada hoyo en juego tiene su tema (salvo la pareja acordada) y los temas sin hoyo son los conocidos', () => {
   const all = COURSES;
-  assert.equal(all.length, 19);
+  assert.equal(all.length, 20);
   const byTheme = {};
   for (const c of all) {
     assert.ok(THEMES[c.theme], `${c.name}: tema ${c.theme}`);
@@ -122,7 +121,7 @@ test('temas: la ficha tiene justo los elementos que el tema dibuja', () => {
 });
 
 test('temas: las estrellas de neón solo usan blanco y la paleta de su tema', () => {
-  for (const id of ['neon', 'neonPink', 'cyber2078']) {
+  for (const id of ['neon', 'cyber2078']) {
     for (const c of THEMES[id].decor.stars.tints) assert.ok(c === 0xffffff || THEMES[id].neon.includes(c), `${id}: ${c.toString(16)}`);
     assert.equal(THEMES[id].decor.motes.color, THEMES[id].floaters.color, `${id}: color de las motas`);
   }

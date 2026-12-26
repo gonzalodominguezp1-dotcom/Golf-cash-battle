@@ -44,7 +44,7 @@ import { collectSceneResources, disposeSceneResources } from './render/sceneDisp
 import { recoverEnvironment } from './render/contextRecovery.js';
 import { createRouletteCine } from './render/rouletteCine.js';
 import { setWindField } from './render/assets/wind.js';
-import { crowdCheer, setAmbient, setCharge, setRolling, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
+import { crowdCheer, setAmbient, setCharge, setRolling, setSfxSet, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
 
 // Interruptor de rollback: false devuelve la carga anterior (compileAsync sin esperar y bucle directo).
 export const WARM_GPU = true;
@@ -224,6 +224,7 @@ export class GolfGame {
       stopAmbient();
       stopRolling();
     }
+    setSfxSet(themeOf(course).sfxSet ?? null); // efectos propios del tema del hoyo
     const fast = this.preparedKey != null && this.preparedKey === keyOf(course, skin, instance, getQuality());
     this.preparedKey = null; // una preparación vale para un solo arranque
     // F3: hoyo siguiente preparado con la misma clave (hoyo, skin, acabado y calidad) → intercambio de escenas
@@ -1256,6 +1257,7 @@ export class GolfGame {
     if (PERF) { perf.stopFrames(`hole${this.perfHole ?? 0}`); perf.mark('dispose:start'); }
     setCharge(0);
     stopAmbient();
+    if (this.#played) setSfxSet(null); // un juego preparado que no llegó a jugarse no toca los efectos del que suena
     stopRolling();
     this.running = false;
     this.renderer.setAnimationLoop(null);

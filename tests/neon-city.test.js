@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 
-// N2 (2026-11-23): ciudad lejana rediseñada de los temas neón (neon, neonPink, cyber2078 / hoyo 15). Torres
+// N2 (2026-11-23): ciudad lejana rediseñada de los temas neón (neon, cyber2078 / hoyo 15). Torres
 // escalonadas con cimas afiladas, franjas de neón, antenas y helipuertos, ventanas con la fachada determinista de N0.
 // Solo entorno: sin física, sin rng del hoyo, lejos de la pista y sin cruzarse con el ASCII. Ver assets/neonCity.js.
 
@@ -13,7 +13,7 @@ const { THEMES } = await import('../src/game/themes.js');
 const { ASCII_LAYOUT, addAsciiNeon } = await import('../src/game/render/assets/asciiNeon.js');
 
 const LEVELS = ['low', 'medium', 'high'];
-const NEON = ['neon', 'neonPink', 'cyber2078'];
+const NEON = ['neon', 'cyber2078'];
 const BOUNDS = { minX: -4, maxX: 4, minZ: -10, maxZ: 10, maxY: 0 };
 
 // la ciudad se monta ANTES de que exista ningún `document` (node puro, sin canvas)
@@ -67,8 +67,9 @@ test('fachada: DataTexture pequeña (≤ 128 px) pintada en node sin document co
   const { width, height, data } = FACADE_NO_DOC.image;
   assert.ok(width <= 128 && height <= 128, `${width} x ${height}`);
   assert.equal(facadeTexture(THEMES.neon.neon), FACADE_NO_DOC, 'una sola textura por paleta');
-  assert.equal(facadeTexture(THEMES.cyber2078.neon), FACADE_NO_DOC, 'cyber2078 comparte la del neón (misma paleta)');
-  assert.notEqual(facadeTexture(THEMES.neonPink.neon), FACADE_NO_DOC, 'otra paleta, otra textura');
+  // la clave es la paleta, no el objeto (cyber2078 tuvo la de neon hasta que neon pasó a ser el Salón Arcade)
+  assert.equal(facadeTexture([...THEMES.neon.neon]), FACADE_NO_DOC, 'misma paleta, misma textura');
+  assert.notEqual(facadeTexture(THEMES.cyber2078.neon), FACADE_NO_DOC, 'otra paleta, otra textura');
   assert.equal(FACADE_NO_DOC.colorSpace, THREE.SRGBColorSpace);
   assert.equal(FACADE_NO_DOC.wrapS, THREE.RepeatWrapping);
   // ventanas encendidas con los colores del tema (rejilla de N0): hay píxeles de c1 y de c2 y fondo obsidiana
@@ -252,7 +253,7 @@ test('rng del hoyo: la ciudad no tira (0 tiradas propias) y el decorado neón no
   setupCyberpunkEnvironment(new THREE.Scene(), new THREE.Group(), courseBounds(c), THEMES.neon, rng, [], qualityPreset('high'));
   assert.equal(rng.calls, CITY_LEGACY_DRAWS, 'mismas tiradas que la ciudad vieja');
   // totales medidos con la ciudad vieja (N0/N6/N7): el resto del decorado sale en el mismo sitio
-  const BASE = { low: { Cyberpunk2078: 1435 }, medium: { Cyberpunk2078: 1449 }, high: { Cyberpunk2078: 1475 } };
+  const BASE = { low: { Cyberpunk2078: 1435, 'Salón Arcade': 1416 }, medium: { Cyberpunk2078: 1449, 'Salón Arcade': 1433 }, high: { Cyberpunk2078: 1475, 'Salón Arcade': 1446 } };
   for (const level of LEVELS)
     withQuality(level, () => {
       for (const c of neonCourses()) {
@@ -272,7 +273,7 @@ test('rng del hoyo: la ciudad no tira (0 tiradas propias) y el decorado neón no
       }
     });
   // determinista: dos montajes, mismos vértices
-  const p = () => worldVerts(addNeonCity(new THREE.Scene(), { bounds: BOUNDS, theme: THEMES.neonPink, level: 'high' }).group);
+  const p = () => worldVerts(addNeonCity(new THREE.Scene(), { bounds: BOUNDS, theme: THEMES.cyber2078, level: 'high' }).group);
   assert.deepEqual(p(), p());
 });
 
@@ -317,6 +318,6 @@ test('dispose seguro: env.dispose quita la ciudad y libera geometrías y materia
 
 test('neón: ciudad lejana construye su grupo con el presupuesto de luces (ya en producción)', async () => {
   assert.equal(typeof makeNeonCity, 'function');
-  const g = makeNeonCity({ level: 'low', theme: THEMES.neonPink });
+  const g = makeNeonCity({ level: 'low', theme: THEMES.cyber2078 });
   assert.ok(g.isGroup && g.children.length === CITY_BUDGET.calls.low);
 });

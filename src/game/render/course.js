@@ -23,6 +23,7 @@ import { makeIceWall } from './assets/iceWalls.js';
 import { makeStadiumWall } from './assets/stadiumWalls.js';
 import { makeCasinoWall } from './assets/casinoWalls.js';
 import { makeSpaceWall } from './assets/spaceWalls.js';
+import { arcadeGlowGeometry, arcadeRuns, arcadeWallStyleOf, createArcadeShared, makeArcadeWall, mergeArcadeGlow } from './assets/arcadeWalls.js';
 import { makeRuneWall, mergeRuneWalls, runeRuns, runeWallMaterial, runeWallStyleOf } from './assets/runeWalls.js';
 import { makeMossTufts } from './assets/matasMusgo.js';
 import { archOf, buildArchPortal } from './assets/portalArco.js';
@@ -39,6 +40,7 @@ import { treeLevel } from './assets/treeKit.js';
 import { flagWaveOffset, flagWindSpec } from './hubSceneRules.js';
 import { reducedMotion } from './skins/fxRules.js';
 import { attachCourseModel, hideLayers } from './courseModel.js';
+import { vestirCiudad } from './assets/ciudadArcade.js';
 import { useLightPcf } from './lightPcf.js';
 import { DECK_LAYER, deckAt, decksOf, tagLayer } from './courseModelRules.js';
 
@@ -51,7 +53,8 @@ export const WALL_FAMILY = Object.freeze({
   meadowDay: 'stone', meadow: 'stone', jungle: 'stone', sunset: 'stone', canyon: 'stone', night: 'stone', gardenNight: 'stone',
   beach: 'fence-beach', beachNight: 'fence-beach', autumn: 'fence-autumn',
   caldera: 'volcanic', volcano: 'volcanic',
-  neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
+  neon: 'arcade', // metal con tubo de neón encima (arcadeWalls.js)
+  cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
   heaven: 'stone', skyIsles: 'stone', granCanon: 'stone',
   stadium: 'stadium',
@@ -63,15 +66,17 @@ export const WALL_FAMILY = Object.freeze({
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
-// Neón e hielo: semilla = índice del segmento (determinista, sin el rng del hoyo). Color del neón: fijo en neon (azul)
-// y neonPink (rosa) y cyber2078 (azul) (fixedNeonColor, el módulo ignora colorIndex).
+// Neón e hielo: semilla = índice del segmento (determinista, sin el rng del hoyo). Color del neón: fijo en cyber2078
+// (azul; fixedNeonColor, el módulo ignora colorIndex).
 const WALL_MAKERS = {
-  // las ruinas rúnicas son piedra con otro despiece: `rune` trae la tira y el relieve; `ends`, los ingletes de los sillares
-  stone: (len, theme, i, level, { ends, rune } = {}) => (runeWallStyleOf(theme) ? makeRuneWall(len, theme, { level, ...rune }) : makeStoneWall(len, theme, { index: i, ends })),
+  // las ruinas rúnicas son piedra con otro despiece: `sweep` trae la tira y el relieve; `ends`, los ingletes de los sillares
+  stone: (len, theme, i, level, { ends, sweep } = {}) => (runeWallStyleOf(theme) ? makeRuneWall(len, theme, { level, ...sweep }) : makeStoneWall(len, theme, { index: i, ends })),
   'fence-beach': (len, theme) => makeFenceWall(len, theme, { variant: 'beach' }),
   'fence-autumn': (len, theme) => makeFenceWall(len, theme, { variant: 'autumn' }),
   volcanic: (len, theme) => makeVolcanicWall(len, theme),
   neon: (len, theme, i, level) => makeAsciiNeonWall(len, theme, { level, colorIndex: i, seed: i }),
+  // muros de recreativa: `sweep` trae la cadena, el relieve y lo que comparten todos (color y golpes)
+  arcade: (len, theme, i, level, { sweep } = {}) => makeArcadeWall(len, theme, { level, ...sweep }),
   ice: (len, theme, i, level) => makeIceWall(len, theme, { level, seed: i }),
   // vallas LED de estadio: semilla = índice del segmento (solo desplaza el texto)
   stadium: (len, theme, i, level) => makeStadiumWall(len, theme, { level, seed: i }),
@@ -132,7 +137,7 @@ export function buildCourse(scene, course, theme) {
   const decor = theme.decor ?? THEMES.meadow.decor;
   const neon = theme.neon;
   const neonColor = (i) => neon[i % neon.length];
-  // remates de muro: neon y neonPink de un solo color (el de su paleta); los demás, por segmento
+  // remates de muro: neon y cyber2078 de un solo color (el de su paleta); los demás, por segmento
   const wallNeonColor = (i) => fixedNeonColor(theme) ?? neonColor(i);
 
   // capa 'floor': plataforma, zonas elevadas, antegreen y césped con relieve
@@ -163,7 +168,7 @@ export function buildCourse(scene, course, theme) {
   // paño de casino (GRASS_MIXES.casino.felt): fieltro en lugar de césped, sin franjas de corte
   // theme.felt: fieltro propio del tema, sobre tierra y no sobre la caoba de la mesa
   const felt = theme.felt ?? (!neon && !theme.rockFloor ? grassMixOf(theme)?.felt : null);
-  const grassM = neon ? { map: neonGridTexture(theme.grass, '#' + new THREE.Color(neon[0]).getHexString()) } : theme.rockFloor ? rockFloorMaps(theme.grass) : felt ? feltMaps(felt) : grassMaps(theme.grass);
+  const grassM = neon ? { map: neonGridTexture(theme.grass, theme.floorGrid?.line ?? '#' + new THREE.Color(neon[0]).getHexString(), theme.floorGrid) } : theme.rockFloor ? rockFloorMaps(theme.grass) : felt ? feltMaps(felt) : grassMaps(theme.grass);
   const grass = grassM.map;
   grass.repeat.set(felt ? 1 : 0.5, felt ? 1 : 0.5);
   const grassMat = neon
@@ -331,7 +336,12 @@ export function buildCourse(scene, course, theme) {
   // ruinas rúnicas: el despiece sigue por la tira de muros y las curvas se juntan a inglete (runeWalls.js)
   const runeStyle = wallFamily === 'stone' ? runeWallStyleOf(wallTheme) : null;
   const runeSmooth = runeStyle && course.roundWalls ? smoothJoints(wallSegmentsOf(course)) : null;
-  const runs = runeStyle ? runeRuns(wallSegmentsOf(course), (k) => !!runeSmooth?.has(k)) : null;
+  // muros de recreativa: una tira barrida por cada cadena de tramos; comparten reloj, golpes y material (arcadeWalls.js)
+  const arcadeStyle = wallFamily === 'arcade' ? arcadeWallStyleOf(wallTheme) : null;
+  const arcadeShared = arcadeStyle ? createArcadeShared(arcadeStyle, wallLevel) : null;
+  // solo se juntan los vecinos que se ven igual y arrancan a la misma altura
+  const arcade = arcadeStyle ? arcadeRuns(wallSegs, wallSegs.map((seg) => `${wallSpot(seg)}|${relief ? 0 : lift(...wallMid(seg))}`)) : null;
+  const runs = arcade?.runs ?? (runeStyle ? runeRuns(wallSegmentsOf(course), (k) => !!runeSmooth?.has(k)) : null);
   wallSegmentsOf(course).forEach(([[ax, az], [bx, bz]], i) => {
     // course.openEdges: el muro que cae dentro de un foso no se dibuja (tramo sin barandilla; la física no cambia)
     if (course.openEdges && inPit({ pits: shownPits }, (ax + bx) / 2, (az + bz) / 2)) return;
@@ -355,7 +365,7 @@ export function buildCourse(scene, course, theme) {
     }
     if (!onDeck) aoStrips.push(ao);
     if (wallFamily) {
-      walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base, sink, relief, lift, raise, ends: miters?.[i], run: runs?.[i] }));
+      walls.push(familyWall(scene, wallFamily, wallTheme, i, wallLevel, { a: [ax, az], b: [bx, bz], len, base, sink, relief, lift, raise, ends: miters?.[i], run: runs?.[i], shared: arcadeShared }));
       if (onDeck) walls.at(-1).group.userData.gcbLayer = DECK_LAYER;
       return;
     }
@@ -438,9 +448,10 @@ export function buildCourse(scene, course, theme) {
     for (const p of [a, b]) corners.set(p.join(','), [...(corners.get(p.join(',')) ?? []), dir]);
   }
   // muros redondos (course.roundWalls): sin esquina en los empalmes de una curva (dos tramos que giran poco)
-  const smooth = course.roundWalls || miters ? smoothJoints(wallSegmentsOf(course)) : null;
+  // (en los de recreativa, donde la tira sigue: curvas e ingletes, sin que el hoyo tenga que pedirlo)
+  const smooth = arcade?.joined ?? (course.roundWalls || miters ? smoothJoints(wallSegmentsOf(course)) : null);
   let cornerIndex = 0;
-  const runeCorners = [];
+  const sweptCorners = []; // postes que se unen en una malla (ruinas y recreativa)
   for (const [k, dirs] of corners) {
     if (smooth?.has(k)) continue;
     const [x, z] = k.split(',').map(Number);
@@ -451,21 +462,40 @@ export function buildCourse(scene, course, theme) {
     // la base queda al mismo nivel que la pared (con su mismo hundimiento) y la esquina sube 0,5 m
     corner.position.set(x, h - sink, z);
     // islas de contorno irregular: el pilar se gira y se ensancha lo justo para que no asomen las puntas de los muros
-    if (raise) {
+    if (raise || arcadeStyle) {
       const fit = cornerFit(dirs);
       corner.rotation.y = -fit.angle;
       corner.scale.set(fit.scale * 1.04, 1, fit.scale * 1.04);
     }
     scene.add(corner);
-    if (runeStyle) runeCorners.push(corner);
+    if (runs) sweptCorners.push(corner);
   }
-  // ruinas rúnicas: tramos y esquinas en dos mallas (los de los puentes aparte: el modelo los sustituye)
+  // ruinas rúnicas y recreativa: tramos y esquinas en dos mallas (los de los puentes aparte: el modelo los sustituye)
   let runeMesh = null;
-  if (runeStyle) {
-    runeMesh = mergeRuneWalls(walls.filter((w) => w.group && w.group.userData.gcbLayer !== DECK_LAYER), runeCorners, runeWallMaterial(runeStyle, wallLevel));
-    for (const c of runeCorners) {
+  if (runs) {
+    runeMesh = mergeRuneWalls(walls.filter((w) => w.group && w.group.userData.gcbLayer !== DECK_LAYER), sweptCorners, arcadeShared?.material ?? runeWallMaterial(runeStyle, wallLevel), arcadeStyle ? 'arcade-walls' : 'rune-walls');
+    for (const c of sweptCorners) {
       c.removeFromParent();
       c.traverse((o) => o.isMesh && o.geometry.dispose());
+    }
+    // resplandor de los tubos y su luz en el suelo: solo donde hay suelo a la misma altura (ni al vacío ni bajo un escalón)
+    if (arcadeStyle && wallLevel !== 'low') {
+      const outline = course.outline;
+      const items = walls.filter((w) => w.group && w.group.userData.gcbLayer !== DECK_LAYER).map((entry) => {
+        const { cx, cz, ux, uz, len, group } = entry, base = group.position.y;
+        const world = (x, z) => [cx + ux * x - uz * z, cz + uz * x + ux * z];
+        const lit = (z) => {
+          const p = world(0, z), h = lift(...p);
+          return insidePoly(...p, outline) && !inPit({ pits: shownPits }, ...p) && Math.abs(h - lift(cx, cz)) < 0.15;
+        };
+        group.updateWorldMatrix(true, false);
+        const geometry = arcadeGlowGeometry(len, {
+          run: runs[entry.index], lift: relief ? (x) => lift(...world(x, 0)) : null,
+          ground: (x, z) => lift(...world(x, z)) - base, sides: [lit(0.4), lit(-0.4)],
+        });
+        return { matrix: group.matrixWorld, geometry, entry };
+      });
+      if (items.length) runeMesh.group.add(mergeArcadeGlow(items, arcadeShared.glowMaterial));
     }
     scene.add(runeMesh.group);
   }
@@ -621,7 +651,7 @@ export function buildCourse(scene, course, theme) {
   // modelo glTF del hoyo (course.model): encima de la pista, y oculta las capas que sustituye (hide). Si aún no
   // está cargado, la pista sale como siempre y attachModel() lo pone después (GolfGame espera con tope antes).
   // attachModel({ show: false }) lo monta sin enseñarlo (para compilar sus sombreadores) y showModel() lo enseña.
-  let model = null, shown = false;
+  let model = null, shown = false, ciudad = null;
   // muros que se transparentan cuando tapan la bola (update): en la carrera, solo los del modelo (los de siempre
   // están ocultos bajo él y no hace falta mirarlos 232 veces por fotograma)
   let fadeWalls = walls;
@@ -651,6 +681,8 @@ export function buildCourse(scene, course, theme) {
     if (!model && course.model) {
       try {
         model = attachCourseModel(scene, course, { segments: wallSegmentsOf(course), add: false });
+        // Salón Arcade: materiales sin luces de la ciudad, sus bolas de acero y sus fichas (null en los demás modelos)
+        if (model) ciudad = vestirCiudad(model.root, { level: wallLevel, animate: quality().lod > 0 && !reducedMotion() });
         // carrera: el suelo del glb (casi toda la pantalla) con el PCF de 5 lecturas en vez de 17 (lightPcf.js)
         if (course.race) model?.root.traverse((o) => o.isMesh && [].concat(o.material).forEach(useLightPcf));
       } catch (err) {
@@ -719,8 +751,11 @@ export function buildCourse(scene, course, theme) {
       }
       animatedWalls.length = 0;
       runeMesh?.dispose();
+      arcadeShared?.dispose();
       runeMesh = null;
       // modelo glTF: fuera de la escena y sus materiales propios liberados
+      ciudad?.dispose();
+      ciudad = null;
       model?.dispose();
       model = null;
     },
@@ -742,7 +777,7 @@ export function buildCourse(scene, course, theme) {
       pits.forEach((p) => p.update(t));
       bunkers.forEach((bk) => bk.update(t));
       lavaMats.forEach((m) => m.update(t));
-      if (shown) { model?.update(t); model?.setCameraHeight?.(cam.y); }
+      if (shown) { model?.update(t); model?.setCameraHeight?.(cam.y); ciudad?.update(t); }
       portalTime.value = t;
       portals.forEach((p) => p.update(t));
       (course.movers ?? []).forEach((m, i) => {
@@ -843,11 +878,11 @@ export function buildCourse(scene, course, theme) {
  * - Con relieve el cuerpo se trocea cada 0,2 m a lo largo y la parte de arriba sube con el césped; la base (por
  *   debajo de 5 cm) se queda abajo: muro de contención, como hoy.
  */
-function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, relief, lift, raise = false, ends = undefined, run = null }) {
+function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, relief, lift, raise = false, ends = undefined, run = null, shared = null }) {
   const [ax, az] = a, [bx, bz] = b;
   const dx = (bx - ax) / (len - WALL_HALF * 2 || 1), dz = (bz - az) / (len - WALL_HALF * 2 || 1);
   const along = relief ? (x) => lift((ax + bx) / 2 + dx * x, (az + bz) / 2 + dz * x) : null;
-  const group = WALL_MAKERS[family](len, theme, i, level, { ends, rune: run && { run, sink, raise, lift: along } });
+  const group = WALL_MAKERS[family](len, theme, i, level, { ends, sweep: run && { run, sink, raise, lift: along, ...(shared && { shared }) } });
   const wall = group.userData.wall;
   const rot = -Math.atan2(bz - az, bx - ax);
   const cx = (ax + bx) / 2, cz = (az + bz) / 2;
@@ -864,7 +899,7 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
     if (!clones.has(m)) {
       const c = m.clone();
       c.transparent = true;
-      // clone() no copia el sombreador propio (musgo y alfa del muro rúnico)
+      // clone() no copia el sombreador propio (musgo y alfa del muro rúnico; tubo del de recreativa)
       if (wall.placed) Object.assign(c, { onBeforeCompile: m.onBeforeCompile, customProgramCacheKey: m.customProgramCacheKey });
       clones.set(m, c);
       own.add(c);
@@ -908,7 +943,7 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
   group.position.set(cx, base, cz);
   const mats = [];
   group.traverse((o) => o.isMesh && o.material !== crackMat && !mats.includes(o.material) && mats.push(o.material));
-  const entry = { a, b, mats, opacity: 1, baseEmissive: wall.baseEmissive ?? 0, h: H, wall, group, own, len, cx, cz, ux, uz };
+  const entry = { a, b, mats, opacity: 1, baseEmissive: wall.baseEmissive ?? 0, h: H, wall, group, own, len, cx, cz, ux, uz, index: i };
   group.name = `course-wall-${family}`;
   group.userData.courseWall = { family, wall, entry, h: H };
   scene.add(group);
