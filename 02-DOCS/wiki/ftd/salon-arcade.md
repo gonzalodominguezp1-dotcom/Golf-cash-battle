@@ -37,17 +37,47 @@ Fuera:
 - **Música:** compuesta por código (WebAudio). Sin descargas ni licencias.
 - **Puente (usuario, 2026-12-26):** sin bordes, para que el atajo tenga riesgo: la bola puede caer a los dos lados. Solo
   líneas de luz ámbar a ras de suelo. Sin acelerador nuevo en la zona de bumpers.
+- **Túnel (usuario, 2026-12-26):** la ruta de los bumpers se premia con un portal detrás de ellos. Sale al fondo del green,
+  detrás del hoyo y de cara a él. Descartado por medición: abrir las esquinas de la mesa (solo la usa el 1 %) y además
+  frenar el puente (media 7,2).
 
 ## Checklist
-- [ ] T1 Tema unificado y muros con curva y ciclo de color — tests de muros y temas en verde; captura
-- [ ] T2 Rebotes, aceleradores y bloque móvil — tests de obstáculos y aceleradores en verde; captura
-- [ ] T3 Efectos, ambiente y música — tests de audio en verde; el usuario lo escucha
-- [ ] T4 Trazado del mapa — tests propios; los rivales lo terminan
-- [ ] T5 Ciudad arcade en Blender — hasta 150.000 triángulos y 5 MB; capturas frente a las referencias
-- [ ] T6 Dificultad — `difficulty-lab`: media cercana a 6 y 4 golpes posible
-- [ ] T7 `rsc risk`, revisor, `pnpm test`, `pnpm build` y copia del servidor al día
+- [x] T1 Tema unificado y muros con curva y ciclo de color — tests en verde; visto en el juego
+- [x] T2 Rebotes, aceleradores y bloque móvil — tests en verde; rebotes vistos en el laboratorio
+- [ ] T3 Efectos, ambiente y música — código y 17 tests hechos; falta que el usuario lo escuche
+- [x] T4 Trazado del mapa — tests propios en verde; los rivales lo terminan
+- [x] T5 Ciudad arcade en Blender — 95.077 triángulos, 3,74 MB; `comprobar.py` «todo bien»
+- [x] T6 Dificultad — media 5,65; las dos rutas se usan (78 % túnel, 22 % puente)
+- [ ] T7 Cierre — tests, build, copia del servidor y `rsc risk` (nivel 1) hechos; falta el revisor
 
 ## Evidence
+Estado, 2026-12-26, con el túnel:
+- `pnpm test` (repartido en partes): 2624 tests, 2624 bien, 0 mal.
+- `vite build`: correcto.
+- Dificultad (1500 partidas simuladas por nivel):
+
+  | Jugador | Media | Sin embocar | Por el túnel | Por el puente |
+  |---|---|---|---|---|
+  | Medio | 5,65 | 0,9 % | 78 % | 22 % |
+  | Bueno (mitad de error) | 4,98 | 0,1 % | 68 % | 35 % |
+  | Flojo (error x1,5) | 6,49 | 4,5 % | 87 % | 12 % |
+
+  Antes del túnel: media 6,3 y 99,6 % por el puente. El 24 % de las partidas de nivel medio acaba en 4 golpes o menos.
+- Visto en el juego, en calidad alta y con la salida del túnel aún a la entrada del green: ciudad, bloque, túnel y green
+  bien; sin el poste suelto.
+- `cyber2078`: mismas huellas antes y después del cambio de tema (tema, muros, esquina y hoyo).
+- Rendimiento en este PC (informe del agente, antes del túnel): unos 144 FPS, el tope; 74 llamadas de dibujo.
+
+Arreglado: miniatura y tarjeta de Mapas; poste suelto del green (un muro sin dibujar cortaba la unión,
+`arcadeRuns`); el bloque móvil salía en mitad del vacío en las vistas quietas.
+
+## Falta
+1. El usuario prueba el mapa: túnel con la salida nueva, caída por los dos lados del puente, minimapa y calidad baja.
+2. Escuchar efectos, ambiente y música (`audio-lab.html`), también en iPhone.
+3. Medir rendimiento en un móvil real.
+4. Revisor de código (nivel 1 pide uno) y auditoría de seguridad: no ejecutados.
+5. Diferencias con las imágenes: suelo y chevrones más violetas, arena marrón, estrellas por delante del sol. El tubo
+   recorre el espectro en vez de un color por zona, como pidió el usuario.
 
 ## Next
-T1, T2 y T3 en paralelo, con archivos separados. Después T4 y T5.
+Jugar el mapa: `VITE_BACKEND=local pnpm dev`, abrir `/#hoyo27` y pulsar PRÁCTICA.
