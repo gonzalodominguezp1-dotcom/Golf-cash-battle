@@ -1330,6 +1330,9 @@ function playChants(amb, g, seq) {
   });
 }
 
+// Sin fondos continuos (ruido de viento, olas, agua o zumbidos): sonaban como un siseo sin fin en casi todos los mapas y el
+// usuario los quitó. Solo sonidos sueltos; viento y espacio se quedan en silencio. La grada es la excepción: solo
+// se sintetiza si faltan sus cánticos.
 function synthAmbient(kind, g, amb) {
   const timers = amb.timers;
   const chirp = () => {
@@ -1417,8 +1420,8 @@ function synthAmbient(kind, g, amb) {
     };
     timers.push(setTimeout(shout, 3000));
   } else if (kind === 'casino') {
-    // sala de casino: murmullo de gente (ruido paso banda, más grave y recogido que la grada) con dos vaivenes lentos;
-    // de vez en cuando, lejos, el tintineo de una máquina (campanitas que suben) y el clac de unas fichas en la mesa
+    // sala de casino: de vez en cuando, lejos, el tintineo de una máquina (campanitas que suben) y el clac de unas fichas
+    // en la mesa
     const n = SR * 8;
     const b = ctx.createBuffer(1, n, SR);
     const d = b.getChannelData(0);
@@ -1427,27 +1430,6 @@ function synthAmbient(kind, g, amb) {
       lp += 0.18 * (Math.random() * 2 - 1 - lp);
       d[i] = lp * 1.8;
     }
-    src = ctx.createBufferSource();
-    src.buffer = b;
-    src.loop = true;
-    const f = ctx.createBiquadFilter();
-    f.type = 'bandpass';
-    f.frequency.value = 420;
-    f.Q.value = 0.7;
-    const bed = ctx.createGain();
-    bed.gain.value = 0.6;
-    src.connect(f).connect(bed).connect(g);
-    src.start();
-    const lfo = (rate, depth, param) => {
-      const o = ctx.createOscillator(), a = ctx.createGain();
-      o.frequency.value = rate;
-      a.gain.value = depth;
-      o.connect(a).connect(param);
-      o.start();
-      lfos.push(o);
-    };
-    lfo(0.11, 0.18, bed.gain);
-    lfo(0.05, 90, f.frequency);
     // máquina lejana: 4-7 campanitas en escala mayor, amortiguadas (paso bajo) y con su eco corto
     const far = ctx.createBiquadFilter();
     far.type = 'lowpass';
@@ -1498,75 +1480,8 @@ function synthAmbient(kind, g, amb) {
       timers.push(setTimeout(clack, 3000 + Math.random() * 6000));
     };
     timers.push(setTimeout(clack, 1500));
-  } else if (kind === 'space') {
-    // cabina de la estación: zumbido muy grave y casi inaudible (sin viento ni aire), con un leve vaivén
-    const hum = ctx.createBiquadFilter();
-    hum.type = 'lowpass';
-    hum.frequency.value = 220;
-    const bed = ctx.createGain();
-    bed.gain.value = 0.5;
-    hum.connect(bed).connect(g);
-    for (const [f, a] of [[48, 0.7], [96.5, 0.25]]) {
-      const o = ctx.createOscillator(), og = ctx.createGain();
-      o.frequency.value = f;
-      og.gain.value = a;
-      o.connect(og).connect(hum);
-      o.start();
-      lfos.push(o);
-    }
-    const sw = ctx.createOscillator(), sa = ctx.createGain();
-    sw.frequency.value = 0.07;
-    sa.gain.value = 0.15;
-    sw.connect(sa).connect(bed.gain);
-    sw.start();
-    lfos.push(sw);
   } else if (kind === 'runas') {
-    // bosque nocturno de ruinas: viento grave que sube y baja, agua lejana, gotas sueltas y, muy tenue, el zumbido y la
-    // campanilla de las runas. Sintetizado A CIEGAS: no se ha escuchado.
-    const n = SR * 8;
-    const b = ctx.createBuffer(1, n, SR);
-    const d = b.getChannelData(0);
-    let lp = 0;
-    for (let i = 0; i < n; i++) {
-      lp += 0.05 * (Math.random() * 2 - 1 - lp);
-      d[i] = lp * 1.5;
-    }
-    src = ctx.createBufferSource();
-    src.buffer = b;
-    src.loop = true;
-    const lfo = (rate, depth, param) => {
-      const o = ctx.createOscillator(), a = ctx.createGain();
-      o.frequency.value = rate;
-      a.gain.value = depth;
-      o.connect(a).connect(param);
-      o.start();
-      lfos.push(o);
-    };
-    // el mismo ruido por dos caminos: el viento (grave) y el arroyo (una banda estrecha y bajita)
-    const layer = (type, freq, q, level) => {
-      const f = ctx.createBiquadFilter(), a = ctx.createGain();
-      f.type = type;
-      f.frequency.value = freq;
-      f.Q.value = q;
-      a.gain.value = level;
-      src.connect(f).connect(a).connect(g);
-      return { f, a };
-    };
-    const wind = layer('lowpass', 320, 0.7, 0.85);
-    const stream = layer('bandpass', 1300, 1.2, 0.12);
-    lfo(0.06, 120, wind.f.frequency);
-    lfo(0.09, 0.3, wind.a.gain);
-    lfo(0.7, 250, stream.f.frequency);
-    for (const [f, a] of [[110, 0.035], [164.8, 0.02]]) {
-      const o = ctx.createOscillator(), og = ctx.createGain();
-      o.frequency.value = f;
-      og.gain.value = a;
-      o.connect(og).connect(g);
-      o.start();
-      lfos.push(o);
-      lfo(f / 2000, a * 0.6, og.gain);
-    }
-    src.start();
+    // bosque nocturno de ruinas: gotas sueltas y, muy tenue, la campanilla de las runas
     /** Nota suelta que se apaga; `to` desliza el tono (la gota). */
     const ping = (t, f, vol, dur, to) => {
       const o = ctx.createOscillator(), e = ctx.createGain();
@@ -1596,43 +1511,7 @@ function synthAmbient(kind, g, amb) {
     };
     timers.push(setTimeout(chime, 4000));
   } else if (kind === 'arcade') {
-    // sala recreativa lejana: zumbido eléctrico suave (red y transformador), aire de ventilación y, de vez en cuando,
-    // unas notas de una máquina al fondo. Sintetizado A CIEGAS: no se ha escuchado.
-    const lfo = (rate, depth, param) => {
-      const o = ctx.createOscillator(), a = ctx.createGain();
-      o.frequency.value = rate;
-      a.gain.value = depth;
-      o.connect(a).connect(param);
-      o.start();
-      lfos.push(o);
-    };
-    const hum = ctx.createGain();
-    hum.gain.value = 0.5;
-    hum.connect(g);
-    for (const [f, a] of [[100, 0.16], [100.4, 0.1], [200, 0.1], [300, 0.05]]) {
-      const o = ctx.createOscillator(), og = ctx.createGain();
-      o.frequency.value = f;
-      og.gain.value = a;
-      o.connect(og).connect(hum);
-      o.start();
-      lfos.push(o);
-    }
-    lfo(0.08, 0.12, hum.gain);
-    const n = SR * 4;
-    const b = ctx.createBuffer(1, n, SR);
-    const d = b.getChannelData(0);
-    let lp = 0;
-    for (let i = 0; i < n; i++) {
-      lp += 0.06 * (Math.random() * 2 - 1 - lp);
-      d[i] = lp;
-    }
-    src = ctx.createBufferSource();
-    src.buffer = b;
-    src.loop = true;
-    const bed = ctx.createGain();
-    bed.gain.value = 0.6;
-    src.connect(bed).connect(g);
-    src.start();
+    // sala recreativa lejana: de vez en cuando, unas notas de una máquina al fondo
     // al fondo de la sala: todo pasa por un paso bajo
     const far = ctx.createBiquadFilter();
     far.type = 'lowpass';
@@ -1668,32 +1547,13 @@ function synthAmbient(kind, g, amb) {
       timers.push(setTimeout(loop, 1800 + Math.random() * 4000));
     };
     timers.push(setTimeout(loop, 800));
-  } else {
-    // olas o viento: ruido filtrado con un vaivén lento
-    const n = SR * 8;
-    const b = ctx.createBuffer(1, n, SR);
-    const d = b.getChannelData(0);
-    let lp = 0;
-    for (let i = 0; i < n; i++) {
-      lp += 0.05 * (Math.random() * 2 - 1 - lp);
-      const swell = kind === 'waves' ? 0.35 + 0.65 * Math.pow(Math.sin((Math.PI * i) / n), 2) : 0.6;
-      d[i] = lp * 2.5 * swell;
-    }
-    src = ctx.createBufferSource();
-    src.buffer = b;
-    src.loop = true;
-    const f = ctx.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = kind === 'waves' ? 900 : 500;
-    src.connect(f).connect(g);
-    src.start();
-    if (kind === 'waves') {
-      const loop = () => {
-        chirp();
-        timers.push(setTimeout(loop, 5000 + Math.random() * 6000));
-      };
-      timers.push(setTimeout(loop, 3000));
-    }
+  } else if (kind === 'waves') {
+    // playa: gaviotas sueltas
+    const loop = () => {
+      chirp();
+      timers.push(setTimeout(loop, 5000 + Math.random() * 6000));
+    };
+    timers.push(setTimeout(loop, 3000));
   }
   if (kind === 'crickets') {
     const loop = () => {

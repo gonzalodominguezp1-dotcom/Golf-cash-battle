@@ -9,6 +9,7 @@ import { THEMES } from '../src/game/themes.js';
 // ---------- WebAudio de mentira, estricto: lanza con lo que lanzaría un navegador ----------
 let renders = 0; // bucles de música terminados de calcular
 const started = []; // fuentes con búfer en marcha: { buffer, loop, stopped }
+const endless = new Set(); // fuentes y osciladores arrancados sin parada programada
 class Param {
   constructor(v = 0) { this.value = v; this.events = []; }
   #at(kind, v, t) {
@@ -30,8 +31,8 @@ class FakeNode {
   }
   connect(to) { assert.ok(to instanceof FakeNode || to instanceof Param, 'connect sin destino'); return to; }
   disconnect() {}
-  start(t = 0) { assert.ok(t >= 0); this.startAt = t; if (this.buffer) started.push(this); }
-  stop() { assert.notEqual(this.startAt, undefined, 'stop antes de start'); this.stopped = true; }
+  start(t = 0) { assert.ok(t >= 0); this.startAt = t; endless.add(this); if (this.buffer) started.push(this); }
+  stop() { assert.notEqual(this.startAt, undefined, 'stop antes de start'); endless.delete(this); this.stopped = true; }
 }
 class FakeBuffer {
   constructor(channels, length, rate) {
@@ -221,6 +222,20 @@ test('el ambiente arcade se monta y se para sin errores', async () => {
     assert.equal(timers.length, 41, 'cada tanda programa la siguiente');
   } finally { globalThis.setTimeout = real; }
   audio.stopAmbient();
+});
+
+test('ningún ambiente deja un sonido continuo de fondo (ni ruido ni zumbido)', async () => {
+  audio.unlockAudio();
+  // la grada queda fuera: suena con sus cánticos grabados y solo se sintetiza si faltan
+  const kinds = [...new Set(Object.values(THEMES).map((t) => t.sound))].filter((k) => k && k !== 'stadium');
+  assert.ok(kinds.length >= 7, kinds.join());
+  for (const kind of kinds) {
+    endless.clear();
+    audio.setAmbient(kind);
+    await settle(60);
+    assert.equal(endless.size, 0, `${kind}: ${[...endless].map((n) => n.kind).join()}`);
+    audio.stopAmbient();
+  }
 });
 
 // ---------- música y enganche ----------
