@@ -41,10 +41,14 @@ Fuera:
   detrás del hoyo y de cara a él. Descartado por medición: abrir las esquinas de la mesa (solo la usa el 1 %) y además
   frenar el puente (media 7,2).
 
+- **Sin fondos continuos (usuario, 2026-12-26):** fuera el ruido y los zumbidos del ambiente en todos los temas (viento, olas,
+  grillos, runas, recreativa, casino, espacio). Quedan los sonidos sueltos, la música y la rodada con la bola en marcha.
+  La grada sigue con sus cánticos grabados.
+
 ## Checklist
 - [x] T1 Tema unificado y muros con curva y ciclo de color — tests en verde; visto en el juego
 - [x] T2 Rebotes, aceleradores y bloque móvil — tests en verde; rebotes vistos en el laboratorio
-- [ ] T3 Efectos, ambiente y música — código y 17 tests hechos; falta que el usuario lo escuche
+- [x] T3 Efectos, ambiente y música — escuchados por el usuario; quitado el fondo continuo
 - [x] T4 Trazado del mapa — tests propios en verde; los rivales lo terminan
 - [x] T5 Ciudad arcade en Blender — 95.077 triángulos, 3,74 MB; `comprobar.py` «todo bien»
 - [x] T6 Dificultad — media 5,65; las dos rutas se usan (78 % túnel, 22 % puente)
@@ -52,7 +56,7 @@ Fuera:
 
 ## Evidence
 Estado, 2026-12-26, con el túnel:
-- `pnpm test` (repartido en partes): 2624 tests, 2624 bien, 0 mal.
+- `pnpm test` (repartido en partes): 2640 tests, 2640 bien, 0 mal (ya unido con `main`; es el hoyo 28).
 - `vite build`: correcto.
 - Dificultad (1500 partidas simuladas por nivel):
 
@@ -67,17 +71,16 @@ Estado, 2026-12-26, con el túnel:
   bien; sin el poste suelto.
 - `cyber2078`: mismas huellas antes y después del cambio de tema (tema, muros, esquina y hoyo).
 - Rendimiento en este PC (informe del agente, antes del túnel): unos 144 FPS, el tope; 74 llamadas de dibujo.
+- Nothing Phone 2a, calidad media: sonido y rendimiento correctos (usuario).
 
 Arreglado: miniatura y tarjeta de Mapas; poste suelto del green (un muro sin dibujar cortaba la unión,
 `arcadeRuns`); el bloque móvil salía en mitad del vacío en las vistas quietas.
 
 ## Falta
 1. El usuario prueba el mapa: túnel con la salida nueva, caída por los dos lados del puente, minimapa y calidad baja.
-2. Escuchar efectos, ambiente y música (`audio-lab.html`), también en iPhone.
-3. Medir rendimiento en un móvil real.
-4. Revisor de código (nivel 1 pide uno) y auditoría de seguridad: no ejecutados.
-5. Diferencias con las imágenes: suelo y chevrones más violetas, arena marrón, estrellas por delante del sol. El tubo
+2. Revisor de código (nivel 1 pide uno) y auditoría de seguridad: no ejecutados.
+3. Diferencias con las imágenes: suelo y chevrones más violetas, arena marrón, estrellas por delante del sol. El tubo
    recorre el espectro en vez de un color por zona, como pidió el usuario.
 
 ## Next
-Jugar el mapa: `VITE_BACKEND=local pnpm dev`, abrir `/#hoyo27` y pulsar PRÁCTICA.
+Jugar el mapa: `VITE_BACKEND=local pnpm dev`, abrir `/#hoyo28` y pulsar PRÁCTICA.
