@@ -65,6 +65,21 @@ foto y marco. La cámara está bien y no se toca.
   Sin girar se tarda 33 s y 37-38 s: sigue perdiendo contra todos.
 - **No ejecutado:** el navegador. El tacto nuevo y la tabla con marcos están sin ver en pantalla.
 
+## Control más suave (2026-12-26, segunda ronda)
+
+La persona lo encontró muy difícil de controlar: chocar desviaba mucho la bola y costaba retomar el rumbo.
+
+**Causa:** el volante giraba la bola sin límite en una pista de 3,2 m de ancho. Un conductor simulado con teclado y reflejos
+de persona chocaba 58 veces por vuelta y tardaba 58 s en Nürburgring; sin tocar el volante se tardaban 37 s.
+
+- [x] El volante ya no gira la bola sin más: la aparta del sentido de la pista, como mucho 34° (`maxAngle`).
+- [x] Al soltarlo, la bola se endereza sola (`align`) y sigue una parte de la curva (`follow`); el resto lo pone la persona.
+- [x] Choques: sale casi pegada al muro y se endereza enseguida. Quitan más velocidad (`wallLoss` 1,6) para que no girar
+  siga siendo peor que conducir.
+- Los valores se eligieron comparando 16 combinaciones con ese mismo conductor. Está en `race-drive.test.js` («se deja
+  conducir»), y con el modelo anterior esa prueba falla.
+- Consecuencia: no se puede dar la vuelta y correr en sentido contrario.
+
 ## Límites conocidos
 
 - Amigos: 2 mensajes por segundo y jugador. El plan gratuito de Supabase admite 100 por segundo de media en un minuto;
