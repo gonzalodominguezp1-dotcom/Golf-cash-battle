@@ -102,7 +102,7 @@ const SIG = {
     hit: [P('spark', 16, 5, 0.6, 0.09, 0.8, '#FFB347', { grav: 8 })],
     // hoja veteada, tajos en X y roseta de acero (damasco.js)
     wall: [P('spark', 14, 4, 0.55, 0.09, 0.55, '#FF9A3C', { dir: 'normal', grav: 7, up: 1 }), P('ember', 10, 3.2, 0.7, 0.05, 0.7, '#FFB347', { dir: 'normal', grav: 6, up: 1.4 })],
-    calm: true, quietSink: true,
+    calm: true, quietSink: true, flash: true,
     ribbonLook: DAMASCO_RIBBON, ribbonLife: 0.85,
     stamps: {
       wall: { kind: STAMP.slashes, w: 1.1, h: 0.86, life: 1.25 },
@@ -321,7 +321,7 @@ const SIG = {
     trail: P('spark', 1, 0.35, 1, 0.08, 0.6, '#EAF8FF', { grav: 0.6 }),
     sinkFountain: P('spark', 12, 1.6, 0.4, 0.09, 1, '#F2FBFF', { dir: 'up', up: 1.8, grav: 1.6 }),
     sinkBurst: P('spark', 10, 1.6, 0.8, 0.08, 0.8, '#CFEFFF', { dir: 'up', up: 1.2, grav: 1.2 }),
-    calm: true, quietSink: true,
+    calm: true, quietSink: true, flash: true,
     ribbonLook: DIAMANTE_RIBBON, ribbonLife: 0.85,
     stamps: {
       wall: { kind: STAMP.cutStar, w: 1.1, h: 0.86, life: 1.3 },
@@ -335,7 +335,7 @@ const SIG = {
     trail: P('spark', 1, 0.35, 1, 0.08, 0.7, '#FFD76A', { grav: 0.6 }),
     sinkFountain: P('spark', 12, 1.8, 0.4, 0.09, 1, '#FFE08A', { dir: 'up', up: 1.8, grav: 1.6 }),
     sinkBurst: P('spark', 10, 1.6, 0.8, 0.08, 0.8, '#FFD76A', { dir: 'up', up: 1.2, grav: 1.2 }),
-    calm: true, quietSink: true,
+    calm: true, quietSink: true, flash: true,
     ribbonLook: ORO_RIBBON, ribbonLife: 0.85,
     stamps: {
       wall: { kind: STAMP.astrolabe, w: 0.80, h: 0.80, life: 1.3 },

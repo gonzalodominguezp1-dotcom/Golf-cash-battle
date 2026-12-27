@@ -156,7 +156,7 @@ vec4 mark(vec2 p, float t, float k, float seed) {
   float reach = (0.45 + 0.55 * h) * (1.0 - exp(-t * 20.0)), from = (0.95 + 0.4 * h2) * smoothstep(0.10, 0.62, t);
   float ray = fall(0.0, 0.050 * (1.0 - r / max(reach, 0.01)) + 0.004, da) * step(from * reach, r) * step(r, reach) * on;
   float red = step(0.52, h2);
-  float burst = exp(-r * r * 9.0) * exp(-t * 4.5) * on;
+  float burst = exp(-r * r * 9.0) * exp(-t * 4.5) * on * (1.0 - 0.75 * vI.w);
   // marca que queda: esfera de astrolabio grabada a fuego, que se enfría
   float cut = smoothstep(0.03, 0.12, t) * mix(1.0, 0.8, uStill), hot = mix(exp(-t * 2.6), 0.35, uStill);
   float tick = fall(0.004, 0.012, abs(fract(a / 6.2832 * 48.0) - 0.5) / 48.0 * 6.2832 * r) * step(0.60, r) * step(r, 0.685);

@@ -99,3 +99,19 @@ test('hoyo: volumen real, pocos polígonos, y entra y sale sin saltos', () => {
     f.dispose();
   }
 });
+
+test('choques seguidos: el fogonazo blanco de la marca, como mucho dos veces por segundo', () => {
+  for (const id of ['prestigio_oro', 'damascus_imperial', 'diamond']) {
+    const fx = new SkinFX(new THREE.Scene(), skinById(id), { quality: 'high' });
+    assert.ok(SKIN_SIG[id].flash && STAMP_LOOKS[id].frag.includes('vI.w'), id);
+    let bright = 0;
+    for (let i = 0; i < 10; i++) {
+      fx.t = i * 0.1;
+      const n = fx.stamps.next;
+      fx.onWall(1, new THREE.Vector3(0, BALL_R, 0), new THREE.Vector3(-1, 0, 0));
+      if (fx.stamps.info.getW(n) === 0) bright++;
+    }
+    assert.ok(bright >= 1 && bright <= 2, `${id}: ${bright} en un segundo`);
+    fx.dispose();
+  }
+});

@@ -146,7 +146,7 @@ vec4 mark(vec2 p, float t, float k, float seed) {
   base = mix(base, vec3(1.0), ed * 0.85);
   float cover = keep * (0.42 + 0.22 * tone + 0.35 * ed);
   // estrella: núcleo blanco y rayos largos con el canto partido en colores. Un solo destello
-  float pop = mix(1.0 - exp(-t * 26.0), 0.0, uStill), fade = exp(-max(t - 0.12, 0.0) * 4.6) * pop, ray = 0.0;
+  float pop = mix(1.0 - exp(-t * 26.0), 0.0, uStill), fade = exp(-max(t - 0.12, 0.0) * 4.6) * pop * (1.0 - 0.75 * vI.w), ray = 0.0;
   vec3 split = vec3(0.0);
   for (int j = 0; j < 2; j++) {
     float n = j == 0 ? 9.0 : 17.0, u = (a / 6.2832 + 0.5) * n + float(j) * 0.35, id = floor(u), h = h21(vec2(mod(id, n), seed + float(j) * 5.0));

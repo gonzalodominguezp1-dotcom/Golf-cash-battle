@@ -146,7 +146,7 @@ vec4 mark(vec2 p, float t, float k, float seed) {
   float da = abs(fract(a * n) - 0.5 + (h - 0.5) * 0.5) / n * 6.2832 * r;
   float head = (0.30 + 0.75 * h) * (1.0 - exp(-t * 11.0)) * 1.1, tail = head - 0.26 * exp(-t * 2.5) * (0.5 + h2);
   float spark = fall(0.004, 0.015, da) * smoothstep(tail, head, r) * step(r, head) * fall(0.30, 0.75, t) * on * step(0.25, h2);
-  float burst = exp(-r * r * 16.0) * exp(-t * 5.5) * on;
+  float burst = exp(-r * r * 16.0) * exp(-t * 5.5) * on * (1.0 - 0.75 * vI.w);
   base = mix(base, sc(1.0, 0.62, 0.22), clamp(spark + burst * 1.4, 0.0, 1.0));
   cover = max(cover, max(spark, min(1.0, burst * 1.3)));
   glow += sc(1.0, 0.60, 0.20) * spark * 0.7 + mix(sc(1.0, 0.95, 0.80), sc(1.0, 0.45, 0.10), smoothstep(0.0, 0.35, r)) * burst * 1.2;
