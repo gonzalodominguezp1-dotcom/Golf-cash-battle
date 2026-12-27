@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { skinById } from '../src/progress/skins.js';
 import { createInstance, ensureInstances } from '../src/progress/inventory.js';
 
@@ -27,4 +28,9 @@ test('marcador: las que bajan conservan el suyo y las nuevas salen sin él', () 
     assert.deepEqual(inv[id].counter, { enabled: true, aces: 2, sinks: 9, birdies: 4 }, id);
     assert.equal(createInstance('yo', skinById(id)).counter.enabled, false, id);
   }
+});
+
+test('evolución apagada: la partida no le pasa nivel a la bola (la regla está sin decidir)', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(main, /\bevolution:\s|skinEvolution\(/);
 });

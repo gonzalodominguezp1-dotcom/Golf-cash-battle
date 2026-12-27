@@ -42,7 +42,7 @@ Platino ordena. Solo cambia la imagen: ni física, ni azar de la simulación, ni
 - `SIG` de `skinFx.js` declara qué piezas usa cada bola (`ground`, `envelope`, `ribbonLook`, `stamps`, `rest`,
   `moments`, `calm`).
 - Altura: `SkinFX` recibe `groundAt` (`surfaceHeight` de `terrain.js`: césped, rampa y puente). Vale para todas las bolas.
-- Evolución: `src/progress/skinEvolution.js` la calcula con la tarjeta de la partida y `GolfGame.load({ evolution })` la
+- **Apagada desde 2026-12-27** (`main.js` no pasa nivel) hasta decidir la regla. Evolución: `src/progress/skinEvolution.js` la calcula con la tarjeta de la partida y `GolfGame.load({ evolution })` la
   aplica. No vive en `SkinFX` porque en vivo se crea uno nuevo por hoyo. En Modo Libre, carrera y ruleta es 0. Las no
   míticas se quedan en 0 (varias tienen `uState` en su shader y cambiarían).
 - Textura de Midas: `public/skins/fx/midas_trail.webp`, hecha con `scripts/make-ground-trail.mjs` (quita la bola,
