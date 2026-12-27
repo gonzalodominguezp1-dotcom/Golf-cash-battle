@@ -10,12 +10,15 @@ import { HOLE_PROPS, HolePrimer, HoleProp } from './holeProp.js';
 import { ImpactStamp, STAMP } from './impactStamp.js';
 import { LiquidSheet } from './liquidSheet.js';
 import { DRAGON_RIBBON } from './dragonRibbon.js';
+import { GALAXY_RIBBON, NEBULA_STAMP } from './galaxyFx.js';
 import { FX_GLSL, HORIZON_RIBBON, SPIRIT_RIBBON, TIDE_RIBBON } from './mythicGlsl.js';
 import { RingStack } from './ringStack.js';
 import { Solids } from './solids.js';
+import { STORM_RIBBON, STORM_STAMP } from './stormFx.js';
+import { NOVA_RIBBON, NOVA_STAMP } from './supernovaFx.js';
 import { GhostBalls, Jellies, Souls, WaterJets } from './spectres.js';
 import { WALL_VIEW_D, WALL_VIEW_H } from './wallFit.js';
-import { BOOST_SECONDS, REDUCED_SPEED, STILL_TIME, calmList, continuousOpen, echoRing, envelopeOn, fxSpeed, hitList, mythicOn, particleLimit, reducedCount, reducedMotion, ribbonFade, ribbonNoise, ribbonWave, sinkBurstAllowed, sinkDecalAllowed, trailRate } from './fxRules.js';
+import { BOOST_SECONDS, FlashGate, REDUCED_SPEED, STILL_TIME, calmList, continuousOpen, echoRing, envelopeOn, fxSpeed, hitList, mythicOn, particleLimit, reducedCount, reducedMotion, ribbonFade, ribbonNoise, ribbonWave, sinkBurstAllowed, sinkDecalAllowed, trailRate } from './fxRules.js';
 
 // Runtime de efectos de skin.
 // Solo dibuja: nunca toca la física y usa su propio RNG de render.
@@ -63,10 +66,20 @@ const SIG = {
     hit: [P('spark', 10, 4, 0.8, 0.1, 0.6, '#9FD8FF', { grav: 2 }), P('spark', 5, 3, 0.8, 0.09, 0.5, '#FFC27A', { grav: 2 }), P('soft', 2, 1, 1, 0.4, 0.35, 'accent', { drag: 3, grow: 1.5 })],
     wall: [P('spark', 7, 3, 0.5, 0.09, 0.4, '#9FD8FF', { dir: 'normal', grav: 4 })],
     trail: P('spark', 1, 0.4, 1, 0.07, 0.7, '#FFE9C8', { grav: 0.5 }),
+    // el hoyo lo cuenta la galaxia (holeGalaxy.js); aquí, polvo que sube
+    sinkFountain: [P('spark', 9, 1.8, 0.7, 0.08, 1, '#9FD8FF', { dir: 'up', up: 1.3, grav: 0.8 }), P('spark', 5, 1.4, 0.8, 0.07, 1.1, '#FFC27A', { dir: 'up', up: 1.1, grav: 0.4 })],
+    calm: true, quietSink: true, flash: true,
+    ribbonLook: GALAXY_RIBBON, ribbonLife: 0.8,
+    stamps: {
+      look: NEBULA_STAMP,
+      wall: { kind: STAMP.own, w: 1.62, h: 1.32, life: 1.6 },
+      floor: { kind: STAMP.own, w: 1.4, h: 1.15, life: 1.5 },
+    },
     // rastro de asteroides y meteoritos reales (RockTrail: una InstancedMesh). `hotSpecs` = destello aditivo de un meteorito
     // recién nacido; `streakSpecs` = meteoro rápido hacia atrás.
     rocks: {
       rate: 7,
+      wall: 8, // los que saltan del muro en un choque
       hot: 0.28,
       hotSpecs: [P('ember', 6, 2.2, 0.8, 0.07, 0.5, '#FF7A1A', { grav: 0.6 })], // chispazo al nacer (sin halo redondo)
       tailSpecs: [P('ember', 1, 1.4, 0.12, 0.09, 0.45, '#FF5A14', { dir: 'back', grav: -0.3, drag: 1.2 }), P('soft', 1, 0.9, 0.1, 0.16, 0.3, '#FF8A2A', { dir: 'back', drag: 2, grow: -0.5 })], // cola de fuego alineada con el avance
@@ -90,10 +103,18 @@ const SIG = {
   },
   supernova_solar: {
     hit: [P('ember', 14, 4.5, 0.25, 0.14, 0.7, '#FFB703', { grav: 1, up: 1.5 }), P('soft', 3, 1, 1, 0.45, 0.4, '#ED450C', { drag: 3, grow: 1.5 })],
-    wall: [P('soft', 5, 1.5, 0.8, 0.4, 0.5, '#ED450C', { dir: 'normal', drag: 2.5, grow: 1.4 })],
-    trail: P('ember', 1, 0.6, 1, 0.1, 0.8, '#ED450C', { grav: -0.5 }),
-    rollDecal: { r: 0.3, col: '#1a0500', life: 2, add: false, op: 0.55, every: 0.2 },
-    sinkDecal: { r: 0.9, col: '#ED450C', life: 1.2, add: true, op: 0.8 },
+    wall: [P('ember', 12, 3.6, 0.6, 0.09, 0.6, '#FFB703', { dir: 'normal', grav: 4, up: 1.2 }), P('ember', 7, 2.2, 0.8, 0.06, 0.8, '#ED450C', { dir: 'normal', grav: 1, up: 0.8 })],
+    trail: P('ember', 1, 0.6, 1, 0.08, 0.8, '#FF7A1A', { grav: -0.5 }),
+    sinkFountain: P('ember', 14, 2, 0.6, 0.07, 1, '#FF9A2A', { dir: 'up', up: 1.4, grav: 0.4 }),
+    sinkBurst: P('ember', 8, 1, 0.8, 0.05, 1.2, '#FFC24A', { dir: 'up', up: 1.1, grav: -0.2 }),
+    sinkDecal: { r: 0.8, col: '#ED450C', life: 1.7, add: true, op: 0.6 },
+    calm: true, quietSink: true, flash: true, // la embocada la cuenta el sol (holeSun.js)
+    ribbonLook: NOVA_RIBBON, ribbonLife: 0.7,
+    stamps: {
+      look: NOVA_STAMP,
+      wall: { kind: STAMP.own, w: 1.0, h: 1.0, life: 1.3 },
+      floor: { kind: STAMP.own, w: 1.15, h: 1.15, life: 1.2 },
+    },
     c2: '#ED450C',
   },
   crimson_dragon: {
@@ -129,6 +150,7 @@ const SIG = {
   // (trozos con física), `sheet` (corona y ola de líquido), `ghosts`, `souls`, `jellies`, `rings`, `jets` (chorrillos en reposo), `rest`
   // (reposo), `sinkPull` (lo que se traga el hoyo), `moments` (reacciona a todos los momentos), `calm` (con «reducir
   // movimiento», sin anillos ni destellos) y `quietSink` (la embocada la cuentan las piezas: sin anillos ni destellos).
+  // De las legendarias: `stamps.look` (dibujo propio de la marca) y `flash` (fogonazos con tope por segundo).
   // Horizonte ABSORBE: todo va hacia dentro; solo suelta algo hacia fuera en el anillo del golpe y al cerrarse el hoyo.
   event_horizon: {
     hit: [P('soft', 14, 5, 0, 0.16, 0.13, 'secondary', { dir: 'in', drag: 0 })], // implosión de 0,12 s
@@ -204,14 +226,18 @@ const SIG = {
   tormenta_voltaica: {
     // estrella blanca de rayos + chispas cian (golpe de la hoja)
     hit: [P('streak', 4, 0, 0, 1, 0.18, 'secondary', { rot: 'fan', grow: 0.5, flash: true }), P('spark', 8, 5, 0.9, 0.09, 0.3, 'glow'), P('soft', 1, 0, 0, 0.9, 0.15, 'secondary')],
-    // arcos quebrados en el punto de choque
-    wall: [P('streak', 3, 0.6, 1, 0.75, 0.18, 'secondary', { dir: 'normal', rot: 'rand', drag: 4 }), P('spark', 6, 3.5, 0.6, 0.08, 0.3, 'secondary', { dir: 'normal', grav: 3 })],
+    wall: [P('spark', 7, 3.2, 0.7, 0.09, 0.4, 'secondary', { dir: 'normal', grav: 3 }), P('spark', 4, 1.8, 0.9, 0.12, 0.35, 'accent', { dir: 'normal', drag: 3 })],
     trail: P('spark', 1, 1.4, 1, 0.07, 0.25, 'glow', { drag: 5 }), // chispas que «crepitan»
-    // rayo vertical: trazos verticales que suben rápido + chispas cian
-    sinkFountain: [P('streak', 5, 7, 0.03, 0.55, 0.35, 'secondary', { dir: 'up', rot: 'vert', drag: 0.5 }), P('spark', 6, 4, 0.12, 0.09, 0.5, 'glow', { dir: 'up', up: 3, grav: 3 })],
-    sinkEcho: { at: 0.22, size: 1.5, speed: 2 }, // segundo anillo cian
-    wallRing: { size: 0.6, speed: 3.5 },
-    wave: { amp: 0.1, freq: 4, speed: 2, zig: true }, // zigzag eléctrico (2 Hz de forma, sin parpadeo)
+    // la embocada la cuentan la nube y sus dos rayos (holeStorm.js): solo unas chispas del fondo
+    sinkFountain: P('spark', 6, 1.6, 0.5, 0.08, 0.6, 'accent', { dir: 'up', up: 1.4, grav: 2 }),
+    sinkBurst: P('spark', 7, 1.8, 0.6, 0.09, 0.5, 'secondary', { dir: 'up', up: 1.8, grav: 4 }),
+    calm: true, quietSink: true, flash: true,
+    ribbonLook: STORM_RIBBON, ribbonLife: 0.6,
+    stamps: {
+      look: STORM_STAMP,
+      wall: { kind: STAMP.own, w: 1.62, h: 1.35, life: 1.05 },
+      floor: { kind: STAMP.own, w: 1.62, h: 1.35, life: 1.0 },
+    },
     rmDropHit: ['soft'],
     c2: '#38BDF8', ring: 0x38bdf8,
   },
@@ -362,6 +388,8 @@ export class SkinFX {
     this.holePrimer = null;
     this.sunk = false;
     this.accPull = 0;
+    this.flashes = new FlashGate();
+    this.lit = true; // la luz del hoyo cuenta como fogonazo
     this.rndFn = () => this.#rnd();
     this.charge = 0; // 0..1 al apuntar
     this.boostT = 0;
@@ -521,7 +549,7 @@ export class SkinFX {
     }
     if (stamps) {
       this.stamps?.dispose();
-      this.stamps = L.stamps ? new ImpactStamp(this.scene, L.stamps) : null;
+      this.stamps = L.stamps ? new ImpactStamp(this.scene, L.stamps, stamps.look) : null;
     }
     this.#disposeActors();
     this.#endHole();
@@ -613,14 +641,19 @@ export class SkinFX {
     // `stand`: entera en la cara del muro y a su medida; el número dice hasta dónde baja el dibujo (1 = todo el semialto)
     const k = def.stand ? Math.min(1.3, Math.max(0.6, face / WALL_VIEW_H)) : 0.7 + 0.3 * power;
     const cy = def.stand ? f.y0 + (def.h * k * def.stand) / 2 : Math.min(f.top - 0.08, Math.max(f.y0 + 0.1, y));
-    this.stamps.emitWall(def.kind, f.x, cy, f.z, f.nx, f.nz, def.w * k, def.h * k, def.life, this.#rnd() * 40, cy - f.y0, f.top - cy, WALL_VIEW_D, f.left, f.right);
+    this.stamps.emitWall(def.kind, f.x, cy, f.z, f.nx, f.nz, def.w * k, def.h * k, def.life, this.#rnd() * 40, cy - f.y0, f.top - cy, WALL_VIEW_D, f.left, f.right, this.#quiet());
+  }
+
+  /** 1 si la marca sale sin fogonazo porque acaba de haber otro. */
+  #quiet() {
+    return this.sig.flash && !this.flashes.ok(this.t) ? 1 : 0;
   }
 
   /** Marca en el suelo (o de pie, si la normal es horizontal). En el suelo, `y` sale del terreno. */
   #stamp(def, x, y, z, nx = 0, ny = 1, nz = 0) {
     if (!def || !this.stamps) return;
     if (ny > 0.9) y = this.groundAt(x, z);
-    this.stamps.emit(def.kind, x, y, z, nx, ny, nz, def.w, def.h, def.life, this.#rnd() * 40, def.hole ? (CUP_R * 2) / def.w : 0);
+    this.stamps.emit(def.kind, x, y, z, nx, ny, nz, def.w, def.h, def.life, this.#rnd() * 40, def.hole ? (CUP_R * 2) / def.w : this.#quiet());
   }
 
   #disposeRocks() {
@@ -799,6 +832,10 @@ export class SkinFX {
     for (const s of this.solids) s.setWall(f.x, f.z, f.nx, f.nz, f.top);
     this.#burstSolids('wall', f.x, pos.y, f.z, f.nx, 0, f.nz, p);
     if (rm) return;
+    if (this.sig.rocks && this.level > 0) {
+      if (!this.rocks) this.#ensureRocks();
+      this.rocks.burst(f.x, pos.y, f.z, f.nx, f.nz, Math.round(this.sig.rocks.wall * (0.4 + 0.6 * p)));
+    }
     if (this.sig.sheet === 'water') this.sheet?.wave(f.x, f.y0, f.z, f.nx, f.nz, f.top - f.y0, f.left, f.right, this.#rnd() * 40);
     if (this.souls) {
       if (this.L.envelope < 2) this.ghosts?.clear(); // en Media, a la vez no caben en el presupuesto
@@ -921,6 +958,7 @@ export class SkinFX {
       this.particles.attractOn = true;
     }
     if (this.light && !rm) {
+      this.lit = !this.#quiet();
       this.light.position.set(cup.x, cup.y + 0.6, cup.z);
     }
   }
@@ -1078,7 +1116,7 @@ export class SkinFX {
         this.sinkFlags |= 2;
         if (!rm && !this.sig.quietSink) this.#emit(this.flashBigSpec, sp.x, sp.y + 0.3, sp.z, 0, 1, 0, 1);
       }
-      if (this.light) this.light.intensity = !rm && st < 0.4 ? 6 * (1 - st / 0.4) : 0;
+      if (this.light) this.light.intensity = !rm && this.lit && st < 0.4 ? 6 * (1 - st / 0.4) : 0;
       const pull = this.sig.sinkPull;
       if (pull && !rm && st < pull.until) {
         this.accPull += dt * pull.rate * (0.4 + st);
@@ -1097,7 +1135,7 @@ export class SkinFX {
     if (this.sig.rocks) {
       const jump = Math.abs(pos.x - this.lastPos.x) + Math.abs(pos.z - this.lastPos.z) > 3; // respawn: sin velocidad
       const vx = jump ? 0 : (pos.x - this.lastPos.x) / Math.max(dt, 1e-4), vz = jump ? 0 : (pos.z - this.lastPos.z) / Math.max(dt, 1e-4);
-      const emitting = moving && speed > 0.6 && !rm;
+      const emitting = moving && speed > 0.6 && !rm && this.level > 0; // en Baja, solo la estela simple
       if (!this.rocks && emitting) this.#ensureRocks();
       if (this.rocks) this.rocks.update(dt, pos, vx, vz, moving, speed, emitting);
     }

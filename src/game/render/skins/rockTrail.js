@@ -223,6 +223,19 @@ export class RockTrail {
     if (hot && this.onHot) this.onHot(this.px[i3], this.px[i3 + 1], this.px[i3 + 2]);
   }
 
+  /** Choque: `n` rocas saltan del muro en (x, y, z) hacia la bola, en abanico. (nx, nz): normal del muro, unitaria. */
+  burst(x, y, z, nx, nz, n) {
+    for (let k = 0; k < n; k++) {
+      const i = this.cursor * 3, j = this.cursor;
+      this.life[j] = 0; // `spawn` usa este hueco
+      this.spawn(x, y, z, nx, nz, false);
+      const side = (this.#rnd() - 0.5) * 2, out = 0.35 + 0.95 * this.#rnd();
+      this.px[i] = x + nx * 0.05 + nz * side * 0.16; this.px[i + 1] = y + (this.#rnd() - 0.3) * 0.2; this.px[i + 2] = z + nz * 0.05 - nx * side * 0.16;
+      this.vel[i] = nx * out + nz * side * 1.5; this.vel[i + 1] = 0.35 + 0.95 * this.#rnd(); this.vel[i + 2] = nz * out - nx * side * 1.5;
+      this.size[j] = BALL_R * (0.17 + 0.30 * this.#rnd() * this.#rnd() * 2);
+    }
+  }
+
   /**
    * Avanza las rocas y, si la bola rueda, emite nuevas. `moving` y `speed` vienen del bucle de SkinFX.
    * @param {number} dt segundos

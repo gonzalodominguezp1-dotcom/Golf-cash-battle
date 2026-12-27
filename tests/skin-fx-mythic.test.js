@@ -130,7 +130,7 @@ test('altura real del suelo en rastro, anillos, manchas y marcas', () => {
   for (const s of r.fx.solids) for (let i = 0; i < s.n; i++) assert.ok(s.p[i * 3 + 1] > 1.95, `${s.kind} bajo el suelo`);
   r.fx.dispose();
   // una bola con manchas de siempre: solo cambia la altura
-  const f = rig('supernova_solar', 'high', 2);
+  const f = rig('ice', 'high', 2); // Supernova ya no mancha el suelo: su avance es solo la estela
   f.run(0.5, 6);
   const spots = f.fx.decals.items.filter((it) => it.life > 0);
   assert.ok(spots.length > 0 && spots.every((it) => Math.abs(it.m.position.y - 2) < 0.05));

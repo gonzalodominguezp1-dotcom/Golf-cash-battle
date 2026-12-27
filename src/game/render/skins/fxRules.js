@@ -102,6 +102,18 @@ export function sinkDecalAllowed(sig, rm) {
 // ---------------------------------------------------------------- bolas míticas
 const ramp = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 export const BOOST_SECONDS = 0.6;
+/** Segundos mínimos entre dos fogonazos de la misma bola (choques seguidos en una esquina). */
+export const FLASH_GAP = 0.5;
+/** Con el fogonazo del golpe y los del hoyo, nunca más de tres destellos por segundo. */
+export class FlashGate {
+  constructor() { this.last = -Infinity; }
+  /** ¿Puede haber fogonazo en el segundo `t`? Si sí, lo apunta. */
+  ok(t) {
+    if (t >= this.last && t - this.last < FLASH_GAP) return false;
+    this.last = t;
+    return true;
+  }
+}
 /** El acelerador sube un tramo entero durante BOOST_SECONDS. */
 export const fxSpeed = (speed, boostT) => speed + (boostT > 0 ? 4 : 0);
 /** Capa envolvente: nace a 5 u/s (Rápido) y crece de forma continua. */

@@ -17,7 +17,7 @@ afterEach(() => setReducedMotionForTests(null));
 
 const DT = 1 / 60;
 const QUALITIES = ['low', 'medium', 'high'];
-const READY = ['crimson_dragon', 'rank_mensual_oro']; // legendarias con diseño nuevo ya hecho
+const READY = ['crimson_dragon', 'rank_mensual_oro', 'supernova_solar', 'tormenta_voltaica', 'galaxy']; // con diseño nuevo ya hecho
 const NORMAL = new THREE.Vector3(-1, 0, 0);
 
 function rig(id, quality = 'high', groundAt = () => 0) {
@@ -97,14 +97,15 @@ test('avance: el Dragón lleva estela y nada en el suelo; el Rey, alfombra y nin
 
 test('golpe, reposo y aura siguen como estaban; sin maxParticles ni trailRate', () => {
   for (const id of READY) {
-    const { fx } = skinById(id);
+    const { fx, tier } = skinById(id), epic = tier === 'epic'; // Galaxia es épica: sin aura, como siempre
     assert.equal(fx.hit, 'burst');
-    assert.equal(fx.aura, 'soft');
-    assert.equal(fx.lip, 'flash');
-    assert.equal(fx.sink, 'cinematic');
-    assert.equal(fx.maxParticles, undefined);
-    assert.equal(fx.trailRate, undefined);
+    assert.equal(fx.aura, epic ? null : 'soft');
+    assert.equal(fx.lip, epic ? null : 'flash');
+    assert.equal(fx.sink, epic ? 'burst' : 'cinematic');
+    assert.equal(fx.maxParticles, id === 'tormenta_voltaica' ? 18 : undefined);
+    assert.equal(fx.trailRate, id === 'tormenta_voltaica' ? 8 : undefined);
     assert.equal(SKIN_SIG[id].rest, undefined);
+    if (epic) continue;
     const r = rig(id, 'high');
     r.run(0.1);
     assert.ok(r.fx.aura.visible && r.fx.shell.visible);

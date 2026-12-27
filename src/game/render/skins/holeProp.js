@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { FX_GLSL, LIQUID_GLSL, NOISE_GLSL } from './mythicGlsl.js';
 import { DRAGON_PROP } from './holeDragon.js';
 import { CROWN_PROP } from './holeCrown.js';
+import { GALAXY_PROP } from './holeGalaxy.js';
+import { STORM_PROP } from './holeStorm.js';
+import { SUN_PROP } from './holeSun.js';
 
 // `HoleProp`: el objeto de cada bola en el hoyo. Se crea al embocar, se anima y se libera solo en 1,8 s o menos.
 //
@@ -19,7 +22,7 @@ import { CROWN_PROP } from './holeCrown.js';
 /** Tope de duración: el juego pasa al resultado a los 2,2 s. */
 export const HOLE_SECONDS = 1.8;
 
-export const HOLE_PROPS = { crimson_dragon: DRAGON_PROP, rank_mensual_oro: CROWN_PROP };
+export const HOLE_PROPS = { crimson_dragon: DRAGON_PROP, rank_mensual_oro: CROWN_PROP, supernova_solar: SUN_PROP, tormenta_voltaica: STORM_PROP, galaxy: GALAXY_PROP };
 
 const HEAD = `
 uniform float uT;

@@ -6,10 +6,11 @@ import { FX_GLSL, LIQUID_GLSL, NOISE_GLSL } from './mythicGlsl.js';
 // malla se DOBLA sobre el muro (sube por la cara, gira en el canto y sigue por arriba; abajo se extiende por el suelo) y
 // se recorta en sus extremos, así que siempre tiene el tamaño del muro. El oro, además, levanta la malla: tiene grosor.
 // `update` no crea objetos.
+// Las bolas con `look` traen su propia función `mark` y no cargan los dibujos de las demás (`ownFrag`).
 
 export const MAX_STAMPS = 6;
 /** Dibujo de cada marca. */
-export const STAMP = { vortex: 0, gold: 1, beam: 2, hex: 3, water: 4, mist: 5, prism: 6, aura: 7, claws: 8, shield: 9 };
+export const STAMP = { vortex: 0, gold: 1, beam: 2, hex: 3, water: 4, mist: 5, prism: 6, aura: 7, claws: 8, shield: 9, own: 20 };
 
 const COLS = 30, ROWS = 8; // por tramo: suelo, cara y canto
 
@@ -111,7 +112,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
 
-const FRAG = `
+const FRAG_HEAD = `
 uniform float uTime;
 uniform float uStill;
 varying vec2 vP;
@@ -125,6 +126,9 @@ ${FX_GLSL}
 ${LIQUID_GLSL}
 ${FIELD}
 float edgeOf() { return min(min(vEnd.x, vEnd.y), vEnd.z); } // lo que falta hasta el final del muro
+`;
+
+const FRAG = `${FRAG_HEAD}
 // ---- Horizonte: embudo con profundidad que se abre, gira hacia dentro y se cierra sobre sí mismo
 vec4 vortex(vec2 p0, float k, vec3 V, float wall) {
   float open = mix(1.0 - exp(-k * 16.0), 1.0, uStill);
@@ -378,6 +382,19 @@ void main() {
   else gl_FragColor = shield(vP, k, vI.z, V, N, T);
 }`;
 
+/**
+ * Fragmento con un solo dibujo, el de la bola: `look` define
+ * `vec4 mark(vec2 p, float k, float seed, float quiet, vec3 V, vec3 N, vec3 T)`. p: -1..1; k: edad 0..1; quiet: 1 = sin
+ * fogonazo (ya ha habido otro hace nada).
+ */
+const ownFrag = (look) => `${FRAG_HEAD}
+${look}
+void main() {
+  vec3 N = normalize(vN), T = normalize(vT - N * dot(vT, N)), V = normalize(cameraPosition - vW);
+  if (edgeOf() <= 0.0) discard;
+  gl_FragColor = mark(vP, vI.y, vI.z, vI.w, V, N, T);
+}`;
+
 /** Rejilla con tres tramos (suelo, cara, canto) que comparten las filas del pliegue: y va de 0 a 3. */
 function foldGeometry() {
   const geo = new THREE.BufferGeometry(), rows = ROWS * 3;
@@ -392,7 +409,7 @@ function foldGeometry() {
 }
 
 export class ImpactStamp {
-  constructor(scene, max = MAX_STAMPS) {
+  constructor(scene, max = MAX_STAMPS, look = null) {
     const n = (this.max = Math.min(max, MAX_STAMPS));
     this.next = 0;
     this.alive = 0;
@@ -405,7 +422,7 @@ export class ImpactStamp {
     this.geo.setAttribute('aSize', (this.size = attr()));
     this.mat = fxMaterial({
       uniforms: { uTime: { value: 0 }, uStill: { value: 0 } },
-      vertexShader: VERT, fragmentShader: FRAG,
+      vertexShader: VERT, fragmentShader: look ? ownFrag(look) : FRAG,
       transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
     });
@@ -454,8 +471,8 @@ export class ImpactStamp {
    * Marca pegada a un muro. (x, y, z): punto de la cara; (nx, nz): su normal; `drop` y `rise`: lo que falta hasta el
    * suelo y hasta el canto; `depth`: fondo del muro; `left` y `right`: muro libre a cada lado.
    */
-  emitWall(kind, x, y, z, nx, nz, w, h, lifeSec, seed, drop, rise, depth, left, right) {
-    const i = this.#put(kind, x, y, z, nx, 0, nz, w, h, lifeSec, seed, 0);
+  emitWall(kind, x, y, z, nx, nz, w, h, lifeSec, seed, drop, rise, depth, left, right, quiet = 0) {
+    const i = this.#put(kind, x, y, z, nx, 0, nz, w, h, lifeSec, seed, quiet);
     this.fit.setXYZW(i, Math.max(0, drop), Math.max(0.01, rise), left, right);
     this.size.setXYZW(i, w, h, depth, 1);
   }
