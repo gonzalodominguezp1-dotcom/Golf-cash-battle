@@ -48,8 +48,10 @@
 .sk-inspect .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* el botón de atrás va fijo abajo a la izquierda: los botones de abajo dejan ese hueco para no solaparse */
 .sk-inspect .sk-view-actions { padding-left: calc(env(safe-area-inset-left, 0px) + 76px); padding-right: calc(env(safe-area-inset-right, 0px) + 76px); }
-/* con «Probar efectos» las flechas caerían sobre las celdas: se ocultan */
-.sk-inspect .sk-view-stage:has(.sk-fxon) .sk-view-nav { display: none; }
+/* con «Probar efectos» las flechas, el candado y «Equipar» caerían sobre las celdas y sus botones: se ocultan */
+.sk-inspect .sk-view-stage:has(.sk-fxon) .sk-view-nav,
+.sk-inspect .sk-view-stage:has(.sk-fxon) .sk-view-actions,
+.sk-inspect .sk-fxon .sk-view-lock { display: none; }
 .sk-inspect .scr-back:focus-visible, .sk-inspect .primary:focus-visible, .sk-inspect .scr-btn:focus-visible, .sk-inspect .sk-view-nav:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 @media (max-height: 520px) {
   .sk-inspect .sk-view-lock { padding-bottom: 64px; }
@@ -62,7 +64,7 @@
 @media (min-width: 900px) {
   .sk-inspect .sk-view-canvas > .sk-insp { height: 100%; min-height: 0; }
 }
-/* «Probar efectos» en móvil: las 4 celdas caben en el visor; la etiqueta puede partirse en dos líneas y no se sale de su celda */
+/* «Probar efectos» en móvil: las celdas caben en el visor; la etiqueta puede partirse en dos líneas y no se sale de su celda */
 .sk-inspect .sk-fx-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
 .sk-inspect .sk-fx-cap {
   top: 10px; max-width: calc(100% - 20px); white-space: normal; text-align: center; line-height: 1.15;
