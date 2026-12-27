@@ -11,6 +11,7 @@ import { FX_GLSL, LIQUID_GLSL, NOISE_GLSL } from './mythicGlsl.js';
 export const MAX_STAMPS = 6;
 /** Dibujo de cada marca. */
 export const STAMP = { vortex: 0, gold: 1, beam: 2, hex: 3, water: 4, mist: 5, prism: 6, aura: 7, claws: 8, shield: 9, own: 20 };
+Object.assign(STAMP, { astrolabe: 40, slashes: 41, cutStar: 42 }); // con malla y dibujo propios (stampLooks.js)
 
 const COLS = 30, ROWS = 8; // por tramo: suelo, cara y canto
 
@@ -409,21 +410,23 @@ function foldGeometry() {
 }
 
 export class ImpactStamp {
+  /** `look`: malla y dibujo propios de una bola (stampLooks.js); sin él, los comunes. */
   constructor(scene, max = MAX_STAMPS, look = null) {
     const n = (this.max = Math.min(max, MAX_STAMPS));
     this.next = 0;
     this.alive = 0;
     this.age = new Float32Array(n).fill(1); // 1 = libre
     this.rate = new Float32Array(n);
-    this.geo = foldGeometry();
+    this.geo = typeof look === 'object' && look ? look.geometry(foldGeometry()) : foldGeometry();
     const attr = () => new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.geo.setAttribute('aInfo', (this.info = attr()));
     this.geo.setAttribute('aFit', (this.fit = attr()));
     this.geo.setAttribute('aSize', (this.size = attr()));
     this.mat = fxMaterial({
       uniforms: { uTime: { value: 0 }, uStill: { value: 0 } },
-      vertexShader: VERT, fragmentShader: look ? ownFrag(look) : FRAG,
-      transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide,
+      // `look` en texto: dibujo propio sobre la malla común (tipo STAMP.own). Objeto: malla y dibujo propios (stampLooks.js)
+      vertexShader: typeof look === 'object' && look ? look.vert(VERT) : VERT, fragmentShader: !look ? FRAG : typeof look === 'string' ? ownFrag(look) : look.frag,
+      transparent: true, depthWrite: typeof look === 'object' && !!look, premultipliedAlpha: true, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
     });
     this.obj = new THREE.InstancedMesh(this.geo, this.mat, n);

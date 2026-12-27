@@ -11,6 +11,10 @@ import { ImpactStamp, STAMP } from './impactStamp.js';
 import { LiquidSheet } from './liquidSheet.js';
 import { DRAGON_RIBBON } from './dragonRibbon.js';
 import { GALAXY_RIBBON, NEBULA_STAMP } from './galaxyFx.js';
+import { ORO_RIBBON } from './aroOro.js';
+import { DAMASCO_RIBBON } from './damasco.js';
+import { DIAMANTE_RIBBON } from './diamante.js';
+import { STAMP_LOOKS } from './stampLooks.js';
 import { FX_GLSL, HORIZON_RIBBON, SPIRIT_RIBBON, TIDE_RIBBON } from './mythicGlsl.js';
 import { RingStack } from './ringStack.js';
 import { Solids } from './solids.js';
@@ -96,9 +100,18 @@ const SIG = {
   },
   damascus_imperial: {
     hit: [P('spark', 16, 5, 0.6, 0.09, 0.8, '#FFB347', { grav: 8 })],
-    wall: [P('spark', 10, 4, 0.35, 0.09, 0.5, '#FFB347', { dir: 'normal', grav: 8 })],
+    // hoja veteada, tajos en X y roseta de acero (damasco.js)
+    wall: [P('spark', 14, 4, 0.55, 0.09, 0.55, '#FF9A3C', { dir: 'normal', grav: 7, up: 1 }), P('ember', 10, 3.2, 0.7, 0.05, 0.7, '#FFB347', { dir: 'normal', grav: 6, up: 1.4 })],
+    calm: true, quietSink: true,
+    ribbonLook: DAMASCO_RIBBON, ribbonLife: 0.85,
+    stamps: {
+      wall: { kind: STAMP.slashes, w: 1.1, h: 0.86, life: 1.25 },
+      floor: { kind: STAMP.slashes, w: 1.1, h: 0.86, life: 1.25 },
+    },
+    sinkFountain: P('ember', 10, 2, 0.5, 0.05, 0.8, '#FFB347', { dir: 'up', up: 1.8, grav: 5 }),
+    sinkBurst: P('ember', 8, 1.8, 0.8, 0.045, 0.7, '#FF9A3C', { dir: 'up', up: 1.4, grav: 5 }),
     trail: P('spark', 1, 0.5, 1, 0.06, 0.6, '#FF9A3C', { grav: 5 }),
-    sinkDecal: { r: 0.55, col: '#FF6A1A', life: 1.2, add: true, op: 0.85 },
+    sinkDecal: { r: 0.55, col: '#FF6A1A', life: 1.2, add: true, op: 0.4 },
     c2: '#FF9A3C',
   },
   supernova_solar: {
@@ -301,6 +314,34 @@ const SIG = {
       floor: { kind: STAMP.shield, w: 0.62, h: 0.66, life: 1.4 },
     },
     c2: '#ef4444',
+  },
+  // Diamante: haz de facetas, estrella con esquirlas y anillo de rombos sobre un arcoíris (diamante.js)
+  diamond: {
+    wall: [P('spark', 12, 3.2, 0.7, 0.1, 0.5, '#FFFFFF', { dir: 'normal', up: 0.8, grav: 2.5 }), P('spark', 6, 2.6, 0.8, 0.08, 0.5, '#BFE6FF', { dir: 'normal', up: 0.6, grav: 2 })],
+    trail: P('spark', 1, 0.35, 1, 0.08, 0.6, '#EAF8FF', { grav: 0.6 }),
+    sinkFountain: P('spark', 12, 1.6, 0.4, 0.09, 1, '#F2FBFF', { dir: 'up', up: 1.8, grav: 1.6 }),
+    sinkBurst: P('spark', 10, 1.6, 0.8, 0.08, 0.8, '#CFEFFF', { dir: 'up', up: 1.2, grav: 1.2 }),
+    calm: true, quietSink: true,
+    ribbonLook: DIAMANTE_RIBBON, ribbonLife: 0.85,
+    stamps: {
+      wall: { kind: STAMP.cutStar, w: 1.1, h: 0.86, life: 1.3 },
+      floor: { kind: STAMP.cutStar, w: 1.1, h: 1.1, life: 1.3 },
+    },
+    c2: '#6FD3F2',
+  },
+  // Aro de Oro: trenza de oro, astrolabio en el muro y sol entre aros en el hoyo (aroOro.js)
+  prestigio_oro: {
+    wall: [P('spark', 9, 3.2, 0.7, 0.1, 0.5, '#FFD76A', { dir: 'normal', up: 0.8, grav: 2.5 }), P('spark', 7, 3.4, 0.7, 0.09, 0.5, '#FF3B4E', { dir: 'normal', up: 0.8, grav: 2.5 })],
+    trail: P('spark', 1, 0.35, 1, 0.08, 0.7, '#FFD76A', { grav: 0.6 }),
+    sinkFountain: P('spark', 12, 1.8, 0.4, 0.09, 1, '#FFE08A', { dir: 'up', up: 1.8, grav: 1.6 }),
+    sinkBurst: P('spark', 10, 1.6, 0.8, 0.08, 0.8, '#FFD76A', { dir: 'up', up: 1.2, grav: 1.2 }),
+    calm: true, quietSink: true,
+    ribbonLook: ORO_RIBBON, ribbonLife: 0.85,
+    stamps: {
+      wall: { kind: STAMP.astrolabe, w: 0.80, h: 0.80, life: 1.3 },
+      floor: { kind: STAMP.astrolabe, w: 0.85, h: 0.85, life: 1.3 },
+    },
+    c2: '#FFF1B8', ring: 0xffd76a,
   },
   rank_historico: {
     // flashes de fotógrafos y confeti dorado y coral
@@ -549,7 +590,7 @@ export class SkinFX {
     }
     if (stamps) {
       this.stamps?.dispose();
-      this.stamps = L.stamps ? new ImpactStamp(this.scene, L.stamps, stamps.look) : null;
+      this.stamps = L.stamps ? new ImpactStamp(this.scene, L.stamps, stamps.look ?? STAMP_LOOKS[this.skin.id]) : null;
     }
     this.#disposeActors();
     this.#endHole();

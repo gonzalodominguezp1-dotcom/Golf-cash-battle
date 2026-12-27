@@ -6,6 +6,9 @@ import { CROWN_PROP } from './holeCrown.js';
 import { GALAXY_PROP } from './holeGalaxy.js';
 import { STORM_PROP } from './holeStorm.js';
 import { SUN_PROP } from './holeSun.js';
+import { ORO_PROP } from './aroOro.js';
+import { DAMASCO_PROP } from './damasco.js';
+import { DIAMANTE_PROP } from './diamante.js';
 
 // `HoleProp`: el objeto de cada bola en el hoyo. Se crea al embocar, se anima y se libera solo en 1,8 s o menos.
 //
@@ -23,6 +26,7 @@ import { SUN_PROP } from './holeSun.js';
 export const HOLE_SECONDS = 1.8;
 
 export const HOLE_PROPS = { crimson_dragon: DRAGON_PROP, rank_mensual_oro: CROWN_PROP, supernova_solar: SUN_PROP, tormenta_voltaica: STORM_PROP, galaxy: GALAXY_PROP };
+Object.assign(HOLE_PROPS, { prestigio_oro: ORO_PROP, damascus_imperial: DAMASCO_PROP, diamond: DIAMANTE_PROP });
 
 const HEAD = `
 uniform float uT;

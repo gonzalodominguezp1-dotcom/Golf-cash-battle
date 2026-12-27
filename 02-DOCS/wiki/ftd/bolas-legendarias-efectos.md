@@ -13,7 +13,8 @@ Diseño: `02-DOCS/attachments/efectos-bolas/blueprint-legendarias.md`.
 ## Fases
 - [x] 1. Pieza común `HoleProp`, Dragón Carmesí y Rey del Mes. **Falta el visto bueno en el juego.**
 - [x] 2a. Supernova Solar, Tormenta Voltaica y Galaxia (estela, choque y hoyo). **Falta verlas en el juego.**
-- [ ] 2b. Las demás legendarias.
+- [x] 2b. Aro de Oro, Damasco Imperial y Diamante. **Falta verlas en el juego.**
+- [ ] 2c. Kintsugi, Esmeralda, Antimateria, Criónova y Cima.
 
 ## Cómo funciona (`src/game/render/skins/`)
 - `holeProp.js`: un objeto por bola en `HOLE_PROPS`. Nace al embocar, dura 1,8 s como mucho (se recorta) y se libera al
@@ -31,6 +32,11 @@ Diseño: `02-DOCS/attachments/efectos-bolas/blueprint-legendarias.md`.
   compila solo el suyo; el de las míticas no se toca.
 - Destellos: `flash: true` en `SIG` pasa los fogonazos del choque y la luz del hoyo por `FlashGate` (`fxRules.js`, 0,5 s entre
   dos). La marca sale igual, sin el blanco. En el hoyo, `flash(u)` de la definición dice cuánto brilla, para medirlo en tests.
+- Aro de Oro (`aroOro.js`), Damasco Imperial (`damasco.js`) y Diamante (`diamante.js`): estela, choque y hoyo de cada una en
+  su archivo. Lo común (oro, gema, acero, cristal, aros, estrellas) está en `jewelKit.js`.
+- Choque con piezas en 3D: `stampLooks.js` da a `ImpactStamp` una malla y un dibujo propios de la bola. La marca del muro y
+  las piezas (astrolabio, tajos, esquirlas) van en la misma malla instanciada: sigue siendo una llamada. Cerca de la punta
+  de un muro las piezas encogen. Tipos de `STAMP` desde 40.
 - Con la bola ya en el hoyo se ocultan aura y capa de las bolas con objeto: así cabe en el presupuesto. Vuelven en `reset`.
 
 ## Añadir otra legendaria
@@ -38,6 +44,9 @@ Diseño: `02-DOCS/attachments/efectos-bolas/blueprint-legendarias.md`.
    `holeProp.js`) y su línea en `HOLE_PROPS`.
 2. En `SIG` de `skinFx.js`: `ribbonLook` o `ground`, `stamps` (con `look`), `calm`, `quietSink` y `flash` si tiene fogonazos.
 3. Añadir su id a `READY` en `tests/skin-fx-legendary.test.js`.
+
+Si el choque lleva piezas en 3D: `stampLook({ life, pieces, move, mark })` de `jewelKit.js` y su línea en `STAMP_LOOKS`. `life`
+tiene que ser la misma que en `SIG` (lo comprueba un test).
 
 ## Llamadas de dibujo persistentes (máximo medido: avance / choque / hoyo)
 | Bola | Baja | Media | Alta |
@@ -47,11 +56,15 @@ Diseño: `02-DOCS/attachments/efectos-bolas/blueprint-legendarias.md`.
 | Supernova Solar | 2 / 2 / 2 | 3 / 4 / 5 | 4 / 5 / 5 |
 | Tormenta Voltaica | 2 / 2 / 2 | 3 / 4 / 5 | 4 / 5 / 5 |
 | Galaxia | 2 / 2 / 2 | 3 / 4 / 5 | 3 / 4 / 5 |
+| Aro de Oro | 2 / 2 / 2 | 3 / 4 / 5 | 4 / 5 / 5 |
+| Damasco Imperial | 2 / 2 / 2 | 3 / 4 / 5 | 4 / 5 / 5 |
+| Diamante | 2 / 2 / 2 | 3 / 4 / 5 | 4 / 5 / 5 |
 
 ## Comprobado
 - `tests/skin-fx-legendary.test.js`: presupuesto, memoria, Baja sin objeto, 1,8 s, Rey sin estela, reducir movimiento.
 - `tests/skin-fx-aire.test.js`: estela sin rastro, marca propia, tres destellos por segundo como mucho, asteroides y mallas.
 - Capturas de los efectos reales en un Chromium sin ventana, fuera del juego: sin errores de shader; las míticas, igual.
+- `tests/skin-fx-joyas.test.js`: malla del choque, muro y suelo, ancho de la estela y movimiento del hoyo de Oro, Damasco y Diamante.
 - Categorías nuevas, marcador al cargar y evolución apagada: `tests/skins-categorias.test.js` y `skins-catalog.test.js`.
 - `pnpm test` en verde (2026-12-27). Build, Deno y navegador: no ejecutados (lo prueba el compañero).
 - Falta: verlo en partida y medir en un móvil real.
