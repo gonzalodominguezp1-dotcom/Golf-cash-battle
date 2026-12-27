@@ -52,7 +52,7 @@ vec4 waterLit(vec3 N, vec3 V, float foam, float alpha) {
 
 
 
-const RIBBON_HEAD = `
+export const RIBBON_HEAD = `
 uniform float uTime;
 uniform float uFade;
 varying vec4 vColor;

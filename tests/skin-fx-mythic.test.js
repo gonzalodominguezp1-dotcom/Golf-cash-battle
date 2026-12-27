@@ -225,6 +225,7 @@ test('todas las bolas aceptan todos los avisos; las que no son míticas no reacc
   for (const s of SKINS) {
     const r = rig(s.id, 'medium');
     everyMoment(r);
+    if (!['event_horizon', 'anima_errante', 'abyssal_tide'].includes(s.id)) assert.equal(r.fx.envelope, null, `${s.id}: capa envolvente`);
     if (s.tier !== 'mythic') {
       r.fx.reset();
       r.run(0.05);
@@ -237,7 +238,6 @@ test('todas las bolas aceptan todos los avisos; las que no son míticas no reacc
       r.fx.onRest(r.pos);
       assert.equal(r.fx.particles.n, 0, s.id);
       assert.equal(r.fx.charge + r.fx.boostT, 0, s.id);
-      for (const k of ['ground', 'envelope', 'stamps']) assert.equal(r.fx[k], null, `${s.id}: ${k}`);
     }
     r.fx.dispose();
   }

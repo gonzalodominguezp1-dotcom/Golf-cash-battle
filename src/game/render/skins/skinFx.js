@@ -5,8 +5,10 @@ import { RockTrail } from './rockTrail.js';
 import { SKIN_SPRITES, releaseSkinSpriteAtlas, skinSpriteAtlas, softDotTexture } from '../textures.js';
 import { ENVELOPE_LOOKS, EnvelopeShell } from './envelopeShell.js';
 import { GROUND_LOOKS, GroundTrail, TRAIL_MAX_WIDTH } from './groundTrail.js';
+import { HOLE_PROPS, HolePrimer, HoleProp } from './holeProp.js';
 import { ImpactStamp, STAMP } from './impactStamp.js';
 import { LiquidSheet } from './liquidSheet.js';
+import { DRAGON_RIBBON } from './dragonRibbon.js';
 import { FX_GLSL, HORIZON_RIBBON, SPIRIT_RIBBON, TIDE_RIBBON } from './mythicGlsl.js';
 import { RingStack } from './ringStack.js';
 import { Solids } from './solids.js';
@@ -95,9 +97,18 @@ const SIG = {
   },
   crimson_dragon: {
     hit: [P('ember', 10, 4, 0.2, 0.16, 0.5, '#FF7A1A', { dir: 'fwd', grav: -0.5, drag: 2.5 }), P('soft', 3, 3, 0.3, 0.4, 0.4, '#E11D48', { dir: 'fwd', grow: 1.5, drag: 3 })],
-    wall: [P('spark', 8, 3, 0.5, 0.09, 0.4, '#E11D48', { dir: 'normal', grav: 5 })],
+    // brasas: las gordas caen y rebotan, las finas flotan
+    wall: [P('ember', 13, 3.4, 0.6, 0.1, 0.75, '#FF6A14', { dir: 'normal', grav: 6, up: 1.4 }), P('ember', 8, 2.2, 0.8, 0.06, 0.95, '#FFC24A', { dir: 'normal', grav: 1.5, up: 1 })],
     trail: P('ember', 1, 0.4, 1, 0.08, 0.9, '#FF7A1A', { grav: -0.6 }),
-    sinkDecal: { r: 0.7, col: '#FF7A1A', life: 1.6, add: true, op: 0.8 },
+    sinkFountain: [P('ember', 16, 2.4, 0.55, 0.08, 1.1, '#FF7A1A', { dir: 'up', up: 1.6, grav: 1.2 }), P('ember', 10, 1.6, 0.7, 0.05, 1.4, '#FFC24A', { dir: 'up', up: 1.3, grav: -0.3 })],
+    sinkBurst: P('ember', 12, 1.8, 0.8, 0.06, 1.1, '#FF9A2A', { dir: 'up', up: 1.2, grav: 0.4 }), // con el rugido
+    sinkDecal: { r: 0.7, col: '#FF7A1A', life: 1.6, add: true, op: 0.55 },
+    calm: true, quietSink: true, // la embocada la cuenta la cabeza (holeDragon.js)
+    ribbonLook: DRAGON_RIBBON, ribbonLife: 0.75,
+    stamps: {
+      wall: { kind: STAMP.claws, w: 0.95, h: 0.86, life: 1.55 },
+      floor: { kind: STAMP.claws, w: 1.0, h: 1.0, life: 1.4 },
+    },
     c2: '#FF7A1A', ring: 0xff7a1a,
   },
   ice: {
@@ -250,10 +261,18 @@ const SIG = {
     c2: '#ffd9f4',
   },
   rank_mensual_oro: {
-    // lluvia de monedas y brillo real
+    // brillo real: alfombra roja en el suelo, escudo en el muro y corona en el hoyo (holeCrown.js)
     hit: [P('coin', 7, 3.8, 0.7, 0.12, 0.8, '#ffc83d', { grav: 8, spin: 8 }), P('spark', 5, 2.5, 1, 0.1, 0.4, '#fff1d6')],
     trail: P('spark', 1, 0.4, 1, 0.08, 0.8, '#ffc83d', { grav: 1.5 }),
-    sinkFountain: P('coin', 26, 3, 0.35, 0.12, 1.1, '#ffc83d', { dir: 'up', up: 4, grav: 8, spin: 8 }),
+    wall: [P('spark', 10, 2.8, 0.7, 0.11, 0.6, '#ffd76a', { dir: 'normal', up: 0.8, grav: 2.5 }), P('spark', 5, 1.4, 0.9, 0.15, 0.7, '#fff1d6', { dir: 'normal', up: 0.4, drag: 2.5 })],
+    sinkFountain: P('spark', 14, 2, 0.45, 0.09, 1, '#ffd76a', { dir: 'up', up: 1.8, grav: 2.5 }),
+    sinkBurst: P('spark', 14, 2.2, 0.9, 0.09, 0.7, '#ffe9a8', { up: 0.9, grav: 2 }), // al encajar
+    ground: { look: 'rank_mensual_oro', tile: 1, lifetime: 3, roll: true },
+    calm: true, quietSink: true,
+    stamps: {
+      wall: { kind: STAMP.shield, w: 0.45, h: 0.44, life: 1.6, stand: 0.92 },
+      floor: { kind: STAMP.shield, w: 0.62, h: 0.66, life: 1.4 },
+    },
     c2: '#ef4444',
   },
   rank_historico: {
@@ -337,6 +356,9 @@ export class SkinFX {
     this.solids = [];
     this.copies = 1; // opacidad 0..1 de las copias fantasma
     this.sheet = this.ghosts = this.souls = this.jellies = this.rings = this.jets = null;
+    this.holeDef = HOLE_PROPS[skin.id] ?? null; // objeto que sale del hoyo
+    this.hole = null; // solo vive mientras dura la embocada
+    this.holePrimer = null;
     this.sunk = false;
     this.accPull = 0;
     this.rndFn = () => this.#rnd();
@@ -466,6 +488,7 @@ export class SkinFX {
       this.shell.frustumCulled = false;
       this.scene.add(this.shell);
     } else if (!wantShell && this.shell) this.#disposeShell();
+    if (this.sunk && this.holeDef) this.#showAura(false);
 
     // luz puntual de embocada: solo Alta
     if (L.light && !this.light) {
@@ -485,10 +508,10 @@ export class SkinFX {
     const { ground, envelope, stamps } = this.sig;
     if (ground) {
       this.ground?.dispose();
-      this.groundMap ??= trailTexture(ground.map);
+      if (ground.map) this.groundMap ??= trailTexture(ground.map);
       this.ground = new GroundTrail(this.scene, {
         segments: L.ground, look: GROUND_LOOKS[ground.look], map: this.groundMap, groundAt: this.groundAt,
-        tile: ground.tile, lifetime: ground.lifetime, length: L.ground < 48 ? 5 : 9, sparkle: L.envelope > 0,
+        tile: ground.tile, lifetime: ground.lifetime, length: L.ground < 48 ? 5 : 9, sparkle: L.envelope > 0, roll: ground.roll,
       });
     }
     if (envelope) {
@@ -500,6 +523,9 @@ export class SkinFX {
       this.stamps = L.stamps ? new ImpactStamp(this.scene, L.stamps) : null;
     }
     this.#disposeActors();
+    this.#endHole();
+    this.holePrimer?.dispose();
+    this.holePrimer = this.holeDef && L.stamps ? new HolePrimer(this.scene, this.holeDef) : null;
     if (!L.stamps) return; // Baja: ni volumen ni seres
     const g = this.sig, lv = this.level, sc = this.scene;
     for (const d of g.solids ?? []) if (d.max[lv]) this.solids.push(Object.assign(new Solids(sc, { kind: d.kind, max: d.max[lv], groundAt: this.groundAt }), { def: d }));
@@ -518,6 +544,25 @@ export class SkinFX {
       this[k]?.dispose();
       this[k] = null;
     }
+  }
+
+  /** Saca el objeto del hoyo (Media y Alta) mirando a la cámara. */
+  #startHole(x, y, z, still) {
+    this.#endHole();
+    if (!this.holeDef || !this.L.stamps) return;
+    const dx = this.camAt.x - x, dz = this.camAt.z - z, l = Math.sqrt(dx * dx + dz * dz) || 1;
+    this.hole = new HoleProp(this.scene, this.holeDef, { x, y, z, dx: dx / l, dz: dz / l, still, molds: this.holePrimer?.molds });
+    this.#showAura(false); // la bola ya está dentro: el halo deja su sitio al objeto
+  }
+
+  #endHole() {
+    this.hole?.dispose();
+    this.hole = null;
+  }
+
+  #showAura(on) {
+    if (this.aura) this.aura.visible = on;
+    if (this.shell) this.shell.visible = on;
   }
 
   #clearActors() {
@@ -563,7 +608,10 @@ export class SkinFX {
   /** Marca pegada al muro de `this.fit`, a la altura de la bola. */
   #wallStamp(def, y, power) {
     if (!def || !this.stamps) return;
-    const f = this.fit, k = 0.7 + 0.3 * power, cy = Math.min(f.top - 0.08, Math.max(f.y0 + 0.1, y));
+    const f = this.fit, face = f.top - f.y0;
+    // `stand`: entera en la cara del muro y a su medida; el número dice hasta dónde baja el dibujo (1 = todo el semialto)
+    const k = def.stand ? Math.min(1.3, Math.max(0.6, face / WALL_VIEW_H)) : 0.7 + 0.3 * power;
+    const cy = def.stand ? f.y0 + (def.h * k * def.stand) / 2 : Math.min(f.top - 0.08, Math.max(f.y0 + 0.1, y));
     this.stamps.emitWall(def.kind, f.x, cy, f.z, f.nx, f.nz, def.w * k, def.h * k, def.life, this.#rnd() * 40, cy - f.y0, f.top - cy, WALL_VIEW_D, f.left, f.right);
   }
 
@@ -846,6 +894,7 @@ export class SkinFX {
       if (!rm && !quiet) this.#emit(this.flashSpec, cup.x, cup.y + 0.3, cup.z, 0, 1, 0, 1);
       if (this.sig.sinkDecal && sinkDecalAllowed(this.sig, rm)) this.#decal(cup.x, cup.z, this.sig.sinkDecal);
     }
+    this.#startHole(cup.x, this.groundAt(cup.x, cup.z), cup.z, rm);
     const st = this.sig.stamps;
     if (st) {
       const gy = this.groundAt(cup.x, cup.z);
@@ -902,6 +951,7 @@ export class SkinFX {
     if (this.stamps) this.stamps.update(t, dt, rm);
     for (const x of this.solids) x.update(dt, ctx.cup ?? null);
     this.sheet?.update(dt);
+    if (this.hole && !this.hole.update(dt, rm)) this.#endHole();
     this.rings?.update(dt, rm);
     this.souls?.update(t, dt);
     const myth = moving && !rm && !this.sunk ? mythicOn(vFx) : 0;
@@ -1064,8 +1114,8 @@ export class SkinFX {
     if (this.ribbon?.obj.visible) dc++;
     if (this.pointTrail) dc++;
     if (this.particles.mesh.visible) dc++;
-    if (this.aura) dc++;
-    if (this.shell) dc++;
+    if (this.aura?.visible) dc++;
+    if (this.shell?.visible) dc++;
     if (this.disc?.visible) dc++;
     if (this.ground?.obj.visible) dc++;
     if (this.envelope?.obj.visible) dc++;
@@ -1073,6 +1123,7 @@ export class SkinFX {
     for (const x of this.solids) if (x.obj.visible) dc++;
     for (const k of ACTORS) if (this[k]?.obj.visible) dc++;
     if (this.rocks?.mesh.visible) dc++;
+    if (this.hole) dc += this.hole.calls;
     return { level: this.level, particles: this.particles.n, particleLimit: this.particles.limit, persistentDrawCalls: dc, decalLimit: this.decals.limit };
   }
 
@@ -1085,6 +1136,8 @@ export class SkinFX {
     this.envelope?.clear();
     this.stamps?.clear();
     this.#clearActors();
+    this.#endHole();
+    this.#showAura(true);
     this.sunk = false;
     this.charge = this.boostT = this.accRest = 0;
     this.rocks?.clear();
@@ -1106,6 +1159,8 @@ export class SkinFX {
     this.envelope?.dispose();
     this.stamps?.dispose();
     this.#disposeActors();
+    this.#endHole();
+    this.holePrimer?.dispose();
     this.#disposeRocks();
     if (this.aura) this.#disposeAura();
     if (this.shell) this.#disposeShell();

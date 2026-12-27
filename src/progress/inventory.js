@@ -63,13 +63,19 @@ export function sanitizeInventory(raw) {
 }
 
 /**
- * Crea las instancias que falten para las skins desbloqueadas. Las existentes
- * no se tocan (seed inmutable). Devuelve true si añadió alguna.
+ * Crea las instancias que falten para las skins desbloqueadas. De las existentes
+ * solo se activa el marcador que les toque (seed inmutable). Devuelve true si cambió algo.
  */
 export function ensureInstances(inventory, owner, unlockedSkins, now = new Date()) {
   let changed = false;
   for (const skin of unlockedSkins) {
-    if (inventory[skin.id] || Object.keys(inventory).length >= MAX_INVENTORY) continue;
+    const have = inventory[skin.id];
+    // la bola pasó a tener marcador (subió de categoría): se le activa, contando desde 0. Nunca se le quita a nadie
+    if (have && skin.counter && !have.counter.enabled) {
+      have.counter.enabled = true;
+      changed = true;
+    }
+    if (have || Object.keys(inventory).length >= MAX_INVENTORY) continue;
     inventory[skin.id] = createInstance(owner, skin, now);
     changed = true;
   }
