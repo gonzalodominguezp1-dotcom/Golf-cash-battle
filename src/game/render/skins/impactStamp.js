@@ -226,10 +226,9 @@ vec4 mist(vec2 p, float k, float seed, float inner) {
     float haze = (1.0 - disc) * fall(inner, mix(inner, 1.0, g), r + (n - 0.5) * 0.35) * (0.4 + 0.6 * n);
     return compose(mix(c * 0.8, milk, disc), lit * max(disc * 0.92, haze * 0.40), (milk * milk * disc * 0.10 + mix(vi, vec3(1.0), 0.4) * rim * 0.45 + c * haze * 0.16) * lit);
   }
-  float rip = 0.0;
-  for (int i = 0; i < 3; i++) { float rr = g * (1.05 - 0.26 * float(i)); rip += exp(-sq((r - rr + (n - 0.5) * 0.10) / 0.035)) * (1.0 - 0.25 * float(i)); }
-  float veil = fall(0.1, g, r + (n - 0.5) * 0.4) * 0.35;
-  return compose(c * 0.8, clamp(veil + rip * 0.10, 0.0, 0.5) * end * fall(0.85, 1.0, r), (c * rip * 0.12 + c * veil * 0.22) * end * fall(0.85, 1.0, r));
+  // muro: bruma suave, sin anillos ni borde
+  float veil = fall(0.0, 0.25 + 0.65 * g, r + (n - 0.5) * 0.45) * fall(0.55, 0.95, r) * end;
+  return compose(mix(c, vec3(1.0), 0.45), veil * 0.42, c * veil * 0.05);
 }
 // resplandor suave que sale del hoyo de las almas
 vec4 aura(vec2 p, float k) {

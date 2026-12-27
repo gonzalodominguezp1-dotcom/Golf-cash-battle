@@ -8,6 +8,7 @@ import { skinEvolution } from '../src/progress/skinEvolution.js';
 import { envelopeOn, mythicOn, setReducedMotionForTests } from '../src/game/render/skins/fxRules.js';
 import { TRAIL_MAX_WIDTH } from '../src/game/render/skins/groundTrail.js';
 import { WALL_VIEW_D, WALL_VIEW_H, fitWall } from '../src/game/render/skins/wallFit.js';
+import { RibbonTrail } from '../src/game/render/effects.js';
 import { SkinFX } from '../src/game/render/skins/skinFx.js';
 
 installCanvasStub();
@@ -328,19 +329,53 @@ test('Marea en reposo: chorrillos finos y burbujas que salen de la bola y nada p
   q.fx.dispose();
 });
 
-test('el choque de Ánima suelta una sola alma, más pequeña que las del hoyo, y se apaga', () => {
+test('el choque de Ánima suelta una sola alma que flota tras la bola y se apaga', () => {
   const r = rig('anima_errante', 'high'), g = r.fx.souls, m = new THREE.Matrix4(), v = new THREE.Vector3();
   const alive = () => { const out = []; for (let i = 0; i < g.max; i++) if (g.info.getW(i) > 0) { g.obj.getMatrixAt(i, m); out.push(v.setFromMatrixColumn(m, 1).length()); } return out; };
   r.fx.onWall(1, r.pos, NORMAL);
   r.run(0.3);
-  const wall = alive();
-  assert.equal(wall.length, 1);
+  assert.equal(alive().length, 1);
   assert.equal(r.fx.ghosts.t.some((k) => k < 1), false, 'ningún otro fantasma');
-  r.run(1.2);
+  r.fx.onWall(1, r.pos, NORMAL); // otro toque enseguida no saca un segundo fantasma
+  r.run(0.1);
+  assert.equal(alive().length, 1);
+  r.run(1.3);
   assert.equal(g.obj.visible, false);
   r.fx.onSink(r.pos);
   r.run(0.5);
   assert.equal(alive().length, 3);
-  assert.ok(Math.min(...alive()) > wall[0]);
   r.fx.dispose();
+});
+
+test('la cinta no se retuerce al rebotar: se estrecha y se apaga en la esquina', () => {
+  const trail = new RibbonTrail(new THREE.Scene(), { segments: 48, width: 2, taper: 0, step: 0.095, look: 'void main() {}' });
+  const pos = new THREE.Vector3(0, 0.1, 0), cam = new THREE.Vector3(1, 3, 3);
+  for (let i = 0; i < 40; i++) { pos.x += i < 20 ? 0.1 : -0.1; pos.z += 0.03; trail.update(i / 60, 1 / 60, pos, true, cam); }
+  const p = trail.vp.array, c = trail.vc.array, wide = [];
+  for (let i = 0; i < trail.count; i++) wide.push(Math.hypot(p[i * 6] - p[i * 6 + 3], p[i * 6 + 1] - p[i * 6 + 4], p[i * 6 + 2] - p[i * 6 + 5]));
+  const at = wide.indexOf(Math.min(...wide));
+  assert.ok(wide[at] < Math.max(...wide) * 0.3 && c[at * 8 + 3] < 0.05);
+  // ningún cruce: el mismo borde queda siempre del mismo lado
+  for (let i = 1; i < trail.count; i++) {
+    let d = 0;
+    for (let k = 0; k < 3; k++) d += (p[i * 6 + k] - p[i * 6 + 3 + k]) * (p[i * 6 - 6 + k] - p[i * 6 - 3 + k]);
+    assert.ok(d >= 0, String(i));
+  }
+  trail.dispose();
+});
+
+test('al cortarse, la cinta vieja se disuelve y la nueva nace en punta', () => {
+  const trail = new RibbonTrail(new THREE.Scene(), { segments: 48, width: 2, taper: 0, step: 0.095, look: 'void main() {}' });
+  const pos = new THREE.Vector3(0, 0.1, 0), cam = new THREE.Vector3(1, 3, 3), go = (n, v) => { for (let i = 0; i < n; i++) { pos.x += v; trail.update(i / 60, 1 / 60, pos, true, cam); } };
+  go(15, 0.1);
+  trail.sever();
+  go(14, -0.1);
+  const c = trail.vc.array, p = trail.vp.array, w = (i) => Math.hypot(p[i * 6] - p[i * 6 + 3], p[i * 6 + 1] - p[i * 6 + 4], p[i * 6 + 2] - p[i * 6 + 5]);
+  let first = -1;
+  for (let i = 0; i < trail.count; i++) {
+    if (trail.dist[i] <= trail.cutAt) assert.ok(c[i * 8 + 3] < 1e-6, 'lo viejo ya no se ve');
+    else first = i;
+  }
+  assert.ok(w(first) < w(0) * 0.3 && c[first * 8 + 3] < 0.1 && c[3] > 0.9);
+  trail.dispose();
 });

@@ -224,6 +224,9 @@ export class RibbonTrail {
     this.tan = new THREE.Vector3();
     this.cam = new THREE.Vector3();
     this.side = new THREE.Vector3();
+    this.prev = new THREE.Vector3();
+    this.cutAt = -1; // metros en los que se cortó la cinta (`sever`)
+    this.cutK = 0;
     const geo = (this.geo = new THREE.BufferGeometry());
     this.vp = new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage);
     this.vc = new THREE.BufferAttribute(new Float32Array(n * 8), 4).setUsage(THREE.DynamicDrawUsage);
@@ -287,6 +290,7 @@ export class RibbonTrail {
     this.obj.visible = cnt >= 2;
     if (cnt < 2) return;
     this.mat.uniforms.uTime.value = t;
+    this.cutK = Math.max(0, this.cutK - dt * 5);
     const vp = this.vp.array, vc = this.vc.array;
     for (let i = 0; i < cnt; i++) {
       const a = Math.max(0, i - 1) * 3, b = Math.min(cnt - 1, i + 1) * 3, o = i * 3;
@@ -295,8 +299,21 @@ export class RibbonTrail {
       this.side.crossVectors(this.tan, this.cam);
       const l = this.side.length();
       if (l > 1e-6) this.side.multiplyScalar(1 / l);
+      // en un rebote la cinta hace esquina: sin esto se retuerce y deja un parche plano
+      let bend = 1;
+      if (this.look) {
+        if (i > 0 && this.side.dot(this.prev) < 0) this.side.negate();
+        this.prev.copy(this.side);
+        if (i > 0 && i < cnt - 1) {
+          const ux = P[a] - P[o], uy = P[a + 1] - P[o + 1], uz = P[a + 2] - P[o + 2], vx = P[o] - P[b], vy = P[o + 1] - P[b + 1], vz = P[o + 2] - P[b + 2];
+          const m = Math.sqrt((ux * ux + uy * uy + uz * uz) * (vx * vx + vy * vy + vz * vz));
+          if (m > 1e-8) bend = Math.min(1, Math.max(0, ((ux * vx + uy * vy + uz * vz) / m - 0.5) * 2.5));
+        }
+      }
+      // tras un corte (`sever`) la cinta nueva nace en punta, no a todo su ancho
+      const born = this.cutAt < 0 || this.dist[i] <= this.cutAt ? 1 : Math.min(1, (this.dist[i] - this.cutAt) / 0.9);
       const k = i / (n - 1);
-      const w = this.width * (1 - this.taper * k);
+      const w = this.width * (1 - this.taper * k) * (0.15 + 0.85 * bend) * (0.1 + 0.9 * born);
       const col = this.rainbow ? this.tmp.setHSL((k * 0.8 + t * 0.15) % 1, 1, 0.6) : this.tmp.copy(this.c1).lerp(this.c2, k);
       const alpha = (1 - A[i] / this.lifetime) * (1 - k * 0.35) * 0.9;
       // desplazamiento de la onda: nulo en la bola y pleno a partir de 1/3 de la cinta
@@ -318,7 +335,7 @@ export class RibbonTrail {
         const old = A[i] / this.lifetime, x = Math.max(old, (this.dist[0] - this.dist[i]) / this.maxLen, i === cnt - 1 ? 1 : 0);
         this.vu.array[i * 4] = this.vu.array[i * 4 + 2] = Math.min(1, x);
         this.vd.array[i * 2] = this.vd.array[i * 2 + 1] = this.dist[i];
-        vc[c + 3] = vc[c + 7] = 1 - old * old;
+        vc[c + 3] = vc[c + 7] = (1 - old * old) * bend * (this.dist[i] <= this.cutAt ? this.cutK : born * born * (3 - 2 * born));
       }
     }
     if (this.look) this.vu.needsUpdate = this.vd.needsUpdate = true;
@@ -329,6 +346,13 @@ export class RibbonTrail {
   /** Envejece la cinta de golpe: tras un choque se apaga antes y deja ver la marca. */
   hurry(seconds) {
     for (let i = 1; i < this.count; i++) this.ages[i] += seconds;
+  }
+
+  /** Corta la cinta en la bola: lo ya dibujado se disuelve en 0,2 s y desde aquí nace otra. */
+  sever() {
+    if (this.count < 2) return;
+    this.cutAt = this.dist[0];
+    this.cutK = 1;
   }
 
   /** Punto de la cinta a `d` metros por detrás de la cabeza; false si la cinta no llega. */
@@ -346,6 +370,7 @@ export class RibbonTrail {
 
   clear() {
     this.count = 0;
+    this.cutAt = -1;
     this.obj.visible = false;
   }
 

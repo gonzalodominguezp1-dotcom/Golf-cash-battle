@@ -180,7 +180,7 @@ void main() {
 }
 
 // ---------------------------------------------------------------- almas: tres suben del hoyo y una sale del choque
-const SOULS = 3, WALL_SOUL = 3, WISPS = 4, WALL_SECONDS = 1.35, WALL_SIZE = 0.42;
+const SOULS = 3, WALL_SOUL = 3, WISPS = 4, WALL_SECONDS = 1.6, WALL_SIZE = 1.05;
 export const SOUL_SECONDS = 1.76;
 
 /** Cuerpo (tubo, aPart 0) y cuatro volutas finas (tiras, aPart 1..4) que lo acompañan desde el hoyo. */
@@ -262,17 +262,22 @@ void main() {
   float body = mix(pow(1.0 - s, 0.8) * (0.45 + 0.55 * flow), 1.0, head);
   float hi = pow(max(0.0, dot(N, normalize(vec3(-0.35, 0.65, 0.65)))), 14.0) * head;
   c = mix(c, o, 0.30 * (1.0 - head) * flow + 0.22 * f);
-  // casi sin luz añadida: es lo que las volvía opacas. El contorno marca la forma y por el centro se ve el fondo
-  gl_FragColor = compose(c * 0.92, a * body * (0.44 + 0.54 * f), vec3(1.0) * hi * 0.16 * a);
+  // casi sólidas, con sombra lavanda para que se lea el volumen; la cola se transparenta
+  float lit = 0.5 + 0.5 * dot(N, normalize(vec3(-0.35, 0.75, 0.55)));
+  vec3 cloth = mix(sc(0.72, 0.70, 0.92), sc(0.99, 0.99, 1.0), smoothstep(0.15, 0.70, lit));
+  cloth = mix(cloth, sc(0.52, 0.46, 0.82), smoothstep(0.45, 0.95, f) * 0.55); // contorno: se separa del césped claro
+  gl_FragColor = compose(cloth, a * body * (0.88 + 0.08 * f), vec3(1.0) * hi * 0.16 * a);
 }`);
     this.t = this.tw = -1;
   }
 
   get bursting() { return this.tw >= 0; }
 
-  /** Choque: una sola, pequeña, que sale de (x, y, z) apartándose del muro (nx, nz). */
+  /** Choque: una sola que sale de (x, y, z) apartándose del muro (nx, nz). Si aún hay una, no se corta. */
   burst(x, y, z, nx, nz) {
+    if (this.tw >= 0 && this.tw < WALL_SECONDS * 0.75) return;
     this.tw = 0;
+    this.wx = x; this.wy = y; this.wz = z; this.nx = nx; this.nz = nz;
     this.info.setXYZW(WALL_SOUL, 0.5, Math.atan2(nz, nx) - 0.6, 0, 0);
     this.place(WALL_SOUL, x, y, z, WALL_SIZE, 0);
     this.obj.visible = true;
@@ -290,7 +295,8 @@ void main() {
     this.obj.visible = true;
   }
 
-  update(t, dt) {
+  /** `pos`: la bola; el alma del choque flota tras ella. */
+  update(t, dt, pos) {
     if (!this.obj.visible) return;
     if (this.t >= 0) {
       this.t += dt;
@@ -303,7 +309,15 @@ void main() {
     }
     if (this.tw >= 0) {
       this.tw += dt;
-      if (this.tw >= WALL_SECONDS) { this.tw = -1; this.hide(WALL_SOUL); } else this.#step(WALL_SOUL, this.tw / WALL_SECONDS);
+      if (this.tw >= WALL_SECONDS) { this.tw = -1; this.hide(WALL_SOUL); }
+      else {
+        // asoma enseguida y flota detrás de la bola: la cámara se va con ella y, quieto, se saldría de plano
+        const k = this.tw / WALL_SECONDS, f = 1 - Math.exp(-5.5 * Math.min(1, Math.max(0, this.tw - 0.12) * 5) * dt);
+        this.wx += (pos.x - this.wx) * f; this.wz += (pos.z - this.wz) * f;
+        this.place(WALL_SOUL, this.wx + this.nx * 0.05, this.wy, this.wz + this.nz * 0.05, WALL_SIZE, 0);
+        this.info.setZ(WALL_SOUL, 0.30 + 0.46 * (1 - (1 - k) ** 2));
+        this.info.setW(WALL_SOUL, Math.min(1, this.tw * 14) * Math.min(1, (1 - k) * 2.8));
+      }
     }
     this.info.needsUpdate = true;
     this.mat.uniforms.uTime.value = t % 200;

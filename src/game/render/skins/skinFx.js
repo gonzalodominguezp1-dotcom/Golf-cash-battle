@@ -214,7 +214,7 @@ const SIG = {
     ribbonLook: SPIRIT_RIBBON, ribbonLife: 1.3,
     envelope: true, moments: true, calm: true, quietSink: true, ringAfter: true, ghosts: true, souls: true,
     stamps: {
-      wall: { kind: STAMP.mist, w: 0.9, h: 0.9, life: 1.2 },
+      wall: { kind: STAMP.mist, w: 0.72, h: 0.72, life: 0.9 },
       floor: { kind: STAMP.mist, w: 1.2, h: 1.2, life: 1.3 },
       sink: { kind: STAMP.mist, w: 1.1, h: 1.1, life: 1.78, hole: true },
       beam: { kind: STAMP.aura, w: 1.0, h: 0.95, life: 1.7 },
@@ -335,6 +335,7 @@ export class SkinFX {
     this.groundMap = null;
     this.stamps = null;
     this.solids = [];
+    this.copies = 1; // opacidad 0..1 de las copias fantasma
     this.sheet = this.ghosts = this.souls = this.jellies = this.rings = this.jets = null;
     this.sunk = false;
     this.accPull = 0;
@@ -744,13 +745,14 @@ export class SkinFX {
       return;
     }
     this.#wallStamp(st.wall, pos.y, p);
-    if (this.sig.ribbonLook) this.ribbon?.hurry((this.sig.ribbonLife ?? 0.8) * 0.45);
+    if (this.souls) this.ribbon?.sever(); // la seda se deshace y deja sitio al fantasma
+    else if (this.sig.ribbonLook) this.ribbon?.hurry((this.sig.ribbonLife ?? 0.8) * 0.45);
     for (const s of this.solids) s.setWall(f.x, f.z, f.nx, f.nz, f.top);
     this.#burstSolids('wall', f.x, pos.y, f.z, f.nx, 0, f.nz, p);
     if (rm) return;
     if (this.sig.sheet === 'water') this.sheet?.wave(f.x, f.y0, f.z, f.nx, f.nz, f.top - f.y0, f.left, f.right, this.#rnd() * 40);
     if (this.souls) {
-      this.ghosts?.clear(); // en el choque solo se ve un fantasma
+      if (this.L.envelope < 2) this.ghosts?.clear(); // en Media, a la vez no caben en el presupuesto
       this.souls.burst(pos.x, this.groundAt(pos.x, pos.z), pos.z, f.nx, f.nz); // un alma pequeña, como las del hoyo
     }
   }
@@ -901,10 +903,13 @@ export class SkinFX {
     for (const x of this.solids) x.update(dt, ctx.cup ?? null);
     this.sheet?.update(dt);
     this.rings?.update(dt, rm);
-    this.souls?.update(t, dt);
+    this.souls?.update(t, dt, pos);
     const myth = moving && !rm && !this.sunk ? mythicOn(vFx) : 0;
     if (this.ghosts) {
-      this.ghosts.update(t, dt, this.ribbon, moving && !rm && !this.sunk && !this.souls?.bursting ? envelopeOn(vFx) : 0); // copias desde el tramo Rápido
+      // en el choque solo se ve un fantasma: las copias se desvanecen mientras dura
+      const only = this.souls?.bursting;
+      this.copies = only && this.L.envelope < 2 ? 0 : Math.min(1, Math.max(0, this.copies + (only ? -7 : 3) * dt));
+      this.ghosts.update(t, dt, this.ribbon, moving && !rm && !this.sunk ? envelopeOn(vFx) * this.copies : 0); // copias desde el tramo Rápido
       if (this.charge > 0.05 && !moving && !rm) {
         // al cargar asoma un doble detrás de la bola
         const d = BALL_R * (0.6 + 2 * this.charge);
