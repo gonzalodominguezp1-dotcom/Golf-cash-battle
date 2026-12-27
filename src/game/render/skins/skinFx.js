@@ -749,9 +749,9 @@ export class SkinFX {
     this.#burstSolids('wall', f.x, pos.y, f.z, f.nx, 0, f.nz, p);
     if (rm) return;
     if (this.sig.sheet === 'water') this.sheet?.wave(f.x, f.y0, f.z, f.nx, f.nz, f.top - f.y0, f.left, f.right, this.#rnd() * 40);
-    if (this.ghosts) {
-      this.ghosts.release(f.x + f.nx * 0.02, pos.y + 0.07, f.z + f.nz * 0.02, -f.nx * 0.55, 0.02, -f.nz * 0.55, 1.1, 0.7, 1); // atraviesa el muro, despacio
-      this.ghosts.release(pos.x, pos.y, pos.z, f.nx * 0.45, 1.05, f.nz * 0.45, 1.5, 0.1, 2); // y otro sube
+    if (this.souls) {
+      this.ghosts?.clear(); // en el choque solo se ve un fantasma
+      this.souls.burst(pos.x, this.groundAt(pos.x, pos.z), pos.z, f.nx, f.nz); // un alma pequeña, como las del hoyo
     }
   }
 
@@ -904,7 +904,7 @@ export class SkinFX {
     this.souls?.update(t, dt);
     const myth = moving && !rm && !this.sunk ? mythicOn(vFx) : 0;
     if (this.ghosts) {
-      this.ghosts.update(t, dt, this.ribbon, moving && !rm && !this.sunk ? envelopeOn(vFx) : 0); // copias desde el tramo Rápido
+      this.ghosts.update(t, dt, this.ribbon, moving && !rm && !this.sunk && !this.souls?.bursting ? envelopeOn(vFx) : 0); // copias desde el tramo Rápido
       if (this.charge > 0.05 && !moving && !rm) {
         // al cargar asoma un doble detrás de la bola
         const d = BALL_R * (0.6 + 2 * this.charge);

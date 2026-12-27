@@ -55,8 +55,8 @@ class Swarm {
 }
 
 // ---------------------------------------------------------------- copias fantasma
-export const GHOST_TRAIL = 3; // las que siguen a la bola; las demás son sueltas (golpe, pared)
-const GHOSTS = 6, STRANDS = 5;
+export const GHOST_TRAIL = 3; // las que siguen a la bola; las demás son sueltas (golpe)
+const GHOSTS = 5, STRANDS = 5;
 
 /** Esfera de ópalo (aPart 0) más cinco hilos de seda (aPart 1) que cuelgan por detrás, en -Y. */
 function ghostGeometry() {
@@ -80,30 +80,15 @@ export class GhostBalls extends Swarm {
   constructor(scene) {
     super(scene, GHOSTS, ghostGeometry(), `
 attribute float aPart;
-attribute vec4 aInfo; // tono, tipo (0 bola, 1 fantasma que cruza el muro, 2 fantasma que sube), largo de los hilos, opacidad
+attribute vec4 aInfo; // tono, libre, largo de los hilos, opacidad
 uniform float uTime;
-varying vec3 vN; varying vec3 vV; varying vec3 vO; varying vec4 vI; varying float vPart; varying float vHem;
+varying vec3 vN; varying vec3 vV; varying vec3 vO; varying vec4 vI; varying float vPart;
 void main() {
   const float R = ${BALL_R.toFixed(3)};
-  vI = aInfo; vPart = aPart; vHem = 0.0;
+  vI = aInfo; vPart = aPart;
   vec3 p = position, n = normal;
   if (aPart < 0.5) {
     vO = position / R;
-    if (aInfo.y > 0.5) {
-      // sábana: cabeza redonda, falda que se abre y bajo ondulado
-      vec3 o = vO;
-      float az = atan(o.x + 1e-5, o.z), t = max(0.0, (acos(clamp(o.y, -1.0, 1.0)) - 1.5708) / 1.22), h = min(t, 1.0);
-      float fold = sin(az * 6.0 + uTime * 2.5 + aInfo.x * 9.0);
-      float r = t > 0.0 ? 0.92 + 0.14 * h + 0.09 * fold * h : length(o.xz) * 0.92;
-      o = vec3(sin(az) * r, t > 0.0 ? -1.30 * h + 0.24 * fold * h * h : o.y * 1.08, cos(az) * r);
-      o.x += sin(uTime * 3.2 + o.y * 1.8 + aInfo.x * 7.0) * 0.13 * h; // ondea al flotar
-      vO = o; vHem = t;
-      n = t > 0.0 ? normalize(vec3(sin(az), 0.12, cos(az)) + vec3(cos(az), 0.0, -sin(az)) * cos(az * 6.0 + uTime * 2.5 + aInfo.x * 9.0) * 0.75 * h) : normal;
-      // la cara mira siempre a la cámara
-      vec2 d = normalize(cameraPosition.xz - instanceMatrix[3].xz + vec2(1e-4, 0.0));
-      p = vec3(o.x * d.y + o.z * d.x, o.y, o.z * d.y - o.x * d.x) * R * 1.12;
-      n = vec3(n.x * d.y + n.z * d.x, n.y, n.z * d.y - n.x * d.x);
-    }
   } else {
     float a = position.x * 6.28319 + aInfo.x * 3.0, v = position.y;
     float r = R * (0.98 * pow(1.0 - v, 0.65) + 0.30 * sin(v * 5.0 + a * 2.0 + uTime * 1.5) * v * (1.0 - v) * 2.0 + 0.10);
@@ -116,38 +101,21 @@ void main() {
   vec4 mv = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
   vN = normalize(mat3(modelViewMatrix * instanceMatrix) * n); vV = normalize(-mv.xyz);
   gl_Position = projectionMatrix * mv;
-  // el que cruza el muro se ve a través de él
-  if (aInfo.y > 0.5 && aInfo.y < 1.5) { vec4 q = projectionMatrix * vec4(mv.xy, mv.z + 0.30, 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }
 }`, `
 uniform float uTime;
-varying vec3 vN; varying vec3 vV; varying vec3 vO; varying vec4 vI; varying float vPart; varying float vHem;
-float dotAt(vec2 c, vec2 r) { return 1.0 - smoothstep(0.80, 1.10, length((vO.xy - c) / r)); }
+varying vec3 vN; varying vec3 vV; varying vec3 vO; varying vec4 vI; varying float vPart;
 void main() {
   vec3 vi = sc(0.72, 0.56, 1.0), cy = sc(0.42, 0.90, 1.0), pk = sc(0.96, 0.66, 0.92);
   if (vPart > 0.5) {
     // hilo de seda: canto brillante por un lado
     float e = vO.x * 0.5 + 0.5, l = exp(-sq((e - 0.82) / 0.14));
     float al = vI.w * pow(1.0 - vO.y, 1.1) * smoothstep(0.02, 0.12, vI.z) * smoothstep(0.0, 0.10, vO.y);
-    if (vI.y > 0.5) al *= vI.y > 1.5 ? 0.7 * smoothstep(1.3, 2.0, vO.y * vI.z / ${BALL_R.toFixed(3)}) : 0.0; // asoman bajo la sábana
     vec3 c = mix(vi, cy, step(0.5, fract(vO.z * 2.5)));
     gl_FragColor = compose(c * 0.7, al * (0.20 * smoothstep(0.0, 0.5, e) + 0.55 * l), c * l * al * 0.6);
     return;
   }
   vec3 N = normalize(vN), V = normalize(vV);
   float f = pow(1.0 - abs(dot(N, V)), 2.2);
-  if (vI.y > 0.5) {
-    // fantasma clásico: sábana blanca con sombra lavanda y carita
-    if (vHem > 1.0 || !gl_FrontFacing) discard;
-    float lit = 0.5 + 0.5 * dot(N, normalize(vec3(-0.35, 0.75, 0.55)));
-    vec3 cloth = mix(sc(0.72, 0.70, 0.90), sc(0.98, 0.98, 1.0), smoothstep(0.20, 0.75, lit));
-    float eyes = max(dotAt(vec2(-0.25, 0.30), vec2(0.095, 0.150)), dotAt(vec2(0.25, 0.30), vec2(0.095, 0.150)));
-    float face = max(eyes, dotAt(vec2(0.0, -0.02), vec2(0.075, 0.095))) * step(0.0, vO.z);
-    float shine = max(dotAt(vec2(-0.275, 0.36), vec2(0.030, 0.040)), dotAt(vec2(0.225, 0.36), vec2(0.030, 0.040))) * step(0.0, vO.z);
-    cloth = mix(mix(cloth, sc(0.13, 0.10, 0.24), face), vec3(1.0), shine);
-    float al = vI.w * max(0.96 - 0.16 * smoothstep(0.5, 1.0, vHem), face);
-    gl_FragColor = compose(cloth, al, mix(vi, cy, vI.x) * f * 0.22 * al * (1.0 - face));
-    return;
-  }
   // ópalo: vetas onduladas rosa y cian sobre lavanda
   float w = vn(vec2(vO.x * 2.2 + vO.y * 1.6, vO.z * 2.2 + uTime * 0.35));
   float sw = 0.5 + 0.5 * sin((vO.x * 0.7 + vO.y + w * 1.6) * 6.5);
@@ -166,8 +134,8 @@ void main() {
     for (let i = 0; i < GHOSTS; i++) this.info.setXYZW(i, (i % 3) * 0.3, 0, 0, 0);
   }
 
-  /** Suelta una copia desde (x, y, z) con velocidad (vx, vy, vz). `kind`: 0 bola, 1 fantasma que cruza el muro, 2 fantasma que sube. */
-  release(x, y, z, vx, vy, vz, life, hue, kind = 0) {
+  /** Fantasma suelto que sale de (x, y, z) con velocidad (vx, vy, vz) y se deshace. */
+  release(x, y, z, vx, vy, vz, life, hue) {
     const i = this.next;
     this.next = GHOST_TRAIL + ((i + 1 - GHOST_TRAIL) % (GHOSTS - GHOST_TRAIL));
     const o = i * 3;
@@ -176,7 +144,6 @@ void main() {
     this.t[i] = this.run[i] = 0;
     this.rate[i] = 1 / life;
     this.info.setX(i, hue);
-    this.info.setY(i, kind);
     this.obj.visible = true;
   }
 
@@ -198,10 +165,7 @@ void main() {
       for (let c = 0; c < 3; c++) { this.v[o + c] *= dr; this.p[o + c] += this.v[o + c] * dt; sp += this.v[o + c] ** 2; }
       this.run[i] += Math.sqrt(sp) * dt;
       this.info.setZ(i, this.run[i] * 1.05);
-      const a = Math.min(1, k * 12) * Math.min(1, (1 - k) * (this.info.getY(i) > 0 ? 3 : 1.9)), s = 1 + k * 0.12;
-      // los fantasmas van siempre de pie; el doble de la bola se orienta con su marcha
-      if (this.info.getY(i) > 0) this.place(i, this.p[o], this.p[o + 1], this.p[o + 2], s, a);
-      else this.place(i, this.p[o], this.p[o + 1], this.p[o + 2], s, a, this.v[o], this.v[o + 1] + 1e-3, this.v[o + 2]);
+      this.place(i, this.p[o], this.p[o + 1], this.p[o + 2], 1 + k * 0.12, Math.min(1, k * 12) * Math.min(1, (1 - k) * 1.9), this.v[o], this.v[o + 1] + 1e-3, this.v[o + 2]);
       any = true;
     }
     this.mat.uniforms.uTime.value = t % 200;
@@ -215,8 +179,8 @@ void main() {
   }
 }
 
-// ---------------------------------------------------------------- almas que suben del hoyo
-const SOULS = 3, WISPS = 4;
+// ---------------------------------------------------------------- almas: tres suben del hoyo y una sale del choque
+const SOULS = 3, WALL_SOUL = 3, WISPS = 4, WALL_SECONDS = 1.35, WALL_SIZE = 0.42;
 export const SOUL_SECONDS = 1.76;
 
 /** Cuerpo (tubo, aPart 0) y cuatro volutas finas (tiras, aPart 1..4) que lo acompañan desde el hoyo. */
@@ -240,7 +204,7 @@ const SOUL_SET = [[3.3, 0, 1], [0.1, 1, 0.86], [1.9, 0.1, 0.6]];
 
 export class Souls extends Swarm {
   constructor(scene) {
-    super(scene, SOULS, soulGeometry(), `
+    super(scene, SOULS + 1, soulGeometry(), `
 attribute float aPart;
 attribute vec4 aInfo; // tono, azimut, avance 0..1, opacidad
 uniform float uTime;
@@ -282,23 +246,42 @@ void main() {
 uniform float uTime;
 varying vec2 vS; varying vec4 vI; varying vec3 vN; varying vec3 vV; varying float vH; varying float vPart;
 void main() {
-  vec3 cy = sc(0.36, 0.95, 0.98), vi = sc(0.74, 0.58, 1.0), c = mix(cy, vi, vI.x), o = mix(vi, cy, vI.x);
+  // blancas y semitransparentes, con un tinte frío mínimo para que se lea el volumen
+  vec3 cy = sc(0.90, 0.98, 1.0), vi = sc(0.93, 0.91, 1.0), c = mix(cy, vi, vI.x), o = mix(vi, cy, vI.x);
   float a = vI.w * smoothstep(-0.08, 0.30, vH), s = vS.y;
   if (vPart > 0.5) {
     float l = 1.0 - abs(vS.x), t = sin(min(1.0, s * 4.0) * 1.5708) * (1.0 - s);
     c = mix(c, o, step(2.5, vPart));
-    gl_FragColor = compose(c * 0.75, a * t * l * 0.55, c * a * t * l * 0.45);
+    gl_FragColor = compose(c * 0.85, a * t * l * 0.55, vec3(0.0));
     return;
   }
   vec3 N = normalize(vN), V = normalize(vV);
+  if (dot(N, V) < 0.0) discard; // sin la cara trasera: sumadas, taparían el fondo
   float f = pow(1.0 - abs(dot(N, V)), 1.5);
   float flow = vn(vec2(vS.x * 8.0 + s * 3.0, s * 6.0 - uTime * 1.2)), head = 1.0 - smoothstep(0.08, 0.36, s);
   float body = mix(pow(1.0 - s, 0.8) * (0.45 + 0.55 * flow), 1.0, head);
   float hi = pow(max(0.0, dot(N, normalize(vec3(-0.35, 0.65, 0.65)))), 14.0) * head;
   c = mix(c, o, 0.30 * (1.0 - head) * flow + 0.22 * f);
-  gl_FragColor = compose(mix(c * 0.78, vec3(1.0), 0.06 * head), a * body * (0.42 + 0.42 * f + 0.10 * head), (c * c * (f * 0.42 + 0.10 * head) + vec3(1.0) * hi * 0.30) * body * a);
+  // casi sin luz añadida: es lo que las volvía opacas. El contorno marca la forma y por el centro se ve el fondo
+  gl_FragColor = compose(c * 0.92, a * body * (0.44 + 0.54 * f), vec3(1.0) * hi * 0.16 * a);
 }`);
-    this.t = -1;
+    this.t = this.tw = -1;
+  }
+
+  get bursting() { return this.tw >= 0; }
+
+  /** Choque: una sola, pequeña, que sale de (x, y, z) apartándose del muro (nx, nz). */
+  burst(x, y, z, nx, nz) {
+    this.tw = 0;
+    this.info.setXYZW(WALL_SOUL, 0.5, Math.atan2(nz, nx) - 0.6, 0, 0);
+    this.place(WALL_SOUL, x, y, z, WALL_SIZE, 0);
+    this.obj.visible = true;
+  }
+
+  /** Avance y opacidad de la instancia i, k 0..1. */
+  #step(i, k) {
+    this.info.setZ(i, k * (1.35 - 0.35 * k));
+    this.info.setW(i, Math.min(1, k * 8) * Math.min(1, (1 - k) * 3.4));
   }
 
   rise(x, y, z) {
@@ -308,20 +291,28 @@ void main() {
   }
 
   update(t, dt) {
-    if (this.t < 0) return;
-    this.t += dt;
-    if (this.t >= SOUL_SECONDS) { this.clear(); return; }
-    for (let i = 0; i < SOULS; i++) {
-      const k = Math.min(1, Math.max(0, (this.t - i * 0.12) / (SOUL_SECONDS - 0.26)));
-      this.info.setZ(i, k * (1.35 - 0.35 * k));
-      this.info.setW(i, Math.min(1, k * 8) * Math.min(1, (1 - k) * 3.4));
+    if (!this.obj.visible) return;
+    if (this.t >= 0) {
+      this.t += dt;
+      const end = this.t >= SOUL_SECONDS;
+      for (let i = 0; i < SOULS; i++) {
+        if (end) this.hide(i);
+        else this.#step(i, Math.min(1, Math.max(0, (this.t - i * 0.12) / (SOUL_SECONDS - 0.26))));
+      }
+      if (end) this.t = -1;
+    }
+    if (this.tw >= 0) {
+      this.tw += dt;
+      if (this.tw >= WALL_SECONDS) { this.tw = -1; this.hide(WALL_SOUL); } else this.#step(WALL_SOUL, this.tw / WALL_SECONDS);
     }
     this.info.needsUpdate = true;
     this.mat.uniforms.uTime.value = t % 200;
+    this.obj.visible = this.t >= 0 || this.tw >= 0;
   }
 
   clear() {
-    this.t = -1;
+    this.t = this.tw = -1;
+    for (let i = 0; i < this.max; i++) this.hide(i);
     this.obj.visible = false;
   }
 }

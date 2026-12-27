@@ -328,16 +328,19 @@ test('Marea en reposo: chorrillos finos y burbujas que salen de la bola y nada p
   q.fx.dispose();
 });
 
-test('el choque de Ánima suelta dos fantasmas de pie: uno cruza el muro y otro sube', () => {
-  const r = rig('anima_errante', 'high');
+test('el choque de Ánima suelta una sola alma, más pequeña que las del hoyo, y se apaga', () => {
+  const r = rig('anima_errante', 'high'), g = r.fx.souls, m = new THREE.Matrix4(), v = new THREE.Vector3();
+  const alive = () => { const out = []; for (let i = 0; i < g.max; i++) if (g.info.getW(i) > 0) { g.obj.getMatrixAt(i, m); out.push(v.setFromMatrixColumn(m, 1).length()); } return out; };
   r.fx.onWall(1, r.pos, NORMAL);
-  const g = r.fx.ghosts, kinds = [], m = new THREE.Matrix4(), up = new THREE.Vector3();
-  r.run(0.2);
-  for (let i = 0; i < g.max; i++) if (g.info.getY(i) > 0 && g.info.getW(i) > 0) {
-    kinds.push(g.info.getY(i));
-    g.obj.getMatrixAt(i, m);
-    assert.ok(up.setFromMatrixColumn(m, 1).normalize().y > 0.999, 'de pie');
-  }
-  assert.deepEqual(kinds.sort(), [1, 2]);
+  r.run(0.3);
+  const wall = alive();
+  assert.equal(wall.length, 1);
+  assert.equal(r.fx.ghosts.t.some((k) => k < 1), false, 'ningún otro fantasma');
+  r.run(1.2);
+  assert.equal(g.obj.visible, false);
+  r.fx.onSink(r.pos);
+  r.run(0.5);
+  assert.equal(alive().length, 3);
+  assert.ok(Math.min(...alive()) > wall[0]);
   r.fx.dispose();
 });
