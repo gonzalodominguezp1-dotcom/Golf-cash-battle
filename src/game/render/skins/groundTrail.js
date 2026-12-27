@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fxMaterial } from '../finite.js';
 import { BALL_R, CUP_R } from '../../physics.js';
 import { FX_GLSL, LIQUID_GLSL } from './mythicGlsl.js';
 
@@ -128,7 +129,7 @@ export class GroundTrail {
     geo.setAttribute('position', this.vp);
     geo.setAttribute('aInfo', this.vi);
     geo.setIndex(this.idx);
-    this.mat = new THREE.ShaderMaterial({
+    this.mat = fxMaterial({
       defines: sparkle ? { SPARKLE: 1 } : {},
       uniforms: {
         uMap: { value: map }, uTime: { value: 0 }, uStill: { value: 0 }, uTile: { value: tile }, uHead: { value: 0 },

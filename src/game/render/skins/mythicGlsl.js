@@ -1,3 +1,5 @@
+import { FINITE_GLSL } from '../finite.js';
+
 // GLSL común de los efectos de las bolas míticas. Todos mezclan con alfa premultiplicado: en una sola llamada caben la
 // base oscura u opaca (se ve sobre césped claro) y el brillo aditivo encima.
 /** Ruido: vale también para el vertex shader. */
@@ -12,11 +14,13 @@ float vn(vec2 p) {
 }
 `;
 
-export const FX_GLSL = `${NOISE_GLSL}
+export const FX_GLSL = `${NOISE_GLSL}${FINITE_GLSL}
 vec3 sc(float r, float g, float b) { return pow(vec3(r, g, b), vec3(2.2)); }
 // base con cobertura a + brillo sumado
 vec4 compose(vec3 base, float a, vec3 glow) {
-  return vec4(linearToOutputTexel(vec4(max(base, 0.0), 1.0)).rgb * a + linearToOutputTexel(vec4(max(glow, 0.0), 1.0)).rgb, a);
+  // con alfa fuera de 0..1 la mezcla resta luz al fondo
+  a = fxBad(a) ? 0.0 : clamp(a, 0.0, 1.0);
+  return vec4(linearToOutputTexel(vec4(fxFinite(base), 1.0)).rgb * a + linearToOutputTexel(vec4(fxFinite(glow), 1.0)).rgb, a);
 }
 // naranja pálido -> naranja -> rosa -> violeta
 vec3 fireRamp(float x) {

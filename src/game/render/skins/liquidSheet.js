@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fxMaterial } from '../finite.js';
 import { FX_GLSL, LIQUID_GLSL, NOISE_GLSL } from './mythicGlsl.js';
 
 // Lámina de líquido en 3D (una llamada de dibujo): la corona que salta del hoyo (oro o agua) y la ola que trepa por el
@@ -119,7 +120,7 @@ export class LiquidSheet {
     this.t = -1;
     this.life = 1;
     this.geo = new THREE.PlaneGeometry(1, 1, NU, NV);
-    this.mat = new THREE.ShaderMaterial({
+    this.mat = fxMaterial({
       uniforms: { uAge: { value: 0 }, uKind: { value: 0 }, uSeed: { value: 0 }, uWater: { value: water ? 1 : 0 }, uLife: { value: 1 }, uFit: { value: new THREE.Vector4() } },
       vertexShader: VERT, fragmentShader: FRAG,
       transparent: true, depthWrite: !water, premultipliedAlpha: true, side: THREE.DoubleSide,

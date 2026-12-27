@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fxMaterial } from '../finite.js';
 import { BALL_R } from '../../physics.js';
 import { FX_GLSL } from './mythicGlsl.js';
 
@@ -13,7 +14,7 @@ class Swarm {
     this.geo = geo;
     this.info = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aInfo', this.info);
-    this.mat = new THREE.ShaderMaterial({
+    this.mat = fxMaterial({
       uniforms: { uTime: { value: 0 } }, vertexShader, fragmentShader: `${FX_GLSL}${fragmentShader}`,
       transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide,
     });

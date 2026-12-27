@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fxMaterial } from '../finite.js';
 import { BALL_R } from '../../physics.js';
 import { FX_GLSL } from './mythicGlsl.js';
 
@@ -109,7 +110,7 @@ export class EnvelopeShell {
     this.on = 0;
     this.myth = 0;
     this.geo = new THREE.PlaneGeometry(1, 1);
-    this.mat = new THREE.ShaderMaterial({
+    this.mat = fxMaterial({
       defines: full ? { FULL: 1 } : {},
       uniforms: { uDir: { value: new THREE.Vector3(1, 0, 0) }, uTime: { value: 0 }, uOn: { value: 0 }, uMythic: { value: 0 }, uImpact: { value: 0 } },
       vertexShader: VERT,

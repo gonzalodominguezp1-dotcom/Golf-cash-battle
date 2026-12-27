@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fxMaterial } from '../finite.js';
 import { FX_GLSL, LIQUID_GLSL, NOISE_GLSL } from './mythicGlsl.js';
 
 // Marcas de choque y de hoyo: una sola malla instanciada (una llamada de dibujo). La marca de pared no es un plano: la
@@ -279,7 +280,7 @@ export class ImpactStamp {
     this.geo.setAttribute('aInfo', (this.info = attr()));
     this.geo.setAttribute('aFit', (this.fit = attr()));
     this.geo.setAttribute('aSize', (this.size = attr()));
-    this.mat = new THREE.ShaderMaterial({
+    this.mat = fxMaterial({
       uniforms: { uTime: { value: 0 }, uStill: { value: 0 } },
       vertexShader: VERT, fragmentShader: FRAG,
       transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide,

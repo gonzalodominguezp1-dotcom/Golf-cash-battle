@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { softDotTexture } from './textures.js';
 import { BALL_R as BALL_RADIUS } from '../physics.js';
+import { fxMaterial } from './finite.js';
 
 /** Partículas genéricas (confeti, polvo, arena) con un único InstancedMesh. */
 export class Particles {
@@ -246,7 +247,7 @@ export class RibbonTrail {
       geo.setAttribute('aDist', this.vd);
     }
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
-    this.mat = new THREE.ShaderMaterial({
+    this.mat = fxMaterial({
       vertexShader: look ? RIBBON_LOOK_VERT : RIBBON_VERT,
       fragmentShader: look ?? RIBBON_FRAG, // `look`: fragmento propio de la bola, con alfa premultiplicado
       uniforms: { uTime: { value: 0 }, uNoise: { value: noise }, uFade: { value: 1 } },
@@ -437,7 +438,7 @@ export class AdditiveParticles {
     geo.setAttribute('iCol', this.aCol);
     geo.setAttribute('iData', this.aData);
     geo.instanceCount = 0;
-    this.mat = new THREE.ShaderMaterial({
+    this.mat = fxMaterial({
       vertexShader: SPARK_VERT,
       fragmentShader: SPARK_FRAG,
       uniforms: { uMap: { value: atlas }, uGrid: { value: new THREE.Vector2(cols, rows) } },

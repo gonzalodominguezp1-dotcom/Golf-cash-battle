@@ -1,3 +1,4 @@
+import { guardMaterial, safeGlsl } from '../finite.js';
 import * as THREE from 'three';
 import { COMMON_UNIFORMS, GLSL_COMMON_DECL, GLSL_LIB, GLSL_REVEAL, DEFAULT_PATTERN_FN, declareUniforms } from './shaderLib.js';
 import { getStudioEnv } from './envStudio.js';
@@ -185,7 +186,7 @@ export function createSkinMaterial(skin, opts = {}, deps) {
           '#include <begin_vertex>\nvObjPos = normalize(position);\nvObjX = normalize(normalMatrix * vec3(1.0, 0.0, 0.0));\nvObjY = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));\nvObjZ = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));',
         );
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\n${head}`)
+        .replace('#include <common>', `#include <common>\n${safeGlsl(head)}`)
         .replace(
           '#include <map_fragment>',
           '#include <map_fragment>\nsk_dRough = 0.0; sk_dMetal = 0.0; sk_emis = vec3(0.0); sk_nPert = vec3(0.0);\nskinPattern(vObjPos, diffuseColor);\nsk_applyReveal(vObjPos);',
@@ -194,6 +195,7 @@ export function createSkinMaterial(skin, opts = {}, deps) {
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = clamp(metalnessFactor + sk_dMetal, 0.0, 1.0);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + sk_nPert.x * vObjX + sk_nPert.y * vObjY + sk_nPert.z * vObjZ);')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += sk_emis;');
+      shader.fragmentShader = guardMaterial(shader.fragmentShader);
     };
 
     // Animación heredada (offsets del mapa, emisión) mientras la skin no tenga patrón de shader propio

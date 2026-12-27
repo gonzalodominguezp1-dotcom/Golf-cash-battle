@@ -20,6 +20,7 @@ import { fitWall } from './render/skins/wallFit.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { guardBloom } from './render/finite.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { getQuality, quality } from './render/quality.js';
@@ -990,7 +991,7 @@ export class GolfGame {
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples }));
     this.renderPass = new RenderPass(null, this.camera);
     const strength = this.bloom?.strength ?? 0.14, threshold = this.bloom?.threshold ?? 0.88;
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), strength, 0.4, threshold);
+    this.bloom = guardBloom(new UnrealBloomPass(new THREE.Vector2(1, 1), strength, 0.4, threshold));
     this.composer.addPass(this.renderPass);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());

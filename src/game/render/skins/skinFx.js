@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fxMaterial } from '../finite.js';
 import { BALL_R, CUP_R } from '../../physics.js';
 import { AdditiveParticles, GroundDecals, RibbonTrail, Shockwaves, Trail } from '../effects.js';
 import { RockTrail } from './rockTrail.js';
@@ -456,7 +457,7 @@ export class SkinFX {
       const col = this.#color('accent');
       this.shell = new THREE.Mesh(
         new THREE.SphereGeometry(BALL_R * 1.3, 20, 14),
-        new THREE.ShaderMaterial({
+        fxMaterial({
           uniforms: { uColor: { value: new THREE.Color(col[0], col[1], col[2]) }, uK: { value: 0.5 } },
           vertexShader: 'varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
           fragmentShader: 'uniform vec3 uColor; uniform float uK; varying vec3 vN; void main(){ float f = pow(1.0 - abs(vN.z), 3.0); gl_FragColor = vec4(uColor * f * uK * 2.0, f * uK); }',
@@ -609,7 +610,7 @@ export class SkinFX {
   #buildDisc() {
     const p = this.skin.palette;
     const c = (h) => new THREE.Color(h);
-    const mat = new THREE.ShaderMaterial({
+    const mat = fxMaterial({
       uniforms: { uTime: { value: 0 }, uGrow: { value: 0 }, uCharge: { value: 0 }, c0: { value: c(p.glow) }, c1: { value: c(p.accent) }, c2: { value: c(p.secondary) } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: `uniform float uTime, uGrow, uCharge; uniform vec3 c0, c1, c2; varying vec2 vUv;
