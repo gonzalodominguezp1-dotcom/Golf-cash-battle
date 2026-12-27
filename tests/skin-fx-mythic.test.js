@@ -327,3 +327,17 @@ test('Marea en reposo: chorrillos finos y burbujas que salen de la bola y nada p
   assert.equal(q.fx.jets.obj.visible, false);
   q.fx.dispose();
 });
+
+test('el choque de Ánima suelta dos fantasmas de pie: uno cruza el muro y otro sube', () => {
+  const r = rig('anima_errante', 'high');
+  r.fx.onWall(1, r.pos, NORMAL);
+  const g = r.fx.ghosts, kinds = [], m = new THREE.Matrix4(), up = new THREE.Vector3();
+  r.run(0.2);
+  for (let i = 0; i < g.max; i++) if (g.info.getY(i) > 0 && g.info.getW(i) > 0) {
+    kinds.push(g.info.getY(i));
+    g.obj.getMatrixAt(i, m);
+    assert.ok(up.setFromMatrixColumn(m, 1).normalize().y > 0.999, 'de pie');
+  }
+  assert.deepEqual(kinds.sort(), [1, 2]);
+  r.fx.dispose();
+});

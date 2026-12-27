@@ -750,8 +750,8 @@ export class SkinFX {
     if (rm) return;
     if (this.sig.sheet === 'water') this.sheet?.wave(f.x, f.y0, f.z, f.nx, f.nz, f.top - f.y0, f.left, f.right, this.#rnd() * 40);
     if (this.ghosts) {
-      this.ghosts.release(f.x + f.nx * 0.02, pos.y + 0.01, f.z + f.nz * 0.02, -f.nx * 0.55, 0.02, -f.nz * 0.55, 1.1, 0.7, true); // atraviesa el muro, despacio
-      this.ghosts.release(pos.x, pos.y, pos.z, f.nx * 0.45, 1.05, f.nz * 0.45, 1.5, 0.1); // y otro sube
+      this.ghosts.release(f.x + f.nx * 0.02, pos.y + 0.07, f.z + f.nz * 0.02, -f.nx * 0.55, 0.02, -f.nz * 0.55, 1.1, 0.7, 1); // atraviesa el muro, despacio
+      this.ghosts.release(pos.x, pos.y, pos.z, f.nx * 0.45, 1.05, f.nz * 0.45, 1.5, 0.1, 2); // y otro sube
     }
   }
 

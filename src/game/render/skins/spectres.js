@@ -80,16 +80,30 @@ export class GhostBalls extends Swarm {
   constructor(scene) {
     super(scene, GHOSTS, ghostGeometry(), `
 attribute float aPart;
-attribute vec4 aInfo; // tono, 1 = cruza el muro, largo de los hilos, opacidad
+attribute vec4 aInfo; // tono, tipo (0 bola, 1 fantasma que cruza el muro, 2 fantasma que sube), largo de los hilos, opacidad
 uniform float uTime;
-varying vec3 vN; varying vec3 vV; varying vec3 vO; varying vec4 vI; varying float vPart;
+varying vec3 vN; varying vec3 vV; varying vec3 vO; varying vec4 vI; varying float vPart; varying float vHem;
 void main() {
   const float R = ${BALL_R.toFixed(3)};
-  vI = aInfo; vPart = aPart;
+  vI = aInfo; vPart = aPart; vHem = 0.0;
   vec3 p = position, n = normal;
   if (aPart < 0.5) {
     vO = position / R;
-    if (aInfo.y > 0.5) p.y *= 0.62; // aplastado contra el muro que atraviesa
+    if (aInfo.y > 0.5) {
+      // sábana: cabeza redonda, falda que se abre y bajo ondulado
+      vec3 o = vO;
+      float az = atan(o.x + 1e-5, o.z), t = max(0.0, (acos(clamp(o.y, -1.0, 1.0)) - 1.5708) / 1.22), h = min(t, 1.0);
+      float fold = sin(az * 6.0 + uTime * 2.5 + aInfo.x * 9.0);
+      float r = t > 0.0 ? 0.92 + 0.14 * h + 0.09 * fold * h : length(o.xz) * 0.92;
+      o = vec3(sin(az) * r, t > 0.0 ? -1.30 * h + 0.24 * fold * h * h : o.y * 1.08, cos(az) * r);
+      o.x += sin(uTime * 3.2 + o.y * 1.8 + aInfo.x * 7.0) * 0.13 * h; // ondea al flotar
+      vO = o; vHem = t;
+      n = t > 0.0 ? normalize(vec3(sin(az), 0.12, cos(az)) + vec3(cos(az), 0.0, -sin(az)) * cos(az * 6.0 + uTime * 2.5 + aInfo.x * 9.0) * 0.75 * h) : normal;
+      // la cara mira siempre a la cámara
+      vec2 d = normalize(cameraPosition.xz - instanceMatrix[3].xz + vec2(1e-4, 0.0));
+      p = vec3(o.x * d.y + o.z * d.x, o.y, o.z * d.y - o.x * d.x) * R * 1.12;
+      n = vec3(n.x * d.y + n.z * d.x, n.y, n.z * d.y - n.x * d.x);
+    }
   } else {
     float a = position.x * 6.28319 + aInfo.x * 3.0, v = position.y;
     float r = R * (0.98 * pow(1.0 - v, 0.65) + 0.30 * sin(v * 5.0 + a * 2.0 + uTime * 1.5) * v * (1.0 - v) * 2.0 + 0.10);
@@ -103,22 +117,37 @@ void main() {
   vN = normalize(mat3(modelViewMatrix * instanceMatrix) * n); vV = normalize(-mv.xyz);
   gl_Position = projectionMatrix * mv;
   // el que cruza el muro se ve a través de él
-  if (aInfo.y > 0.5) { vec4 q = projectionMatrix * vec4(mv.xy, mv.z + 0.30, 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }
+  if (aInfo.y > 0.5 && aInfo.y < 1.5) { vec4 q = projectionMatrix * vec4(mv.xy, mv.z + 0.30, 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }
 }`, `
 uniform float uTime;
-varying vec3 vN; varying vec3 vV; varying vec3 vO; varying vec4 vI; varying float vPart;
+varying vec3 vN; varying vec3 vV; varying vec3 vO; varying vec4 vI; varying float vPart; varying float vHem;
+float dotAt(vec2 c, vec2 r) { return 1.0 - smoothstep(0.80, 1.10, length((vO.xy - c) / r)); }
 void main() {
   vec3 vi = sc(0.72, 0.56, 1.0), cy = sc(0.42, 0.90, 1.0), pk = sc(0.96, 0.66, 0.92);
   if (vPart > 0.5) {
     // hilo de seda: canto brillante por un lado
     float e = vO.x * 0.5 + 0.5, l = exp(-sq((e - 0.82) / 0.14));
     float al = vI.w * pow(1.0 - vO.y, 1.1) * smoothstep(0.02, 0.12, vI.z) * smoothstep(0.0, 0.10, vO.y);
+    if (vI.y > 0.5) al *= vI.y > 1.5 ? 0.7 * smoothstep(1.3, 2.0, vO.y * vI.z / ${BALL_R.toFixed(3)}) : 0.0; // asoman bajo la sábana
     vec3 c = mix(vi, cy, step(0.5, fract(vO.z * 2.5)));
     gl_FragColor = compose(c * 0.7, al * (0.20 * smoothstep(0.0, 0.5, e) + 0.55 * l), c * l * al * 0.6);
     return;
   }
   vec3 N = normalize(vN), V = normalize(vV);
   float f = pow(1.0 - abs(dot(N, V)), 2.2);
+  if (vI.y > 0.5) {
+    // fantasma clásico: sábana blanca con sombra lavanda y carita
+    if (vHem > 1.0 || !gl_FrontFacing) discard;
+    float lit = 0.5 + 0.5 * dot(N, normalize(vec3(-0.35, 0.75, 0.55)));
+    vec3 cloth = mix(sc(0.72, 0.70, 0.90), sc(0.98, 0.98, 1.0), smoothstep(0.20, 0.75, lit));
+    float eyes = max(dotAt(vec2(-0.25, 0.30), vec2(0.095, 0.150)), dotAt(vec2(0.25, 0.30), vec2(0.095, 0.150)));
+    float face = max(eyes, dotAt(vec2(0.0, -0.02), vec2(0.075, 0.095))) * step(0.0, vO.z);
+    float shine = max(dotAt(vec2(-0.275, 0.36), vec2(0.030, 0.040)), dotAt(vec2(0.225, 0.36), vec2(0.030, 0.040))) * step(0.0, vO.z);
+    cloth = mix(mix(cloth, sc(0.13, 0.10, 0.24), face), vec3(1.0), shine);
+    float al = vI.w * max(0.96 - 0.16 * smoothstep(0.5, 1.0, vHem), face);
+    gl_FragColor = compose(cloth, al, mix(vi, cy, vI.x) * f * 0.22 * al * (1.0 - face));
+    return;
+  }
   // ópalo: vetas onduladas rosa y cian sobre lavanda
   float w = vn(vec2(vO.x * 2.2 + vO.y * 1.6, vO.z * 2.2 + uTime * 0.35));
   float sw = 0.5 + 0.5 * sin((vO.x * 0.7 + vO.y + w * 1.6) * 6.5);
@@ -137,8 +166,8 @@ void main() {
     for (let i = 0; i < GHOSTS; i++) this.info.setXYZW(i, (i % 3) * 0.3, 0, 0, 0);
   }
 
-  /** Fantasma suelto que sale de (x, y, z) con velocidad (vx, vy, vz) y se deshace. `through`: cruza el muro. */
-  release(x, y, z, vx, vy, vz, life, hue, through = false) {
+  /** Suelta una copia desde (x, y, z) con velocidad (vx, vy, vz). `kind`: 0 bola, 1 fantasma que cruza el muro, 2 fantasma que sube. */
+  release(x, y, z, vx, vy, vz, life, hue, kind = 0) {
     const i = this.next;
     this.next = GHOST_TRAIL + ((i + 1 - GHOST_TRAIL) % (GHOSTS - GHOST_TRAIL));
     const o = i * 3;
@@ -147,7 +176,7 @@ void main() {
     this.t[i] = this.run[i] = 0;
     this.rate[i] = 1 / life;
     this.info.setX(i, hue);
-    this.info.setY(i, through ? 1 : 0);
+    this.info.setY(i, kind);
     this.obj.visible = true;
   }
 
@@ -169,7 +198,10 @@ void main() {
       for (let c = 0; c < 3; c++) { this.v[o + c] *= dr; this.p[o + c] += this.v[o + c] * dt; sp += this.v[o + c] ** 2; }
       this.run[i] += Math.sqrt(sp) * dt;
       this.info.setZ(i, this.run[i] * 1.05);
-      this.place(i, this.p[o], this.p[o + 1], this.p[o + 2], 1 + k * 0.12, Math.min(1, k * 12) * Math.min(1, (1 - k) * 1.9), this.v[o], this.v[o + 1] + 1e-3, this.v[o + 2]);
+      const a = Math.min(1, k * 12) * Math.min(1, (1 - k) * (this.info.getY(i) > 0 ? 3 : 1.9)), s = 1 + k * 0.12;
+      // los fantasmas van siempre de pie; el doble de la bola se orienta con su marcha
+      if (this.info.getY(i) > 0) this.place(i, this.p[o], this.p[o + 1], this.p[o + 2], s, a);
+      else this.place(i, this.p[o], this.p[o + 1], this.p[o + 2], s, a, this.v[o], this.v[o + 1] + 1e-3, this.v[o + 2]);
       any = true;
     }
     this.mat.uniforms.uTime.value = t % 200;

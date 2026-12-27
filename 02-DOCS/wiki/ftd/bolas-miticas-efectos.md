@@ -20,7 +20,7 @@ Platino ordena. Solo cambia la imagen: ni física, ni azar de la simulación, ni
 - [x] 3. Midas y Horizonte. Rehechos tras la primera revisión: choque y hoyo de Midas con volumen; estela, choque y
   absorción final de Horizonte.
 - [x] 4. Platino. [x] 5. Ánima y Marea. **Falta el visto bueno en el juego.** Ánima rehecha tras la segunda revisión: seda de canto fino,
-  copias pegadas a la bola, fantasma que cruza el muro, tres almas y hoyo violeta.
+  copias pegadas a la bola, fantasmas blancos de sábana con carita en el choque (uno cruza el muro y otro sube), tres almas y hoyo violeta.
 - [ ] 6. Inspector de skins: botones por momento.
 - [ ] 7. Repaso: presupuesto medido en móvil y reducir movimiento.
 
