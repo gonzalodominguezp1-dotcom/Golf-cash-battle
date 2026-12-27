@@ -250,7 +250,7 @@ export class RibbonTrail {
     this.mat = fxMaterial({
       vertexShader: look ? RIBBON_LOOK_VERT : RIBBON_VERT,
       fragmentShader: look ?? RIBBON_FRAG, // `look`: fragmento propio de la bola, con alfa premultiplicado
-      uniforms: { uTime: { value: 0 }, uNoise: { value: noise }, uFade: { value: 1 } },
+      uniforms: { uTime: { value: 0 }, uNoise: { value: noise }, uFade: { value: 1 }, uHead: { value: 0 } },
       transparent: true,
       depthWrite: false,
       blending: look ? THREE.NormalBlending : THREE.AdditiveBlending,
@@ -339,7 +339,10 @@ export class RibbonTrail {
         vc[c + 3] = vc[c + 7] = (1 - old * old) * bend * (this.dist[i] <= this.cutAt ? this.cutK : born * born * (3 - 2 * born));
       }
     }
-    if (this.look) this.vu.needsUpdate = this.vd.needsUpdate = true;
+    if (this.look) {
+      this.vu.needsUpdate = this.vd.needsUpdate = true;
+      this.mat.uniforms.uHead.value = this.dist[0]; // con vDist, metros por detrás de la bola
+    }
     this.vp.needsUpdate = this.vc.needsUpdate = true;
     this.geo.setDrawRange(0, (cnt - 1) * 6);
   }

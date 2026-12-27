@@ -9,7 +9,7 @@ import { FX_GLSL, LIQUID_GLSL, NOISE_GLSL } from './mythicGlsl.js';
 
 export const MAX_STAMPS = 6;
 /** Dibujo de cada marca. */
-export const STAMP = { vortex: 0, gold: 1, beam: 2, hex: 3, water: 4, mist: 5, prism: 6, aura: 7 };
+export const STAMP = { vortex: 0, gold: 1, beam: 2, hex: 3, water: 4, mist: 5, prism: 6, aura: 7, claws: 8, shield: 9 };
 
 const COLS = 30, ROWS = 8; // por tramo: suelo, cara y canto
 
@@ -41,6 +41,16 @@ float goldField(vec2 p, float k, float seed, float onWall, float inner) {
   return s;
 }
 float relief(float s) { float q = clamp(s / 0.17, 0.0, 1.0); return sqrt(q * (2.0 - q)); }
+// escudo heráldico: distancia al borde (>0 dentro), con tres picos arriba y punta abajo
+float shieldEdge(vec2 p) {
+  float t = clamp((0.05 - p.y) / 0.93, 0.0, 1.0);
+  float side = 0.72 * pow(max(0.0, 1.0 - pow(t, 2.1)), 0.80) + 0.035 * smoothstep(0.35, 0.72, p.y);
+  float slope = 0.72 * 1.7 * pow(t, 1.1) / max(pow(max(0.0, 1.0 - pow(t, 2.1)), 0.2), 0.35) / 0.93;
+  float top = 0.64 + 0.085 * cos(p.x * 8.6);
+  return min((side - abs(p.x)) / sqrt(1.0 + slope * slope), (top - p.y) * 0.86);
+}
+// al estamparse llega grande y se ajusta con un rebote
+float slam(float k) { float t = k * 1.6; return mix(1.0 + 0.55 * exp(-t * 24.0) - 0.07 * exp(-t * 9.0) * sin(t * 30.0), 1.0, uStill); }
 `;
 
 const VERT = `
@@ -87,6 +97,10 @@ void main() {
   if (abs(aInfo.x - ${STAMP.gold}.0) < 0.5) {
     float s = min(goldField(vP, aInfo.y, aInfo.z, aSize.w, aInfo.w), min(min(vEnd.x, vEnd.y), vEnd.z));
     lift += relief(s) * 0.052 * (1.0 - 0.6 * smoothstep(0.5, 1.0, aInfo.y));
+  }
+  if (abs(aInfo.x - ${STAMP.shield}.0) < 0.5) {
+    float s = min(shieldEdge(vP / slam(aInfo.y)), min(min(vEnd.x, vEnd.y), vEnd.z));
+    lift += 0.018 * smoothstep(0.0, 0.14, s) * (1.0 + 2.5 * exp(-aInfo.y * 40.0) * (1.0 - uStill));
   }
   P += N * lift;
   mat3 B = mat3(modelMatrix * instanceMatrix);
@@ -240,6 +254,113 @@ vec4 aura(vec2 p, float k) {
   vec3 c = mix(sc(0.72, 0.60, 1.0), sc(0.45, 0.93, 1.0), 0.5 + 0.5 * sin(x * 3.0 + uTime));
   return compose(c * 0.8, b * 0.22, c * c * b * 0.09);
 }
+// ---- Dragón: cuatro zarpazos hondos con el borde al rojo que se van enfriando
+vec4 claws(vec2 p, float k, float seed) {
+  float t = k * 1.55, cool = mix(smoothstep(0.10, 0.75, k), 0.25, uStill), end = fall(0.80, 1.0, k) * smoothstep(0.0, 0.05, edgeOf());
+  vec3 base = vec3(0.0), glow = vec3(0.0);
+  float cover = 0.0, frame = fall(0.80, 1.0, max(abs(p.x), abs(p.y)));
+  float ca = cos(0.52), sa = sin(0.52);
+  for (int i = 0; i < 4; i++) {
+    float f = float(i), h = h21(vec2(f, seed));
+    vec2 q = p - vec2(-0.56 + 0.37 * f, 0.10 - 0.10 * abs(f - 1.2) + 0.05 * h);
+    q = vec2(q.x * ca - q.y * sa, q.y * ca + q.x * sa); // inclinados, como un golpe de arriba abajo
+    float L = 0.80 - 0.10 * abs(f - 1.2) - 0.06 * h, a = q.y / L;
+    q.x -= 0.10 * a * a - 0.03 * sin(a * 5.0 + f);
+    // la garra baja de arriba abajo, una detrás de otra
+    float done = mix(clamp((t - 0.022 * f) / 0.11, 0.0, 1.0), 1.0, uStill);
+    float cut = smoothstep(0.0, 0.10, a - (1.0 - 2.0 * done) + 0.02);
+    float rag = (vn(vec2(q.y * 13.0, f * 7.0 + seed + step(0.0, q.x) * 3.0)) - 0.5) * 0.045 + (vn(vec2(q.y * 34.0, f * 5.0 - seed + step(0.0, q.x) * 9.0)) - 0.5) * 0.020;
+    float w = 0.088 * pow(max(0.0, 1.0 - pow(abs(a), 1.7)), 0.8) * (0.85 + 0.3 * h) * cut;
+    float s = w - abs(q.x) + rag * smoothstep(0.0, 0.05, w);
+    if (abs(a) > 1.0) s = -length(vec2(q.x, (abs(a) - 1.0) * L));
+    float in1 = smoothstep(0.0, 0.012, s), rim = exp(-sq((s - 0.004) / 0.013)) * cut * step(0.003, w), far = exp(min(s, 0.0) * 20.0) * cut * frame;
+    // fondo: una cara de la grieta en sombra, la otra iluminada, y un hilo de lava dentro
+    float depth = clamp(s / 0.05, 0.0, 1.0), lava = exp(-sq((q.x - 0.012) / (0.016 + 0.008 * sin(q.y * 21.0 + f)))) * depth * (0.55 + 0.45 * vn(vec2(q.y * 11.0 - uTime * 0.8, f)));
+    vec3 pit = mix(sc(0.42, 0.07, 0.03), sc(0.10, 0.012, 0.01), depth) * (q.x > 0.0 ? 1.25 : 0.7);
+    float c1 = max(in1 * 0.98, far * 0.40);
+    base = mix(base, mix(sc(0.16, 0.05, 0.03), pit, in1), c1);
+    cover = max(cover, c1);
+    vec3 hot = mix(sc(1.0, 0.90, 0.50), sc(1.0, 0.36, 0.05), smoothstep(0.0, 0.55, cool + (1.0 - depth) * 0.25));
+    glow += hot * rim * (1.35 - 0.85 * cool) + mix(hot, sc(1.0, 0.26, 0.03), 0.85) * lava * in1 * (1.1 - 0.85 * cool);
+    glow += sc(1.0, 0.30, 0.04) * far * (1.0 - in1) * 0.55 * (1.0 - cool);
+  }
+  // pavesas pegadas al muro
+  vec2 g = p * 9.0, id = floor(g);
+  float e = step(0.90, h21(id + seed)) * fall(0.05, 0.22, length(fract(g) - 0.5)) * fall(0.4, 0.95, length(p)) * (1.0 - smoothstep(0.0, 0.5, k)) * smoothstep(0.03, 0.08, k);
+  glow += sc(1.0, 0.55, 0.12) * e * (1.0 - uStill);
+  return compose(base, cover * end, glow * end);
+}
+// ---- Rey: escudo esmaltado en rojo con hojas de oro y un rubí tallado
+float leafArc(vec2 q, vec2 c, float R, float a0, float a1, float w) {
+  // hoja curva: arco de círculo con el bulto al principio y una cola larga que acaba en punta
+  q -= c;
+  float a = atan(q.y, q.x), m = 0.5 * (a0 + a1), hw = 0.5 * (a1 - a0), d = mod(a - m + 3.1416, 6.2832) - 3.1416, u = d / hw;
+  return w * 1.25 * sin(3.1416 * pow(clamp(u * 0.5 + 0.5, 0.0, 1.0), 0.55)) - abs(length(q) - R) - step(1.0, abs(u)) * 0.2;
+}
+float petal(vec2 q, vec2 a, vec2 b, float w) {
+  vec2 d = b - a; float t = clamp(dot(q - a, d) / dot(d, d), 0.0, 1.0);
+  return w * sin(3.1416 * pow(t, 0.75)) - length(q - a - d * t);
+}
+float ornament(vec2 p) {
+  vec2 q = vec2(abs(p.x), p.y);
+  float s = petal(p, vec2(0.0, 0.27), vec2(0.0, 0.60), 0.075);                          // flor de lis
+  s = max(s, leafArc(q, vec2(0.165, 0.350), 0.092, 0.2, 3.7, 0.046));
+  s = max(s, leafArc(q, vec2(0.420, 0.330), 0.125, 0.3, 3.3, 0.050));                    // hojas de arriba
+  s = max(s, petal(q, vec2(0.26, 0.20), vec2(0.50, 0.33), 0.048));
+  s = max(s, leafArc(q, vec2(0.400, 0.050), 0.130, -2.4, 1.2, 0.054));                   // costados
+  s = max(s, leafArc(q, vec2(0.330, -0.190), 0.130, -2.7, 0.8, 0.054));
+  s = max(s, leafArc(q, vec2(0.175, -0.390), 0.115, -2.9, 0.7, 0.048));                  // abajo
+  s = max(s, petal(p, vec2(0.0, -0.27), vec2(0.0, -0.70), 0.062));
+  return s;
+}
+// gema hexagonal alta: 0 centro, 1 borde
+float hexa(vec2 p) { vec2 q = abs(p) / vec2(0.200, 0.250); return max(q.x, q.y * 0.78 + q.x * 0.42); }
+float shieldH(vec2 p) {
+  float d = shieldEdge(p), g = hexa(p - vec2(0.0, 0.0));
+  float b = smoothstep(0.0, 0.035, d) * fall(0.095, 0.135, d);
+  float o = smoothstep(0.0, 0.040, ornament(p)) * smoothstep(0.135, 0.16, d) * step(1.22, g);
+  float z = smoothstep(1.30, 1.20, g) * smoothstep(0.98, 1.08, g);
+  return max(max(b * 1.0, o * 0.75), z * 1.1);
+}
+vec4 shield(vec2 p0, float k, float seed, vec3 V, vec3 N, vec3 T) {
+  vec2 p = p0 / slam(k);
+  float t = k * 1.6, d = shieldEdge(p), lim = edgeOf();
+  float on = mix(smoothstep(0.0, 0.03, t), 1.0, uStill);
+  float body = smoothstep(0.0, 0.014, min(d, lim));
+  const float e = 0.010;
+  float h = shieldH(p);
+  vec3 B = cross(N, T);
+  vec2 dh = vec2(shieldH(p + vec2(e, 0.0)) - h, shieldH(p + vec2(0.0, e)) - h);
+  // abombado y con las hojas en relieve
+  vec3 n = normalize(N + T * p.x * 0.45 + B * (p.y * 0.30 + 0.35) - (T * dh.x + B * dh.y) * 2.6);
+  vec3 L = normalize(SUN), R = reflect(-V, n);
+  float g = hexa(p);
+  vec3 red = mix(sc(0.42, 0.01, 0.04), sc(0.80, 0.05, 0.10), clamp(0.45 + 0.55 * n.y + 0.25 * vn(p * 4.0 + seed), 0.0, 1.0));
+  red += sc(1.0, 0.55, 0.55) * pow(max(dot(R, L), 0.0), 18.0) * 0.30;
+  float metal = smoothstep(0.10, 0.35, h);
+  vec3 col = mix(red * (1.0 - 0.45 * smoothstep(0.0, 0.10, h) * (1.0 - metal)), goldLit(n, V, 0.75 + 0.3 * h), metal);
+  if (g < 1.02) {
+    // rubí: mesa central y seis facetas
+    vec2 q = p / vec2(0.200, 0.250);
+    float fac = floor((atan(q.y, q.x) + 3.1416 + 0.52) / 1.0472), table = fall(0.50, 0.54, g);
+    float sh = mix(0.30 + 0.70 * h21(vec2(fac, 4.0)), 0.80 + 0.35 * (q.y - q.x), table);
+    col = mix(sc(0.40, 0.0, 0.05), sc(1.0, 0.10, 0.22), clamp(sh, 0.0, 1.0)) * (0.75 + 0.5 * sh);
+    col += sc(1.0, 0.62, 0.66) * (exp(-sq((g - 0.52) / 0.030)) * 0.40 + table * smoothstep(0.25, 0.0, abs(q.x + q.y * 0.6 - 0.18)) * 0.28);
+    col *= 0.55 + 0.45 * fall(0.92, 1.02, g);
+  }
+  // un solo brillo que cruza el escudo tras el golpe
+  float sweep = (1.0 - uStill) * exp(-sq((p.x * 0.8 + p.y * 0.6 + 1.3 - (t - 0.16) * 6.0) / 0.13)) * step(0.16, t);
+  // al irse se deshace en polvo de oro, de fuera adentro
+  float gone = mix(smoothstep(0.74, 1.0, k), 0.0, uStill), grain = vn(p * 16.0 + seed) * 0.6 + vn(p * 41.0 - seed) * 0.4;
+  float keep = grain + d * 0.9 - gone * 1.75 + 0.10;
+  float edge = gone > 0.0 ? fall(0.0, 0.14, keep) : 0.0, still = mix(1.0, fall(0.8, 1.0, k), uStill);
+  float a = body * smoothstep(0.0, 0.03, keep) * on * still;
+  // sombra pegada al muro y luz del impacto alrededor
+  float sh = smoothstep(-0.085, 0.0, min(shieldEdge(p + vec2(-0.02, 0.05)), lim)) * 0.45 * on * still * fall(0.05, 0.55, gone);
+  float halo = exp(-max(-d, 0.0) * 13.0) * (1.0 - body) * exp(-t * 7.0) * (1.0 - uStill) * smoothstep(0.0, 0.06, lim) * fall(0.78, 1.0, max(abs(p0.x), abs(p0.y)));
+  col = mix(col, sc(1.0, 0.86, 0.40) * 1.3, edge);
+  return compose(mix(sc(0.05, 0.02, 0.02), col, a), max(a, sh), sc(1.0, 0.74, 0.28) * halo * 0.9 + sc(1.0, 0.92, 0.70) * sweep * a * (0.25 + 0.55 * metal));
+}
 void main() {
   float kind = vI.x, k = vI.y;
   vec3 N = normalize(vN), T = normalize(vT - N * dot(vT, N)), V = normalize(cameraPosition - vW);
@@ -252,7 +373,9 @@ void main() {
   else if (kind < 4.5) gl_FragColor = water(vP, k, vI.z, vI.w, V, N, T);
   else if (kind < 5.5) gl_FragColor = mist(vP, k, vI.z, vI.w);
   else if (kind < 6.5) gl_FragColor = beam(vP, k, 1.0);
-  else gl_FragColor = aura(vP, k);
+  else if (kind < 7.5) gl_FragColor = aura(vP, k);
+  else if (kind < 8.5) gl_FragColor = claws(vP, k, vI.z);
+  else gl_FragColor = shield(vP, k, vI.z, V, N, T);
 }`;
 
 /** Rejilla con tres tramos (suelo, cara, canto) que comparten las filas del pliegue: y va de 0 a 3. */

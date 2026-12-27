@@ -9,7 +9,7 @@ import { Progress } from '../src/progress/Progress.js';
 const TIER_CAP = { epic: 16, legendary: 18, mythic: 20 };
 const NEW_SKINS = [
   { id: 'antimatter_void', name: 'Antimateria del Vacío', tier: 'legendary', pattern: 'void_cracks', unlock: { challenge: 'bigwins5' } },
-  { id: 'tormenta_voltaica', name: 'Tormenta Voltaica', tier: 'epic', pattern: 'plasma', unlock: { level: 15 } },
+  { id: 'tormenta_voltaica', name: 'Tormenta Voltaica', tier: 'legendary', pattern: 'plasma', unlock: { level: 15 } },
   { id: 'anima_errante', name: 'Ánima Errante', tier: 'mythic', pattern: 'spirit', unlock: { challenge: 'matches150' } },
   { id: 'abyssal_tide', name: 'Marea Abisal', tier: 'mythic', pattern: 'abyss_veins', unlock: { challenge: 'birdies50' } },
 ];
@@ -128,9 +128,9 @@ test('ids existentes intactos y re-tier según el plan', () => {
   const tier = (id) => skinById(id).tier;
   for (const id of ['classic', 'turquesa_pulida']) assert.equal(tier(id), 'common');
   for (const id of ['onix_veteado', 'sunset', 'colibri']) assert.equal(tier(id), 'uncommon');
-  for (const id of ['laurel_imperial', 'ambar_fosil', 'galaxy']) assert.equal(tier(id), 'rare');
-  for (const id of ['diana_neon', 'fibra_veloz', 'gold', 'lava', 'ice', 'doblon_oro', 'holo']) assert.equal(tier(id), 'epic');
-  for (const id of ['supernova_solar', 'crimson_dragon', 'damascus_imperial', 'kintsugi_neon', 'diamond', 'emerald']) assert.equal(tier(id), 'legendary');
+  for (const id of ['laurel_imperial', 'ambar_fosil']) assert.equal(tier(id), 'rare');
+  for (const id of ['diana_neon', 'fibra_veloz', 'gold', 'lava', 'doblon_oro', 'holo', 'galaxy']) assert.equal(tier(id), 'epic');
+  for (const id of ['supernova_solar', 'crimson_dragon', 'damascus_imperial', 'kintsugi_neon', 'diamond', 'emerald', 'ice']) assert.equal(tier(id), 'legendary');
   for (const id of ['event_horizon', 'midas_touch']) assert.equal(tier(id), 'mythic');
 });
 

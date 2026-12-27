@@ -1,5 +1,4 @@
 import './style.css';
-import { skinEvolution } from './progress/skinEvolution.js';
 import './screens/screens.css';
 import './screens/hub.css';
 import './screens/tables.css';
@@ -868,7 +867,7 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
       game.setHandlers(gameHandlers);
       game.attach(stageEl);
     }
-    game.load(course, { bots: freePlay ? [] : withBotSkins(match.id, rivals ?? players.filter((p) => p.isBot)), skin: progress.skin, instance: progress.instance(progress.skin.id), firstSunkTick, timeLimit: freePlay ? null : timeLimit, live, evolution: skinEvolution(progress.skin, match?.myHoles ? holeCard(match) : match?.me && match.courses ? liveCard(match) : null) });
+    game.load(course, { bots: freePlay ? [] : withBotSkins(match.id, rivals ?? players.filter((p) => p.isBot)), skin: progress.skin, instance: progress.instance(progress.skin.id), firstSunkTick, timeLimit: freePlay ? null : timeLimit, live }); // evolución apagada (nivel 0) hasta decidir la regla: skinEvolution.js
     const miniEl = view.querySelector('.minimap');
     game.setMinimap(miniEl);
     // con el ratón capturado para apuntar no se puede pulsar: tecla N
