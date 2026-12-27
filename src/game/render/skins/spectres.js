@@ -273,11 +273,11 @@ void main() {
 
   get bursting() { return this.tw >= 0; }
 
-  /** Choque: una sola que sale de (x, y, z) apartándose del muro (nx, nz). Si aún hay una, no se corta. */
+  /** Choque: una sola que sale de (x, y, z) pegada al muro de normal (nx, nz). Si aún hay una ahí mismo, no se corta. */
   burst(x, y, z, nx, nz) {
-    if (this.tw >= 0 && this.tw < WALL_SECONDS * 0.75) return;
+    if (this.tw >= 0 && this.tw < WALL_SECONDS * 0.75 && (x - this.wx) ** 2 + (z - this.wz) ** 2 < 1) return;
     this.tw = 0;
-    this.wx = x; this.wy = y; this.wz = z; this.nx = nx; this.nz = nz;
+    this.wx = x; this.wz = z;
     this.info.setXYZW(WALL_SOUL, 0.5, Math.atan2(nz, nx) - 0.6, 0, 0);
     this.place(WALL_SOUL, x, y, z, WALL_SIZE, 0);
     this.obj.visible = true;
@@ -295,8 +295,7 @@ void main() {
     this.obj.visible = true;
   }
 
-  /** `pos`: la bola; el alma del choque flota tras ella. */
-  update(t, dt, pos) {
+  update(t, dt) {
     if (!this.obj.visible) return;
     if (this.t >= 0) {
       this.t += dt;
@@ -311,11 +310,9 @@ void main() {
       this.tw += dt;
       if (this.tw >= WALL_SECONDS) { this.tw = -1; this.hide(WALL_SOUL); }
       else {
-        // asoma enseguida y flota detrás de la bola: la cámara se va con ella y, quieto, se saldría de plano
-        const k = this.tw / WALL_SECONDS, f = 1 - Math.exp(-5.5 * Math.min(1, Math.max(0, this.tw - 0.12) * 5) * dt);
-        this.wx += (pos.x - this.wx) * f; this.wz += (pos.z - this.wz) * f;
-        this.place(WALL_SOUL, this.wx + this.nx * 0.05, this.wy, this.wz + this.nz * 0.05, WALL_SIZE, 0);
-        this.info.setZ(WALL_SOUL, 0.30 + 0.46 * (1 - (1 - k) ** 2));
+        // se queda en la pared: asoma enseguida (la cámara se va con la bola) y sube como las del hoyo
+        const k = this.tw / WALL_SECONDS;
+        this.info.setZ(WALL_SOUL, 0.30 + 0.60 * (1 - (1 - k) ** 2));
         this.info.setW(WALL_SOUL, Math.min(1, this.tw * 14) * Math.min(1, (1 - k) * 2.8));
       }
     }

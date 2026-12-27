@@ -753,7 +753,7 @@ export class SkinFX {
     if (this.sig.sheet === 'water') this.sheet?.wave(f.x, f.y0, f.z, f.nx, f.nz, f.top - f.y0, f.left, f.right, this.#rnd() * 40);
     if (this.souls) {
       if (this.L.envelope < 2) this.ghosts?.clear(); // en Media, a la vez no caben en el presupuesto
-      this.souls.burst(pos.x, this.groundAt(pos.x, pos.z), pos.z, f.nx, f.nz); // un alma pequeña, como las del hoyo
+      this.souls.burst(f.x + f.nx * 0.06, this.groundAt(pos.x, pos.z), f.z + f.nz * 0.06, f.nx, f.nz); // un alma pequeña, como las del hoyo
     }
   }
 
@@ -903,7 +903,7 @@ export class SkinFX {
     for (const x of this.solids) x.update(dt, ctx.cup ?? null);
     this.sheet?.update(dt);
     this.rings?.update(dt, rm);
-    this.souls?.update(t, dt, pos);
+    this.souls?.update(t, dt);
     const myth = moving && !rm && !this.sunk ? mythicOn(vFx) : 0;
     if (this.ghosts) {
       // en el choque solo se ve un fantasma: las copias se desvanecen mientras dura
