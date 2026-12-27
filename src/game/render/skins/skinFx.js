@@ -15,6 +15,10 @@ import { ORO_RIBBON } from './aroOro.js';
 import { DAMASCO_RIBBON } from './damasco.js';
 import { DIAMANTE_RIBBON } from './diamante.js';
 import { STAMP_LOOKS } from './stampLooks.js';
+import { SlabTrail } from './slabTrail.js';
+import { KINTSUGI_SLABS } from './kintsugi.js';
+import { VOID_SLABS } from './antimateria.js';
+import { ICE_SLABS } from './crionova.js';
 import { FX_GLSL, HORIZON_RIBBON, SPIRIT_RIBBON, TIDE_RIBBON } from './mythicGlsl.js';
 import { RingStack } from './ringStack.js';
 import { Solids } from './solids.js';
@@ -91,11 +95,18 @@ const SIG = {
     },
     c2: '#35D6FF',
   },
+  // Kintsugi: losas negras con neón en el suelo, grietas en el muro y losas levantadas en el hoyo (kintsugi.js)
   kintsugi_neon: {
     hit: [P('shard', 9, 4, 0.6, 0.1, 0.7, '#E8B64A', { grav: 6 }), P('spark', 4, 2, 1, 0.14, 0.2, '#FFE6FF')],
-    wall: [P('spark', 8, 3, 0.5, 0.1, 0.4, '#E205FF', { dir: 'normal', grav: 4 })],
-    trail: P('ember', 1, 0.3, 1, 0.07, 0.8, '#E8B64A', { grav: 2.5 }),
-    roll: P('spark', 1, 1.5, 1, 0.08, 0.3, '#E205FF', { up: 1.5, grav: 6 }),
+    wall: [P('spark', 8, 3, 0.5, 0.1, 0.4, '#E205FF', { dir: 'normal', grav: 4 }), P('spark', 5, 2.6, 0.6, 0.09, 0.45, '#00E5FF', { dir: 'normal', grav: 4 })],
+    sinkFountain: [P('spark', 8, 1.8, 0.5, 0.08, 0.9, '#E205FF', { dir: 'up', up: 1.5, grav: 2 }), P('spark', 6, 1.6, 0.5, 0.08, 0.9, '#00E5FF', { dir: 'up', up: 1.4, grav: 2 })],
+    sinkBurst: P('spark', 8, 1.6, 0.8, 0.07, 0.7, '#FF9BFF', { dir: 'up', up: 1.2, grav: 2 }),
+    ground: { slabs: KINTSUGI_SLABS, lifetime: 3.2 },
+    calm: true, quietSink: true, flash: true,
+    stamps: {
+      wall: { kind: STAMP.neonCracks, w: 1.6, h: 1.24, life: 1.5 },
+      floor: { kind: STAMP.neonCracks, w: 1.4, h: 1.1, life: 1.5 },
+    },
     ring: 0xe205ff, c2: '#FFE6FF',
   },
   damascus_imperial: {
@@ -146,11 +157,18 @@ const SIG = {
     },
     c2: '#FF7A1A', ring: 0xff7a1a,
   },
+  // Criónova: placa de hielo con púas, corona en el muro y flor de cristales en el hoyo (crionova.js)
   ice: {
     hit: [P('shard', 10, 4, 0.7, 0.1, 0.6, '#7FD6FF', { grav: 6 })],
-    trail: P('flake', 1, 0.3, 1, 0.09, 0.9, '#E8FBFF', { grav: 0.8, spin: 3 }),
-    rollDecal: { r: 0.22, col: '#CFF3FF', life: 1.6, add: true, op: 0.45, every: 0.16 },
-    sinkDecal: { r: 0.7, col: '#CFF3FF', life: 2, add: true, op: 0.7 },
+    wall: [P('flake', 9, 2.8, 0.7, 0.09, 0.7, '#E8FBFF', { dir: 'normal', grav: 2.5, up: 0.8, spin: 4 }), P('shard', 6, 3, 0.6, 0.07, 0.45, '#7FD6FF', { dir: 'normal', grav: 5, up: 0.6 })],
+    sinkFountain: P('flake', 14, 1.6, 0.6, 0.09, 1.1, '#E8FBFF', { dir: 'up', up: 1.3, grav: 0.9, spin: 4 }),
+    sinkBurst: P('flake', 10, 1.4, 0.9, 0.08, 1, '#FFFFFF', { dir: 'up', up: 0.9, grav: 0.8, spin: 4 }),
+    ground: { slabs: ICE_SLABS, lifetime: 3.2 },
+    calm: true, quietSink: true, flash: true,
+    stamps: {
+      wall: { kind: STAMP.iceCrown, w: 1.52, h: 1.32, life: 1.6 },
+      floor: { kind: STAMP.iceCrown, w: 1.4, h: 1.22, life: 1.6 },
+    },
     c2: '#7FD6FF',
   },
   holo: {
@@ -233,7 +251,13 @@ const SIG = {
     trail: P('shard', 1, 0.4, 0.8, 0.05, 0.5, '#6F6888', { grav: 5, rot: 'rand' }),
     sinkFountain: P('shard', 10, 2, 0.4, 0.09, 0.7, '#8A82A8', { dir: 'up', up: 3, grav: 9, rot: 'rand' }),
     sinkBurst: P('soft', 4, 1.5, 1, 0.35, 0.6, '#4A4458', { drag: 2.5, grow: 1.4 }),
-    sinkDecal: { r: 0.5, col: '#000000', life: 2, add: false, op: 0.9 },
+    // calzada hundida, cráter y borde que se rompe (antimateria.js)
+    ground: { slabs: VOID_SLABS, lifetime: 3.2 },
+    calm: true, quietSink: true, flash: true,
+    stamps: {
+      wall: { kind: STAMP.crater, w: 1.36, h: 1.2, life: 1.6 },
+      floor: { kind: STAMP.crater, w: 1.36, h: 1.2, life: 1.6 },
+    },
     c2: '#4A4458',
   },
   tormenta_voltaica: {
@@ -579,8 +603,8 @@ export class SkinFX {
     if (ground) {
       this.ground?.dispose();
       if (ground.map) this.groundMap ??= trailTexture(ground.map);
-      this.ground = new GroundTrail(this.scene, {
-        segments: L.ground, look: GROUND_LOOKS[ground.look], map: this.groundMap, groundAt: this.groundAt,
+      this.ground = new (ground.slabs ? SlabTrail : GroundTrail)(this.scene, {
+        slabs: ground.slabs, segments: L.ground, look: GROUND_LOOKS[ground.look], map: this.groundMap, groundAt: this.groundAt,
         tile: ground.tile, lifetime: ground.lifetime, length: L.ground < 48 ? 5 : 9, sparkle: L.envelope > 0, roll: ground.roll,
       });
     }

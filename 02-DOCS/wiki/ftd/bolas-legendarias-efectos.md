@@ -15,6 +15,7 @@ Diseño: `02-DOCS/attachments/efectos-bolas/blueprint-legendarias.md`.
 - [x] 2a. Supernova Solar, Tormenta Voltaica y Galaxia (estela, choque y hoyo). **Falta verlas en el juego.**
 - [x] 2b. Aro de Oro, Damasco Imperial y Diamante. **Falta verlas en el juego.**
 - [ ] 2c. Kintsugi, Esmeralda, Antimateria, Criónova y Cima.
+  - [x] Kintsugi, Antimateria y Criónova (rastro en el suelo). **Falta verlas en el juego.**
 
 ## Cómo funciona (`src/game/render/skins/`)
 - `holeProp.js`: un objeto por bola en `HOLE_PROPS`. Nace al embocar, dura 1,8 s como mucho (se recorta) y se libera al
@@ -37,6 +38,12 @@ Diseño: `02-DOCS/attachments/efectos-bolas/blueprint-legendarias.md`.
 - Choque con piezas en 3D: `stampLooks.js` da a `ImpactStamp` una malla y un dibujo propios de la bola. La marca del muro y
   las piezas (astrolabio, tajos, esquirlas) van en la misma malla instanciada: sigue siendo una llamada. Cerca de la punta
   de un muro las piezas encogen. Tipos de `STAMP` desde 40.
+- Kintsugi Neón (`kintsugi.js`), Antimateria (`antimateria.js`) y Criónova (`crionova.js`): sin estela en ninguna calidad
+  (`none`); rastro, choque y hoyo de cada una en su archivo. Lo común (grietas, roca, hielo, bloques, púas, losas) está en
+  `slabKit.js`. Tipos de `STAMP` 60, 61 y 62.
+- Rastro con piezas: `slabTrail.js` (`SlabTrail`, hereda de `GroundTrail`; se elige con `ground.slabs` en `SIG`). Cinta y piezas
+  (bloques, púas) van en una sola malla: una llamada. Las piezas se colocan con una textura pequeña; miden media bola como
+  mucho, se saltan el hoyo y se hunden al parar la bola. Escribe profundidad: `nudge` decide qué queda encima.
 - Con la bola ya en el hoyo se ocultan aura y capa de las bolas con objeto: así cabe en el presupuesto. Vuelven en `reset`.
 
 ## Añadir otra legendaria
@@ -59,12 +66,17 @@ tiene que ser la misma que en `SIG` (lo comprueba un test).
 | Aro de Oro | 2 / 2 / 2 | 3 / 4 / 5 | 4 / 5 / 5 |
 | Damasco Imperial | 2 / 2 / 2 | 3 / 4 / 5 | 4 / 5 / 5 |
 | Diamante | 2 / 2 / 2 | 3 / 4 / 5 | 4 / 5 / 5 |
+| Kintsugi Neón | 1 / 2 / 2 | 2 / 4 / 5 | 3 / 5 / 5 |
+| Antimateria del Vacío | 1 / 2 / 2 | 1 / 3 / 5 | 1 / 3 / 5 |
+| Criónova | 1 / 2 / 2 | 2 / 4 / 5 | 3 / 5 / 5 |
 
 ## Comprobado
 - `tests/skin-fx-legendary.test.js`: presupuesto, memoria, Baja sin objeto, 1,8 s, Rey sin estela, reducir movimiento.
 - `tests/skin-fx-aire.test.js`: estela sin rastro, marca propia, tres destellos por segundo como mucho, asteroides y mallas.
 - Capturas de los efectos reales en un Chromium sin ventana, fuera del juego: sin errores de shader; las míticas, igual.
 - `tests/skin-fx-joyas.test.js`: malla del choque, muro y suelo, ancho de la estela y movimiento del hoyo de Oro, Damasco y Diamante.
+- `tests/skin-fx-suelo.test.js`: rastro (ancho, alto, altura real, hoyo, parada, portal, agua, memoria), choque y hoyo de Kintsugi,
+  Antimateria y Criónova.
 - Categorías nuevas, marcador al cargar y evolución apagada: `tests/skins-categorias.test.js` y `skins-catalog.test.js`.
 - `pnpm test` en verde (2026-12-27). Build, Deno y navegador: no ejecutados (lo prueba el compañero).
 - Falta: verlo en partida y medir en un móvil real.

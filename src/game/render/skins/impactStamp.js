@@ -12,6 +12,7 @@ export const MAX_STAMPS = 6;
 /** Dibujo de cada marca. */
 export const STAMP = { vortex: 0, gold: 1, beam: 2, hex: 3, water: 4, mist: 5, prism: 6, aura: 7, claws: 8, shield: 9, own: 20 };
 Object.assign(STAMP, { astrolabe: 40, slashes: 41, cutStar: 42 }); // con malla y dibujo propios (stampLooks.js)
+Object.assign(STAMP, { neonCracks: 60, crater: 61, iceCrown: 62 });
 
 const COLS = 30, ROWS = 8; // por tramo: suelo, cara y canto
 

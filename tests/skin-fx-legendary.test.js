@@ -19,6 +19,7 @@ const DT = 1 / 60;
 const QUALITIES = ['low', 'medium', 'high'];
 const READY = ['crimson_dragon', 'rank_mensual_oro', 'supernova_solar', 'tormenta_voltaica', 'galaxy']; // con diseño nuevo ya hecho
 READY.push('prestigio_oro', 'damascus_imperial', 'diamond'); // detalle en skin-fx-joyas.test.js
+READY.push('kintsugi_neon', 'antimatter_void', 'ice'); // detalle en skin-fx-suelo.test.js
 const NORMAL = new THREE.Vector3(-1, 0, 0);
 
 function rig(id, quality = 'high', groundAt = () => 0) {
@@ -98,6 +99,7 @@ test('avance: el Dragón lleva estela y nada en el suelo; el Rey, alfombra y nin
 
 test('golpe, reposo y aura siguen como estaban; sin maxParticles ni trailRate', () => {
   for (const id of READY) {
+    if (id === 'antimatter_void') continue; // nunca tuvo aura y sí tiene tope de partículas: skin-fx-suelo.test.js
     const { fx, tier } = skinById(id), epic = tier === 'epic'; // Galaxia es épica: sin aura, como siempre
     assert.equal(fx.hit, 'burst');
     assert.equal(fx.aura, epic ? null : 'soft');
