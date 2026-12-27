@@ -20,6 +20,7 @@ const QUALITIES = ['low', 'medium', 'high'];
 const READY = ['crimson_dragon', 'rank_mensual_oro', 'supernova_solar', 'tormenta_voltaica', 'galaxy']; // con diseño nuevo ya hecho
 READY.push('prestigio_oro', 'damascus_imperial', 'diamond'); // detalle en skin-fx-joyas.test.js
 READY.push('kintsugi_neon', 'antimatter_void', 'ice'); // detalle en skin-fx-suelo.test.js
+READY.push('emerald', 'rank_mensual'); // detalle en skin-fx-suelo-piezas.test.js
 const NORMAL = new THREE.Vector3(-1, 0, 0);
 
 function rig(id, quality = 'high', groundAt = () => 0) {

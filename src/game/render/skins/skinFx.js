@@ -8,6 +8,7 @@ import { ENVELOPE_LOOKS, EnvelopeShell } from './envelopeShell.js';
 import { GROUND_LOOKS, GroundTrail, TRAIL_MAX_WIDTH } from './groundTrail.js';
 import { HOLE_PROPS, HolePrimer, HoleProp } from './holeProp.js';
 import { ImpactStamp, STAMP } from './impactStamp.js';
+import { PieceTrail } from './pieceTrail.js';
 import { LiquidSheet } from './liquidSheet.js';
 import { DRAGON_RIBBON } from './dragonRibbon.js';
 import { GALAXY_RIBBON, NEBULA_STAMP } from './galaxyFx.js';
@@ -321,7 +322,16 @@ const SIG = {
   rank_mensual: {
     // ventisca de la cumbre: copos al rodar y al golpear
     hit: [P('flake', 8, 3.5, 0.8, 0.1, 0.6, '#ffffff', { grav: 2, spin: 4 }), P('spark', 4, 2.5, 0.8, 0.09, 0.4, '#ffe08a')],
-    trail: P('flake', 1, 0.3, 1, 0.08, 0.8, '#ffd9f4', { grav: 0.8, spin: 3 }),
+    // picos nevados en el suelo, avalancha en el muro y cumbres en el hoyo (cima.js)
+    wall: [P('flake', 12, 3, 0.8, 0.06, 0.8, '#ffffff', { dir: 'normal', grav: 2.5, up: 1, spin: 4 }), P('spark', 6, 3, 0.8, 0.08, 0.4, '#c88bff', { dir: 'normal', grav: 2, up: 0.6 })],
+    sinkFountain: P('flake', 12, 1.6, 0.6, 0.055, 1.1, '#ffffff', { dir: 'up', up: 1.4, grav: 1, spin: 3 }),
+    sinkBurst: P('spark', 8, 1.4, 0.6, 0.07, 0.8, '#c88bff', { dir: 'up', up: 1.4, grav: 1 }),
+    ground: { pieces: 'rank_mensual', gap: 0.105, lifetime: 3 },
+    calm: true, quietSink: true, flash: true,
+    stamps: {
+      wall: { kind: STAMP.avalanche, w: 1.15, h: 0.95, life: 1.35 },
+      floor: { kind: STAMP.avalanche, w: 1.15, h: 1.15, life: 1.35 },
+    },
     c2: '#ffd9f4',
   },
   rank_mensual_oro: {
@@ -338,6 +348,18 @@ const SIG = {
       floor: { kind: STAMP.shield, w: 0.62, h: 0.66, life: 1.4 },
     },
     c2: '#ef4444',
+  },
+  // Esmeralda Real: racimos de cristales en el suelo, en el muro y alrededor del hoyo (esmeralda.js)
+  emerald: {
+    wall: [P('shard', 9, 3.2, 0.7, 0.08, 0.55, '#3dffa8', { dir: 'normal', up: 0.9, grav: 5, spin: 6 }), P('spark', 6, 2.4, 0.8, 0.08, 0.45, '#c8ffe2', { dir: 'normal', up: 0.6, grav: 2 })],
+    sinkFountain: P('spark', 10, 1.6, 0.5, 0.08, 1, '#5dffa0', { dir: 'up', up: 1.5, grav: 0.6 }),
+    sinkBurst: P('spark', 8, 1.4, 0.7, 0.07, 0.8, '#a8ffcf', { dir: 'up', up: 1.2, grav: 0.8 }),
+    ground: { pieces: 'emerald', gap: 0.125, lifetime: 3 },
+    calm: true, quietSink: true, flash: true,
+    stamps: {
+      wall: { kind: STAMP.geode, w: 1.0, h: 0.80, life: 1.45 },
+      floor: { kind: STAMP.geode, w: 1.0, h: 1.0, life: 1.45 },
+    },
   },
   // Diamante: haz de facetas, estrella con esquirlas y anillo de rombos sobre un arcoíris (diamante.js)
   diamond: {
@@ -603,7 +625,10 @@ export class SkinFX {
     if (ground) {
       this.ground?.dispose();
       if (ground.map) this.groundMap ??= trailTexture(ground.map);
-      this.ground = new (ground.slabs ? SlabTrail : GroundTrail)(this.scene, {
+      this.ground = ground.pieces ? new PieceTrail(this.scene, {
+        look: ground.pieces, slots: [18, 38, 60][this.level], gap: ground.gap, segments: L.ground, groundAt: this.groundAt,
+        lifetime: ground.lifetime, length: L.ground < 48 ? 3 : 8, sparkle: L.envelope > 0,
+      }) : new (ground.slabs ? SlabTrail : GroundTrail)(this.scene, {
         slabs: ground.slabs, segments: L.ground, look: GROUND_LOOKS[ground.look], map: this.groundMap, groundAt: this.groundAt,
         tile: ground.tile, lifetime: ground.lifetime, length: L.ground < 48 ? 5 : 9, sparkle: L.envelope > 0, roll: ground.roll,
       });

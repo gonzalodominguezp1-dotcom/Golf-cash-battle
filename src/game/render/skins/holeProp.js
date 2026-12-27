@@ -12,6 +12,8 @@ import { DIAMANTE_PROP } from './diamante.js';
 import { KINTSUGI_PROP } from './kintsugi.js';
 import { VOID_PROP } from './antimateria.js';
 import { ICE_PROP } from './crionova.js';
+import { EMERALD_PROP } from './esmeralda.js';
+import { SUMMIT_PROP } from './cima.js';
 
 // `HoleProp`: el objeto de cada bola en el hoyo. Se crea al embocar, se anima y se libera solo en 1,8 s o menos.
 //
@@ -31,6 +33,7 @@ export const HOLE_SECONDS = 1.8;
 export const HOLE_PROPS = { crimson_dragon: DRAGON_PROP, rank_mensual_oro: CROWN_PROP, supernova_solar: SUN_PROP, tormenta_voltaica: STORM_PROP, galaxy: GALAXY_PROP };
 Object.assign(HOLE_PROPS, { prestigio_oro: ORO_PROP, damascus_imperial: DAMASCO_PROP, diamond: DIAMANTE_PROP });
 Object.assign(HOLE_PROPS, { kintsugi_neon: KINTSUGI_PROP, antimatter_void: VOID_PROP, ice: ICE_PROP });
+Object.assign(HOLE_PROPS, { emerald: EMERALD_PROP, rank_mensual: SUMMIT_PROP });
 
 const HEAD = `
 uniform float uT;

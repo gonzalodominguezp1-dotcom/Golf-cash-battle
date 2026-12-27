@@ -14,8 +14,9 @@ Diseño: `02-DOCS/attachments/efectos-bolas/blueprint-legendarias.md`.
 - [x] 1. Pieza común `HoleProp`, Dragón Carmesí y Rey del Mes. **Falta el visto bueno en el juego.**
 - [x] 2a. Supernova Solar, Tormenta Voltaica y Galaxia (estela, choque y hoyo). **Falta verlas en el juego.**
 - [x] 2b. Aro de Oro, Damasco Imperial y Diamante. **Falta verlas en el juego.**
-- [ ] 2c. Kintsugi, Esmeralda, Antimateria, Criónova y Cima.
+- [x] 2c. Kintsugi, Esmeralda, Antimateria, Criónova y Cima. **Falta verlas en el juego.**
   - [x] Kintsugi, Antimateria y Criónova (rastro en el suelo). **Falta verlas en el juego.**
+  - [x] Esmeralda Real y Cima Mensual (rastro, choque y hoyo). **Falta verlas en el juego.**
 
 ## Cómo funciona (`src/game/render/skins/`)
 - `holeProp.js`: un objeto por bola en `HOLE_PROPS`. Nace al embocar, dura 1,8 s como mucho (se recorta) y se libera al
@@ -44,6 +45,12 @@ Diseño: `02-DOCS/attachments/efectos-bolas/blueprint-legendarias.md`.
 - Rastro con piezas: `slabTrail.js` (`SlabTrail`, hereda de `GroundTrail`; se elige con `ground.slabs` en `SIG`). Cinta y piezas
   (bloques, púas) van en una sola malla: una llamada. Las piezas se colocan con una textura pequeña; miden media bola como
   mucho, se saltan el hoyo y se hunden al parar la bola. Escribe profundidad: `nudge` decide qué queda encima.
+- Rastro con piezas en 3D (`pieceTrail.js`, clase `PieceTrail`): la cinta de `GroundTrail` y un corro fijo de piezas en la misma
+  malla, una sola llamada. Se activa con `ground: { pieces, gap, lifetime }` en `SIG`. Cada pieza brota a un lado, a la altura de
+  su suelo; se hunde al envejecer, al ceder su hueco o al parar la bola. No nace sobre el hoyo ni al otro lado de un escalón.
+- Esmeralda Real (`esmeralda.js`) y Cima Mensual (`cima.js`): rastro, choque (`STAMP.geode` 80, `STAMP.avalanche` 81, con piezas en
+  3D) y hoyo de cada una en su archivo. Sin estela en ninguna calidad (`CARPET_FX`). Los cristales llevan contorno oscuro (una
+  copia algo mayor vista por dentro) para recortarse sobre el césped.
 - Con la bola ya en el hoyo se ocultan aura y capa de las bolas con objeto: así cabe en el presupuesto. Vuelven en `reset`.
 
 ## Añadir otra legendaria
@@ -69,6 +76,8 @@ tiene que ser la misma que en `SIG` (lo comprueba un test).
 | Kintsugi Neón | 1 / 2 / 2 | 2 / 4 / 5 | 3 / 5 / 5 |
 | Antimateria del Vacío | 1 / 2 / 2 | 1 / 3 / 5 | 1 / 3 / 5 |
 | Criónova | 1 / 2 / 2 | 2 / 4 / 5 | 3 / 5 / 5 |
+| Esmeralda Real | 1 / 2 / 2 | 2 / 4 / 5 | 3 / 5 / 5 |
+| Cima Mensual | 1 / 2 / 2 | 2 / 4 / 5 | 3 / 5 / 5 |
 
 ## Comprobado
 - `tests/skin-fx-legendary.test.js`: presupuesto, memoria, Baja sin objeto, 1,8 s, Rey sin estela, reducir movimiento.
@@ -77,6 +86,7 @@ tiene que ser la misma que en `SIG` (lo comprueba un test).
 - `tests/skin-fx-joyas.test.js`: malla del choque, muro y suelo, ancho de la estela y movimiento del hoyo de Oro, Damasco y Diamante.
 - `tests/skin-fx-suelo.test.js`: rastro (ancho, alto, altura real, hoyo, parada, portal, agua, memoria), choque y hoyo de Kintsugi,
   Antimateria y Criónova.
+- `tests/skin-fx-suelo-piezas.test.js`: medidas de las piezas, hundido al parar, hoyo y escalones, choque y hoyo de Esmeralda y Cima.
 - Categorías nuevas, marcador al cargar y evolución apagada: `tests/skins-categorias.test.js` y `skins-catalog.test.js`.
 - `pnpm test` en verde (2026-12-27). Build, Deno y navegador: no ejecutados (lo prueba el compañero).
 - Falta: verlo en partida y medir en un móvil real.
