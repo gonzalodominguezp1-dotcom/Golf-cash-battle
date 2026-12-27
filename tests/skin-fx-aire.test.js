@@ -1,3 +1,4 @@
+import { safeGlsl } from '../src/game/render/finite.js';
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -52,7 +53,7 @@ test('avance: cinta propia de 2,2 diámetros como mucho y nada en el suelo; en B
     if (r.fx.ribbon) {
       assert.equal(skinById(id).fx.trail.width, width, 'el dibujo mide en metros: los dos anchos van juntos');
       assert.ok(r.fx.ribbon.width * 2 <= TRAIL_MAX_WIDTH + 1e-9);
-      assert.equal(r.fx.ribbon.mat.fragmentShader, SKIN_SIG[id].ribbonLook);
+      assert.equal(r.fx.ribbon.mat.fragmentShader, safeGlsl(SKIN_SIG[id].ribbonLook));
     }
     r.fx.dispose();
   }
@@ -66,7 +67,7 @@ test('la marca de cada bola trae solo su dibujo; las míticas siguen con el suyo
     assert.equal(r.fx.stamps.info.getX(0), STAMP.own);
     assert.equal(r.fx.stamps.size.getW(0), 1, 'pegada al muro');
     const src = r.fx.stamps.mat.fragmentShader;
-    assert.ok(src.includes(stamps.look) && !src.includes('vec4 vortex('));
+    assert.ok(src.includes(safeGlsl(stamps.look).slice(safeGlsl('').length)) && !src.includes('vec4 vortex('));
     assert.ok(src.includes('edgeOf() <= 0.0'), 'recortada al muro real');
     r.fx.onBumper(r.pos);
     assert.equal(r.fx.stamps.size.getW(1), 0);
