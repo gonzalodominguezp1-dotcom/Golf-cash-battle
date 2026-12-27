@@ -163,6 +163,12 @@ function bridgesOfCached(course) {
   return bridgeCache.get(course);
 }
 
+/** Altura de lo que pisa la bola en (x, z): césped, cuña de la rampa y puente. Es la de `ballPose` fuera de los carriles. */
+export function surfaceHeight(course, x, z) {
+  return groundHeight(course, x, z) + (course.ramps ? rampHeight(course, x, z) : 0)
+    + (course.model?.bridges ? bridgeHeight(bridgesOfCached(course), x, z) : 0);
+}
+
 /** Dónde se dibuja el centro de la bola (también dentro de un looping o un tubo, y sobre un puente: solo visual). */
 export function ballPose(course, ball) {
   const tr = ball.track;
@@ -192,8 +198,7 @@ export function ballPose(course, ball) {
   if (ball.air && course.levels && ball.air.lx !== undefined) return { ...airPose(course, ball), onTrack: false };
   // las rampas son una cuña encima del césped; en el aire la bola va por encima. Los puentes del modelo glTF
   // (course.model.bridges) la suben solo a la vista: la física sigue plana
-  const g = groundHeight(course, ball.x, ball.z) + (course.ramps ? rampHeight(course, ball.x, ball.z) : 0)
-    + (course.model?.bridges ? bridgeHeight(bridgesOfCached(course), ball.x, ball.z) : 0);
+  const g = surfaceHeight(course, ball.x, ball.z);
   // en un hoyo con borde la bola baja dentro de la boca (cup.y < 0) o bota sobre ella
   return { x: ball.x, y: g + BALL_R + (ball.air?.y ?? 0) + (ball.cup?.y ?? 0), z: ball.z, ground: g, onTrack: false };
 }

@@ -1,0 +1,262 @@
+import test, { afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { installCanvasStub } from './helpers/canvasStub.js';
+import { BALL_R, CUP_R } from '../src/game/physics.js';
+import { SKINS, skinById } from '../src/progress/skins.js';
+import { skinEvolution } from '../src/progress/skinEvolution.js';
+import { envelopeOn, mythicOn, setReducedMotionForTests } from '../src/game/render/skins/fxRules.js';
+import { TRAIL_MAX_WIDTH } from '../src/game/render/skins/groundTrail.js';
+import { SkinFX } from '../src/game/render/skins/skinFx.js';
+
+installCanvasStub();
+afterEach(() => setReducedMotionForTests(null));
+
+const DT = 1 / 60;
+const QUALITIES = ['low', 'medium', 'high'];
+const NORMAL = new THREE.Vector3(-1, 0, 0);
+
+/** SkinFX con una bola que rueda en línea recta por un suelo a la altura `h`. */
+function rig(id, quality = 'high', h = 0) {
+  const scene = new THREE.Scene();
+  const fx = new SkinFX(scene, skinById(id), { quality, groundAt: () => h });
+  const pos = new THREE.Vector3(0, h + BALL_R, 0);
+  const ctx = { pos, speed: 0, moving: false, camera: { position: new THREE.Vector3(0, 3, 4) }, cup: null };
+  let t = 0;
+  return {
+    scene, fx, pos, ctx,
+    run(seconds, speed = 0, each) {
+      for (let k = 0; k < Math.round(seconds / DT); k++) {
+        ctx.speed = speed;
+        ctx.moving = speed > 0.5;
+        pos.x += speed * DT;
+        t += DT;
+        fx.update(t, DT, ctx);
+        each?.(t);
+      }
+    },
+  };
+}
+
+/** Todos los momentos seguidos, sin esperar a que se apaguen. */
+function everyMoment({ fx, pos, run }) {
+  fx.onCharge(1);
+  run(0.1);
+  fx.onCharge(0);
+  fx.onHit(1, pos, new THREE.Vector3(1, 0, 0));
+  run(0.5, 12);
+  fx.onBoost(pos);
+  fx.onSurface('sand');
+  fx.onSurface('ice');
+  fx.onLaunch(pos);
+  fx.onLand(pos, 1);
+  fx.onWall(1, pos, NORMAL);
+  fx.onBumper(pos);
+  fx.onLip(pos);
+  run(0.1, 12);
+  fx.onPortal(pos, pos.clone().setX(pos.x + 5));
+  fx.onHazard('water', pos);
+  run(0.3, 12);
+  fx.onRest(pos);
+}
+
+test('Midas y Platino no crean estela, capa envolvente ni aura en ninguna calidad', () => {
+  for (const id of ['midas_touch', 'prestigio_platino']) {
+    assert.equal(skinById(id).fx.trail.style, 'none');
+    const r = rig(id, 'low');
+    for (const q of [...QUALITIES, 'low', 'high']) { // también al cambiar de calidad en marcha
+      r.fx.setLevel(q);
+      everyMoment(r);
+      for (const k of ['ribbon', 'pointTrail', 'aura', 'shell', 'envelope', 'disc', 'trailSpec', 'rollSpec']) assert.equal(r.fx[k], null, `${id} ${q}: ${k}`);
+    }
+    r.fx.dispose();
+  }
+});
+
+test('Horizonte lleva estela y capa envolvente, y nada en el suelo', () => {
+  for (const [q, env] of [['low', false], ['medium', true], ['high', true]]) {
+    const { fx } = rig('event_horizon', q);
+    assert.equal(fx.ground, null);
+    assert.equal(!!fx.envelope, env, q);
+    assert.ok(fx.ribbon || fx.pointTrail, q);
+    assert.equal(fx.aura, null); // la sustituye la capa
+    fx.dispose();
+  }
+});
+
+test('presupuesto: segmentos, marcas y llamadas persistentes por calidad', () => {
+  const MAX = { low: 2, medium: 5, high: 7 }, SEG = { low: 24, medium: 48, high: 96 }, ST = { low: 0, medium: 3, high: 6 }, PART = { low: 40, medium: 120, high: 300 };
+  for (const id of ['midas_touch', 'event_horizon']) for (const q of QUALITIES) {
+    const r = rig(id, q);
+    let peak = 0;
+    const look = () => { const s = r.fx.stats(); peak = Math.max(peak, s.persistentDrawCalls); assert.ok(s.particles <= PART[q]); };
+    everyMoment(r);
+    for (let i = 0; i < 8; i++) { r.fx.onWall(1, r.pos, NORMAL); r.run(0.1, 12, look); }
+    r.fx.onSink(r.pos);
+    r.run(1, 0, look);
+    assert.ok(peak >= 1 && peak <= MAX[q], `${id} ${q}: ${peak} llamadas`);
+    assert.equal(r.fx.stamps?.max ?? 0, ST[q], `${id} ${q}: marcas`);
+    if (r.fx.ground) assert.equal(r.fx.ground.n, SEG[q]);
+    r.fx.dispose();
+  }
+});
+
+test('el rastro de Midas existe también en Baja, cabe en 2,2 diámetros y no pinta sobre el hoyo', () => {
+  const r = rig('midas_touch', 'low');
+  r.ctx.cup = [2, 0];
+  r.run(0.5, 6);
+  const g = r.fx.ground;
+  assert.ok(g.obj.visible);
+  const e = g.E, w = Math.hypot(e[6] - e[9], e[7] - e[10], e[8] - e[11]);
+  assert.ok(w > BALL_R * 2 && w <= BALL_R * 2 * 2.2 + 1e-6, String(w));
+  assert.equal(TRAIL_MAX_WIDTH, BALL_R * 2 * 2.2);
+  assert.ok(g.mat.uniforms.uCup.value.z >= CUP_R);
+  r.fx.dispose();
+});
+
+test('altura real del suelo en rastro, anillos, manchas y marcas', () => {
+  const r = rig('midas_touch', 'high', 2);
+  r.run(0.4, 6);
+  for (let i = 0; i < r.fx.ground.count; i++) assert.ok(Math.abs(r.fx.ground.E[i * 6 + 1] - 2) < 0.05);
+  r.fx.onSink(new THREE.Vector3(0, 2, 0));
+  assert.ok(r.fx.shock.items.some((it) => it.life > 0 && Math.abs(it.m.position.y - 2) < 0.05));
+  const m = new THREE.Matrix4();
+  r.fx.stamps.obj.getMatrixAt(0, m);
+  assert.ok(Math.abs(m.elements[13] - 2) < 0.05);
+  r.fx.dispose();
+  // una bola con manchas de siempre: solo cambia la altura
+  const f = rig('supernova_solar', 'high', 2);
+  f.run(0.5, 6);
+  const spots = f.fx.decals.items.filter((it) => it.life > 0);
+  assert.ok(spots.length > 0 && spots.every((it) => Math.abs(it.m.position.y - 2) < 0.05));
+  f.fx.dispose();
+});
+
+test('el rastro se corta en pared, salto y portal, y se vacía al caer al agua', () => {
+  const r = rig('midas_touch', 'high');
+  const gaps = () => r.fx.ground.G.slice(0, r.fx.ground.count).reduce((a, b) => a + b, 0);
+  r.run(0.3, 6);
+  const base = gaps();
+  r.fx.onWall(1, r.pos, NORMAL);
+  r.run(0.1, 6);
+  assert.equal(gaps(), base + 1);
+  r.pos.x += 6; // portal
+  r.run(0.1, 6);
+  assert.equal(gaps(), base + 2);
+  r.pos.y = 1.5; // en el aire no pinta
+  const n = r.fx.ground.count;
+  r.run(0.1, 6);
+  assert.ok(r.fx.ground.count <= n);
+  r.fx.onHazard('water', r.pos);
+  assert.equal(r.fx.ground.count, 0);
+  assert.equal(r.fx.ground.obj.visible, false);
+  r.fx.dispose();
+});
+
+test('reducir movimiento: sin anillos, destellos ni ecos; queda un rastro quieto', () => {
+  setReducedMotionForTests(true);
+  for (const id of ['midas_touch', 'event_horizon']) {
+    const r = rig(id, 'high');
+    const quiet = () => {
+      assert.equal(r.fx.shock.activeCount(), 0, `${id}: anillo`);
+      assert.equal(r.fx.echo, null, `${id}: eco`);
+      assert.equal(r.fx.light.intensity, 0, `${id}: luz`);
+    };
+    everyMoment(r);
+    quiet();
+    r.run(0.3, 12, quiet);
+    if (r.fx.ground) {
+      assert.ok(r.fx.ground.obj.visible);
+      assert.equal(r.fx.ground.mat.uniforms.uTime.value, 0);
+      assert.equal(r.fx.ground.mat.uniforms.uStill.value, 1);
+    }
+    if (r.fx.envelope) assert.equal(r.fx.envelope.mat.uniforms.uMythic.value, 0);
+    r.fx.onSink(r.pos);
+    r.run(1.8, 0, quiet);
+    r.fx.dispose();
+  }
+});
+
+test('la embocada ha terminado a los 1,8 s', () => {
+  for (const id of ['midas_touch', 'event_horizon']) {
+    const r = rig(id, 'high');
+    r.fx.onSink(new THREE.Vector3(0, 0, 0));
+    r.run(0.1);
+    assert.ok(r.fx.stamps.alive > 0, id);
+    let drawn = 0;
+    r.run(1.75, 0);
+    drawn = r.fx.stamps.alive + r.fx.shock.activeCount();
+    assert.equal(drawn, 0, id);
+    assert.equal(r.fx.sinkT, -1, id);
+    r.fx.dispose();
+  }
+});
+
+test('reset lo vacía todo y dispose libera geometrías, materiales y texturas', () => {
+  for (const id of ['midas_touch', 'prestigio_platino', 'event_horizon']) for (const q of QUALITIES) {
+    const r = rig(id, q);
+    everyMoment(r);
+    r.fx.onSink(r.pos);
+    r.run(0.1);
+    r.fx.reset();
+    assert.equal(r.fx.particles.n, 0);
+    assert.equal(r.fx.ground?.count ?? 0, 0);
+    assert.equal(r.fx.stamps?.alive ?? 0, 0);
+    assert.equal(r.fx.envelope?.obj.visible ?? false, false);
+    assert.equal(r.fx.charge, 0);
+    const pending = new Set();
+    const watch = (x) => { if (x && !pending.has(x)) { pending.add(x); x.addEventListener('dispose', () => pending.delete(x)); } };
+    for (const p of [r.fx.ground, r.fx.envelope, r.fx.stamps, r.fx.ribbon, r.fx.disc && { geo: r.fx.disc.geometry, mat: r.fx.disc.material }]) if (p) { watch(p.geo); watch(p.mat); }
+    if (r.fx.groundMap) watch(r.fx.groundMap);
+    r.fx.dispose();
+    assert.equal(pending.size, 0, `${id} ${q}: sin liberar`);
+    assert.equal(r.scene.children.length, 0, `${id} ${q}: objetos en la escena`);
+    r.fx.dispose(); // repetirlo no falla
+  }
+});
+
+test('todas las bolas aceptan todos los avisos; las que no son míticas no reaccionan a los nuevos', () => {
+  for (const s of SKINS) {
+    const r = rig(s.id, 'medium');
+    everyMoment(r);
+    if (s.tier !== 'mythic') {
+      r.fx.reset();
+      r.run(0.05);
+      r.fx.onCharge(1);
+      r.fx.onBoost(r.pos);
+      r.fx.onLaunch(r.pos);
+      r.fx.onLand(r.pos, 1);
+      r.fx.onHazard('lava', r.pos);
+      r.fx.onPortal(r.pos, r.pos);
+      r.fx.onRest(r.pos);
+      assert.equal(r.fx.particles.n, 0, s.id);
+      assert.equal(r.fx.charge + r.fx.boostT, 0, s.id);
+      for (const k of ['ground', 'envelope', 'stamps']) assert.equal(r.fx[k], null, `${s.id}: ${k}`);
+    }
+    r.fx.dispose();
+  }
+});
+
+test('tramos de velocidad: la capa nace a 5 y el rasgo mítico a 9', () => {
+  assert.equal(envelopeOn(5), 0);
+  assert.ok(envelopeOn(7) > 0.3 && envelopeOn(9) === 1);
+  assert.equal(mythicOn(9), 0);
+  assert.equal(mythicOn(13), 1);
+});
+
+test('evolución: una por hoyo al par o mejor, tope 5 y solo en míticas', () => {
+  const midas = skinById('midas_touch');
+  const card = [{ strokes: 2, par: 3 }, null, { strokes: 3, par: 3 }, { strokes: 4, par: 3 }, { strokes: 1, par: null }];
+  assert.equal(skinEvolution(midas, card), 2);
+  assert.equal(skinEvolution(midas, null), 0);
+  assert.equal(skinEvolution(midas, Array(9).fill({ strokes: 1, par: 3 })), 5);
+  assert.equal(skinEvolution(skinById('ice'), card), 0);
+  // el nivel que recibe SkinFX sobrevive al reset del hoyo y hace crecer el disco
+  const r = rig('event_horizon', 'high');
+  r.fx.setState(5);
+  r.fx.reset();
+  r.run(0.05);
+  assert.equal(r.fx.disc.material.uniforms.uGrow.value, 1);
+  assert.ok(r.fx.disc.scale.x > 1.3);
+  r.fx.dispose();
+});

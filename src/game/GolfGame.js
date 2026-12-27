@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BALL_R, CUP_R, DT, MAX_SHOT_SPEED, inSand, isMoving, onBoost, quantizeShot, segmentsOf, shotVelocity, spinnerSegment, step, tubeTable } from './physics.js';
+import { BALL_R, CUP_R, DT, MAX_SHOT_SPEED, inSand, isMoving, onBoost, onIce, quantizeShot, segmentsOf, shotVelocity, spinnerSegment, step, tubeTable } from './physics.js';
 import { Bot } from './bots.js';
 import { RaceBot } from './race/raceBots.js';
 import { COAST, driveStep } from './race/raceDrive.js';
@@ -15,7 +15,7 @@ import { preloadCourseModel, waitCourseModel } from './render/courseModel.js';
 import { modelFarOf } from './render/courseModelRules.js';
 import { createMinimap } from './render/minimap.js';
 import { createCyberFx } from './render/cyberpunkFx.js';
-import { ballPose, groundHeight } from './render/terrain.js';
+import { ballPose, groundHeight, surfaceHeight } from './render/terrain.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -215,8 +215,9 @@ export class GolfGame {
   /**
    * firstSunkTick: en torneos, el paso en el que embocó el más rápido de los
    * que ya han jugado este hoyo (arranca el contador desde ese momento).
+   * evolution: nivel 0..5 de la bola mítica en esta partida (skinEvolution). Solo imagen.
    */
-  load(course, { bots = [], skin = SKINS[0], instance = null, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, live = false } = {}) {
+  load(course, { bots = [], skin = SKINS[0], instance = null, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, live = false, evolution = 0 } = {}) {
     if (PERF) { perf.mark('load:start'); this.perfFirst = true; this.perfPlayable = true; }
     this.#sunkTimer.cancel(); // el final del hoyo anterior no acaba este
     // renderer reutilizado (F3): el sonido del hoyo anterior se corta como al liberar el juego
@@ -243,6 +244,7 @@ export class GolfGame {
       this.#prevPose.ok = false;
       this.#shadowAt.x = NaN;
       this.perf.reset();
+      this.skinFx?.setState(evolution);
       this.#resize();
       this.intro = 0;
       this.#ensureInput();
@@ -267,6 +269,7 @@ export class GolfGame {
       this.#prevPose.ok = false;
       this.#shadowAt.x = NaN;
       this.perf.reset();
+      this.skinFx?.setState(evolution);
       this.#resize();
       this.intro = 0;
       this.#ensureInput();
@@ -289,6 +292,7 @@ export class GolfGame {
     this.#prevPose.ok = false;
     this.#shadowAt.x = NaN;
     this.perf.reset();
+    this.skinFx?.setState(evolution);
     this.#resize();
     this.intro = 0;
     this.#ensureInput();
@@ -1400,8 +1404,8 @@ export class GolfGame {
 
     this.particles = new Particles(scene);
     // efectos de la skin: estela, impactos, aura y embocada (sustituyen al Trail genérico)
-    this.skinFx = new SkinFX(scene, this.skin, { quality: fxLevel });
-    this.fxCtx = { pos: this.ballRoot.position, speed: 0, moving: false, camera: this.camera };
+    this.skinFx = new SkinFX(scene, this.skin, { quality: fxLevel, groundAt: (x, z) => (this.course ? surfaceHeight(this.course, x, z) : 0) });
+    this.fxCtx = { pos: this.ballRoot.position, speed: 0, moving: false, camera: this.camera, cup: null };
     this.matCtx = { speed: 0, impact: 0, state: 0 };
     this.aimDots = new AimDots(scene);
     this.waves = new Shockwaves(scene);
@@ -1837,7 +1841,7 @@ export class GolfGame {
     sfx.skin(this.skin.sfx.set, 'hit', { power });
     if (this.genericFx.hit) {
       this.particles.puff(new THREE.Vector3(this.ball.x, 0.05, this.ball.z), 0x9be37f, 8 + Math.round(power * 10), 1 + power, 0.18);
-      this.waves.emit(this.ball.x, this.ball.z, 0xffffff, 0.5 + power * 0.9, 3);
+      this.waves.emit(this.ball.x, this.ball.z, 0xffffff, 0.5 + power * 0.9, 3, surfaceHeight(this.course, this.ball.x, this.ball.z));
     }
     this.skinFx.onHit(power, this.#fxPos.copy(this.ballRoot.position), this.#fxDir.set(v.vx, 0, v.vz).normalize());
     this.squash = 0.2 + power * 0.25;
@@ -2426,7 +2430,11 @@ export class GolfGame {
       const r = this.race ? this.#driveBall() : step(this.course, this.segs, this.ball, this.t, DT);
       const pose = ballPose(this.course, this.ball);
       const pos = this.#pos.set(pose.x, pose.y, pose.z);
-      if (r.portal >= 0) this.cyberFx?.onPortal(r.portal);
+      if (r.portal >= 0) {
+        this.cyberFx?.onPortal(r.portal);
+        const p = this.course.portals[r.portal];
+        this.skinFx.onPortal(this.#fxPos.set(p.a[0], surfaceHeight(this.course, p.a[0], p.a[1]) + BALL_R, p.a[1]), pos);
+      }
       if (r.portal >= 0 && this.course.portals[r.portal].tube) {
         // entra en un tubo: la bola viaja por dentro y la cámara la sigue
         sfx.portal();
@@ -2451,6 +2459,7 @@ export class GolfGame {
       }
       if (r.launch) {
         // sale volando por el labio de la rampa
+        this.skinFx.onLaunch(pos);
         sfx.boost();
         this.particles.puff(pos, 0xffb020, 10, 1.4, 0.16);
         this.squash = Math.max(this.squash, 0.2);
@@ -2458,11 +2467,14 @@ export class GolfGame {
         this.#vibrate(12);
       }
       if (r.landed && !r.lava) {
+        this.skinFx.onLand(pos, Math.min(1, r.impact / 6));
         sfx.wall(Math.min(9, r.impact * 1.6));
         this.particles.puff(new THREE.Vector3(pose.x, pose.ground + 0.03, pose.z), 0x8a7470, 8, 1, 0.16);
         this.squash = Math.max(this.squash, Math.min(0.3, r.impact * 0.08));
         this.#addShake(Math.min(0.3, r.impact * 0.06));
       }
+      // r.lava: dónde ha caído (agujero, fuera, agua o lava); la bola ya está de vuelta en su sitio
+      if (r.lava) this.skinFx.onHazard(r.pit ? 'pit' : r.outside ? 'outside' : r.water ? 'water' : 'lava', this.#fxPos.set(r.lava[0], surfaceHeight(this.course, r.lava[0], r.lava[1]) + BALL_R, r.lava[1]));
       if (r.pit) {
         // cae a un agujero: polvo en el borde y vuelve a su sitio
         const [lx, lz] = r.lava;
@@ -2518,7 +2530,7 @@ export class GolfGame {
         if (this.genericFx.wall) {
           this.particles.puff(pos, 0xffffff, 6, 1.2, 0.15);
           const b = this.course.bumpers[r.bumper];
-          this.waves.emit(b.x, b.z, 0xffffff, b.r * 3, 3.5);
+          this.waves.emit(b.x, b.z, 0xffffff, b.r * 3, 3.5, groundHeight(this.course, b.x, b.z));
         }
         this.squash = Math.max(this.squash, 0.15);
         this.#addShake(Math.min(0.3, r.hit * 0.04));
@@ -2555,8 +2567,10 @@ export class GolfGame {
         this.particles.puff(pos, this.theme?.sandMoss ? 0xc9dba6 : 0xf0d58a, 14, 1.6, 0.2);
       }
       this.wasInSand = sand;
+      this.skinFx.onSurface(sand ? 'sand' : onIce(this.course, this.ball.x, this.ball.z) ? 'ice' : 'grass');
       const boost = !!onBoost(this.course, this.ball.x, this.ball.z);
       if (boost && !this.wasOnBoost) {
+        this.skinFx.onBoost(pos);
         sfx.boost();
         this.particles.puff(pos, 0x5fd0ff, 10, 1.4, 0.2);
         if (this.race) this.fovKick = 9; // el turbo abre un poco la vista
@@ -2579,12 +2593,16 @@ export class GolfGame {
         this.skinFx.onSink(cupPos);
         this.onCup?.(this.strokes);
         if (this.genericFx.sink) this.particles.confetti(new THREE.Vector3().copy(cupPos));
-        this.waves.emit(cupPos.x, cupPos.z, 0xffe066, 2.4, 1.4);
-        this.waves.emit(cupPos.x, cupPos.z, 0xffffff, 1.4, 2);
+        const cupY = surfaceHeight(this.course, cupPos.x, cupPos.z);
+        this.waves.emit(cupPos.x, cupPos.z, 0xffe066, 2.4, 1.4, cupY);
+        this.waves.emit(cupPos.x, cupPos.z, 0xffffff, 1.4, 2, cupY);
         this.#addShake(0.3);
         this.#vibrate([30, 40, 60]);
         this.#sunkTimer.start(() => this.onSunk?.(this.strokes), 2200);
-      } else if (wasMoving && !isMoving(this.ball)) this.onRest?.(this.strokes);
+      } else if (wasMoving && !isMoving(this.ball)) {
+        this.skinFx.onRest(pos);
+        this.onRest?.(this.strokes);
+      }
     }
 
     this.#updateTimer();
@@ -2700,6 +2718,8 @@ export class GolfGame {
     this.cyberFx?.update(this.t, this.ball);
     this.fxCtx.speed = speed;
     this.fxCtx.moving = speed > 0.5;
+    this.fxCtx.cup = this.race ? null : this.course.cup;
+    this.skinFx.onCharge(isMoving(this.ball) || this.sunk ? 0 : this.power);
     this.skinFx.update(this.t, dt, this.fxCtx);
     this.matCtx.speed = this.skinFx.speedN;
     this.matCtx.impact = this.skinFx.impact;

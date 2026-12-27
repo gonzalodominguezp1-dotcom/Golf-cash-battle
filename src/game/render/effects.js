@@ -197,7 +197,7 @@ void main() {
  * por longitud. Todos los buffers se reservan una sola vez.
  */
 export class RibbonTrail {
-  constructor(scene, { segments = 32, color = '#ffffff', color2 = null, width = 0.7, taper = 0.5, noise = 0, lifetime = 0.8, step = 0.12, wave = null } = {}) {
+  constructor(scene, { segments = 32, color = '#ffffff', color2 = null, width = 0.7, taper = 0.5, noise = 0, lifetime = 0.8, step = 0.12, wave = null, look = null } = {}) {
     const n = (this.n = segments);
     // Onda lateral opcional (espiral, zigzag eléctrico): desplaza el centro de la
     // cinta hacia `side`. `waveAmp` lo fija quien llama cada frame (0 = recta).
@@ -234,11 +234,12 @@ export class RibbonTrail {
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     this.mat = new THREE.ShaderMaterial({
       vertexShader: RIBBON_VERT,
-      fragmentShader: RIBBON_FRAG,
-      uniforms: { uTime: { value: 0 }, uNoise: { value: noise } },
+      fragmentShader: look ?? RIBBON_FRAG, // `look`: fragmento propio de la bola, con alfa premultiplicado
+      uniforms: { uTime: { value: 0 }, uNoise: { value: noise }, uFade: { value: 1 } },
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: look ? THREE.NormalBlending : THREE.AdditiveBlending,
+      premultipliedAlpha: !!look,
       side: THREE.DoubleSide,
     });
     this.obj = new THREE.Mesh(geo, this.mat);
@@ -352,6 +353,7 @@ export class AdditiveParticles {
     this.n = 0;
     this.attract = new THREE.Vector3();
     this.attractOn = false;
+    this.floorY = 0; // suelo donde rebotan las que caen
     const f = (k) => new Float32Array(max * k);
     this.px = f(3); this.vel = f(3);
     this.life = f(1); this.decay = f(1); this.grav = f(1); this.drag = f(1);
@@ -437,8 +439,8 @@ export class AdditiveParticles {
       const dr = Math.exp(-this.drag[i] * dt);
       v[i3] *= dr; v[i3 + 1] *= dr; v[i3 + 2] *= dr;
       px[i3] += v[i3] * dt; px[i3 + 1] += v[i3 + 1] * dt; px[i3 + 2] += v[i3 + 2] * dt;
-      if (px[i3 + 1] < 0.03 && this.grav[i] > 0) {
-        px[i3 + 1] = 0.03;
+      if (px[i3 + 1] < this.floorY + 0.03 && this.grav[i] > 0) {
+        px[i3 + 1] = this.floorY + 0.03;
         v[i3 + 1] = Math.abs(v[i3 + 1]) * 0.35;
         v[i3] *= 0.7; v[i3 + 2] *= 0.7;
       }

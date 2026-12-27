@@ -253,7 +253,7 @@ export function createSkinInspector(container, opts = {}) {
       scene: pScene,
       camera: pCamera,
       ball: pBall,
-      skinFx: new SkinFX(pFxGroup, skin, { quality: level }),
+      skinFx: new SkinFX(pFxGroup, skin, { quality: level, groundAt: () => FLOOR_Y / FX_K, wallGap: 0 }),
       matCtx: { speed: 0, impact: 0, state: 0 },
       camLocal: { position: new THREE.Vector3() },
       t: 0,
@@ -447,7 +447,7 @@ export function createSkinInspector(container, opts = {}) {
   const pDir = new THREE.Vector3();
   const pNormal = new THREE.Vector3();
   const pCup = new THREE.Vector3();
-  const fxCtx = { pos: pPos, speed: 0, moving: false, camera: null };
+  const fxCtx = { pos: pPos, speed: 0, moving: false, camera: null, cup: [FX_CUP_X / FX_K, 0] };
 
   /** Avanza un panel: pose de su efecto, eventos al cruzar su tiempo y bucle. */
   function stepPanel(p, dt) {

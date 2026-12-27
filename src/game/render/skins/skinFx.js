@@ -1,9 +1,13 @@
 import * as THREE from 'three';
-import { BALL_R } from '../../physics.js';
+import { BALL_R, CUP_R } from '../../physics.js';
 import { AdditiveParticles, GroundDecals, RibbonTrail, Shockwaves, Trail } from '../effects.js';
 import { RockTrail } from './rockTrail.js';
 import { SKIN_SPRITES, releaseSkinSpriteAtlas, skinSpriteAtlas, softDotTexture } from '../textures.js';
-import { REDUCED_SPEED, STILL_TIME, calmList, continuousOpen, echoRing, hitList, particleLimit, reducedCount, reducedMotion, ribbonNoise, ribbonWave, sinkBurstAllowed, sinkDecalAllowed, trailRate } from './fxRules.js';
+import { ENVELOPE_LOOKS, EnvelopeShell } from './envelopeShell.js';
+import { GROUND_LOOKS, GroundTrail, TRAIL_MAX_WIDTH } from './groundTrail.js';
+import { ImpactStamp, STAMP } from './impactStamp.js';
+import { FX_GLSL, HORIZON_RIBBON } from './mythicGlsl.js';
+import { BOOST_SECONDS, REDUCED_SPEED, STILL_TIME, calmList, continuousOpen, echoRing, envelopeOn, fxSpeed, hitList, mythicOn, particleLimit, reducedCount, reducedMotion, ribbonFade, ribbonNoise, ribbonWave, sinkBurstAllowed, sinkDecalAllowed, trailRate } from './fxRules.js';
 
 // Runtime de efectos de skin.
 // Solo dibuja: nunca toca la física y usa su propio RNG de render.
@@ -11,11 +15,14 @@ import { REDUCED_SPEED, STILL_TIME, calmList, continuousOpen, echoRing, hitList,
 
 const TAU = Math.PI * 2;
 
-/** Presupuesto por calidad (sección f). */
+/**
+ * Presupuesto por calidad (sección f). `ground`: segmentos del rastro en el suelo; `stamps`: marcas de choque;
+ * `envelope`: capa envolvente (0 no, 1 simple, 2 completa).
+ */
 const LEVELS = [
-  { name: 'low', particles: 40, segments: 0, aura: false, shell: false, decals: 0, light: false },
-  { name: 'medium', particles: 120, segments: 32, aura: true, shell: false, decals: 6, light: false },
-  { name: 'high', particles: 300, segments: 48, aura: true, shell: true, decals: 12, light: true },
+  { name: 'low', particles: 40, segments: 0, aura: false, shell: false, decals: 0, light: false, ground: 24, stamps: 0, envelope: 0 },
+  { name: 'medium', particles: 120, segments: 32, aura: true, shell: false, decals: 6, light: false, ground: 48, stamps: 3, envelope: 1 },
+  { name: 'high', particles: 300, segments: 48, aura: true, shell: true, decals: 12, light: true, ground: 96, stamps: 6, envelope: 2 },
 ];
 const LEVEL_IDS = { low: 0, medium: 1, high: 2 };
 
@@ -100,21 +107,40 @@ const SIG = {
     trail: P('spark', 1, 0.3, 1, 0.07, 0.6, 'rainbow', { grav: 0.5 }),
     c2: 'rainbow',
   },
+  // Bolas míticas con piezas propias: `envelope` (capa envolvente), `ribbonLook` (estela con su fragmento), `ground`
+  // (rastro en el suelo), `stamps` (marcas de choque y hoyo), `rest` (reposo), `moments` (reacciona a todos los momentos
+  // de la partida) y `calm` (con «reducir movimiento», sin anillos ni destellos).
+  // Horizonte ABSORBE: todo va hacia dentro; solo suelta algo hacia fuera en el anillo del golpe y en la embocada.
   event_horizon: {
-    hit: [P('soft', 14, 3, 0, 0.14, 0.45, 'secondary', { dir: 'in', att: 0 })],
-    wall: [P('soft', 5, 1.5, 0.8, 0.3, 0.4, 'accent', { dir: 'normal', drag: 2.5 })],
-    trail: P('streak', 1, 0.9, 0.4, 0.2, 0.7, '#FFFFFF', { dir: 'in', att: 6 }),
-    roll: P('spark', 1, 1.2, 1, 0.07, 0.5, '#FFB25C', { att: 8 }),
+    hit: [P('soft', 14, 5, 0, 0.16, 0.13, 'secondary', { dir: 'in', drag: 0 })], // implosión de 0,12 s
+    hitEcho: { at: 0.12, size: 1.3, speed: 3 }, // y después sale el anillo violeta
+    ringAfter: true,
+    wall: [P('spark', 7, 3, 0, 0.09, 0.22, '#FFB25C', { dir: 'in', drag: 0.5 }), P('soft', 3, 3, 0, 0.16, 0.2, 'accent', { dir: 'in', drag: 0.5 })],
+    lip: [P('streak', 7, 3.5, 0, 0.22, 0.2, '#7A5CFF', { dir: 'in', drag: 0.4 })],
+    trail: P('spark', 1, 0.9, 0.4, 0.09, 0.7, '#E9DCFF', { dir: 'in', att: 6 }), // estrellas sueltas
+    roll: P('spark', 1, 1.2, 1, 0.07, 0.5, '#FFB25C', { dir: 'in', att: 8 }),
+    rest: { rate: 5, spec: P('ember', 1, 0.5, 0, 0.07, 0.9, '#FFB25C', { dir: 'in', att: 7, drag: 0.4 }) }, // motas que caen
     attractRoll: true, attractSink: true, c2: '#FF4D8D', ring: 0x7a5cff,
-    sinkDecal: { r: 0.5, col: '#000000', life: 2, add: false, op: 0.9 },
+    envelope: true, moments: true, calm: true, ribbonLook: HORIZON_RIBBON,
+    stamps: {
+      wall: { kind: STAMP.wallVortex, w: 0.8, h: 0.44, life: 0.75 },
+      floor: { kind: STAMP.floorVortex, w: 1.3, h: 1.3, life: 0.8 },
+      sink: { kind: STAMP.floorVortex, w: 2.1, h: 2.1, life: 1.75 },
+    },
   },
+  // Midas TRANSFORMA: solo rastro en el suelo, choque y hoyo.
   midas_touch: {
-    hit: [P('coin', 10, 4, 0.7, 0.13, 0.9, '#FFCF4A', { grav: 8, spin: 8 })],
-    wall: [P('coin', 4, 3, 0.5, 0.1, 0.6, '#FFCF4A', { dir: 'normal', grav: 7, spin: 8 })],
-    trail: P('spark', 1, 0.4, 1, 0.07, 0.8, '#FFCF4A', { grav: 2 }),
-    rollDecal: { r: 0.18, col: '#FFCF4A', life: 2.5, add: false, op: 0.5, every: 0.18, grows: true },
-    sinkDecal: { r: 1.5, col: '#FFCF4A', life: 6, add: false, op: 0.75 },
-    sinkFountain: P('coin', 30, 3, 0.3, 0.12, 1.1, '#FFCF4A', { dir: 'up', up: 4, grav: 8, spin: 8 }),
+    wall: [P('coin', 5, 3, 0.5, 0.12, 0.8, '#FFCF4A', { dir: 'normal', grav: 7, up: 1.6, spin: 8 }), P('ember', 7, 2.6, 0.7, 0.08, 0.6, '#FFB93A', { dir: 'normal', grav: 8, up: 1 })],
+    sinkFountain: P('coin', 26, 3, 0.3, 0.13, 1.1, '#FFCF4A', { dir: 'up', up: 4, grav: 8, spin: 8 }),
+    sinkBurst: P('spark', 10, 2.5, 0.5, 0.12, 0.8, '#FFF1B8', { dir: 'up', up: 2.5, grav: 4 }),
+    ground: { look: 'midas_touch', map: 'skins/fx/midas_trail.webp', tile: TRAIL_MAX_WIDTH * 3.27, lifetime: 3.4 },
+    calm: true,
+    stamps: {
+      wall: { kind: STAMP.wallGold, w: 0.74, h: 0.52, dy: 0.05, life: 1.7 },
+      floor: { kind: STAMP.floorGold, w: 1.3, h: 1.3, life: 1.6 },
+      sink: { kind: STAMP.floorGold, w: 1.7, h: 1.7, life: 1.75, hole: true },
+      jet: { kind: STAMP.goldJet, w: 1.15, h: 1.35, life: 1.6 },
+    },
     c2: '#B8860B',
   },
   // Skins de la colección nueva (docs: ideas_skins/_plan/spec-skins.md). Sprites del atlas actual (sin E4).
@@ -202,14 +228,27 @@ const SIG = {
 /** Solo lectura, para tests de presupuesto. */
 export const SKIN_SIG = SIG;
 
+/** Textura de un rastro de suelo (scripts/make-ground-trail.mjs): se repite a lo largo. */
+function trailTexture(path) {
+  const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
+  const tex = new THREE.TextureLoader().load(`${base}${path}`);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 // ---------------------------------------------------------------- clase
 export class SkinFX {
   /**
    * @param {THREE.Scene} scene
    * @param {object} skin  entrada de SKINS (con `fx`, `palette`)
-   * @param {{quality?: 'low'|'medium'|'high'|number}} opts
+   * @param {{quality?: 'low'|'medium'|'high'|number, groundAt?: (x: number, z: number) => number, wallGap?: number}} opts
+   * `groundAt`: altura del suelo en (x, z). `wallGap`: distancia de la posición que llega a `onWall` a la pared.
    */
-  constructor(scene, skin, { quality = 'medium' } = {}) {
+  constructor(scene, skin, { quality = 'medium', groundAt = () => 0, wallGap = BALL_R } = {}) {
+    this.groundAt = groundAt;
+    this.wallGap = wallGap;
     this.scene = scene;
     this.skin = skin;
     this.fx = skin.fx ?? {};
@@ -246,6 +285,16 @@ export class SkinFX {
     this.pointTrail = null;
     this.aura = null;
     this.shell = null;
+    this.envelope = null;
+    this.ground = null;
+    this.groundMap = null;
+    this.stamps = null;
+    this.charge = 0; // 0..1 al apuntar
+    this.boostT = 0;
+    this.discT = 0; // giro acumulado del disco
+    this.accRest = 0;
+    this.dir = new THREE.Vector3(1, 0, 0); // último sentido del avance
+    this.camAt = new THREE.Vector3(0, 1, 1);
     this.disc = null;
     this.light = null;
 
@@ -264,7 +313,7 @@ export class SkinFX {
     this.wallSpecs = sigOr('wall', pick(WALL, fx.wall === 'signature' ? 'burst' : fx.wall));
     this.wallSpecsCalm = calmList(this.wallSpecs, null);
     this.bumperSpecs = this.wallSpecs;
-    this.lipSpecs = fx.lip ? [P('soft', 1, 0, 0, 0.8, 0.25, 'glow'), P('spark', 6, 2.5, 0.8, 0.09, 0.3, 'white', { grav: 3 })] : [];
+    this.lipSpecs = fx.lip && sig.lip ? sig.lip : fx.lip ? [P('soft', 1, 0, 0, 0.8, 0.25, 'glow'), P('spark', 6, 2.5, 0.8, 0.09, 0.3, 'white', { grav: 3 })] : [];
     const style = fx.trail?.style ?? 'default';
     this.trailSpec = style === 'ribbon_particles' || style === 'shaped' ? (sig.trail ?? P(c, 1, 0.4, 1, 0.07, 0.7, 'accent', { grav: 0.8, drag: 1.2 })) : null;
     this.rollSpec = null;
@@ -279,7 +328,7 @@ export class SkinFX {
     this.flashBigSpec = P('soft', 1, 0, 0, 2.6, 0.3, 'white');
     this.sinkBurst2 = sig.sinkBurst ?? P(c, 12, 3, 0.6, 0.1, 0.7, 'accent', { dir: 'up', up: 3, grav: 6 });
     // resolver colores de antemano: `update` no debe crear Color ni arrays
-    const all = [this.flashSpec, this.flashBigSpec, this.sinkBurst2, ...this.hitSpecs, ...this.wallSpecs, ...this.lipSpecs, this.trailSpec, this.rollSpec, ...(this.sinkFountain ?? [])];
+    const all = [this.flashSpec, this.flashBigSpec, this.sinkBurst2, ...this.hitSpecs, ...this.wallSpecs, ...this.lipSpecs, this.trailSpec, this.rollSpec, sig.rest?.spec, ...(this.sinkFountain ?? [])];
     for (const s of all) if (s) this.#color(s.col);
     for (const k of ['rollDecal', 'sinkDecal']) if (sig[k]) this.#color(sig[k].col);
     this.#color('accent');
@@ -311,7 +360,7 @@ export class SkinFX {
 
     // estela: puntos en Baja y para la estela por defecto; cinta en Media/Alta
     const style = this.fx.trail?.style ?? 'default';
-    const wantRibbon = L.segments > 0 && style !== 'default';
+    const wantRibbon = L.segments > 0 && style !== 'default' && style !== 'none';
     if (wantRibbon && this.ribbonSegments !== L.segments) {
       this.ribbon?.dispose();
       const tr = this.fx.trail;
@@ -323,6 +372,7 @@ export class SkinFX {
         taper: tr.taper ?? 0.5,
         noise: ribbonNoise(style, reducedMotion()),
         wave: this.sig.wave ?? null,
+        look: this.sig.ribbonLook ?? null,
       });
       this.ribbon.waveAmp = ribbonWave(this.sig.wave, reducedMotion());
       this.ribbonSegments = L.segments;
@@ -332,14 +382,16 @@ export class SkinFX {
       this.ribbon = null;
       this.ribbonSegments = 0;
     }
-    if (!wantRibbon && !this.pointTrail) this.pointTrail = new Trail(this.scene, 28, this.fx.trail?.color ?? '#ffffff');
+    if (!wantRibbon && style !== 'none' && !this.pointTrail) this.pointTrail = new Trail(this.scene, 28, this.fx.trail?.color ?? '#ffffff');
     else if (wantRibbon && this.pointTrail) {
       this.pointTrail.dispose();
       this.pointTrail = null;
     }
 
-    // aura (Legendaria+)
-    const wantAura = L.aura && !!this.fx.aura;
+    this.#setPieces(L);
+
+    // aura (Legendaria+); la capa envolvente la sustituye
+    const wantAura = L.aura && !!this.fx.aura && !this.sig.envelope;
     if (wantAura && !this.aura) {
       const tex = softDotTexture();
       this.aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: this.skin.palette.glow === '#000000' ? this.skin.palette.accent : this.skin.palette.glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.35 }));
@@ -373,6 +425,34 @@ export class SkinFX {
       this.light = null;
     }
     if (this.disc) this.disc.visible = lv >= 1;
+  }
+
+  /** Rastro en el suelo, capa envolvente y marcas: solo si la bola los usa y con el tamaño de la calidad. */
+  #setPieces(L) {
+    const { ground, envelope, stamps } = this.sig;
+    if (ground) {
+      this.ground?.dispose();
+      this.groundMap ??= trailTexture(ground.map);
+      this.ground = new GroundTrail(this.scene, {
+        segments: L.ground, look: GROUND_LOOKS[ground.look], map: this.groundMap, groundAt: this.groundAt,
+        tile: ground.tile, lifetime: ground.lifetime, length: L.ground < 48 ? 5 : 9, sparkle: L.envelope > 0,
+      });
+    }
+    if (envelope) {
+      this.envelope?.dispose();
+      this.envelope = L.envelope ? new EnvelopeShell(this.scene, { look: ENVELOPE_LOOKS[this.skin.id], full: L.envelope > 1 }) : null;
+    }
+    if (stamps) {
+      this.stamps?.dispose();
+      this.stamps = L.stamps ? new ImpactStamp(this.scene, L.stamps) : null;
+    }
+  }
+
+  /** Marca en la pared o en el suelo. En el suelo, `y` sale del terreno. */
+  #stamp(def, x, y, z, nx = 0, ny = 1, nz = 0) {
+    if (!def || !this.stamps) return;
+    if (ny > 0.9) y = this.groundAt(x, z);
+    this.stamps.emit(def.kind, x, y, z, nx, ny, nz, def.w, def.h, def.life, this.#rnd() * 40, def.hole ? (CUP_R * 2) / def.w : 0);
   }
 
   #disposeRocks() {
@@ -411,23 +491,23 @@ export class SkinFX {
     const p = this.skin.palette;
     const c = (h) => new THREE.Color(h);
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uGrow: { value: 0 }, c0: { value: c(p.glow) }, c1: { value: c(p.accent) }, c2: { value: c(p.secondary) } },
+      uniforms: { uTime: { value: 0 }, uGrow: { value: 0 }, uCharge: { value: 0 }, c0: { value: c(p.glow) }, c1: { value: c(p.accent) }, c2: { value: c(p.secondary) } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `uniform float uTime, uGrow; uniform vec3 c0, c1, c2; varying vec2 vUv;
-        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
-        float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-          return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+      fragmentShader: `uniform float uTime, uGrow, uCharge; uniform vec3 c0, c1, c2; varying vec2 vUv;
+        ${FX_GLSL}
         void main(){
           vec2 q = vUv - 0.5; float r = length(q) * 2.0; float a = atan(q.y, q.x);
           // tres brazos en espiral que caen hacia dentro, como el disco pintado en la bola
-          float arms = 0.5 + 0.5 * sin(a * 3.0 + log(max(r, 0.05)) * 13.0 - uTime * 3.2);
-          float n = arms * arms * (0.6 + 0.8 * vn(vec2(cos(a) * 3.0 + r * 9.0, sin(a) * 3.0 - uTime)));
+          float arms = 0.5 + 0.5 * sin(a * 3.0 + log(max(r, 0.05)) * 13.0 + uTime * 3.2);
+          float n = arms * arms * (0.6 + 0.8 * vn(vec2(cos(a) * 3.0 + r * 9.0, sin(a) * 3.0 + uTime)));
           float band = smoothstep(0.3, 0.45, r) * (1.0 - smoothstep(0.75, 1.0, r));
           vec3 col = mix(c0, c1, smoothstep(0.35, 0.6, r)); col = mix(col, c2, smoothstep(0.6, 1.0, r));
           float k = band * (0.45 + 0.8 * n);
-          gl_FragColor = vec4(col * k * 2.0, k * (0.5 + 0.5 * uGrow));
+          // anillo de fotones: solo a potencia máxima (con el disco encogido queda pegado a la bola)
+          float ph = exp(-sq((r - 0.53) / 0.032)) * smoothstep(0.85, 1.0, uCharge);
+          gl_FragColor = compose(sc(0.13, 0.05, 0.26), max(k * 0.55, ph * 0.6), col * k * (0.7 + 0.35 * uGrow) + vec3(1.0, 0.97, 0.92) * ph * 1.5);
         }`,
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, premultipliedAlpha: true,
     });
     this.disc = new THREE.Mesh(new THREE.RingGeometry(BALL_R * 1.2, BALL_R * 3.4, 48, 1), mat);
     this.disc.rotation.x = -Math.PI / 2 + 0.26; // inclinado 15°
@@ -497,7 +577,8 @@ export class SkinFX {
   }
 
   #ring(x, z, size = 0.8, speed = 2.5) {
-    this.shock.emit(x, z, this.ringHex, size, speed);
+    if (this.sig.calm && reducedMotion()) return;
+    this.shock.emit(x, z, this.ringHex, size, speed, this.groundAt(x, z));
   }
 
   /** Programa un segundo anillo (eco) `e.at` segundos después; sustituye al pendiente. */
@@ -509,9 +590,10 @@ export class SkinFX {
     this.echoZ = z;
   }
 
-  #decal(x, y, z, d, scale = 1) {
+  /** Mancha a la altura del terreno. */
+  #decal(x, z, d, scale = 1) {
     const c = this.#color(d.col);
-    this.decals.emit(x, y, z, d.r * scale, c[0], c[1], c[2], d.life, d.add, d.op);
+    this.decals.emit(x, this.groundAt(x, z), z, d.r * scale, c[0], c[1], c[2], d.life, d.add, d.op);
   }
 
   // ------------------------------------------------------------ eventos
@@ -520,9 +602,11 @@ export class SkinFX {
     this.impact = 1;
     const p = Math.max(0, Math.min(1, power));
     const rm = reducedMotion();
-    if (this.fx.hit && this.fx.hit !== 'generic') this.#ring(pos.x, pos.z, 0.5 + p * 0.8, 3);
+    if (this.fx.hit && this.fx.hit !== 'generic' && !this.sig.ringAfter) this.#ring(pos.x, pos.z, 0.5 + p * 0.8, 3);
     this.#queueEcho(echoRing(this.sig.hitEcho, rm), pos.x, pos.z);
     this.#emitAll(hitList(this.hitSpecs, this.hitSpecsCalm, rm), pos.x, pos.y, pos.z, dir.x, dir.y, dir.z, p);
+    this.dir.set(dir.x, 0, dir.z);
+    this.ground?.cut();
   }
 
   /** `normal` unitaria de la pared contra la que choca. */
@@ -532,19 +616,79 @@ export class SkinFX {
     const rm = reducedMotion();
     if (wr && strength > 0.3 && !rm) this.#ring(pos.x, pos.z, wr.size, wr.speed);
     this.#emitAll(hitList(this.wallSpecs, this.wallSpecsCalm, rm), pos.x, pos.y, pos.z, normal.x, normal.y, normal.z, Math.min(1, strength));
+    this.ground?.cut(); // el rastro dobla la esquina en dos tramos
+    const g = this.wallGap;
+    this.#stamp(normal.y > 0.9 ? this.sig.stamps?.floor : this.sig.stamps?.wall, pos.x - normal.x * g, pos.y + (this.sig.stamps?.wall.dy ?? 0), pos.z - normal.z * g, normal.x, normal.y, normal.z);
   }
 
   onBumper(pos) {
     this.impact = 1;
     if (this.fx.wall && this.fx.wall !== 'generic') this.#ring(pos.x, pos.z, 0.7, 3.2);
     this.#emitAll(this.bumperSpecs, pos.x, pos.y, pos.z, 0, 1, 0, 1);
+    this.ground?.cut();
+    this.#stamp(this.sig.stamps?.floor, pos.x, pos.y, pos.z);
   }
 
   /** Bola en el labio del hoyo sin entrar. */
   onLip(pos) {
-    if (!this.lipSpecs.length) return;
+    if (!this.lipSpecs.length || (this.sig.calm && reducedMotion())) return;
     this.#emitAll(this.lipSpecs, pos.x, pos.y + 0.1, pos.z, 0, 1, 0, 1);
     this.#ring(pos.x, pos.z, 0.5, 4);
+  }
+
+  // ------------------------------------------------------------ momentos de la partida (solo bolas con `moments`)
+  /** Potencia 0..1 mientras se apunta; 0 al soltar o cancelar. Se llama en cada fotograma. */
+  onCharge(power) {
+    this.charge = this.sig.moments ? Math.max(0, Math.min(1, power)) : 0;
+  }
+
+  /** Despega por el labio de una rampa. */
+  onLaunch() {
+    this.ground?.cut();
+  }
+
+  /** Vuelve a tocar el suelo; `strength` 0..1. */
+  onLand(pos, strength) {
+    this.ground?.cut();
+    if (!this.sig.moments || strength < 0.15) return;
+    this.impact = Math.max(this.impact, strength);
+    this.#ring(pos.x, pos.z, 0.4 + strength * 0.7, 3);
+    this.#stamp(this.sig.stamps?.floor, pos.x, pos.y, pos.z);
+  }
+
+  /** Pisa un acelerador: la capa envolvente sube un tramo. */
+  onBoost() {
+    if (this.sig.moments) this.boostT = BOOST_SECONDS;
+  }
+
+  /** Suelo que pisa: 'grass' | 'sand' | 'ice'. Lo usarán los rastros de suelo que cambien con él. */
+  onSurface(kind) {
+    this.surface = kind;
+  }
+
+  /** Cae al agua, lava, agujero o fuera en `pos`: despedida corta; nada queda colgado al volver la bola a su sitio. */
+  onHazard(kind, pos) {
+    this.ground?.clear();
+    if (!this.sig.moments) return;
+    this.ribbon?.clear();
+    this.envelope?.clear();
+    this.#emitAll(hitList(this.hitSpecs, this.hitSpecsCalm, reducedMotion()), pos.x, pos.y, pos.z, 0, 1, 0, 1);
+    this.#ring(pos.x, pos.z, 0.9, 2.5);
+  }
+
+  /** Cruza un portal o entra en un tubo: la estela se corta en `from` y renace en `to`. */
+  onPortal(from, to) {
+    this.ground?.cut();
+    if (!this.sig.moments) return;
+    this.ribbon?.clear();
+    const list = hitList(this.wallSpecs, this.wallSpecsCalm, reducedMotion());
+    this.#emitAll(list, from.x, from.y, from.z, 0, 1, 0, 1);
+    this.#emitAll(list, to.x, to.y, to.z, 0, 1, 0, 1);
+  }
+
+  /** La bola se para: la capa vuelve a reposo. */
+  onRest() {
+    this.boostT = 0;
   }
 
   /** Embocada: secuencia cinemática de ~1.2 s en `update`. */
@@ -560,7 +704,16 @@ export class SkinFX {
     if (this.sinkFountain) this.#emitAll(hitList(this.sinkFountain, this.sinkFountainCalm, rm), cup.x, cup.y + 0.1, cup.z, 0, 1, 0, 1);
     if (k === 'cinematic' || k === 'transform') {
       if (!rm) this.#emit(this.flashSpec, cup.x, cup.y + 0.3, cup.z, 0, 1, 0, 1);
-      if (this.sig.sinkDecal && sinkDecalAllowed(this.sig, rm)) this.#decal(cup.x, 0, cup.z, this.sig.sinkDecal);
+      if (this.sig.sinkDecal && sinkDecalAllowed(this.sig, rm)) this.#decal(cup.x, cup.z, this.sig.sinkDecal);
+    }
+    const st = this.sig.stamps;
+    if (st) {
+      this.#stamp(st.sink, cup.x, cup.y, cup.z);
+      if (st.jet && !rm) {
+        // de pie sobre el hoyo, mirando a la cámara
+        const dx = this.camAt.x - cup.x, dz = this.camAt.z - cup.z, l = Math.sqrt(dx * dx + dz * dz) || 1;
+        this.#stamp(st.jet, cup.x, this.groundAt(cup.x, cup.z) + st.jet.h / 2, cup.z, dx / l, 0, dz / l);
+      }
     }
     if (this.sig.attractSink && !rm) {
       this.particles.attract.copy(cup);
@@ -583,11 +736,28 @@ export class SkinFX {
     this.t = t;
     this.impact = Math.max(0, this.impact - dt / 0.3);
     const sN = (this.speedN = Math.min(1, speed / 12));
+    const gy = this.groundAt(pos.x, pos.z);
+    this.particles.floorY = this.sinkT >= 0 ? this.groundAt(this.sinkPos.x, this.sinkPos.z) : gy;
+    this.camAt.copy(camera.position);
+    this.boostT = Math.max(0, this.boostT - dt);
+    const vFx = fxSpeed(speed, this.boostT);
+    if (moving) {
+      const mx = pos.x - this.lastPos.x, my = pos.y - this.lastPos.y, mz = pos.z - this.lastPos.z;
+      const ml = Math.sqrt(mx * mx + my * my + mz * mz);
+      if (ml > 1e-4 && ml < 1.5) this.dir.set(mx / ml, my / ml, mz / ml);
+    }
+    if (this.ground) this.ground.update(t, dt, pos, moving && this.sinkT < 0, pos.y - gy < BALL_R + 0.08, ctx.cup ?? null, rm);
+    if (this.envelope) this.envelope.update(t, dt, pos, this.dir, moving && this.sinkT < 0 ? envelopeOn(vFx) : 0, mythicOn(vFx), this.impact, rm);
+    if (this.stamps) this.stamps.update(t, dt, rm);
 
     if (this.ribbon) {
       this.ribbon.mat.uniforms.uNoise.value = ribbonNoise(this.ribbonStyle, rm); // sigue la bandera si cambia en caliente
       this.ribbon.waveAmp = ribbonWave(this.sig.wave, rm);
       this.ribbon.update(t, dt, pos, moving, camera.position);
+      if (this.sig.ribbonLook) {
+        this.ribbon.mat.uniforms.uFade.value = ribbonFade(vFx) * (this.sinkT >= 0 ? Math.max(0, 1 - this.sinkT / 0.3) : 1); // el hoyo se la traga
+        if (rm) this.ribbon.mat.uniforms.uTime.value = 0;
+      }
     }
     if (this.pointTrail) this.pointTrail.update(pos, moving);
 
@@ -604,10 +774,13 @@ export class SkinFX {
     }
     if (this.disc) {
       this.disc.position.copy(pos);
-      if (!rm) this.disc.rotation.z += dt * 1.2;
-      this.disc.material.uniforms.uTime.value = rm ? STILL_TIME : t;
+      const fast = 1 + this.charge * 3 + this.state * 0.2;
+      this.discT += dt * fast;
+      if (!rm) this.disc.rotation.z += dt * 1.2 * fast;
+      this.disc.material.uniforms.uTime.value = rm ? STILL_TIME : this.discT;
+      this.disc.material.uniforms.uCharge.value = this.charge;
       this.disc.material.uniforms.uGrow.value = Math.min(1, this.state / 5);
-      this.disc.scale.setScalar(1 + this.state * 0.08);
+      this.disc.scale.setScalar((1 + this.state * 0.08) * (1 - this.charge * 0.3));
     }
     this.particles.attract.copy(this.sinkT >= 0 && this.sinkT < 0.8 && this.sig.attractSink ? this.sinkPos : pos);
     this.particles.attractOn = !rm && (this.sig.attractRoll === true || (this.sinkT >= 0 && this.sinkT < 0.8));
@@ -646,8 +819,18 @@ export class SkinFX {
         this.accDecal += dt;
         if (this.accDecal >= rd.every) {
           this.accDecal = 0;
-          this.#decal(pos.x, 0, pos.z, rd, rd.grows ? 1 + this.state * 0.4 : 1);
+          this.#decal(pos.x, pos.z, rd, rd.grows ? 1 + this.state * 0.4 : 1);
         }
+      }
+    }
+
+    // reposo: motas sueltas
+    const rs = this.sig.rest;
+    if (rs && !moving && !rm && this.sinkT < 0) {
+      this.accRest += dt * rs.rate * (1 + this.charge * 2);
+      while (this.accRest >= 1) {
+        this.accRest -= 1;
+        this.#emit(rs.spec, pos.x, pos.y, pos.z, 0, 0, 0, 1);
       }
     }
 
@@ -705,6 +888,9 @@ export class SkinFX {
     if (this.aura) dc++;
     if (this.shell) dc++;
     if (this.disc?.visible) dc++;
+    if (this.ground?.obj.visible) dc++;
+    if (this.envelope?.obj.visible) dc++;
+    if (this.stamps?.obj.visible) dc++;
     if (this.rocks?.mesh.visible) dc++;
     return { level: this.level, particles: this.particles.n, particleLimit: this.particles.limit, persistentDrawCalls: dc, decalLimit: this.decals.limit };
   }
@@ -714,6 +900,10 @@ export class SkinFX {
     this.particles.clear();
     this.decals.clear();
     this.ribbon?.clear();
+    this.ground?.clear();
+    this.envelope?.clear();
+    this.stamps?.clear();
+    this.charge = this.boostT = this.accRest = 0;
     this.rocks?.clear();
     this.lastPos.set(1e9, 0, 1e9); // evita un salto de velocidad al reaparecer
     this.sinkT = -1;
@@ -728,6 +918,10 @@ export class SkinFX {
     this.disposed = true;
     this.ribbon?.dispose();
     this.pointTrail?.dispose();
+    this.ground?.dispose();
+    this.groundMap?.dispose();
+    this.envelope?.dispose();
+    this.stamps?.dispose();
     this.#disposeRocks();
     if (this.aura) this.#disposeAura();
     if (this.shell) this.#disposeShell();

@@ -28,6 +28,10 @@ Para un mapa, además:
 - Mide la dificultad con `node scripts/difficulty-lab.mjs "<nombre>"`.
 - Añade sus tests, pasa `pnpm test` y míralo jugando en el navegador antes de darlo por terminado.
 
+## Preferencias de trabajo del compañero (`la-chaqueta-bionica`)
+
+- Navegar, leer y visualizar ficheros SIEMPRE con agentes Haiku (`Agent` con `model: "haiku"`, tipo `Explore`). El modelo principal decide, escribe y revisa; no explora por su cuenta.
+
 ## Gestor de paquetes
 
 Usa siempre **pnpm** (`pnpm install`, `pnpm test`, `pnpm exec`, `pnpm dlx`). Nunca `npm` ni `npx`; no crees `package-lock.json`. Detalle en `02-DOCS/wiki/harness/decisions.md`.
