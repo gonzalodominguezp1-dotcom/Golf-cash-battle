@@ -172,6 +172,8 @@ void main() {
   vUv = uv;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
+// con `look`: x es el avance real por la cinta (sin saltos al fijar puntos) y vDist, los metros recorridos
+const RIBBON_LOOK_VERT = RIBBON_VERT.replace('varying vec2 vUv;', 'attribute float aDist;\nvarying vec2 vUv;\nvarying float vDist;').replace('vUv = uv;', 'vUv = uv;\n  vDist = aDist;');
 const RIBBON_FRAG = `
 uniform float uTime;
 uniform float uNoise;
@@ -216,6 +218,9 @@ export class RibbonTrail {
     this.count = 0;
     this.pos = new Float32Array(n * 3);
     this.ages = new Float32Array(n);
+    this.look = !!look;
+    this.dist = new Float32Array(n); // metros recorridos en cada punto
+    this.maxLen = (n - 1) * step;
     this.tan = new THREE.Vector3();
     this.cam = new THREE.Vector3();
     this.side = new THREE.Vector3();
@@ -230,10 +235,16 @@ export class RibbonTrail {
     }
     geo.setAttribute('position', this.vp);
     geo.setAttribute('color', this.vc);
-    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    this.vu = new THREE.BufferAttribute(uv, 2);
+    geo.setAttribute('uv', this.vu);
+    if (look) {
+      this.vu.setUsage(THREE.DynamicDrawUsage);
+      this.vd = new THREE.BufferAttribute(new Float32Array(n * 2), 1).setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute('aDist', this.vd);
+    }
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     this.mat = new THREE.ShaderMaterial({
-      vertexShader: RIBBON_VERT,
+      vertexShader: look ? RIBBON_LOOK_VERT : RIBBON_VERT,
       fragmentShader: look ?? RIBBON_FRAG, // `look`: fragmento propio de la bola, con alfa premultiplicado
       uniforms: { uTime: { value: 0 }, uNoise: { value: noise }, uFade: { value: 1 } },
       transparent: true,
@@ -264,11 +275,13 @@ export class RibbonTrail {
         if (this.count === 1 || dx * dx + dy * dy + dz * dz > this.step2) {
           P.copyWithin(3, 0, (n - 1) * 3);
           A.copyWithin(1, 0, n - 1);
+          this.dist.copyWithin(1, 0, n - 1);
           this.count = Math.min(this.count + 1, n);
         }
       }
       P[0] = pos.x; P[1] = pos.y; P[2] = pos.z;
       A[0] = 0;
+      if (this.count > 1) this.dist[0] = this.dist[1] + Math.sqrt((P[0] - P[3]) ** 2 + (P[1] - P[4]) ** 2 + (P[2] - P[5]) ** 2);
     }
     const cnt = this.count;
     this.obj.visible = cnt >= 2;
@@ -299,9 +312,29 @@ export class RibbonTrail {
       vp[v + 3] = cx - this.side.x * w; vp[v + 4] = cy - this.side.y * w; vp[v + 5] = cz - this.side.z * w;
       vc[c] = vc[c + 4] = col.r; vc[c + 1] = vc[c + 5] = col.g; vc[c + 2] = vc[c + 6] = col.b;
       vc[c + 3] = vc[c + 7] = alpha;
+      if (this.look) {
+        const old = A[i] / this.lifetime, x = Math.max(old, (this.dist[0] - this.dist[i]) / this.maxLen, i === cnt - 1 ? 1 : 0);
+        this.vu.array[i * 4] = this.vu.array[i * 4 + 2] = Math.min(1, x);
+        this.vd.array[i * 2] = this.vd.array[i * 2 + 1] = this.dist[i];
+        vc[c + 3] = vc[c + 7] = 1 - old * old;
+      }
     }
+    if (this.look) this.vu.needsUpdate = this.vd.needsUpdate = true;
     this.vp.needsUpdate = this.vc.needsUpdate = true;
     this.geo.setDrawRange(0, (cnt - 1) * 6);
+  }
+
+  /** Punto de la cinta a `d` metros por detrás de la cabeza; false si la cinta no llega. */
+  at(d, out) {
+    const P = this.pos, D = this.dist;
+    for (let i = 1; i < this.count; i++) {
+      const b = D[0] - D[i];
+      if (b < d) continue;
+      const a = D[0] - D[i - 1], k = b > a ? (d - a) / (b - a) : 0, o = i * 3, q = o - 3;
+      out.set(P[q] + (P[o] - P[q]) * k, P[q + 1] + (P[o + 1] - P[q + 1]) * k, P[q + 2] + (P[o + 2] - P[q + 2]) * k);
+      return true;
+    }
+    return false;
   }
 
   clear() {

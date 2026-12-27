@@ -26,7 +26,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [Circuito Ángel Burgueño, entorno nuevo](ftd/mapa-burgueno-entorno.md): karting español rehecho en Blender, misma pista.
 - [Conducción en el modo carrera](ftd/carrera-conduccion.md): mantener pulsado para avanzar, volante, rebote suave y cámara cercana (en curso).
 - [Publicidad propia en los circuitos](ftd/carreras-publi-propia.md): carteles solo de Golf Cash Battle y sin pintadas en el asfalto.
-- [Efectos de las bolas míticas](ftd/bolas-miticas-efectos.md): rastro de Midas, capa y estela de Horizonte, choque y hoyo; falta el visto bueno (en curso).
+- [Efectos de las bolas míticas](ftd/bolas-miticas-efectos.md): las cinco, con choques que se doblan sobre el muro; falta el visto bueno (en curso).
 - [Retirar los mapas más sencillos](ftd/retirar-mapas-simples.md): fuera ocho hoyos; quedan 11, 8 en el sorteo.
 - [Banderín con el logo en todos los mapas](ftd/banderin-logo-todos-los-mapas.md): sin telas lisas ni a cuadros; fotos de Mapas regeneradas.
 

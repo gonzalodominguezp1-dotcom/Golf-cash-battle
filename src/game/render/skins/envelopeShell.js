@@ -66,6 +66,43 @@ export const ENVELOPE_LOOKS = {
   gl_FragColor = compose(sc(0.16, 0.05, 0.32), a, glow);`,
 };
 
+// silueta de gota común: q (coordenada comprimida por detrás), rr (radio) y ang (0 = hacia atrás)
+const DROP = (tail) => `
+  float r = length(vP), st = uOn * vLen, bx = max(vP.x, 0.0);
+  vec2 q = vec2(vP.x > 0.0 ? vP.x / (1.0 + st * ${tail}) : vP.x, vP.y * (1.0 + st * bx * 0.10));
+  float rr = length(q), ang = abs(atan(q.y, q.x));
+  float outside = smoothstep(0.98, 1.06, r), on = uOn * outside;`;
+
+/** Ánima: dos velos de seda finos, abiertos por detrás. */
+ENVELOPE_LOOKS.anima_errante = `${DROP('(1.3 + uMythic)')}
+  float open = smoothstep(0.10, 0.85, ang);
+  float a = 0.0; vec3 glow = vec3(0.0), base = vec3(0.0);
+  for (int i = 0; i < 3; i++) {
+    float f = float(i), w = 0.10 + 0.05 * f;
+    float c = 1.10 + 0.13 * f + 0.07 * sin(ang * (2.0 + f) - uTime * (1.6 + 0.5 * f) + f * 2.0) * smoothstep(0.0, 1.5, bx + 0.4);
+    float d = (rr - c) / w, v = smoothstep(-0.9, -0.1, d) * fall(-0.1, 1.6, d);  // canto nítido por dentro, velo por fuera
+    vec3 col = i == 1 ? sc(0.30, 0.90, 0.98) : sc(0.68, 0.52, 1.0);
+    float m = v * open * (0.62 - 0.12 * f);
+    a = max(a, m * 0.62); base = max(base, col * 0.7 * m); glow += col * m * 0.34;
+  }
+  if (a < 0.004) discard;
+  gl_FragColor = compose(base / max(a, 0.05), a * on, glow * on * (1.0 + uImpact * 0.4));`;
+
+/** Marea: burbuja de agua con la proa gruesa y crestas de espuma que rompen hacia atrás. */
+ENVELOPE_LOOKS.abyssal_tide = `${DROP('(0.8 + uMythic * 0.8)')}
+  float n = vn(vec2(ang * 3.2 + sign(vP.y) * 5.0, rr * 3.0 - uTime * 3.0)), n2 = vn(vec2(vP.x * 2.2 - uTime * 5.0, vP.y * 2.4));
+  float rear = smoothstep(2.4, 0.5, ang);
+  float thick = 0.20 + 0.10 * sin(ang * 3.0) + rear * (0.20 + 0.75 * n * st);
+  float x = (rr - 1.02) / thick;
+  float body = smoothstep(0.0, 0.10, x) * fall(0.86, 1.0, x);
+  float edge = body * smoothstep(0.62, 0.92, x), inner = body * fall(0.05, 0.25, x);
+  float hollow = rear * smoothstep(0.35, 0.65, n2) * smoothstep(1.2, 2.4, vP.x);  // se rompe en dedos
+  body *= 1.0 - hollow; edge *= 1.0 - hollow;
+  float foam = clamp(edge * (0.55 + 0.7 * n2) + hollow * 0.0, 0.0, 1.0);
+  vec3 base = mix(mix(sc(0.03, 0.34, 0.48), sc(0.12, 0.74, 0.76), n), sc(0.94, 1.0, 1.0), foam);
+  if (body < 0.004) discard;
+  gl_FragColor = compose(base, body * on * (0.62 + 0.3 * foam), (sc(0.45, 1.0, 0.98) * inner * 0.5 + vec3(1.0) * edge * n * 0.22) * on);`.replace('smoothstep(2.4, 0.5, ang)', 'fall(0.5, 2.4, ang)');
+
 export class EnvelopeShell {
   /** `full`: versión de Alta (más ruido y rasgo mítico). */
   constructor(scene, { look, full = false }) {

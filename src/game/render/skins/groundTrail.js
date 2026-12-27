@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BALL_R, CUP_R } from '../../physics.js';
-import { FX_GLSL } from './mythicGlsl.js';
+import { FX_GLSL, LIQUID_GLSL } from './mythicGlsl.js';
 
 // Rastro pegado al suelo (Midas y Platino): una cinta plana, una llamada de dibujo. Cada borde lleva la altura real del
 // terreno. Los puntos se quedan quietos donde pasó la bola y envejecen; el shader hace el resto con la edad.
@@ -31,7 +31,8 @@ uniform vec2 uBall;
 uniform vec3 uCup;
 varying vec3 vInfo;
 varying vec3 vP;
-${FX_GLSL}`;
+${FX_GLSL}
+${LIQUID_GLSL}`;
 
 /** Aspecto por bola: cuerpo de main(). `cup` y `contact` (sombra bajo la bola) ya vienen calculados. */
 export const GROUND_LOOKS = {
@@ -57,19 +58,22 @@ export const GROUND_LOOKS = {
   float a = max(body * keep, bed) * cup;
   vec3 base = mix(sc(0.24, 0.13, 0.04), col, body * keep) * contact;
   #ifdef SPARKLE
-    // relieve: la cinta se abomba en el centro y el dibujo del oro hace de rugosidad
-    vec3 w = vec3(0.3, 0.6, 0.1);
+    // oro con volumen: se abomba de lado a lado y refleja el cielo como el de los choques
+    vec3 w = vec3(0.3, 0.6, 0.1), px = dFdx(vP), py = dFdy(vP);
+    vec2 du = vec2(dFdx(vInfo.x), dFdy(vInfo.x)), dv = vec2(dFdx(vInfo.y), dFdy(vInfo.y));
+    float det = sign(du.x * dv.y - du.y * dv.x);
+    vec3 T = (px * dv.y - py * dv.x) * det, L = (py * du.x - px * du.y) * det;
+    T /= max(length(T), 1e-6); L /= max(length(L), 1e-6);
+    vec3 up = cross(T, L); up *= sign(up.y + 1e-5);
     float hx = dot(texture2D(uMap, uv + vec2(0.03, 0.0)).rgb, w) - lum, hy = dot(texture2D(uMap, uv + vec2(0.0, 0.008)).rgb, w) - lum;
-    vec3 nrm = normalize(vec3((vInfo.x - 0.5) * 3.4 - hx * 2.5, 1.0, -hy * 2.5));
-    float dif = clamp(dot(nrm, vec3(-0.46, 0.84, 0.28)), 0.0, 1.0);
-    col *= 0.55 + 0.6 * dif;
-    float spec = pow(dif, 22.0) * (1.0 - 0.5 * k);
-  #else
-    float spec = 0.0;
+    float side = (vInfo.x - 0.5) * 3.4, bulge = side * side * side * 1.5 + side * 0.35;
+    vec3 nrm = normalize(up + T * (bulge - hx * 1.6) - L * hy * 1.6);
+    vec3 liquid = goldLit(nrm, normalize(cameraPosition - vP), 0.62 + 0.5 * shine);
+    col = mix(col, liquid * mix(vec3(1.0), sc(0.86, 0.66, 0.50), smoothstep(0.35, 0.85, k)), 0.62);
   #endif
   // reflejo de metal líquido que recorre el oro
   float sheen = pow(0.5 + 0.5 * sin(vInfo.y * 7.0 + vInfo.x * 5.0 + lum * 9.0 - uTime * 1.6 * (1.0 - uStill)), 6.0);
-  vec3 glow = (sc(1.0, 0.90, 0.58) * body * (spec * 0.4 + shine * 0.22 + sheen * shine * 0.6) * (1.0 - 0.6 * k) + sc(1.0, 0.78, 0.30) * rim * (0.35 + hot) + sc(1.0, 0.62, 0.15) * body * hot * 0.35) * keep * cup * contact;
+  vec3 glow = (sc(1.0, 0.90, 0.58) * body * (shine * 0.12 + sheen * shine * 0.45) * (1.0 - 0.6 * k) + sc(1.0, 0.78, 0.30) * rim * (0.35 + hot) + sc(1.0, 0.62, 0.15) * body * hot * 0.35) * keep * cup * contact;
   #ifdef SPARKLE
     vec2 g = vec2(vInfo.x * 9.0, vInfo.y * 17.0), id = floor(g), f = fract(g) - 0.5;
     float tw = pow(max(0.0, sin(uTime * 2.6 + h21(id) * 40.0)), 14.0) * step(0.84, h21(id + 3.1)) * (1.0 - uStill);
@@ -77,6 +81,22 @@ export const GROUND_LOOKS = {
   #endif
   gl_FragColor = compose(base, a, glow);`,
 };
+
+GROUND_LOOKS.prestigio_platino = `
+  float k = vInfo.z;
+  vec4 t = texture2D(uMap, vec2(vInfo.x, vInfo.y / uTile));
+  float lum = dot(t.rgb, vec3(0.3, 0.6, 0.1));
+  float fresh = exp(-k * 7.0);
+  // cada medallón se apaga entero, en orden: del más viejo al más nuevo
+  float a = t.a * fall(0.62, 1.0, k);
+  // pulso de luz que recorre los raíles
+  float run = pow(0.5 + 0.5 * sin(vInfo.y * 4.2 + uTime * 4.0 * (1.0 - uStill)), 10.0);
+  float u = abs(vInfo.x - 0.5) * 2.0;
+  float bed = fall(0.55, 0.94, u) * 0.40 * fall(0.55, 0.95, k);
+  vec3 col = mix(t.rgb * t.rgb * 1.15, t.rgb, 0.35); // más contraste: se lee sobre el césped
+  float cover = max(a * 0.96, bed) * cup;
+  vec3 glow = (sc(0.45, 0.95, 0.92) * (0.10 + fresh * 0.7 + run * 0.38) * t.a * lum + vec3(1.0) * fresh * fresh * t.a * 0.22) * cup * contact * fall(0.6, 1.0, k);
+  gl_FragColor = compose(mix(sc(0.07, 0.20, 0.27), col * contact, clamp(t.a * 1.25, 0.0, 1.0)), cover, glow);`;
 
 export class GroundTrail {
   /**

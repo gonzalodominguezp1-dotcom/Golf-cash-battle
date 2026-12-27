@@ -16,6 +16,7 @@ import { modelFarOf } from './render/courseModelRules.js';
 import { createMinimap } from './render/minimap.js';
 import { createCyberFx } from './render/cyberpunkFx.js';
 import { ballPose, groundHeight, surfaceHeight } from './render/terrain.js';
+import { fitWall } from './render/skins/wallFit.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -1404,7 +1405,7 @@ export class GolfGame {
 
     this.particles = new Particles(scene);
     // efectos de la skin: estela, impactos, aura y embocada (sustituyen al Trail genérico)
-    this.skinFx = new SkinFX(scene, this.skin, { quality: fxLevel, groundAt: (x, z) => (this.course ? surfaceHeight(this.course, x, z) : 0) });
+    this.skinFx = new SkinFX(scene, this.skin, { quality: fxLevel, groundAt: (x, z) => (this.course ? surfaceHeight(this.course, x, z) : 0), wallAt: (x, z, nx, nz, out) => !!this.segs && fitWall(this.segs, x, z, nx, nz, out) });
     this.fxCtx = { pos: this.ballRoot.position, speed: 0, moving: false, camera: this.camera, cup: null };
     this.matCtx = { speed: 0, impact: 0, state: 0 };
     this.aimDots = new AimDots(scene);
@@ -2719,7 +2720,7 @@ export class GolfGame {
     this.fxCtx.speed = speed;
     this.fxCtx.moving = speed > 0.5;
     this.fxCtx.cup = this.race ? null : this.course.cup;
-    this.skinFx.onCharge(isMoving(this.ball) || this.sunk ? 0 : this.power);
+    this.skinFx.onCharge(isMoving(this.ball) || this.sunk ? 0 : this.power, this.yaw);
     this.skinFx.update(this.t, dt, this.fxCtx);
     this.matCtx.speed = this.skinFx.speedN;
     this.matCtx.impact = this.skinFx.impact;

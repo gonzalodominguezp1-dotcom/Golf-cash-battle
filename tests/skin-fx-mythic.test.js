@@ -7,6 +7,7 @@ import { SKINS, skinById } from '../src/progress/skins.js';
 import { skinEvolution } from '../src/progress/skinEvolution.js';
 import { envelopeOn, mythicOn, setReducedMotionForTests } from '../src/game/render/skins/fxRules.js';
 import { TRAIL_MAX_WIDTH } from '../src/game/render/skins/groundTrail.js';
+import { WALL_VIEW_D, WALL_VIEW_H, fitWall } from '../src/game/render/skins/wallFit.js';
 import { SkinFX } from '../src/game/render/skins/skinFx.js';
 
 installCanvasStub();
@@ -14,6 +15,7 @@ afterEach(() => setReducedMotionForTests(null));
 
 const DT = 1 / 60;
 const QUALITIES = ['low', 'medium', 'high'];
+const MYTHIC = ['event_horizon', 'midas_touch', 'anima_errante', 'abyssal_tide', 'prestigio_platino'];
 const NORMAL = new THREE.Vector3(-1, 0, 0);
 
 /** SkinFX con una bola que rueda en línea recta por un suelo a la altura `h`. */
@@ -73,9 +75,9 @@ test('Midas y Platino no crean estela, capa envolvente ni aura en ninguna calida
   }
 });
 
-test('Horizonte lleva estela y capa envolvente, y nada en el suelo', () => {
-  for (const [q, env] of [['low', false], ['medium', true], ['high', true]]) {
-    const { fx } = rig('event_horizon', q);
+test('Horizonte, Ánima y Marea llevan estela y capa envolvente, y nada en el suelo', () => {
+  for (const id of ['event_horizon', 'anima_errante', 'abyssal_tide']) for (const [q, env] of [['low', false], ['medium', true], ['high', true]]) {
+    const { fx } = rig(id, q);
     assert.equal(fx.ground, null);
     assert.equal(!!fx.envelope, env, q);
     assert.ok(fx.ribbon || fx.pointTrail, q);
@@ -86,7 +88,7 @@ test('Horizonte lleva estela y capa envolvente, y nada en el suelo', () => {
 
 test('presupuesto: segmentos, marcas y llamadas persistentes por calidad', () => {
   const MAX = { low: 2, medium: 5, high: 7 }, SEG = { low: 24, medium: 48, high: 96 }, ST = { low: 0, medium: 3, high: 6 }, PART = { low: 40, medium: 120, high: 300 };
-  for (const id of ['midas_touch', 'event_horizon']) for (const q of QUALITIES) {
+  for (const id of MYTHIC) for (const q of QUALITIES) {
     const r = rig(id, q);
     let peak = 0;
     const look = () => { const s = r.fx.stats(); peak = Math.max(peak, s.persistentDrawCalls); assert.ok(s.particles <= PART[q]); };
@@ -119,10 +121,12 @@ test('altura real del suelo en rastro, anillos, manchas y marcas', () => {
   r.run(0.4, 6);
   for (let i = 0; i < r.fx.ground.count; i++) assert.ok(Math.abs(r.fx.ground.E[i * 6 + 1] - 2) < 0.05);
   r.fx.onSink(new THREE.Vector3(0, 2, 0));
-  assert.ok(r.fx.shock.items.some((it) => it.life > 0 && Math.abs(it.m.position.y - 2) < 0.05));
   const m = new THREE.Matrix4();
   r.fx.stamps.obj.getMatrixAt(0, m);
   assert.ok(Math.abs(m.elements[13] - 2) < 0.05);
+  assert.ok(Math.abs(r.fx.sheet.obj.position.y - 2) < 0.05);
+  r.run(1.2);
+  for (const s of r.fx.solids) for (let i = 0; i < s.n; i++) assert.ok(s.p[i * 3 + 1] > 1.95, `${s.kind} bajo el suelo`);
   r.fx.dispose();
   // una bola con manchas de siempre: solo cambia la altura
   const f = rig('supernova_solar', 'high', 2);
@@ -155,7 +159,7 @@ test('el rastro se corta en pared, salto y portal, y se vacía al caer al agua',
 
 test('reducir movimiento: sin anillos, destellos ni ecos; queda un rastro quieto', () => {
   setReducedMotionForTests(true);
-  for (const id of ['midas_touch', 'event_horizon']) {
+  for (const id of MYTHIC) {
     const r = rig(id, 'high');
     const quiet = () => {
       assert.equal(r.fx.shock.activeCount(), 0, `${id}: anillo`);
@@ -178,14 +182,15 @@ test('reducir movimiento: sin anillos, destellos ni ecos; queda un rastro quieto
 });
 
 test('la embocada ha terminado a los 1,8 s', () => {
-  for (const id of ['midas_touch', 'event_horizon']) {
+  for (const id of MYTHIC) {
     const r = rig(id, 'high');
     r.fx.onSink(new THREE.Vector3(0, 0, 0));
     r.run(0.1);
     assert.ok(r.fx.stamps.alive > 0, id);
     let drawn = 0;
     r.run(1.75, 0);
-    drawn = r.fx.stamps.alive + r.fx.shock.activeCount();
+    drawn = r.fx.stamps.alive + r.fx.shock.activeCount() + r.fx.solids.reduce((n, x) => n + x.n, 0);
+    for (const k of ['sheet', 'souls', 'jellies', 'rings', 'ghosts']) assert.ok(!r.fx[k]?.obj.visible, `${id}: ${k}`);
     assert.equal(drawn, 0, id);
     assert.equal(r.fx.sinkT, -1, id);
     r.fx.dispose();
@@ -193,7 +198,7 @@ test('la embocada ha terminado a los 1,8 s', () => {
 });
 
 test('reset lo vacía todo y dispose libera geometrías, materiales y texturas', () => {
-  for (const id of ['midas_touch', 'prestigio_platino', 'event_horizon']) for (const q of QUALITIES) {
+  for (const id of MYTHIC) for (const q of QUALITIES) {
     const r = rig(id, q);
     everyMoment(r);
     r.fx.onSink(r.pos);
@@ -206,7 +211,7 @@ test('reset lo vacía todo y dispose libera geometrías, materiales y texturas',
     assert.equal(r.fx.charge, 0);
     const pending = new Set();
     const watch = (x) => { if (x && !pending.has(x)) { pending.add(x); x.addEventListener('dispose', () => pending.delete(x)); } };
-    for (const p of [r.fx.ground, r.fx.envelope, r.fx.stamps, r.fx.ribbon, r.fx.disc && { geo: r.fx.disc.geometry, mat: r.fx.disc.material }]) if (p) { watch(p.geo); watch(p.mat); }
+    for (const p of [r.fx.ground, r.fx.envelope, r.fx.stamps, r.fx.ribbon, ...r.fx.solids, r.fx.sheet, r.fx.ghosts, r.fx.souls, r.fx.jellies, r.fx.rings, r.fx.pool && { geo: r.fx.pool.geometry, mat: r.fx.pool.material }, r.fx.disc && { geo: r.fx.disc.geometry, mat: r.fx.disc.material }]) if (p) { watch(p.geo); watch(p.mat); }
     if (r.fx.groundMap) watch(r.fx.groundMap);
     r.fx.dispose();
     assert.equal(pending.size, 0, `${id} ${q}: sin liberar`);
@@ -258,5 +263,49 @@ test('evolución: una por hoyo al par o mejor, tope 5 y solo en míticas', () =>
   r.run(0.05);
   assert.equal(r.fx.disc.material.uniforms.uGrow.value, 1);
   assert.ok(r.fx.disc.scale.x > 1.3);
+  r.fx.dispose();
+});
+
+test('la marca se ajusta al muro golpeado: cara, extremos, suelo y canto', () => {
+  const out = {};
+  // muro de 2 m a lo largo de z; la bola llega por la izquierda, a 0,5 m de un extremo
+  const segs = [[[0, 0], [0, 2]], [[5, 5], [9, 5]]];
+  assert.ok(fitWall(segs, -0.28, 0.5, -1, 0, out));
+  assert.ok(Math.abs(out.x + 0.15) < 1e-9 && Math.abs(out.z - 0.5) < 1e-9);
+  assert.deepEqual([out.nx, Math.abs(out.nz)], [-1, 0]);
+  // la derecha es (nz, -nx) = +z: queda el resto del muro más medio grueso
+  assert.ok(Math.abs(out.right - 1.65) < 1e-9 && Math.abs(out.left - 0.65) < 1e-9);
+  // un muro que sigue recto en otro tramo cuenta entero
+  assert.ok(fitWall([[[0, 0], [0, 2]], [[0, 2], [0.1, 4]]], -0.28, 1.9, -1, 0, out));
+  assert.ok(out.right > 2);
+  // aspa o bloque móvil: no hay muro fijo cerca
+  assert.equal(fitWall(segs, 3, 3, -1, 0, out), false);
+
+  const scene = new THREE.Scene();
+  const fx = new SkinFX(scene, skinById('midas_touch'), { quality: 'high', groundAt: () => 1, wallAt: (x, z, nx, nz, o) => fitWall(segs, x, z, nx, nz, o) });
+  fx.onWall(1, new THREE.Vector3(-0.28, 1 + BALL_R, 0.5), NORMAL);
+  const { fit, size } = fx.stamps;
+  assert.ok(Math.abs(fit.getX(0) - BALL_R) < 1e-6, 'suelo');
+  assert.ok(Math.abs(fit.getY(0) - (WALL_VIEW_H - BALL_R)) < 1e-6, 'canto');
+  assert.ok(Math.abs(size.getZ(0) - WALL_VIEW_D) < 1e-6 && size.getW(0) === 1);
+  // contra algo que se mueve, la marca va al suelo
+  fx.onWall(1, new THREE.Vector3(3, 1 + BALL_R, 3), NORMAL);
+  assert.equal(size.getW(1), 0);
+  fx.dispose();
+});
+
+test('las monedas rebotan en el suelo, no atraviesan el muro y caen por el hoyo', () => {
+  const r = rig('midas_touch', 'high');
+  r.pos.x = -BALL_R;
+  r.fx.onWall(1, r.pos, NORMAL); // cara del muro en x = 0
+  const coins = r.fx.solids[0];
+  assert.ok(coins.n > 0);
+  r.run(0.9, 0, () => { for (let i = 0; i < coins.n; i++) if (coins.p[i * 3 + 1] < WALL_VIEW_H - 0.02) assert.ok(coins.p[i * 3] < 0.05, 'dentro del muro'); });
+  for (let i = 0; i < coins.n; i++) assert.ok(coins.p[i * 3 + 1] >= 0);
+  r.fx.reset();
+  r.ctx.cup = [0, 0];
+  coins.spawn(0, 0.3, 0, 0, 0, 0, 0.05, 5, Math.random);
+  r.run(1);
+  assert.equal(coins.n, 0);
   r.fx.dispose();
 });
