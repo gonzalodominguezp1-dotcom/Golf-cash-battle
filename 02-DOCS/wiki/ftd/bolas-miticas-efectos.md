@@ -21,7 +21,7 @@ Platino ordena. Solo cambia la imagen: ni física, ni azar de la simulación, ni
   absorción final de Horizonte.
 - [x] 4. Platino. [x] 5. Ánima y Marea. Aspecto aprobado en la página de prueba. **Falta verlo en una partida y en un móvil.** Ánima rehecha tras la segunda revisión: seda de canto fino,
   copias pegadas a la bola, almas blancas casi sólidas: tres en el hoyo y una en el choque, que se queda en la pared y sube; ahí la seda se corta (`RibbonTrail.sever`) y nace otra y hoyo violeta.
-- [ ] 6. Inspector de skins: botones por momento.
+- [x] 6. Inspector de skins: botones Golpe, Avance, Choque, Hoyo y Todos (`src/ui/skinFxScenes.js`, `tests/`). **Falta verlo en el juego.**
 - [ ] 7. Repaso: presupuesto medido en móvil y reducir movimiento.
 
 ## Cómo funciona
@@ -47,6 +47,15 @@ Platino ordena. Solo cambia la imagen: ni física, ni azar de la simulación, ni
   míticas se quedan en 0 (varias tienen `uState` en su shader y cambiarían).
 - Textura de Midas: `public/skins/fx/midas_trail.webp`, hecha con `scripts/make-ground-trail.mjs` (quita la bola,
   endereza y hace que se repita): `node scripts/make-ground-trail.mjs <2a.png> public/skins/fx/midas_trail.webp 430 1560`.
+
+## Cuadros negros: reglas para cualquier efecto nuevo
+Un solo píxel NaN o infinito hace que el resplandor (bloom) pinte un rectángulo negro enorme. Pasó al apuntar y en el hoyo
+(27-12-2026). No se ve en todas las GPU ni en una página sin bloom. Todo está en `src/game/render/finite.js`:
+- Crea el material con `fxMaterial(...)`, nunca con `new THREE.ShaderMaterial`: escribes GLSL normal y `pow`, `normalize`,
+  `atan` y `smoothstep` se protegen solos. Hay test.
+- Termina siempre en `compose()`: acota color y opacidad. Opacidad fuera de 0..1 resta luz al fondo.
+- Los dibujos de las bolas (`patterns/`) pasan solos por `safeGlsl`, y su salida por `guardMaterial`.
+- `guardBloom` es la red final. No la quites ni la uses de excusa: evita el rectángulo, pero el píxel sigue mal.
 
 ## Llamadas de dibujo persistentes
 Topes 2 / 5 / 7 (Baja / Media / Alta), comprobados en los tests con todos los momentos seguidos para las cinco bolas.
