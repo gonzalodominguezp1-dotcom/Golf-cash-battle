@@ -21,7 +21,7 @@ Platino ordena. Solo cambia la imagen: ni física, ni azar de la simulación, ni
   absorción final de Horizonte.
 - [x] 4. Platino. [x] 5. Ánima y Marea. Aspecto aprobado en la página de prueba. **Falta verlo en una partida y en un móvil.** Ánima rehecha tras la segunda revisión: seda de canto fino,
   copias pegadas a la bola, almas blancas casi sólidas: tres en el hoyo y una en el choque, que se queda en la pared y sube; ahí la seda se corta (`RibbonTrail.sever`) y nace otra y hoyo violeta.
-- [ ] 6. Inspector de skins: botones por momento.
+- [x] 6. Inspector de skins: botones Golpe, Avance, Choque, Hoyo y Todos (`src/ui/skinFxScenes.js`, `tests/`). **Falta verlo en el juego.**
 - [ ] 7. Repaso: presupuesto medido en móvil y reducir movimiento.
 
 ## Cómo funciona
