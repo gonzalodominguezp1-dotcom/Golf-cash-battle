@@ -96,24 +96,37 @@ void main() {
   gl_FragColor = compose(base, a * life, glow * life);
 }`;
 
-/** Ánima: velo tenue y dos cintas de seda, violeta y cian, trenzadas. */
+/** Ánima: dos telas de seda translúcidas de canto brillante que giran una alrededor de otra y acaban en humo. */
 export const SPIRIT_RIBBON = `${RIBBON_HEAD}
-// cinta de seda: borde nítido por un lado y difuminada por el otro
-float silk(float y, float c, float w) { float q = (y - c) / w; return smoothstep(-1.0, -0.5, q) * fall(-0.6, 1.0, q); }
 void main() {
   float x = vUv.x, y = vUv.y * 2.0 - 1.0, d = vDist;
-  float amp = mix(0.34, 0.66, smoothstep(0.0, 0.4, x)) * (1.0 - 0.6 * smoothstep(0.5, 1.0, x)) * mix(0.5, 1.0, smoothstep(0.0, 0.06, x));
-  float ph = d * 2.7 - uTime * 1.1;
-  float sway = 0.12 * sin(d * 1.1 + uTime * 0.6);
-  float tw1 = 0.16 + 0.13 * sq(sin(ph * 0.5 + 0.6)), tw2 = 0.16 + 0.13 * sq(cos(ph * 0.5));
-  float a1 = silk(y, sway + amp * sin(ph), tw1), a2 = silk(y, sway + amp * sin(ph + 2.6), tw2);
-  float fold = 0.65 + 0.35 * sin(d * 9.0 + y * 6.0);
-  float mist = fall(0.25, 0.95, abs(y - sway) + 0.45 * fall(0.0, 0.06, x)) * (0.35 + 0.65 * vn(vec2(d * 1.8 - uTime * 0.3, y * 2.5)));
-  float life = vColor.a * uFade * (1.0 - smoothstep(0.7, 1.0, x));
-  vec3 v = sc(0.66, 0.50, 1.0), c = sc(0.30, 0.90, 0.98);
-  float a = clamp(mist * 0.26 + a1 * 0.58 + a2 * 0.50, 0.0, 0.82);
-  vec3 base = (sc(0.38, 0.27, 0.74) * mist * 0.26 + sc(0.52, 0.36, 0.90) * a1 * 0.58 + sc(0.12, 0.58, 0.76) * a2 * 0.50) / max(mist * 0.26 + a1 * 0.58 + a2 * 0.50, 0.01);
-  gl_FragColor = compose(base, a * life, (v * a1 * fold * 0.42 + c * a2 * fold * 0.42 + v * mist * 0.05) * life);
+  // hacia la punta la seda se deshace: ondea más y se rompe en hilos
+  float smoke = smoothstep(0.45, 1.0, x);
+  y += (vn(vec2(d * 2.3 - uTime * 0.5, 2.0)) - 0.5) * 0.55 * smoke;
+  float amp = mix(0.40, 0.62, smoothstep(0.0, 0.16, x)) * (1.0 - 0.35 * smoke);
+  float ph = d * 3.3 - uTime * 1.0;
+  vec3 v = sc(0.70, 0.52, 1.0), c = sc(0.36, 0.90, 1.0), glow = vec3(0.0), base = vec3(0.0);
+  float a = 0.0;
+  for (int i = 0; i < 2; i++) {
+    float f = float(i), q = ph + f * 2.4;
+    // cada tela va entre dos cantos que se cruzan al girar
+    float e1 = amp * sin(q), e2 = amp * 0.92 * sin(q + 1.15 + 0.35 * sin(d * 0.9 + f));
+    float lo = min(e1, e2), hi = max(e1, e2), t = clamp((y - lo) / max(hi - lo, 0.02), 0.0, 1.0);
+    float in1 = smoothstep(lo - 0.03, lo + 0.03, y) * fall(hi - 0.03, hi + 0.03, y);
+    float fold = 0.55 + 0.45 * sin(t * 9.0 + d * 4.0 + f * 2.0);
+    float w = mix(0.021, 0.014, x);
+    float l1 = thread(y, e1, w), l2 = thread(y, e2, w * 0.8);
+    vec3 k1 = mix(v, c, f), k2 = mix(c, v, f);
+    float m = in1 * (0.11 + 0.15 * fold);
+    base += mix(k1, k2, t) * 0.62 * m + k1 * l1 * 0.6 + k2 * l2 * 0.5;
+    a += m + l1 * 0.6 + l2 * 0.5;
+    glow += k1 * k1 * l1 * 0.60 + k2 * k2 * l2 * 0.50 + mix(k1, k2, t) * in1 * fold * 0.07;
+  }
+  float fil = vn(vec2(d * 2.0, y * 5.0 - uTime * 0.4)) * 0.6 + vn(vec2(d * 5.0 + 3.0, y * 11.0)) * 0.4;
+  float haze = fall(0.2, 0.9, abs(y)) * (0.07 + 0.42 * smoke * fil);
+  base += sc(0.50, 0.38, 0.86) * haze; a += haze;
+  float keep = mix(1.0, smoothstep(0.30, 0.62, fil), smoke) * uFade * vColor.a * (1.0 - smoothstep(0.80, 1.0, x)) * smoothstep(0.0, 0.035, x);
+  gl_FragColor = compose(base / max(a, 0.02), clamp(a, 0.0, 0.88) * keep, glow * keep);
 }`;
 
 /** Marea: corriente de agua translúcida con crestas de espuma onduladas. */

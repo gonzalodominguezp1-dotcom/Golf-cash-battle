@@ -306,7 +306,9 @@ export class RibbonTrail {
         const s = this.waveZig ? 4 * Math.abs(ph - Math.floor(ph + 0.5)) - 1 : Math.sin(ph * 6.283185307179586);
         off = this.waveAmp * Math.min(1, k * 3) * s;
       }
-      const cx = P[o] + this.side.x * off, cy = P[o + 1] + this.side.y * off, cz = P[o + 2] + this.side.z * off;
+      // las cintas anchas flotan un poco para que el borde de abajo no se meta en el césped
+      const lift = this.look ? Math.max(0, w * Math.abs(this.side.y) + 0.012 - BALL_RADIUS) * Math.min(1, (this.dist[0] - this.dist[i]) / 0.35) : 0;
+      const cx = P[o] + this.side.x * off, cy = P[o + 1] + this.side.y * off + lift, cz = P[o + 2] + this.side.z * off;
       const v = i * 6, c = i * 8;
       vp[v] = cx + this.side.x * w; vp[v + 1] = cy + this.side.y * w; vp[v + 2] = cz + this.side.z * w;
       vp[v + 3] = cx - this.side.x * w; vp[v + 4] = cy - this.side.y * w; vp[v + 5] = cz - this.side.z * w;
@@ -322,6 +324,11 @@ export class RibbonTrail {
     if (this.look) this.vu.needsUpdate = this.vd.needsUpdate = true;
     this.vp.needsUpdate = this.vc.needsUpdate = true;
     this.geo.setDrawRange(0, (cnt - 1) * 6);
+  }
+
+  /** Envejece la cinta de golpe: tras un choque se apaga antes y deja ver la marca. */
+  hurry(seconds) {
+    for (let i = 1; i < this.count; i++) this.ages[i] += seconds;
   }
 
   /** Punto de la cinta a `d` metros por detrás de la cabeza; false si la cinta no llega. */

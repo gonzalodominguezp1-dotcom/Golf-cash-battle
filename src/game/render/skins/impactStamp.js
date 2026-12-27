@@ -8,7 +8,7 @@ import { FX_GLSL, LIQUID_GLSL, NOISE_GLSL } from './mythicGlsl.js';
 
 export const MAX_STAMPS = 6;
 /** Dibujo de cada marca. */
-export const STAMP = { vortex: 0, gold: 1, beam: 2, hex: 3, water: 4, mist: 5, prism: 6 };
+export const STAMP = { vortex: 0, gold: 1, beam: 2, hex: 3, water: 4, mist: 5, prism: 6, aura: 7 };
 
 const COLS = 30, ROWS = 8; // por tramo: suelo, cara y canto
 
@@ -213,13 +213,32 @@ vec4 water(vec2 p, float k, float seed, float inner, vec3 V, vec3 N, vec3 T) {
   float foam = clamp(fall(0.0, 0.10, s) * smoothstep(0.35, 0.6, vn(p * 13.0 + seed)) + smoothstep(0.78, 0.98, 0.5 + 0.5 * wv) * smoothstep(0.52, 0.7, n1) * 0.8, 0.0, 1.0);
   return waterLit(n, V, foam, body * fall(0.55, 1.0, k) * 0.85);
 }
-// ---- Ánima: niebla baja que se abre
-vec4 mist(vec2 p, float k, float seed) {
-  float r = length(p), g = mix(1.0 - exp(-k * 5.0), 1.0, uStill);
-  float n = vn(p * 3.2 + seed + uTime * 0.25) * 0.6 + vn(p * 7.0 - uTime * 0.35 + seed) * 0.4;
-  float a = fall(0.25 * g, g, r + (n - 0.5) * 0.5) * fall(0.35, 1.0, k) * smoothstep(0.0, 0.2, edgeOf());
-  vec3 c = mix(sc(0.30, 0.82, 0.92), sc(0.62, 0.47, 0.98), smoothstep(0.25, 0.75, n));
-  return compose(c * 0.75, a * 0.42, c * a * 0.24);
+// ---- Ánima: en el muro, ondas de seda donde cruza el fantasma; en el hoyo, luz lechosa que rebosa en niebla
+vec4 mist(vec2 p, float k, float seed, float inner) {
+  float r = length(p), g = mix(1.0 - exp(-k * 5.0), 1.0, uStill), t = uTime * 0.35;
+  float n = vn(p * 3.2 + seed + t) * 0.6 + vn(p * 7.0 - t * 1.4 + seed) * 0.4;
+  float end = fall(0.55, 1.0, k) * smoothstep(0.0, 0.2, edgeOf());
+  vec3 cy = sc(0.36, 0.90, 0.98), vi = sc(0.70, 0.54, 1.0), c = mix(cy, vi, smoothstep(0.3, 0.7, n));
+  if (inner > 0.0) {
+    float q = r / inner, disc = fall(0.94, 1.0, q), sw = smoothstep(0.32, 0.68, vn(p / inner * 1.5 + vec2(t * 1.6, -t) + seed));
+    vec3 milk = mix(mix(vi, cy, sw * 0.6), vec3(1.0), 0.22 * fall(0.0, 0.9, q)) * 0.80;
+    float rim = exp(-sq((q - 1.0) / 0.09)), lit = min(1.0, g * 1.4) * end;
+    float haze = (1.0 - disc) * fall(inner, mix(inner, 1.0, g), r + (n - 0.5) * 0.35) * (0.4 + 0.6 * n);
+    return compose(mix(c * 0.8, milk, disc), lit * max(disc * 0.92, haze * 0.40), (milk * milk * disc * 0.10 + mix(vi, vec3(1.0), 0.4) * rim * 0.45 + c * haze * 0.16) * lit);
+  }
+  float rip = 0.0;
+  for (int i = 0; i < 3; i++) { float rr = g * (1.05 - 0.26 * float(i)); rip += exp(-sq((r - rr + (n - 0.5) * 0.10) / 0.035)) * (1.0 - 0.25 * float(i)); }
+  float veil = fall(0.1, g, r + (n - 0.5) * 0.4) * 0.35;
+  return compose(c * 0.8, clamp(veil + rip * 0.10, 0.0, 0.5) * end * fall(0.85, 1.0, r), (c * rip * 0.12 + c * veil * 0.22) * end * fall(0.85, 1.0, r));
+}
+// resplandor suave que sale del hoyo de las almas
+vec4 aura(vec2 p, float k) {
+  float y = p.y * 0.5 + 0.5, x = p.x / (0.52 + 0.30 * y);
+  float up = smoothstep(0.0, 0.15, k) * fall(0.55, 1.0, k);
+  float streak = 0.45 + 0.55 * vn(vec2(x * 5.0 + 3.0, y * 1.6 - uTime * 0.9));
+  float b = fall(0.35, 1.0, abs(x)) * smoothstep(0.0, 0.34, y) * pow(1.0 - y, 1.5) * 1.5 * streak * up;
+  vec3 c = mix(sc(0.72, 0.60, 1.0), sc(0.45, 0.93, 1.0), 0.5 + 0.5 * sin(x * 3.0 + uTime));
+  return compose(c * 0.8, b * 0.22, c * c * b * 0.09);
 }
 void main() {
   float kind = vI.x, k = vI.y;
@@ -231,8 +250,9 @@ void main() {
   else if (kind < 2.5) gl_FragColor = beam(vP, k, 0.0);
   else if (kind < 3.5) gl_FragColor = hexes(vP, k, vI.z);
   else if (kind < 4.5) gl_FragColor = water(vP, k, vI.z, vI.w, V, N, T);
-  else if (kind < 5.5) gl_FragColor = mist(vP, k, vI.z);
-  else gl_FragColor = beam(vP, k, 1.0);
+  else if (kind < 5.5) gl_FragColor = mist(vP, k, vI.z, vI.w);
+  else if (kind < 6.5) gl_FragColor = beam(vP, k, 1.0);
+  else gl_FragColor = aura(vP, k);
 }`;
 
 /** Rejilla con tres tramos (suelo, cara, canto) que comparten las filas del pliegue: y va de 0 a 3. */

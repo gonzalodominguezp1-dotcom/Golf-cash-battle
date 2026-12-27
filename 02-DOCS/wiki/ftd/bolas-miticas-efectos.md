@@ -19,7 +19,8 @@ Platino ordena. Solo cambia la imagen: ni física, ni azar de la simulación, ni
 - [x] 2. Piezas: `GroundTrail`, `EnvelopeShell`, `ImpactStamp`.
 - [x] 3. Midas y Horizonte. Rehechos tras la primera revisión: choque y hoyo de Midas con volumen; estela, choque y
   absorción final de Horizonte.
-- [x] 4. Platino. [x] 5. Ánima y Marea. **Falta el visto bueno en el juego.**
+- [x] 4. Platino. [x] 5. Ánima y Marea. **Falta el visto bueno en el juego.** Ánima rehecha tras la segunda revisión: seda de canto fino,
+  copias pegadas a la bola, fantasma que cruza el muro, tres almas y hoyo violeta.
 - [ ] 6. Inspector de skins: botones por momento.
 - [ ] 7. Repaso: presupuesto medido en móvil y reducir movimiento.
 
@@ -34,7 +35,8 @@ Platino ordena. Solo cambia la imagen: ni física, ni azar de la simulación, ni
 - `wallFit.js`: qué muro se ha golpeado, su normal y cuánto queda a cada lado. Muros a 0,37 de alto y 0,30 de fondo. Contra
   aspas o bloques móviles no hay muro fijo: la marca va al suelo.
 - `solids.js`: monedas, gotas y cristales con gravedad, rebote en terreno y muro, y caída por el hoyo.
-- `liquidSheet.js`: corona del hoyo (oro o agua) y ola de Marea. `spectres.js`: fantasmas, almas y medusas.
+- `liquidSheet.js`: corona del hoyo (oro o agua) y ola de Marea. `spectres.js`: fantasmas, almas, medusas y `WaterJets`
+  (chorrillos y burbujas de Marea en reposo; sustituyen a las cáusticas del suelo, que ya no existen).
   `ringStack.js`: aros de Platino. Solo en Media y Alta.
 - `mythicGlsl.js`: GLSL común. Alfa premultiplicado: base oscura y brillo en la misma llamada, para que se vea de día.
 - `SIG` de `skinFx.js` declara qué piezas usa cada bola (`ground`, `envelope`, `ribbonLook`, `stamps`, `rest`,

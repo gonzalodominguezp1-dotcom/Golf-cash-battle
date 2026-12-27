@@ -211,7 +211,7 @@ test('reset lo vacía todo y dispose libera geometrías, materiales y texturas',
     assert.equal(r.fx.charge, 0);
     const pending = new Set();
     const watch = (x) => { if (x && !pending.has(x)) { pending.add(x); x.addEventListener('dispose', () => pending.delete(x)); } };
-    for (const p of [r.fx.ground, r.fx.envelope, r.fx.stamps, r.fx.ribbon, ...r.fx.solids, r.fx.sheet, r.fx.ghosts, r.fx.souls, r.fx.jellies, r.fx.rings, r.fx.pool && { geo: r.fx.pool.geometry, mat: r.fx.pool.material }, r.fx.disc && { geo: r.fx.disc.geometry, mat: r.fx.disc.material }]) if (p) { watch(p.geo); watch(p.mat); }
+    for (const p of [r.fx.ground, r.fx.envelope, r.fx.stamps, r.fx.ribbon, ...r.fx.solids, r.fx.sheet, r.fx.ghosts, r.fx.souls, r.fx.jellies, r.fx.rings, r.fx.jets, r.fx.disc && { geo: r.fx.disc.geometry, mat: r.fx.disc.material }]) if (p) { watch(p.geo); watch(p.mat); }
     if (r.fx.groundMap) watch(r.fx.groundMap);
     r.fx.dispose();
     assert.equal(pending.size, 0, `${id} ${q}: sin liberar`);
@@ -308,4 +308,22 @@ test('las monedas rebotan en el suelo, no atraviesan el muro y caen por el hoyo'
   r.run(1);
   assert.equal(coins.n, 0);
   r.fx.dispose();
+});
+
+test('Marea en reposo: chorrillos finos y burbujas que salen de la bola y nada pintado en el suelo', () => {
+  const r = rig('abyssal_tide', 'high');
+  let most = 0;
+  r.run(3, 0, () => { most = Math.max(most, r.fx.jets.n); });
+  assert.ok(most >= 8 && most <= 17, String(most));
+  assert.equal(r.fx.stamps.alive, 0);
+  assert.equal(r.fx.decals.items.some((it) => it.life > 0), false);
+  // al rodar dejan de nacer y los que quedan caen
+  r.run(1.6, 6);
+  assert.equal(r.fx.jets.obj.visible, false);
+  r.fx.dispose();
+  setReducedMotionForTests(true);
+  const q = rig('abyssal_tide', 'high');
+  q.run(2, 0);
+  assert.equal(q.fx.jets.obj.visible, false);
+  q.fx.dispose();
 });

@@ -56,52 +56,98 @@ class Swarm {
 
 // ---------------------------------------------------------------- copias fantasma
 export const GHOST_TRAIL = 3; // las que siguen a la bola; las demás son sueltas (golpe, pared)
-const GHOSTS = 6;
+const GHOSTS = 6, STRANDS = 5;
+
+/** Esfera de ópalo (aPart 0) más cinco hilos de seda (aPart 1) que cuelgan por detrás, en -Y. */
+function ghostGeometry() {
+  const ball = new THREE.SphereGeometry(BALL_R, 28, 20), S = 18;
+  const pos = [...ball.attributes.position.array], nor = [...ball.attributes.normal.array], idx = [...ball.index.array], part = new Array(pos.length / 3).fill(0);
+  ball.dispose();
+  for (let k = 0; k < STRANDS; k++) {
+    const o = part.length;
+    for (let j = 0; j <= S; j++) for (let e = 0; e < 2; e++) { pos.push((k + 0.5) / STRANDS, j / S, e * 2 - 1); nor.push(0, 1, 0); part.push(1); }
+    for (let j = 0; j < S; j++) { const a = o + j * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('aPart', new THREE.Float32BufferAttribute(part, 1));
+  geo.setIndex(idx);
+  return geo;
+}
 
 export class GhostBalls extends Swarm {
   constructor(scene) {
-    super(scene, GHOSTS, new THREE.SphereGeometry(BALL_R, 28, 20), `
-attribute vec4 aInfo; // tono, estiramiento, libre, opacidad
-varying vec3 vN; varying vec3 vV; varying vec3 vO; varying vec4 vI;
+    super(scene, GHOSTS, ghostGeometry(), `
+attribute float aPart;
+attribute vec4 aInfo; // tono, 1 = cruza el muro, largo de los hilos, opacidad
+uniform float uTime;
+varying vec3 vN; varying vec3 vV; varying vec3 vO; varying vec4 vI; varying float vPart;
 void main() {
-  vI = aInfo; vO = position / ${BALL_R.toFixed(3)};
-  vec3 p = position;
-  float tail = max(0.0, -vO.y);
-  p.y -= tail * tail * aInfo.y * ${BALL_R.toFixed(3)};      // se deshace hacia atrás en un velo
-  p.xz *= 1.0 - 0.45 * tail * min(1.0, aInfo.y);
+  const float R = ${BALL_R.toFixed(3)};
+  vI = aInfo; vPart = aPart;
+  vec3 p = position, n = normal;
+  if (aPart < 0.5) {
+    vO = position / R;
+    if (aInfo.y > 0.5) p.y *= 0.62; // aplastado contra el muro que atraviesa
+  } else {
+    float a = position.x * 6.28319 + aInfo.x * 3.0, v = position.y;
+    float r = R * (0.98 * pow(1.0 - v, 0.65) + 0.30 * sin(v * 5.0 + a * 2.0 + uTime * 1.5) * v * (1.0 - v) * 2.0 + 0.10);
+    vec3 dir = vec3(cos(a + v * 1.3), 0.0, sin(a + v * 1.3));
+    p = dir * r + vec3(-dir.z, 0.0, dir.x) * position.z * R * 0.20 * (1.0 - 0.75 * v);
+    p.y = -v * aInfo.z;
+    n = dir;
+    vO = vec3(position.z, v, position.x);
+  }
   vec4 mv = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
-  vN = normalize(mat3(modelViewMatrix * instanceMatrix) * normal); vV = normalize(-mv.xyz);
+  vN = normalize(mat3(modelViewMatrix * instanceMatrix) * n); vV = normalize(-mv.xyz);
   gl_Position = projectionMatrix * mv;
+  // el que cruza el muro se ve a través de él
+  if (aInfo.y > 0.5) { vec4 q = projectionMatrix * vec4(mv.xy, mv.z + 0.30, 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }
 }`, `
 uniform float uTime;
-varying vec3 vN; varying vec3 vV; varying vec3 vO; varying vec4 vI;
+varying vec3 vN; varying vec3 vV; varying vec3 vO; varying vec4 vI; varying float vPart;
 void main() {
-  float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.7);
-  float w = vn(vec2(vO.x * 2.4 + vO.y * 3.0, vO.z * 2.4 + uTime * 0.7)), sw = 0.5 + 0.5 * sin((vO.x + w) * 7.0 + vO.y * 4.0);
-  vec3 c = mix(sc(0.66, 0.54, 1.0), sc(0.36, 0.90, 1.0), clamp(vI.x + (sw - 0.5) * 0.5, 0.0, 1.0));
-  float tail = 1.0 - smoothstep(0.0, 0.9, -vO.y) * clamp(vI.y * 1.8, 0.0, 1.0);
-  float hi = pow(max(0.0, dot(normalize(vN), normalize(vec3(-0.35, 0.6, 0.72)))), 26.0);
-  float a = vI.w * tail;
-  gl_FragColor = compose(c * 0.72, a * (0.12 + 0.72 * f + 0.10 * sw), (c * f * 0.55 + vec3(1.0) * hi * 0.55) * a);
+  vec3 vi = sc(0.72, 0.56, 1.0), cy = sc(0.42, 0.90, 1.0), pk = sc(0.96, 0.66, 0.92);
+  if (vPart > 0.5) {
+    // hilo de seda: canto brillante por un lado
+    float e = vO.x * 0.5 + 0.5, l = exp(-sq((e - 0.82) / 0.14));
+    float al = vI.w * pow(1.0 - vO.y, 1.1) * smoothstep(0.02, 0.12, vI.z) * smoothstep(0.0, 0.10, vO.y);
+    vec3 c = mix(vi, cy, step(0.5, fract(vO.z * 2.5)));
+    gl_FragColor = compose(c * 0.7, al * (0.20 * smoothstep(0.0, 0.5, e) + 0.55 * l), c * l * al * 0.6);
+    return;
+  }
+  vec3 N = normalize(vN), V = normalize(vV);
+  float f = pow(1.0 - abs(dot(N, V)), 2.2);
+  // ópalo: vetas onduladas rosa y cian sobre lavanda
+  float w = vn(vec2(vO.x * 2.2 + vO.y * 1.6, vO.z * 2.2 + uTime * 0.35));
+  float sw = 0.5 + 0.5 * sin((vO.x * 0.7 + vO.y + w * 1.6) * 6.5);
+  vec3 c = mix(vi, pk, sw * 0.55);
+  c = mix(c, cy, clamp(vI.x * 0.55 + f * 0.45, 0.0, 1.0));
+  float hi = pow(max(0.0, dot(N, normalize(vec3(-0.38, 0.62, 0.68)))), 34.0), soft = pow(max(0.0, dot(N, normalize(vec3(-0.38, 0.62, 0.68)))), 5.0);
+  gl_FragColor = compose(c * c * (0.70 + 0.16 * soft), vI.w * clamp(0.20 + 0.16 * sw + 0.56 * f, 0.0, 0.88), (c * c * f * 0.40 + vec3(1.0) * hi * 0.75 + vi * soft * 0.10) * vI.w);
 }`);
     this.p = new Float32Array(GHOSTS * 3);
     this.v = new Float32Array(GHOSTS * 3);
     this.t = new Float32Array(GHOSTS).fill(1);
     this.rate = new Float32Array(GHOSTS);
+    this.run = new Float32Array(GHOSTS); // camino recorrido: hasta ahí llegan los hilos
     this.at = new THREE.Vector3();
     this.next = GHOST_TRAIL;
     for (let i = 0; i < GHOSTS; i++) this.info.setXYZW(i, (i % 3) * 0.3, 0, 0, 0);
   }
 
-  /** Fantasma suelto que sale de (x, y, z) con velocidad (vx, vy, vz) y se deshace. */
-  release(x, y, z, vx, vy, vz, life, hue) {
+  /** Fantasma suelto que sale de (x, y, z) con velocidad (vx, vy, vz) y se deshace. `through`: cruza el muro. */
+  release(x, y, z, vx, vy, vz, life, hue, through = false) {
     const i = this.next;
     this.next = GHOST_TRAIL + ((i + 1 - GHOST_TRAIL) % (GHOSTS - GHOST_TRAIL));
-    this.p.set([x, y, z], i * 3);
-    this.v.set([vx, vy, vz], i * 3);
-    this.t[i] = 0;
+    const o = i * 3;
+    this.p[o] = x; this.p[o + 1] = y; this.p[o + 2] = z;
+    this.v[o] = vx; this.v[o + 1] = vy; this.v[o + 2] = vz;
+    this.t[i] = this.run[i] = 0;
     this.rate[i] = 1 / life;
     this.info.setX(i, hue);
+    this.info.setY(i, through ? 1 : 0);
     this.obj.visible = true;
   }
 
@@ -109,19 +155,21 @@ void main() {
   update(t, dt, ribbon, on) {
     let any = false;
     for (let i = 0; i < GHOST_TRAIL; i++) {
-      const a = on * (0.75 - i * 0.2);
-      if (a > 0.01 && ribbon?.at((i + 1) * BALL_R * 2.9, this.at)) { this.place(i, this.at.x, this.at.y, this.at.z, 1 - i * 0.04, a); any = true; } else this.hide(i);
+      const a = on * (0.88 - i * 0.24);
+      // como en la lámina: la primera casi toca la bola y las demás se pisan
+      if (a > 0.01 && ribbon?.at(BALL_R * (2.7 + i * 1.65), this.at)) { this.place(i, this.at.x, this.at.y, this.at.z, 1, a); any = true; } else this.hide(i);
     }
     for (let i = GHOST_TRAIL; i < GHOSTS; i++) {
       if (this.t[i] >= 1) continue;
       this.t[i] = Math.min(1, this.t[i] + dt * this.rate[i]);
       const k = this.t[i], o = i * 3;
       if (k >= 1) { this.hide(i); continue; }
-      const dr = Math.exp(-1.6 * dt);
-      for (let c = 0; c < 3; c++) { this.v[o + c] *= dr; this.p[o + c] += this.v[o + c] * dt; }
-      const sp = Math.hypot(this.v[o], this.v[o + 1], this.v[o + 2]);
-      this.info.setY(i, Math.min(1.1, sp * 0.55) + k * 0.35);
-      this.place(i, this.p[o], this.p[o + 1], this.p[o + 2], 1 + k * 0.25, (1 - k) * (1 - k * 0.4) * 0.95, this.v[o], this.v[o + 1] + 1e-3, this.v[o + 2]);
+      const dr = Math.exp(-1.9 * dt);
+      let sp = 0;
+      for (let c = 0; c < 3; c++) { this.v[o + c] *= dr; this.p[o + c] += this.v[o + c] * dt; sp += this.v[o + c] ** 2; }
+      this.run[i] += Math.sqrt(sp) * dt;
+      this.info.setZ(i, this.run[i] * 1.05);
+      this.place(i, this.p[o], this.p[o + 1], this.p[o + 2], 1 + k * 0.12, Math.min(1, k * 12) * Math.min(1, (1 - k) * 1.9), this.v[o], this.v[o + 1] + 1e-3, this.v[o + 2]);
       any = true;
     }
     this.mat.uniforms.uTime.value = t % 200;
@@ -136,54 +184,94 @@ void main() {
 }
 
 // ---------------------------------------------------------------- almas que suben del hoyo
-const SOULS = 3;
-export const SOUL_SECONDS = 1.72;
+const SOULS = 3, WISPS = 4;
+export const SOUL_SECONDS = 1.76;
+
+/** Cuerpo (tubo, aPart 0) y cuatro volutas finas (tiras, aPart 1..4) que lo acompañan desde el hoyo. */
+function soulGeometry() {
+  const U = 14, V = 44, S = 30, pos = [], part = [], idx = [];
+  for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) { pos.push(i / U, j / V, 0); part.push(0); }
+  for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) { const a = j * (U + 1) + i, b = a + U + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  for (let k = 0; k < WISPS; k++) {
+    const o = part.length;
+    for (let j = 0; j <= S; j++) for (let e = 0; e < 2; e++) { pos.push(0, j / S, e * 2 - 1); part.push(k + 1); }
+    for (let j = 0; j < S; j++) { const a = o + j * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aPart', new THREE.Float32BufferAttribute(part, 1));
+  geo.setIndex(idx);
+  return geo;
+}
+// azimut de cada alma, tono (0 cian, 1 violeta) y tamaño: grande, mediana y pequeña
+const SOUL_SET = [[3.3, 0, 1], [0.1, 1, 0.86], [1.9, 0.1, 0.6]];
 
 export class Souls extends Swarm {
   constructor(scene) {
-    super(scene, SOULS, new THREE.PlaneGeometry(1, 1, 12, 36), `
-attribute vec4 aInfo; // tono, fase, avance 0..1, opacidad
-varying vec2 vS; varying vec4 vI; varying vec3 vN; varying vec3 vV; varying float vH;
+    super(scene, SOULS, soulGeometry(), `
+attribute float aPart;
+attribute vec4 aInfo; // tono, azimut, avance 0..1, opacidad
+uniform float uTime;
+varying vec2 vS; varying vec4 vI; varying vec3 vN; varying vec3 vV; varying float vH; varying float vPart;
 float sq(float x) { return x * x; }
+// S amplia: sale del centro del hoyo, se abre hacia su lado y vuelve
 vec3 path(float q) {
   q = max(q, 0.0);
-  float a = aInfo.y + q * 5.4;
-  float r = 0.07 + 0.17 * sin(min(q, 1.0) * 2.6);
-  return vec3(cos(a) * r, -0.10 + 1.25 * q * (1.25 - 0.25 * q), sin(a) * r);
+  float a = aInfo.y + 0.9 * sin(q * 2.6), r = 0.27 * sin(min(q, 1.15) * 2.5) + 0.05 * sin(q * 9.0 + aInfo.y);
+  return vec3(cos(a) * r, -0.12 + 1.38 * q, sin(a) * r);
 }
 void main() {
-  vI = aInfo;
-  float s = 1.0 - uv.y, a = uv.x * 6.28319;               // s: 0 cabeza, 1 punta de la cola
-  float q = aInfo.z * 1.05 - s * 0.40;
+  vI = aInfo; vPart = aPart;
+  float s = position.y, a = position.x * 6.28319;      // s: 0 cabeza, 1 punta de la cola
+  float q = aInfo.z * 0.95 - s * 0.62;
   vec3 c = path(q), f = normalize(path(q + 0.01) - path(q - 0.01) + vec3(0.0, 1e-4, 0.0));
-  vec3 e1 = normalize(cross(f, vec3(0.0, 0.0, 1.0))), e2 = cross(e1, f);
-  // cabeza redonda y cola que se afina y serpentea
-  float R = max(0.098 * sqrt(max(0.0, 1.0 - sq((s - 0.10) / 0.10))), 0.056 * pow(1.0 - s, 0.9) * smoothstep(0.0, 0.10, s));
-  c += (e1 * sin(s * 13.0 - aInfo.z * 20.0) + e2 * cos(s * 11.0 - aInfo.z * 17.0)) * 0.035 * s;
-  vec3 n = e1 * cos(a) + e2 * sin(a);
-  vec3 p = c + n * R;
-  vS = vec2(uv.x, s); vH = p.y;
+  vec3 e1 = normalize(cross(f, vec3(0.0, 0.0, 1.0))), e2 = cross(e1, f), n, p;
+  if (aPart < 0.5) {
+    // cabeza alargada y lisa que se funde con un cuerpo que se afina
+    float head = 0.100 * sqrt(max(0.0, 1.0 - sq((s - 0.13) / 0.13)));
+    float body = 0.092 * pow(max(0.0, 1.0 - s), 1.5) * smoothstep(0.0, 0.13, s);
+    c += (e1 * sin(s * 9.0 - aInfo.z * 11.0) + e2 * cos(s * 7.0 - aInfo.z * 9.0)) * 0.045 * s * s;
+    n = e1 * cos(a) + e2 * sin(a);
+    p = c + n * max(head, body);
+    p.y += 0.0;
+  } else {
+    // volutas: nacen en el cuello y ondean alrededor de la cola
+    float k = aPart - 1.0, b = k * 1.5708 + s * 3.2 + uTime * 0.8;
+    float w = 0.05 + 0.10 * sin(s * 3.1416) + 0.04 * sin(s * 12.0 - aInfo.z * 13.0 + k);
+    vec3 d = e1 * cos(b) + e2 * sin(b);
+    p = c + d * w + cross(f, d) * position.z * 0.016 * sin(min(1.0, s * 6.0) * 1.5708) * (1.0 - s * 0.7);
+    n = d;
+  }
+  vS = vec2(aPart < 0.5 ? position.x : position.z, s); vH = p.y;
   vec4 mv = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
   vN = normalize(mat3(modelViewMatrix * instanceMatrix) * n); vV = normalize(-mv.xyz);
   gl_Position = projectionMatrix * mv;
 }`, `
 uniform float uTime;
-varying vec2 vS; varying vec4 vI; varying vec3 vN; varying vec3 vV; varying float vH;
+varying vec2 vS; varying vec4 vI; varying vec3 vN; varying vec3 vV; varying float vH; varying float vPart;
 void main() {
-  float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.4);
-  vec3 c = mix(sc(0.32, 0.93, 0.98), sc(0.68, 0.50, 1.0), vI.x);
-  float st = vn(vec2(vS.x * 9.0, vS.y * 7.0 - uTime * 1.6));
-  float tail = pow(1.0 - vS.y, 0.7) * (0.6 + 0.4 * st);
-  float head = 1.0 - smoothstep(0.0, 0.24, vS.y);
-  float a = vI.w * smoothstep(-0.09, 0.02, vH);
-  gl_FragColor = compose(c * 0.75, a * tail * (0.34 + 0.4 * f), (c * (f * 0.55 + head * 0.35) + vec3(1.0) * head * f * 0.25) * tail * a);
+  vec3 cy = sc(0.36, 0.95, 0.98), vi = sc(0.74, 0.58, 1.0), c = mix(cy, vi, vI.x), o = mix(vi, cy, vI.x);
+  float a = vI.w * smoothstep(-0.08, 0.30, vH), s = vS.y;
+  if (vPart > 0.5) {
+    float l = 1.0 - abs(vS.x), t = sin(min(1.0, s * 4.0) * 1.5708) * (1.0 - s);
+    c = mix(c, o, step(2.5, vPart));
+    gl_FragColor = compose(c * 0.75, a * t * l * 0.55, c * a * t * l * 0.45);
+    return;
+  }
+  vec3 N = normalize(vN), V = normalize(vV);
+  float f = pow(1.0 - abs(dot(N, V)), 1.5);
+  float flow = vn(vec2(vS.x * 8.0 + s * 3.0, s * 6.0 - uTime * 1.2)), head = 1.0 - smoothstep(0.08, 0.36, s);
+  float body = mix(pow(1.0 - s, 0.8) * (0.45 + 0.55 * flow), 1.0, head);
+  float hi = pow(max(0.0, dot(N, normalize(vec3(-0.35, 0.65, 0.65)))), 14.0) * head;
+  c = mix(c, o, 0.30 * (1.0 - head) * flow + 0.22 * f);
+  gl_FragColor = compose(mix(c * 0.78, vec3(1.0), 0.06 * head), a * body * (0.42 + 0.42 * f + 0.10 * head), (c * c * (f * 0.42 + 0.10 * head) + vec3(1.0) * hi * 0.30) * body * a);
 }`);
     this.t = -1;
   }
 
   rise(x, y, z) {
     this.t = 0;
-    for (let i = 0; i < SOULS; i++) { this.info.setXYZW(i, i === 1 ? 1 : 0, (i / SOULS) * PI2, 0, 0); this.place(i, x, y, z, 1, 0); }
+    for (let i = 0; i < SOULS; i++) { const [az, tone, s] = SOUL_SET[i]; this.info.setXYZW(i, tone, az, 0, 0); this.place(i, x, y, z, s, 0); }
     this.obj.visible = true;
   }
 
@@ -192,9 +280,9 @@ void main() {
     this.t += dt;
     if (this.t >= SOUL_SECONDS) { this.clear(); return; }
     for (let i = 0; i < SOULS; i++) {
-      const k = Math.min(1, Math.max(0, (this.t - i * 0.14) / (SOUL_SECONDS - 0.3)));
-      this.info.setZ(i, k * (1.2 - 0.2 * k));
-      this.info.setW(i, Math.min(1, k * 7) * Math.min(1, (1 - k) * 3.2));
+      const k = Math.min(1, Math.max(0, (this.t - i * 0.12) / (SOUL_SECONDS - 0.26)));
+      this.info.setZ(i, k * (1.35 - 0.35 * k));
+      this.info.setW(i, Math.min(1, k * 8) * Math.min(1, (1 - k) * 3.4));
     }
     this.info.needsUpdate = true;
     this.mat.uniforms.uTime.value = t % 200;
@@ -202,6 +290,124 @@ void main() {
 
   clear() {
     this.t = -1;
+    this.obj.visible = false;
+  }
+}
+
+// ---------------------------------------------------------------- chorrillos de agua (Marea en reposo)
+const JETS = 9, BUBBLES = 8, JET_G = 4.2;
+
+/** Hilos de agua finos que brotan de puntos al azar de la bola, hacen su arco y caen, y burbujas que se sueltan y suben. */
+export class WaterJets extends Swarm {
+  constructor(scene) {
+    const S = 26, pos = [], idx = [];
+    for (let j = 0; j <= S; j++) for (let e = 0; e < 2; e++) pos.push(0, j / S, e * 2 - 1);
+    for (let j = 0; j < S; j++) { const a = j * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    // cuadrado de la burbuja (x = 1)
+    const o = pos.length / 3;
+    pos.push(1, -1, -1, 1, 1, -1, 1, -1, 1, 1, 1, 1);
+    idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    const vel = new THREE.InstancedBufferAttribute(new Float32Array((JETS + BUBBLES) * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aVel', vel);
+    super(scene, JETS + BUBBLES, geo, `
+attribute vec4 aInfo; // edad (s), duración del chorro (s; negativa = burbuja), tiempo de vuelo o vida (s), opacidad
+attribute vec4 aVel;  // velocidad de salida, grosor
+varying vec2 vS; varying float vA; varying float vTau;
+void main() {
+  bool bubble = aInfo.y < 0.0;
+  if (bubble != (position.x > 0.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vS = vec2(0.0); vA = 0.0; vTau = 0.0; return; }
+  if (bubble) {
+    float k = aInfo.x / aInfo.z, t = aInfo.x;
+    vec3 p = aVel.xyz * (1.0 - exp(-t * 2.2)) / 2.2 + vec3(sin(t * 7.0 + aVel.w * 900.0) * 0.012, 0.13 * t * t, cos(t * 6.0) * 0.010);
+    vec4 mv = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
+    float pop = smoothstep(0.92, 1.0, k); // al final revienta
+    mv.xy += position.yz * aVel.w * smoothstep(0.0, 0.12, k) * (1.0 + 0.6 * pop) * length(modelMatrix[0].xyz);
+    vS = position.yz; vA = 1.0 - pop; vTau = -1.0;
+    gl_Position = projectionMatrix * mv;
+    return;
+  }
+  float born = max(0.0, aInfo.x - aInfo.y), lead = min(aInfo.x, aInfo.z), s = position.y;
+  float tau = mix(min(born, lead), lead, s);          // tiempo que lleva volando este trozo de agua
+  vec3 p = aVel.xyz * tau - vec3(0.0, ${(JET_G / 2).toFixed(2)} * tau * tau, 0.0), t = aVel.xyz - vec3(0.0, ${JET_G.toFixed(2)} * tau, 0.0);
+  vec4 mv = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
+  vec3 tv = normalize(mat3(modelViewMatrix) * t), side = normalize(cross(tv, normalize(-mv.xyz)) + vec3(1e-5, 0.0, 0.0));
+  // se afina en la punta y al alejarse se parte en cuentas
+  float bead = 1.0 + 0.55 * sin(tau * 95.0 - aInfo.x * 30.0) * smoothstep(0.08, 0.35, tau);
+  float w = aVel.w * bead * (1.0 - 0.45 * s) * smoothstep(0.0, 0.10, 1.0 - s + 0.02);
+  mv.xyz += side * position.z * w * length(modelMatrix[0].xyz);
+  vS = vec2(position.z, s); vA = aInfo.w * step(1e-4, lead - born); vTau = tau;
+  gl_Position = projectionMatrix * mv;
+}`, `
+varying vec2 vS; varying float vA; varying float vTau;
+void main() {
+  if (vTau < 0.0) {
+    float r = length(vS), in1 = 1.0 - smoothstep(0.90, 1.0, r), rim = smoothstep(0.62, 0.90, r) * in1;
+    float hi = exp(-dot(vS - vec2(-0.36, 0.40), vS - vec2(-0.36, 0.40)) * 26.0), lo = exp(-dot(vS - vec2(0.34, -0.42), vS - vec2(0.34, -0.42)) * 14.0) * 0.5;
+    gl_FragColor = compose(sc(0.10, 0.62, 0.74), vA * (in1 * 0.16 + rim * 0.62), (sc(0.55, 1.0, 1.0) * rim * 0.30 + vec3(1.0) * (hi + lo) * in1 * 0.85) * vA);
+    return;
+  }
+  float x = abs(vS.x), core = 1.0 - smoothstep(0.55, 1.0, x), hi = exp(-sq((vS.x + 0.30) / 0.24));
+  vec3 c = mix(sc(0.10, 0.66, 0.78), sc(0.80, 1.0, 1.0), 0.35 + 0.65 * hi);
+  gl_FragColor = compose(c, vA * core * 0.88, (vec3(0.8, 1.0, 1.0) * hi * 0.45 + sc(0.2, 0.9, 0.9) * 0.10) * vA * core);
+}`);
+    this.vel = vel;
+    this.wait = 0.3;
+    this.waitB = 0.1;
+    this.next = this.nextB = 0;
+    this.n = 0;
+  }
+
+  /** `flow` 0..1: cuánta agua mana (0 = no nacen más; los que hay terminan su arco). */
+  update(dt, pos, groundY, flow, rnd) {
+    this.wait -= dt * flow;
+    if (flow > 0 && this.wait <= 0) {
+      this.wait = 0.05 + 0.13 * rnd();
+      const i = this.next;
+      this.next = (i + 1) % JETS;
+      // sale por la mitad de arriba, casi perpendicular a la bola
+      const a = rnd() * PI2, el = 0.15 + 1.0 * rnd(), ce = Math.cos(el), nx = Math.cos(a) * ce, ny = Math.sin(el), nz = Math.sin(a) * ce;
+      const sp = 0.4 + 0.65 * rnd(), vx = nx * sp + (rnd() - 0.5) * 0.5, vy = ny * sp + 0.28, vz = nz * sp + (rnd() - 0.5) * 0.5;
+      const h = Math.max(0.01, pos.y + ny * BALL_R * 0.97 - groundY);
+      this.info.setXYZW(i, 0, 0.12 + 0.26 * rnd(), (vy + Math.sqrt(vy * vy + 2 * JET_G * h)) / JET_G, 1);
+      this.vel.setXYZW(i, vx, vy, vz, 0.0035 + 0.0045 * rnd());
+      this.vel.needsUpdate = true;
+      this.obj.setMatrixAt(i, this.m.makeTranslation(pos.x + nx * BALL_R * 0.97, pos.y + ny * BALL_R * 0.97, pos.z + nz * BALL_R * 0.97));
+      this.obj.instanceMatrix.needsUpdate = true;
+      this.obj.visible = true;
+    }
+    this.waitB -= dt * flow;
+    if (flow > 0 && this.waitB <= 0) {
+      this.waitB = 0.12 + 0.22 * rnd();
+      const i = JETS + this.nextB;
+      this.nextB = (this.nextB + 1) % BUBBLES;
+      const a = rnd() * PI2, ny = rnd() * 0.95, c = Math.sqrt(1 - ny * ny), nx = Math.cos(a) * c, nz = Math.sin(a) * c, sp = 0.12 + 0.22 * rnd();
+      this.info.setXYZW(i, 0, -1, 0.9 + 0.6 * rnd(), 1);
+      this.vel.setXYZW(i, nx * sp, ny * sp, nz * sp, 0.009 + 0.015 * rnd() * rnd());
+      this.vel.needsUpdate = true;
+      this.obj.setMatrixAt(i, this.m.makeTranslation(pos.x + nx * BALL_R, pos.y + ny * BALL_R, pos.z + nz * BALL_R));
+      this.obj.instanceMatrix.needsUpdate = true;
+      this.obj.visible = true;
+    }
+    if (!this.obj.visible) return;
+    let n = 0;
+    for (let i = 0; i < this.max; i++) {
+      if (this.info.getW(i) <= 0) continue;
+      const age = this.info.getX(i) + dt;
+      this.info.setX(i, age);
+      if (age > Math.max(0, this.info.getY(i)) + this.info.getZ(i)) this.hide(i);
+      else n++;
+    }
+    this.n = n;
+    this.info.needsUpdate = true;
+    this.obj.visible = n > 0;
+  }
+
+  clear() {
+    for (let i = 0; i < this.max; i++) this.hide(i);
+    this.n = 0;
     this.obj.visible = false;
   }
 }
