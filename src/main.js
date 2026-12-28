@@ -80,7 +80,7 @@ import { isSkinLabRequested } from './game/skinLab.js';
 import { createBoot, createHubPreloader, trackProgress, waitPainted } from './ui/splashBridge.js';
 import { createGamePreloader, makeHiddenHolder } from './game/gamePreloader.js';
 import { roomDelays } from './game/roomTiming.js';
-import { HOLD_LIVE_MS, HOLD_PRACTICE_MS, MAP_LOAD_MS, MAP_LOADING, NEXT_HOLE_PREBUILD, PERSISTENT_LIVE, PERSISTENT_RENDERER, ROOM_MIN_MS, WARM_IN_ROOM, WARM_LIVE, urlOff } from './game/loadingFlags.js';
+import { HOLD_LIVE_MS, HOLD_PRACTICE_MS, MAP_LOAD_MS, NEXT_HOLE_PREBUILD, PERSISTENT_LIVE, PERSISTENT_RENDERER, ROOM_MIN_MS, WARM_IN_ROOM, WARM_LIVE, urlOff } from './game/loadingFlags.js';
 import { keyOf, withCap } from './game/warmupRules.js';
 import { startMapLoad } from './game/mapLoad.js';
 import { showMapLoading } from './ui/mapLoading.js';
@@ -1795,14 +1795,27 @@ const painted = () => new Promise((done) => {
   requestAnimationFrame(() => setTimeout(() => { clearTimeout(id); done(); }, 0));
 });
 
+/** Foto de public/ de las tarjetas que no son hoyos (circuitos y ruleta): la misma que pinta screens/maps.js. */
+const cardPhoto = (path) => `${import.meta.env?.BASE_URL ?? '/'}${path}`;
+
 let mapLoad = null; // carga en marcha (una a la vez)
 
-/** Elegir un hoyo en «Mapas»: los de MAP_LOADING pasan por la pantalla de carga; con el tutorial guiado, como siempre. */
+/** Elegir un hoyo en «Mapas». */
 function openMap(courseIndex) {
-  if (mapLoad) return;
   const course = COURSES[courseIndex];
-  if (!MAP_LOADING.has(course.name) || tutorialView?.tutorialActive()) { playFreePlay(courseIndex); return; }
+  loadMap({ course, src: staticCoursePreview(course), play: (o) => playFreePlay(courseIndex, o) });
+}
+
+/**
+ * Entra a un campo elegido en «Mapas» (hoyo, circuito o ruleta) tras su pantalla de carga; con el tutorial guiado, directo.
+ * play({ prepared, onGame }) monta la partida; ghosts: skins de los rivales, para tener sus materiales listos.
+ * onCancel: «Volver» sin haber entrado, con la pantalla de debajo aún puesta.
+ */
+function loadMap({ course, src, ghosts = [], play, onCancel = null }) {
+  if (mapLoad) return;
+  if (tutorialView?.tutorialActive()) { play({}); return; }
   const stage = playStage, route = router?.top?.id;
+  let entered = false;
   // la pantalla manda en el teclado: Esc es «Volver» y los atajos de los menús no actúan debajo
   const onKey = (e) => {
     if (e.key === 'Tab' || e.key === 'Enter') return; // los lleva la propia pantalla (mapLoading.js)
@@ -1814,7 +1827,7 @@ function openMap(courseIndex) {
   window.addEventListener('keydown', onKey, true);
   mapLoad = startMapLoad({
     show: (on) => {
-      const view = showMapLoading({ name: course.name, src: staticCoursePreview(course) ?? '', ...on });
+      const view = showMapLoading({ name: course.name, src: src ?? '', ...on });
       app.inert = true;
       return view;
     },
@@ -1822,11 +1835,12 @@ function openMap(courseIndex) {
     limitMs: MAP_LOAD_MS,
     preload: (onBytes) => (course.model ? import('./game/render/courseModel.js').then((m) => m.preloadCourseModel(course, onBytes)) : null),
     importGame: importGolfGame,
-    warm: (opts) => gamePreloader.warm({ ...warmRequest(null, []), course, ...opts }),
+    warm: (opts) => gamePreloader.warm({ ...warmRequest(null, ghosts), course, ...opts }),
     take: (handle) => gamePreloader.take(handle, warmKey(course)),
     alive: () => !game && playStage === stage && router?.top?.id === route,
     enter: (prepared) => {
-      const ready = new Promise((ok) => playFreePlay(courseIndex, { prepared, onGame: (g) => ok(g.ready) }));
+      entered = true;
+      const ready = new Promise((ok) => play({ prepared, onGame: (g) => ok(g.ready) }));
       return { ready, alive: stillHere() };
     },
     leave: () => { releasePlay(); go('freeplay'); },
@@ -1834,6 +1848,7 @@ function openMap(courseIndex) {
       window.removeEventListener('keydown', onKey, true);
       app.inert = false;
       mapLoad = null;
+      if (!entered && playStage === stage) onCancel?.();
     },
   });
 }
@@ -1901,7 +1916,7 @@ export function playRoulette() {
   import('./game/render/courseModel.js').then((m) => m.preloadCourseModel(rouletteCourse({ zone: 1, number: 1 }))).catch(() => {});
   paintApp(rouletteSelectView({
     // el giro se ve dentro del juego (render/rouletteCine.js): la bola cae, el bolsillo se vuelve hoyo y la cámara va a la salida
-    onPick: (zone) => playRouletteHole(zone, spinNumber(), { spin: true }),
+    onPick: (zone) => playRouletteHole(zone, spinNumber(), { spin: true, load: true }),
     onBack: () => go('freeplay'),
   }));
 }
@@ -1920,11 +1935,14 @@ function rouletteCineText(zone, number) {
   return { spinning: t('roulette.spinning'), falls: plenary ? t('roulette.plenary') : colorName, line: verdict, color: ROULETTE_COLORS[color] };
 }
 
-export function playRouletteHole(zone, number, { spin = false } = {}) {
+// load: elegida la franja, el casino se carga detrás de su pantalla; el giro empieza al entrar
+export function playRouletteHole(zone, number, { spin = false, load = false } = {}) {
   const course = rouletteCourse({ zone, number, cine: spin ? { text: rouletteCineText(zone, number) } : null });
   const label = ZONES[zone].label;
-  playScreen(null, {
+  const play = ({ prepared = null, onGame = null } = {}) => playScreen(null, {
     course,
+    prepared,
+    onGame,
     freePlay: true,
     title: ROULETTE_NAME,
     subtitle: `${ROULETTE_NAME} · Franja ${label}`,
@@ -1936,6 +1954,8 @@ export function playRouletteHole(zone, number, { spin = false } = {}) {
     courseNumber: null,
     onDone: (g, strokes) => rouletteResult(zone, number, course, strokes),
   });
+  if (load) loadMap({ course, src: cardPhoto('courses/ruleta-casino.webp'), play, onCancel: playRoulette });
+  else play();
 }
 
 // Resultado (estado «hole» de la ResultScreen): repetir = girar otra vez desde el selector de franja.
@@ -1964,7 +1984,8 @@ function rouletteResult(zone, number, course, strokes) {
 // Solo local (sin servidor).
 const RACE_NAMES = ['Lucía', 'Marco', 'Sofía', 'Diego', 'Valen', 'Hugo', 'Nora', 'Iker', 'Alba', 'Leo', 'Carla', 'Mateo', 'Vera', 'Pablo'];
 
-export function playRace(trackId) {
+// load: desde su tarjeta de «Mapas», con pantalla de carga
+export function playRace(trackId, { load = false } = {}) {
   const rng = Math.random;
   const names = [...RACE_NAMES].sort(() => rng() - 0.5);
   const looks = rivalLooks(RACE_RIVALS, rng);
@@ -1973,8 +1994,10 @@ export function playRace(trackId) {
   const course = raceCourse({ slot: Math.floor(rng() * (RACE_RIVALS + 1)), track: trackId });
   const players = [{ id: 'me', name: 'Tú', color: PLAYER_COLORS[0], isBot: false }, ...rivals];
   const match = { id: `race-${Date.now()}`, tier: null, players };
-  playScreen(match, {
+  const play = ({ prepared = null, onGame = null } = {}) => playScreen(match, {
     course,
+    prepared,
+    onGame,
     race: true,
     title: 'Modo Carrera',
     subtitle: 'Modo Carrera',
@@ -1983,6 +2006,8 @@ export function playRace(trackId) {
     timeLimit: null,
     onDone: (g) => raceDone(g, course, players),
   });
+  if (load) loadMap({ course, src: cardPhoto(RACE_TRACKS.find((x) => x.id === course.race.id).preview), ghosts: botSkinsOf(match, players), play });
+  else play();
 }
 
 // Carrera con el grupo: mismo circuito y salida para todos. Los rivales son los demás de la sala en directo (sus
@@ -2257,7 +2282,7 @@ function startRouting(b) {
       // llegar al hub (también con la búsqueda activa) descarta el hoyo preparado antes de que el hub recree su escena 3D
       reviveHubScene: () => { gamePreloader.release(); reviveHubScene(); },
       playFreePlay: (i) => openMap(i),
-      playRace: (id) => playRace(id),
+      playRace: (id) => playRace(id, { load: true }),
       playRaceRoom: (o) => playRaceRoom(o),
       playRoulette: () => playRoulette(),
       openTutorial: () => openTutorialNow(), // «Ver tutorial» de Ajustes

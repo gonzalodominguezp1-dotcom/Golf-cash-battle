@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { progressOf, startMapLoad } from '../src/game/mapLoad.js';
 import { createGamePreloader } from '../src/game/gamePreloader.js';
-import { MAP_LOADING, MAP_LOAD_MS } from '../src/game/loadingFlags.js';
+import { MAP_LOAD_MS } from '../src/game/loadingFlags.js';
 import { COURSES } from '../src/game/courses.js';
+import { RACE_TRACKS } from '../src/game/race/raceTracks.js';
+import { staticCoursePreview } from '../src/game/render/coursePreviewStatic.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const flush = async (n = 30) => { for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r)); };
@@ -176,13 +178,25 @@ test('gamePreloader pasa el límite y los pasos a prepare(), y calla al cancelar
   assert.deepEqual(steps, [['ball', undefined]]);
 });
 
-test('solo La Mansión Encantada, solo desde su tarjeta', () => {
-  assert.deepEqual([...MAP_LOADING], ['La Mansión Encantada']);
-  assert.ok(COURSES.some((c) => MAP_LOADING.has(c.name)));
+test('todas las tarjetas de Mapas pasan por la pantalla de carga: hoyos, circuitos y ruleta', () => {
   assert.equal(MAP_LOAD_MS, 15000);
   const main = read('../src/main.js');
   assert.match(main, /playFreePlay: \(i\) => openMap\(i\),/);
-  assert.equal(main.split('openMap(').length - 1, 2, 'reiniciar, repetir y ruleta no pasan por aquí');
+  assert.match(main, /playRace: \(id\) => playRace\(id, \{ load: true \}\),/);
+  assert.match(main, /onPick: \(zone\) => playRouletteHole\(zone, spinNumber\(\), \{ spin: true, load: true \}\)/);
+  // el selector de franja solo admite una elección: al volver sin entrar se pinta de nuevo
+  assert.match(main, /if \(!entered && playStage === stage\) onCancel\?\.\(\);/);
+  assert.match(main, /play, onCancel: playRoulette \}/);
+  assert.equal(main.split('openMap(').length - 1, 2, 'reiniciar y repetir no pasan por aquí');
+  assert.equal(main.split('loadMap({').length - 1, 4, 'su definición y los tres tipos de tarjeta');
+  assert.equal(main.split('load: true').length - 1, 2);
+});
+
+test('la pantalla de carga enseña una foto que existe para cada mapa', () => {
+  const has = (path) => existsSync(new URL(`../public/${path.replace(/^\//, '')}`, import.meta.url));
+  for (const c of COURSES) assert.ok(has(staticCoursePreview(c) ?? 'falta'), c.name);
+  for (const r of RACE_TRACKS) assert.ok(has(r.preview), r.name);
+  assert.ok(has('courses/ruleta-casino.webp'));
 });
 
 test('los efectos de la bola van al máximo: sin control por FPS ni por calidad', () => {

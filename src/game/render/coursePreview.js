@@ -6,7 +6,7 @@ import { THEMES, themeOf } from '../themes.js';
 import { groundHeight } from './terrain.js';
 import { STATIC_COURSE_PREVIEWS, getCourseDistance } from './coursePreviewStatic.js';
 import { preloadCourseModels } from './courseModel.js';
-import { isSceneryNode, modelFarOf, previewCutOf, previewSceneryOf } from './courseModelRules.js';
+import { inZones, isSceneryNode, modelFarOf, previewCutOf, previewSceneryOf } from './courseModelRules.js';
 
 // La parte sin three.js (catálogo de WebP y distancia) vive en coursePreviewStatic.js.
 export { STATIC_COURSE_PREVIEWS, getCourseDistance };
@@ -182,7 +182,9 @@ function fitCameraToCourse(camera, center, dir, bounds) {
 }
 
 /** Quita (en una copia: la geometría es de la caché de modelos) los triángulos de previewCutOf. */
-function cutTriangles(root, { node, minX, minZ }) {
+function cutTriangles(root, { node, minX, minZ, outside }, course) {
+  const field = [{ poly: course.outline }];
+  const drop = (x, z) => (outside != null ? !inZones(field, x, z, outside) : x > minX && z > minZ);
   root.updateMatrixWorld(true);
   const v = new THREE.Vector3(), sum = new THREE.Vector3();
   root.traverse((o) => {
@@ -193,7 +195,7 @@ function cutTriangles(root, { node, minX, minZ }) {
       const tri = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
       sum.set(0, 0, 0);
       for (const k of tri) sum.add(v.fromBufferAttribute(attributes.position, k).applyMatrix4(o.matrixWorld));
-      if (!(sum.x / 3 > minX && sum.z / 3 > minZ)) keep.push(...tri);
+      if (!drop(sum.x / 3, sum.z / 3)) keep.push(...tri);
     }
     o.geometry = o.geometry.clone();
     o.geometry.setIndex(keep);
@@ -331,10 +333,11 @@ export function getCoursePreview(course, { width = 1600, height = 900, format = 
     if (scenery.length && view.model) {
       const root = view.model.root;
       root.traverse((o) => { if (isSceneryNode(o, scenery, root.parent)) o.visible = false; });
+      for (const o of scene.children) if (scenery.includes(o.name)) o.visible = false; // lo que el modelo cuelga de la escena (vida-mansion)
     }
 
     const cut = previewCutOf(course);
-    if (cut && view.model) cutTriangles(view.model.root, cut);
+    if (cut && view.model) cutTriangles(view.model.root, cut, course);
 
     // Renderizar
     renderer.clear();

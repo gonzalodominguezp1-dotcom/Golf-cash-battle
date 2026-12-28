@@ -32,7 +32,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [Efectos de las bolas míticas](ftd/bolas-miticas-efectos.md): las cinco, con choques que se doblan sobre el muro; falta el visto bueno (en curso).
 - [Efectos de las bolas legendarias](ftd/bolas-legendarias-efectos.md): objeto 3D en el hoyo; hechos Dragón Carmesí y Rey del Mes, falta el visto bueno (en curso).
 - [Efectos de la bola que desaparecen](ftd/efectos-bola-desaparecen.md): sustituida; el control de rendimiento se retiró.
-- [Pantalla de carga de Mapas](ftd/pantalla-carga-mapas.md): La Mansión Encantada se carga entera con progreso real y los efectos de la bola van siempre al máximo (en curso).
+- [Pantalla de carga de Mapas](ftd/pantalla-carga-mapas.md): todas las tarjetas de Mapas se cargan enteras con progreso real y los efectos de la bola van siempre al máximo (en curso).
 - [Retirar los mapas más sencillos](ftd/retirar-mapas-simples.md): fuera ocho hoyos; quedan 11, 8 en el sorteo.
 - [Banderín con el logo en todos los mapas](ftd/banderin-logo-todos-los-mapas.md): sin telas lisas ni a cuadros; fotos de Mapas regeneradas.
 

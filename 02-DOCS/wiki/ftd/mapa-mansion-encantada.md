@@ -46,7 +46,7 @@ La física es plana: las plantas no se superponen, cada sala ocupa su sitio y la
 - [x] Trazado y física
 - [x] Tema, obstáculos, portal y sonido
 - [x] Modelo de Blender: 122.745 triángulos, 88 nodos, 4,51 MB
-- [x] Tests, miniatura (hecha desde el juego: `capture-course-previews` la saca sin el modelo) y copia del servidor
+- [x] Tests, miniatura (desde el 2026-12-28, el campo entero desde arriba y sin techos, con `pnpm previews:capture`: `PREVIEW_SCENERY`) y copia del servidor
 - [x] Suite completa (2751 de 2751), build y capturas revisadas en Baja y Alta
 - [ ] Rendimiento en un móvil real y sonido de oído
 - [ ] Prueba jugando (la hace el usuario)

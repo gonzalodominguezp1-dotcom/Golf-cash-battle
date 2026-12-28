@@ -224,14 +224,19 @@ const PREVIEW_SCENERY = Object.freeze({
   'Salón Arcade': Object.freeze(['ciudad', 'railes', 'vidrio', 'garra', 'coche', 'water_fall', 'nofog_']),
   // El Barco del Kraken: fuera solo los cabos, que a tamaño de tarjeta son ruido (velas y mástiles se quedan)
   'El Barco del Kraken': Object.freeze(['nocast_cabos']),
+  // La Mansión Encantada: fuera techos y todo lo de alrededor; se queda el campo entero, con la casa abierta por arriba
+  'La Mansión Encantada': Object.freeze(['nocast_ceil', 'terreno', 'riscos', 'arboles', 'hierba', 'setos', 'hierro', 'teja_ext', 'detalle',
+    'lapidas', 'piedra_ext', 'tierra_ext', 'madera_ext', 'calabazas', 'vida-mansion']),
 });
 
 /**
  * Trozos de decorado que comparten malla con el campo (no se pueden ocultar por nombre): en la vista previa se quitan
- * los triángulos de ese nodo con x > minX y z > minZ (mundo). En el Cañón, el puente roto suelto junto a la plaza.
+ * los triángulos de ese nodo con x > minX y z > minZ (mundo) o, con `outside`, los que caen a más de esos metros de la
+ * pista. En el Cañón, el puente roto suelto junto a la plaza; en La Mansión, la fuente y el mausoleo (el foso se queda).
  */
 const PREVIEW_CUT = Object.freeze({
   'El Gran Cañón': Object.freeze({ node: 'vis_madera', minX: 9.5, minZ: 6 }),
+  'La Mansión Encantada': Object.freeze({ node: 'nocast_luz_ext', outside: 0.5 }),
 });
 export const previewCutOf = (course) => PREVIEW_CUT[course?.name] ?? null;
 
