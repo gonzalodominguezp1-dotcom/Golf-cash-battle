@@ -111,12 +111,24 @@ SETOS = [                                # pretil del foso: falta en el puente. 
 ESTANTES = [*tira((-5.55, -8.6), (-7.3, -8.6))]
 CRIPTAS = [*tira((8.9, -11.6), (11.85, -11.6)), *tira((5.95, -7.3), (9.5, -7.3))]
 BIOMBO = tira((0.3, -10.2), (4.05, -10.2))   # tapa el espejo: hay que entrar por el oeste
-muros = [*PANTEONES, *SETOS, *ESTANTES, *BIOMBO, *CRIPTAS]
+# ---------- el atajo del árbol ----------
+# acelerador -> paso estrecho entre las dos lápidas -> rampa -> el árbol muerto, plantado en el panteón del norte, manda la
+# bola por encima de la valla al jardín, pasado el puente. El árbol (trees) solo lo toca la bola que vuela
+ACELERA_LAPIDAS = dict(x=6.6, z=14.75, w=1.8, d=1.3, dir=[-1, 0], speed=10)
+ACELERA_ESCALERA = dict(x=-10.3, z=-13.9, w=2.6, d=1.6, dir=[0, -1], speed=10)
+SALTO_ARBOL = dict(x=-0.7, z=14.5, w=1.6, d=1.8, dir=[-1, 0], h=0.4, lift=0.78, maxV=6.85)
+REBOTE = dict(x=-3.3, z=14.3, r=0.66, h=3.2)
+COSTADOS = []
+for l in (1, -1):
+    COSTADOS += tira(*[(SALTO_ARBOL['x'] + k * SALTO_ARBOL['w'] / 2, SALTO_ARBOL['z'] + l * SALTO_ARBOL['d'] / 2) for k in (1, -1)])
+# el interior del panteón es una fosa abierta: la bola que se queda corta vuelve al sitio del golpe (si no, quedaría encerrada)
+FOSA = Polygon([(-7.05, 12.35), (-4.4, 14.6), (-4.4, 16.45), (-2.4, 16.45), (-2.4, 12.2), (-7.05, 12.2)])
+muros = [*COSTADOS, *PANTEONES, *SETOS, *ESTANTES, *BIOMBO, *CRIPTAS]
 
 # ---------- fosos ----------
 eje = unary_union([LineString(s) for s in muros] + [suelo.exterior]).buffer(HOLGURA, cap_style='square', join_style='mitre')
 GRIETAS = [caja(5.8, -8.3, 7.4, -7.3), caja(10.4, -11.6, 12, -10.6)]
-FOSOS = [caja(X_FOSO[0], Z_PATIO, X_FOSO[1], 11.4), *GRIETAS]
+FOSOS = [caja(X_FOSO[0], Z_PATIO, X_FOSO[1], 11.4), *GRIETAS, FOSA]
 
 
 def foso(p):
@@ -141,25 +153,25 @@ ESPEJO = (4.5, Z_ESPEJO)
 SALE = (10.4, -14.8)
 hoyo = dict(
     name='La Mansión Encantada',
-    tip='Cruza el cementerio entre las lápidas y salta el puente roto: a media fuerza caes frente a la puerta; flojo, al foso; a tope, lejos de la escalinata. Dentro, espera a la lámpara y elige: el espejo del fondo a la derecha deja en la cripta, pero la entrada es estrecha; por la biblioteca y la escalera es más largo, con fantasmas y una corriente que empuja',
+    tip='Cruza el cementerio entre las lápidas y salta el puente roto; o arriesga: acelera entre las dos primeras, sube la rampa y rebota en el árbol muerto, que te lanza al otro lado del foso. En el puente, a media fuerza caes frente a la puerta; flojo, al foso; a tope, lejos de la escalinata. Dentro, espera a la lámpara y elige: el espejo del fondo a la derecha deja en la cripta, pero la entrada es estrecha; por la biblioteca y la escalera es más largo, con fantasmas y una corriente que empuja',
     par=14, maxStrokes=25, theme='mansion', mapsOnly=True,
     model=dict(url='/models/mansion-blender.glb', hide=['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes'], far=400, ceilingY=4.6),
     minimap=True, roundWalls=True, openEdges=True, aimYaw=-0.6,
     tee=list(SALIDA), cup=[7.9, -4.5],
     outline=contorno, walls=muros,
     bumpers=[dict(x=x, z=z, r=0.27) for x, z in [*LAPIDAS, *VELAS]] + [dict(x=ARBOL[0], z=ARBOL[1], r=0.3)],
-    sand=[dict(x=-8.4, z=10.8, w=4.4, d=1.0), dict(x=7.4, z=7.2, w=2.4, d=3.6), dict(x=X_PUERTA, z=-3.7, w=4.8, d=1.9),
-          dict(x=2.3, z=Z_ESPEJO, w=1.8, d=2.4), dict(x=10.6, z=-13.7, w=2.3, d=1.8),
-          dict(x=7.3, z=-11.4, w=2.6, d=1.0), dict(x=10.6, z=-8, w=2.4, d=2.6)],
+    sand=[dict(x=-8.4, z=10.8, w=4.4, d=1.0), dict(x=7.4, z=7.2, w=2.4, d=3.6), dict(x=10.6, z=-13.7, w=2.3, d=1.8),
+          dict(x=7.3, z=-11.4, w=2.6, d=1.0)],
     mounds=[*(dict(x=x, z=z, top=0.3, base=r, accel=-1.6) for x, z, r in POZAS), dict(x=7.9, z=-4.5, top=0.3, base=2.5, accel=-2.6)],
     spinners=[dict(x=-0.4, z=-7.2, len=2.8, speed=0.9)],
     movers=[dict(x=-7.7, z=-11.6, w=0.6, d=0.6, axis='x', range=1.4, speed=0.8),
             dict(x=-1, z=-22, w=0.6, d=0.6, axis='z', range=1.2, speed=0.7)],
     # la corriente helada de la galería: quien toma el camino largo llega a la bajada con un golpe normal
-    boosts=[dict(x=2.2, z=-21.75, w=1.2, d=4.2, dir=[1, 0], speed=10)],
+    boosts=[ACELERA_LAPIDAS, ACELERA_ESCALERA, dict(x=2.2, z=-21.75, w=1.2, d=4.2, dir=[1, 0], speed=10)],
     slopes=CUESTAS,
     levels=[nivel(-13, -25, 13, Z_ALTA, H_ALTA), nivel(-13, Z_BAJA, 5.3, -1.8, H_CASA)],
-    ramps=[SALTO],
+    ramps=[SALTO, SALTO_ARBOL],
+    trees=[REBOTE],
     pits=[dict(open=True, poly=foso(p)) for p in FOSOS],
     portals=[dict(a=list(ESPEJO), b=list(SALE), r=cm(W_NICHO / 2 - BOLA + 0.02), face=[0, 1],
                   arch=dict(face=[-1, 0]))],

@@ -23,8 +23,8 @@ La física es plana: las plantas no se superponen, cada sala ocupa su sitio y la
 
 | Zona | Dónde | Qué se decide |
 |---|---|---|
-| Verja y cementerio | fuera | por dónde pasar entre las lápidas (rebotes); sin camino que las rodee |
-| Jardín muerto | fuera | con cuánta fuerza saltar el hueco del puente roto (rampa); si te quedas corto caes al foso y repites. Sin camino alternativo |
+| Verja y cementerio | fuera | por dónde pasar entre las lápidas (rebotes), o el atajo: acelerador, rampa y rebote en el árbol muerto, que manda la bola al jardín pasado el puente |
+| Jardín muerto | fuera | con cuánta fuerza saltar el hueco del puente roto (rampa); si te quedas corto caes al foso y repites. Solo se evita con el atajo del árbol |
 | Vestíbulo | dentro | medir el giro de la lámpara caída (aspa) |
 | Biblioteca y escalera | dentro | camino largo: fantasmas que cruzan (bloques móviles) y cuesta |
 | Espejo | dentro | portal estrecho y arriesgado: ahorra golpes, pero fallar deja mal colocado |
@@ -43,9 +43,23 @@ La física es plana: las plantas no se superponen, cada sala ocupa su sitio y la
 
 ## Lista
 
-- [ ] Trazado, física y dificultad medida (perfecto 10, media 14-15, máximo 25)
-- [ ] Tema, obstáculos, portal y sonido
+- [x] Trazado y física
+- [x] Tema, obstáculos, portal y sonido
 - [ ] Modelo de Blender (150.000 triángulos y 5 MB como mucho)
 - [ ] Tests, miniatura y copia del servidor
 - [ ] Suite completa, build y capturas revisadas
 - [ ] Prueba jugando (la hace el usuario)
+
+## Cambios del usuario (2026-12-28)
+
+- Aceleradores: antes de las dos primeras lápidas y al pie de la escalera de la biblioteca.
+- Árbol de rebote en el panteón del norte (`trees`, `assets/arbolMuerto.js`), con su rampa. El panteón es una fosa
+  abierta: quien se queda corto vuelve al sitio del golpe.
+- Fuera tres bunkers: entrada del vestíbulo, delante del espejo y el del centro de la cripta.
+
+Dificultad (`difficulty-lab --cell 1.5 --games 300`): media 13,33, mejor 8, peor 23. Antes de estos cambios, 15,27 / 11 / 23.
+El objetivo era 10 / 14-15 / 25: ahora sale más fácil. Rivales: 12 de 12 embocan con cuatro semillas.
+
+Pendiente en los tests: 15 fallos de 2745, casi todos listas y recuentos de mapas, más la miniatura y tres del decorado que
+el modelo ocultará (`decor-env`, `rock-env`, `water-env`). El modelo oculta la capa `decor`: el árbol tiene que quedar fuera
+de ella o venir en el `.glb`.

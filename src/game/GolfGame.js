@@ -2521,7 +2521,7 @@ export class GolfGame {
         const tr = this.course.trees[r.tree];
         sfx.wall(Math.max(4, r.hit));
         this.particles.puff(pos, 0xc8a070, 8, 1.4, 0.12);
-        this.particles.puff(new THREE.Vector3(tr.x, tr.h + 1.4, tr.z), 0x6fbf45, 22, 2.2, 0.2);
+        this.particles.puff(new THREE.Vector3(tr.x, tr.h + 1.4, tr.z), this.theme.decor?.deadTree ? 0xb48cff : 0x6fbf45, 22, 2.2, 0.2);
         this.squash = Math.max(this.squash, 0.2);
         this.#addShake(0.2);
         this.#vibrate(15);

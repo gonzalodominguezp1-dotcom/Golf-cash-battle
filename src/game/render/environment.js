@@ -7,6 +7,7 @@ import { quality } from './quality.js';
 import { makeRoundTree } from './assets/roundTree.js';
 import { detailOak, setOakSight } from './assets/oakDetail.js';
 import { oakSightFocus } from './assets/oakSight.js';
+import { makeBounceTree } from './assets/arbolMuerto.js';
 import { makePine } from './assets/pine.js';
 import { makePalm } from './assets/palm.js';
 import { makeShrub } from './assets/shrub.js';
@@ -526,6 +527,12 @@ export function buildEnvironment(scene, course, theme, rng) {
     // Con su propio rng: no gasta tiradas del decorado (lo de detrás sale igual)
     const { leaves, bark } = roundTreePalette(theme);
     course.trees.forEach((t, i) => {
+      if (theme.decor?.deadTree) { // La Mansión Encantada: árbol muerto con cara (assets/arbolMuerto.js)
+        const dead = makeBounceTree(t, theme.decor.deadTree);
+        dead.position.set(t.x, 0, t.z);
+        decor.add(dead);
+        return;
+      }
       // siempre en Alto (con las tarjetas de hojas que rompen la silueta): es un solo árbol y se ve de cerca
       const oak = detailOak(makeRoundTree(mulberry32(OAK_SEED + i), 'high', bark === undefined ? { leaves, variant: 2 } : { leaves, bark, variant: 2 }));
       oak.scale.setScalar(t.r * OAK_SCALE_PER_R);
@@ -534,8 +541,10 @@ export function buildEnvironment(scene, course, theme, rng) {
     });
     // la copa no tapa el rincón del hoyo ni la bola (assets/oakSight.js): el foco se pone en cada frame, así manda
     // el hoyo que se juega aunque haya otro montado (los materiales del roble son compartidos)
-    const sight = oakSightFocus(course, bounds, heightAt);
-    animated.push((t, dt, ball) => setOakSight(sight, ball));
+    if (!theme.decor?.deadTree) {
+      const sight = oakSightFocus(course, bounds, heightAt);
+      animated.push((t, dt, ball) => setOakSight(sight, ball));
+    }
   }
   // --- orillas del río: piedras, juncos y nenúfares (solo cerca: de lejos no se ven) ---
   if (river) {

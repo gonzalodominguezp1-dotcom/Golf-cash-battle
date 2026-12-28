@@ -387,6 +387,8 @@ export const THEME_DECOR = {
   mansion: {
     // colors: la marca que brilla en lápidas y cruces, y el bajo de la sábana de cada fantasma
     obstacles: { kind: 'mansion', colors: [0xa98bff, 0x7dffb0, 0xffb052], body: 0xa0a4ba, trim: 0xd0d3e2, warn: [0xe0a944, 0x4c4859], glow: 0.7, warnGlow: 0.25 },
+    // árbol de rebote (course.trees): corteza muerta y cara de calabaza (assets/arbolMuerto.js)
+    deadTree: { bark: 0x8a7d9c, dark: 0x4a4258, moss: 0x5f8260, glow: 0xffa03c },
     // círculo de espiritismo en oro y violeta
     cupRim: { kind: 'stars', ring: 0xfff6e0, ringGlow: 0.5, a: 0xf2c05a, b: 0xb48cff, c: 0x7dffb0, tip: 0xfff0c8, glow: 0.65, pulse: 0.3 },
     // luz tenue de velas alrededor; con ella, el dibujo del aro sigue el embudo de la cripta
