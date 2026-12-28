@@ -50,3 +50,4 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 ## Entrada de documentos
 
 - `../raw/`: documentos sin procesar. Se añaden ahí y después se convierten en páginas de esta wiki.
+- [Spec: seis mapas en las mesas](sdd/specs/mesas-seis-mapas.md): Galaxia, Gran Cañón, Umbral, Estanque, Arcade y Mansión en el sorteo (aprobada).
