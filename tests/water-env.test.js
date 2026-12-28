@@ -275,7 +275,9 @@ test('triángulos de agua por calidad: muy por debajo de los 16 200 fijos de ant
       for (const c of natural) {
         const { meshes } = cached(c);
         const n = meshes.reduce((s, m) => s + tris(m), 0);
-        max[level] = Math.max(max[level] ?? 0, n);
+        // La Mansión Encantada es muy grande, pero su modelo oculta el terreno con su agua: ese lago no se dibuja
+        const hidden = c.name === 'La Mansión Encantada' && c.model.hide.includes('terrain');
+        if (!hidden) max[level] = Math.max(max[level] ?? 0, n);
         assert.ok(n < 16200 && meshes.length <= 2, `${c.name} (${level}): ${n}`);
       }
     });

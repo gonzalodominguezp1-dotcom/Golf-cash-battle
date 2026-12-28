@@ -530,7 +530,8 @@ export function buildEnvironment(scene, course, theme, rng) {
       if (theme.decor?.deadTree) { // La Mansión Encantada: árbol muerto con cara (assets/arbolMuerto.js)
         const dead = makeBounceTree(t, theme.decor.deadTree);
         dead.position.set(t.x, 0, t.z);
-        decor.add(dead);
+        dead.userData.gcbLayer = 'bounceTree'; // fuera de la capa `decor`: el modelo del hoyo no lo oculta
+        scene.add(dead);
         return;
       }
       // siempre en Alto (con las tarjetas de hojas que rompen la silueta): es un solo árbol y se ve de cerca

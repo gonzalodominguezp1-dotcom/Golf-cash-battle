@@ -45,9 +45,10 @@ La física es plana: las plantas no se superponen, cada sala ocupa su sitio y la
 
 - [x] Trazado y física
 - [x] Tema, obstáculos, portal y sonido
-- [ ] Modelo de Blender (150.000 triángulos y 5 MB como mucho)
-- [ ] Tests, miniatura y copia del servidor
-- [ ] Suite completa, build y capturas revisadas
+- [x] Modelo de Blender: 122.745 triángulos, 88 nodos, 4,51 MB
+- [x] Tests, miniatura (hecha desde el juego: `capture-course-previews` la saca sin el modelo) y copia del servidor
+- [x] Suite completa (2751 de 2751), build y capturas revisadas en Baja y Alta
+- [ ] Rendimiento en un móvil real y sonido de oído
 - [ ] Prueba jugando (la hace el usuario)
 
 ## Cambios del usuario (2026-12-28)
@@ -60,6 +61,13 @@ La física es plana: las plantas no se superponen, cada sala ocupa su sitio y la
 Dificultad (`difficulty-lab --cell 1.5 --games 300`): media 13,33, mejor 8, peor 23. Antes de estos cambios, 15,27 / 11 / 23.
 El objetivo era 10 / 14-15 / 25: ahora sale más fácil. Rivales: 12 de 12 embocan con cuatro semillas.
 
-Pendiente en los tests: 15 fallos de 2745, casi todos listas y recuentos de mapas, más la miniatura y tres del decorado que
-el modelo ocultará (`decor-env`, `rock-env`, `water-env`). El modelo oculta la capa `decor`: el árbol tiene que quedar fuera
-de ella o venir en el `.glb`.
+## Modelo
+
+`01-TOOLS/blender/mansion/build_mansion.py` (módulo `bpy`) junta `exterior.py` y `casa.py` sobre lo común de `comun.py`, y
+escribe `public/models/mansion-blender.glb`.
+
+- Paredes hasta 2 m: nodos `vis_wall_NN` con `seg` y `h`. `courseModel.js` lee esas propiedades y las transparenta al tapar la bola.
+- Lo que pasa de 2 m (techos, tejado, torres): `nocast_ceil_*`, se oculta en la vista aérea.
+- La casa no tiene paredes exteriores al este, al oeste ni al norte: no se ven jugando, solo con una cámara libre.
+- El árbol de rebote va fuera de la capa `decor` (`bounceTree`), así el modelo no lo oculta.
+- Coste en Alta: unas 230 llamadas de dibujo y 330.000 triángulos por fotograma; en Baja, 103 y 135.000.

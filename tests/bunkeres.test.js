@@ -32,9 +32,9 @@ const roundedSd = (x, y, hw, hd, r) => {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 };
 
-test('catálogo de pruebas: hay 41 búnkeres en 18 temas, y todos tienen ficha', () => {
-  assert.equal(SAND.length, 41);
-  assert.equal(SAND_THEMES.length, 18);
+test('catálogo de pruebas: hay 45 búnkeres en 19 temas, y todos tienen ficha', () => {
+  assert.equal(SAND.length, 45);
+  assert.equal(SAND_THEMES.length, 19);
   for (const id of SAND_THEMES) assert.ok(BUNKER_FICHAS[id], `ficha de ${id}`);
   // temas que siguen en el juego sin ningún hoyo que los use (hoyos retirados y desempate antiguo)
   const NO_HOLE = ['autumn', 'meadow', 'snow'];

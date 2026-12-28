@@ -52,7 +52,7 @@ function insideWedge(p, W, L, h, slab, inset) {
 }
 
 test('fichas: cada tema con rampas tiene la suya, completa y sin compartir objetos', () => {
-  assert.deepEqual(RAMP_THEMES.sort(), ['caldera', 'galaxia', 'glacier', 'granCanon', 'heaven', 'jungle', 'meadowDay', 'skyIsles', 'space', 'stadium', 'volcano']);
+  assert.deepEqual(RAMP_THEMES.sort(), ['caldera', 'galaxia', 'glacier', 'granCanon', 'heaven', 'jungle', 'mansion', 'meadowDay', 'skyIsles', 'space', 'stadium', 'volcano']);
   const keys = Object.keys(RAMP_FICHAS.caldera).sort();
   for (const id of RAMP_THEMES) {
     const s = RAMP_FICHAS[id];
@@ -185,8 +185,8 @@ test('sombreador: los puntos de enganche existen y cada tipo y calidad tiene su 
     assert.equal(mat.defines.RAMP_Q, { low: 0, medium: 1, high: 2 }[level]);
     keys.add(mat.customProgramCacheKey());
   }
-  // basalto (caldera y volcano), madera, hielo, estadio y tablones (granCanon), por 3 calidades
-  assert.equal(keys.size, 15);
+  // basalto (caldera y volcano), madera, hielo, estadio, tablones (granCanon) y el puente de la mansión, por 3 calidades
+  assert.equal(keys.size, 18);
 });
 
 test('update(t) solo mueve el tiempo del sombreador', () => {

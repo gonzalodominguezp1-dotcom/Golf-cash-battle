@@ -252,6 +252,8 @@ test('rng: nubes, estrellas y motas no cambian el total de tiradas (guirnalda, a
   for (const [id, theme] of Object.entries(THEMES)) {
     // los farolillos no se quitan: su luz y su sitio dependen de la ficha
     const decor = theme.decor?.lanterns ? { lanterns: theme.decor.lanterns } : {};
+    // el árbol muerto de la mansión tampoco: es el árbol de rebote del hoyo (sin él sale un roble en su sitio)
+    if (theme.decor?.deadTree) decor.deadTree = theme.decor.deadTree;
     for (const level of LEVELS) {
       const full = shared(id, level), bare = build(id, level, { theme: { ...theme, decor } });
       // las montañas de jungle y glacier ocupan las 96 de antes (no cuentan); las de los temas sin fondo gastan una

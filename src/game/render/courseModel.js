@@ -244,6 +244,14 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
     if (f.kind === 'wall') {
       // muro: material propio para transparentarlo cuando tapa la bola, como los procedurales
       box.setFromObject(o).getCenter(center);
+      // pared alta del modelo (propiedades `seg` [ax, az, bx, bz] y `h`, alto en m): trae su propio segmento
+      const seg = o.userData.seg;
+      if (Array.isArray(seg) && seg.length === 4 && seg.every(Number.isFinite) && o.userData.h > 0) {
+        const own = [].concat(o.material).map((m) => Object.assign(m.clone(), { transparent: true }));
+        o.material = Array.isArray(o.material) ? own : own[0];
+        walls.push({ a: [seg[0], seg[1]], b: [seg[2], seg[3]], mats: own, opacity: 1, baseEmissive: null, h: o.userData.h, model: true });
+        return;
+      }
       const { index, dist } = nearestSegment(segments, center.x, center.z);
       if (index >= 0 && dist <= WALL_MATCH_MAX) {
         const own = [].concat(o.material).map((m) => Object.assign(m.clone(), { transparent: true }));

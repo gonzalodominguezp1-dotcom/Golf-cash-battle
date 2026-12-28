@@ -26,9 +26,9 @@ function shoot(x, z, vx, vz, { t = 0, cb, max = 120 * 25 } = {}) {
   return ball;
 }
 
-test('es el hoyo 28 (índice 27), el último, solo en Mapas y con el tema neón', () => {
+test('es el hoyo 28 (índice 27), solo en Mapas y con el tema neón', () => {
   assert.equal(index, 27);
-  assert.equal(COURSE_SLOTS.length, 28);
+  assert.equal(COURSE_SLOTS.length, 29);
   assert.equal(COURSE_SLOTS[26].name, 'El Estanque de las Luciérnagas');
   assert.ok(index >= MATCH_COURSE_COUNT);
   assert.equal(course.mapsOnly, true);
