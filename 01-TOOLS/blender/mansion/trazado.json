@@ -4,7 +4,6 @@
  "par": 14,
  "maxStrokes": 25,
  "theme": "mansion",
- "mapsOnly": true,
  "model": {
   "url": "/models/mansion-blender.glb",
   "hide": [

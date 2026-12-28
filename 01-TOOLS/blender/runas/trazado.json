@@ -4,7 +4,6 @@
  "par": 8,
  "maxStrokes": 20,
  "theme": "runas",
- "mapsOnly": true,
  "model": {
   "url": "/models/runas-blender.glb",
   "hide": [

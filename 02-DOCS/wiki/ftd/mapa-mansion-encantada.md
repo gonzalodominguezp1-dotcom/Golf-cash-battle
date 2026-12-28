@@ -14,7 +14,7 @@ juego: 14-15 golpes de media, 10 el recorrido perfecto y 25 de máximo.
 ## Alcance
 
 - Dentro: trazado y física, modelo de Blender, tema `mansion`, obstáculos propios, sonido, tests y miniatura. Solo en
-  Mapas (`mapsOnly: true`). Par 14, `maxStrokes` 25.
+  Mapas (`mapsOnly: true`, hasta el 2026-12-28). Par 14, `maxStrokes` 25.
 - Fuera: mesas online (sin migración ni despliegue), reflejos reales en el espejo.
 
 ## Zonas
@@ -85,3 +85,16 @@ escribe `public/models/mansion-blender.glb`.
 - Aceleradores negros con flecha verde.
 
 Dificultad (`difficulty-lab --cell 1.5 --games 300`): media 14,36, mejor 9, peor 24. Tests: 2756 de 2756.
+
+## Cambios del usuario, tercera ronda (2026-12-28)
+
+- Parqué de un solo color en toda la casa: `PARQUE` en `casa.py`, sin luz pintada (las salas se la ponían cada una a la suya).
+- Esquinas salientes: cada pared acaba en la cara de la otra. `Tramo` se aparta 5 cm (`FUERA`) y se alarga 6 cm en cada
+  extremo; sin descontarlo, asomaban el papel, la moldura y el zócalo.
+- Lápidas de rebote: ramo redondo y flores sueltas en lugar de velas (`graveFlowers` en `obstaculos.js`), en piezas cerradas.
+
+## Mesas (2026-12-28)
+
+Entra en el sorteo de las partidas locales y online: se quitó `mapsOnly` y la migración
+`20261228120000_seis_mapas_online.sql` pone `course_count` 29 y 25 golpes de máximo en el índice 28.
+Publicado en producción el 2026-12-28. Lo comprobado y lo que falta: [mesas-seis-mapas](mesas-seis-mapas.md).

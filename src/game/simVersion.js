@@ -1,2 +1,2 @@
 // Generado por scripts/sync-functions.mjs: no editar a mano.
-export const SIM_VERSION = '745e8c82e0d6';
+export const SIM_VERSION = '9ae59971578f';

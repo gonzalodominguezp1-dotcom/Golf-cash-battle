@@ -4,7 +4,6 @@
  "par": 6,
  "maxStrokes": 10,
  "theme": "neon",
- "mapsOnly": true,
  "model": {
   "url": "/models/arcade-blender.glb",
   "hide": [

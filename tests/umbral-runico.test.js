@@ -13,10 +13,10 @@ const course = COURSE_SLOTS[index];
 const trazado = JSON.parse(readFileSync(new URL('../01-TOOLS/blender/runas/trazado.json', import.meta.url), 'utf8'));
 const [portal] = course.portals;
 
-test('es el hoyo 26 (índice 25), solo en Mapas y con su tema', () => {
+test('es el hoyo 26 (índice 25), en mesas y con su tema', () => {
   assert.equal(index, 25);
-  assert.equal(course.mapsOnly, true);
-  assert.ok(index >= MATCH_COURSE_COUNT);
+  assert.ok(!course.mapsOnly);
+  assert.ok(index < MATCH_COURSE_COUNT, 'entra en el sorteo de las mesas');
   assert.equal(course.theme, 'runas');
   assert.equal(course.maxStrokes, 20);
 });

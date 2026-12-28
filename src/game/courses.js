@@ -876,8 +876,6 @@ export const COURSE_SLOTS = [
     par: 13,
     maxStrokes: 20,
     theme: 'galaxia',
-    // de momento solo en Mapas: el servidor sortea 22 hoyos (course_count)
-    mapsOnly: true,
     // la cinta, sus barandillas y el espacio son del modelo de Blender (01-TOOLS/blender/galaxia). El motor pone lo que
     // mueve la física: rampas, aceleradores, estrellas, cometa, meteorito y el hoyo
     model: { url: '/models/galaxia-blender.glb', hide: ['floor', 'walls', 'slopes', 'terrain', 'decor', 'backdrop', 'banks'], far: 2500, ceilingY: 5 },
@@ -934,8 +932,6 @@ export const COURSE_SLOTS = [
     par: 10,
     maxStrokes: 22,
     theme: 'granCanon',
-    // de momento solo en Mapas, como La Galaxia Arcoíris
-    mapsOnly: true,
     // las mesas de roca, el césped, los puentes y el decorado son del modelo de Blender (01-TOOLS/blender/canon). Los
     // muros, las rampas, el tonel, los obstáculos, el viento y el hoyo son del motor. decks: los puentes, de punta a
     // punta de sus muros (ver decksOf en courseModelRules.js)
@@ -1013,7 +1009,6 @@ export const COURSE_SLOTS = [
     par: 8,
     maxStrokes: 20,
     theme: 'runas',
-    mapsOnly: true,
     model: { url: '/models/runas-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes'], far: 400, decks: [{ id: 'oeste', a: [-11, -1], b: [-11, -5], w: 2.2, rail: true }, { id: 'piedra', a: [8, -12], b: [4.2, -12], w: 2.2, rail: true }] },
     minimap: true,
     roundWalls: true,
@@ -1108,7 +1103,6 @@ export const COURSE_SLOTS = [
     par: 3,
     maxStrokes: 6,
     theme: 'gardenNight',
-    mapsOnly: true,
     grounded: true,
     model: { url: '/models/estanque-blender.glb', hide: ['floor', 'walls', 'water', 'banks', 'terrain', 'decor', 'backdrop'] },
     aimYaw: 0,
@@ -1135,7 +1129,6 @@ export const COURSE_SLOTS = [
     par: 6,
     maxStrokes: 10,
     theme: 'neon',
-    mapsOnly: true,
     model: { url: '/models/arcade-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes'], far: 400 },
     minimap: true,
     roundWalls: true,
@@ -1185,7 +1178,6 @@ export const COURSE_SLOTS = [
     par: 14,
     maxStrokes: 25,
     theme: 'mansion',
-    mapsOnly: true,
     model: { url: '/models/mansion-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes'], far: 400, ceilingY: 4.6, indoor: [-13, -25, 13, -2.3] },
     minimap: true,
     roundWalls: true,

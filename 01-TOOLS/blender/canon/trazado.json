@@ -3,7 +3,6 @@
  "par": 10,
  "maxStrokes": 22,
  "theme": "granCanon",
- "mapsOnly": true,
  "minimap": true,
  "openEdges": true,
  "aimYaw": 0.13,
