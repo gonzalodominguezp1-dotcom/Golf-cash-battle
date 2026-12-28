@@ -19,9 +19,10 @@ export const ARCH_CALLS = 2;
 export const ARCH_H = 2;
 /** Hasta dónde llega la lámina, en radios de la elipse: el resto es para los jirones y las chispas. */
 const REACH = 1.36;
-const TIME_WRAP = 3600;
+export const TIME_WRAP = 3600;
 
-const NOISE = /* glsl */ `
+/** Ruido de los portales en pie (necesita OCTAVES). */
+export const NOISE = /* glsl */ `
   float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float vnoise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -168,6 +169,28 @@ export function archOf(portal, end) {
   };
 }
 
+/** Charco de luz al pie de un portal de ancho w. `shared`: uTime, uSeed, uOpen, uRim y uArm; `base`: mezcla y defines. */
+export function makePortalFloor(w, shared, base) {
+  const geo = new THREE.PlaneGeometry(w * 2.4, 3.1, 1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.85);
+  const floor = new THREE.Mesh(
+    geo,
+    new THREE.ShaderMaterial({
+      ...base, name: 'arch-floor', vertexShader: FLOOR_VERTEX, fragmentShader: FLOOR_FRAGMENT,
+      uniforms: { ...shared, uHalf: { value: w / 2 } }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    }),
+  );
+  floor.name = 'arch-floor';
+  floor.position.y = 0.012;
+  floor.renderOrder = 1;
+  return floor;
+}
+/** Mezcla premultiplicada y calidad del ruido de los portales en pie. */
+export const portalBlend = (L) => ({
+  defines: { OCTAVES: { low: 1, medium: 2, high: 3 }[L], ...(L === 'low' ? {} : { RICH: 1 }) },
+  transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending,
+  blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
+});
+
 /**
  * Vórtice en pie. opts: at [x, z], y (suelo), w y h (hueco del arco, m), face [dx, dz], style (decor.portal.a o .b),
  * seed, level, still (movimiento reducido) y ghost (se transparenta por detrás). Misma forma que buildPortal.
@@ -178,11 +201,7 @@ export function buildArchPortal(scene, { at, y = 0, w, h, face = [0, 1], style, 
   // un pelo más grande que el hueco: el borde de plasma lame la piedra y no queda rendija
   const rx = (w / 2) * 1.03, ry = (h / 2) * 1.02;
   const shared = { uTime: { value: 0 }, uSeed: { value: seed }, uOpen: { value: 1 }, uRim: color(style.rim), uArm: color(style.arm) };
-  const defines = { OCTAVES: { low: 1, medium: 2, high: 3 }[L], ...(L === 'low' ? {} : { RICH: 1 }) };
-  const base = {
-    defines, transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending,
-    blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
-  };
+  const base = portalBlend(L);
   const vortex = new THREE.Mesh(
     new THREE.PlaneGeometry(rx * 2 * REACH, ry * 2 * REACH),
     new THREE.ShaderMaterial({
@@ -196,17 +215,7 @@ export function buildArchPortal(scene, { at, y = 0, w, h, face = [0, 1], style, 
   vortex.name = 'arch-vortex';
   vortex.position.y = h / 2;
   vortex.renderOrder = 2;
-  const floorGeo = new THREE.PlaneGeometry(w * 2.4, 3.1, 1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.85);
-  const floor = new THREE.Mesh(
-    floorGeo,
-    new THREE.ShaderMaterial({
-      ...base, name: 'arch-floor', vertexShader: FLOOR_VERTEX, fragmentShader: FLOOR_FRAGMENT,
-      uniforms: { ...shared, uHalf: { value: w / 2 } }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
-    }),
-  );
-  floor.name = 'arch-floor';
-  floor.position.y = 0.012;
-  floor.renderOrder = 1;
+  const floor = makePortalFloor(w, shared, base);
   const light = new THREE.PointLight(style.rim, 3.2, 5.5, 1.5);
   light.position.set(0, h * 0.42, 0.55);
   const group = new THREE.Group();

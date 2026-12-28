@@ -39,6 +39,8 @@ const BEFORE = {
   galaxia: ['meadow', null, 'temperate', 'night'],
   // 2026-12-24: El Umbral Rúnico (hoyo 26): flora de selva, sin flores del motor
   runas: ['jungle', null, 'temperate', 'night'],
+  // 2026-12-27: La Mansión Encantada: césped de pradera, sin flores del motor
+  mansion: ['meadow', null, 'temperate', 'night'],
   // 2026-12-21: Islas en las Nubes (hoyo 23): césped frondoso, sin flores del motor
   skyIsles: ['lush', null, 'temperate', 'day'],
   // 2026-12-24: El Gran Cañón: césped frondoso; alrededor, roca del modelo, sin hierba ni flores del motor

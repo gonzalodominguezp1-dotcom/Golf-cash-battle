@@ -1510,6 +1510,61 @@ function synthAmbient(kind, g, amb) {
       timers.push(setTimeout(chime, 9000 + Math.random() * 11000));
     };
     timers.push(setTimeout(chime, 4000));
+  } else if (kind === 'mansion') {
+    // mansión de noche: un búho lejos, una madera que cruje y, muy de vez en cuando, una campana al fondo. Entre medias, silencio
+    // lo lejano pasa por un paso bajo
+    const far = ctx.createBiquadFilter();
+    far.type = 'lowpass';
+    far.frequency.value = 900;
+    far.connect(g);
+    /** Nota que entra en `rise` s y se apaga en `dur`; `to` desliza el tono. */
+    const tone = (t, f, vol, rise, dur, out, { to = f, type = 'sine' } = {}) => {
+      const o = ctx.createOscillator(), e = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      e.gain.setValueAtTime(0, t);
+      e.gain.linearRampToValueAtTime(vol, t + rise);
+      e.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      o.connect(e).connect(out);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+    };
+    // «uh, uh-uuuh»: dos notas cortas y una larga que cae
+    const owl = () => {
+      if (!ctx) return;
+      const t = ctx.currentTime, f = 330 + Math.random() * 50, vol = 0.07 + Math.random() * 0.04;
+      tone(t, f, vol * 0.7, 0.05, 0.22, far);
+      tone(t + 0.42, f, vol * 0.7, 0.04, 0.18, far);
+      tone(t + 0.62, f * 1.04, vol, 0.09, 0.75, far, { to: f * 0.9 });
+      timers.push(setTimeout(owl, 13000 + Math.random() * 15000));
+    };
+    timers.push(setTimeout(owl, 3000));
+    // crujido: golpecitos secos que se van juntando, como una tabla que cede
+    const creak = () => {
+      if (!ctx) return;
+      const wood = ctx.createBiquadFilter();
+      wood.type = 'bandpass';
+      wood.frequency.value = 480 + Math.random() * 320;
+      wood.Q.value = 5;
+      wood.connect(g);
+      const n = 9 + Math.floor(Math.random() * 7);
+      let t = ctx.currentTime;
+      for (let i = 0; i < n; i++) {
+        tone(t, 130 + 6 * i, 0.09 * Math.sin((Math.PI * (i + 1)) / (n + 1)), 0.003, 0.045, wood, { type: 'sawtooth' });
+        t += 0.075 - 0.045 * (i / n) + Math.random() * 0.012;
+      }
+      timers.push(setTimeout(creak, 11000 + Math.random() * 16000));
+    };
+    timers.push(setTimeout(creak, 8000));
+    // campana: parciales de bronce, cada uno con su apagado
+    const bell = () => {
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      for (const [k, vol, dur] of [[0.5, 0.03, 5], [1, 0.045, 4], [1.19, 0.022, 3], [1.5, 0.014, 2.2], [2, 0.018, 1.8]]) tone(t, 196 * k, vol, 0.012, dur, far);
+      timers.push(setTimeout(bell, 38000 + Math.random() * 30000));
+    };
+    timers.push(setTimeout(bell, 16000));
   } else if (kind === 'arcade') {
     // sala recreativa lejana: de vez en cuando, unas notas de una máquina al fondo
     // al fondo de la sala: todo pasa por un paso bajo

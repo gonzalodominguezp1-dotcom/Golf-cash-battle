@@ -712,6 +712,48 @@ export const THEMES = {
     floaters: { color: 0x4fd8ff, count: 90, size: 0.09, speed: 0.05, glow: true },
     grassMix: 'jungle', attractions: 'night',
   },
+  // La Mansión Encantada: noche de luna sobre un cementerio y, después, dentro de la casa (sin `indoor`: el mismo tema vale
+  // para los dos). Luna fría y grande por detrás a la izquierda, cielo azul violeta, bruma verdosa y un relleno naranja
+  // desde la derecha, como el de unas ventanas encendidas: ese calor se ve también en Bajo, que no tiene luces puntuales
+  mansion: {
+    sound: 'mansion',
+    // el cielo se ve bastante más oscuro que su número
+    skyTop: 0x5a4588,
+    skyHorizon: 0x7a88ac,
+    skyAway: 0x8a7ab8,
+    skyEven: true, // mismo cielo con y sin resplandor
+    skyFirst: true, // lo lejano del modelo no queda detrás del cielo
+    sunColor: 0xc3d2ff,
+    sunIntensity: 1.9, // menos de 2: brillo de noche y sin reflejos de estudio
+    sunGlow: 0.6,
+    sunDir: [-0.45, 0.7, -0.5],
+    ambient: 0.95,
+    hemiSky: 0x9aa6dc,
+    hemiGround: 0x3d3a40,
+    fill: { color: 0xffa860, intensity: 0.55, dir: [11, 6, 9] },
+    groundLow: 0x26333a,
+    groundMid: 0x364a42,
+    groundHigh: 0x4a604c,
+    grass: ['#467c58', '#356850'],
+    terrainOffset: -2.2,
+    waterLevel: -2.95,
+    water: 0x4a7a72,
+    trees: ['rockpile'],
+    leaves: [0x3a4a3a, 0x4a4038, 0x2f3d36],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    stars: true, // con su luna
+    // bruma baja y verdosa por debajo de la pista (assets/marNiebla.js): el foso y los huecos la enseñan. En Bajo no hay
+    mistSea: { y: -1.5, light: 0x8fb09a, deep: 0x33483f, glow: 0x7dffb0, opacity: 0.5, clear: 9, radius: 95 },
+    // la misma bruma a lo lejos; fogFollow, como en las ruinas: al alejarse la cámara, la pista no se vela
+    fogColor: 0x3f5a5e,
+    fogNear: 15,
+    fogFar: 105,
+    fogFollow: true,
+    exposure: 1.12,
+    floaters: { color: 0x8dffc8, count: 70, size: 0.1, speed: 0.06, glow: true },
+    grassMix: 'meadow', attractions: 'night',
+  },
 };
 
 /** Tema de un hoyo: el modo carrera (course.race) usa siempre la hora dorada, sea cual sea su course.theme. */

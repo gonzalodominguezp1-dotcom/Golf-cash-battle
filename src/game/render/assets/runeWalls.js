@@ -5,6 +5,7 @@
 //   piedras sueltas, con el canto biselado, juntas hundidas y cada piedra a su altura y con su tono.
 // - El despiece va por LONGITUD ACUMULADA a lo largo de la tira de muros (runeRuns), no por tramo: en las esquinas
 //   redondeadas, de tramos de 15 a 50 cm, las piedras y la greca siguen sin cortes, y los tramos se juntan a inglete.
+// - `inlay`: en lugar de la greca, una pletina de metal con remaches (La Mansión Encantada).
 // - El musgo sale en el sombreador, por posición en el mundo: no se repite y pasa de un tramo a otro.
 // - En el juego todos los tramos van en UNA malla (mergeRuneWalls); el que tapa la bola se saca de ella y se dibuja solo,
 //   con su material transparente, mientras dura.
@@ -82,8 +83,9 @@ export function runeRuns(segs, joined = () => false) {
 /**
  * Muro centrado en x y z, eje +x. len: largo dibujado (tramo + 2·WALL_HALF). run: lo que da runeRuns (sin él, muro
  * suelto). lift(x): altura del suelo a lo largo; raise: la base también sube (muro sobre el vacío).
+ * courses: en los muros de contención altos, hiladas de más en vez de estirar el dibujo.
  */
-export function runeWallGeometry(len, { level = 'medium', run = null, lift = null, raise = true, sink = 0 } = {}) {
+export function runeWallGeometry(len, { level = 'medium', run = null, lift = null, raise = true, sink = 0, courses = false } = {}) {
   const half = len / 2, seg = half - T; // extremos del tramo de la física en ±seg
   const s0 = run?.s0 ?? 0, xa = run && !run.openA ? -seg : -half, xb = run && !run.openB ? seg : half;
   const ma = run && !run.openA ? run.ma : 0, mb = run && !run.openB ? run.mb : 0;
@@ -150,12 +152,23 @@ export function runeWallGeometry(len, { level = 'medium', run = null, lift = nul
     const x0 = body[i], x1 = body[i + 1];
     for (const sz of [1, -1]) {
       const z = sz * BODY;
-      const p = [[skew(x0, z), foot(x0), z], [skew(x1, z), foot(x1), z], [skew(x1, z), up(x1) + LEDGE, z], [skew(x0, z), up(x0) + LEDGE, z]];
       const off = sz > 0 ? 0 : 0.37;
       const u0 = (sz * sOf(x0)) / RUNE_TILE + off, u1 = (sz * sOf(x1)) / RUNE_TILE + off;
-      const t = [[u0, 0.004], [u1, 0.004], [u1, 0.496], [u0, 0.496]], dark = [0.5, 0.5, 0.86, 0.86];
-      if (sz > 0) quad(p, [1, 1, 1, 1], t, dark);
-      else quad([p[1], p[0], p[3], p[2]], [1, 1, 1, 1], [t[1], t[0], t[3], t[2]], dark);
+      const panel = ([a0, a1], [b0, b1], [v0, v1], [d0, d1], du = 0) => {
+        const p = [[skew(x0, z), a0, z], [skew(x1, z), a1, z], [skew(x1, z), b1, z], [skew(x0, z), b0, z]];
+        const t = [[u0 + du, v0], [u1 + du, v0], [u1 + du, v1], [u0 + du, v1]], dark = [d0, d0, d1, d1];
+        if (sz > 0) quad(p, [1, 1, 1, 1], t, dark);
+        else quad([p[1], p[0], p[3], p[2]], [1, 1, 1, 1], [t[1], t[0], t[3], t[2]], dark);
+      };
+      const lo = [foot(x0), foot(x1)], hi = [up(x0), up(x1)], tall = Math.max(hi[0] - lo[0], hi[1] - lo[1]);
+      if (!courses || tall < 0.08) {
+        panel(lo, [hi[0] + LEDGE, hi[1] + LEDGE], [0.004, 0.496], [0.5, 0.86]);
+        continue;
+      }
+      // contención alta: el dibujo de siempre mide lo de siempre, arriba, y por debajo van más hiladas de sillares
+      panel(hi, [hi[0] + LEDGE, hi[1] + LEDGE], [0.004, 0.496], [0.72, 0.86]);
+      const rows = Math.ceil(tall / 0.15), y = (k) => lo.map((v, e) => v + ((hi[e] - v) * k) / rows);
+      for (let k = 0; k < rows; k++) panel(y(k), y(k + 1), [0.004, 0.215], [k ? 0.72 : 0.5, 0.72], 0.29 * (rows - k));
     }
   }
   // remate: vuelo, canto, bisel y cara de arriba, piedra a piedra
@@ -227,6 +240,7 @@ function tileNoise(seed, cx, cy, h) {
 export function runeTextureData(style = DEFAULT_STYLE) {
   const rgb = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
   const [stone, light, dark] = [rgb(style.stone), rgb(style.light), rgb(style.dark)];
+  const inlay = style.inlay === undefined ? null : rgb(style.inlay);
   const big = tileNoise(1, 14, 4, TEX_H), mid = tileNoise(2, 56, 14, TEX_H), small = tileNoise(3, 200, 50, TEX_H), moss = tileNoise(4, 24, 6, TEX_H);
   const color = new Uint8Array(TEX_W * TEX_H * 4), hgt = new Float32Array(TEX_W * TEX_H);
   // hilada de abajo: 6 sillares desiguales por tesela
@@ -235,7 +249,7 @@ export function runeTextureData(style = DEFAULT_STYLE) {
   for (let y = 0; y < TEX_H; y++) {
     for (let x = 0; x < TEX_W; x++) {
       const i = y * TEX_W + x, b = big(x, y), m = mid(x, y), s = small(x, y);
-      let h = 0.6 + 0.22 * (b - 0.5) + 0.22 * (m - 0.5) + 0.16 * (s - 0.5), tone = 0, cut = 0;
+      let h = 0.6 + 0.22 * (b - 0.5) + 0.22 * (m - 0.5) + 0.16 * (s - 0.5), tone = 0, cut = 0, metal = 0;
       // picaduras y grietas de la piedra vieja
       const crack = 1 - smooth(0, 0.035, Math.abs(m * 0.6 + b * 0.4 - 0.5));
       h -= 0.1 * crack * smooth(0.5, 0.7, s);
@@ -257,6 +271,14 @@ export function runeTextureData(style = DEFAULT_STYLE) {
           h += 0.16; // listeles que enmarcan la greca
           tone = 0.1;
           if (v > BAND[1]) cut = smooth(0.94, 1, v) * 0.6; // sombra del vuelo del remate
+        } else if (inlay) {
+          // pletina lisa, algo bombeada, con un remache cada media vuelta y la sombra de su encaje
+          const u = (v - BAND[0] - 0.03) / (BAND[1] - BAND[0] - 0.03), edge = Math.min(u - 0.2, 0.8 - u);
+          metal = smooth(0, 0.05, edge);
+          cut = metal ? 0 : 0.7 * smooth(-0.16, -0.02, edge);
+          const half = cell / 2, rivet = 1 - smooth(4, 7, Math.hypot((x % half) - half / 2, (u - 0.5) * (BAND[1] - BAND[0]) * HALF));
+          h = metal ? 0.72 + 0.16 * smooth(0, 0.25, edge) + 0.2 * rivet + 0.05 * (s - 0.5) : h - 0.2;
+          tone = metal * (0.22 * rivet - 0.12 * smooth(0.55, 0.8, m));
         } else {
           const row = Math.min(6, Math.floor(((BAND[1] - v) / (BAND[1] - BAND[0] - 0.03)) * 7.6 - 0.3));
           const c = Math.floor(((x % cell) / cell) * 7);
@@ -273,6 +295,7 @@ export function runeTextureData(style = DEFAULT_STYLE) {
         let val = k < 0.5 ? dark[c] + (stone[c] - dark[c]) * (0.45 + 0.55 * (k / 0.5)) : stone[c] + (light[c] - stone[c]) * ((k - 0.5) / 0.5);
         val *= 1 - 0.3 * crack * smooth(0.5, 0.7, s);
         val += (dark[c] * 0.75 - val) * clamp01(cut);
+        if (metal) val += (inlay[c] * (0.86 + 0.3 * (b - 0.5) + tone) - val) * metal;
         color[i * 4 + c] = Math.max(0, Math.min(255, val));
       }
       color[i * 4 + 3] = 255 * clamp01(moss(x, y) * 0.62 + m * 0.38);
@@ -296,7 +319,7 @@ const cache = new Map();
 /** Material compartido por paleta y calidad (opaco; las copias por tramo llevan `transparent`). */
 export function runeWallMaterial(style = DEFAULT_STYLE, level = 'medium') {
   const L = treeLevel(level), rich = L !== 'low';
-  const pal = [style.stone, style.light, style.dark, style.carve].join('|');
+  const pal = [style.stone, style.light, style.dark, style.carve, style.inlay].join('|');
   const key = `${pal}|${style.moss}|${style.mossAmt}|${rich}`;
   if (cache.has(key)) return cache.get(key);
   if (!cache.has(pal)) {
@@ -349,7 +372,7 @@ export function runeWallMaterial(style = DEFAULT_STYLE, level = 'medium') {
 export function makeRuneWall(len, theme, { level = 'medium', run = null, lift = null, raise = true, sink = 0 } = {}) {
   const L = treeLevel(level), mat = runeWallMaterial(runeWallStyleOf(theme) ?? DEFAULT_STYLE, L);
   const group = new THREE.Group();
-  group.add(new THREE.Mesh(runeWallGeometry(len, { level: L, run, lift, raise, sink }), mat));
+  group.add(new THREE.Mesh(runeWallGeometry(len, { level: L, run, lift, raise, sink, courses: runeWallStyleOf(theme)?.inlay !== undefined }), mat));
   // placed: la geometría ya sigue el relieve (course.js no la trocea)
   group.userData.wall = { len, mats: [mat], baseEmissive: 0, placed: true };
   return group;

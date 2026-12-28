@@ -69,8 +69,8 @@ test('catálogo de pruebas: hay 6 huecos reales (El Abismo ×2, El Glaciar ×1, 
   for (const p of PITS) assert.ok(p.style, p.name);
 });
 
-test('ficha: solo volcano, glacier, heaven, space y runas, completas y sin objetos compartidos', () => {
-  assert.deepEqual(Object.keys(PIT_FICHAS).sort(), ['glacier', 'heaven', 'runas', 'space', 'volcano']);
+test('ficha: solo volcano, glacier, heaven, space, runas y mansion, completas y sin objetos compartidos', () => {
+  assert.deepEqual(Object.keys(PIT_FICHAS).sort(), ['glacier', 'heaven', 'mansion', 'runas', 'space', 'volcano']);
   const keys = (o) => Object.keys(o).sort().join(',');
   assert.equal(keys(PIT_FICHAS.volcano), keys(PIT_FICHAS.glacier));
   const seen = new Set();

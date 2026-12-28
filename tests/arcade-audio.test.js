@@ -224,6 +224,21 @@ test('el ambiente arcade se monta y se para sin errores', async () => {
   audio.stopAmbient();
 });
 
+test('el ambiente de la mansión: búho, crujido y campana sueltos, cada uno programa el siguiente', async () => {
+  const real = globalThis.setTimeout;
+  const timers = [];
+  audio.setAmbient('mansion');
+  globalThis.setTimeout = (fn, ms) => timers.push({ fn, ms });
+  try {
+    await new Promise((r) => { real(r, 50); });
+    assert.equal(timers.length, 3);
+    for (let i = 0; i < 30; i++) timers[i].fn();
+    assert.equal(timers.length, 33);
+    assert.ok(timers.slice(3).every(({ ms }) => ms >= 11000), 'espaciados');
+  } finally { globalThis.setTimeout = real; }
+  audio.stopAmbient();
+});
+
 test('ningún ambiente deja un sonido continuo de fondo (ni ruido ni zumbido)', async () => {
   audio.unlockAudio();
   // la grada queda fuera: suena con sus cánticos grabados y solo se sintetiza si faltan

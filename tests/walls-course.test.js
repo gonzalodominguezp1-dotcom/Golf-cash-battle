@@ -31,6 +31,8 @@ const EXPECTED = {
   granCanon: 'stone',
   // 2026-12-24: El Umbral Rúnico, muros de piedra (rúnicos)
   runas: 'stone',
+  // 2026-12-27: La Mansión Encantada, la misma sillería con pletina de latón
+  mansion: 'stone',
   // 2026-12-09: el estadio pasa de los muros de neón a sus vallas LED propias
   stadium: 'stadium',
   // 2026-12-09: el casino (La Ruleta) estrena su barandilla de caoba, latón y cuero
@@ -67,7 +69,7 @@ const meshesOf = (root) => {
 const courseOf = (theme) => ALL.find((c) => c.theme === theme);
 const frame = (v, t, cam, ball) => v.update(t, new THREE.Vector3(...cam), { x: ball[0], z: ball[1] }, null, false);
 
-test('muros: la tabla tema -> familia es la del laboratorio y cubre los 23 temas (goldenHour, el del modo carrera, no lleva muro propio: las vallas van en el glb)', () => {
+test('muros: la tabla tema -> familia es la del laboratorio y cubre todos los temas (goldenHour, el del modo carrera, no lleva muro propio: las vallas van en el glb)', () => {
   assert.deepEqual(Object.keys(EXPECTED).sort(), Object.keys(THEMES).filter((k) => k !== 'goldenHour').sort());
   for (const [k, fam] of Object.entries(EXPECTED)) {
     assert.equal(wallFamilyOf(THEMES[k]), fam, k);

@@ -20,6 +20,8 @@ import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
 //   casino    pila de fichas de póker / rastrillo de crupier / dado (o fila de dados) de casino
 //   arcade    rebote de pinball (destella y baja su anillo al golpearlo) / flipper con goma de neón / bloque biselado
 //             sobre un raíl con flechas dobles (makeMoverTrack). Si a la ficha le faltan campos, valen los de ARCADE
+//   mansion   lápida o cruz dentro de un bordillo redondo con musgo / lámpara de forja caída, con velas / fantasma de sábana
+//             (o fila de fantasmas si el bloque es alargado). Más altos que los demás: bumperTop y moverTop
 // - Lo que se ve es lo que choca: a la altura de la bola la seta mide su radio (como mucho, 4 cm de hueco); el aspa, su
 //   largo y 2 · WALL_HALF de grueso (como mucho, 1,2 cm de hueco a cada lado); y el bloque, su planta (la barca lleva
 //   las esquinas achaflanadas 4,5 cm). Lo que sobresale va por encima de la bola.
@@ -30,7 +32,7 @@ import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
 // - El aspa lleva siempre dos colores de aviso (`warn`) a tramos simétricos, para leer el giro en todos los temas.
 // - Sin rng: las irregularidades salen del índice. La calidad solo cambia las caras.
 
-export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine', 'rune', 'arcade'];
+export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine', 'rune', 'arcade', 'mansion'];
 export const OBSTACLE_CALLS = 1;
 /**
  * Tope de triángulos por pieza. Antes, en todas las calidades: seta 2.740 (2.540 con lava), aspa 364 y bloque 24, en
@@ -47,6 +49,15 @@ export const SPINNER_LIFT = 0.02;
 export const SPINNER_TOP = 0.84;
 export const MOVER_H = 0.42;
 export const MOVER_TOP = 0.52;
+
+// la mansión sube más (por encima de la bola) y gasta más: son pocas piezas por hoyo
+const MANSION_BUDGET = { bumper: BUMPER_BUDGET, spinner: { low: 1900, medium: 2900, high: 3300 }, mover: { low: 1200, medium: 1200, high: 1200 } };
+const MANSION_GHOST_H = 1.05;
+/** Alto de la seta y del bloque de una familia (style = theme.decor.obstacles): también, hasta dónde tapan la bola. */
+export const bumperTop = (style, r) => (style?.kind === 'mansion' ? BUMPER_BASE_H + r * 1.2 : bumperHeight(r));
+export const moverTop = (style) => (style?.kind === 'mansion' ? MANSION_GHOST_H : MOVER_TOP);
+/** Tope de triángulos de una pieza ('bumper' | 'spinner' | 'mover') de una familia. */
+export const obstacleBudget = (style, piece) => (style?.kind === 'mansion' ? MANSION_BUDGET : { bumper: BUMPER_BUDGET, spinner: SPINNER_BUDGET, mover: MOVER_BUDGET })[piece];
 
 const TAU = Math.PI * 2;
 const SIDES = { low: 16, medium: 20, high: 28 };
@@ -600,6 +611,167 @@ function rakeTip(b, x0, x1, c, ch, steps, side, top, sign) {
   facet(b, [mid, ring[ring.length - 1], ring[0]], same([0, 1, 0], 3), same(paint(top), 3), [0, 1, 0]);
 }
 
+// ---------- mansión: velas y fantasma (familia mansion) ----------
+
+/** Punto girado `a` rad en planta. */
+const spun = ([x, y, z], a) => [x * Math.cos(a) + z * Math.sin(a), y, z * Math.cos(a) - x * Math.sin(a)];
+/** Lo que dibuje `draw`, movido a (x, y, z). */
+function moved(b, x, y, z, draw) {
+  const from = b.pos.length;
+  draw();
+  for (let i = from; i < b.pos.length; i += 3) {
+    b.pos[i] += x;
+    b.pos[i + 1] += y;
+    b.pos[i + 2] += z;
+  }
+}
+const WAX = 0xf0e4c8;
+/** Vela encendida con el pie en `at`: copa de latón (dish = su radio; 0, sin ella), cera de radio r y alto h, y llama. */
+function candle(b, at, r, h, sides, { dish = 0, brass = 0xe0a944 } = {}) {
+  moved(b, ...at, () => {
+    if (dish) lathe(b, sides, [[dish * 0.35, 0, dish, 0.035, shade(brass, 0.55), paint(brass, 0.25)], [dish, 0.035, r, 0.022, shade(brass, 0.7)]]);
+    lathe(b, sides, [[r, dish ? 0.022 : 0, r * 0.92, h, shade(WAX, 0.7, 0.1), paint(WAX, 0.45)], [r * 0.92, h, 0, h - 0.004, paint(0xffd890, 0.8)]]);
+    gem(b, [0, h + 0.034, 0], r * 0.75, r * 2.3, 0.038, 5, paint(0xff9a2e, 1), paint(0xffe9a8, 1.1));
+  });
+}
+/** Varilla que sigue una curva plana de normal `ref`; closed = aro. Sin tapas: las puntas van clavadas en otra pieza. */
+function rail(b, pts, radius, ref, color, { sides = 4, closed = false } = {}) {
+  const n = pts.length, at = (i) => pts[closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))];
+  const rings = pts.map((p, i) => {
+    const t = unit(sub(at(i + 1), at(i - 1))), u = unit(cross(ref, t)), v = cross(t, u);
+    return Array.from({ length: sides }, (_, k) => add(add(p, u, Math.cos(((k + 0.5) / sides) * TAU) * radius), v, Math.sin(((k + 0.5) / sides) * TAU) * radius));
+  });
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const A = rings[i], B = rings[(i + 1) % n];
+    for (let k = 0; k < sides; k++) quad(b, A[(k + 1) % sides], B[(k + 1) % sides], B[k], A[k], color);
+  }
+  if (closed) return;
+  for (let k = 1; k + 1 < sides; k++) {
+    tri(b, rings[0][0], rings[0][k + 1], rings[0][k], color);
+    tri(b, rings[n - 1][0], rings[n - 1][k], rings[n - 1][k + 1], color);
+  }
+}
+
+/**
+ * Perfil de la sábana: [altura (0..1 del alto), tamaño, cuánto tiene de óvalo]. Con óvalo 0 el contorno es la planta de
+ * choque; con 1, un óvalo de medios lados RX x RZ (hombros y cabeza).
+ */
+const SHEET = [[0, 1, 0], [0.17, 1, 0], [0.31, 0.95, 0.12], [0.45, 0.97, 0.8], [0.58, 0.8, 1], [0.7, 0.82, 1], [0.83, 0.77, 1], [0.93, 0.5, 1]];
+/**
+ * Fantasma de sábana de alto h, centrado en (cx, cz) y de planta ex x ez (medios lados). Hasta por encima de la bola la
+ * sábana baja recta por la planta de choque, con pliegues de 2 cm; arriba se estrecha en hombros y cabeza redonda. El bajo
+ * va ondulado sobre una sombra metida hacia dentro: parece que flota. Cara y brazos, a lo largo de `face` ('x' o 'z').
+ * folds = pliegues por lado; mood cambia los brazos y la boca.
+ */
+function sheetGhost(b, { cx, cz, ex, ez, h, folds, face, body, hem, mood = 0 }) {
+  // en fila, esquinas y pliegues más finos: la junta entre dos no deja hueco
+  const out = [], c = folds > 1 ? 0.03 : 0.018, fold = folds > 1 ? 0.022 : 0.012;
+  // contorno: por cada lado, crestas (en la planta) y valles (metidos); las esquinas, siempre crestas achaflanadas
+  for (const f of faces(ex * 2, ez * 2)) {
+    const run = f.len - 2 * c, steps = folds * 2;
+    for (let i = 0; i <= steps; i++) out.push({ p: add(add(f.o, f.u, c + (run * i) / steps), f.n, i % 2 ? -fold : 0), dip: i % 2 });
+  }
+  const n = out.length, rx = Math.min(ex, 0.3), rz = Math.min(ez, 0.27);
+  const ring = ([y, size, round], r) => out.map(({ p, dip }) => {
+    const l = Math.hypot(p[0] / ex, p[2] / ez), o = [(p[0] / ex / l) * rx, (p[2] / ez / l) * rz];
+    // los pliegues se pierden hacia los hombros
+    const wave = r < 4 ? 1 - (dip ? 0.03 * Math.max(0, r - 1) : 0) : 1;
+    return [(p[0] + (o[0] - p[0]) * round) * size * wave, r ? y * h : dip * 0.055, (p[2] + (o[1] - p[2]) * round) * size * wave];
+  });
+  const rings = SHEET.map(ring), top = [0, h, 0];
+  const at = (r, j) => (r >= rings.length ? top : rings[r][(j + n) % n]);
+  const normal = (r, j) => unit(cross(sub(at(r + 1, j), at(Math.max(0, r - 1), j)), sub(at(r, j - 1), at(r, j + 1))));
+  const tone = (r, j) => {
+    const k = 1 - (out[j % n].dip ? [0.34, 0.34, 0.3, 0.16, 0.05][r] ?? 0 : 0);
+    return r === 0 ? blend(shade(body, k).color, hem, 0.6, 0.5) : r === 1 ? blend(shade(body, k).color, hem, 0.22, 0.3) : shade(body, k, 0.26 + 0.02 * r);
+  };
+  moved(b, cx, 0, cz, () => {
+    // sombra bajo la sábana: una pared oscura metida 2 cm, que cierra las ondas del bajo
+    const inner = out.map(({ p }) => [p[0] * (1 - 0.022 / ex), p[2] * (1 - 0.022 / ez)]), dark = shade(hem, 0.12);
+    for (let j = 0; j < n; j++) {
+      const [ax, az] = inner[j], [bx, bz] = inner[(j + 1) % n];
+      quad(b, [ax, 0, az], [bx, 0, bz], [bx, 0.09, bz], [ax, 0.09, az], dark);
+    }
+    const put = (r, j) => {
+      const { color, glow } = tone(r, j);
+      b.vertex(at(r, j), r >= rings.length ? [0, 1, 0] : normal(r, j), color, glow);
+    };
+    for (let r = 0; r < rings.length; r++) {
+      for (let j = 0; j < n; j++) {
+        put(r, j);
+        put(r, j + 1);
+        put(r + 1, j);
+        if (r + 1 >= rings.length) continue;
+        put(r, j + 1);
+        put(r + 1, j + 1);
+        put(r + 1, j);
+      }
+    }
+    // cara y brazos: `along` es el eje de lado a lado y `deep` hacia donde mira
+    const along = face === 'z' ? 0 : 2, deep = 2 - along;
+    const depth = (u, y) => {
+      let r = 1;
+      while (r + 2 < rings.length && rings[r + 1][0][1] < y) r++;
+      const m = (y - rings[r][0][1]) / (rings[r + 1][0][1] - rings[r][0][1]);
+      let far = 0;
+      for (let j = 0; j < n; j++) {
+        const p = add(at(r, j), sub(at(r + 1, j), at(r, j)), m), q = add(at(r, j + 1), sub(at(r + 1, j + 1), at(r, j + 1)), m);
+        if ((p[along] - u) * (q[along] - u) > 0 || Math.abs(p[along] - q[along]) < 1e-9) continue;
+        far = Math.max(far, p[deep] + ((q[deep] - p[deep]) * (u - p[along])) / (q[along] - p[along]));
+      }
+      return far;
+    };
+    const wide = along ? rz : rx, k = wide / 0.28, up = h / 1.05, dir = (u, y, d) => (along ? [d, y, u] : [u, y, d]);
+    for (const side of [1, -1]) {
+      const oval = (u, y, ru, ry, sides, rise, color) => {
+        const rim = (j) => {
+          const a = (j / sides) * TAU, v = u + Math.cos(a) * ru, w = y + Math.sin(a) * ry;
+          return dir(v, w, side * (depth(v, w) + rise));
+        };
+        for (let j = 0; j < sides; j++) {
+          const pts = [dir(u, y, side * (depth(u, y) + rise)), rim(j), rim(j + 1)];
+          tri(b, ...((side > 0) === (along === 0) ? pts : [pts[0], pts[2], pts[1]]), color);
+        }
+      };
+      const ink = paint(0x17122a), eye = h * 0.775;
+      for (const g of [-1, 1]) {
+        oval(g * 0.085 * k, eye, 0.05 * k, 0.074 * up, 10, 0.007, ink);
+        oval(g * 0.085 * k + 0.016 * k, eye + 0.03 * up, 0.014 * k, 0.019 * up, 5, 0.012, paint(0xffffff, 0.9));
+      }
+      oval(0, h * 0.635, 0.044 * k, (mood % 2 ? 0.036 : 0.062) * up, 9, 0.008, ink);
+    }
+    // brazos cortos en alto: del hombro hacia fuera y arriba, con la mano redonda
+    const reach = along ? ez : ex;
+    for (const g of [-1, 1]) {
+      const lift = (g > 0) === (mood % 2 > 0) ? 0.07 : 0.02, tip = Math.min(reach - 0.012, wide * 1.03 + 0.06);
+      const path = [[wide * 0.55, 0.5, 0.085], [(wide * 0.85 + tip) / 2, 0.545 + lift * 0.5, 0.075], [tip - 0.035, 0.6 + lift, 0.058], [tip - 0.004, 0.645 + lift, 0.028]];
+      const sides = 7, hoop = path.map(([u, y, rad], i) => {
+        const a = path[Math.max(0, i - 1)], d = path[Math.min(path.length - 1, i + 1)], tan = unit([g * (d[0] - a[0]), (d[1] - a[1]) * h, 0]);
+        // la punta no pasa de la planta de choque
+        return Array.from({ length: sides }, (_, q) => {
+          const w = (q / sides) * TAU, v = g * u - tan[1] * Math.cos(w) * rad;
+          return dir(Math.max(-reach, Math.min(reach, v)), y * h + tan[0] * Math.cos(w) * rad, Math.sin(w) * rad);
+        });
+      });
+      const end = dir(g * Math.min(reach, tip + 0.012), (0.67 + lift) * h, 0), white = shade(body, 1, 0.34), low = shade(body, 0.86, 0.26);
+      // el sentido depende del eje de la cara; las normales salen del centro de cada aro
+      const heart = hoop.map((ring) => ring.reduce((m, v) => add(m, v, 1 / sides), [0, 0, 0])), flip = along !== 0;
+      const turn = (...v) => {
+        for (const [i, q] of flip ? [v[0], v[2], v[1]] : v) {
+          const o = i < 4 ? hoop[i][q % sides] : end, c = i ? white : low;
+          b.vertex(o, i < 4 ? unit(sub(o, heart[i])) : unit(sub(end, heart[3])), c.color, c.glow);
+        }
+      };
+      for (let i = 0; i < hoop.length; i++) {
+        for (let q = 0; q < sides; q++) {
+          turn([i, q], [i, q + 1], [i + 1, q]);
+          if (i < 3) turn([i, q + 1], [i + 1, q + 1], [i + 1, q]);
+        }
+      }
+    }
+  });
+}
+
 // ---------- setas (una función por familia) ----------
 // r = radio de choque; H = alto total. Por debajo de BUMPER_BASE_H nada pasa de 1,06 r; por encima, de 1,26 r.
 
@@ -863,6 +1035,66 @@ const BUMPERS = {
     const mid = y + 0.02 + (H - y - 0.02) * 0.45;
     gem(b, [0, mid, 0], r * 0.32, H - mid, mid - y - 0.018, 6, paint(s.warn[0], 0.5), light);
   },
+  // cementerio: lápidas y cruces por turnos, algo vencidas. Abajo, un bordillo bajo de piedra con musgo, del radio de choque
+  mansion(b, r, H, s, main, L, index) {
+    const n = SIDES[L], light = paint(main, s.glow), stone = paint(s.body), pale = paint(s.trim, 0.08), moss = 0x6f9455;
+    const kerb = 0.16, foot = kerb - 0.01, turn = 0.3 * (fixed(index, 31) - 0.5), lean = 0.12 * (fixed(index, 33) - 0.5);
+    const wet = blend(shade(s.body, 0.8).color, moss, 0.4, 0.05), green = blend(s.body, moss, 0.75, 0.05);
+    lathe(b, n, [
+      [r * 1.02, 0, r, 0.04, shade(s.body, 0.4), wet],
+      [r, 0.04, r * 0.985, kerb - 0.018, wet, green],
+      [r * 0.985, kerb - 0.018, r * 0.93, kerb, green],
+      [r * 0.93, kerb, r * 0.8, kerb - 0.006, green, shade(moss, 0.7)],
+      [r * 0.8, kerb - 0.006, 0, kerb + 0.012, shade(0x5f5040, 1), paint(moss, 0.05)],
+    ], { mod: (a) => 1 + 0.012 * Math.sin(a * 5 + index) });
+    // juntas entre las piedras del bordillo
+    for (let k = 0; k < 9; k++) {
+      const a = (Math.floor(((k + 0.3 * fixed(k, index)) / 9) * n) + 0.5) * (TAU / n), R = r * (1 + 0.012 * Math.sin(a * 5 + index)) + 0.003;
+      strip(b, polar(R, a, 0.03), polar(R * 0.985, a, kerb - 0.022), polar(1, a, 0), 0.007, shade(s.body, 0.25));
+    }
+    // todo lo de arriba, girado y vencido hacia un lado
+    const spin = ([x, y, z]) => spun([x + lean * (y - foot), y, z], turn), face = shade(s.body, 1, 0.16), shadow = shade(s.body, 0.62, 0.06);
+    for (const g of [1, -1]) candle(b, [g * r * 0.56, kerb - 0.002, g * r * 0.55], r * 0.1, 0.07 + 0.03 * fixed(index, g + 9), L === 'high' ? 8 : 6);
+    if (index % 2) {
+      // cruz: palo ancho por abajo, brazos y, en el cruce, un rombo que brilla
+      const t = r * 0.2, w = r * 0.25, arm = r * 0.82, lo = foot + (H - foot) * 0.5, hi = lo + r * 0.5, base = r * 0.4;
+      const half = [[base, foot], [w, lo], [arm, lo - 0.012], [arm, hi + 0.012], [w, hi], [w * 1.12, H]];
+      for (const g of [1, -1]) {
+        const P = ([x, h], z) => spin([x * g, h, z * g]), M = ([x, h]) => [-x, h];
+        const [f, e, a0, a1, c, top] = half;
+        quad(b, P(M(f), t), P(f, t), P(e, t), P(M(e), t), shadow, face);
+        quad(b, P(M(e), t), P(e, t), P(c, t), P(M(c), t), face);
+        quad(b, P(M(c), t), P(c, t), P(top, t), P(M(top), t), face, pale);
+        quad(b, P(e, t), P(a0, t), P(a1, t), P(c, t), face, pale);
+        quad(b, P(M(a0), t), P(M(e), t), P(M(c), t), P(M(a1), t), face, pale);
+        // canto de la mitad derecha de cada cara: entre las dos vueltas, el contorno entero
+        const edge = [...half, [0, H]];
+        for (let k = 0; k + 1 < edge.length; k++) quad(b, P(edge[k], t), P(edge[k], -t), P(edge[k + 1], -t), P(edge[k + 1], t), k === 1 ? shade(s.body, 0.5) : stone, pale);
+        const cy = (lo + hi) / 2, z = t + 0.004, d = r * 0.19;
+        quad(b, P([0, cy - d], z), P([d, cy], z), P([0, cy + d], z), P([-d, cy], z), light);
+        strip(b, P([0, foot + 0.09], z), P([0, cy - d * 1.25], z), spun([0, 0, g], turn), r * 0.035, light);
+      }
+      return;
+    }
+    // lápida: losa de medio punto con marco y una cruz grabada por cada lado
+    const hw = r * 0.82, t = r * 0.21, spring = H - hw * 0.86, arc = { low: 8, medium: 10, high: 14 }[L];
+    const curve = [[hw, foot], ...Array.from({ length: arc + 1 }, (_, k) => [hw * Math.cos((k / arc) * Math.PI), spring + (H - spring) * Math.sin((k / arc) * Math.PI)]), [-hw, foot]];
+    const inner = curve.map(([x, h], k) => (k === 0 || k === curve.length - 1 ? [x * 0.84, h] : [x * 0.84, spring + (h - spring) * 0.84]));
+    const up = [0, foot], rise = ([, h]) => blend(shadow.color, face.color, Math.min(1, (h - foot) / ((H - foot) * 0.6)), 0.14);
+    for (const g of [1, -1]) {
+      const P = ([x, h], z) => spin([x * g, h, z * g]);
+      for (let k = 0; k + 1 < curve.length; k++) {
+        // marco en relieve, su canto y el fondo de la losa
+        const tall = (h) => (h[1] > foot + 0.01 ? pale : blend(s.body, moss, 0.5));
+        quad(b, P(curve[k], t), P(curve[k + 1], t), P(inner[k + 1], t), P(inner[k], t), tall(curve[k]), pale);
+        tri(b, P(up, t), P(inner[k], t), P(inner[k + 1], t), shadow, rise(inner[k]), rise(inner[k + 1]));
+        if (g > 0) quad(b, P(curve[k], t), P(curve[k], -t), P(curve[k + 1], -t), P(curve[k + 1], t), stone, pale);
+      }
+      const mid = foot + (H - foot) * 0.68, z = t + 0.004, n1 = spun([0, 0, g], turn);
+      strip(b, P([0, foot + (H - foot) * 0.36], z), P([0, H - r * 0.26], z), n1, r * 0.06, light);
+      strip(b, P([-hw * 0.4, mid], z + 0.001), P([hw * 0.4, mid], z + 0.001), n1, r * 0.06, light);
+    }
+  },
   // rebote de pinball: base metálica, cuello luminoso, anillo de solenoide, tapa ancha abombada con bombillitas y disco
   // central encendido. b.parts marca lo que se anima al golpearlo (aHit: 1 destella; 2 destella y baja)
   arcade(b, r, H, s, unused, L, index) {
@@ -960,6 +1192,94 @@ const SPINNERS = {
       [0.55, 1, 0, 1, paint(s.body)],
     ]);
     dot(b, [0, 0.56, 0], [0, 1, 0], HUB_R * 0.3, DOT_SIDES[L], rubber, 0.002, 0.4);
+  },
+  // lámpara de forja caída. A la altura de la bola, un brazo macizo de hierro que llena el largo y el grueso de choque, con
+  // un filete de latón; encima, volutas y velas en copas (su luz tiñe el hierro: es lo que avisa del peligro) y, en el
+  // centro, el aro con lágrimas de cristal y la cadena de la que colgaba
+  mansion(b, len, s, main, L) {
+    const [brass, iron] = s.warn, low = L === 'low', high = L === 'high', end = len / 2, metal = paint(iron), bright = shade(iron, 1.7), gold = paint(brass, s.warnGlow);
+    // velas: de la punta hacia el eje, a cada lado
+    const from = HUB_R + 0.1, tip = end - 0.092, spots = Math.max(1, Math.round((tip - from) / (low ? 0.42 : 0.4))), step = (tip - from) / spots;
+    const flames = [-1, 1].flatMap((g) => Array.from({ length: spots }, (_, k) => g * (tip - k * step))).sort((p, q) => p - q);
+    // brazo: sección moldurada (medio círculo a la altura de la bola y nervio arriba); más estaciones donde cae la luz
+    const near = (x) => Math.max(0, ...flames.map((f) => 1 - Math.abs(x - f) / 0.12));
+    const xs = [...new Set([-end, end, ...flames.flatMap((f) => [f - 0.12, f, f + 0.12])])].filter((x) => Math.abs(x) <= end).sort((p, q) => p - q);
+    const H = WALL_HALF, half = [[0.02, H * 0.5], [0.07, H * 0.74], [0.1, H], [0.162, H], [0.19, H * 0.66], [0.225, H * 0.3], [0.285, H * 0.26]];
+    const ring = [...half, ...half.map(([y, z]) => [y, -z]).reverse()], base = [0.5, 0.9, 1.2, 1.4, 1.9, 1.4, 2];
+    const lit = (x, k) => {
+      const i = k < half.length ? k : ring.length - 1 - k, w = near(x) ** 2 * [0, 0, 0, 0.12, 0.5, 0.75, 1][i];
+      return blend(shade(iron, base[i]).color, 0xff9a3c, 0.55 * w, 0.05 + 0.55 * w);
+    };
+    for (let i = 0; i + 1 < xs.length; i++) {
+      for (let k = 0; k + 1 < ring.length; k++) {
+        const [ya, za] = ring[k], [yb, zb] = ring[k + 1], [x0, x1] = [xs[i], xs[i + 1]];
+        const v = [[x0, ya, za], [x1, ya, za], [x1, yb, zb], [x0, yb, zb]], c = [lit(x0, k), lit(x1, k), lit(x1, k + 1), lit(x0, k + 1)];
+        tri(b, v[0], v[1], v[2], c[0], c[1], c[2]);
+        tri(b, v[0], v[2], v[3], c[0], c[2], c[3]);
+      }
+    }
+    for (let k = 0; k < ring.length; k++) {
+      const p = ring[k], q = ring[(k + 1) % ring.length];
+      tri(b, [end, 0.13, 0], [end, ...q], [end, ...p], metal);
+      tri(b, [-end, 0.13, 0], [-end, ...p], [-end, ...q], metal);
+    }
+    for (const g of [-1, 1]) strip(b, [-end, 0.131, g * (H + 0.002)], [end, 0.131, g * (H + 0.002)], [0, 0, g], 0.007, gold);
+    // volutas de forja en relieve por los costados: una C a cada lado de cada vela
+    const arcs = low ? 4 : 8, relief = shade(iron, 3, 0.15);
+    for (const x of flames) {
+      for (const g of [-1, 1]) {
+        for (const e of [-1, 1]) {
+          const at = (i) => {
+            const a = Math.PI * (0.5 + (1.5 * i) / arcs), R = 0.027 * (1 - 0.35 * (i / arcs));
+            return [Math.max(-end + 0.01, Math.min(end - 0.01, x + e * (0.052 - Math.cos(a) * R))), 0.131 + Math.sin(a) * R, g * (H + 0.003)];
+          };
+          for (let i = 0; i < arcs; i++) strip(b, at(i), at(i + 1), [0, 0, g], 0.0055, relief);
+        }
+      }
+    }
+    // velas en sus copas, con pie, y entre una y otra una voluta doble con su lágrima
+    const sides = high ? 7 : low ? 5 : 6, curl = low ? 7 : high ? 14 : 10;
+    const drop = (c, k = 1) => gem(b, c, 0.021 * k, 0.026 * k, 0.062 * k, low ? 4 : 5, paint(0xffffff, 0.8), paint(0xa9cdf5, 0.55));
+    flames.forEach((x, k) => candle(b, [x, 0.275, 0], 0.034, 0.15 + 0.06 * fixed(k, 6), sides, { dish: 0.088, brass }));
+    for (const g of [-1, 1]) {
+      for (let k = 0; k < spots; k++) {
+        // voluta: sube del brazo, se arquea y se enrosca hacia la vela de fuera
+        const mid = tip - (k + 0.5) * step, R = Math.min(0.1, step * 0.3), cy = 0.29 + R;
+        const pts = [[g * (mid - R * 1.25), 0.262, 0]];
+        for (let i = 0; i <= curl; i++) {
+          const a = Math.PI * (1.15 - (2.35 * i) / curl), rad = R * (1 - 0.62 * (i / curl));
+          pts.push([g * (mid + Math.cos(a) * rad), cy + Math.sin(a) * rad, 0]);
+        }
+        rail(b, pts, 0.0145, [0, 0, 1], bright, { sides: low ? 3 : 4 });
+        drop([g * mid, cy - 0.012, 0], 0.8);
+      }
+    }
+    // centro: fuste de forja, aro con velas y lágrimas, y remate de latón
+    hub(b, L, 0.7, [
+      [0.95, 0, 0.8, 0.12, shade(iron, 0.6), metal],
+      [0.8, 0.12, 0.42, 0.42, metal, blend(iron, 0xff9a3c, 0.3, 0.3)],
+      [0.42, 0.42, 0.3, 0.74, blend(iron, 0xff9a3c, 0.45, 0.45), bright],
+      [0.46, 0.76, 0.46, 0.83, gold],
+      [0.3, 0.83, 0.16, 0.97, bright, gold],
+      [0.16, 0.97, 0, 1, gold],
+    ]);
+    const hoop = 0.225, hoopY = 0.44, round = low ? 10 : 16, crown = low ? 4 : 6;
+    rail(b, Array.from({ length: round }, (_, k) => polar(hoop, (k / round) * TAU, hoopY)), 0.02, [0, 1, 0], bright, { closed: true });
+    for (let k = 0; k < crown; k++) {
+      const a = ((k + 0.5) / crown) * TAU, next = a + TAU / crown / 2;
+      candle(b, polar(hoop, a, hoopY + 0.008), 0.026, 0.1 + 0.025 * fixed(k, 12), sides - 1, { dish: 0.05, brass });
+      drop(polar(hoop + 0.004, next, hoopY - 0.045));
+      // radios que sujetan el aro al fuste
+      if (k % 2 === 0) rail(b, [polar(0.06, a, 0.52), polar(0.15, a, 0.5), polar(hoop, a, hoopY)], 0.012, [-Math.sin(a), 0, Math.cos(a)], bright, { sides: 3 });
+    }
+    // cadena: sale del remate y cae sobre el brazo, eslabón a eslabón
+    const links = low ? 4 : 7, reach = Math.min(0.62, end - 0.2);
+    const hang = (u) => [0.03 + reach * u, 0.7 - 0.36 * u ** 0.8 - 0.05 * Math.sin(u * Math.PI), 0.02 + 0.075 * u];
+    for (let k = 0; k < links; k++) {
+      const p = hang(k / links), q = hang((k + 1) / links), t = unit(sub(q, p)), l = Math.hypot(...sub(q, p)) * 0.62, c = p.map((v, i) => (v + q[i]) / 2);
+      const u = unit(cross(k % 2 ? [0, 0, 1] : [0, 1, 0], t)), m = low ? 6 : 8;
+      rail(b, Array.from({ length: m }, (_, i) => add(add(c, t, Math.cos((i / m) * TAU) * l), u, Math.sin((i / m) * TAU) * l * 0.5)), 0.011, cross(t, u), k % 2 ? bright : gold, { sides: 3, closed: true });
+    }
   },
   // balancín: viga a tramos claros y oscuros con zunchos, sobre un poste con herraje; dos tirantes de hierro a las
   // puntas y, en una, el contrapeso (una piedra zunchada, por encima de la bola)
@@ -1243,6 +1563,22 @@ const SPINNERS = {
 // Planta w x d (la de choque), con los adornos pegados a cada cara. Hasta MOVER_TOP de alto.
 
 const MOVERS = {
+  // fantasma de sábana, de un metro: llena la planta hasta por encima de la bola. Si el bloque es alargado van varios en
+  // fila, cada uno de su alto y con el bajo unido. Miran de frente al que cruza su camino: la cara va en los lados que no
+  // son los de su recorrido
+  mansion(b, w, d, s, main, L, index, axis = 'x') {
+    const alongX = w >= d, long = alongX ? w : d, short = alongX ? d : w;
+    const n = Math.max(1, Math.min(3, Math.floor(long / short + 0.2))), cell = long / n;
+    const face = n > 1 ? (alongX ? 'z' : 'x') : axis === 'x' ? 'z' : 'x';
+    const tall = n > 1 ? [0.9, 1, 0.8] : [1];
+    for (let k = 0; k < n; k++) {
+      const off = -long / 2 + cell * (k + 0.5);
+      sheetGhost(b, {
+        cx: alongX ? off : 0, cz: alongX ? 0 : off, ex: alongX ? cell / 2 : w / 2, ez: alongX ? d / 2 : cell / 2,
+        h: MANSION_GHOST_H * tall[k], folds: n > 1 ? 1 : 2, face, body: 0xe4e9ff, hem: s.colors[(index + k) % s.colors.length], mood: index + k,
+      });
+    }
+  },
   // bloque de metal biselado con filo de neón, tornillos en las esquinas y flechas dobles en la tapa hacia donde va
   arcade(b, w, d, s, main, L, index, axis) {
     const h = MOVER_H, ch = 0.04, light = paint(main, s.glow), steel = paint(s.trim);
@@ -1654,7 +1990,7 @@ const mainOf = (style, index) => style.colors[index % style.colors.length];
 /** Seta rebotadora con el pie en el origen. r = radio de choque. style = theme.decor.obstacles. */
 export function makeBumper({ r, level, style: ficha, index = 0 }) {
   const b = new DecorBuilder(), style = styleOf(ficha);
-  BUMPERS[familyOf(style)](b, r, bumperHeight(r), style, mainOf(style, index), decorLevel(level), index);
+  BUMPERS[familyOf(style)](b, r, bumperTop(style, r), style, mainOf(style, index), decorLevel(level), index);
   return finish(b, 'obstacle-bumper', level);
 }
 

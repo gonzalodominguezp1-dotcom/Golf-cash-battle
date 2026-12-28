@@ -44,7 +44,13 @@ test('tema: ficha propia, brillo de noche y bruma que sigue a la cámara', () =>
   for (const [id, t] of Object.entries(THEMES)) {
     if (id === 'runas') continue;
     assert.notEqual(t.decor?.portal?.kind, 'arch', `${id}: portal de siempre`);
-    for (const k of ['mistSea', 'flagCheck', 'felt', 'sandMoss', 'fogFollow']) assert.ok(!(k in t), `${id}: sin ${k}`);
+    for (const k of ['flagCheck', 'felt', 'sandMoss']) assert.ok(!(k in t), `${id}: sin ${k}`);
+    // La Mansión Encantada comparte la bruma y la sillería (con pletina en lugar de greca)
+    if (id === 'mansion') {
+      assert.ok(Number.isInteger(t.decor.walls.inlay));
+      continue;
+    }
+    for (const k of ['mistSea', 'fogFollow']) assert.ok(!(k in t), `${id}: sin ${k}`);
     for (const k of ['cupSwirl']) assert.ok(!(k in (t.decor ?? {})), `${id}: sin ${k}`);
     assert.notEqual(t.decor?.walls?.kind, 'rune');
   }

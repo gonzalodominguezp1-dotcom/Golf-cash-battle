@@ -8,7 +8,7 @@ const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), 
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
 const { buildCourse } = await import('../src/game/render/course.js');
-const { bumperHeight, MOVER_TOP, SPINNER_TOP } = await import('../src/game/render/assets/obstaculos.js');
+const { bumperTop, moverTop, SPINNER_TOP } = await import('../src/game/render/assets/obstaculos.js');
 const { groundHeight, hasRelief, tierHeight } = await import('../src/game/render/terrain.js');
 const { BALL_R, CUP_R, moverPos } = await import('../src/game/physics.js');
 const { ANTES: COURSES } = await import('./helpers/catalog.js');
@@ -51,7 +51,7 @@ test('cada hoyo coloca sus setas, aspas y bloques en su sitio, a la altura del s
     };
     course.bumpers.forEach((b, i) => {
       const g = view.bumpers[i], what = `${course.name} seta ${i}`;
-      check(g, what, lift(b.x, b.z), bumperHeight(b.r));
+      check(g, what, lift(b.x, b.z), bumperTop(THEMES[course.theme].decor.obstacles, b.r));
       assert.deepEqual([g.position.x, g.position.z, g.userData.x, g.userData.z, g.userData.r], [b.x, b.z, b.x, b.z, b.r], what);
       const contact = g.children.filter((o) => o.userData.noShadow);
       assert.equal(contact.length, 1, `${what}: sombra de contacto`);
@@ -66,7 +66,7 @@ test('cada hoyo coloca sus setas, aspas y bloques en su sitio, a la altura del s
       near(g.userData.r, s.len / 2 + 0.1, what);
     });
     (course.movers ?? []).forEach((m, i) => {
-      check(movers[i], `${course.name} bloque ${i}`, lift(m.x, m.z), MOVER_TOP);
+      check(movers[i], `${course.name} bloque ${i}`, lift(m.x, m.z), moverTop(THEMES[course.theme].decor.obstacles));
       assert.deepEqual([movers[i].userData.w, movers[i].userData.d], [m.w, m.d]);
     });
     // ningún material compartido: cada pieza se transparenta sola

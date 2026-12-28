@@ -6,8 +6,8 @@ const ctx2d = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx2d(
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx2d() }) };
 
 const {
-  BUMPER_BASE_H, BUMPER_BUDGET, bumperHeight, makeBumper, makeMover, makeSpinner, MOVER_BUDGET, MOVER_H, OBSTACLE_CALLS,
-  MOVER_TOP, OBSTACLE_KINDS, SPINNER_BUDGET, SPINNER_H, SPINNER_LIFT, SPINNER_TOP,
+  BUMPER_BASE_H, bumperTop, makeBumper, makeMover, makeSpinner, MOVER_H, moverTop, OBSTACLE_CALLS, obstacleBudget,
+  OBSTACLE_KINDS, SPINNER_H, SPINNER_LIFT, SPINNER_TOP,
 } = await import('../src/game/render/assets/obstaculos.js');
 const { CUP_RIM_BUDGET, CUP_RIM_CALLS, CUP_RIM_KINDS, CUP_RIM_REACH, CUP_RING_W, makeCupRim } = await import('../src/game/render/assets/bordeHoyo.js');
 const { BALL_R, CUP_R, WALL_HALF } = await import('../src/game/physics.js');
@@ -189,7 +189,7 @@ test('setas: presupuesto, 1 malla con su propio material, superficie correcta e 
           const g = makeBumper({ r, level, style, index }), what = `${id} ${level} r=${r} #${index}`;
           const c = cost(g);
           assert.equal(c.calls, OBSTACLE_CALLS);
-          assert.ok(c.tris <= BUMPER_BUDGET[level], `${what}: ${c.tris}`);
+          assert.ok(c.tris <= obstacleBudget(style, 'bumper')[level], `${what}: ${c.tris}`);
           checkSurface(g.children[0], what);
           const again = makeBumper({ r, level, style, index });
           assert.deepEqual(g.children[0].geometry.attributes.position.array, again.children[0].geometry.attributes.position.array);
@@ -212,7 +212,7 @@ test('setas: lo que se ve es lo que choca (radio a la altura de la bola) y el so
           assert.ok(d <= r * (y <= BUMPER_BASE_H + 1e-6 ? 1.06 : 1.26) + 1e-6, `${what}: ${(d / r).toFixed(3)} r a ${y.toFixed(2)} m`);
         }
         const box = bounds(mesh);
-        assert.ok(Math.abs(box.min.y) < 1e-6 && box.max.y <= bumperHeight(r) + 0.02, `${what}: alto ${box.max.y.toFixed(3)}`);
+        assert.ok(Math.abs(box.min.y) < 1e-6 && box.max.y <= bumperTop(style, r) + 0.02, `${what}: alto ${box.max.y.toFixed(3)}`);
         // en todas las direcciones hay pared cerca del radio de choque, a la altura del centro de la bola
         // (también en el centro de cada cara, que es lo más hundido): como mucho, 4 cm de hueco
         const cuts = slice(mesh, BALL_R + 0.0007);
@@ -233,7 +233,7 @@ test('aspas: presupuesto, 1 malla, miden lo que chocan a lo largo de toda la bar
         const g = makeSpinner({ len, level, style, half }), mesh = g.children[0], what = `${id} ${level} len=${len} half=${half}`;
         const c = cost(g);
         assert.equal(c.calls, OBSTACLE_CALLS);
-        assert.ok(c.tris <= SPINNER_BUDGET[level], `${what}: ${c.tris}`);
+        assert.ok(c.tris <= obstacleBudget(style, 'spinner')[level], `${what}: ${c.tris}`);
         checkSurface(mesh, what);
         const box = bounds(mesh), { position: p, color } = mesh.geometry.attributes;
         assert.ok(Math.abs(box.max.x - len / 2) < 1e-6 && Math.abs(box.min.x + len / 2) < 1e-6, `${what}: largo`);
@@ -272,13 +272,13 @@ test('bloques: presupuesto, 1 malla y su planta de choque (4 cm de hueco y 1,2 c
       const g = makeMover({ w, d, style }), mesh = g.children[0], what = `${id} ${w}x${d}`;
       const c = cost(g);
       assert.equal(c.calls, OBSTACLE_CALLS);
-      assert.ok(LEVELS.every((l) => c.tris <= MOVER_BUDGET[l]), `${what}: ${c.tris}`);
+      assert.ok(LEVELS.every((l) => c.tris <= obstacleBudget(style, 'mover')[l]), `${what}: ${c.tris}`);
       checkSurface(mesh, what);
       const box = bounds(mesh);
       for (const [got, want, axis] of [[box.max.x, w / 2, 'x'], [-box.min.x, w / 2, 'x'], [box.max.z, d / 2, 'z'], [-box.min.z, d / 2, 'z']]) {
         assert.ok(got >= want - 1e-6 && got <= want + 0.012, `${what}: ${axis} ${got} en vez de ${want}`);
       }
-      assert.ok(Math.abs(box.min.y) < 1e-6 && box.max.y >= MOVER_H - 0.005 && box.max.y <= MOVER_TOP + 1e-6, `${what}: alto ${box.max.y}`);
+      assert.ok(Math.abs(box.min.y) < 1e-6 && box.max.y >= MOVER_H - 0.005 && box.max.y <= moverTop(style) + 1e-6, `${what}: alto ${box.max.y}`);
       // a la altura de la bola, la pared está en su sitio en todo el contorno, esquinas incluidas
       const cuts = slice(mesh, BALL_R + 0.0007);
       for (let k = 0; k < 120; k++) {

@@ -58,6 +58,7 @@ const THEME_FAMILY = Object.freeze({
   space: 'space',
   galaxia: 'space',
   runas: 'stone',
+  mansion: 'stone',
 });
 
 /** Familia de muro del tema (o null: el tema usa el bloque genérico). */

@@ -27,6 +27,7 @@ import { arcadeGlowGeometry, arcadeRuns, arcadeWallStyleOf, createArcadeShared, 
 import { makeRuneWall, mergeRuneWalls, runeRuns, runeWallMaterial, runeWallStyleOf } from './assets/runeWalls.js';
 import { makeMossTufts } from './assets/matasMusgo.js';
 import { archOf, buildArchPortal } from './assets/portalArco.js';
+import { buildMirrorPortal } from './assets/portalEspejo.js';
 import { makeCupSwirl } from './assets/espiralHoyo.js';
 import { cornerFit, makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
@@ -35,7 +36,7 @@ import { makeRamp, rampStyleOf } from './assets/rampas.js';
 import { BOOST_LIFT, RACE_BOOST_LIFT, boostStyleOf, makeBoost } from './assets/aceleradores.js';
 import { makePit, pitEdges, pitStyleOf } from './assets/huecos.js';
 import { asMoss, bunkerStyleOf, makeBunker } from './assets/bunkeres.js';
-import { bumperHeight, makeBumper, makeMover, makeMoverTrack, makeSpinner, MOVER_TOP, SPINNER_TOP } from './assets/obstaculos.js';
+import { bumperTop, makeBumper, makeMover, makeMoverTrack, makeSpinner, moverTop, SPINNER_TOP } from './assets/obstaculos.js';
 import { treeLevel } from './assets/treeKit.js';
 import { flagWaveOffset, flagWindSpec } from './hubSceneRules.js';
 import { reducedMotion } from './skins/fxRules.js';
@@ -63,6 +64,7 @@ export const WALL_FAMILY = Object.freeze({
   space: 'space',
   galaxia: 'space', // solo si el modelo, que trae las barandillas, no carga
   runas: 'stone', // con su propia sillería (decor.walls.kind 'rune', runeWalls.js)
+  mansion: 'stone', // la misma sillería, más oscura y con una pletina de latón (decor.walls.inlay)
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
@@ -515,7 +517,7 @@ export function buildCourse(scene, course, theme) {
     const y = lift(b.x, b.z);
     g.position.set(b.x, y, b.z);
     scene.add(g);
-    Object.assign(g.userData, { opacity: 1, x: b.x, z: b.z, r: b.r, h: y + bumperHeight(b.r) });
+    Object.assign(g.userData, { opacity: 1, x: b.x, z: b.z, r: b.r, h: y + bumperTop(decor.obstacles, b.r) });
     return g;
   });
 
@@ -577,14 +579,15 @@ export function buildCourse(scene, course, theme) {
   const portalTime = { value: 0 };
   const portalIn = decor.portal?.in ?? 0xb46cff, portalOut = decor.portal?.out ?? 0xffb020;
   // con kind 'arch', vórtice en pie dentro del arco del modelo (assets/portalArco.js)
-  const arch = decor.portal?.kind === 'arch';
+  // con kind 'mirror', un espejo de pie con su marco, todo del motor (assets/portalEspejo.js)
+  const standing = { arch: buildArchPortal, mirror: buildMirrorPortal }[decor.portal?.kind];
   const archPortal = (p, end, seed) => {
     const { at, w, h, face } = archOf(p, end);
-    return buildArchPortal(scene, { at, w, h, face, y: lift(...at), style: decor.portal[end], seed, level: getQuality(), still: reducedMotion(), ghost: end === 'b' });
+    return standing(scene, { at, w, h, face, y: lift(...at), style: decor.portal[end], seed, level: getQuality(), still: reducedMotion(), ghost: end === 'b' });
   };
   const portals = (course.portals ?? [])
     .filter((p) => !p.tube)
-    .flatMap((p, i) => arch ? [archPortal(p, 'a', i * 2), archPortal(p, 'b', i * 2 + 1)] : [
+    .flatMap((p, i) => standing ? [archPortal(p, 'a', i * 2), archPortal(p, 'b', i * 2 + 1)] : [
       buildPortal(scene, p.a, p.r, portalIn, lift(...p.a), portalTime, i * 2),
       buildPortal(scene, p.b, p.r * 0.8, portalOut, lift(...p.b), portalTime, i * 2 + 1),
     ]);
@@ -602,7 +605,7 @@ export function buildCourse(scene, course, theme) {
     const at = moverPos(m, 0); // después las mueve update; la miniatura es quieta y se queda con estas
     g.position.set(at.x, y, at.z);
     scene.add(g);
-    Object.assign(g.userData, { opacity: 1, w: m.w, d: m.d, h: y + MOVER_TOP });
+    Object.assign(g.userData, { opacity: 1, w: m.w, d: m.d, h: y + moverTop(decor.obstacles) });
     return g;
   });
 
@@ -781,7 +784,7 @@ export function buildCourse(scene, course, theme) {
       lavaMats.forEach((m) => m.update(t));
       if (shown) { model?.update(t); model?.setCameraHeight?.(cam.y); ciudad?.update(t); }
       portalTime.value = t;
-      portals.forEach((p) => p.update(t));
+      portals.forEach((p) => p.update(t, ball, cam));
       (course.movers ?? []).forEach((m, i) => {
         const p = moverPos(m, t);
         movers[i].position.x = p.x;
