@@ -22,7 +22,8 @@ No cambian trazados, pares, máximos ni gráficos.
 - [x] Repetición en el servidor: 16 rondas de bots por mapa y habilidad (0,5 / 0,75 / 0,9), 288 en total, con los
       mismos golpes en `replayHole` del espejo que en el juego.
 - [x] Dos mesas locales de práctica en el navegador: La Mansión hasta el resultado final (25 por tiempo) y El Gran
-      Cañón (salida y primer golpe).
+      Cañón (salida y primer golpe). Cada una de un solo hoyo, con un golpe propio. La Galaxia también carga en mesa con bots (sin tirar).
+      La ruleta y el desempate solo están cubiertos por tests.
 - [ ] `deno check` de `submit-hole`: no ejecutado (deno no está instalado); lo pasa la CI.
 - [ ] Publicar: `main`, `submit-hole` y migración.
 - [ ] Jugar una mesa online con estos mapas.
@@ -48,6 +49,9 @@ Quien juegue bastante más despacio que el primero se queda con el máximo del h
 - `course_count`: 23
 - `course_max_strokes`: `{"15":20,"16":12,"18":12,"19":20,"20":30,"21":22,"22":20}`
 - `retired_courses`: `[0,1,2,3,4,5,6,7,8,9,10,12,13,14,18]`
+
+- `submit-hole` desplegada (2026-12-28): `sim_version` `7a3a90b4f7e0`, la de `a89c3b8e`. Iba por detrás de `main`
+  (`9dacc2c33487`), sin efecto en mesas: los hoyos 0-22 y la física son iguales.
 
 Vuelta atrás: restaurar los dos primeros en `app_config`, revertir el commit en `main` y redesplegar `submit-hole`.
 Las partidas abiertas que ya tengan uno de estos mapas habría que anularlas y devolver la entrada.
