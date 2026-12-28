@@ -44,10 +44,11 @@ import { createHoleTimer } from './holeTimer.js';
 import { aimPower, approachZoom, cameraNear, clampZoom, dragPower, touchAimPhase, touchReleaseShoots, wheelZoom } from './gestureRules.js';
 import { chunk, collectTextures, keyOf, runSteps, withCap, yieldToMain } from './warmupRules.js';
 import { collectSceneResources, disposeSceneResources } from './render/sceneDisposal.js';
+import { reducedMotion } from './render/skins/fxRules.js';
 import { recoverEnvironment } from './render/contextRecovery.js';
 import { createRouletteCine } from './render/rouletteCine.js';
 import { setWindField } from './render/assets/wind.js';
-import { crowdCheer, setAmbient, setCharge, setRolling, setSfxSet, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
+import { crowdCheer, setAmbient, setCharge, setMusicTension, setRolling, setSfxSet, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
 
 // Interruptor de rollback: false devuelve la carga anterior (compileAsync sin esperar y bucle directo).
 export const WARM_GPU = true;
@@ -1340,6 +1341,7 @@ export class GolfGame {
   #stageCourse(st, marks = false) {
     if (marks) perf.mark('course:start');
     st.courseView = buildCourse(st.scene, st.course, st.theme);
+    st.courseView.onStrike?.((hit) => st.courseView === this.courseView && this.#tentacleHit(hit));
     st.cyberFx = st.theme.cyberCity ? createCyberFx(st.scene, st.course) : null;
     if (marks) perf.mark('course:end');
   }
@@ -1767,6 +1769,15 @@ export class GolfGame {
     this.timerShown = left;
     if (left != null && left <= 5 && left > 0) sfx.tick();
     this.onTimer?.(left);
+  }
+
+  /** Un tentáculo golpea la cubierta (El Barco del Kraken): suena y tiembla según lo cerca que esté la bola. */
+  #tentacleHit({ x, z }) {
+    if (this.sunk || this.timedOut || this.paused) return;
+    const near = 1 - THREE.MathUtils.smoothstep(Math.hypot(x - this.ball.x, z - this.ball.z), 2.5, 21);
+    const right = forwardOf(this.camYaw + Math.PI / 2);
+    sfx.tentacle(near ** 1.5, THREE.MathUtils.clamp(((x - this.ball.x) * right.x + (z - this.ball.z) * right.z) / 9, -0.8, 0.8));
+    if (near > 0.6 && !reducedMotion()) this.#addShake(0.45 * near); // tiembla poco: se puede apuntar mientras golpea
   }
 
   #addShake(amount) {
@@ -2717,7 +2728,9 @@ export class GolfGame {
     this.env.update(this.t, dt, this.ballRoot.position);
     this.#placeCamera(realDt);
     this.env.lod?.(this.camera.position);
-    this.courseView.update(this.t, this.camera.position, this.ball, this.camLook, this.overview);
+    this.courseView.update(this.t, this.camera.position, this.ball, this.camLook, this.overview || this.intro < 1); // la entrada también enseña el hoyo desde arriba
+    const tension = this.courseView.tension?.(this.ball) ?? null;
+    if (tension !== null) setMusicTension(tension);
     this.cyberFx?.update(this.t, this.ball);
     this.fxCtx.speed = speed;
     this.fxCtx.moving = speed > 0.5;

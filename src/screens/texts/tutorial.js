@@ -103,6 +103,7 @@ register('tutorial', {
   'el.ramp': 'Rampa: entra recto y con fuerza para saltar.',
   'el.boost': 'Acelerador: la flecha empuja la bola más rápido en su dirección.',
   'el.windmill': 'Molino: las aspas tapan la puerta. Tira cuando quede libre.',
+  'el.tentacle': 'Tentáculo: golpea la cubierta y se levanta. Tira cuando esté en alto.',
   'el.loop': 'Looping: entra con fuerza para dar la vuelta. Si no, la bola vuelve atrás.',
   'el.portal': 'Portal: la bola entra por uno y sale por el otro.',
   'el.water': 'Agua: si la bola cae, vuelve al sitio del golpe y cuenta el golpe.',

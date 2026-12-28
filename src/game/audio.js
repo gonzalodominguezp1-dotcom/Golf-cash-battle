@@ -2,6 +2,7 @@
 // madera, plástico y campanas, con una reverb suave. Cada sonido se
 // calcula una vez a un AudioBuffer y luego se reproduce con variaciones.
 import { ARCADE_SFX, SFX_RATE, createBumperRun } from './audio/arcadeSfx.js';
+import { BARCO_SFX } from './audio/krakenSfx.js';
 
 let ctx = null;
 let master = null;
@@ -270,7 +271,7 @@ export function previewFile(path) {
 }
 // ---- efectos por tema: un conjunto sustituye los efectos globales que tenga; el resto suena como siempre ----
 // Va en una capa aparte de `buffers`, para que los samples que llegan tarde no lo pisen.
-const SFX_SETS = { arcade: ARCADE_SFX };
+const SFX_SETS = { arcade: ARCADE_SFX, barco: BARCO_SFX };
 let sfxSet = null;
 const setBuffers = {}; // conjunto -> { efecto -> AudioBuffer }
 const bumperRun = createBumperRun();
@@ -395,7 +396,33 @@ let music = null; // { name, src, g }
 let musicWant = null; // pista pedida (por si llega la descarga tarde)
 let musicSeq = 0; // sube en cada setMusic/stopMusic: solo la última petición puede arrancar una pista
 // pistas compuestas por código (se calculan una vez, ver audio/arcadeMusic.js)
-const COMPOSED = { arcade: () => import('./audio/arcadeMusic.js').then((m) => m.renderArcadeMusic(ctx)) };
+const COMPOSED = {
+  arcade: () => import('./audio/arcadeMusic.js').then((m) => m.renderArcadeMusic(ctx)),
+  kraken: () => import('./audio/krakenMusic.js').then((m) => m.renderKrakenMusic(ctx)),
+};
+// pistas de dos capas en un solo búfer: el canal 0 suena siempre y el 1 sube con setMusicTension
+const LAYERED = new Set(['kraken']);
+let tension = 0;
+
+/** Tensión de la música del hoyo, 0..1: cuánto suena la segunda capa. En las pistas de una capa no hace nada. */
+export function setMusicTension(k) {
+  const v = Math.min(1, Math.max(0, k || 0));
+  if (v !== 0 && v !== 1 && Math.abs(v - tension) < 0.02) return; // se llama en cada fotograma
+  if (v === tension) return;
+  tension = v;
+  if (ctx && music?.storm) music.storm.gain.setTargetAtTime(v, ctx.currentTime, 0.8);
+}
+
+/** Separa las dos capas del búfer y las suma en mono: la primera entera y la segunda con su propia ganancia, que devuelve. */
+function splitLayers(src, to) {
+  const split = ctx.createChannelSplitter(2), storm = ctx.createGain();
+  storm.gain.value = tension;
+  src.connect(split);
+  split.connect(to, 0);
+  split.connect(storm, 1);
+  storm.connect(to);
+  return storm;
+}
 
 /** Pista que suena en un hoyo: la de su tema o, si no tiene, la de partida. */
 export const themeMusic = (theme) => theme?.music ?? 'game';
@@ -423,10 +450,11 @@ export async function setMusic(name) {
     const g = ctx.createGain();
     g.gain.value = 0;
     g.gain.setTargetAtTime(1, ctx.currentTime, 0.6);
-    src.connect(g);
+    const storm = LAYERED.has(name) ? splitLayers(src, g) : null;
+    if (!storm) src.connect(g);
     (COMPOSED[name] ? widen(g) : g).connect(musicBus);
     src.start();
-    music = { name, src, g };
+    music = { name, src, g, storm };
   } catch {
     delete musicCache[name];
     // si no se puede calcular, suena la de partida (y no se reintenta en cada toque)
@@ -1140,6 +1168,8 @@ export const sfx = {
   tap: () => play('tap', { vol: 0.6, wet: false }),
   coins: () => play('coins', { vol: 0.8 }),
   rivalCup: (pan) => play('rivalCup', { vol: 0.5, pan }),
+  /** Un tentáculo del kraken contra la cubierta. near: 0 (lejos, no suena) .. 1 (al lado de la bola). */
+  tentacle: (near, pan = 0) => { if (near > 0.03) play('tentaculo', { vol: 0.95 * near, rate: vary(0.1) * (0.92 + 0.08 * near), pan }); },
   rivalHit: (dist, pan) => play('putt', { vol: Math.max(0.05, 0.25 - dist * 0.02), rate: vary(0.1), pan }),
   skin: playSkin,
   roulette,
@@ -1602,6 +1632,37 @@ function synthAmbient(kind, g, amb) {
       timers.push(setTimeout(loop, 1800 + Math.random() * 4000));
     };
     timers.push(setTimeout(loop, 800));
+  } else if (kind === 'barco') {
+    // cubierta de barco: madera que cruje, alguna gaviota y, de vez en cuando, el kraken al fondo
+    /** Nota que entra en `rise` s y se apaga en `dur`, deslizando de f a `to`. */
+    const groan = (t, f, to, vol, rise, dur, type) => {
+      const o = ctx.createOscillator(), e = ctx.createGain(), low = ctx.createBiquadFilter();
+      low.type = 'lowpass';
+      low.frequency.value = 700;
+      o.type = type;
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      e.gain.setValueAtTime(0, t);
+      e.gain.linearRampToValueAtTime(vol, t + rise);
+      e.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      o.connect(low).connect(e).connect(g);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+    };
+    const every = (first, min, extra, play) => {
+      const loop = () => {
+        if (!ctx) return;
+        play(ctx.currentTime);
+        timers.push(setTimeout(loop, min + Math.random() * extra));
+      };
+      timers.push(setTimeout(loop, first));
+    };
+    every(1800, 4000, 6000, (t) => groan(t, 90 + Math.random() * 40, 130 + Math.random() * 60, 0.05, 0.12, 0.7, 'sawtooth'));
+    every(3500, 7000, 9000, () => chirp());
+    every(9000, 18000, 16000, (t) => {
+      groan(t, 62, 38, 0.16, 0.7, 3.2, 'sine');
+      groan(t + 0.1, 93, 55, 0.06, 0.8, 2.8, 'triangle');
+    });
   } else if (kind === 'waves') {
     // playa: gaviotas sueltas
     const loop = () => {

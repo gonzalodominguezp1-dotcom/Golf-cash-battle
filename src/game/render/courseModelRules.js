@@ -222,6 +222,8 @@ const PREVIEW_SCENERY = Object.freeze({
   'El Estanque de las Luciérnagas': Object.freeze(['terreno', 'arboleda', 'proto_', 'model-flora', 'postes', 'bombillas', 'cable', 'halos', 'piedras_jardin', 'hierba_muro']),
   // Salón Arcade: fuera la ciudad entera; se queda la pista flotando
   'Salón Arcade': Object.freeze(['ciudad', 'railes', 'vidrio', 'garra', 'coche', 'water_fall', 'nofog_']),
+  // El Barco del Kraken: fuera solo los cabos, que a tamaño de tarjeta son ruido (velas y mástiles se quedan)
+  'El Barco del Kraken': Object.freeze(['nocast_cabos']),
 });
 
 /**

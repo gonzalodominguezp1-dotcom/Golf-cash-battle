@@ -33,6 +33,8 @@ const EXPECTED = {
   runas: 'stone',
   // 2026-12-27: La Mansión Encantada, la misma sillería con pletina de latón
   mansion: 'stone',
+  // 2026-12-28: El Barco del Kraken, solo si no carga su modelo
+  barco: 'fence-autumn',
   // 2026-12-09: el estadio pasa de los muros de neón a sus vallas LED propias
   stadium: 'stadium',
   // 2026-12-09: el casino (La Ruleta) estrena su barandilla de caoba, latón y cuero

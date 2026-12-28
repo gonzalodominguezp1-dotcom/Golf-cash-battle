@@ -31,3 +31,7 @@
 - El hoyo va en el índice 25 (miniatura `course-26.webp`): El Gran Cañón llegó antes a `main` con el 24.
 - Solo en Mapas hasta que el usuario y Gonzalo lo prueben; pasarlo a las mesas espera su aviso.
 - La ruta este queda como rescate más difícil para quien falla el arco (media 11,01 frente a 8,06 libre, medida previa al alta; ver evidencia en [la ficha](../ftd/mapa-umbral-runico.md)).
+
+## 2026-12-28 — El Barco del Kraken
+- Un obstáculo nuevo que abre y cierra el paso se hace como `windmills` con otro dibujo (`decor.mill.kind`), no con física nueva. Campo opcional `half` para el grueso de la puerta.
+- Modelo de Blender sin `bpy` instalado: mallas con Python y shapely, y Blender solo monta y exporta (`01-TOOLS/blender/barco/monta.py`).

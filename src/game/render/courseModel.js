@@ -249,7 +249,7 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
       if (Array.isArray(seg) && seg.length === 4 && seg.every(Number.isFinite) && o.userData.h > 0) {
         const own = [].concat(o.material).map((m) => Object.assign(m.clone(), { transparent: true }));
         o.material = Array.isArray(o.material) ? own : own[0];
-        walls.push({ a: [seg[0], seg[1]], b: [seg[2], seg[3]], mats: own, opacity: 1, baseEmissive: null, h: o.userData.h, model: true });
+        walls.push({ a: [seg[0], seg[1]], b: [seg[2], seg[3]], mats: own, opacity: 1, baseEmissive: null, h: o.userData.h, model: true, solid: o.userData.solido === true }); // solido: en el mapa completo no se transparenta (mástiles)
         return;
       }
       const { index, dist } = nearestSegment(segments, center.x, center.z);

@@ -19,7 +19,7 @@
 //   snow     { kind: 'snow' y lo mismo que motes } (nieve que cae)
 //   backVolcano { rock, ash, burnt, lava, lavaHot, glow, glowSize (m) } (volcán de fondo)
 //   cupHalo  { base, top, spark, height (m), flare (radio de arriba, en radios del hoyo), strength (0..0,6) }
-//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon' | 'stadium' | 'casino' | 'mine' | 'rune' | 'arcade' | 'mansion'), colors[] (uno por
+//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon' | 'stadium' | 'casino' | 'mine' | 'rune' | 'arcade' | 'mansion' | 'ship'), colors[] (uno por
 //              obstáculo, en orden; en casino, los colores de las fichas), body, trim, wood (mushroom, totem, buoy, cactus y
 //              casino), lamp (buoy), die (casino: el dado), warn[2] (colores de aviso), glow, warnGlow }
 //   cupRim   { kind ('petals' | 'shells' | 'glyphs' | 'frost' | 'sunburst' | 'leaves' | 'stars' | 'magma' | 'tech' | 'stadium' | 'casino' | 'vortex' | 'arcade'), ring y
@@ -410,6 +410,20 @@ export const THEME_DECOR = {
       a: { rim: 0xa98bff, arm: 0xcfc4f5, armB: 0x7a5fd0, hot: 0xf6f2ff, deep: 0x150f2c, gold: 0xe0ae4a, goldDark: 0x7a5420, wood: 0x6b4838, gem: 0x9a6bff, wax: 0xf2e6cc, flame: 0xffb347 },
       b: { rim: 0x8fd8ff, arm: 0xc4e2f2, armB: 0x5f7fd0, hot: 0xf2fbff, deep: 0x0d1430, gold: 0xe0ae4a, goldDark: 0x7a5420, wood: 0x6b4838, gem: 0x5fd0ff, wax: 0xf2e6cc, flame: 0xffb347 },
     },
+  },
+  // El Barco del Kraken: madera cálida, latón e hierro. El verde venenoso es del kraken; el azul, de las velas
+  barco: {
+    obstacles: { kind: 'ship', colors: [0xb8743c, 0xc4803f, 0xa86634], body: 0xb8743c, trim: 0x6a7078, wood: 0x9a5c30, warn: [0xe0ae4a, 0x5a3420], glow: 0.05, warnGlow: 0.18 },
+    // rosa de los vientos en oro y azul
+    cupRim: { kind: 'stars', ring: 0xffffff, ringGlow: 0.4, a: 0xf2c05a, b: 0x3f86e0, c: 0xc8342c, tip: 0xfff0c8, glow: 0.4, pulse: 0.2 },
+    clouds: { top: 0x8a7a94, belly: 0x3e3c54, rim: 0xff9a56, y: [9, 15], r: [70, 92], puff: [2.8, 5.6], stretch: 2.1, height: 0.42, haze: 0.3 },
+    motes: { kind: 'firefly', count: 40, color: 0xffd08a, accent: 0xffffff, size: 0.12, rise: 0.03, sway: 0.6 },
+    // el molino de este tema es un tentáculo que golpea la cubierta (assets/kraken.js)
+    mill: { kind: 'tentacle' },
+    ramp: { kind: 'bridge', slab: 0.06, inset: 0.05, speed: 0.8, deck: 0xb07a48, edge: 0x7d4f2c, under: 0x24140c, support: 0x6b4226, arrow: 0xffe6a8, arrowGlow: 0.35, accent: 0xe0ae4a, accentGlow: 0.15, stripeA: 0xe8c890, stripeB: 0x3a2214, seam: 0x3a2214 },
+    boost: { kind: 'planks', base: 0x7a4c2a, baseAlt: 0x5e3a20, arrow: 0xffd76a, arrowEdge: 0xe08a2c, frame: 0xc9973e, frameAlt: 0x7d4f2c, accent: 0xfff0b8, speed: 1.6, glow: 0.45, pulse: false },
+    // arena de los sacos de lastre
+    bunker: { snow: false, tint: 0xecd29a, glow: 0.05, glowColor: 0xffe2a8, height: 0.05, rim: 0.62, damp: [0.08, 1.3], grain: [0.16, 90], deco: { shape: 'pebble', density: 0.05, size: 0.03, scale: 3, a: 0xb89468, b: 0xd8c094 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
   },
 };
 

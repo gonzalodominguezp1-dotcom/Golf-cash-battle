@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs';
 // por hueco: los índices son los de las migraciones y las partidas (null = hoyo retirado)
 import { COURSE_SLOTS as COURSES, MATCH_COURSE_COUNT } from '../src/game/courses.js';
 
-test('mapsOnly: los hoyos solo de Mapas van al final y las partidas no los cuentan (hoy, La Galaxia Arcoíris, El Gran Cañón, El Umbral Rúnico, El Estanque de las Luciérnagas, Salón Arcade y La Mansión Encantada)', () => {
+test('mapsOnly: los hoyos solo de Mapas van al final y las partidas no los cuentan (hoy, La Galaxia Arcoíris, El Gran Cañón, El Umbral Rúnico, El Estanque de las Luciérnagas, Salón Arcade, La Mansión Encantada y El Barco del Kraken)', () => {
   const first = COURSES.findIndex((c) => c?.mapsOnly);
   assert.equal(MATCH_COURSE_COUNT, first);
-  assert.deepEqual(COURSES.slice(first).map((c) => c.name), ['La Galaxia Arcoíris', 'El Gran Cañón', 'El Umbral Rúnico', 'El Estanque de las Luciérnagas', 'Salón Arcade', 'La Mansión Encantada']);
+  assert.deepEqual(COURSES.slice(first).map((c) => c.name), ['La Galaxia Arcoíris', 'El Gran Cañón', 'El Umbral Rúnico', 'El Estanque de las Luciérnagas', 'Salón Arcade', 'La Mansión Encantada', 'El Barco del Kraken']);
   assert.ok(COURSES.slice(first).every((c) => c.mapsOnly), 'tras el primero mapsOnly, todos lo son');
 });
 

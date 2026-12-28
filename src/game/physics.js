@@ -277,7 +277,7 @@ export function windmillBlocks(wm, t) {
   const ph = a - Math.floor(a / period) * period;
   return ph < BLADE_HALF || ph > period - BLADE_HALF;
 }
-export const WINDMILL_GATE_HALF = 0.08;
+export const WINDMILL_GATE_HALF = 0.08; // medio grueso de la puerta, salvo que el molino traiga el suyo (`half`: el tentáculo del kraken)
 
 // ---------- lava y rampas ----------
 //
@@ -943,7 +943,7 @@ export function step(course, segs, ball, t, dt) {
     hit = Math.max(hit, collideBox(ball, p.x, p.z, m.w / 2, m.d / 2, p.vx, p.vz));
   }
   for (const wm of course.windmills ?? []) {
-    if (windmillBlocks(wm, t)) hit = Math.max(hit, collideBox(ball, wm.x, wm.gateZ, wm.w / 2, WINDMILL_GATE_HALF, 0, 0));
+    if (windmillBlocks(wm, t)) hit = Math.max(hit, collideBox(ball, wm.x, wm.gateZ, wm.w / 2, wm.half ?? WINDMILL_GATE_HALF, 0, 0));
   }
   course.bumpers.forEach((b, i) => {
     const dx = ball.x - b.x, dz = ball.z - b.z;

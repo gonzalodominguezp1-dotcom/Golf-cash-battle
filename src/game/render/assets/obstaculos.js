@@ -22,6 +22,8 @@ import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
 //             sobre un raíl con flechas dobles (makeMoverTrack). Si a la ficha le faltan campos, valen los de ARCADE
 //   mansion   lápida o cruz dentro de un bordillo redondo con musgo / lámpara de forja caída, con velas / fantasma de sábana
 //             (o fila de fantasmas si el bloque es alargado). Más altos que los demás: bumperTop y moverTop
+//   ship      barril de duelas con aros de hierro / cabrestante: barra de aviso con el tambor en medio / caja de carga con
+//             cantoneras de latón
 // - Lo que se ve es lo que choca: a la altura de la bola la seta mide su radio (como mucho, 4 cm de hueco); el aspa, su
 //   largo y 2 · WALL_HALF de grueso (como mucho, 1,2 cm de hueco a cada lado); y el bloque, su planta (la barca lleva
 //   las esquinas achaflanadas 4,5 cm). Lo que sobresale va por encima de la bola.
@@ -32,7 +34,7 @@ import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
 // - El aspa lleva siempre dos colores de aviso (`warn`) a tramos simétricos, para leer el giro en todos los temas.
 // - Sin rng: las irregularidades salen del índice. La calidad solo cambia las caras.
 
-export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine', 'rune', 'arcade', 'mansion'];
+export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine', 'rune', 'arcade', 'mansion', 'ship'];
 export const OBSTACLE_CALLS = 1;
 /**
  * Tope de triángulos por pieza. Antes, en todas las calidades: seta 2.740 (2.540 con lava), aspa 364 y bloque 24, en
@@ -1035,6 +1037,23 @@ const BUMPERS = {
     const mid = y + 0.02 + (H - y - 0.02) * 0.45;
     gem(b, [0, mid, 0], r * 0.32, H - mid, mid - y - 0.018, 6, paint(s.warn[0], 0.5), light);
   },
+  // barril de barco: duelas de dos tonos, tres aros de hierro y la tapa hundida
+  ship(b, r, H, s, main, L, index) {
+    const n = SIDES[L], iron = paint(s.trim), dark = shade(s.trim, 0.55), wood = (k) => shade(main, 0.82 + 0.3 * fixed(k, index + 3));
+    // panza: el radio de choque está a la altura de la bola
+    const belly = [[r * 0.93, 0], [r * 0.985, 0.07], [r, 0.14], [r, H * 0.5], [r * 0.965, H * 0.78], [r * 0.9, H]];
+    smooth(b, n, belly, (j) => wood(Math.floor(j / 2)));
+    lathe(b, n, [[r * 0.9, H, r * 0.79, H, shade(main, 1.15)], [r * 0.79, H, r * 0.77, H - 0.035, shade(main, 0.45)], [r * 0.77, H - 0.035, 0, H - 0.035, shade(main, 0.75), shade(main, 0.9)]]);
+    // aros: tiras anchas pegadas a la panza
+    const at = (y) => { const k = belly.findIndex((p, i) => i && p[1] >= y), [r0, y0] = belly[k - 1], [r1, y1] = belly[k]; return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0); };
+    for (const [y0, y1] of [[0.035, 0.085], [H * 0.46, H * 0.56], [H * 0.86, H * 0.96]]) {
+      const a = at(y0), c = at(y1), out = 0.01;
+      lathe(b, n, [[a, y0, a + out, y0, dark], [a + out, y0, c + out, y1, dark, iron], [c + out, y1, c, y1, iron]]);
+    }
+    // tapón y juntas de la tapa
+    for (const g of [-0.36, 0, 0.36]) strip(b, [g * r, H - 0.031, -r * 0.62], [g * r, H - 0.031, r * 0.62], [0, 1, 0], 0.006, shade(main, 0.35));
+    dot(b, polar(r * 0.4, 1 + index, H - 0.035), [0, 1, 0], r * 0.12, 6, paint(s.warn[0]), 0.012, 0.3);
+  },
   // cementerio: lápidas y cruces por turnos, algo vencidas. Abajo, un bordillo bajo de piedra con musgo, del radio de choque
   mansion(b, r, H, s, main, L, index) {
     const n = SIDES[L], light = paint(main, s.glow), stone = paint(s.body), pale = paint(s.trim, 0.08), moss = 0x6f9455;
@@ -1148,6 +1167,25 @@ function hub(b, L, top, segs, flat = false) {
 }
 
 const SPINNERS = {
+  // cabrestante: la barra con franjas de aviso y zunchos de latón, y en medio el tambor de madera con sus duelas
+  ship(b, len, s, main, L) {
+    warnBar(b, len, s, { ch: 0.05, band: s.warn[0], inset: 0.008 });
+    hub(b, L, 0.8, [
+      [1.02, 0, 0.98, 0.08, shade(s.trim, 0.5), paint(s.trim)],
+      [0.9, 0.09, 0.66, 0.36, shade(s.wood, 0.6), paint(s.wood)],
+      [0.66, 0.36, 0.62, 0.62, paint(s.wood), shade(s.wood, 1.15)],
+      [0.92, 0.64, 1.02, 0.76, shade(s.wood, 0.8), paint(s.wood)],
+      [1.02, 0.76, 1.02, 0.88, paint(s.warn[0], s.warnGlow)],
+      [0.98, 0.9, 0.4, 0.97, paint(s.wood), shade(s.wood, 1.2)],
+      [0.4, 0.97, 0, 1, paint(s.warn[0], s.warnGlow)],
+    ]);
+    // guardainfantes: los refuerzos verticales del tambor
+    const ribs = L === 'low' ? 5 : 8;
+    for (let k = 0; k < ribs; k++) {
+      const a = ((k + 0.5) / ribs) * TAU, out = polar(1, a, 0);
+      strip(b, polar(HUB_R * 0.72, a, 0.3), polar(HUB_R * 0.68, a, 0.5), out, 0.022, shade(s.wood, 0.45), shade(s.wood, 0.7));
+    }
+  },
   // flipper: cuerpo de metal con la goma de neón a todo el largo (lo que toca la bola) y, encima, dos palas afiladas
   arcade(b, len, s, main, L) {
     const H = WALL_HALF, end = len / 2, y0 = SPINNER_LIFT, top = SPINNER_LIFT + SPINNER_H, ch = 0.035;
@@ -1563,6 +1601,29 @@ const SPINNERS = {
 // Planta w x d (la de choque), con los adornos pegados a cada cara. Hasta MOVER_TOP de alto.
 
 const MOVERS = {
+  // caja de carga: tablas, marco, aspa en cada cara y cantoneras de latón
+  ship(b, w, d, s, main) {
+    const h = MOVER_H - 0.004, frame = shade(s.wood, 1.35), gap = shade(s.wood, 0.4), brass = paint(s.warn[0], s.warnGlow), up = [0, 1, 0];
+    box(b, [-w / 2, w / 2], [0, h], [-d / 2, d / 2], paint(s.wood), shade(s.wood, 1.1));
+    for (const f of faces(w, d)) {
+      for (const y of [h * 0.36, h * 0.64]) strip(b, onFace(f, 0, y, 0.0015), onFace(f, f.len, y, 0.0015), f.n, 0.006, gap);
+      strip(b, onFace(f, 0.05, 0.05, 0.003), onFace(f, f.len - 0.05, h - 0.05, 0.003), f.n, 0.035, frame);
+      for (const y of [0.035, h - 0.035]) strip(b, onFace(f, 0, y, 0.004), onFace(f, f.len, y, 0.004), f.n, 0.035, frame);
+      for (const e of [0.035, f.len - 0.035]) {
+        strip(b, onFace(f, e, 0.07, 0.004), onFace(f, e, h - 0.07, 0.004), f.n, 0.035, frame);
+        for (const y of [0.045, h - 0.045]) {
+          strip(b, onFace(f, e - 0.02, y, 0.006), onFace(f, e + 0.02, y, 0.006), f.n, 0.045, brass);
+          dot(b, onFace(f, e, y, 0.006), f.n, 0.012, 4, paint(s.trim), 0.001, 0.2);
+        }
+      }
+    }
+    for (const k of [-1, 0, 1]) strip(b, [-w / 2 + 0.07, h + 0.002, (k * d) / 4], [w / 2 - 0.07, h + 0.002, (k * d) / 4], up, 0.006, gap);
+    for (const g of [-1, 1]) {
+      strip(b, [-w / 2, h + 0.004, g * (d / 2 - 0.035)], [w / 2, h + 0.004, g * (d / 2 - 0.035)], up, 0.035, frame);
+      strip(b, [g * (w / 2 - 0.035), h + 0.005, -d / 2 + 0.07], [g * (w / 2 - 0.035), h + 0.005, d / 2 - 0.07], up, 0.035, frame);
+      for (const e of [-1, 1]) strip(b, [g * (w / 2 - 0.09), h + 0.007, e * (d / 2 - 0.045)], [g * (w / 2), h + 0.007, e * (d / 2 - 0.045)], up, 0.045, brass);
+    }
+  },
   // fantasma de sábana, de un metro: llena la planta hasta por encima de la bola. Si el bloque es alargado van varios en
   // fila, cada uno de su alto y con el bajo unido. Miran de frente al que cruza su camino: la cara va en los lados que no
   // son los de su recorrido

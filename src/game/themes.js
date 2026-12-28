@@ -754,6 +754,43 @@ export const THEMES = {
     floaters: { color: 0x8dffc8, count: 70, size: 0.1, speed: 0.06, glow: true },
     grassMix: 'meadow', attractions: 'night',
   },
+  // El Barco del Kraken: ocaso de tormenta en alta mar. El sol, bajo, a popa y a babor (se juega hacia él): horizonte
+  // naranja por ese lado y nubarrones verde azulados por el otro. El mar y el kraken los pone assets/kraken.js
+  barco: {
+    sound: 'barco',
+    sfxSet: 'barco', // golpe de los tentáculos (audio/krakenSfx.js)
+    music: 'kraken', // dos capas: la segunda crece junto a la brecha (audio/krakenScore.js)
+    skyTop: 0x46618a,
+    skyHorizon: 0xffa860,
+    skyAway: 0x5f7f92,
+    skyEven: true,
+    skyFirst: true,
+    sunColor: 0xffcf98,
+    sunIntensity: 2.4,
+    sunGlow: 1.3,
+    sunDir: [-0.62, 0.5, -0.5],
+    ambient: 1.0,
+    hemiSky: 0xa9bfe0,
+    hemiGround: 0x8a6a50,
+    fill: { color: 0x9cc4ff, intensity: 0.6, dir: [9, 7, 12] },
+    groundLow: 0x1c5a66,
+    groundMid: 0x237480,
+    groundHigh: 0x2f8a92,
+    grass: ['#4f9f3c', '#458f34'],
+    terrainOffset: -3.4,
+    waterLevel: -6, // el mar es de assets/kraken.js
+    trees: ['round'],
+    leaves: [0x4f8f3c, 0x5fa04a, 0x3f7a34],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    clouds: 0x6a6480,
+    fogColor: 0xb88f7c,
+    fogNear: 60,
+    fogFar: 260,
+    exposure: 0.95,
+    floaters: { color: 0xffd08a, count: 40, size: 0.06, speed: 0.03, glow: true },
+    grassMix: 'meadow', attractions: 'day',
+  },
 };
 
 /** Tema de un hoyo: el modo carrera (course.race) usa siempre la hora dorada, sea cual sea su course.theme. */
