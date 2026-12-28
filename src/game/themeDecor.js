@@ -399,7 +399,7 @@ export const THEME_DECOR = {
     walls: { kind: 'rune', stone: 0x7d7b90, light: 0xb0aec4, dark: 0x343140, moss: 0x3f5a42, mossAmt: 0.25, carve: 0.6, inlay: 0xf0bc58 },
 // puente roto del foso: tablas viejas con clavos de hierro; la punta astillada, clara, dice dónde acaba
     ramp: { kind: 'bridge', slab: 0.06, inset: 0.05, speed: 0.8, deck: 0x8a6a52, edge: 0x6b4e3c, under: 0x1c1418, support: 0x5a4236, arrow: 0xffcf7a, arrowGlow: 0.55, accent: 0x34323c, accentGlow: 0.3, stripeA: 0xe8c890, stripeB: 0x140e12, seam: 0x1c1214 },
-    boost: { kind: 'rune', base: 0x3a3546, baseAlt: 0x24212c, arrow: 0xe0a03a, arrowEdge: 0xffdc94, frame: 0x55506a, frameAlt: 0x2a2733, accent: 0xa98bff, speed: 0.9, glow: 0.35, pulse: false },
+    boost: { kind: 'ice', base: 0x0c100e, baseAlt: 0x050706, arrow: 0x3dff7c, arrowEdge: 0xd6ffe2, frame: 0x2fd468, frameAlt: 0x12522c, accent: 0x9dffbe, speed: 1.8, glow: 0.8, pulse: false },
     // fosa: piedra arriba, tierra negra y niebla verde al fondo; el borde lleva un filo verde para verlo a tiempo
     pit: { wall: [[0, 0x6a6878, 0.02], [0.15, 0x5a5668, 0.03], [0.5, 0x4a4452, 0.08], [1, 0x343a3c, 0.12], [1.6, 0x26503e, 0.3], [2, 0x2c6048, 0.4]], shadeJitter: 0.14, floor: { color: 0x2c6048, glow: 0.4 }, veins: { count: { low: 1, medium: 2, high: 3 }, len: 0.45, width: 0.022, color: 0x6b5a3f, glow: 0 }, icicles: { count: { low: 0, medium: 0, high: 0 }, len: [0.1, 0.2], radius: 0.03, color: 0x6b5a3f, tip: 0x8a7550, glow: 0 }, rim: { width: 0.18, edgeW: 0.03, stripe: 0.3, slant: 0, jag: 0.03, a: 0xa3a1b4, aGlow: 0, b: 0x5d5a6b, bGlow: 0, edge: 0x7dffb0, edgeGlow: 0.55 }, pulse: { speed: 0.6, amount: 0.25 } },
     // tierra removida de tumba, con piedrecillas y astillas de hueso

@@ -49,44 +49,36 @@ def _escalones(s, g, z0, z1, n, col, cx, tipo='madera'):
 
 def _suelos(C, g, H, B, G, K):
     zona = lambda *b: g.intersection(box(*b))
-    # vestíbulo: ajedrez y alfombra roja desde la puerta
+    # toda la casa, de parqué en espiga; vestíbulo con alfombra roja desde la puerta
     v = zona(-5, -13.3, 5.2, -1.8)
     alf, bor = box(-1.35, -9.4, .55, -1.8), box(-1.5, -9.55, .7, -1.8)
-    def ajedrez(x, z):
-        c = (np.floor(x.reshape(-1, 3).mean(1) / .6) + np.floor(z.reshape(-1, 3).mean(1) / .6)) % 2
-        f = .84 + .3 * np.modf(np.abs(np.sin(x.reshape(-1, 3).mean(1).round(0) * 12.9 + z.reshape(-1, 3).mean(1).round(0) * 78.2) * 43.7))[0]
-        return np.repeat(np.where(c[:, None] > 0, lin(0xe8d8c8), lin(0xb05c68)) * f[:, None], 3, 0)
-    H.suelo('v', 'liso', v.difference(bor), ajedrez, .6)
+    H.suelo('v', 'parque', v.difference(bor), 0xf0bc84, .6)
     H.suelo('v', 'papel', v.intersection(alf), 0xe04848, .6)
     H.suelo('v', 'papel', v.intersection(bor.difference(alf)), 0xf0c468, 1)
     e = zona(-2, -1.8, 1.2, .6)
-    _escalones(H, e, -1.8, .6, 5, 0xc8c0c8, -.4, 'losa')
+    _escalones(H, e, -1.8, .6, 5, 0xc89468, -.4, 'parque')
     # biblioteca: tablas con una alfombra redonda
     b = zona(-12.1, -15.5, -5, -2)
     from shapely.geometry import Point
     r1, r2 = Point(-9, -5.9).buffer(1.5, 10), Point(-9, -5.9).buffer(1.68, 10)
-    B.suelo('b', 'madera', b.difference(r2), lambda x, z: lin(0xd09a64) * (.9 + .16 * (np.floor(x.reshape(-1, 3).mean(1) / .5).repeat(3) % 2))[:, None], .5)
+    B.suelo('b', 'parque', b.difference(r2), 0xe0a468, .5)
     B.suelo('b', 'papel', b.intersection(r1), 0x58a088, .6)
     B.suelo('b', 'papel', b.intersection(r2.difference(r1)), 0xf0c468, 1)
-    _escalones(B, zona(-12.2, -19.5, -8.4, -15.5), -19.5, -15.5, 9, 0xc88c58, -10.3)
+    _escalones(B, zona(-12.2, -19.5, -8.4, -15.5), -19.5, -15.5, 9, 0xd09a64, -10.3, 'parque')
     # galería: tablas y alfombra larga
     q = zona(-12.2, -24.2, 9.8, -19.5)
     run, brd = Polygon([(-8.6, -22.6), (6.0, -22.6), (6.9, -21.7), (6.0, -20.9), (-8.6, -20.9), (-9.4, -21.7)]), None
     plana = lambda x, z: np.full(np.shape(x), GALE)
     brd = run.buffer(.14, join_style='mitre')
-    G.suelo('g', 'madera', q.difference(brd), lambda x, z: lin(0xc09070) * (.9 + .16 * (np.floor(z.reshape(-1, 3).mean(1) / .5).repeat(3) % 2))[:, None], .5, plana)
+    G.suelo('g', 'parque', q.difference(brd), 0xd4a484, .5, plana)
     G.suelo('g', 'papel', q.intersection(run), 0xb888b8, .6, plana)
     G.suelo('g', 'papel', q.intersection(brd.difference(run)), 0xf0d080, 1, plana)
-    _escalones(K, zona(5.8, -19.5, 9.8, -15.5), -19.5, -15.5, 10, 0xd8dce8, 7.8, 'losa')
-    # cripta: losas frías, con el borde de las simas claro
+    _escalones(K, zona(5.8, -19.5, 9.8, -15.5), -19.5, -15.5, 10, 0xc0a890, 7.8, 'parque')
+    # cripta: el mismo parqué, gris y gastado, con el borde de las simas claro
     k = zona(5.6, -15.5, 12.2, -2.2)
     simas = [f for f in C.FOSOS if f.centroid.y < 0]
     borde = unary_union([f.buffer(.13, join_style='mitre') for f in simas])
-    def losas(x, z):
-        i, j = np.floor(x.reshape(-1, 3).mean(1) / .7), np.floor(z.reshape(-1, 3).mean(1) / .7)
-        f = .86 + .24 * np.modf(np.abs(np.sin(i * 12.9 + j * 78.2) * 43.7))[0]
-        return np.repeat(lin(0xe0e6f4) * f[:, None], 3, 0)
-    K.suelo('k', 'losa', k.difference(borde), losas, .7)
+    K.suelo('k', 'parque', k.difference(borde), 0xd2bca8, .7)
     luz = C.malla('luz').suelo(k.intersection(borde), 0xc0f0a0, paso=.6)
     lados = C.malla('luz')
     for f in simas:
@@ -131,7 +123,7 @@ def _vestibulo(C, H, rnd):
     # reloj de pie
     u = 2.75
     t.caja('liso', u - .3, y, 0, u + .3, y + .5, .19, 0x8a4c28); t.caja('liso', u - .23, y + .5, 0, u + .23, y + 1.35, .15, 0xa05c30)
-    t.rect('liso', u - .14, y + .58, u + .14, y + 1.27, .157, 0x2a1810, 2); t.disco('liso', u + .05, y + .72, .075, .075, .175, ORO, 10); t.caja('liso', u + .035, y + .75, .16, u + .055, y + 1.25, .17, ORO)
+    t.rect('liso', u - .14, y + .58, u + .14, y + 1.27, .157, 0x2a1810, 2); C.VIDA['reloj'] = [round(float(q), 3) for q in t.P(u, y + 1.24, .172)]     # el péndulo lo mueve el motor
     t.caja('liso', u - .3, y + 1.35, 0, u + .3, y + 1.93, .19, 0x8a4c28); t.disco('liso', u, y + 1.64, .23, .23, .205, ORO, 14); t.disco('liso', u, y + 1.64, .2, .2, .212, 0xfff4d0, 14)
     t.poli('liso', [(u - .01, y + 1.64), (u + .02, y + 1.62), (u + .1, y + 1.76), (u + .08, y + 1.78)], .22, 0x201010); t.poli('liso', [(u - .015, y + 1.63), (u + .015, y + 1.63), (u + .01, y + 1.81), (u - .01, y + 1.81)], .222, 0x201010)
     t.poli('liso', [(u - .34, c + .001), (u + .34, c + .001), (u, c + .3)], .19, 0xa05c30, .18)
@@ -144,10 +136,20 @@ def _vestibulo(C, H, rnd):
         H.luz(*t.P(u, 2.0, .7), 1.8, .8, 0x90b0ff)
     t.vela(2.55, 1.85); t.vela(5.25, 1.85)
     # hornacina del espejo
-    a, b = -12.37, -10.83
+    a, b, x1 = -12.75, -10.45, 5.32
     viste(T(4, (4.2, -13), (4.2, a))); H.grupos[4]['b'] = np.array([4.2, b])
-    for p, q in (((4.2, a), (5.0, a)), ((5.0, a), (5.0, b)), ((5.0, b), (4.2, b))):
-        w = T(4, p, q, seg=False); w.rect('papel', 0, y - .05, w.L, c, 0, 0xb080e0); w.canto(0x7a4a50); w.rect('papel', 0, c, w.L, TECHO, 0, 0xb080e0)
+    for p, q in (((4.2, a), (x1, a)), ((x1, a), (x1, b)), ((x1, b), (4.2, b))):          # alcoba lisa y oscura: el marco del espejo no toca nada
+        w = T(4, p, q, seg=False)
+        w.rect('liso', 0, y - .05, w.L, c, 0, 0x54406e); w.canto(0x54406e); w.rect('liso', 0, c, w.L, TECHO, 0, 0x54406e)
+        for u in np.arange(.12, w.L - .05, .23):                                          # pliegues de la cortina de terciopelo
+            for v0, v1 in ((y, c), (c, TECHO)):
+                w.caja('liso', u, v0, 0, u + .1, v1, .05, 0x6e5490, 'ab')
+    H.suelo('v', 'parque', box(4.0, a - .05, x1 + .05, b + .05).difference(C.PISTA), 0xc89468, 1, lambda x, z: np.full(np.shape(x), VEST))
+    for z0, z1 in ((a - .16, a), (b, b + .16)):                                           # embocadura dorada
+        H.alta('liso').caja(4.1, c, z0, 4.27, 3.75, z1, ORO, 'b')
+        H.grupos[4]['m'].setdefault('liso', C.malla('liso')).caja(4.1, y, z0, 4.27, c, z1, ORO, 'ab')
+    H.alta('liso').caja(4.08, 3.6, a - .16, 4.27, 3.8, b + .16, ORO)
+    H.alta('papel').caja(4.2, 3.8, a, 4.3, TECHO, b, papel)
     H.luz(4.0, 1.4, -11.6, 1.2, .8, 0xb070ff)
     t = viste(T(5, (4.2, b), (4.2, -3.4)))
     t.vela(.9, 1.85); t.cuadro(2.0, 1.98, .8, .74, -.07, rnd); t.ventana(3.5, .9, 1.35, 3.1, 0xffd890, ORO, cortina=0xc02838); t.cuadro(5.0, 1.96, .8, .74, .08, rnd); t.vela(6.2, 1.85)
@@ -155,7 +157,7 @@ def _vestibulo(C, H, rnd):
     viste(T(6, (4.2, -3.4), (3.2, -2.4), seg=False))
     t = viste(T(6, (3.2, -2.4), (P1, -2.4))); t.ventana(1.1, .7, 1.3, 3.2, 0xffd890, ORO, cortina=0xc02838)
     H.luz(-.4, 3.4, -7.2, 3.2, .75)                       # la lámpara del centro
-    g = Polygon([(-3.6, -13), (4.2, -13), (4.2, -12.4), (5.05, -12.4), (5.05, -10.8), (4.2, -10.8), (4.2, -3.4), (3.2, -2.4), (-3.6, -2.4), (-4.6, -3.4), (-4.6, -12)]).buffer(.06, join_style='mitre')
+    g = Polygon([(-3.6, -13), (4.2, -13), (4.2, -12.75), (5.32, -12.75), (5.32, -10.45), (4.2, -10.45), (4.2, -3.4), (3.2, -2.4), (-3.6, -2.4), (-4.6, -3.4), (-4.6, -12)]).buffer(.06, join_style='mitre')
     _techo(H, g, TECHO, 0xe0a890, np.arange(-3.4, 4.2, 1.5), 0xa86a40)
     _techo(H, g, TECHO - .02, 0xe0a890, np.arange(-12, -2.5, 1.9), 0xa86a40, 'z')
     H.alta('liso').torno([(1.0, .0), (.8, -.06), (.3, -.1), (.02, -.16)][::-1], 14, (-.4, TECHO - .22, -7.2), ORO)
@@ -256,7 +258,7 @@ def _cripta(C, K, rnd):
             t.caja('liso', u + x - .03, 1.25, .06, u + x + .03, 1.25 + h, .12, 0xfff0d0)
         C.fuego(*t.P(u, 1.53, .09), .15)
         K.luz(*t.P(u, 1.6, .25), 1.9, 1.25)
-    t = viste(20, (9.6, -15.5), (12, -15.5)); nicho(t, .8, 0); t.telarana(2.4, 3.3, .9, -1)
+    t = viste(20, (9.6, -15.5), (12, -15.5))        # liso: delante está el espejo de salida
     t = viste(21, (12, -15.5), (12, -4.8))
     for i, u in enumerate((1.1, 2.9, 4.7, 6.4, 8.2, 9.8)):
         nicho(t, u, i % 2)
@@ -294,7 +296,7 @@ def _cripta(C, K, rnd):
 
 def _macizos(C, suelo, S):
     """Tapas oscuras entre habitaciones y cimientos: que de arriba se lea una sola casa y nada flote."""
-    fosos = unary_union([f for f in C.FOSOS])
+    fosos = unary_union(C.FOSOS).buffer(.06, join_style="mitre")      # si no, la piedra tapa las paredes verdes de las simas
     gal = C.PISTA.intersection(box(-13, -25, 13, -15.4)).buffer(.35, join_style='mitre').union(box(-9, -19.8, 6.5, -13.2))
     sur = box(-12.35, -15.85, 12.35, -1.75)
     m = C.malla('teja')
@@ -335,3 +337,32 @@ def construye(C):
     # firme bajo toda la huella: tapa las esquinas que la casa no llega a ocupar (la del noreste)
     g = C.box(-12.7, -24.7, 12.7, 0.6).difference(C.PISTA.buffer(0.1))
     C.nodo('nocast_firme', C.malla('losa').poligono(g, -0.12, 0x6f7a86), 'losa')
+    # rodapié: donde choca la bola (la física llega 15 cm por dentro de la pared)
+    casa = C.PISTA.intersection(C.box(-20, -30, 20, -2.36))
+    dentro, eje = C.PISTA.buffer(-.15, join_style='mitre'), C.PISTA.buffer(-.3, join_style='mitre')
+    banda = casa.difference(dentro).difference(C.box(4.15, -12.6, 5.1, -10.6))
+    from shapely.ops import nearest_points
+
+    def alto(x, z, k=.15):
+        q = [nearest_points(eje, C.Point(a, b))[0] for a, b in zip(np.ravel(x), np.ravel(z))]
+        return C.altura(np.array([p.x for p in q]), np.array([b for b in np.ravel(z)])).reshape(np.shape(x)) + k
+    m = C.malla('panel').suelo(banda, 0xb87c50, alto, .5)
+    from shapely.geometry.polygon import orient
+    for q in C.partes(dentro):
+        c = np.array(orient(q, 1).exterior.coords)
+        for a, b in zip(c, c[1:]):
+            n = max(1, math.ceil(np.linalg.norm(b - a) / .4))
+            for i in range(n):
+                p, w = a + (b - a) * i / n, a + (b - a) * (i + 1) / n
+                if max(p[1], w[1]) > -2.3 or (min(p[0], w[0]) > 4.1 and max(p[0], w[0]) < 5.1 and -12.6 < p[1] < -10.6):
+                    continue
+                (y0,), (y1,) = alto([p[0]], [p[1]], 0), alto([w[0]], [w[1]], 0)
+                m.cara([(p[0], y0 - .03, p[1]), (w[0], y1 - .03, w[1]), (w[0], y1 + .15, w[1]), (p[0], y0 + .15, p[1])], 0x9a6440)
+    C.nodo('nocast_rodapie', m, 'panel')
+    # los tabiques de dentro, de madera con remate: van sueltos para transparentarse si tapan la bola
+    from shapely.geometry import LineString
+    for k, (a, b) in enumerate(s for s in C.HOYO['walls'] if max(s[0][1], s[1][1]) < -2.3):
+        g = LineString([a, b]).buffer(.15, cap_style='square').difference(C.PISTA.exterior.buffer(.01))
+        y = float(C.altura((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .4))
+        m = C.malla('panel').prisma(g, y - .05, y + .31, 0xa06a42).prisma(g.buffer(.025, join_style='mitre'), y + .31, y + .37, 0xdca868, fondo=True)
+        C.pared(90 + k, m, 'panel', a, b, .37)

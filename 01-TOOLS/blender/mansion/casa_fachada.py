@@ -160,7 +160,8 @@ def construye(C, rnd):
         t.ventana(x + .4 + a, .75, 5.05, h, CALIDA, TRIM, .05); F.luz(x, 5.5, GZ + .7, 1.4, .8)
     # el ojo: marco, iris, pupila rasgada y párpado
     v = 7.0
-    t.disco('liso', a, v, 1.02, 1.02, .1, TRIM, 20, .1); t.disco('luz', a, v, .85, .85, .115, 0xff9a30, 20); t.disco('luz', a, v, .55, .55, .13, 0xffe070, 16); t.disco('liso', a, v, .13, .5, .145, 0x180810, 10)
+    t.disco('liso', a, v, 1.02, 1.02, .1, TRIM, 20, .1); t.disco('luz', a, v, .85, .85, .115, 0xff9a30, 20); t.disco('luz', a, v, .55, .55, .13, 0xffe070, 16)
+    C.VIDA['ojo'] = [round(float(q), 3) for q in t.P(a, v, .16)]              # la pupila la mueve el motor
     for i in range(8):
         w = i * math.pi / 4 + math.pi / 8
         d = np.array([math.cos(w), math.sin(w)]); n = np.array([-d[1], d[0]]) * .022; o = np.array([a, v])

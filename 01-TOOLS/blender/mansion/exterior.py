@@ -299,7 +299,8 @@ def construye(C):
         pon(arboles, T[k], (x, float(alto(x, z)), z), ry, s)
     f = E.fuente()
     pon(lisa, f, (-7.2, float(alto(-7.2, 2.4)), 2.4), .5, .92, ao=.4)
-    luz.torno([(1.05, 0), (0, .01)], 10, (-7.2, float(alto(-7.2, 2.4)) + .23, 2.4), 0x2f8a5c)
+    luz.torno([(1.05, 0), (0, .01)], 10, (-7.2, float(alto(-7.2, 2.4)) + .23, 2.4), 0x3f94a8)
+    C.VIDA['fuente'] = [-7.2, round(float(alto(-7.2, 2.4)), 3), 2.4]            # chorros, gotas y ondas: el motor
     setos = m('vis_setos', 'liso')
 
     def seto(x0, z0, x1, z1, h, g=.3):
@@ -336,11 +337,11 @@ def construye(C):
     for x, z, r, ry in ((-12.0, 16.9, .3, 1.4), (-12.2, 18.4, .2, 1.1), (1.95, 1.75, .27, .1), (2.55, 1.9, .18, -.4), (-2.75, 1.85, .28, .2), (-3.25, 1.35, .19, .5), (-5.9, 3.45, .3, .3), (-10.4, 4.0, .22, .7),
                          (10.2, .95, .28, -.4), (12.0, 16.7, .24, -1.3), (-1.2, 23.4, .26, -2.9), (4.5, 11.8, .2, .1)):
         calabaza(x, float(alto(x, z)) - .01, z, r, ry)
-    cu, ojos = E.cuervo()
+    C.VIDA['fosas'] = [[x, round(float(alto(x + 1.6, z)), 3), z, r] for x, z, r in TUMBAS]
     for x, y, z, ry in ((-8.0, 3.36, 11.8, .9), (-7.2 + .55, 1.27, 2.4, .8), (-11.42, 1.42, 15.6, 1.5), (4.4, 1.03, 19.3, 2.5), (3.4, .82, 11.86, .4), (11.42, .86, 19.4, -1.2), (-16.0, 3.05, 16.6, 1.8)):
         if x < -11.5:
             y += float(alto(x, z)) + .05
-        pon(detalle, cu, (x, y, z), ry, .9); pon(luz, ojos, (x, y, z), ry, .9)
+        C.VIDA.setdefault('cuervos', []).append([round(float(v), 3) for v in (x, y, z, ry)])   # los dibuja y mueve el motor
     # matas secas al pie de los muros y hojas sueltas
     briznas = m('nocast_lod1_hierba', 'liso')
     n = 0

@@ -71,3 +71,17 @@ escribe `public/models/mansion-blender.glb`.
 - La casa no tiene paredes exteriores al este, al oeste ni al norte: no se ven jugando, solo con una cámara libre.
 - El árbol de rebote va fuera de la capa `decor` (`bounceTree`), así el modelo no lo oculta.
 - Coste en Alta: unas 230 llamadas de dibujo y 330.000 triángulos por fotograma; en Baja, 103 y 135.000.
+
+## Cambios del usuario, segunda ronda (2026-12-28)
+
+- Hoyo en llano: fuera el montículo que lo rodeaba.
+- Vida, solo dibujo (`src/game/render/assets/vidaMansion.js`): cuervos, murciélagos, espectros, manos en las fosas, bruma,
+  el ojo de la fachada sigue a la bola, siluetas en las ventanas, libros, velas, arañas, péndulo, viento en los árboles y
+  agua en la fuente. Los sitios los da el modelo (propiedad `vida`). Un test comprueba que nada baja de 2 m sobre la pista,
+  salvo un cuervo al posarse. Con movimiento reducido, todo quieto.
+- Casa sin muros bajos (`model.indoor`, `indoorAt` en `courseModelRules.js`): rodapié de madera donde choca la bola y
+  tabiques de madera. Si el modelo falla, vuelven los muros del motor. Suelo de parqué en espiga en toda la casa.
+- Espejo de entrada en una alcoba ancha con cortina; el de salida, con la pared lisa detrás y la arena apartada.
+- Aceleradores negros con flecha verde.
+
+Dificultad (`difficulty-lab --cell 1.5 --games 300`): media 14,36, mejor 9, peor 24. Tests: 2756 de 2756.

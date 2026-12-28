@@ -1186,7 +1186,7 @@ export const COURSE_SLOTS = [
     maxStrokes: 25,
     theme: 'mansion',
     mapsOnly: true,
-    model: { url: '/models/mansion-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes'], far: 400, ceilingY: 4.6 },
+    model: { url: '/models/mansion-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes'], far: 400, ceilingY: 4.6, indoor: [-13, -25, 13, -2.3] },
     minimap: true,
     roundWalls: true,
     openEdges: true,
@@ -1216,13 +1216,10 @@ export const COURSE_SLOTS = [
       { x: -7.4, z: 9.1, r: 0.3 },
     ],
     sand: [
-      { x: -8.4, z: 10.8, w: 4.4, d: 1 }, { x: 7.4, z: 7.2, w: 2.4, d: 3.6 }, { x: 10.6, z: -13.7, w: 2.3, d: 1.8 },
+      { x: -8.4, z: 10.8, w: 4.4, d: 1 }, { x: 7.4, z: 7.2, w: 2.4, d: 3.6 }, { x: 10.6, z: -13.3, w: 2.3, d: 1.4 },
       { x: 7.3, z: -11.4, w: 2.6, d: 1 },
     ],
-    mounds: [
-      { x: -8.4, z: 7.2, top: 0.3, base: 1.5, accel: -1.6 }, { x: 0, z: 7.2, top: 0.3, base: 2, accel: -1.6 },
-      { x: 7.9, z: -4.5, top: 0.3, base: 2.5, accel: -2.6 },
-    ],
+    mounds: [{ x: -8.4, z: 7.2, top: 0.3, base: 1.5, accel: -1.6 }, { x: 0, z: 7.2, top: 0.3, base: 2, accel: -1.6 }],
     spinners: [{ x: -0.4, z: -7.2, len: 2.8, speed: 0.9 }],
     movers: [{ x: -7.7, z: -11.6, w: 0.6, d: 0.6, axis: 'x', range: 1.4, speed: 0.8 }, { x: -1, z: -22, w: 0.6, d: 0.6, axis: 'z', range: 1.2, speed: 0.7 }],
     boosts: [

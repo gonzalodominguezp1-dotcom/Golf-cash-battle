@@ -23,9 +23,10 @@ PISTA = Polygon(HOYO['outline'])
 FOSOS = [Polygon(p['poly']) for p in HOYO['pits']]
 COPA = Point(HOYO['cup']).buffer(0.24, 24)
 Z_CASA = 0.6            # la casa ocupa z < Z_CASA; el resto es exterior
-TIPOS = ['cesped', 'tierra', 'piedra', 'ladrillo', 'madera', 'panel', 'papel', 'teja', 'losa']   # con textura
-METROS = dict(cesped=2.5, tierra=3, piedra=2, ladrillo=1.8, madera=1.6, panel=1.5, papel=2, teja=2, losa=3.5)   # lado de la textura
+TIPOS = ['cesped', 'tierra', 'piedra', 'ladrillo', 'madera', 'panel', 'papel', 'teja', 'losa', 'parque']   # con textura
+METROS = dict(cesped=2.5, tierra=3, piedra=2, ladrillo=1.8, madera=1.6, panel=1.5, papel=2, teja=2, losa=3.5, parque=2.6)   # lado de la textura
 MATS, NODOS, FUEGOS = {}, {}, []
+VIDA = {}               # sitios de lo que anima el motor (src/game/render/assets/vidaMansion.js)
 azar = random.Random(1307)
 
 

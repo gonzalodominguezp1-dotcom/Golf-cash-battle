@@ -29,6 +29,7 @@ for parte in ('exterior', 'casa'):
         __import__(parte).construye(C)
         t = sum(C.NODOS.values()); print(f'{parte}: {t - antes} triángulos'); antes = t
 C.kit.ROOT_OB['fires'] = json.dumps(C.FUEGOS, separators=(',', ':'))
+C.kit.ROOT_OB['vida'] = json.dumps(C.VIDA, separators=(',', ':'))
 bpy.ops.export_scene.gltf(filepath=a.glb, export_format='GLB', export_yup=True, export_apply=True, export_vertex_color='MATERIAL',
                           export_draco_mesh_compression_enable=False, export_extras=True, export_image_format='WEBP', export_image_quality=80,
                           export_tangents=False, export_animations=False)

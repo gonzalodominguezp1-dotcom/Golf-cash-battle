@@ -42,8 +42,9 @@ import { flagWaveOffset, flagWindSpec } from './hubSceneRules.js';
 import { reducedMotion } from './skins/fxRules.js';
 import { attachCourseModel, hideLayers } from './courseModel.js';
 import { vestirCiudad } from './assets/ciudadArcade.js';
+import { darVidaMansion } from './assets/vidaMansion.js';
 import { useLightPcf } from './lightPcf.js';
-import { DECK_LAYER, deckAt, decksOf, tagLayer } from './courseModelRules.js';
+import { DECK_LAYER, deckAt, decksOf, indoorAt, tagLayer } from './courseModelRules.js';
 
 /**
  * Familia del muro de pista de cada tema (Paso M). Copia de WALL_FAMILY del laboratorio
@@ -328,6 +329,7 @@ export function buildCourse(scene, course, theme) {
   const wallLevel = treeLevel(quality().lod);
   // puentes del modelo (course.model.decks): sus muros se dibujan solo si el modelo falla; con él, las barandillas son suyas
   const decks = decksOf(course);
+  const indoor = indoorAt(course); // interior del modelo: igual, con él las paredes son suyas
   // con un modelo que flota sobre el vacío el muro sube entero con el suelo (si no, baja como contención hasta y = 0)
   const raise = decks.length > 0;
   // sillares con albardilla (theme.decor.walls 'ashlar'): en las curvas los tramos se cortan a inglete y no llevan pilar
@@ -348,7 +350,7 @@ export function buildCourse(scene, course, theme) {
   wallSegmentsOf(course).forEach(([[ax, az], [bx, bz]], i) => {
     // course.openEdges: el muro que cae dentro de un foso no se dibuja (tramo sin barandilla; la física no cambia)
     if (course.openEdges && inPit({ pits: shownPits }, (ax + bx) / 2, (az + bz) / 2)) return;
-    const onDeck = deckAt(decks, (ax + bx) / 2, (az + bz) / 2);
+    const onDeck = deckAt(decks, (ax + bx) / 2, (az + bz) / 2) || indoor?.((ax + bx) / 2, (az + bz) / 2);
     const len = Math.hypot(bx - ax, bz - az) + WALL_HALF * 2;
     const segs = relief ? Math.max(1, Math.ceil(len / 0.2)) : 1;
     // sombra de contacto: una franja oscura y difuminada al pie de la pared
@@ -471,7 +473,8 @@ export function buildCourse(scene, course, theme) {
       corner.scale.set(fit.scale * 1.04, 1, fit.scale * 1.04);
     }
     scene.add(corner);
-    if (runs) sweptCorners.push(corner);
+    if (indoor?.(x, z)) corner.userData.gcbLayer = DECK_LAYER;
+    else if (runs) sweptCorners.push(corner);
   }
   // ruinas rúnicas y recreativa: tramos y esquinas en dos mallas (los de los puentes aparte: el modelo los sustituye)
   let runeMesh = null;
@@ -665,7 +668,7 @@ export function buildCourse(scene, course, theme) {
     shown = true;
     scene.add(model.root);
     hideLayers(scene, model.layers);
-    if (decks.length) hideLayers(scene, new Set([DECK_LAYER]));
+    if (decks.length || indoor) hideLayers(scene, new Set([DECK_LAYER]));
     // sus muros se transparentan como los de siempre cuando tapan la bola
     walls.push(...model.walls);
     if (course.race) {
@@ -687,7 +690,9 @@ export function buildCourse(scene, course, theme) {
       try {
         model = attachCourseModel(scene, course, { segments: wallSegmentsOf(course), add: false });
         // Salón Arcade: materiales sin luces de la ciudad, sus bolas de acero y sus fichas (null en los demás modelos)
-        if (model) ciudad = vestirCiudad(model.root, { level: wallLevel, animate: quality().lod > 0 && !reducedMotion() });
+        if (model) ciudad = vestirCiudad(model.root, { level: wallLevel, animate: quality().lod > 0 && !reducedMotion() })
+          // La Mansión Encantada: cuervos, murciélagos, el ojo de la fachada... (null en los demás modelos)
+          ?? darVidaMansion(model.root, scene, { level: wallLevel, still: reducedMotion() });
         // carrera: el suelo del glb (casi toda la pantalla) con el PCF de 5 lecturas en vez de 17 (lightPcf.js)
         if (course.race) model?.root.traverse((o) => o.isMesh && [].concat(o.material).forEach(useLightPcf));
       } catch (err) {
@@ -782,7 +787,7 @@ export function buildCourse(scene, course, theme) {
       pits.forEach((p) => p.update(t));
       bunkers.forEach((bk) => bk.update(t));
       lavaMats.forEach((m) => m.update(t));
-      if (shown) { model?.update(t); model?.setCameraHeight?.(cam.y); ciudad?.update(t); }
+      if (shown) { model?.update(t); model?.setCameraHeight?.(cam.y); ciudad?.update(t, ball); }
       portalTime.value = t;
       portals.forEach((p) => p.update(t, ball, cam));
       (course.movers ?? []).forEach((m, i) => {

@@ -166,6 +166,16 @@ export function deckAt(decks, x, z, margin = 0.35) {
   return null;
 }
 
+/**
+ * Interior del modelo (course.model.indoor): [x0, z0, x1, z1]. Dentro, las paredes del modelo ya cierran la pista: los
+ * muros bajos del motor solo se dibujan si el modelo falla (van en DECK_LAYER). La física no cambia.
+ */
+export function indoorAt(course) {
+  const r = course?.model?.indoor;
+  if (!Array.isArray(r) || r.length !== 4 || !r.every(Number.isFinite)) return null;
+  return (x, z) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3];
+}
+
 /** `hide` (lista de capas o atajos) → { layers: Set de capas válidas, unknown: [nombres que no existen] }. */
 export function resolveHide(hide) {
   const layers = new Set();

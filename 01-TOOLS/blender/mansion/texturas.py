@@ -52,6 +52,19 @@ j, r = hiladas(4, 2, 0.02, 4); guarda('piedra', (0.45 + 0.55 * j) * (0.72 + 0.2 
 j, r = hiladas(12, 5, 0.008, 5); guarda('ladrillo', (0.5 + 0.5 * j) * (0.68 + 0.25 * r + 0.25 * (f - .5) + .1 * g))
 # tablas de tarima: a lo largo de u
 j, r = hiladas(8, 2, 0.006, 6); guarda('madera', (0.35 + 0.65 * j) * (0.68 + 0.26 * r + 0.55 * (veta - .5)))
+# parqué en espiga: listones de 4 x 1 celdas, en rejilla de 16
+K = 16
+ci, cj = np.floor(X * K).astype(int), np.floor(Y * K).astype(int)
+fx, fy = X * K % 1, Y * K % 1
+q = (ci - cj) % 8
+tumb = q < 4
+largo = np.where(tumb, q + fx, 7 - q + fy) / 4
+ancho = np.where(tumb, fy, fx)
+ident = np.where(tumb, (ci - q) % K * 31 + cj, 977 + ci * 31 + (cj - (7 - q)) % K)
+azar = np.random.default_rng(12).random(4096)[ident % 4096]
+borde = np.minimum(np.minimum(ancho, 1 - ancho), np.minimum(largo, 1 - largo) * 4)
+hilo = np.where(tumb, veta, veta.T)
+guarda('parque', (0.42 + 0.58 * suave(0.01, 0.07, borde)) * (0.7 + 0.24 * azar + 0.45 * (hilo - .5)))
 guarda('panel', 0.74 + 0.55 * (ruido(1.1, 8, 14, 1) - .5))
 # papel pintado: rayas y rombos con flor
 a, b = (X * 4) % 1 - .5, (Y * 4) % 1 - .5
