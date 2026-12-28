@@ -4,7 +4,6 @@
  "par": 10,
  "maxStrokes": 22,
  "theme": "granCanon",
- "mapsOnly": true,
  "model": {
   "url": "/models/canon-blender.glb",
   "hide": [
@@ -2075,7 +2074,7 @@
    -12.7
   ]
  ],
- "index": 17,
+ "index": 9,
  "segments": [
   [
    [

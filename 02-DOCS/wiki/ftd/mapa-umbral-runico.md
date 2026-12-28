@@ -90,3 +90,9 @@ Cambios hechos sin Blender. **El juego sigue con el `.glb` anterior** hasta que 
 ## Siguiente
 
 Prueba jugando. Si cambian el trazado o la física: `trazado.py --courses` y `pnpm run sync:functions`.
+
+## Mesas (2026-12-28)
+
+Entra en el sorteo de las partidas locales y online: se quitó `mapsOnly` y la migración
+`20261228120000_seis_mapas_online.sql` pone `course_count` 29 y 20 golpes de máximo en el índice 25.
+Lo que se ha comprobado y el estado en producción: [mesas-seis-mapas](mesas-seis-mapas.md).

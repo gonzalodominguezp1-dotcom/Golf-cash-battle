@@ -43,9 +43,9 @@ const segDist = (x, z, [[ax, az], [bx, bz]]) => {
 /** Lo que queda libre de (x, z) a la cara del muro más cercano. */
 const clear = (x, z) => Math.min(...segs.map((s) => segDist(x, z, s))) - WALL_HALF;
 
-test('es el hoyo 25 (índice 24), solo en Mapas, con tema, minimapa y modelo propios', () => {
+test('es el hoyo 25 (índice 24), en mesas, con tema, minimapa y modelo propios', () => {
   assert.equal(index, 24);
-  assert.ok(c.mapsOnly && index >= MATCH_COURSE_COUNT);
+  assert.ok(!c.mapsOnly && index < MATCH_COURSE_COUNT, 'entra en el sorteo de las mesas');
   assert.equal(c.theme, 'granCanon');
   assert.ok(c.minimap && c.openEdges);
   assert.equal(c.par, 10);

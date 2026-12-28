@@ -41,10 +41,10 @@ function distToSegment(x, z, [ax, az], [bx, bz]) {
   return Math.hypot(ax + ux * t - x, az + uz * t - z);
 }
 
-test('es el hoyo 27 (índice 26), solo en Mapas, jardín de noche, par 3 y máximo 6', () => {
+test('es el hoyo 27 (índice 26), en Mapas y en mesas, jardín de noche, par 3 y máximo 6', () => {
   assert.equal(index, 26);
-  assert.equal(course.mapsOnly, true);
-  assert.ok(index >= MATCH_COURSE_COUNT);
+  assert.ok(!course.mapsOnly);
+  assert.ok(index < MATCH_COURSE_COUNT, 'entra en el sorteo de las mesas');
   assert.equal(course.theme, 'gardenNight');
   assert.equal(course.par, 3);
   assert.equal(course.maxStrokes, 6);

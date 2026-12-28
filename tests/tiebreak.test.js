@@ -82,7 +82,7 @@ test('ruleta: el instante de cada tic es el de la curva CSS', () => {
 test('la ruleta gira sobre el mismo pool que sortea el desempate: sin mapas que no puede tocar', () => {
   assert.equal(TIEBREAK_POOL.length, MATCH_COURSE_IDS.length);
   assert.deepEqual(TIEBREAK_POOL.map((c) => COURSE_SLOTS.indexOf(c)), MATCH_COURSE_IDS);
-  assert.equal(TIEBREAK_POOL.some((c) => c.mapsOnly), false, 'La Galaxia Arcoíris solo sale en Mapas');
+  assert.equal(TIEBREAK_POOL.some((c) => c.mapsOnly), false, 'los hoyos solo de Mapas no salen');
   for (const id of ['partida-1', 'partida-2', 'x']) assert.ok(TIEBREAK_POOL.includes(COURSE_SLOTS[tiebreakCourseId(id)]));
 });
 
@@ -137,11 +137,11 @@ test('tiebreakScore: sin embocar nunca gana a embocado con más golpes; el tiemp
   assert.equal(back.sunk, true, 'un embocado lento sigue siendo embocado');
 });
 
-// El pool del servidor sale de course_count (23 en la última migración) menos los retirados de la migración.
-test('pool del servidor = pool del cliente: course_count 23 menos los retirados de la migración', () => {
-  const sql = readFileSync(new URL('../supabase/migrations/20261222120000_islas_nubes_online.sql', import.meta.url), 'utf8');
+// El pool del servidor sale de course_count (29 en la última migración) menos los retirados de la migración.
+test('pool del servidor = pool del cliente: course_count 29 menos los retirados de la migración', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261228120000_seis_mapas_online.sql', import.meta.url), 'utf8');
   const count = Number(sql.match(/set value = '(\d+)'::jsonb where key = 'course_count'/)?.[1]);
-  assert.equal(count, 23);
+  assert.equal(count, 29);
   const retired = JSON.parse(readFileSync(new URL('../supabase/migrations/20261226120000_retirar_hoyos_simples.sql', import.meta.url), 'utf8').match(/'retired_courses', '(\[[^\]]*\])'/)[1]);
   const serverPool = Array.from({ length: count }, (_, i) => i).filter((i) => !retired.includes(i));
   assert.deepEqual(serverPool, MATCH_COURSE_IDS);

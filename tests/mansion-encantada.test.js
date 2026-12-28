@@ -30,11 +30,11 @@ test('courses.js lleva el mismo hoyo que trazado.json (trazado.py --courses)', (
   assert.deepEqual(course, trazado);
 });
 
-test('es el hoyo 29 (índice 28), el último, solo en Mapas, par 14 y máximo 25', () => {
+test('es el hoyo 29 (índice 28), el último, en mesas, par 14 y máximo 25', () => {
   assert.equal(index, 28);
   assert.equal(index, COURSE_SLOTS.length - 1);
-  assert.ok(index >= MATCH_COURSE_COUNT);
-  assert.equal(course.mapsOnly, true);
+  assert.ok(index < MATCH_COURSE_COUNT, 'entra en el sorteo de las mesas');
+  assert.ok(!course.mapsOnly);
   assert.deepEqual([course.par, course.maxStrokes], [14, 25]);
 });
 

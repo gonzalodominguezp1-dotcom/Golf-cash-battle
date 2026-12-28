@@ -92,3 +92,9 @@ Dificultad (`difficulty-lab --cell 1.5 --games 300`): media 14,36, mejor 9, peor
 - Esquinas salientes: cada pared acaba en la cara de la otra. `Tramo` se aparta 5 cm (`FUERA`) y se alarga 6 cm en cada
   extremo; sin descontarlo, asomaban el papel, la moldura y el zócalo.
 - Lápidas de rebote: ramo redondo y flores sueltas en lugar de velas (`graveFlowers` en `obstaculos.js`), en piezas cerradas.
+
+## Mesas (2026-12-28)
+
+Entra en el sorteo de las partidas locales y online: se quitó `mapsOnly` y la migración
+`20261228120000_seis_mapas_online.sql` pone `course_count` 29 y 25 golpes de máximo en el índice 28.
+Lo que se ha comprobado y el estado en producción: [mesas-seis-mapas](mesas-seis-mapas.md).

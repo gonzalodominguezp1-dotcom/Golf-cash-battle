@@ -128,7 +128,7 @@ walls.append([[5.1, 7.6], [5.1, 4.2]])          # separa el tonel del paso de la
 
 bx = lambda x0, z0, x1, z1, h: dict(h=h, poly=[[x0, z0], [x1, z0], [x1, z1], [x0, z1]])
 course = dict(
-    name='El Gran Cañón', par=10, maxStrokes=22, theme='granCanon', mapsOnly=True, minimap=True, openEdges=True, aimYaw=0.13,
+    name='El Gran Cañón', par=10, maxStrokes=22, theme='granCanon', minimap=True, openEdges=True, aimYaw=0.13,
     tip='Tres caminos desde la plaza: el molino, donde el viento te lanza al salto grande, directo al green; el tonel y el salto corto, que si vas flojo cae al vacío; o la torre, por los puentes, más larga y sin saltos',
     # decks: los puentes, de punta a punta de sus muros (el modelo pone la barandilla)
     model=dict(url='/models/canon-blender.glb', hide=['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes'], far=700, decks=[

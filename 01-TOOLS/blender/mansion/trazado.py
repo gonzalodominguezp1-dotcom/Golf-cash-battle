@@ -154,7 +154,7 @@ SALE = (10.4, -14.8)
 hoyo = dict(
     name='La Mansión Encantada',
     tip='Cruza el cementerio entre las lápidas y salta el puente roto; o arriesga: acelera entre las dos primeras, sube la rampa y rebota en el árbol muerto, que te lanza al otro lado del foso. En el puente, a media fuerza caes frente a la puerta; flojo, al foso; a tope, lejos de la escalinata. Dentro, espera a la lámpara y elige: el espejo del fondo a la derecha deja en la cripta, pero la entrada es estrecha; por la biblioteca y la escalera es más largo, con fantasmas y una corriente que empuja',
-    par=14, maxStrokes=25, theme='mansion', mapsOnly=True,
+    par=14, maxStrokes=25, theme='mansion',
     model=dict(url='/models/mansion-blender.glb', hide=['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes'], far=400, ceilingY=4.6, indoor=[-13, -25, 13, -2.3]),
     minimap=True, roundWalls=True, openEdges=True, aimYaw=-0.6,
     tee=list(SALIDA), cup=[7.9, -4.5],
