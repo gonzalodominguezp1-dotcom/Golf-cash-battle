@@ -3,13 +3,16 @@
 // Mide el tiempo de frame con una media móvil exponencial (~0,5 s) y ajusta el
 // nivel de FX de skin del jugador en escalones, con histéresis:
 //   - frame suavizado > 20 ms durante 2 s  -> baja un escalón;
-//   - frame suavizado < 14 ms durante 10 s -> sube un escalón (nunca por encima
-//     de quality().skinFx, es decir, de la calidad elegida).
-// Entre 14 y 20 ms no cambia nada. Solo llama a skinFx.setLevel(): no toca la
+//   - frame suavizado < 18 ms durante 10 s -> sube un escalón (nunca por encima
+//     de quality().skinFx, es decir, de la calidad elegida). Una pantalla de
+//     60 Hz da 16,7 ms: el umbral tiene que quedar por encima o nunca sube.
+//     Cada bajada duplica la espera para subir, para no ir y venir.
+// Los primeros 4 s tras cargar no se miden: ahí los tirones son de la carga.
+// Entre 18 y 20 ms no cambia nada. Solo llama a skinFx.setLevel(): no toca la
 // calidad global, la física ni la bola. Un cambio pendiente no se aplica mientras
 // `busy()` sea true (golpe en curso); se aplica en cuanto la bola para.
 //
-// Uso (no está enganchado en GolfGame.js; hacerlo en la integración):
+// Uso (en GolfGame.js):
 //   import { PerfGovernor } from './render/perfGovernor.js';
 //   this.perf = new PerfGovernor({
 //     getSkinFx: () => this.skinFx,   // SkinFX del jugador, no el de los rivales
@@ -28,10 +31,11 @@ export const SKIN_FX_LEVELS = ['low', 'medium', 'high'];
 /** Umbrales del gobernador (ms). Exportados para ajustes y pruebas. */
 export const GOVERNOR = Object.freeze({
   SLOW_MS: 20, // frame suavizado por encima: cuenta para bajar
-  FAST_MS: 14, // frame suavizado por debajo: cuenta para subir
+  FAST_MS: 18, // frame suavizado por debajo: cuenta para subir
   DOWN_MS: 2000, // tiempo sostenido lento antes de bajar un escalón
   UP_MS: 10000, // tiempo sostenido rápido antes de subir un escalón
   EMA_MS: 500, // constante de tiempo de la media móvil
+  WARMUP_MS: 4000, // tras cargar un campo no se mide (shaders y texturas)
   GAP_MS: 1000, // huecos mayores (pestaña oculta, pausa) no cuentan ni miden
 });
 
@@ -65,6 +69,8 @@ export class PerfGovernor {
     this.applied = -1; // nivel aplicado al SkinFX (-1 = ninguno)
     this.pending = true;
     this.changes = 0;
+    this.drops = 0; // bajadas acumuladas: alargan la espera para volver a subir
+    this.warmLeft = GOVERNOR.WARMUP_MS;
     this.ema = 0; // frame suavizado en ms (0 = sin muestras)
     this.slowAcc = 0;
     this.fastAcc = 0;
@@ -88,6 +94,8 @@ export class PerfGovernor {
       this.ema = 0;
       this.slowAcc = 0;
       this.fastAcc = 0;
+    } else if (this.warmLeft > 0) {
+      this.warmLeft -= dt;
     } else if (dt > 0) {
       this.#measure(dt);
     }
@@ -98,6 +106,7 @@ export class PerfGovernor {
   reset() {
     this.ceiling = ceilingIndex();
     this.level = Math.min(this.level, this.ceiling);
+    this.warmLeft = GOVERNOR.WARMUP_MS;
     this.ema = 0;
     this.slowAcc = 0;
     this.fastAcc = 0;
@@ -135,7 +144,7 @@ export class PerfGovernor {
     } else if (this.ema < GOVERNOR.FAST_MS) {
       this.slowAcc = 0;
       this.fastAcc += dt;
-      if (this.fastAcc >= GOVERNOR.UP_MS) {
+      if (this.fastAcc >= GOVERNOR.UP_MS * 2 ** Math.max(0, this.drops - 1)) {
         this.fastAcc = 0;
         this.#step(1);
       }
@@ -151,6 +160,7 @@ export class PerfGovernor {
     if (next === this.level) return;
     this.level = next;
     this.changes++;
+    if (dir < 0) this.drops++;
     this.pending = true;
   }
 
