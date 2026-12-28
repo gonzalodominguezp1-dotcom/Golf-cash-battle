@@ -9,8 +9,7 @@ export const QUALITY_LEVELS = ['low', 'medium', 'high'];
 export const QUALITY_NAMES = { low: 'Bajo', medium: 'Medio', high: 'Alto' };
 
 // Presupuesto de render por calidad.
-// - skinFx: nivel máximo de los FX de skin ('low'|'medium'|'high'); el gobernador
-//   (perfGovernor.js) puede bajarlo en caliente, nunca subirlo por encima de aquí.
+// Los efectos de la bola (skinFx.js) no están aquí: en partida van siempre completos.
 // - ballSegments: segmentos {w, h} de la esfera de la bola.
 // - dimpleRes: resolución {w, h} del mapa normal de hoyuelos.
 // - rain: gotas de la lluvia del hoyo 15 (cyber2078); 0 = sin lluvia (una sola malla).
@@ -27,17 +26,17 @@ const PRESETS = {
   low: {
     pixelRatio: 1, minPixelRatio: 0.65, shadows: false, shadowRes: 1024, softShadows: false, bloom: false, msaa: 0,
     decor: 0.45, texScale: 0.5, maxLights: 0, env: false, grass: 0.3, lod: 0, terrainSeg: 0.55,
-    skinFx: 'low', ballSegments: { w: 24, h: 16 }, dimpleRes: { w: 512, h: 256 }, rain: 0, puddles: 0,
+    ballSegments: { w: 24, h: 16 }, dimpleRes: { w: 512, h: 256 }, rain: 0, puddles: 0,
   },
   medium: {
     pixelRatio: 1.5, minPixelRatio: 0.8, shadows: true, shadowRes: 1024, softShadows: false, bloom: true, msaa: 2,
     decor: 0.75, texScale: 1, maxLights: 3, env: true, grass: 0.65, lod: 1, terrainSeg: 0.75,
-    skinFx: 'medium', ballSegments: { w: 48, h: 32 }, dimpleRes: { w: 1024, h: 512 }, rain: 900, puddles: 4,
+    ballSegments: { w: 48, h: 32 }, dimpleRes: { w: 1024, h: 512 }, rain: 900, puddles: 4,
   },
   high: {
     pixelRatio: 2, minPixelRatio: 1, shadows: true, shadowRes: 4096, softShadows: true, bloom: true, msaa: 4,
     decor: 1, texScale: 2, maxLights: 8, env: true, grass: 1, lod: 2, terrainSeg: 1,
-    skinFx: 'high', ballSegments: { w: 64, h: 48 }, dimpleRes: { w: 1024, h: 512 }, rain: 2200, puddles: 9,
+    ballSegments: { w: 64, h: 48 }, dimpleRes: { w: 1024, h: 512 }, rain: 2200, puddles: 9,
   },
 };
 

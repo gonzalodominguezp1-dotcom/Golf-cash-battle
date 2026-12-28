@@ -76,12 +76,15 @@ import { createThumbs } from './screens/skinThumbsHook.js';
 import { getQuality } from './game/render/quality.js';
 import { PERF, fitCourses, forcedCourses, perf } from './game/perfProbe.js';
 import { PREFETCH_DECISION, shouldIdlePrefetch } from './game/prefetchRules.js';
-import { isSkinLabRequested } from './game/render/perfGovernor.js';
+import { isSkinLabRequested } from './game/skinLab.js';
 import { createBoot, createHubPreloader, trackProgress, waitPainted } from './ui/splashBridge.js';
 import { createGamePreloader, makeHiddenHolder } from './game/gamePreloader.js';
 import { roomDelays } from './game/roomTiming.js';
-import { HOLD_LIVE_MS, HOLD_PRACTICE_MS, NEXT_HOLE_PREBUILD, PERSISTENT_LIVE, PERSISTENT_RENDERER, ROOM_MIN_MS, WARM_IN_ROOM, WARM_LIVE, urlOff } from './game/loadingFlags.js';
+import { HOLD_LIVE_MS, HOLD_PRACTICE_MS, MAP_LOAD_MS, MAP_LOADING, NEXT_HOLE_PREBUILD, PERSISTENT_LIVE, PERSISTENT_RENDERER, ROOM_MIN_MS, WARM_IN_ROOM, WARM_LIVE, urlOff } from './game/loadingFlags.js';
 import { keyOf, withCap } from './game/warmupRules.js';
+import { startMapLoad } from './game/mapLoad.js';
+import { showMapLoading } from './ui/mapLoading.js';
+import { staticCoursePreview } from './game/render/coursePreviewStatic.js';
 import { NEXT_WAIT_MS, canReuseGame, nextToPrepare } from './game/holeWindowRules.js';
 import { mountNetStats } from './ui/netStats.js';
 import { startVersionCheck } from './ui/versionCheck.js';
@@ -1786,9 +1789,58 @@ function alertMsg(text) {
 
 // ---------- juego libre en solitario ----------
 
+/** Resuelve con el siguiente fotograma ya pintado (o a los 120 ms: con la pestaña oculta no hay fotogramas). */
+const painted = () => new Promise((done) => {
+  const id = setTimeout(done, 120);
+  requestAnimationFrame(() => setTimeout(() => { clearTimeout(id); done(); }, 0));
+});
+
+let mapLoad = null; // carga en marcha (una a la vez)
+
+/** Elegir un hoyo en «Mapas»: los de MAP_LOADING pasan por la pantalla de carga; con el tutorial guiado, como siempre. */
+function openMap(courseIndex) {
+  if (mapLoad) return;
+  const course = COURSES[courseIndex];
+  if (!MAP_LOADING.has(course.name) || tutorialView?.tutorialActive()) { playFreePlay(courseIndex); return; }
+  const stage = playStage, route = router?.top?.id;
+  // la pantalla manda en el teclado: Esc es «Volver» y los atajos de los menús no actúan debajo
+  const onKey = (e) => {
+    if (e.key === 'Tab' || e.key === 'Enter') return; // los lleva la propia pantalla (mapLoading.js)
+    e.stopImmediatePropagation();
+    if (e.code !== 'Escape') return;
+    e.preventDefault();
+    mapLoad?.back();
+  };
+  window.addEventListener('keydown', onKey, true);
+  mapLoad = startMapLoad({
+    show: (on) => {
+      const view = showMapLoading({ name: course.name, src: staticCoursePreview(course) ?? '', ...on });
+      app.inert = true;
+      return view;
+    },
+    painted,
+    limitMs: MAP_LOAD_MS,
+    preload: (onBytes) => (course.model ? import('./game/render/courseModel.js').then((m) => m.preloadCourseModel(course, onBytes)) : null),
+    importGame: importGolfGame,
+    warm: (opts) => gamePreloader.warm({ ...warmRequest(null, []), course, ...opts }),
+    take: (handle) => gamePreloader.take(handle, warmKey(course)),
+    alive: () => !game && playStage === stage && router?.top?.id === route,
+    enter: (prepared) => {
+      const ready = new Promise((ok) => playFreePlay(courseIndex, { prepared, onGame: (g) => ok(g.ready) }));
+      return { ready, alive: stillHere() };
+    },
+    leave: () => { releasePlay(); go('freeplay'); },
+    onClose: () => {
+      window.removeEventListener('keydown', onKey, true);
+      app.inert = false;
+      mapLoad = null;
+    },
+  });
+}
+
 // reuse (F3): siguiente o repetir desde el resultado reutilizan el juego (sin preparar nada: no hay sala).
 // «Reiniciar» (botón, R y Ajustes) sigue igual que antes: juego nuevo.
-export function playFreePlay(courseIndex, { reuse = false } = {}) {
+export function playFreePlay(courseIndex, { reuse = false, prepared = null, onGame = null } = {}) {
   importGolfGame().catch(() => {});
   // tutorial guiado: elegir un hoyo en Mapas (o reiniciarlo) empieza o sigue la Parte 2. Sin tiempo ni penalización:
   // el Modo Libre ya va sin cuenta atrás (timeLimit: null) y sin límite de golpes.
@@ -1801,6 +1853,8 @@ export function playFreePlay(courseIndex, { reuse = false } = {}) {
   playScreen(null, {
     course,
     reuse,
+    prepared,
+    onGame,
     freePlay: true,
     title: `Hoyo ${holeNum}/${totalHoles}`,
     subtitle: `Modo Libre · Hoyo ${holeNum}`,
@@ -2202,7 +2256,7 @@ function startRouting(b) {
       toggleMute: () => toggleMute(),
       // llegar al hub (también con la búsqueda activa) descarta el hoyo preparado antes de que el hub recree su escena 3D
       reviveHubScene: () => { gamePreloader.release(); reviveHubScene(); },
-      playFreePlay: (i) => playFreePlay(i),
+      playFreePlay: (i) => openMap(i),
       playRace: (id) => playRace(id),
       playRaceRoom: (o) => playRaceRoom(o),
       playRoulette: () => playRoulette(),

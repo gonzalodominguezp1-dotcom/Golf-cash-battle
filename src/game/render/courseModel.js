@@ -27,10 +27,12 @@ const base = () => (typeof import.meta !== 'undefined' && import.meta.env?.BASE_
 const resolveUrl = (url) => (/^(https?:|data:|blob:)/.test(url) ? url : base().replace(/\/$/, '') + '/' + url.replace(/^\//, ''));
 
 let loader = null;
+const watchers = new Map(); // url -> avisos de descarga (0..1) mientras baja
 const cache = createModelCache(
   async (url) => {
     loader ??= new GLTFLoader();
-    return prepareGltf(await loader.loadAsync(resolveUrl(url)));
+    const onBytes = (e) => { if (e.lengthComputable && e.total > 0) watchers.get(url)?.forEach((fn) => fn(Math.min(1, e.loaded / e.total))); };
+    return prepareGltf(await loader.loadAsync(resolveUrl(url), onBytes));
   },
   { onError: (url, err) => console.warn(`modelo del hoyo: no se ha podido cargar ${url}; se dibuja la pista de siempre.`, err?.message ?? err) },
 );
@@ -155,12 +157,21 @@ export function primeCourseModel(url, gltf) {
   cache.set(url, gltf ? prepareGltf(gltf) : null);
 }
 
-/** Empieza (o reutiliza) la descarga del modelo del hoyo. Resuelve el modelo, o null si no hay o falló. */
-export function preloadCourseModel(course) {
+/**
+ * Empieza (o reutiliza) la descarga del modelo del hoyo. Resuelve el modelo, o null si no hay o falló.
+ * onBytes(0..1): avance real de la descarga, si el servidor dice el tamaño.
+ */
+export function preloadCourseModel(course, onBytes = null) {
   const spec = modelSpecOf(course);
   if (!spec) return Promise.resolve(null);
   if (spec.crowd) crowdCache.get(spec.crowd);
-  return cache.get(spec.url);
+  const loading = cache.get(spec.url);
+  if (onBytes) {
+    const set = watchers.get(spec.url) ?? new Set();
+    watchers.set(spec.url, set.add(onBytes));
+    loading.finally(() => { set.delete(onBytes); });
+  }
+  return loading;
 }
 
 /** Espera el modelo del hoyo como mucho `ms` (null si no llega a tiempo, falla o el hoyo no tiene). */

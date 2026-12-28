@@ -1,5 +1,6 @@
 import { guardMaterial, safeGlsl } from '../finite.js';
 import * as THREE from 'three';
+import { loadTexture } from '../textureLoad.js';
 import { COMMON_UNIFORMS, GLSL_COMMON_DECL, GLSL_LIB, GLSL_REVEAL, DEFAULT_PATTERN_FN, declareUniforms } from './shaderLib.js';
 import { getStudioEnv } from './envStudio.js';
 import { getPattern, PATTERN_IDS } from './patterns/index.js';
@@ -36,7 +37,7 @@ function dimpleNormal(level) {
   const file = level === 'low' ? 'dimples-normal-512.png' : 'dimples-normal.png';
   if (!dimples[file]) {
     const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
-    const t = new THREE.TextureLoader().load(`${base}skins/${file}`);
+    const t = loadTexture(`${base}skins/${file}`);
     t.wrapS = THREE.RepeatWrapping; // sin costura en u=0/1
     t.wrapT = THREE.ClampToEdgeWrapping;
     t.colorSpace = THREE.NoColorSpace;
@@ -49,7 +50,7 @@ function dimpleNormal(level) {
 /** Textura horneada de Baja (imagen estática en public/): carga asíncrona; mientras llega la bola muestra el color base. */
 function bakedTexture(path) {
   const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
-  return new THREE.TextureLoader().load(`${base}${path}`);
+  return loadTexture(`${base}${path}`);
 }
 
 function seedValue(seed) {

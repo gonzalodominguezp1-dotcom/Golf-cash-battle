@@ -23,7 +23,8 @@ const offHandle = () => ({ ready: Promise.resolve(false), progress: 0, key: null
  * enabled() -> boolean, timers ({ setTimeout, clearTimeout }), probe ({ mark(name, detail) }),
  * preload(course) -> Promise (opcional): descarga lo pesado del hoyo (modelo glTF) en paralelo con el import del juego;
  * un fallo no para la preparación (prepare() vuelve a esperarlo con tope y, si no está, usa la pista de siempre).
- * req = { course, courseIndex, skin, instance, ghosts, quality }.
+ * req = { course, courseIndex, skin, instance, ghosts, quality, deadline?, onStep? }; los dos últimos, para la pantalla de
+ * carga de Mapas (ver GolfGame.prepare): espera completa hasta `deadline` y aviso de cada paso.
  */
 export function createGamePreloader({ importGame, releaseHub = () => {}, releaseCurrentGame = () => {}, makeHolder = makeHiddenHolder, enabled = () => true, timers = globalThis, probe = null, preload = null } = {}) {
   const mark = (name, detail) => { try { probe?.mark?.(name, detail); } catch { /* sin sonda */ } };
@@ -98,7 +99,11 @@ export function createGamePreloader({ importGame, releaseHub = () => {}, release
           ghosts: req.ghosts ?? [],
           signal,
           onProgress: (p) => { handle.progress = p; },
-          onStep: (name) => mark(`warm:step:${name}`),
+          deadline: req.deadline ?? null,
+          onStep: (name, detail) => {
+            if (!detail) mark(`warm:step:${name}`);
+            return stale() ? undefined : req.onStep?.(name, detail);
+          },
         });
         if (stale()) { free(); return false; }
         if (!ok) { release(); return false; }

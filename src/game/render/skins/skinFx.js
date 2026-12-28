@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from '../textureLoad.js';
 import { fxMaterial } from '../finite.js';
 import { BALL_R, CUP_R } from '../../physics.js';
 import { AdditiveParticles, GroundDecals, RibbonTrail, Shockwaves, Trail } from '../effects.js';
@@ -406,7 +407,7 @@ const ACTORS = ['sheet', 'ghosts', 'souls', 'jellies', 'rings', 'jets'];
 /** Textura de un rastro de suelo (scripts/make-ground-trail.mjs, make-medallion-trail.mjs): se repite a lo largo. */
 function trailTexture(path) {
   const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
-  const tex = new THREE.TextureLoader().load(`${base}${path}`);
+  const tex = loadTexture(`${base}${path}`);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 4;
@@ -455,7 +456,7 @@ export class SkinFX {
     this.echo = null;
     this.echoX = this.echoZ = 0;
     this.lastPos = new THREE.Vector3();
-    this.rocks = null; // RockTrail (galaxy): creación perezosa
+    this.rocks = null; // RockTrail (galaxy): se crea con el nivel; con movimiento reducido, solo si hace falta
     this.rocksLevel = -1;
 
     this.ribbon = null;
@@ -654,6 +655,7 @@ export class SkinFX {
     if (g.jellies) this.jellies = new Jellies(sc);
     if (g.rings) this.rings = new RingStack(sc);
     if (g.jets) this.jets = new WaterJets(sc);
+    if (g.rocks && !reducedMotion()) this.#ensureRocks(); // ya en la carga: su malla y su shader no tiran el primer golpe
   }
 
   #disposeActors() {

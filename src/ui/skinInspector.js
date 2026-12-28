@@ -6,7 +6,7 @@ import { BALL_R, CUP_R } from '../game/physics.js';
 import { WALL_VIEW_D, WALL_VIEW_H } from '../game/render/skins/wallFit.js';
 import { QUALITY_LEVELS, QUALITY_NAMES, getQuality } from '../game/render/quality.js';
 import { SKINS, TIERS } from '../progress/skins.js';
-import { isSkinLabRequested } from '../game/render/perfGovernor.js';
+import { isSkinLabRequested } from '../game/skinLab.js';
 import { FX_CUP, FX_GRASS, FX_VIEWS, FX_WALL, FxRun, frameMoment, fxCaption, fxCells, fxViewMoments } from './skinFxScenes.js';
 
 // Inspector 360° de skins v2 (P8).

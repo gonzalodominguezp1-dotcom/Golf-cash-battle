@@ -10,7 +10,7 @@ import { grabWheel, turnWheel, wheelSteer } from './race/raceWheel.js';
 import { RemoteBall } from './remoteBall.js';
 import { THEMES, themeOf } from './themes.js';
 import { buildEnvironment, courseBounds } from './render/environment.js';
-import { buildCourse } from './render/course.js';
+import { buildCourse, loadFlagTextures } from './render/course.js';
 import { preloadCourseModel, waitCourseModel } from './render/courseModel.js';
 import { modelFarOf } from './render/courseModelRules.js';
 import { createMinimap } from './render/minimap.js';
@@ -25,10 +25,10 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { getQuality, quality } from './render/quality.js';
 import { inputFactors, settings } from '../settings/settings.js';
-import { PerfGovernor } from './render/perfGovernor.js';
 import { ResolutionGovernor } from './render/resolutionGovernor.js';
 import { AimDots, Particles, Shockwaves } from './render/effects.js';
 import { labelTexture, softDotTexture } from './render/textures.js';
+import { textureReady } from './render/textureLoad.js';
 import { attachSkinDecor, createSkinMaterial } from './render/ballSkins.js';
 import { SkinFX } from './render/skins/skinFx.js';
 import { SKINS } from '../progress/skins.js';
@@ -199,11 +199,6 @@ export class GolfGame {
     this.aimStartTick = 0;
     this.lastMouseX = null;
     this.lastMouseTick = 0;
-    // gobernador de los FX de skin: baja el nivel si el frame va lento (no toca física ni calidad global)
-    this.perf = new PerfGovernor({
-      getSkinFx: () => this.skinFx,
-      busy: () => !!this.ball && isMoving(this.ball),
-    });
     // la entrada (Esc, Espacio, puntero) se enlaza al arrancar el hoyo (#ensureInput en load):
     // un juego preparado oculto durante la sala no debe robar teclas
     // ?perf=1: expone el juego para medir (pruebas de rendimiento)
@@ -245,7 +240,6 @@ export class GolfGame {
       this.#buildBots();
       this.#prevPose.ok = false;
       this.#shadowAt.x = NaN;
-      this.perf.reset();
       this.skinFx?.setState(evolution);
       this.#resize();
       this.intro = 0;
@@ -270,7 +264,6 @@ export class GolfGame {
       this.#buildBots();
       this.#prevPose.ok = false;
       this.#shadowAt.x = NaN;
-      this.perf.reset();
       this.skinFx?.setState(evolution);
       this.#resize();
       this.intro = 0;
@@ -293,7 +286,6 @@ export class GolfGame {
     this.#buildScene();
     this.#prevPose.ok = false;
     this.#shadowAt.x = NaN;
-    this.perf.reset();
     this.skinFx?.setState(evolution);
     this.#resize();
     this.intro = 0;
@@ -397,8 +389,11 @@ export class GolfGame {
    * (skins elegidas aquí) y GPU caliente con un frame dibujado. Sin estado de juego: ni tick, ni bola de
    * física, ni golpes, ni bots, ni bucle, ni audio. load() con la misma clave arranca en el camino rápido.
    * Resuelve true si quedó listo, false si se canceló. Un error se propaga.
+   * `deadline` (performance.now(), pantalla de carga de Mapas): espera de verdad al modelo, a las texturas que aún bajan y
+   * a los shaders, con ese instante como único tope; lo que falte entonces entra tarde, como siempre. `onStep` puede
+   * devolver una promesa (dejar pintar el aviso antes de un paso que bloquea).
    */
-  async prepare(course, { skin = SKINS[0], instance = null, ghosts = [], signal = null, onProgress, onStep } = {}) {
+  async prepare(course, { skin = SKINS[0], instance = null, ghosts = [], signal = null, deadline = null, onProgress, onStep } = {}) {
     const token = ++this.#loadToken;
     // cancelado desde fuera, liberado o reemplazado por otra carga
     const stale = () => !!signal?.cancelled || this.disposed || token !== this.#loadToken;
@@ -407,22 +402,26 @@ export class GolfGame {
     this.preparedKey = null;
     this.renderer.domElement.style.visibility = 'hidden';
     // el preloader deja la marca warm:step:<nombre> con onStep
-    const named = (name, fn) => async () => { onStep?.(name); await fn(); };
+    const named = (name, fn) => async () => { await onStep?.(name); await fn(); };
+    // lo que queda hasta `deadline`, reservando `keep` ms para los pasos siguientes
+    const left = (keep = 0) => Math.max(0, deadline - performance.now() - keep);
+    const full = deadline == null ? null : { left, onStep };
     let probes = [];
     const steps = [
       // modelo glTF del hoyo (course.model): descargado antes de montar la pista, con tope (si no, la de siempre)
-      named('model', () => waitCourseModel(course)),
+      named('model', () => (full ? Promise.all([waitCourseModel(course, left(5000)), withCap(loadFlagTextures(), left(5000))]) : waitCourseModel(course))),
       named('visuals', () => this.#applyCourseVisuals(course, skin, instance)),
       named('static', () => this.#buildStatic()),
-      named('ball', () => {
-        this.#buildBall();
+      named('ball', () => this.#buildBall()),
+      named('effects', () => {
+        this.#buildBallFx();
         if (PERF) perf.mark('ball:end');
       }),
       named('ghosts', () => { probes = this.#prepareGhosts(ghosts); }),
       named('gpu', async () => {
         this.#resize();
         this.#placePreviewCamera();
-        if (WARM_GPU) await withCap(this.#warmGpu(token, live, { prepared: true }), WARM_CAP_MS);
+        if (WARM_GPU) await withCap(this.#warmGpu(token, live, { prepared: true, full }), full ? left() + 1500 : WARM_CAP_MS);
       }),
     ];
     let r;
@@ -938,12 +937,35 @@ export class GolfGame {
     return this.usePost ? this.composer.renderTarget1 : null;
   }
 
-  /** Compila con el mismo render target que usará el juego, sube texturas por trozos y hace el primer render oculto. */
-  async #warmGpu(token, sig, { prepared = false } = {}) {
+  /**
+   * Compila con el mismo render target que usará el juego, sube texturas por trozos y hace el primer render oculto.
+   * `full` ({ left, onStep }, ver prepare): antes espera las texturas que aún bajan, y el render incluye los efectos que
+   * nacen ocultos (marcas, piezas, rocas…), para que sus búferes también estén ya en la gráfica.
+   */
+  async #warmGpu(token, sig, { prepared = false, full = null } = {}) {
     const stale = () => sig.cancelled || this.disposed || token !== this.#loadToken;
     // preparando en la sala: el frame oculto no es el primero del hoyo (ese lo marca #frame al mostrarse)
     const marks = PERF && !prepared;
     const renderer = this.renderer;
+    const upload = async (wait) => {
+      const list = [...collectTextures(this.scene)];
+      let done = 0;
+      for (const part of chunk(list, 4)) {
+        if (wait) await withCap(Promise.all(part.map(textureReady)), full.left(3000));
+        if (stale()) return;
+        part.forEach((t) => renderer.initTexture(t));
+        full?.onStep?.('textures', { done: (done += part.length), total: list.length });
+        await yieldToMain();
+        if (stale()) return;
+      }
+    };
+    if (full) {
+      await full.onStep?.('textures');
+      await upload(true);
+      if (stale()) return;
+      await full.onStep?.('shaders');
+      if (stale()) return;
+    }
     if (PERF) perf.mark('compile:start');
     const prev = renderer.getRenderTarget();
     renderer.setRenderTarget(this.#compileTarget());
@@ -953,27 +975,45 @@ export class GolfGame {
     } finally {
       renderer.setRenderTarget(prev);
     }
-    await withCap(p, 4000);
+    await withCap(p, full ? full.left() : 4000);
     if (PERF) perf.mark('compile:end');
     if (stale()) return;
-    for (const part of chunk([...collectTextures(this.scene)], 4)) {
-      part.forEach((t) => renderer.initTexture(t));
-      await yieldToMain();
-      if (stale()) return;
-    }
+    if (!full) await upload(false);
+    if (stale()) return;
     if (marks) {
       this.perfFirst = false;
       perf.mark('frame1:start', { gl: perf.gl(renderer, 'frame1:start') });
     } else if (PERF) perf.mark('warm:frame:start');
-    if (this.usePost) {
-      this.renderPass.scene = this.scene;
-      this.composer.render(0);
-    } else renderer.render(this.scene, this.camera);
+    const shown = full ? this.#showHiddenFx() : [];
+    try {
+      if (this.usePost) {
+        this.renderPass.scene = this.scene;
+        this.composer.render(0);
+      } else renderer.render(this.scene, this.camera);
+    } finally {
+      for (const o of shown) o.visible = false;
+    }
+    // leer un píxel obliga a la gráfica a terminar de verdad ese dibujo antes de dar el campo por listo
+    if (full) {
+      const gl = renderer.getContext();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    }
     if (marks) {
       perf.mark('frame1:end', { gl: perf.gl(renderer, 'frame1:end') });
       this.perfHole = perf.hole();
       perf.startFrames(`hole${this.perfHole}`);
     } else if (PERF) perf.mark('warm:frame:end', { gl: perf.gl(renderer, 'warm:frame:end') });
+  }
+
+  /** Enseña lo oculto de la bola y sus efectos para el render de calentado; devuelve lo que hay que volver a ocultar. */
+  #showHiddenFx() {
+    const shown = [];
+    for (const root of this.#dynamicObjects()) root.traverse((o) => {
+      if (o.visible) return;
+      o.visible = true;
+      shown.push(o);
+    });
+    return shown;
   }
 
   /**
@@ -1278,7 +1318,6 @@ export class GolfGame {
     this.setMinimap(null);
     this.#disposeFx();
     this.env?.dispose?.(); // anillos del material de agua (compartido) y mallas del hoyo
-    this.perf = null;
     this.composer.dispose();
     this.renderer.dispose();
     // suelta ya el contexto WebGL (si no, vive hasta el GC y se acumula uno por partida; el hub crea el suyo justo después)
@@ -1296,6 +1335,7 @@ export class GolfGame {
   #buildScene() {
     this.#buildStatic();
     this.#buildBall();
+    this.#buildBallFx();
     this.#buildBots();
     if (PERF) perf.mark('ball:end'); // «ball» envuelve a «bots», como espera derive() en perfProbe
     // compila los shaders de bola, réplicas y efectos durante la intro, para no tirar el primer golpe
@@ -1371,13 +1411,12 @@ export class GolfGame {
     st.statics = new Set(scene.children);
   }
 
-  /** Bola propia: skin, malla, sombra de contacto, halo, partículas, efectos de skin, puntos de apuntado y ondas. */
+  /** Bola propia: skin, malla, sombra de contacto y halo. */
   #buildBall() {
     const scene = this.scene;
     const q = quality();
-    const fxLevel = getQuality();
     if (PERF) perf.mark('ball:start');
-    const skinOpts = { quality: fxLevel, instance: this.instance ?? {}, theme: this.theme };
+    const skinOpts = { quality: getQuality(), instance: this.instance ?? {}, theme: this.theme };
     this.skinHandle = createSkinMaterial(this.skin, skinOpts);
     this.ballMesh = new THREE.Mesh(
       new THREE.SphereGeometry(BALL_R, q.ballSegments.w, q.ballSegments.h),
@@ -1403,10 +1442,15 @@ export class GolfGame {
     );
     this.ballGlow.rotation.x = -Math.PI / 2;
     scene.add(this.ballGlow);
+  }
 
+  /** Partículas, efectos de la skin, puntos de apuntado y ondas. */
+  #buildBallFx() {
+    const scene = this.scene;
     this.particles = new Particles(scene);
-    // efectos de la skin: estela, impactos, aura y embocada (sustituyen al Trail genérico)
-    this.skinFx = new SkinFX(scene, this.skin, { quality: fxLevel, groundAt: (x, z) => (this.course ? surfaceHeight(this.course, x, z) : 0), wallAt: (x, z, nx, nz, out) => !!this.segs && fitWall(this.segs, x, z, nx, nz, out) });
+    // efectos de la skin: estela, impactos, aura y embocada (sustituyen al Trail genérico).
+    // Siempre completos: ni la calidad elegida ni los FPS los recortan
+    this.skinFx = new SkinFX(scene, this.skin, { quality: 'high', groundAt: (x, z) => (this.course ? surfaceHeight(this.course, x, z) : 0), wallAt: (x, z, nx, nz, out) => !!this.segs && fitWall(this.segs, x, z, nx, nz, out) });
     this.fxCtx = { pos: this.ballRoot.position, speed: 0, moving: false, camera: this.camera, cup: null };
     this.matCtx = { speed: 0, impact: 0, state: 0 };
     this.aimDots = new AimDots(scene);
@@ -2399,7 +2443,6 @@ export class GolfGame {
       perf.mark('frame1:start', { gl: perf.gl(this.renderer, 'frame1:start') });
     }
     const now = performance.now();
-    this.perf?.tick(now);
     this.resGov.tick(now);
     const realDt = Math.min(this.clock.getDelta(), 0.1);
     if (this.course?.cine && this.courseView && this.cineFor !== this.course && this.intro < 1) this.#startCine();

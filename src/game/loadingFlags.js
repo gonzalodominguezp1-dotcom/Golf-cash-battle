@@ -22,6 +22,11 @@ export const ROOM_MIN_MS = 2500;
 /** F5: fuera del vivo, un toque salta la intro de cámara. false = sin salto. En vivo nunca se salta. */
 export const INTRO_SKIP = true;
 
+/** Mapas que salen con pantalla de carga al elegirlos en «Mapas» (por nombre). Los demás entran como siempre. */
+export const MAP_LOADING = new Set(['La Mansión Encantada']);
+/** Tope de esa carga (ms): al cumplirse se entra con lo que haya. */
+export const MAP_LOAD_MS = 15000;
+
 /** `?name=0` en la URL apaga esa mejora (comparación A/B). */
 export function urlOff(name, search = typeof location !== 'undefined' ? location.search : '') {
   try {
