@@ -18,7 +18,7 @@ versión anterior eran seis plataformas unidas por puentes, sin texturas.
 
 ## Alcance
 
-- Dentro: trazado y física, modelo de Blender, tema `galaxia`, tests y vista previa. Solo en Mapas (`mapsOnly: true`).
+- Dentro: trazado y física, modelo de Blender, tema `galaxia`, tests y vista previa. Entonces solo en Mapas (`mapsOnly: true`).
 - Fuera: mesas online (sin migración ni despliegue), y el mapa de recorrido, que está cancelado.
 
 ## Zonas
@@ -85,4 +85,4 @@ Opus: cambios de diseño del mapa. Después, la prueba jugando la hace el usuari
 
 Entra en el sorteo de las partidas locales y online: se quitó `mapsOnly` y la migración
 `20261228120000_seis_mapas_online.sql` pone `course_count` 29 y 20 golpes de máximo en el índice 23.
-Lo que se ha comprobado y el estado en producción: [mesas-seis-mapas](mesas-seis-mapas.md).
+Publicado en producción el 2026-12-28. Lo comprobado y lo que falta: [mesas-seis-mapas](mesas-seis-mapas.md).

@@ -14,7 +14,7 @@ propio. Spec aprobada: [umbral-runico](../sdd/specs/umbral-runico.md). [Plan](..
 ## Alcance
 
 - Dentro: trazado, física (salida orientada del portal), modelo de Blender, tema `runas`, sonido, tests y miniatura.
-  Solo en Mapas (`mapsOnly: true`).
+  Entonces solo en Mapas (`mapsOnly: true`).
 - Fuera: mesas online (sin migración ni despliegue), portal de vuelta, enemigos y puzles.
 
 ## Zonas
@@ -42,7 +42,7 @@ propio. Spec aprobada: [umbral-runico](../sdd/specs/umbral-runico.md). [Plan](..
   sacaba clara y sin el fondo: si se regenera con ese guion, se pierde)
 - [x] Capturas contra las referencias y correcciones: cámara, musgo, runa de impulso, niebla, árboles
 - [ ] Prueba jugando (usuario y Gonzalo) y fluidez en un móvil real
-- [ ] Añadirlo a las mesas, solo cuando lo pidan: quitar `mapsOnly`, migración y redespliegue de `submit-hole`
+- [x] En las mesas desde 2026-12-28 (ver «Mesas»).
 
 ## Evidencia
 
@@ -95,4 +95,4 @@ Prueba jugando. Si cambian el trazado o la física: `trazado.py --courses` y `pn
 
 Entra en el sorteo de las partidas locales y online: se quitó `mapsOnly` y la migración
 `20261228120000_seis_mapas_online.sql` pone `course_count` 29 y 20 golpes de máximo en el índice 25.
-Lo que se ha comprobado y el estado en producción: [mesas-seis-mapas](mesas-seis-mapas.md).
+Publicado en producción el 2026-12-28. Lo comprobado y lo que falta: [mesas-seis-mapas](mesas-seis-mapas.md).

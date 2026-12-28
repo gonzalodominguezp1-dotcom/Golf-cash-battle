@@ -25,7 +25,12 @@ No cambian trazados, pares, máximos ni gráficos.
       Cañón (salida y primer golpe). Cada una de un solo hoyo, con un golpe propio. La Galaxia también carga en mesa con bots (sin tirar).
       La ruleta y el desempate solo están cubiertos por tests.
 - [ ] `deno check` de `submit-hole`: no ejecutado (deno no está instalado); lo pasa la CI.
-- [ ] Publicar: `main`, `submit-hole` y migración.
+- [x] Revisión de 3 revisores (corrección, seguridad, tests) sobre `5af83643`: sin fallos serios.
+- [x] Publicado el 2026-12-28: `main` en `5af83643`, `submit-hole` desplegada y web con `sim_version` `126cb0c3234b`.
+- [x] Migración ejecutada sola y anotada con `migration repair`. Leído en la base de datos: `course_count` 29, los seis
+      máximos, `retired_courses`, límite (30 s) y `play_minutes` sin cambios. `20261207120000` sigue sin anotar.
+- [ ] Menor: ningún test fija qué mapa ocupa cada índice 23-28 (intercambiar dos con el mismo máximo pasa).
+- [ ] Menor: el comentario de la migración dice que la función anterior no sabía repetir estos hoyos; sí los tenía.
 - [ ] Jugar una mesa online con estos mapas.
 
 ## Margen de tiempo (no se ha cambiado)

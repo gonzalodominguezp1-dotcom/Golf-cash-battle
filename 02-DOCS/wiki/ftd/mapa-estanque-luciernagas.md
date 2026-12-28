@@ -14,7 +14,7 @@ El usuario quiere un mapa con un tema de los que ya existen. El hoyo en uno es p
 
 ## Alcance
 
-- Dentro: trazado, física, modelo de Blender, tema `gardenNight` (ya existía), tests y miniatura. Solo en Mapas
+- Dentro: trazado, física, modelo de Blender, tema `gardenNight` (ya existía), tests y miniatura. Entonces solo en Mapas
   (`mapsOnly: true`).
 - Fuera: mesas online. Sin migración y sin redesplegar `submit-hole`.
 
@@ -42,7 +42,7 @@ El hoyo está en `src/game/courses.js`. El modelo sale de `01-TOOLS/blender/esta
 - [x] Capturas contra las referencias
 - [x] Test `obstaculos-borde`: la seta pasa de radio 0,45 a 0,40, el máximo de los demás mapas
 - [ ] Prueba jugando (usuario y Gonzalo) y fluidez en un móvil real
-- [ ] Añadirlo a las mesas, solo cuando lo pidan: quitar `mapsOnly`, migración y redespliegue de `submit-hole`
+- [x] En las mesas desde 2026-12-28 (ver «Mesas»).
 
 ## Evidencia
 
@@ -67,4 +67,4 @@ Probarlo jugando, también en un móvil real.
 
 Entra en el sorteo de las partidas locales y online: se quitó `mapsOnly` y la migración
 `20261228120000_seis_mapas_online.sql` pone `course_count` 29 y 6 golpes de máximo en el índice 26.
-Lo que se ha comprobado y el estado en producción: [mesas-seis-mapas](mesas-seis-mapas.md).
+Publicado en producción el 2026-12-28. Lo comprobado y lo que falta: [mesas-seis-mapas](mesas-seis-mapas.md).

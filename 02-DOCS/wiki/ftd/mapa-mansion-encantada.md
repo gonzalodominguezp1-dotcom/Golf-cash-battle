@@ -14,7 +14,7 @@ juego: 14-15 golpes de media, 10 el recorrido perfecto y 25 de máximo.
 ## Alcance
 
 - Dentro: trazado y física, modelo de Blender, tema `mansion`, obstáculos propios, sonido, tests y miniatura. Solo en
-  Mapas (`mapsOnly: true`). Par 14, `maxStrokes` 25.
+  Mapas (`mapsOnly: true`, hasta el 2026-12-28). Par 14, `maxStrokes` 25.
 - Fuera: mesas online (sin migración ni despliegue), reflejos reales en el espejo.
 
 ## Zonas
@@ -97,4 +97,4 @@ Dificultad (`difficulty-lab --cell 1.5 --games 300`): media 14,36, mejor 9, peor
 
 Entra en el sorteo de las partidas locales y online: se quitó `mapsOnly` y la migración
 `20261228120000_seis_mapas_online.sql` pone `course_count` 29 y 25 golpes de máximo en el índice 28.
-Lo que se ha comprobado y el estado en producción: [mesas-seis-mapas](mesas-seis-mapas.md).
+Publicado en producción el 2026-12-28. Lo comprobado y lo que falta: [mesas-seis-mapas](mesas-seis-mapas.md).

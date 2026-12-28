@@ -12,4 +12,4 @@ Spec: [gran-canon](../sdd/specs/gran-canon.md).
 
 Entra en el sorteo de las partidas locales y online: se quitó `mapsOnly` y la migración
 `20261228120000_seis_mapas_online.sql` pone `course_count` 29 y 22 golpes de máximo en el índice 24.
-Lo que se ha comprobado y el estado en producción: [mesas-seis-mapas](mesas-seis-mapas.md).
+Publicado en producción el 2026-12-28. Lo comprobado y lo que falta: [mesas-seis-mapas](mesas-seis-mapas.md).
