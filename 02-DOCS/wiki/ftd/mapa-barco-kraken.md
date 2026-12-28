@@ -33,7 +33,8 @@ Lo pidió el compañero de Gonzalo. No cambian trazado, par ni máximo. `MATCH_C
 - [x] Sin `mapsOnly` en `courses.js`, `trazado.py` y `trazado.json`; copia del servidor `17b5984020a8`.
 - [x] Migración `20261228200000_barco_kraken_online.sql` escrita (`course_count` 30, máximo 24). Tests en `maps-only` y `tiebreak`.
 - [x] Suite completa: 2808 pasan, 0 fallan. 36 rondas de bots (habilidad 0,5 / 0,75 / 0,9) repetidas en la copia del servidor con los mismos golpes; mediana 10 golpes y 45 s. Build y navegador no ejecutados en local, por decisión de la persona: el build lo hace la CI.
-- [ ] Publicar en este orden: web, `submit-hole` y migración. Hasta la migración, en las partidas online no sale.
+- [x] Publicado el 2026-12-28 con el OK de la persona: CI en verde, web y submit-hole (versión 24) con sim_version 17b5984020a8, y después la migración.
+- [x] Migración ejecutada sola (un db push relanzaría la 20261207120000, sin anotar, que deja course_count en 19) y anotada con migration repair. Leído en la base de datos: course_count 30 y máximo 24; retirados, límite de 30 s y play_minutes sin cambios.
 - [ ] Jugar una mesa con este mapa.
 
 Vuelta atrás: `course_count` a 29 y quitar la clave `"29"` de `course_max_strokes`; después, revertir el commit.
