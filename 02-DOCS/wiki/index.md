@@ -17,12 +17,14 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [El Gran Estadio](ftd/mapa-gran-estadio.md): hoyo 21 dentro de un estadio de fútbol de noche, modelo de Blender (en revisión).
 - [La Estación Orbital](ftd/mapa-estacion-orbital.md): hoyo 22 en una estación espacial (tema `space`), modelo de Blender; solo en Mapas (en curso).
 - [Islas en las Nubes](ftd/mapa-islas-en-las-nubes.md): hoyo 23 de islas flotantes con vacío y atajos (tema `skyIsles`), modelo de Blender; en Mapas y en las mesas.
-- [La Galaxia Arcoíris](ftd/mapa-galaxia-arcoiris.md): hoyo 24, una sola cinta en espiral sobre el espacio (tema `galaxia`), modelo de Blender; solo en Mapas.
+- [La Galaxia Arcoíris](ftd/mapa-galaxia-arcoiris.md): hoyo 24, una sola cinta en espiral sobre el espacio (tema `galaxia`), modelo de Blender; en Mapas y en mesas.
 - [El Gran Cañón](sdd/specs/gran-canon.md): hoyo 25, mesas de roca con tres rutas, tonel y molino (tema `granCanon`), modelo de Blender; solo en Mapas. [Verificación](sdd/verifications/gran-canon-2026-12-24.md).
-- [El Umbral Rúnico](ftd/mapa-umbral-runico.md): hoyo 26, ruinas rúnicas en un bosque de noche con portal de arco (tema `runas`), modelo de Blender; solo en Mapas. [Verificación](sdd/verifications/umbral-runico-2026-12-25.md).
-- [Salón Arcade](ftd/salon-arcade.md): hoyo 28, pinball flotando sobre una ciudad arcade (tema `neon` unificado, con sonido y música propios), modelo de Blender; solo en Mapas. En curso: ver «Falta».
-- La Mansión Encantada: hoyo 29, mansión encantada que se juega por fuera y por dentro (tema `mansion`), modelo de Blender; solo en Mapas.
-- [El Estanque de las Luciérnagas](ftd/mapa-estanque-luciernagas.md): hoyo 27, jardín de noche con un estanque koi en medio (tema `gardenNight`), modelo de Blender; solo en Mapas.
+- [El Umbral Rúnico](ftd/mapa-umbral-runico.md): hoyo 26, ruinas rúnicas en un bosque de noche con portal de arco (tema `runas`), modelo de Blender; en Mapas y en mesas. [Verificación](sdd/verifications/umbral-runico-2026-12-25.md).
+- [Salón Arcade](ftd/salon-arcade.md): hoyo 28, pinball flotando sobre una ciudad arcade (tema `neon` unificado, con sonido y música propios), modelo de Blender; en Mapas y en mesas. En curso: ver «Falta».
+- La Mansión Encantada: hoyo 29, mansión encantada que se juega por fuera y por dentro (tema `mansion`), modelo de Blender; en Mapas y en mesas.
+- [Los seis mapas en las mesas](ftd/mesas-seis-mapas.md): Galaxia, Gran Cañón, Umbral, Estanque, Arcade y Mansión entran en el sorteo; con [El Gran Cañón](ftd/mapa-gran-canon.md).
+- [El Estanque de las Luciérnagas](ftd/mapa-estanque-luciernagas.md): hoyo 27, jardín de noche con un estanque koi en medio (tema `gardenNight`), modelo de Blender; en Mapas y en mesas.
+- [El Barco del Kraken](ftd/mapa-barco-kraken.md): hoyo 30, barco pirata atacado por un kraken, con tentáculos que golpean por turnos y una brecha que se salta (tema `barco`), modelo de Blender; solo en Mapas.
 - [Nürburgring corto](ftd/mapa-nurburgring-corto.md): segundo circuito del modo carrera, 9 turbos, entorno de Blender y ventana para elegir mapa en la sala.
 - [Circuito Ángel Burgueño, entorno nuevo](ftd/mapa-burgueno-entorno.md): karting español rehecho en Blender, misma pista.
 - [Conducción en el modo carrera](ftd/carrera-conduccion.md): mantener pulsado para avanzar, volante, rebote suave y cámara cercana (en curso).
@@ -51,3 +53,4 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 ## Entrada de documentos
 
 - `../raw/`: documentos sin procesar. Se añaden ahí y después se convierten en páginas de esta wiki.
+- [Spec: seis mapas en las mesas](sdd/specs/mesas-seis-mapas.md): Galaxia, Gran Cañón, Umbral, Estanque, Arcade y Mansión en el sorteo (aprobada).

@@ -99,7 +99,7 @@ test('rocas: pocas mallas por calidad, ninguna a menos de 0,5 m de la pista (por
         for (const seed of SEEDS[level]) {
           const { rocks } = build(c, seed * 7919);
           // La Mansión Encantada es muy grande (más cuadrantes), pero su modelo oculta el decorado: esas rocas no se dibujan
-          const hidden = c.name === 'La Mansión Encantada' && c.model.hide.includes('decor');
+          const hidden = ['La Mansión Encantada', 'El Barco del Kraken'].includes(c.name) && c.model.hide.includes('decor');
           assert.ok(rocks.length >= 1 && (hidden || rocks.length <= MAX_CALLS[level]), `${c.name} ${level} semilla ${seed}: ${rocks.length} mallas`);
           const p = verts(rocks);
           for (let i = 0; i < p.length; i += 3) {

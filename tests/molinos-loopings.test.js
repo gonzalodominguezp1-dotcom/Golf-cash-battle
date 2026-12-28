@@ -24,7 +24,8 @@ await import('../src/lab/assets/atraccionesEjemplos.js');
 const LEVELS = ['low', 'medium', 'high'];
 const SEEDS = Array.from({ length: 30 }, (_, i) => 1 + i * 7919);
 const ALL = COURSES;
-const WITH_MILLS = ALL.filter((c) => c.windmills?.length);
+// los «molinos» de El Barco del Kraken son tentáculos (kraken.js, barco-kraken.test.js)
+const WITH_MILLS = ALL.filter((c) => c.windmills?.length && c.theme !== 'barco');
 const WITH_LOOPS = ALL.filter((c) => c.loops?.length);
 // opciones del looping del hoyo 15, como en course.js
 const loopOpts = (theme) => (theme.cyberCity ? { outReach: 0.15, plainPlate: true } : {});
@@ -318,7 +319,7 @@ test('laboratorio: molino y looping salen en los temas que los tienen, con antes
   for (const id of ['attraction-mill', 'attraction-loop']) {
     const asset = getAsset(id), key = id === 'attraction-mill' ? 'windmills' : 'loops';
     for (const [themeId, sceneTheme] of Object.entries(THEMES)) {
-      const has = JUEGO.some((c) => c.theme === themeId && c[key]?.length);
+      const has = JUEGO.some((c) => c.theme === themeId && c[key]?.length) && !(key === 'windmills' && themeId === 'barco'); // tentáculos
       for (const level of LEVELS) {
         const preset = { level, ...qualityPreset(level), sceneTheme };
         for (const make of [asset.makeOld, asset.makeNew]) {

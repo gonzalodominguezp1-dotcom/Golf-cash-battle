@@ -43,6 +43,7 @@ import { reducedMotion } from './skins/fxRules.js';
 import { attachCourseModel, hideLayers } from './courseModel.js';
 import { vestirCiudad } from './assets/ciudadArcade.js';
 import { darVidaMansion } from './assets/vidaMansion.js';
+import { darVidaBarco, makeStrikeTentacle } from './assets/kraken.js';
 import { useLightPcf } from './lightPcf.js';
 import { DECK_LAYER, deckAt, decksOf, indoorAt, tagLayer } from './courseModelRules.js';
 
@@ -66,6 +67,7 @@ export const WALL_FAMILY = Object.freeze({
   galaxia: 'space', // solo si el modelo, que trae las barandillas, no carga
   runas: 'stone', // con su propia sillería (decor.walls.kind 'rune', runeWalls.js)
   mansion: 'stone', // la misma sillería, más oscura y con una pletina de latón (decor.walls.inlay)
+  barco: 'fence-autumn', // solo si el modelo, que trae los bordillos, no carga
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
@@ -556,6 +558,7 @@ export function buildCourse(scene, course, theme) {
 
   // atracciones: molinos y loopings de assets/ (mismo sitio, misma firma update(t, ball, cam)); cada uno añade su malla
   const attach = (a) => (scene.add(a.group), a);
+  let strikeHook = null; // golpe de un tentáculo contra la cubierta (onStrike)
   const attractions = [
     // solo el hoyo 15 (tema cyber2078) y el tonel transparentan el looping cuando tapa la bola
     ...(course.loops ?? []).map((l, i) =>
@@ -571,7 +574,9 @@ export function buildCourse(scene, course, theme) {
         ? { ghost: 0.22, blocks: (cam, ball) => loopBlocksBall(cam, ball, { x: l.x, z: l.z, dir: l.dir, radius: l.radius, halfWidth: BARREL_HALF }) }
         : {}) }))),
     // course.liftTracks: el looping del motor sube a la altura de su terraza
-    ...(course.windmills ?? []).map((wm) => attach(makeWindmill(wm, style, { level: getQuality(), decor: millStyleOf(theme), lift: lift(wm.x, wm.z) }))),
+    ...(course.windmills ?? []).map((wm) => attach(millStyleOf(theme)?.kind === 'tentacle'
+      ? makeStrikeTentacle(wm, { level: getQuality(), lift: lift(wm.x, wm.z), still: reducedMotion(), onHit: (hit) => strikeHook?.(hit) }) // El Barco del Kraken
+      : makeWindmill(wm, style, { level: getQuality(), decor: millStyleOf(theme), lift: lift(wm.x, wm.z) }))),
     ...(course.tunnels ?? []).map((tn, i) => buildTunnel(scene, tn, style, lift(tn.x, tn.z), i)),
   ];
   if (course.liftTracks) (course.loops ?? []).forEach((l, i) => (attractions[i].group.position.y += lift(l.x, l.z)));
@@ -692,7 +697,9 @@ export function buildCourse(scene, course, theme) {
         // Salón Arcade: materiales sin luces de la ciudad, sus bolas de acero y sus fichas (null en los demás modelos)
         if (model) ciudad = vestirCiudad(model.root, { level: wallLevel, animate: quality().lod > 0 && !reducedMotion() })
           // La Mansión Encantada: cuervos, murciélagos, el ojo de la fachada... (null en los demás modelos)
-          ?? darVidaMansion(model.root, scene, { level: wallLevel, still: reducedMotion() });
+          ?? darVidaMansion(model.root, scene, { level: wallLevel, still: reducedMotion() })
+          // El Barco del Kraken: el mar, el kraken y sus tentáculos de fuera (null en los demás modelos)
+          ?? darVidaBarco(model.root, course, theme, { level: wallLevel, still: reducedMotion() });
         // carrera: el suelo del glb (casi toda la pantalla) con el PCF de 5 lecturas en vez de 17 (lightPcf.js)
         if (course.race) model?.root.traverse((o) => o.isMesh && [].concat(o.material).forEach(useLightPcf));
       } catch (err) {
@@ -708,6 +715,10 @@ export function buildCourse(scene, course, theme) {
   return {
     attachModel,
     showModel,
+    /** fn({ x, z, side }): cada vez que un tentáculo golpea la cubierta (El Barco del Kraken). */
+    onStrike(fn) { strikeHook = fn; },
+    /** Cuánta tensión pide la música según dónde está la bola (0..1); null si el hoyo no la usa. */
+    tension: (ball) => ciudad?.tension?.(ball) ?? null,
     get model() { return shown ? model : null; },
     spinners,
     bumpers,
@@ -787,7 +798,7 @@ export function buildCourse(scene, course, theme) {
       pits.forEach((p) => p.update(t));
       bunkers.forEach((bk) => bk.update(t));
       lavaMats.forEach((m) => m.update(t));
-      if (shown) { model?.update(t); model?.setCameraHeight?.(cam.y); ciudad?.update(t, ball); }
+      if (shown) { model?.update(t); model?.setCameraHeight?.(cam.y); ciudad?.update(t, ball, cam); }
       portalTime.value = t;
       portals.forEach((p) => p.update(t, ball, cam));
       (course.movers ?? []).forEach((m, i) => {
@@ -820,7 +831,7 @@ export function buildCourse(scene, course, theme) {
 
       // las paredes se vuelven 90% invisibles (10% opacidad) ÚNICA Y EXCLUSIVAMENTE si tapan la pelota
       for (const w of fadeWalls) {
-        const blocks = ball ? wallBlocksBall(cam, ball, w.a, w.b, lift, w.h) : false;
+        const blocks = ball && !(isOverview && w.solid) ? wallBlocksBall(cam, ball, w.a, w.b, lift, w.h) : false;
         w.opacity += ((blocks ? 0.1 : 1) - w.opacity) * 0.2;
         w.solo?.(w.opacity < 0.995); // muros unidos en una malla: este se dibuja aparte mientras se transparenta
         for (const m of w.mats) {

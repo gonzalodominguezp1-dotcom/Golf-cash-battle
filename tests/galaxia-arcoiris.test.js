@@ -27,9 +27,9 @@ function shoot(x, z, yaw, power, t0 = 0) {
   return { ball, ...seen };
 }
 
-test('es el hoyo 24 (índice 23), solo en Mapas, con par 13 y 20 golpes', () => {
+test('es el hoyo 24 (índice 23), en mesas, con par 13 y 20 golpes', () => {
   assert.equal(index, 23);
-  assert.ok(course.mapsOnly && index >= MATCH_COURSE_COUNT);
+  assert.ok(!course.mapsOnly && index < MATCH_COURSE_COUNT, 'entra en el sorteo de las mesas');
   assert.equal(course.par, 13);
   assert.equal(course.maxStrokes, 20);
 });

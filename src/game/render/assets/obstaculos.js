@@ -20,8 +20,10 @@ import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
 //   casino    pila de fichas de póker / rastrillo de crupier / dado (o fila de dados) de casino
 //   arcade    rebote de pinball (destella y baja su anillo al golpearlo) / flipper con goma de neón / bloque biselado
 //             sobre un raíl con flechas dobles (makeMoverTrack). Si a la ficha le faltan campos, valen los de ARCADE
-//   mansion   lápida o cruz dentro de un bordillo redondo con musgo / lámpara de forja caída, con velas / fantasma de sábana
+//   mansion   lápida o cruz dentro de un bordillo redondo con musgo, un ramo y flores sueltas / lámpara de forja caída, con velas / fantasma de sábana
 //             (o fila de fantasmas si el bloque es alargado). Más altos que los demás: bumperTop y moverTop
+//   ship      barril de duelas con aros de hierro / cabrestante: barra de aviso con el tambor en medio / caja de carga con
+//             cantoneras de latón
 // - Lo que se ve es lo que choca: a la altura de la bola la seta mide su radio (como mucho, 4 cm de hueco); el aspa, su
 //   largo y 2 · WALL_HALF de grueso (como mucho, 1,2 cm de hueco a cada lado); y el bloque, su planta (la barca lleva
 //   las esquinas achaflanadas 4,5 cm). Lo que sobresale va por encima de la bola.
@@ -32,7 +34,7 @@ import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
 // - El aspa lleva siempre dos colores de aviso (`warn`) a tramos simétricos, para leer el giro en todos los temas.
 // - Sin rng: las irregularidades salen del índice. La calidad solo cambia las caras.
 
-export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine', 'rune', 'arcade', 'mansion'];
+export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine', 'rune', 'arcade', 'mansion', 'ship'];
 export const OBSTACLE_CALLS = 1;
 /**
  * Tope de triángulos por pieza. Antes, en todas las calidades: seta 2.740 (2.540 con lava), aspa 364 y bloque 24, en
@@ -615,6 +617,57 @@ function rakeTip(b, x0, x1, c, ch, steps, side, top, sign) {
 
 /** Punto girado `a` rad en planta. */
 const spun = ([x, y, z], a) => [x * Math.cos(a) + z * Math.sin(a), y, z * Math.cos(a) - x * Math.sin(a)];
+const PETALS = [0xff5f7e, 0xffffff, 0xffd34f, 0xb98cff, 0x6fb7ff, 0xff9a4d, 0xff8fd0];
+/** Cuña cerrada de cuatro caras: `top` (tres puntos) y la punta de abajo; colores de la cara de arriba (uno por punto) y de los costados. */
+function wedge(b, [p, q, r], low, [cp, cq, cr], side) {
+  const mid = [0, 1, 2].map((k) => (p[k] + q[k] + r[k] + low[k]) / 4);
+  const face = (u, v, w, c0, c1, c2) => {
+    const n = cross(sub(v, u), sub(w, u)), out = sub(u, mid);
+    if (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] >= 0) tri(b, u, v, w, c0, c1, c2);
+    else tri(b, u, w, v, c0, c2, c1);
+  };
+  face(p, q, r, cp, cq, cr);
+  face(p, q, low, side, side, side);
+  face(q, r, low, side, side, side);
+  face(r, p, low, side, side, side);
+}
+/** Flor de cinco pétalos en `at`, algo abierta hacia arriba e inclinada `tilt` [x, z]. Piezas cerradas: no se ve por dentro. */
+function flower(b, [x, y, z], size, a0, tilt, hex) {
+  const petal = paint(hex, 0.22), base = shade(hex, 0.62, 0.14), heart = paint(hex === 0xffd34f ? 0xb5602a : 0xffe27a, 0.3);
+  const P = (R, a, h) => { const c = Math.cos(a) * R, s = Math.sin(a) * R; return [x + c, y + h + c * tilt[0] + s * tilt[1], z + s]; };
+  for (let k = 0; k < 5; k++) {
+    const a = a0 + (k / 5) * TAU;
+    wedge(b, [P(0, 0, 0), P(size, a - 0.52, size * 0.28), P(size, a + 0.52, size * 0.28)], P(size * 0.3, a, -size * 0.12), [base, petal, petal], base);
+  }
+  const h = size * 0.2;
+  wedge(b, [0, 1, 2].map((k) => P(size * 0.34, a0 + (k * TAU) / 3, h)), P(0, 0, -size * 0.05), [heart, heart, heart], heart);
+}
+/** Flores de una tumba: un ramo redondo delante de cada cara y flores sueltas por la tierra. Cada tumba, las suyas. */
+function graveFlowers(b, r, kerb, turn, L, index) {
+  const pick = (k) => PETALS[Math.floor(fixed(index * 13 + k, 41) * PETALS.length) % PETALS.length];
+  for (const g of [1, -1]) {
+    const [cx, , cz] = spun([0, 0, g * r * 0.55], turn), R = r * 0.27, around = L === 'low' ? 5 : 6, n = g > 0 ? 0 : 20;
+    // hojas en corona y, encima, flores en cúpula
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * TAU + index, leaf = blend(0x3f8a4c, 0x7cc060, fixed(k, index + n), 0.08);
+      const at = (d, w, y) => { const p = polar(d, a + w, y); return [cx + p[0], p[1], cz + p[2]]; };
+      const dim = shade(0x3f8a4c, 0.7);
+      wedge(b, [at(R * 0.5, 0.45, kerb + 0.03), at(R * 1.25, 0, kerb + 0.028), at(R * 0.5, -0.45, kerb + 0.03)], at(R * 0.6, 0, kerb + 0.004), [dim, leaf, dim], dim);
+    }
+    const main = pick(n), other = pick(n + 1);
+    flower(b, [cx, kerb + 0.075, cz], R * 0.5, index, [0, 0], pick(n + 2));
+    for (let k = 0; k < around; k++) {
+      const a = (k / around) * TAU + index * 0.7, c = Math.cos(a), s = Math.sin(a);
+      flower(b, [cx + c * R * 0.68, kerb + 0.05, cz + s * R * 0.68], R * 0.42, a, [-c * 0.5, -s * 0.5], k % 2 ? main : other);
+    }
+    // sueltas, a los lados del ramo
+    for (let k = 0; k < (L === 'low' ? 2 : 3); k++) {
+      const side = k % 2 ? 1 : -1, x = side * r * (0.42 + 0.22 * fixed(k, index + n)), z = g * r * (0.3 + 0.24 * fixed(k + 5, index + n));
+      const [fx, , fz] = spun([x, 0, z], turn);
+      flower(b, [fx, kerb + 0.014, fz], r * (0.085 + 0.035 * fixed(k, n + 3)), k + index, [0.25 * side, -0.2 * g], pick(n + 5 + k));
+    }
+  }
+}
 /** Lo que dibuje `draw`, movido a (x, y, z). */
 function moved(b, x, y, z, draw) {
   const from = b.pos.length;
@@ -1035,6 +1088,23 @@ const BUMPERS = {
     const mid = y + 0.02 + (H - y - 0.02) * 0.45;
     gem(b, [0, mid, 0], r * 0.32, H - mid, mid - y - 0.018, 6, paint(s.warn[0], 0.5), light);
   },
+  // barril de barco: duelas de dos tonos, tres aros de hierro y la tapa hundida
+  ship(b, r, H, s, main, L, index) {
+    const n = SIDES[L], iron = paint(s.trim), dark = shade(s.trim, 0.55), wood = (k) => shade(main, 0.82 + 0.3 * fixed(k, index + 3));
+    // panza: el radio de choque está a la altura de la bola
+    const belly = [[r * 0.93, 0], [r * 0.985, 0.07], [r, 0.14], [r, H * 0.5], [r * 0.965, H * 0.78], [r * 0.9, H]];
+    smooth(b, n, belly, (j) => wood(Math.floor(j / 2)));
+    lathe(b, n, [[r * 0.9, H, r * 0.79, H, shade(main, 1.15)], [r * 0.79, H, r * 0.77, H - 0.035, shade(main, 0.45)], [r * 0.77, H - 0.035, 0, H - 0.035, shade(main, 0.75), shade(main, 0.9)]]);
+    // aros: tiras anchas pegadas a la panza
+    const at = (y) => { const k = belly.findIndex((p, i) => i && p[1] >= y), [r0, y0] = belly[k - 1], [r1, y1] = belly[k]; return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0); };
+    for (const [y0, y1] of [[0.035, 0.085], [H * 0.46, H * 0.56], [H * 0.86, H * 0.96]]) {
+      const a = at(y0), c = at(y1), out = 0.01;
+      lathe(b, n, [[a, y0, a + out, y0, dark], [a + out, y0, c + out, y1, dark, iron], [c + out, y1, c, y1, iron]]);
+    }
+    // tapón y juntas de la tapa
+    for (const g of [-0.36, 0, 0.36]) strip(b, [g * r, H - 0.031, -r * 0.62], [g * r, H - 0.031, r * 0.62], [0, 1, 0], 0.006, shade(main, 0.35));
+    dot(b, polar(r * 0.4, 1 + index, H - 0.035), [0, 1, 0], r * 0.12, 6, paint(s.warn[0]), 0.012, 0.3);
+  },
   // cementerio: lápidas y cruces por turnos, algo vencidas. Abajo, un bordillo bajo de piedra con musgo, del radio de choque
   mansion(b, r, H, s, main, L, index) {
     const n = SIDES[L], light = paint(main, s.glow), stone = paint(s.body), pale = paint(s.trim, 0.08), moss = 0x6f9455;
@@ -1054,7 +1124,7 @@ const BUMPERS = {
     }
     // todo lo de arriba, girado y vencido hacia un lado
     const spin = ([x, y, z]) => spun([x + lean * (y - foot), y, z], turn), face = shade(s.body, 1, 0.16), shadow = shade(s.body, 0.62, 0.06);
-    for (const g of [1, -1]) candle(b, [g * r * 0.56, kerb - 0.002, g * r * 0.55], r * 0.1, 0.07 + 0.03 * fixed(index, g + 9), L === 'high' ? 8 : 6);
+    graveFlowers(b, r, kerb, turn, L, index);
     if (index % 2) {
       // cruz: palo ancho por abajo, brazos y, en el cruce, un rombo que brilla
       const t = r * 0.2, w = r * 0.25, arm = r * 0.82, lo = foot + (H - foot) * 0.5, hi = lo + r * 0.5, base = r * 0.4;
@@ -1148,6 +1218,25 @@ function hub(b, L, top, segs, flat = false) {
 }
 
 const SPINNERS = {
+  // cabrestante: la barra con franjas de aviso y zunchos de latón, y en medio el tambor de madera con sus duelas
+  ship(b, len, s, main, L) {
+    warnBar(b, len, s, { ch: 0.05, band: s.warn[0], inset: 0.008 });
+    hub(b, L, 0.8, [
+      [1.02, 0, 0.98, 0.08, shade(s.trim, 0.5), paint(s.trim)],
+      [0.9, 0.09, 0.66, 0.36, shade(s.wood, 0.6), paint(s.wood)],
+      [0.66, 0.36, 0.62, 0.62, paint(s.wood), shade(s.wood, 1.15)],
+      [0.92, 0.64, 1.02, 0.76, shade(s.wood, 0.8), paint(s.wood)],
+      [1.02, 0.76, 1.02, 0.88, paint(s.warn[0], s.warnGlow)],
+      [0.98, 0.9, 0.4, 0.97, paint(s.wood), shade(s.wood, 1.2)],
+      [0.4, 0.97, 0, 1, paint(s.warn[0], s.warnGlow)],
+    ]);
+    // guardainfantes: los refuerzos verticales del tambor
+    const ribs = L === 'low' ? 5 : 8;
+    for (let k = 0; k < ribs; k++) {
+      const a = ((k + 0.5) / ribs) * TAU, out = polar(1, a, 0);
+      strip(b, polar(HUB_R * 0.72, a, 0.3), polar(HUB_R * 0.68, a, 0.5), out, 0.022, shade(s.wood, 0.45), shade(s.wood, 0.7));
+    }
+  },
   // flipper: cuerpo de metal con la goma de neón a todo el largo (lo que toca la bola) y, encima, dos palas afiladas
   arcade(b, len, s, main, L) {
     const H = WALL_HALF, end = len / 2, y0 = SPINNER_LIFT, top = SPINNER_LIFT + SPINNER_H, ch = 0.035;
@@ -1563,6 +1652,29 @@ const SPINNERS = {
 // Planta w x d (la de choque), con los adornos pegados a cada cara. Hasta MOVER_TOP de alto.
 
 const MOVERS = {
+  // caja de carga: tablas, marco, aspa en cada cara y cantoneras de latón
+  ship(b, w, d, s, main) {
+    const h = MOVER_H - 0.004, frame = shade(s.wood, 1.35), gap = shade(s.wood, 0.4), brass = paint(s.warn[0], s.warnGlow), up = [0, 1, 0];
+    box(b, [-w / 2, w / 2], [0, h], [-d / 2, d / 2], paint(s.wood), shade(s.wood, 1.1));
+    for (const f of faces(w, d)) {
+      for (const y of [h * 0.36, h * 0.64]) strip(b, onFace(f, 0, y, 0.0015), onFace(f, f.len, y, 0.0015), f.n, 0.006, gap);
+      strip(b, onFace(f, 0.05, 0.05, 0.003), onFace(f, f.len - 0.05, h - 0.05, 0.003), f.n, 0.035, frame);
+      for (const y of [0.035, h - 0.035]) strip(b, onFace(f, 0, y, 0.004), onFace(f, f.len, y, 0.004), f.n, 0.035, frame);
+      for (const e of [0.035, f.len - 0.035]) {
+        strip(b, onFace(f, e, 0.07, 0.004), onFace(f, e, h - 0.07, 0.004), f.n, 0.035, frame);
+        for (const y of [0.045, h - 0.045]) {
+          strip(b, onFace(f, e - 0.02, y, 0.006), onFace(f, e + 0.02, y, 0.006), f.n, 0.045, brass);
+          dot(b, onFace(f, e, y, 0.006), f.n, 0.012, 4, paint(s.trim), 0.001, 0.2);
+        }
+      }
+    }
+    for (const k of [-1, 0, 1]) strip(b, [-w / 2 + 0.07, h + 0.002, (k * d) / 4], [w / 2 - 0.07, h + 0.002, (k * d) / 4], up, 0.006, gap);
+    for (const g of [-1, 1]) {
+      strip(b, [-w / 2, h + 0.004, g * (d / 2 - 0.035)], [w / 2, h + 0.004, g * (d / 2 - 0.035)], up, 0.035, frame);
+      strip(b, [g * (w / 2 - 0.035), h + 0.005, -d / 2 + 0.07], [g * (w / 2 - 0.035), h + 0.005, d / 2 - 0.07], up, 0.035, frame);
+      for (const e of [-1, 1]) strip(b, [g * (w / 2 - 0.09), h + 0.007, e * (d / 2 - 0.045)], [g * (w / 2), h + 0.007, e * (d / 2 - 0.045)], up, 0.045, brass);
+    }
+  },
   // fantasma de sábana, de un metro: llena la planta hasta por encima de la bola. Si el bloque es alargado van varios en
   // fila, cada uno de su alto y con el bajo unido. Miran de frente al que cruza su camino: la cara va en los lados que no
   // son los de su recorrido

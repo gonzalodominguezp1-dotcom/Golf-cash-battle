@@ -188,7 +188,7 @@ CUESTAS = [
 hoyo = dict(
     name='El Umbral Rúnico',
     tip='Acierta en el arco de la derecha y saldrás en la plataforma, sobre la rampa del hoyo. Si fallas, la runa te empuja por el este: ojo con los bloques y el borde roto. Por el oeste es más largo, pero con muros',
-    par=8, maxStrokes=20, theme='runas', mapsOnly=True,
+    par=8, maxStrokes=20, theme='runas',
     model=dict(
         url='/models/runas-blender.glb', hide=['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes'], far=400,
         decks=[dict(id='oeste', a=[X_O, Z_PO[1]], b=[X_O, Z_PO[0]], w=W_PUENTE, rail=True),

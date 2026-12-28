@@ -104,7 +104,7 @@ vacio_s = [[cm(-xa + h), PUENTE[1]], [cm(xa - h), PUENTE[1]], *arco(GREEN, rg + 
 hoyo = dict(
     name='Salón Arcade',
     tip='El puente no tiene bordes: para la bola en el freno de la izquierda, enfílalo recto y la placa te lanzará al otro lado. Torcida, caes y repites el golpe. Sin riesgo de caer: sube la rampa, pasa entre los rebotes y mete la bola en el túnel, que la deja al fondo del green, de cara al hoyo',
-    par=6, maxStrokes=10, theme='neon', mapsOnly=True,
+    par=6, maxStrokes=10, theme='neon',
     model=dict(url='/models/arcade-blender.glb', hide=['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes'], far=400),
     minimap=True, roundWalls=True, openEdges=True, aimYaw=0,
     tee=list(SALIDA), cup=list(HOYO),

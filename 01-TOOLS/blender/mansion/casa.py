@@ -15,6 +15,9 @@ TECHO, TECHO_C = 4.4, 3.4
 P0, P1 = -1.8, 1.0                                      # jambas de la puerta de entrada
 ORO, NOGAL = 0xe0b050, 0xa8683c
 LUNA = 0xb8d0ff
+# Esquinas salientes: cada pared acaba en la cara de la otra, que está FUERA (5 cm) por detrás del eje, menos los 6 cm
+# que Tramo se alarga para solapar en los rincones; si no, asoma
+PARQUE = lin(0xe0a468) * .72                             # el mismo en toda la casa: sin luz pintada (cierra() lo deja tal cual)
 
 
 def _techo(s, g, y, col, vigas, viga_col, eje='x', a=.16, h=.22):
@@ -32,8 +35,8 @@ def _techo(s, g, y, col, vigas, viga_col, eje='x', a=.16, h=.22):
 
 
 def _cornisa(t, y, col):
-    t.caja('liso', 0, y - .16, 0, t.L, y, .12, col, 'aid')
-    t.caja('liso', 0, y - .24, 0, t.L, y - .16, .06, lin(col) * .75, 'aid')
+    t.caja('liso', 0, y - .16, 0, t.L, y, .12, col, 'a')
+    t.caja('liso', 0, y - .24, 0, t.L, y - .16, .06, lin(col) * .75, 'a')
 
 
 def _escalones(s, g, z0, z1, n, col, cx, tipo='madera'):
@@ -42,7 +45,7 @@ def _escalones(s, g, z0, z1, n, col, cx, tipo='madera'):
     alt = lambda x, z: C.altura(np.full(np.shape(x), cx), z)       # en los bordes de la cuesta la tabla salta
     for i in range(n):
         a = z0 + i * d
-        s.suelo('esc', tipo, g.intersection(box(-20, a, 20, a + d - .11)), lin(col) * (1.0 if i % 2 else .9), 1.0, alt)
+        s.suelo('esc', tipo, g.intersection(box(-20, a, 20, a + d - .11)), col, 1.0, alt)
         s.suelo('esc', tipo, g.intersection(box(-20, a + d - .11, 20, a + d - .05)), 0xffe6b0, 4, alt)
         s.suelo('esc', tipo, g.intersection(box(-20, a + d - .05, 20, a + d)), lin(col) * .35, 4, alt)
 
@@ -52,33 +55,33 @@ def _suelos(C, g, H, B, G, K):
     # toda la casa, de parqué en espiga; vestíbulo con alfombra roja desde la puerta
     v = zona(-5, -13.3, 5.2, -1.8)
     alf, bor = box(-1.35, -9.4, .55, -1.8), box(-1.5, -9.55, .7, -1.8)
-    H.suelo('v', 'parque', v.difference(bor), 0xf0bc84, .6)
+    H.suelo('v', 'parque', v.difference(bor), PARQUE, .6)
     H.suelo('v', 'papel', v.intersection(alf), 0xe04848, .6)
     H.suelo('v', 'papel', v.intersection(bor.difference(alf)), 0xf0c468, 1)
     e = zona(-2, -1.8, 1.2, .6)
-    _escalones(H, e, -1.8, .6, 5, 0xc89468, -.4, 'parque')
+    _escalones(H, e, -1.8, .6, 5, PARQUE, -.4, 'parque')
     # biblioteca: tablas con una alfombra redonda
     b = zona(-12.1, -15.5, -5, -2)
     from shapely.geometry import Point
     r1, r2 = Point(-9, -5.9).buffer(1.5, 10), Point(-9, -5.9).buffer(1.68, 10)
-    B.suelo('b', 'parque', b.difference(r2), 0xe0a468, .5)
+    B.suelo('b', 'parque', b.difference(r2), PARQUE, .5)
     B.suelo('b', 'papel', b.intersection(r1), 0x58a088, .6)
     B.suelo('b', 'papel', b.intersection(r2.difference(r1)), 0xf0c468, 1)
-    _escalones(B, zona(-12.2, -19.5, -8.4, -15.5), -19.5, -15.5, 9, 0xd09a64, -10.3, 'parque')
+    _escalones(B, zona(-12.2, -19.5, -8.4, -15.5), -19.5, -15.5, 9, PARQUE, -10.3, 'parque')
     # galería: tablas y alfombra larga
     q = zona(-12.2, -24.2, 9.8, -19.5)
     run, brd = Polygon([(-8.6, -22.6), (6.0, -22.6), (6.9, -21.7), (6.0, -20.9), (-8.6, -20.9), (-9.4, -21.7)]), None
     plana = lambda x, z: np.full(np.shape(x), GALE)
     brd = run.buffer(.14, join_style='mitre')
-    G.suelo('g', 'parque', q.difference(brd), 0xd4a484, .5, plana)
+    G.suelo('g', 'parque', q.difference(brd), PARQUE, .5, plana)
     G.suelo('g', 'papel', q.intersection(run), 0xb888b8, .6, plana)
     G.suelo('g', 'papel', q.intersection(brd.difference(run)), 0xf0d080, 1, plana)
-    _escalones(K, zona(5.8, -19.5, 9.8, -15.5), -19.5, -15.5, 10, 0xc0a890, 7.8, 'parque')
+    _escalones(K, zona(5.8, -19.5, 9.8, -15.5), -19.5, -15.5, 10, PARQUE, 7.8, 'parque')
     # cripta: el mismo parqué, gris y gastado, con el borde de las simas claro
     k = zona(5.6, -15.5, 12.2, -2.2)
     simas = [f for f in C.FOSOS if f.centroid.y < 0]
     borde = unary_union([f.buffer(.13, join_style='mitre') for f in simas])
-    K.suelo('k', 'parque', k.difference(borde), 0xd2bca8, .7)
+    K.suelo('k', 'parque', k.difference(borde), PARQUE, .7)
     luz = C.malla('luz').suelo(k.intersection(borde), 0xc0f0a0, paso=.6)
     lados = C.malla('luz')
     for f in simas:
@@ -144,7 +147,7 @@ def _vestibulo(C, H, rnd):
         for u in np.arange(.12, w.L - .05, .23):                                          # pliegues de la cortina de terciopelo
             for v0, v1 in ((y, c), (c, TECHO)):
                 w.caja('liso', u, v0, 0, u + .1, v1, .05, 0x6e5490, 'ab')
-    H.suelo('v', 'parque', box(4.0, a - .05, x1 + .05, b + .05).difference(C.PISTA), 0xc89468, 1, lambda x, z: np.full(np.shape(x), VEST))
+    H.suelo('v', 'parque', box(4.0, a - .05, x1 + .05, b + .05).difference(C.PISTA), PARQUE, 1, lambda x, z: np.full(np.shape(x), VEST))
     for z0, z1 in ((a - .16, a), (b, b + .16)):                                           # embocadura dorada
         H.alta('liso').caja(4.1, c, z0, 4.27, 3.75, z1, ORO, 'b')
         H.grupos[4]['m'].setdefault('liso', C.malla('liso')).caja(4.1, y, z0, 4.27, c, z1, ORO, 'ab')
@@ -192,11 +195,11 @@ def _biblioteca(C, B, rnd):
         t.poli('liso', [(5.9 + l, y + .36), (5.95 + l, y + .36), (6.05 + l, 3.0), (6.0 + l, 3.0)], .1, 0xe0a860, .04)
     for v in np.arange(y + .6, c, .3):
         t.caja('liso', 5.95, v, .06, 6.38, v + .035, .1, 0xe0a860)
-    libros(T(10, (-8.6, -15.5), (-5.4, -15.5)))
+    libros(T(10, (-8.44, -15.5), (-5.4, -15.5)))
     # las paredes de la escalera
-    for k, a, b in ((11, (-12, -15.5), (-12, -19.5)), (12, (-8.6, -19.5), (-8.6, -15.5))):
+    for k, a, b in ((11, (-12, -15.5), (-12, -19.5)), (12, (-8.6, -19.39), (-8.6, -15.61))):
         t = T(k, a, b, GALE + 2, h=2.9); t.rect('liso', 0, .35, t.L, TECHO, 0, 0xb07450); [t.caja('liso', u, .35, 0, u + .06, TECHO, .04, 0x8a5434, 'ab') for u in np.arange(.2, t.L, .5)]; t.canto(0x7a4a28); _cornisa(t, TECHO, 0xc88850)
-        t.caja('liso', 0, 2.55, 0, t.L, 2.62, .08, 0xe0a860, 'id')
+        t.caja('liso', 0, 2.55, 0, t.L, 2.62, .08, 0xe0a860)
         t.vela(2.0, 2.75, r=2.0); t.cuadro(.95, 2.0 if k == 11 else 2.7, .55, .6, .1, rnd); t.cuadro(3.1, 2.7, .55, .6, -.07, rnd)
     g = Polygon([(-12, -19.5), (-8.6, -19.5), (-8.6, -15.5), (-5.4, -15.5), (-5.4, -2.4), (-9.6, -2.4), (-12, -4.8)]).buffer(.06, join_style='mitre')
     _techo(B, g, TECHO, 0xd09870, np.arange(-18.7, -3, 1.6), 0xa86838, 'z')
@@ -219,7 +222,7 @@ def _galeria(C, G, rnd):
     t.vela(2.25, 2.85); t.cuadro(4.55, 2.85, .6, .72, .1, rnd); t.cuadro(9.15, 2.85, .6, .72, -.12, rnd); t.vela(11.45, 2.85)
     t = viste(T(16, (5.6, -24), (9.6, -20))); luna(t, 1.4); luna(t, 4.1); t.cuadro(2.75, 2.85, .7, .76, .07, rnd)
     viste(T(16, (9.6, -20), (9.6, -19.5), seg=False))
-    for k, a, b in ((17, 6.0, -8.6),):          # la pared de los retratos
+    for k, a, b in ((17, 5.89, -8.49),):          # la pared de los retratos
         t = viste(T(k, (a, -19.5), (b, -19.5), h=3.2))
         for i, u in enumerate(np.linspace(.7, t.L - .7, 12)):
             if i % 3 == 1:
@@ -236,7 +239,7 @@ def _cripta(C, K, rnd):
     def viste(k, a, b, techo=TECHO_C, corte=c, **q):
         t = Tramo(K, k, a, b, corte, **q)
         t.rect('ladrillo', 0, -.05, t.L, techo, 0, lad); t.canto(0x687080)
-        t.caja('liso', 0, corte - .12, 0, t.L, corte - .001, .07, pie, 'id')
+        t.caja('liso', 0, corte - .12, 0, t.L, corte - .001, .07, pie)
         return t
     def nicho(t, u, tipo):
         """Hueco con arco pintado de negro y ataúd o calaveras dentro."""
@@ -258,7 +261,7 @@ def _cripta(C, K, rnd):
             t.caja('liso', u + x - .03, 1.25, .06, u + x + .03, 1.25 + h, .12, 0xfff0d0)
         C.fuego(*t.P(u, 1.53, .09), .15)
         K.luz(*t.P(u, 1.6, .25), 1.9, 1.25)
-    t = viste(20, (9.6, -15.5), (12, -15.5))        # liso: delante está el espejo de salida
+    t = viste(20, (9.71, -15.5), (12, -15.5))        # liso: delante está el espejo de salida
     t = viste(21, (12, -15.5), (12, -4.8))
     for i, u in enumerate((1.1, 2.9, 4.7, 6.4, 8.2, 9.8)):
         nicho(t, u, i % 2)
@@ -276,7 +279,7 @@ def _cripta(C, K, rnd):
         velas(t, u)
     t.telarana(t.L - .05, 3.3, 1.0, -1)
     # la bajada
-    for k, a, b in ((25, (6.0, -15.5), (6.0, -19.5)), (19, (9.6, -19.5), (9.6, -15.5))):
+    for k, a, b in ((25, (6.0, -15.5), (6.0, -19.39)), (19, (9.6, -19.5), (9.6, -15.61))):
         t = viste(k, a, b, TECHO, GALE + 2, h=3.2); t.vela(2.0, 2.6, r=2.1); t.calavera(.9, 2.5, .0, .13); t.calavera(3.1, 2.5, .0, .13)
     Tramo(K, 0, (9.6, -15.5), (6.0, -15.5), TECHO_C, fuera=0, solo_alto=True).rect('ladrillo', 0, TECHO_C, 3.6, TECHO, 0, lad)
     g = Polygon([(6.0, -19.5), (9.6, -19.5), (9.6, -15.5), (6.0, -15.5)]).buffer(.06, join_style='mitre')

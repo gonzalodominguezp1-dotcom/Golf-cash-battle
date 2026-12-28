@@ -2205,6 +2205,10 @@ html.has-mmb .notifs { top: calc(env(safe-area-inset-top, 0px) + 74px); }
   position: absolute;
   top: 72px;
   left: 50%;
+  /* una línea si cabe; si no (móvil estrecho), pasa a dos sin salirse */
+  width: max-content;
+  max-width: calc(100% - 32px);
+  text-align: center;
   transform: translateX(-50%);
   display: none;
   align-items: center;
@@ -2446,8 +2450,6 @@ html.has-mmb .notifs { top: calc(env(safe-area-inset-top, 0px) + 74px); }
   .ov-touch { display: inline; }
   .overview-banner {
     top: calc(env(safe-area-inset-top) + 92px);
-    max-width: calc(100% - 32px);
-    white-space: nowrap;
     border-radius: 16px;
     padding: 8px 16px;
     font-size: 13px;

@@ -100,6 +100,7 @@ const WALL_FAMILY = {
   beach: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'beach' }),
   beachNight: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'beach' }),
   autumn: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'autumn' }),
+  barco: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'autumn' }),
   caldera: (t) => makeVolcanicWall(WALL_LAB_LEN, t),
   volcano: (t) => makeVolcanicWall(WALL_LAB_LEN, t),
   // recreativa: metal con tubo de neón encima (familia propia del tema)

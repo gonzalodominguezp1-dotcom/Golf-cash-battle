@@ -228,7 +228,7 @@ class Tramo:
             self.caja('liso', x - .05, v0, -fondo, x + .05, v1, .03, tono, 'ab')
         baldas = np.arange(v0, v1 + .01, alto)
         for y in baldas:
-            self.caja('liso', u0, y - .02, -fondo, u1, y + .02, .015, lin(tono) * 1.15, 'id')
+            self.caja('liso', u0 + .03, y - .02, -fondo, u1 - .03, y + .02, .015, lin(tono) * 1.15, 'id')
         paleta = [0xd84038, 0x3878c8, 0x38a058, 0xe8b838, 0x9048b0, 0xe07828, 0x30a8a0, 0xc83878, 0xe8dcb8, 0x506078]
         for x0, x1 in zip(U, U[1:]):
             for y in baldas[:-1]:
@@ -255,8 +255,8 @@ class Tramo:
     def zocalo(self, v0, v1, col, paso=.62, u0=0.0, u1=None):
         """Friso de madera con cuarterones."""
         u1 = self.L if u1 is None else u1
-        self.rect('liso', u0, v0, u1, v1, .03, col)
-        self.caja('liso', u0, v1, 0, u1, v1 + .06, .09, lin(col) * 1.35, 'id')
+        self.caja('liso', u0, v0, 0, u1, v1, .03, col, 'ab')                # con cantos: en las esquinas salientes se ven
+        self.caja('liso', u0, v1, 0, u1, v1 + .06, .09, lin(col) * 1.35)
         n = max(1, round((u1 - u0) / paso))
         for i in range(n):
             a, b = u0 + (u1 - u0) * i / n + .07, u0 + (u1 - u0) * (i + 1) / n - .07
@@ -313,7 +313,7 @@ def cierra(salas):
                 s.hornea(m)
             altos.setdefault(t, C.malla(t)).mete(m)
         for (n, t), m in s.suelos.items():
-            suelos.setdefault(t, C.malla(t)).mete(s.hornea(m))
+            suelos.setdefault(t, C.malla(t)).mete(m if t == 'parque' else s.hornea(m))
     for t, m in altos.items():
         C.nodo(f'nocast_ceil_{t}', m, t)
     for t, m in suelos.items():

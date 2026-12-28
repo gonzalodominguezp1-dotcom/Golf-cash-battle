@@ -4,11 +4,10 @@ import { readFileSync } from 'node:fs';
 // por hueco: los índices son los de las migraciones y las partidas (null = hoyo retirado)
 import { COURSE_SLOTS as COURSES, MATCH_COURSE_COUNT } from '../src/game/courses.js';
 
-test('mapsOnly: los hoyos solo de Mapas van al final y las partidas no los cuentan (hoy, La Galaxia Arcoíris, El Gran Cañón, El Umbral Rúnico, El Estanque de las Luciérnagas, Salón Arcade y La Mansión Encantada)', () => {
+test('mapsOnly: si queda algún hoyo solo de Mapas, va al final y las partidas no lo cuentan', () => {
   const first = COURSES.findIndex((c) => c?.mapsOnly);
-  assert.equal(MATCH_COURSE_COUNT, first);
-  assert.deepEqual(COURSES.slice(first).map((c) => c.name), ['La Galaxia Arcoíris', 'El Gran Cañón', 'El Umbral Rúnico', 'El Estanque de las Luciérnagas', 'Salón Arcade', 'La Mansión Encantada']);
-  assert.ok(COURSES.slice(first).every((c) => c.mapsOnly), 'tras el primero mapsOnly, todos lo son');
+  assert.equal(MATCH_COURSE_COUNT, first < 0 ? COURSES.length : first);
+  if (first >= 0) assert.ok(COURSES.slice(first).every((c) => c.mapsOnly), 'tras el primero mapsOnly, todos lo son');
 });
 
 test('hoyo a ras: ningún montículo en la copa de El Viejo Roble ni de El Santuario Celestial', () => {
@@ -20,9 +19,8 @@ test('hoyo a ras: ningún montículo en la copa de El Viejo Roble ni de El Santu
   }
 });
 
-test('Islas en las Nubes es el último hoyo de mesa (índice 22) y su máximo de golpes coincide con la migración', () => {
-  assert.equal(COURSES[MATCH_COURSE_COUNT - 1].name, 'Islas en las Nubes');
-  assert.equal(MATCH_COURSE_COUNT, 23);
+test('los máximos de golpes ya publicados en migraciones coinciden con el juego', () => {
+  assert.equal(COURSES[22].name, 'Islas en las Nubes');
   assert.equal(COURSES[22].maxStrokes, 20); // 20261222120000: course_max_strokes {"22":20}, course_count 23
   assert.equal(COURSES[21].maxStrokes, 22); // 20261216120000: course_max_strokes {"21":22}, course_count 22
   assert.equal(COURSES[19].maxStrokes, 20); // 20261209120000: course_max_strokes {"19":20}
@@ -44,6 +42,16 @@ test('la migración de Islas en las Nubes activa 23 hoyos y 20 golpes en el hoyo
   const sql = readFileSync(new URL('../supabase/migrations/20261222120000_islas_nubes_online.sql', import.meta.url), 'utf8');
   const max = JSON.parse(sql.match(/value \|\| '(\{[^']*\})'::jsonb where key = 'course_max_strokes'/)[1]);
   const count = JSON.parse(sql.match(/value = '(\d+)'::jsonb where key = 'course_count'/)[1]);
-  assert.equal(count, MATCH_COURSE_COUNT);
+  assert.equal(count, 23);
   assert.deepEqual(max, { 22: COURSES[22].maxStrokes });
+});
+
+test('la migración de los seis mapas activa 29 hoyos con los mismos máximos que el juego, sin tocar los retirados', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261228120000_seis_mapas_online.sql', import.meta.url), 'utf8');
+  const max = JSON.parse(sql.match(/value \|\| '(\{[^']*\})'::jsonb where key = 'course_max_strokes'/)[1]);
+  const count = JSON.parse(sql.match(/value = '(\d+)'::jsonb where key = 'course_count'/)[1]);
+  assert.equal(count, MATCH_COURSE_COUNT);
+  assert.equal(count, 29);
+  assert.deepEqual(max, Object.fromEntries([23, 24, 25, 26, 27, 28].map((i) => [i, COURSES[i].maxStrokes])));
+  assert.doesNotMatch(sql.replace(/--.*/g, ''), /retired_courses/);
 });
