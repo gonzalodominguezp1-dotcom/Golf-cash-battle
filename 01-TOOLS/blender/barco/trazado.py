@@ -119,7 +119,7 @@ tentaculo = lambda x, fase, lado: dict(x=cm(x), z=Z_TENT, w=cm(W_TENT), depth=0.
 hoyo = dict(
     name='El Barco del Kraken',
     tip='Rodea el palo de proa: por la izquierda hay sitio; por la derecha es estrecho, pero el acelerador te lanza. En cubierta, los tentáculos golpean por turnos: tira por el lado que quede libre. En la brecha, salta el tentáculo por la rampa con fuerza o cruza la pasarela, que no tiene barandilla. Arriba, el hoyo está delante del timón',
-    par=11, maxStrokes=24, theme='barco', mapsOnly=True,
+    par=11, maxStrokes=24, theme='barco',
     model=dict(url='/models/barco-blender.glb', hide=['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes', 'walls', 'water'], far=500, ceilingY=5.6,
                bridges=[dict(x0=cm(xl), x1=cm(xr), z0=Z_BRECHA[1], z1=Z_BRECHA[0], h=0.42, axis='z')]),
     minimap=True, roundWalls=True, aimYaw=-0.62,

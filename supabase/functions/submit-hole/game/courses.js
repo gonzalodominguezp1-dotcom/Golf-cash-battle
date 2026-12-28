@@ -1247,7 +1247,6 @@ export const COURSE_SLOTS = [
     par: 11,
     maxStrokes: 24,
     theme: 'barco',
-    mapsOnly: true,
     model: { url: '/models/barco-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes', 'walls', 'water'], far: 500, ceilingY: 5.6, bridges: [{ x0: 3.07, x1: 4.13, z0: -6.8, z1: -3.4, h: 0.42, axis: 'z' }] },
     minimap: true,
     roundWalls: true,

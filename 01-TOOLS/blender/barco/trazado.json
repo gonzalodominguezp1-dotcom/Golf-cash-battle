@@ -4,7 +4,6 @@
  "par": 11,
  "maxStrokes": 24,
  "theme": "barco",
- "mapsOnly": true,
  "model": {
   "url": "/models/barco-blender.glb",
   "hide": [

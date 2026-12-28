@@ -4,9 +4,8 @@
 Mapa sobre un galeón pirata atacado por un kraken: salida en la proa, hoyo delante del timón en la popa.
 
 ## Alcance
-- `mapsOnly`, al final de `COURSE_SLOTS`, como los últimos mapas.
+- Al final de `COURSE_SLOTS`. Nació solo en Mapas; desde el 2026-12-28 entra también en las mesas (ver «En las mesas»).
 - Trazado, tema, modelo de Blender y kraken según las referencias de `01-TOOLS/blender/barco/refs/`.
-- Fuera: cambiar el reparto de partidas, migraciones y despliegue.
 
 ## Zonas
 Proa (dos caminos), cubierta principal (esquivar tentáculos), brecha (saltar el tentáculo o cruzar por la pasarela), castillo de popa (subida y hoyo).
@@ -20,7 +19,7 @@ Proa (dos caminos), cubierta principal (esquivar tentáculos), brecha (saltar el
 - Sonido del golpe: conjunto `barco` (`src/game/audio/krakenSfx.js`), según la distancia a la bola; en silencio a más de 20 m y con el hoyo acabado.
 - Música propia (`src/game/audio/krakenScore.js`): 32 compases en 12/8, mi menor, 80 s. Compuesta para este hoyo, sin citar temas existentes. Dos capas en un solo búfer (canal 0 calma, canal 1 tormenta); la segunda sube con `setMusicTension` según lo cerca que esté la bola de la brecha. Se calcula en un Worker, así que tarda unos segundos en entrar.
 - El mar, la cabeza y los tentáculos sueltos son solo dibujo; con movimiento reducido no se mueven.
-- Velas, cabos, mástiles, vergas y cofas se ven siempre, también en el mapa completo. Ahí las velas (`nocast_velas_*`, una malla por palo) son translúcidas: casi enteras si no tapan nada, a la mitad sobre el recorrido y al 30 % sobre la bola o el hoyo (`SAIL` en `kraken.js`); jugando son opacas. En la tarjeta de Mapas solo se quitan los cabos. Lo alto de los palos es `nocast_arboladura` y los pies llevan `solido`, que los deja opacos en el mapa completo. Jugando, los pies de los palos, el timón y los bordillos se transparentan si tapan la bola.
+- Velas, cabos, mástiles, vergas y cofas se ven siempre, también en el mapa completo. Ahí las velas (`nocast_velas_*`, una malla por palo) son translúcidas: casi enteras si no tapan nada, a la mitad sobre el recorrido y al 30 % sobre la bola o el hoyo (`SAIL` en `kraken.js`); jugando son opacas. En la tarjeta de Mapas se ve solo el barco: sin mar, kraken, velas ni lo alto de los palos (`PREVIEW_SCENERY`). Lo alto de los palos es `nocast_arboladura` y los pies llevan `solido`, que los deja opacos en el mapa completo. Jugando, los pies de los palos, el timón y los bordillos se transparentan si tapan la bola.
 - Solo hay tela en las vergas de los tres palos (petición del usuario): sin foques; entre palos y al bauprés quedan solo cabos finos.
 - Moqueta verde en la calle y tablas fuera, para que se lea por dónde se juega.
 - Las mallas se calculan con Python y Blender solo monta: su Python no trae shapely.
@@ -28,6 +27,16 @@ Proa (dos caminos), cubierta principal (esquivar tentáculos), brecha (saltar el
 ## Medida (`difficulty-lab`, 600 partidas, semilla 1)
 Media 11,68; mediana 11; p95 17; mejor 6, peor 22; ninguna llega al máximo de 24. Par 11. Agua: 0,57 caídas por partida. Brecha: 58,7 % por la rampa y el resto por la pasarela.
 Los rivales van por la pasarela y terminan siempre (media 10,6 en 60 partidas).
+
+## En las mesas (2026-12-28)
+Lo pidió el compañero de Gonzalo. No cambian trazado, par ni máximo. `MATCH_COURSE_COUNT` = 30.
+- [x] Sin `mapsOnly` en `courses.js`, `trazado.py` y `trazado.json`; copia del servidor `17b5984020a8`.
+- [x] Migración `20261228200000_barco_kraken_online.sql` escrita (`course_count` 30, máximo 24). Tests en `maps-only` y `tiebreak`.
+- [x] Suite completa: 2808 pasan, 0 fallan. 36 rondas de bots (habilidad 0,5 / 0,75 / 0,9) repetidas en la copia del servidor con los mismos golpes; mediana 10 golpes y 45 s. Build y navegador no ejecutados en local, por decisión de la persona: el build lo hace la CI.
+- [ ] Publicar en este orden: web, `submit-hole` y migración. Hasta la migración, en las partidas online no sale.
+- [ ] Jugar una mesa con este mapa.
+
+Vuelta atrás: `course_count` a 29 y quitar la clave `"29"` de `course_max_strokes`; después, revertir el commit.
 
 ## Lista
 - [x] Trazado y mecánica
