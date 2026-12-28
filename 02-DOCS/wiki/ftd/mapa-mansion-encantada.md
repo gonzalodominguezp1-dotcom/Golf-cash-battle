@@ -85,3 +85,10 @@ escribe `public/models/mansion-blender.glb`.
 - Aceleradores negros con flecha verde.
 
 Dificultad (`difficulty-lab --cell 1.5 --games 300`): media 14,36, mejor 9, peor 24. Tests: 2756 de 2756.
+
+## Cambios del usuario, tercera ronda (2026-12-28)
+
+- Parqué de un solo color en toda la casa: `PARQUE` en `casa.py`, sin luz pintada (las salas se la ponían cada una a la suya).
+- Esquinas salientes: cada pared acaba en la cara de la otra. `Tramo` se aparta 5 cm (`FUERA`) y se alarga 6 cm en cada
+  extremo; sin descontarlo, asomaban el papel, la moldura y el zócalo.
+- Lápidas de rebote: ramo redondo y flores sueltas en lugar de velas (`graveFlowers` en `obstaculos.js`), en piezas cerradas.
