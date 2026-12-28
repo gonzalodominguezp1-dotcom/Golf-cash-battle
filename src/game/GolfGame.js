@@ -403,7 +403,7 @@ export class GolfGame {
     this.preparedKey = null;
     this.renderer.domElement.style.visibility = 'hidden';
     // el preloader deja la marca warm:step:<nombre> con onStep
-    const named = (name, fn) => async () => { await onStep?.(name); await fn(); };
+    const named = (name, fn) => async () => { await onStep?.(name); if (!stale()) await fn(); }; // pudo cancelarse mientras se pintaba el aviso
     // lo que queda hasta `deadline`, reservando `keep` ms para los pasos siguientes
     const left = (keep = 0) => Math.max(0, deadline - performance.now() - keep);
     const full = deadline == null ? null : { left, onStep };

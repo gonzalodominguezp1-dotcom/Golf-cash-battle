@@ -202,3 +202,7 @@ test('la carga completa espera texturas antes de subirlas y compila antes de dar
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   assert.match(warm, /finally \{\s*for \(const o of shown\) o\.visible = false;/);
 });
+
+test('un paso no se ejecuta si se canceló mientras se pintaba su aviso', () => {
+  assert.match(read('../src/game/GolfGame.js'), /await onStep\?\.\(name\); if \(!stale\(\)\) await fn\(\);/);
+});
