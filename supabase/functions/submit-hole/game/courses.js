@@ -1307,7 +1307,6 @@ export const COURSE_SLOTS = [
     par: 15,
     maxStrokes: 26,
     theme: 'fortaleza',
-    mapsOnly: true,
     model: { url: '/models/fortaleza-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes', 'walls', 'water', 'pits'], far: 600, ceilingY: 5.4 },
     minimap: true,
     roundWalls: true,

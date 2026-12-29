@@ -59,8 +59,17 @@ test('la migración de El Barco del Kraken activa 30 hoyos con el mismo máximo 
   const sql = readFileSync(new URL('../supabase/migrations/20261228200000_barco_kraken_online.sql', import.meta.url), 'utf8');
   const max = JSON.parse(sql.match(/value \|\| '(\{[^']*\})'::jsonb where key = 'course_max_strokes'/)[1]);
   const count = JSON.parse(sql.match(/value = '(\d+)'::jsonb where key = 'course_count'/)[1]);
-  assert.equal(count, MATCH_COURSE_COUNT);
   assert.equal(count, 30);
   assert.deepEqual(max, { 29: COURSES[29].maxStrokes });
+  assert.doesNotMatch(sql.replace(/--.*/g, ''), /retired_courses/);
+});
+
+test('la migración de La Fortaleza de los Espectros activa 31 hoyos con el mismo máximo que el juego, sin tocar los retirados', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261229210000_fortaleza_espectros_online.sql', import.meta.url), 'utf8');
+  const max = JSON.parse(sql.match(/value \|\| '(\{[^']*\})'::jsonb where key = 'course_max_strokes'/)[1]);
+  const count = JSON.parse(sql.match(/value = '(\d+)'::jsonb where key = 'course_count'/)[1]);
+  assert.equal(count, MATCH_COURSE_COUNT);
+  assert.equal(count, 31);
+  assert.deepEqual(max, { 30: COURSES[30].maxStrokes });
   assert.doesNotMatch(sql.replace(/--.*/g, ''), /retired_courses/);
 });
