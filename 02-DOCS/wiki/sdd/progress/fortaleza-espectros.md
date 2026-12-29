@@ -24,7 +24,7 @@ Hechas T1, T3 y T4. **Lo siguiente es T2, el modelo de Blender.** Sin su glb el 
 |---|---|
 | T1 Trazado y hoyo | Hecho y medido. 12 tests pasan |
 | T2 Modelo de Blender | A medias. Nunca se ha construido: no hay glb ni fotos |
-| T3 Tema, mar, espectros, obstáculos | Hecho. 14 tests pasan y 1 espera al glb. Visto solo sobre volúmenes de prueba |
+| T3 Tema, mar, espectros, obstáculos | Hecho. 15 tests pasan y 1 espera al glb. Visto solo sobre volúmenes de prueba |
 | T4 Sonido | Hecho. 17 tests pasan. Nadie lo ha oído |
 | T5 Integración, T6 Revisión, T7 Ficha | Sin empezar |
 
@@ -54,13 +54,17 @@ La segunda orden sirve para ver ya lo escrito, sin los módulos que faltan. Est�
 ### T3 · Efectos visuales (`src/game/render/`)
 - `assets/fortaleza.js`: `darVidaFortaleza` lee `userData.fortaleza` y monta todo. `assets/fortalezaAire.js`: cielo, mar, agua, haces, brumas y escarcha. 11 llamadas de dibujo como mucho.
 - Una lista vacía o que falte en el modelo solo quita lo suyo. Bandada: 34, 26 y 14 espectros en Alta, Media y Baja; corro sobre el hoyo: 8, 6 y 4.
-- `vis_alto_*`: opacidad 0,14 si su caja tapa la bola o el hoyo, o contiene la cámara; 0,24 si tapa el recorrido en la vista aérea. Va por caja, no por malla: con los arbotantes en diagonal, mirar que no se aclaren sin motivo.
+- `vis_alto_*`: opacidad 0,14 si su caja tapa la bola o contiene la cámara, o si tapa el hoyo con la bola a menos de 9 m; 0,24 si tapa el recorrido en la vista aérea. Desde la salida y con la cámara a ras quedan enteros. Va por caja, no por malla: con los arbotantes en diagonal, mirar que no se aclaren sin motivo.
 - No devuelve `tension`: la da el sonido. El rastrillo avisa una vez por golpe (probado).
 - `indoorAt` ya admite una lista, pero este hoyo no lo usa: su modelo oculta la capa de muros entera.
+- **Por decidir en T2:** el motor dibuja las paredes del foso (`makePit`) y `hide` no las quita, porque no llevan capa. Si el glb también trae el foso, saldrá doble. Deducido del código, sin ver.
+- **Sospechoso si faltan FPS en Baja:** el mar mira hasta 24 rompientes por píxel en todas las calidades (`ROMPIENTES_MAX`).
+- Tests ajenos: lo que tocó el agente anterior son recuentos y altas del tema, sin aflojar nada. Hoy se añade este mapa a las excepciones de `water-env` y `rock-env`, como la Mansión y el Barco: su modelo oculta esa agua y esas rocas. Con eso queda cerrado el aviso de 1593 triángulos de agua en Baja.
+- La arena del tema cumple ya el tope de piedrecitas y grano, y `wallCorners.js` conoce el tema.
 - Ajustes: `ESPECTROS` y `ALTO` en `fortaleza.js`; `STORM` (relámpago, uno cada 13 s) en `fortalezaAire.js`.
 
 Controles del 2026-12-29, tras el último cambio:
-- **Tests:** suite completa, 2849 pasan, 1 omitido (glb) y 2 fallan. Los dos piden `course-31.webp`, que es de T5.
+- **Tests:** suite completa, 2850 pasan, 1 omitido (glb) y 2 fallan. Los dos piden `course-31.webp`, que es de T5.
 - **Build:** correcto. **Seguridad:** `pnpm audit --prod` sin avisos; no hay entradas de usuario ni claves nuevas.
 - **Sombreadores:** compilan sin errores en Chrome sin ventana (SwiftShader), en Alta y Baja. No se han probado en un móvil.
 - **Trazabilidad:** AC7 y AC10 cubiertos en parte; las capturas por zona son de T6 y necesitan el modelo.
