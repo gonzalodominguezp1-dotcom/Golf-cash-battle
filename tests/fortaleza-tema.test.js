@@ -185,6 +185,7 @@ const torre = () => {
   const node = new THREE.Group(), geo = new THREE.BoxGeometry(8, 16, 3);
   node.name = 'vis_alto_20_torre_alta';
   node.add(new THREE.Mesh(geo, shared), new THREE.Mesh(geo, glass));
+  node.children.forEach((m, i) => (m.name = `${node.name}_${i + 1}`)); // así los nombra GLTFLoader
   node.position.set(0, 14, 12);
   return { node, shared, glass };
 };
@@ -202,9 +203,21 @@ test('una masa alta se aclara si tapa la bola o el hoyo, o con la cámara dentro
   assert.equal(node.children[0].material.depthWrite, true);
   assert.equal(node.children[1].material.opacity, 0.5, 'lo que ya era translúcido conserva lo suyo');
   assert.ok(node.children[0].material !== shared && shared.opacity === 1 && !shared.transparent && glass.opacity === 0.5, 'los materiales del glb no se tocan');
-  // vista aérea desde el sur: tapa los pasos de la sala, no el hoyo ni la bola
-  const cam = { x: -20, y: 30, z: 40 };
-  assert.ok([ALTO.map, ALTO.clear].includes(settle(ball, cam, true)));
+  // vista aérea desde muy arriba: tapa pasos del recorrido
+  assert.ok(settle(ball, { x: 0, y: 46, z: 24 }, true) < 0.3);
+  v.dispose();
+});
+
+test('desde la salida y en la presentación a ras, la portada y los espectros se ven enteros; cerca del hoyo, lo que lo tapa se aclara', () => {
+  const portada = new THREE.Mesh(new THREE.BoxGeometry(4.4, 7, 1.6), new THREE.MeshStandardMaterial());
+  portada.name = 'vis_alto_19_portada';
+  portada.position.set(0, 6.4, 21.5); // el dintel, sobre el paso
+  const v = vida({ still: true }, MODELO, [portada]), [h] = v.heights;
+  const settle = (ball, cam, over) => { for (let i = 0; i < 80; i++) v.update(i / 60, ball, cam, over); return h.opacity; };
+  assert.equal(settle({ x: 0, y: 1, z: 30 }, { x: 0, y: 5.5, z: 35 }, false), ALTO.solid, 'salida');
+  assert.equal(settle({ x: 0, y: 1, z: 30 }, { x: 0, y: 14, z: 70 }, true), ALTO.solid, 'presentación');
+  assert.equal(v.group.getObjectByName('fort_bandada').material.uniforms.uShow.value, 1);
+  assert.equal(settle({ x: 0, y: 2.3, z: 12 }, { x: 0, y: 9, z: 24 }, false), ALTO.clear, 'cerca del hoyo');
   v.dispose();
 });
 

@@ -122,14 +122,20 @@ function makeRods(course, top) {
 
 // ---------- masas altas ----------
 /**
- * Torres, murallas y arbotantes del modelo (`vis_alto_*`): enteros mientras no estorban. Jugando se aclaran si quedan entre
- * la cámara y la bola o el hoyo, o si la cámara está dentro; en la vista aérea, también si tapan el recorrido.
+ * Torres, murallas y arbotantes del modelo (`vis_alto_*`): enteros mientras no estorban. Se aclaran si tapan la bola o si la
+ * cámara está dentro. El hoyo cuenta con la bola cerca (desde la salida, la portada y la torre se ven enteras) y, como el
+ * recorrido, en la vista aérea mirando de verdad desde arriba: en la presentación, a ras, la fortaleza sale entera.
  */
+const NEAR_CUP = 9; // m
+/** ¿Mira la cámara hacia ese punto desde arriba (más de unos 35°)? */
+const steep = (eye, p) => eye.y - p.y > 0.7 * Math.hypot(eye.x - p.x, eye.z - p.z);
 function makeHeights(root, course) {
-  const list = [], own = [];
+  const list = [], own = [], taken = new Set();
   root.updateMatrixWorld(true);
   root.traverse((node) => {
-    if (!/^(nocast_|nofog_)*vis_alto_/i.test(node.name)) return;
+    // las mallas de un grupo suelen llamarse como él (`_1`, `_2`): ya van con su grupo
+    if (taken.has(node) || !/^(nocast_|nofog_)*vis_alto_/i.test(node.name)) return;
+    node.traverse((o) => taken.add(o));
     // un nodo con varios materiales llega como grupo de mallas: todas a la vez. Los materiales del glb son compartidos: copias
     const meshes = [], mats = new Map();
     node.traverse((o) => {
@@ -155,10 +161,11 @@ function makeHeights(root, course) {
     update(ball, cam, overview) {
       if (cam) eye.set(cam.x, cam.y, cam.z);
       if (ball) at.set(ball.x, ball.y, ball.z);
+      const cupCounts = cam && (overview ? steep(eye, cup) : ball && Math.hypot(ball.x - cup.x, ball.z - cup.z) < NEAR_CUP);
       for (const s of list) {
         const goal = !cam ? ALTO.solid
-          : s.box.containsPoint(eye) || covers(s.box, cup) || (ball && covers(s.box, at)) ? ALTO.clear
-          : overview && route.some((p) => covers(s.box, p)) ? ALTO.map : ALTO.solid;
+          : s.box.containsPoint(eye) || (cupCounts && covers(s.box, cup)) || (ball && covers(s.box, at)) ? ALTO.clear
+          : overview && route.some((p) => steep(eye, p) && covers(s.box, p)) ? ALTO.map : ALTO.solid;
         if (s.opacity === goal) continue;
         s.opacity = s.opacity === null || Math.abs(goal - s.opacity) < 0.01 ? goal : s.opacity + (goal - s.opacity) * 0.16;
         const solid = s.opacity > 0.95;
@@ -194,6 +201,7 @@ export function darVidaFortaleza(root, course, theme, { level = 'high', still = 
   if (rods) group.add(rods.group);
   root.add(group);
 
+  const middle = new THREE.Vector3(course.cup[0], 1, course.cup[1]);
   function update(t, ball, cam, overview = false) {
     // con las bóvedas ocultas (cámara por encima) sobran lo que cuelga de ellas y la luz de sus rendijas
     const inside = !cam || cam.y <= top - 0.3;
@@ -201,7 +209,7 @@ export function darVidaFortaleza(root, course, theme, { level = 'high', still = 
     if (beams) beams.mesh.visible = inside;
     heights.update(ball, cam, overview);
     // desde el aire los espectros pasan por encima del recorrido: se ven, pero dejan leerlo
-    for (const w of [flock, close]) w?.show(overview ? 0.42 : 1);
+    for (const w of [flock, close]) w?.show(overview && cam && steep(cam, middle) ? 0.42 : 1);
     if (!still) for (const p of air) p.update(t);
   }
   update(0, null, null);
