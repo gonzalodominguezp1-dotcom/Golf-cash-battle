@@ -105,7 +105,7 @@ for q in meta['nodos']:
 for k, v in meta['raiz'].items():
     kit.ROOT_OB[k] = v
 bpy.ops.export_scene.gltf(filepath=GLB, export_format='GLB', export_yup=True, export_apply=True, export_vertex_color='MATERIAL',
-                          export_draco_mesh_compression_enable=False, export_extras=True, export_image_format='WEBP', export_image_quality=74,
+                          export_draco_mesh_compression_enable=False, export_extras=True, export_image_format='WEBP', export_image_quality=40,
                           export_tangents=False, export_animations=False)
 # 'luz' sin luces: brilla igual en todas las calidades
 raw = open(GLB, 'rb').read(); n = struct.unpack('<I', raw[12:16])[0]; j = json.loads(raw[20:20 + n]); resto = raw[20 + n:]

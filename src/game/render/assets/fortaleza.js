@@ -186,7 +186,7 @@ export function darVidaFortaleza(root, course, theme, { level = 'high', still = 
   group.name = 'vida-fortaleza'; // la miniatura lo oculta por este nombre (courseModelRules.js)
   const count = ESPECTROS[level] ?? ESPECTROS.high, top = course.model?.ceilingY ?? 5.4;
 
-  const flames = [...data.antorchas.map((p) => [...p, 0.5, FLAME]), ...data.braseros.map((p) => [...p, 0.85, FLAME])];
+  const flames = [...data.antorchas.map((p) => [...p, 0.62, FLAME]), ...data.braseros.map((p) => [...p, 0.85, FLAME])];
   const flock = makeWraiths(bandada(data.almenas, count.almenas, top + 2), { clear: 5, theme, name: 'fort_bandada' });
   const close = makeWraiths([...corro(course, count.corro), ...quietos(data.fijos)], { near: level !== 'low', clear: 3, theme, name: 'fort_espectros' });
   // escarcha solo donde hay suelo cerca de los pies: no sobre el foso ni el agua
@@ -201,6 +201,9 @@ export function darVidaFortaleza(root, course, theme, { level = 'high', still = 
   if (rods) group.add(rods.group);
   root.add(group);
 
+  // manchas y luces de las murallas: sueltas, flotarían cuando desde el aire se aclaran sus muros
+  const loose = [];
+  root.traverse((o) => { if (/_(manchas|luz)_fuera/.test(o.name)) loose.push(o); });
   const middle = new THREE.Vector3(course.cup[0], 1, course.cup[1]);
   function update(t, ball, cam, overview = false) {
     // con las bóvedas ocultas (cámara por encima) sobran lo que cuelga de ellas y la luz de sus rendijas
@@ -209,7 +212,9 @@ export function darVidaFortaleza(root, course, theme, { level = 'high', still = 
     if (beams) beams.mesh.visible = inside;
     heights.update(ball, cam, overview);
     // desde el aire los espectros pasan por encima del recorrido: se ven, pero dejan leerlo
-    for (const w of [flock, close]) w?.show(overview && cam && steep(cam, middle) ? 0.42 : 1);
+    const above = !!(overview && cam && steep(cam, middle));
+    for (const w of [flock, close]) w?.show(above ? 0.42 : 1);
+    for (const o of loose) o.visible = !above;
     if (!still) for (const p of air) p.update(t);
   }
   update(0, null, null);

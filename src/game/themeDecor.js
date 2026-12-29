@@ -448,9 +448,9 @@ export const THEME_DECOR = {
     walls: { kind: 'ashlar', stones: [0x66707a, 0x5a646e, 0x727d87, 0x505a63, 0x6b7680], cap: [0x86919c, 0x7a858f, 0x8f9ba6], mortar: 0x2f363d },
     // jaula montacargas (assets/portalJaula.js); in y out, también las partículas y la onda del paso
     portal: {
-      in: 0x9bdcff, out: 0xdff4ff, kind: 'cage',
+      in: 0x8fd2f7, out: 0xa9cfe2, kind: 'cage',
       a: { iron: 0x68727c, rust: 0x8f5c42, frost: 0xb9e4fb, glow: 0x7fd0ff },
-      b: { iron: 0x68727c, rust: 0x8f5c42, frost: 0xd4efff, glow: 0xb4e6ff },
+      b: { iron: 0x68727c, rust: 0x8f5c42, frost: 0xbfe2f4, glow: 0x86bcd8 },
     },
   },
 };

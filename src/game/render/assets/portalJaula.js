@@ -69,7 +69,7 @@ const COLUMN_FRAGMENT = /* glsl */ `
     float edge = smoothstep(0.0, 0.05, up) * (1.0 - smoothstep(0.55, 1.0, up)), soft = smoothstep(0.05, 0.6, vFace);
     vec3 col = (uRim * body + mix(uRim, uArm, 0.6) * arrow * 0.6) * edge * soft * uOpen;
     if (col.r + col.g + col.b < 0.006) discard;
-    gl_FragColor = vec4(min(col, vec3(1.0)), 0.0);
+    gl_FragColor = vec4(min(col * 0.6, vec3(1.0)), 0.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;

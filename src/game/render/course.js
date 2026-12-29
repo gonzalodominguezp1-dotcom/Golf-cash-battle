@@ -283,7 +283,7 @@ export function buildCourse(scene, course, theme) {
   // un hueco puede quitar el remate de un lado (edges: { x0: false }): el que da a un borde de la pista que no es el del
   // recuadro (puentes sin barandilla)
   const pits = pitRects.map((r, i) => makePit(r, { level: getQuality(), style: pitStyleOf(theme) ?? pitStyleOf(THEMES.volcano), depth: PLATFORM_DEPTH - 0.2, edges: { ...pitEdges(course.outline, r), ...shutPits[i].edges } }));
-  pits.forEach((p) => scene.add(p.group));
+  pits.forEach((p) => { p.group.userData.gcbLayer = 'pits'; scene.add(p.group); }); // un modelo con su propio hueco lo oculta (hide: 'pits')
 
   // arena: un montoncito con volumen que se deshace en granos sobre el césped,
   // sin borde dibujado. La zona de juego (física) es el rectángulo; el fundido

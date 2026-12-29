@@ -1,14 +1,15 @@
 // La Fortaleza de los Espectros (índice 30): su tema, sus obstáculos y lo que se mueve alrededor del modelo.
-// Mientras no exista el glb, los sitios salen de MODELO, con la forma de 01-TOOLS/blender/fortaleza/CONTRATO.md.
+// Los sitios de las pruebas son los de MODELO, pequeños y a mano, con la forma de 01-TOOLS/blender/fortaleza/CONTRATO.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
+import { Bot } from '../src/game/bots.js';
 import { COURSE_SLOTS } from '../src/game/courses.js';
-import { moverPos, windmillBlocks } from '../src/game/physics.js';
+import { moverPos, segmentsOf, windmillBlocks } from '../src/game/physics.js';
 import { THEMES } from '../src/game/themes.js';
 import { THEME_DECOR } from '../src/game/themeDecor.js';
-import { indoorAt, previewSceneryOf } from '../src/game/render/courseModelRules.js';
+import { MODEL_LAYERS, indoorAt, previewSceneryOf } from '../src/game/render/courseModelRules.js';
 import { groundHeight } from '../src/game/render/terrain.js';
 import { ALTO, ESPECTROS, Y_MAR, bandada, brumas, corro, darVidaFortaleza, parseFortaleza, pendulos } from '../src/game/render/assets/fortaleza.js';
 import { ROMPIENTES_MAX, relampago } from '../src/game/render/assets/fortalezaAire.js';
@@ -266,10 +267,52 @@ test('interiores del modelo: la Mansión sigue igual, y vale una lista de rectá
 });
 
 const GLB = new URL('../public/models/fortaleza-blender.glb', import.meta.url);
-test('el modelo trae todos los sitios, y el espectro del pasillo está donde suena', { skip: !existsSync(GLB) && 'falta fortaleza-blender.glb (T2)' }, () => {
-  const buf = readFileSync(GLB), json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
-  const data = parseFortaleza(json.nodes.find((n) => n.extras?.fortaleza)?.extras.fortaleza);
+const buf = readFileSync(GLB), glb = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
+test('el modelo trae todos los sitios, y el espectro del pasillo está donde suena', () => {
+  const data = parseFortaleza(glb.nodes.find((n) => n.extras?.fortaleza)?.extras.fortaleza);
   for (const [k, list] of Object.entries(data)) assert.ok(list.length, k);
   assert.ok(data.almenas.length >= 12);
   assert.ok(Math.hypot(data.fijos[0][0] + 9, data.fijos[0][2] + 19) < 1, 'VIGIA de fortalezaObstaculos.js');
+});
+
+test('el modelo cabe en su presupuesto: 250.000 triángulos, 5 MB, sin Draco y con texturas WebP', () => {
+  const tris = glb.meshes.flatMap((m) => m.primitives).reduce((n, p) => n + glb.accessors[p.indices].count / 3, 0);
+  assert.ok(tris <= 250000 && buf.length <= 5e6, `${tris} triángulos, ${buf.length} bytes`);
+  assert.ok(!glb.extensionsUsed.some((e) => /draco|meshopt/i.test(e)));
+  assert.ok(glb.images.length && glb.images.every((i) => i.mimeType === 'image/webp'));
+  assert.ok(glb.materials.every((m) => !m.doubleSided), 'una cámara detrás de un muro ve a través');
+});
+
+test('cada muro de la física tiene un muro del modelo que se aclara, con su segmento y su alto', () => {
+  const walls = glb.nodes.filter((n) => /^vis_wall_\d/.test(n.name));
+  // un material con transparencia en un muro que se aclara escribe profundidad y deja ver el cielo a través de la pared
+  for (const n of walls) for (const p of glb.meshes[n.mesh].primitives) assert.notEqual(glb.materials[p.material].alphaMode, 'BLEND', n.name);
+  assert.ok(walls.length >= 40 && walls.every((n) => n.extras?.seg?.length === 4 && n.extras.h > 0));
+  const near = ([ax, az, bx, bz], x, z) => { const dx = bx - ax, dz = bz - az, k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(ax + dx * k - x, az + dz * k - z); };
+  const [ramp] = course.ramps, bare = [];
+  for (const [[ax, az], [bx, bz]] of segmentsOf(course)) {
+    const x = (ax + bx) / 2, z = (az + bz) / 2, L = Math.hypot(bx - ax, bz - az);
+    if (L < 1.7 || (x === 1.7 && z > 25 && z < 27) || (Math.abs(Math.abs(x - ramp.x) - ramp.w / 2) < 0.02 && Math.abs(z - ramp.z) < 0.1)) continue; // jambas cortas, el pretil roto y los costados de la rampa
+    if (!walls.some((n) => near(n.extras.seg, x, z) < 0.65)) bare.push([x, z]);
+  }
+  assert.deepEqual(bare, []);
+});
+
+test('el foso lo pone el modelo: el del motor va en su propia capa y este hoyo la oculta', () => {
+  assert.ok(course.model.hide.includes('pits'));
+  assert.ok(MODEL_LAYERS.includes('pits'));
+  for (const c of COURSE_SLOTS) if (c?.pits?.length && c !== course) assert.ok(!c.model?.hide?.includes('pits'), c.name);
+});
+
+test('los rivales acaban el hoyo por sus puntos de paso', () => {
+  const segs = segmentsOf(course);
+  let sunk = 0;
+  for (let k = 0; k < 8; k++) {
+    let n = 4001 + k * 977;
+    const bot = new Bot({ id: 'b', skill: 0.8 }, course, segs, () => ((n = (n * 16807) % 2147483647) / 2147483647));
+    bot.finishInstantly(k * 1.7);
+    assert.equal(bot.done, true);
+    if (bot.result().sunk) sunk++;
+  }
+  assert.equal(sunk, 8, 'todos embocan: acabar por tope de golpes no vale');
 });

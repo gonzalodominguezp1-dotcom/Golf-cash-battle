@@ -8,6 +8,7 @@ import argparse
 import glob
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -32,11 +33,17 @@ for mod, fn in PARTES:
         continue
     getattr(__import__(mod), fn)()
     t = sum(len(v['t']) // 3 for v in C.NODOS.values()); print(f'{mod}.{fn}: {t - antes} triángulos'); antes = t
+C.cierra()
 total = C.guarda(a.tmp, {'fortaleza': json.dumps(C.DATOS, separators=(',', ':'))})
+fallo = None
 if not a.solo:
     import comprueba
-    comprueba.todo(a.tmp)
-orden = [blender, '-b', '--factory-startup', '-P', str(HERE / 'monta.py'), '--', a.tmp, a.glb]
+    try:
+        comprueba.todo(a.tmp)
+    except AssertionError as e:          # las fotos salen igual: ayudan a encontrarlo
+        fallo = e
+nuevo = os.path.join(a.tmp, 'nuevo.glb')          # solo sustituye al bueno si pasa todo
+orden = [blender, '-b', '--factory-startup', '-P', str(HERE / 'monta.py'), '--', a.tmp, nuevo]
 if a.sin_ao:
     orden += ['--sin-ao']
 if a.fotos:
@@ -45,7 +52,9 @@ r = subprocess.run(orden, capture_output=True, text=True, encoding='utf8', error
 if 'Error' in r.stderr + r.stdout or r.returncode:
     print((r.stdout + r.stderr)[-3000:])
 print(*[q for q in r.stdout.splitlines() if q.startswith('oclusión')])
-peso = os.path.getsize(a.glb)
+peso = os.path.getsize(nuevo)
 muros = sum(k.startswith('vis_wall') for k in C.NODOS)
 print(f'{total} triángulos, {len(C.NODOS)} nodos ({muros} de muros), {peso / 1e6:.2f} MB')
+assert fallo is None, fallo
 assert total <= 250000 and peso <= 5e6, 'pasa del presupuesto'
+shutil.copyfile(nuevo, a.glb)

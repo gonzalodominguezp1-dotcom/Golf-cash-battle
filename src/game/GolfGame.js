@@ -1643,7 +1643,7 @@ export class GolfGame {
   /** Colores del paso por un portal: los del tema solo en los de arco y los de recreativa (los demás, morado y naranja, como siempre). */
   #portalFx() {
     const s = this.theme?.decor?.portal;
-    const standing = s?.kind === 'arch' || s?.kind === 'mirror'; // en pie, a la altura de su suelo
+    const standing = s?.kind === 'arch' || s?.kind === 'mirror' || s?.kind === 'cage'; // en pie, a la altura de su suelo
     return standing || s?.kind === 'arcade' ? { in: s.in, out: s.out, arch: standing } : { in: 0xb46cff, out: 0xffb020, arch: false };
   }
 

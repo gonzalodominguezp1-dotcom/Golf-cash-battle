@@ -16,7 +16,7 @@ Quién pone cada cosa en La Fortaleza de los Espectros. Coordenadas del juego: x
 | `nocast_ceil_*` | bóvedas y tejados de los interiores (se ocultan con la cámara por encima de 5,4) |
 | `vis_wall_NN` con `seg` y `h` | muros junto a la pista: se transparentan cuando tapan la bola |
 | `vis_alto_<n>` | masas altas (torre alta, arbotantes, partes altas de murallas y torreones): el juego las desvanece si tapan la bola o la cámara está dentro |
-| `nocast_lod1_*` | detalle que sobra en calidad Baja |
+| `nocast_lod1_*` | detalle que sobra en calidad Baja. `*_manchas_fuera` y `nocast_luz_fuera` se ocultan en la vista aérea |
 | `nocast_luz*`, material `fort_luz` | rendijas y ventanucos encendidos, sin luces (unlit) |
 
 `userData.fortaleza` en el nodo raíz (JSON en texto):
@@ -29,4 +29,4 @@ Quién pone cada cosa en La Fortaleza de los Espectros. Coordenadas del juego: x
 Mar, espuma y rociones, agua de la mazmorra, cielo y nubes, niebla, haces de las rendijas, llamas, espectros, vaho; y los obstáculos que chocan:
 rastrillo (`windmills[0]`), rejas de la galería (`movers` 0 y 1), péndulos (`movers` 2 y 3), espectro de la cima (`movers` 4),
 bola con cadena (`spinners[0]`), basa de los pilares (`bumpers`; el fuste y el capitel, desde y 1,7, son del glb), rampa de salto y las dos bocas de la jaula montacargas (`portals`).
-El torno del patio (`TORNO`) y el altar (`ALTAR`) son del glb.
+El foso es del glb: el del motor se oculta con la capa `pits`. El torno del patio (`TORNO`) y el altar (`ALTAR`) son del glb.

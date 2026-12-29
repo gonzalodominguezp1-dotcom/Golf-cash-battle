@@ -45,12 +45,12 @@ export function relampago(t) {
 }
 
 // ---------- cielo ----------
-const SKY_R = 460;
+const SKY_R = 460, HORIZON = 0x87949f; // el horizonte, donde se juntan nubes y mar
 /** Bóveda de nubes plomizas. En el horizonte se funde con el color del cielo del tema: el mar acaba en el mismo tono. */
 export function makeStormSky(theme, level) {
   const mat = new THREE.ShaderMaterial({
     name: 'fort_cielo', side: THREE.BackSide, transparent: true, depthWrite: false, defines: { OCTAVES: { low: 2, medium: 3, high: 4 }[level] ?? 4 },
-    uniforms: { uT: { value: 0 }, uFlash: { value: 0 }, dark: color(0x353f4a), light: color(0x8b98a5), hor: color(theme.skyHorizon) },
+    uniforms: { uT: { value: 0 }, uFlash: { value: 0 }, dark: color(0x2c353f), light: color(0x77848f), hor: color(HORIZON) },
     vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
     fragmentShader: `uniform float uT, uFlash; uniform vec3 dark, light, hor; varying vec3 vD; ${NOISE}
     float fbm(vec2 p) { float s = 0.0, a = 0.55; for (int i = 0; i < OCTAVES; i++) { s += noise(p) * a; p = p * 2.07 + 9.1; a *= 0.48; } return s; }
@@ -62,10 +62,10 @@ export function makeStormSky(theme, level) {
       vec3 col = mix(dark, light, k);
       col += vec3(0.55, 0.68, 0.85) * uFlash * (0.25 + 0.75 * k) * smoothstep(1.0, 0.1, length(d.xz - vec2(-0.45, -0.7)));
       col = mix(hor, col, smoothstep(0.0, 0.3, d.y));
-      gl_FragColor = vec4(col, smoothstep(-0.03, 0.02, d.y)); ${OUT}
+      gl_FragColor = vec4(col, smoothstep(-0.28, -0.2, d.y)); ${OUT}
     }`,
   });
-  const p = piece('fort_cielo', new THREE.SphereGeometry(SKY_R, 32, 16, 0, TAU, 0, Math.PI * 0.53), mat, -5);
+  const p = piece('fort_cielo', new THREE.SphereGeometry(SKY_R, 32, 16, 0, TAU, 0, Math.PI * 0.6), mat, -5);
   const tick = p.update;
   p.update = (t) => { tick(t); mat.uniforms.uFlash.value = relampago(t); };
   return p;
@@ -102,7 +102,7 @@ export function makeStormSea(theme, y, rocks, level) {
   const mat = new THREE.ShaderMaterial({
     name: 'fort_mar',
     uniforms: {
-      uT: { value: 0 }, deep: color(0x18242c), mid: color(0x33454f), crest: color(0x6d828c), foam: color(0xdde7ec), hor: color(theme.skyHorizon),
+      uT: { value: 0 }, deep: color(0x18242c), mid: color(0x33454f), crest: color(0x6d828c), foam: color(0xdde7ec), hor: color(HORIZON),
       sun: color(theme.sunColor), sunDir: { value: new THREE.Vector3(...theme.sunDir).normalize() }, ...(N ? { spots: { value: spots } } : {}),
     },
     vertexShader: `uniform float uT; varying vec3 vW, vN; varying float vH;
@@ -200,8 +200,10 @@ export function makeBeams(slits) {
     fragmentShader: `uniform float uT; uniform vec3 tint; varying vec2 vUv; varying float vS; varying vec3 vW; ${NOISE}
     void main() {
       float side = 1.0 - abs(vUv.x * 2.0 - 1.0), dust = noise(vec2(vUv.x * 3.0 + vS * 20.0, vUv.y * 5.0 - uT * 0.22));
-      float a = smoothstep(0.0, 0.7, side) * (1.0 - vUv.y) * (0.55 + 0.45 * dust) * 0.34;
-      a *= smoothstep(0.6, 2.4, length(cameraPosition - vW));
+      float a = smoothstep(0.0, 0.7, side) * (1.0 - vUv.y) * (0.55 + 0.45 * dust) * 0.2;
+      vec3 to = cameraPosition - vW, N = normalize(cross(dFdx(vW), dFdy(vW))); // de canto se apaga: si no, sería una raya
+      a *= smoothstep(0.08, 0.6, abs(dot(N, normalize(to))));
+      a *= smoothstep(0.6, 2.4, length(to));
       gl_FragColor = vec4(tint * a, 1.0); ${OUT}
     }`,
   });

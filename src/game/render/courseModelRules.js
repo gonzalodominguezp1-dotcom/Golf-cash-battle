@@ -14,7 +14,7 @@
  * - terrain: colinas de alrededor y lago o río del entorno. decor: árboles, rocas, hierba, flores, antorchas...
  * - backdrop: montañas lejanas.
  */
-export const MODEL_LAYERS = Object.freeze(['floor', 'banks', 'walls', 'sand', 'water', 'ramps', 'slopes', 'terrain', 'decor', 'backdrop']);
+export const MODEL_LAYERS = Object.freeze(['floor', 'banks', 'walls', 'sand', 'water', 'pits', 'ramps', 'slopes', 'terrain', 'decor', 'backdrop']);
 
 /** Atajos de `hide`. */
 export const LAYER_ALIASES = Object.freeze({ environment: ['terrain', 'decor'] });
@@ -227,7 +227,7 @@ const PREVIEW_SCENERY = Object.freeze({
   // El Barco del Kraken: fuera el mar, el kraken, las velas y los palos, que tapan la cubierta; se queda el barco
   'El Barco del Kraken': Object.freeze(['nocast_cabos', 'nocast_velas', 'nocast_arboladura', 'bandera', 'kraken', 'vida-barco']),
   // La Fortaleza de los Espectros: fuera bóvedas, torres altas, mar, niebla y espectros; se queda la fortaleza abierta por arriba
-  'La Fortaleza de los Espectros': Object.freeze(['nocast_ceil', 'vis_alto', 'vida-fortaleza']),
+  'La Fortaleza de los Espectros': Object.freeze(['nocast_ceil', 'vis_alto', 'nocast_lod1_manchas_fuera', 'nocast_luz_fuera', 'vis_roca_farallones', 'vida-fortaleza']),
   // La Mansión Encantada: fuera techos y todo lo de alrededor; se queda el campo entero, con la casa abierta por arriba
   'La Mansión Encantada': Object.freeze(['nocast_ceil', 'terreno', 'riscos', 'arboles', 'hierba', 'setos', 'hierro', 'teja_ext', 'detalle',
     'lapidas', 'piedra_ext', 'tierra_ext', 'madera_ext', 'calabazas', 'vida-mansion']),

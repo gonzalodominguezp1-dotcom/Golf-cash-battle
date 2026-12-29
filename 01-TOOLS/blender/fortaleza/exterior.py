@@ -28,7 +28,7 @@ def lienzo(P, M, a, b, dentro, fases=0, y0=-4.6, y1=Y_ADARVE, fuerte=True):
             hs = [(c, 2.3, .22, .9, False, True)]
         for u, v, an, al, r, l in hs:
             cara = cara.difference(Z.hueco_ventana(u, v, an, al))
-            Z.ventana(P, pl, u, v, an, al, barrotes=r, marco=.13 if r else .09, manchas=M, luz=LUZ if l else None)
+            Z.ventana(P, pl, u, v, an, al, barrotes=r, marco=.13 if r else 0, manchas=M, luz=LUZ if l else None)
         if i:
             Z.contrafuerte(P, pl, i * p, .74, y0, y1 - 1.25, 1.05 if fuerte else .8)
         if C.azar.random() < .8:
@@ -56,8 +56,8 @@ LUZ = None
 
 def murallas():
     global LUZ
-    LUZ = C.Malla('luz')
-    M = {k: C.Malla('mancha') for k in 'oens'}
+    LUZ = C.comun_a('nocast_luz_fuera', 'luz')
+    M = {k: C.comun_a('nocast_lod1_manchas_fuera', 'mancha') for k in 'oens'}
     P = Pieza(); lienzo(P, M['s'], (-11.2, SE), (-4.6, SE), 1.35, 0); C.nodo('vis_alto_01_sur_o', P)
     P = Pieza(); lienzo(P, M['s'], (4.6, SE), (11.4, SE), 1.35, 1); C.nodo('vis_alto_02_sur_e', P)
     P = Pieza(); lienzo(P, M['o'], (OE, 9.6), (OE, 19.5), 2.95, 1); C.nodo('vis_alto_03_oeste_s', P)
@@ -78,9 +78,6 @@ def murallas():
     Z.mancha(M['e'], pl, 1.3, -6.7, 1.3, 2.0, .1, 2)
     C.nodo('vis_desague', P)
     porton(M['s'])
-    for k, m in M.items():
-        C.nodo(f'nocast_lod1_manchas_{k}', m)
-    C.nodo('nocast_luz_murallas', LUZ)
 
 
 def porton(M):
@@ -98,19 +95,19 @@ def porton(M):
     # arquivoltas: tres órdenes que salen hacia fuera, sin meterse en el paso
     for g0, g1, w in ((0, .16, .1), (.16, .32, .2), (.32, .5, .3)):
         m = ojiva(c, .9, 2.1 + 2 * g1, 2.35, 1.35 * (2.1 + 2 * g1) / 2.1, 7).difference(ojiva(c, .8, 2.1 + 2 * g0, 2.35, 1.35 * (2.1 + 2 * g0) / 2.1, 7))
-        m = m.intersection(box(0, .9, 3.9, 9))
+        m = m.intersection(box(0, 1.72, 3.9, 9))         # nacen de una repisa: por debajo no estorban
         pl.bulto(l, m, W, W + w, C.vario(CLARA, .1))
     for u in (c - 1.05 - .33, c + 1.05 + .33):
-        pl.caja(l, u - .2, .9, W, u + .2, 1.18, W + .36, CLARA, 'b'); pl.caja(l, u - .2, 2.28, W, u + .2, 2.42, W + .36, CLARA)
+        pl.perfil(l, u - .2, u + .2, [(W, 1.6), (W + .1, 1.66), (W + .36, 1.8), (W + .36, 1.9), (W, 1.9)], CLARA, cerrado=False); pl.caja(l, u - .2, 2.28, W, u + .2, 2.42, W + .36, CLARA)
         for d in (-.1, .06):
-            l.barra(pl.P(u + d, 1.18, W + .24), pl.P(u + d, 2.28, W + .24), .055, PIEDRA, 6)
+            l.barra(pl.P(u + d, 1.9, W + .24), pl.P(u + d, 2.28, W + .24), .055, PIEDRA, 6)
     Z.mensulas(P, pl, 0, 3.9, y1, .3, paso=.56); s.cara([pl.P(0, y1, .45), pl.P(3.9, y1, .45), pl.P(3.9, y1, -1.34), pl.P(0, y1, -1.34)], CLARA)
     f = lambda u, w: tuple(pl.P(u, 0, w)[[0, 2]])
     Z.almenas(P, f(.05, .3), f(3.85, .3), y1, .3, .34, .42, .6, .42)
     # cara del patio
     q = Plano((1.95, 20.66), (-1.95, 20.66))
     q.panel(s, box(0, .6, 3.9, y1 + .4).difference(ojiva(c, -.4, 2.1, 2.35, 1.35, 7)), 0, PIEDRA, .8)
-    m = ojiva(c, .9, 2.5, 2.35, 1.35 * 2.5 / 2.1, 7).difference(ojiva(c, .8, 2.1, 2.35, 1.35, 7)).intersection(box(0, .9, 3.9, 9)); q.bulto(l, m, 0, .06, CLARA)
+    m = ojiva(c, .9, 2.5, 2.35, 1.35 * 2.5 / 2.1, 7).difference(ojiva(c, .8, 2.1, 2.35, 1.35, 7)).intersection(box(0, 1.7, 3.9, 9)); q.bulto(l, m, 0, .06, CLARA)
     for u in (.3, 3.6):
         Z.antorcha(P, Plano((-1.95, 22.0 + W), (1.95, 22.0 + W)), u, 2.75)
     Z.mancha(M, pl, .7, 4.0, .9, 1.2, W + .02, 2); Z.mancha(M, pl, 3.1, 4.0, .9, 1.2, W + .02, 3)
@@ -152,7 +149,7 @@ def calzada():
         roca = C.Malla('labra').caja(-e, -e * .7, -e, e, e * .7, e, C.vario(PIEDRA, .2)); l.mete(roca, (r.uniform(1.15, 1.8), r.uniform(-.15, .12), r.uniform(25.6, 26.8)), r.uniform(0, 3))
     # pretil de bloques, desgastado (0,3 a 0,5 m)
     def bloques(a, b, alto=.42):
-        q = Plano(a, b); u = 0
+        Q = Pieza(); s, l = Q['sillar'], Q['labra']; q = Plano(a, b); u = 0
         while u < q.L - .05:
             L = min(q.L - u, r.uniform(.5, .95))
             if q.L - u - L < .35:
@@ -161,10 +158,10 @@ def calzada():
             c = C.vario(PIEDRA, .14); f = .035
             g = [(-.15 - k, .86), (.15 - k, .86), (.15 - k, .9 + h - f), (.15 - f - k, .9 + h), (-.15 + f - k, .9 + h), (-.15 - k, .9 + h - f)]
             q.perfil(l, u + .012, u + L - .012, g, c); u += L
-        q.caja(s, 0, .84, -.14, q.L, 1.12, .12, OSCURA, 'b'); Plano(b, a).rect(s, 0, .84, q.L, 1.12, .14, OSCURA)
-    bloques((-1.7, 22.15), (-1.7, 31)); bloques((1.7, 31), (1.7, 27.02)); bloques((1.7, 25.38), (1.7, 22.15)); bloques((-1.7, 31), (1.7, 31), .36)
-    for x in (-1.72, 1.72):
-        s.caja(x - .24, .3, 30.82, x + .24, 1.5, 31.3, PIEDRA, 'b'); l.torno([(.36, 0), (.36, .06), (.0, .34)], 4, (x, 1.5, 31.06), CLARA, suave=False, fase=math.pi / 4)
+        q.caja(s, 0, .84, -.14, q.L, 1.02, .12, OSCURA, 'b'); Plano(b, a).rect(s, 0, .84, q.L, 1.02, .14, OSCURA); C.pared(Q, a, b, .55)
+    bloques((-1.7, 22.15), (-1.7, 31)); bloques((1.7, 31), (1.7, 27.02)); bloques((1.7, 25.38), (1.7, 22.15)); bloques((-1.7, 31), (1.7, 31), .22)
+    for x in (-1.8, 1.8):
+        s.caja(x - .24, .3, 30.9, x + .24, 1.5, 31.3, PIEDRA, 'b'); l.torno([(.36, 0), (.36, .06), (.0, .34)], 4, (x, 1.5, 31.1), CLARA, suave=False, fase=math.pi / 4)
     # hierros que asoman en la rotura
     for z, d in ((27.05, -1), (25.35, 1)):
         for k in range(3):
@@ -192,7 +189,7 @@ def ventanal(P, pl, u, v, an, al, w, luz, cuerpos=2):
 
 
 def torre_alta():
-    luz = C.Malla('luz'); M = C.Malla('mancha')
+    luz = C.comun_a('nocast_luz_fuera', 'luz'); M = C.comun_a('nocast_lod1_manchas_fuera', 'mancha')
     # tres cuerpos que se retranquean
     cuerpos = [(5.4, 10.6, 0.0), (10.6, 16.0, .45), (16.0, 21.2, .8)]
     for k, (y0, y1, r) in enumerate(cuerpos):
@@ -260,7 +257,6 @@ def torre_alta():
             l.torno([(.04, 5.9), (.17, 6.15), (.05, 6.35), (0, 6.9)], 4, c, CLARA, suave=False)
             C.DATOS['almenas'] += [C.r2(0, y1 + 7.6, c[2]), C.r2(-3.6, y1 + 1.8, c[2]), C.r2(3.6, y1 + 1.8, c[2])]
         C.nodo(f'vis_alto_{20 + k}_torre_alta', P)
-    C.nodo('nocast_luz_torre', luz); C.nodo('nocast_lod1_manchas_torre', M)
 
 
 def arbotantes():
