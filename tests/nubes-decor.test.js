@@ -13,9 +13,9 @@ const CLOUD_THEMES = Object.keys(THEMES).filter((id) => THEMES[id].decor?.clouds
 const make = (id, level, seed = 1) => makeDecorClouds({ rng: seededRng(seed), level, style: THEMES[id].decor.clouds, sunDir: THEMES[id].sunDir });
 const clouds = (c) => c.group.children;
 
-test('nubes: están en los 14 temas de la rama antigua (jungle, glacier y heaven también), no en neón ni meadowDay', () => {
+test('nubes: están en los 14 temas de la rama antigua (jungle, glacier y heaven también) y en el barco, no en neón ni meadowDay', () => {
   assert.deepEqual([...CLOUD_THEMES].sort(), [
-    'autumn', 'beach', 'beachNight', 'caldera', 'canyon', 'gardenNight', 'glacier', 'heaven', 'jungle', 'meadow', 'night', 'snow', 'sunset', 'volcano',
+    'autumn', 'barco', 'beach', 'beachNight', 'caldera', 'canyon', 'gardenNight', 'glacier', 'heaven', 'jungle', 'meadow', 'night', 'snow', 'sunset', 'volcano',
   ]);
 });
 

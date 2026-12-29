@@ -9,15 +9,22 @@
        Renderiza un hoyo con el mismo renderer que la app y deja el WebP en el DOM. -->
   <pre id="out" data-status="pending"></pre>
   <script type="module">
-    import { COURSES, TIEBREAK_COURSE } from '/src/game/courses.js';
-    import { getCoursePreview } from '/src/game/render/coursePreview.js';
+    import { previewSceneryOf } from '/src/game/render/courseModelRules.js';
+    import { loadFlagTextures } from '/src/game/render/course.js';
+    import { COURSES } from '/src/game/courses.js';
+    import { getCoursePreview, preloadCourseModels } from '/src/game/render/coursePreview.js';
 
     const out = document.getElementById('out');
     const name = new URLSearchParams(location.search).get('course');
-    const course = name === TIEBREAK_COURSE.name ? TIEBREAK_COURSE : COURSES.find((c) => c.name === name);
+    const course = COURSES.find((c) => c.name === name);
 
     try {
       if (!course) throw new Error(`hoyo desconocido: ${name}`);
+      // solo el terreno de juego: el modelo de Blender se carga únicamente donde dibuja el propio campo (y
+      // previewSceneryOf oculta su entorno); en los demás la tarjeta sale con la pista del motor
+      if (previewSceneryOf(course).length) await preloadCourseModels([course], 45000); // con la CPU ocupada, los 8 s del juego no llegan y saldría sin modelo
+      // y el logo del banderín, para que la foto no salga con la tela lisa
+      if (!(await loadFlagTextures())) throw new Error('no cargó el banderín');
       // forceDynamic: renderiza de verdad, sin usar la imagen estática que ya existe.
       const dataUrl = getCoursePreview(course, { forceDynamic: true });
       if (!dataUrl.startsWith('data:image/webp;base64,')) throw new Error('el renderer no devolvió WebP');

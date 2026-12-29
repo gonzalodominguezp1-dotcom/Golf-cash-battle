@@ -156,7 +156,7 @@ test('skins nuevas con la bandera: sin destellos ni celdas marcadas, sin onda ni
     assert.equal(echoRing(sig.hitEcho, true), null, id);
     assert.equal(echoRing(sig.sinkEcho, true), null, id);
   }
-  // tormenta y marea: géiser/columna de 6 con la bandera
-  assert.equal(burstCount(calmList(SKIN_SIG.tormenta_voltaica.sinkFountain, undefined), true), 6);
+  // marea: géiser de 6 con la bandera; en tormenta cuentan la embocada la nube y los rayos, con 3 chispas
+  assert.equal(burstCount(calmList(asList(SKIN_SIG.tormenta_voltaica.sinkFountain), undefined), true), 3);
   assert.equal(burstCount(calmList(SKIN_SIG.abyssal_tide.sinkFountain, undefined), true), 6);
 });

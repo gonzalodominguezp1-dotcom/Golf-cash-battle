@@ -21,6 +21,16 @@ Las alternativas de cup, wall, bumper, lip, sand y lava. Sirven solo para escuch
 
 Licencia de todo: CC0 (https://kenney.nl).
 
+## Tema neón: efectos, ambiente y música de recreativa (sin archivos)
+
+Síntesis y composición propias, hechas por código para este proyecto. Sin samples, descargas ni licencia externa.
+
+| qué | dónde está |
+|---|---|
+| Efectos `arcade` (putt, wall, bumper, boost, cup, fall, portal, tick) | `src/game/audio/arcadeSfx.js` |
+| Ambiente `arcade` | `synthAmbient` en `src/game/audio.js` |
+| Música `arcade` (synthwave original, la menor, 105 bpm, 48 compases) | `src/game/audio/arcadeScore.js` y `arcadeMusic.js` |
+
 ## Cánticos de la grada (`ambient/chants/01..12.ogg`)
 
 Grabaciones propias (carpeta "Cánticos mapa estadio"), convertidas a Ogg Vorbis mono y normalizadas en volumen. Sin licencia externa: son del autor del proyecto.

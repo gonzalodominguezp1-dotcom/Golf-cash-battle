@@ -62,8 +62,7 @@ export function mountRaceHud(view, { record = null } = {}) {
 const btn = (cls, ico, text) => `<button type="button" class="${cls}">${icon(ico)}${esc(text)}</button>`;
 
 /**
- * Pantalla de clasificación. results: GolfGame.raceResults() con los nombres ya puestos ({ name, color, me, time,
- * strokes }). record: tu mejor tiempo (s) antes de esta carrera; newRecord: si esta lo mejora.
+ * Pantalla de clasificación. results: GolfGame.raceResults() con los nombres ya puestos ({ name, color, me, time }). record: tu mejor tiempo (s) antes de esta carrera; newRecord: si esta lo mejora.
  */
 export function raceResultView({ trackName, results, record, newRecord, onRetry, onMaps, onExit }) {
   const mine = results.find((r) => r.me);
@@ -77,8 +76,7 @@ export function raceResultView({ trackName, results, record, newRecord, onRetry,
   const rows = results.map((r, i) => `
       <li class="rr-row${r.me ? ' is-me' : ''}${i === 0 ? ' is-winner' : ''}" style="--c:${esc(r.color ?? '#fff')};--rr-d:${300 + Math.round(((results.length - 1 - i) * 400) / Math.max(1, results.length - 1))}ms">
         <span class="rr-pos${medalCls[i] ? ` rr-pos--${medalCls[i]}` : ''}">${i + 1}</span>
-        <span class="rr-who"><span class="rr-av" aria-hidden="true">${avatarHtml({ size: 'xs', frame: r.frame ?? null, av: r.av ?? null, initial: r.name ?? '?' })}</span><span class="rr-dot" aria-hidden="true"></span><span class="rr-nm">${esc(r.me ? t('race.you') : r.name)}</span></span>
-        <span class="rr-strokes">${esc(t('race.strokes', { n: r.strokes }))}</span>
+        <span class="rr-who"><span class="rr-av" aria-hidden="true">${avatarHtml({ size: 'sm', frame: r.frame ?? null, av: r.av ?? null, initial: r.name ?? '?' })}</span><span class="rr-dot" aria-hidden="true"></span><span class="rr-nm">${esc(r.me ? t('race.you') : r.name)}</span></span>
         <span class="rr-time">${esc(i === 0 ? (r.time == null ? t('race.dnf') : formatRaceTime(r.time)) : gap(r))}</span>
       </li>`).join('');
   const placeHtml = finished
@@ -87,7 +85,6 @@ export function raceResultView({ trackName, results, record, newRecord, onRetry,
   const chips = [
     newRecord ? `<span class="rr-chip rr-chip--new">${icon('trophy')}${esc(t('race.newRecord'))}</span>` : '',
     !newRecord && record != null ? `<span class="rr-chip">${icon('flag')}${esc(t('race.best', { time: formatRaceTime(record) }))}</span>` : '',
-    finished ? `<span class="rr-chip">${esc(t('race.strokes', { n: mine.strokes }))}</span>` : '',
   ].join('');
   const view = h(`
     <main class="race-result ${win ? 'win' : ''} is-arming is-enter" role="dialog" aria-modal="true" aria-labelledby="rr-title">
@@ -103,7 +100,7 @@ export function raceResultView({ trackName, results, record, newRecord, onRetry,
           </div>
         </header>
         <section class="rr-board" aria-label="${esc(t('race.boardTitle'))}">
-          <div class="rr-head"><span>#</span><span>${esc(t('race.boardPlayer'))}</span><span class="rr-hstrokes"></span><span>${esc(t('race.boardTime'))}</span></div>
+          <div class="rr-head"><span>#</span><span>${esc(t('race.boardPlayer'))}</span><span>${esc(t('race.boardTime'))}</span></div>
           <ol class="rr-list">${rows}</ol>
         </section>
         <footer class="rr-actions">

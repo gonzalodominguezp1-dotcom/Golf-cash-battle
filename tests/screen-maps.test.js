@@ -6,6 +6,7 @@ import { createScope } from '../src/screens/lifecycle.js';
 import { createRoutes } from '../src/screens/routes.js';
 import { COURSES } from '../src/game/courses.js';
 import { mount } from '../src/screens/maps.js';
+import { preselectedRaceTrack, RACE_TRACKS } from '../src/game/race/raceTracks.js';
 
 // Raíz falsa: reconoce [data-x] sobre el HTML pintado y devuelve elementos estables.
 function fakeRoot(env) {
@@ -51,7 +52,13 @@ function clickCardButton(root, n) {
   host(root).emit('click', { target: el });
 }
 
-test('mapas: mount devuelve al momento, pinta «Cargando» y luego los 18 hoyos y el desempate', async () => {
+function press(root, play) {
+  assert.ok(host(root).innerHTML.includes(`data-play="${play}"`), `botón ${play}`);
+  const el = { dataset: { play }, closest: (sel) => (sel === '[data-play]' ? el : null) };
+  host(root).emit('click', { target: el });
+}
+
+test('mapas: mount devuelve al momento, pinta «Cargando» y luego todos los hoyos', async () => {
   const env = fakeEnv();
   const root = fakeRoot(env);
   const { ctx } = makeCtx(env);
@@ -62,8 +69,8 @@ test('mapas: mount devuelve al momento, pinta «Cargando» y luego los 18 hoyos 
   await flush();
   assert.equal(host(root).dataset.state, 'ready');
   const html = host(root).innerHTML;
-  assert.equal((html.match(/<article class="map-card">/g) || []).length, COURSES.length + 1);
-  assert.match(html, /Desempate: Diana/);
+  assert.equal((html.match(/<article class="map-card">/g) || []).length, COURSES.length);
+  assert.doesNotMatch(html, /Desempate|tiebreak/);
   assert.match(root.innerHTML, /Selector de Mapas/);
 });
 
@@ -75,7 +82,7 @@ test('mapas: cada tarjeta tiene imagen, nombre y botón «Practicar hoyo»; no h
   await flush();
   const html = host(root).innerHTML;
   const cards = html.split('<article class="map-card">').slice(1);
-  assert.equal(cards.length, COURSES.length + 1);
+  assert.equal(cards.length, COURSES.length);
   for (const c of cards) {
     assert.match(c, /<h2 class="map-name">/);
     assert.match(c, /<img class="map-img" src=/);
@@ -87,15 +94,15 @@ test('mapas: cada tarjeta tiene imagen, nombre y botón «Practicar hoyo»; no h
   assert.equal(/desaf|liga/i.test(html), false);
 });
 
-test('mapas: el botón practicar de cada tarjeta arranca su mapa (índice o desempate)', async () => {
+test('mapas: el botón practicar de cada tarjeta arranca su mapa', async () => {
   const env = fakeEnv();
   const root = fakeRoot(env);
   const { ctx, played } = makeCtx(env);
   mount(root, ctx, {});
   await flush();
   clickCardButton(root, 3);
-  clickCardButton(root, COURSES.length);
-  assert.deepEqual(played, [3, 'tiebreak']);
+  clickCardButton(root, COURSES.length - 1);
+  assert.deepEqual(played, [3, COURSES.length - 1]);
 });
 
 test('mapas: el lobby flotante existe y lleva al hub (router.reset), no atrás', async () => {
@@ -196,4 +203,53 @@ test('mapas: «desafíos» ya no aparece y los textos viven en texts/maps.js', (
   const main = readFileSync(new URL('../main.js', dir), 'utf8');
   assert.doesNotMatch(main, /function showFreePlayCourseSelect/);
   assert.doesNotMatch(main, /Elige cualquier hoyo/);
+});
+
+test('mapas: las dos primeras tarjetas son las de carrera (Nürburgring y luego el Burgueño), después La Ruleta y los hoyos', async () => {
+  const env = fakeEnv();
+  const root = fakeRoot(env);
+  const { ctx } = makeCtx(env);
+  mount(root, ctx, {});
+  await flush();
+  const cards = host(root).innerHTML.split('<article class="map-card').slice(1);
+  assert.match(cards[0], /map-card--race[\s\S]*Nürburgring corto[\s\S]*courses\/carrera-nurburgring\.webp[\s\S]*9 turbos/);
+  assert.match(cards[1], /map-card--race[\s\S]*Circuito Ángel Burgueño<\/h2>[\s\S]*courses\/carrera-karting\.webp[\s\S]*7 turbos/);
+  assert.match(cards[2], /map-card--roulette/);
+  assert.equal(cards.length, COURSES.length + RACE_TRACKS.length + 1);
+  assert.match(cards[0], /class="map-new">NUEVO/);
+  assert.doesNotMatch(cards[1], /map-new|NUEVO/);
+  const alts = cards.slice(0, 2).map((c) => c.match(/alt="([^"]+)"/)[1]);
+  assert.notEqual(alts[0], alts[1]);
+});
+
+test('mapas: «Correr» pasa el id de su circuito', async () => {
+  const env = fakeEnv();
+  const root = fakeRoot(env);
+  const ran = [];
+  const { ctx } = makeCtx(env, { actions: { playRace: (id) => ran.push(id) } });
+  mount(root, ctx, {});
+  await flush();
+  for (const t of RACE_TRACKS) press(root, `race:${t.id}`);
+  assert.deepEqual(ran, ['nurburgring-corto', 'angel-burgueno']);
+});
+
+test('mapas: «Jugar con amigos» crea la sala, entra y deja ese circuito marcado para la ventana', async () => {
+  for (const track of RACE_TRACKS) {
+    const env = fakeEnv();
+    const root = fakeRoot(env);
+    const pushed = [];
+    let created = 0;
+    const { ctx } = makeCtx(env, {
+      router: { push: (id) => pushed.push(id), back() {}, reset() {} },
+      backend: { parties: { create: async () => { created++; return { party: null }; } } },
+      partyWatch: { apply: (job) => job() },
+    });
+    mount(root, ctx, {});
+    await flush();
+    press(root, `race-friends:${track.id}`);
+    await flush();
+    assert.equal(created, 1);
+    assert.deepEqual(pushed, ['room']);
+    assert.equal(preselectedRaceTrack(), track.id);
+  }
 });

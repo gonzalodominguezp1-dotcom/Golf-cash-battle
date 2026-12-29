@@ -125,7 +125,7 @@ Solo con permiso explícito de la persona. No se ha probado contra Postgres.
 
 ## Next
 - **Efectos de skin de los rivales (estela, `SkinFX`, `fx`):** fuera de esta tarea por el coste en móvil. Si se
-  añaden, solo la estela barata y bajo el gobernador de FX (`perfGovernor.js`).
+  añaden, solo la estela barata (el gobernador de FX se retiró: [[pantalla-carga-mapas]]).
 - **Seed en calidad `low`:** hoy el material `low` es un mapa horneado que no usa el seed. Se pasa igual y la
   clave `id:seed` se mantiene (no mezclar instancias), así que dos rivales con la misma skin y distinto seed
   crean dos materiales duplicados sin cambio visual. Si el seed tiene que verse, el horneado `low` lo tendría

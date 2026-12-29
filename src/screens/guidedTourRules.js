@@ -94,12 +94,9 @@ export function uiPrev(state, plan) {
   return i <= 0 ? state : freeze({ ...state, ui: plan[i - 1].id });
 }
 
-/** El desempate no tiene hoyo: no sirve para terminar el tutorial (no se puede embocar). */
-export const canChooseMap = (map) => map !== 'tiebreak';
-
 /** En Mapas, elegir un hoyo empieza (o retoma) la Parte 2. */
-export function chooseMap(state, map) {
-  if (state?.phase !== 'maps' || !canChooseMap(map)) return state;
+export function chooseMap(state) {
+  if (state?.phase !== 'maps') return state;
   return freeze({ ...state, phase: 'game', game: state.game ?? GAME_STEPS[0], acc: {} });
 }
 
@@ -303,7 +300,8 @@ export function holeElements(course) {
   const list = [];
   for (const o of course.ramps ?? []) list.push(box('ramp')(o));
   for (const o of course.boosts ?? []) list.push(box('boost')(o));
-  for (const o of course.windmills ?? []) list.push({ kind: 'windmill', x: o.x, z: o.z, r: (o.w ?? 1) / 2 + 0.6 });
+  // los «molinos» con `side` son los tentáculos de El Barco del Kraken
+  for (const o of course.windmills ?? []) list.push({ kind: o.side ? 'tentacle' : 'windmill', x: o.x, z: o.z, r: (o.w ?? 1) / 2 + 0.6 });
   for (const o of course.loops ?? []) list.push({ kind: 'loop', x: o.x, z: o.z, r: (o.len ?? 4) / 2 });
   for (const o of course.portals ?? []) if (o.a) list.push({ kind: 'portal', x: o.a[0], z: o.a[1], r: (o.r ?? 0.4) + 0.3 });
   for (const o of course.lava ?? []) {

@@ -14,14 +14,15 @@
 //   torches  { gap (m entre antorchas a lo largo del contorno), near y far (m: a qué distancia de la pista pueden ir),
 //              stone, cane, knot, basket, rim, ember, flame[3] (corazón, cuerpo, punta), halo, size } (solo en tierra firme)
 //   stars    { tints[], band (0..1, parte de las estrellas en la franja), tilt (rad), size (m), twinkle (0..1) }
-//   motes    { kind: 'firefly' | 'neon' | 'ember' | 'leaf' | 'stadium' (confeti que cae), count (en Alto), color, accent, size (m), rise (m/s), sway (m) }
+//   motes    { kind: 'firefly' | 'neon' | 'ember' | 'leaf' | 'stadium' (confeti que cae), count (en Alto), color, accent, size (m), rise (m/s), sway (m) },
+//              dual (firefly: unas de color y otras de accent, en vez de pasar de uno a otro)
 //   snow     { kind: 'snow' y lo mismo que motes } (nieve que cae)
 //   backVolcano { rock, ash, burnt, lava, lavaHot, glow, glowSize (m) } (volcán de fondo)
 //   cupHalo  { base, top, spark, height (m), flare (radio de arriba, en radios del hoyo), strength (0..0,6) }
-//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon' | 'stadium' | 'casino'), colors[] (uno por
+//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon' | 'stadium' | 'casino' | 'mine' | 'rune' | 'arcade' | 'mansion' | 'ship' | 'prison'), colors[] (uno por
 //              obstáculo, en orden; en casino, los colores de las fichas), body, trim, wood (mushroom, totem, buoy, cactus y
 //              casino), lamp (buoy), die (casino: el dado), warn[2] (colores de aviso), glow, warnGlow }
-//   cupRim   { kind ('petals' | 'shells' | 'glyphs' | 'frost' | 'sunburst' | 'leaves' | 'stars' | 'magma' | 'tech' | 'stadium' | 'casino'), ring y
+//   cupRim   { kind ('petals' | 'shells' | 'glyphs' | 'frost' | 'sunburst' | 'leaves' | 'stars' | 'magma' | 'tech' | 'stadium' | 'casino' | 'vortex' | 'arcade'), ring y
 //              ringGlow (aro del hoyo), a, b, c, tip (colores del dibujo), glow, pulse (0..1, cuánto late) }
 //   mountains { kind ('terraces' | 'peaks' | 'mesas' | 'hills'), count, dist, height, width ([min, max]), sun, ambient,
 //              haze (color del aire), hazeAmt (bruma en toda la montaña), hazeFar (bruma de más en las lejanas),
@@ -31,16 +32,18 @@
 //   clouds   { top, belly, rim, y: [min, max] (altura), r: [min, max] (distancia al hoyo), puff: [min, max] (tamaño),
 //              stretch, height, haze (0..1, cuánto las tapa la niebla como mucho) }
 //            La cámara solo ve una franja baja del cielo: con más altura o menos distancia, las nubes no se ven.
+//   mill     con kind 'portcullis', un rastrillo que cae: { iron, rust, frost, glow } (rastrillo.js)
 //   mill     { kind ('wood' | 'tower' | 'neon'), base (zócalo), body, bodyAlt (tablas, banda o paneles), trim (esquinas y
 //              marcos), roof, roofAlt (hiladas), window, windowGlow, door (paso), arm, sail, sailAlt (lona a rayas), cap
 //              (buje), tip (bombilla de las puntas, o null), edge (aristas de luz, o null), glow, bulbs } (molinos.js;
 //              en laboratorio, sin visto bueno)
-//   loop     { kind ('day' | 'night' | 'neon'), colors[] (uno por looping, en orden: los de su luz), bed, line, curb, curbAlt
+//   loop     { kind ('day' | 'night' | 'neon' | 'barrel': tonel.js, con hull las duelas, curb el canto, spine los caballetes,
+//              frame y lip el hierro y sus remaches, y sign las flechas), colors[] (uno por looping, en orden: los de su luz), bed, line, curb, curbAlt
 //              (null = el color del looping), hull, rail, accentRails, frame, spine, plate, plateAlt, lip, sign, glow }
 //              (loopings.js; en laboratorio, sin visto bueno)
-//   ramp     { kind ('basalt' | 'wood' | 'ice' | 'stadium'), slab y inset (m: losa y apoyo metido), speed (flechas, m/s), deck, edge, under,
+//   ramp     { kind ('basalt' | 'wood' | 'ice' | 'stadium' | 'timber' | 'bridge'), slab y inset (m: losa y apoyo metido), speed (flechas, m/s), deck, edge, under,
 //              support, arrow, arrowGlow, accent, accentGlow, stripeA y stripeB (labio), seam } (rampas.js; en laboratorio)
-//   boost    { kind ('ice' | 'planks' | 'cyber' | 'ascii' | 'sign' | 'fair' | 'stadium' | 'racing'), base, baseAlt, arrow, arrowEdge, frame, frameAlt, accent,
+//   boost    { kind ('ice' | 'planks' | 'cyber' | 'ascii' | 'sign' | 'fair' | 'stadium' | 'racing' | 'dust' | 'arcade'), base, baseAlt, arrow, arrowEdge, frame, frameAlt, accent,
 //              speed, glow, pulse (pulso del hoyo 15) } (aceleradores.js; en laboratorio)
 //   pit      { wall (paradas [profundidad m, color, brillo]), shadeJitter, floor { color, glow, open (sin fondo: se ve el modelo) }, veins { count por calidad, len,
 //              width, color, glow }, icicles { count por calidad, len [min, max], radius, color, tip, glow }, rim (remate de aviso:
@@ -51,11 +54,24 @@
 //              laboratorio). Conchas solo en beach y beachNight, hojas solo en autumn y jungle, matas de césped (turf) solo
 //              en stadium, glitch solo en neón
 //   portal   { in, out } (colores de la entrada y la salida del portal; sin ficha, morado y naranja, course.js)
+//            con kind: 'arch', vórtice en pie dentro de un arco (portalArco.js): a (entrada) y b (salida) son { rim (plasma del
+//              borde), arm y armB (brazos), hot (hebras claras), deep (núcleo), spark (chispas) }, y el paso de la bola usa in y out
+//            con kind: 'mirror', espejo de pie con marco dorado (portalEspejo.js): a y b son { rim (borde y luz), arm y armB (remolino),
+//              hot (plata clara), deep (fondo), gold y goldDark (marco), wood (trasera), gem (piedra), wax y flame (velas) }
+//            con kind: 'cage', jaula montacargas (portalJaula.js): a y b son { iron, rust, frost, glow } (glow: la luz que sube)
+//   cupSouls { r (radio, m), color, hot, frost, shade, strength (0..1), speed (vidas/s) } (almas que se traga el hoyo)
+//   cupSwirl { r (radio, m), color, hot, strength (0..1), speed (vueltas/s), light, lightPower } (espiral de luz tenue
+//              alrededor del hoyo, espiralHoyo.js; sin ficha no hay)
 //   walls    { kind ('stadium'), housing (carcasa), top (cara de arriba), trim (filo y tapa del poste), stripe (azul de los
 //              testeros y del poste), lane (línea de LED de arriba y anillo oro del poste), screens[3] (fondo de cada
 //              anuncio), ink[3] (texto de cada anuncio), glow } (vallas LED, stadiumWalls.js; y sus postes, wallCorners.js)
 //            { kind ('space'), hull y hullDark (casco), stripeA y stripeB (franja de aviso), led (tira del filo), glow }
 //              (mamparos de estación espacial, spaceWalls.js; y sus postes, wallCorners.js)
+//            { kind ('ashlar'), stones[] y cap[] (tonos de los sillares y de las losas de la tapa), mortar } (sillares.js)
+//            { kind ('rune'), stone, light y dark (sillería, remate y juntas), moss y mossAmt (0..1), carve (0..1, hondura de la
+//              greca), inlay (opcional: una pletina de este color en lugar de la greca) } (ruinas rúnicas, runeWalls.js, sobre la familia 'stone'; y sus esquinas, wallCorners.js)
+//            { kind ('arcade'), metal, metalLight (remates y cantos), metalDark (zócalo y juntas), glow (brillo del tubo; su color
+//              recorre el espectro) } (muros de recreativa, arcadeWalls.js; y sus postes, wallCorners.js)
 //            { kind ('casino'), wood y woodDark (caoba), brass y brassHi (latón), leather (cuero), glow } (barandilla de mesa
 //              de casino, casinoWalls.js; y sus postes de latón, wallCorners.js)
 
@@ -233,32 +249,24 @@ export const THEME_DECOR = {
     clouds: { top: 0x5c3a36, belly: 0x2e1a1a, rim: 0xc8602c, y: [9, 15], r: [70, 92], puff: [3, 6], stretch: 1.3, height: 0.7, haze: 0.3 },
     ramp: { kind: 'basalt', slab: 0.06, inset: 0.04, speed: 0.9, deck: 0x2b2326, edge: 0x3b2d2b, under: 0x150e0e, support: 0x241b1b, arrow: 0xff7a1a, arrowGlow: 1.1, accent: 0xff5212, accentGlow: 0.9, stripeA: 0xffa53a, stripeB: 0x1a1414, seam: 0x0d0909 },
   },
-  // neón: estrellas blancas con algún destello de la paleta de su tema (theme.neon); sin nubes: las suyas son ASCII
+  // neón (Salón Arcade): metal azul noche y luces de recreativa; sin nubes: las suyas son ASCII
   neon: {
-    obstacles: { kind: 'neon', colors: [0x00f0ff, 0xff007f, 0xffd23f], body: 0x1a1830, trim: 0x2c2a4a, warn: [0xff007f, 0x16142a], glow: 0.9, warnGlow: 0.6 },
-    cupRim: { kind: 'tech', ring: 0x00f0ff, ringGlow: 0.7, a: 0x00f0ff, b: 0xff007f, c: 0xffd23f, tip: 0xffffff, glow: 0.6, pulse: 0.3 },
-    stars: { tints: [0xffffff, 0xffffff, 0x00f0ff, 0xff007f], band: 0.3, tilt: -0.4, size: 0.85, twinkle: 0.5 },
-    motes: { kind: 'neon', count: 120, color: 0x00f0ff, accent: 0xff007f, size: 0.16, rise: 0.25, sway: 0.3 },
-    // Looping Neón: pista oscura, bordillos y barandillas de luz cian, espinazo rosa
+    // rebotes magenta, cian y ámbar, como los tres de la mesa de las referencias
+    obstacles: { kind: 'arcade', colors: [0xff4fd8, 0x35d6ff, 0xffd07a], body: 0x232a4a, trim: 0x4a5580, warn: [0xffd07a, 0x161a30], glow: 0.9, warnGlow: 0.6 },
+    cupRim: { kind: 'arcade', ring: 0xffffff, ringGlow: 0.95, a: 0xffffff, b: 0x4dffb8, c: 0x35d6ff, tip: 0xffffff, glow: 0.7, pulse: 0.15 },
+    // muros de metal con tubo de neón (arcadeWalls.js): el color del tubo no va aquí, recorre el espectro
+    walls: { kind: 'arcade', metal: 0x3a446f, metalLight: 0x6f7db0, metalDark: 0x232a4c, glow: 1 },
+    stars: { tints: [0xffffff, 0xffffff, 0x35d6ff, 0xff4fd8], band: 0.3, tilt: -0.4, size: 0.85, twinkle: 0.5 },
+    motes: { kind: 'neon', count: 120, color: 0x35d6ff, accent: 0xff4fd8, size: 0.16, rise: 0.25, sway: 0.3 },
     loop: {
-      kind: 'neon', colors: [0x00f0ff, 0xff007f, 0xffd23f], bed: 0x161c3c, line: 0xffffff, curb: 0x1c2248, curbAlt: null, hull: 0x101428,
-      rail: 0x00f0ff, accentRails: true, frame: 0x2a3158, spine: 0xff007f, plate: 0x1c2030, plateAlt: 0x323a54, lip: 0x2a3158, sign: 0x0c0e1e, glow: 0.9,
+      kind: 'neon', colors: [0x35d6ff, 0xff4fd8, 0x9a5cff], bed: 0x1a2248, line: 0xffffff, curb: 0x2b3357, curbAlt: null, hull: 0x12162e,
+      rail: 0x35d6ff, accentRails: true, frame: 0x343d68, spine: 0x9a5cff, plate: 0x1e2444, plateAlt: 0x343d68, lip: 0x343d68, sign: 0x0e1126, glow: 0.9,
     },
-    boost: { kind: 'ascii', base: 0x03070f, baseAlt: 0x0a2230, arrow: 0x00f0ff, arrowEdge: 0xe8feff, frame: 0x00f0ff, frameAlt: 0x0a1626, accent: 0xff007f, speed: 1.6, glow: 0.8, pulse: false },
-    bunker: { snow: false, tint: 0x5a5470, glow: 0.22, glowColor: 0x6a64a0, height: 0.03, rim: 0.7, damp: [0, 1], grain: [0.22, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0x8a8070, b: 0x6a6256 }, glitch: { amount: 0.6, band: 9, shift: 0.05, speed: 1.4, a: 61695, b: 0xff007f } },
-  },
-  neonPink: {
-    obstacles: { kind: 'neon', colors: [0xff007f, 0x00ffa3, 0x8a5cff], body: 0x20142c, trim: 0x38244a, warn: [0x00ffa3, 0x1a1024], glow: 0.9, warnGlow: 0.6 },
-    cupRim: { kind: 'tech', ring: 0xff007f, ringGlow: 0.7, a: 0xff007f, b: 0x00ffa3, c: 0x8a5cff, tip: 0xffffff, glow: 0.6, pulse: 0.3 },
-    stars: { tints: [0xffffff, 0xffffff, 0xff007f, 0x00ffa3], band: 0.3, tilt: 0.6, size: 0.85, twinkle: 0.5 },
-    motes: { kind: 'neon', count: 120, color: 0xff4fd8, accent: 0x00ffa3, size: 0.16, rise: 0.25, sway: 0.3 },
-    // Doble Looping: el primero rosa y el segundo menta (los colores de sus luces), espinazo violeta
-    loop: {
-      kind: 'neon', colors: [0xff007f, 0x00ffa3, 0x8a5cff], bed: 0x1e1230, line: 0xffffff, curb: 0x2a1840, curbAlt: null, hull: 0x140a22,
-      rail: 0xff007f, accentRails: true, frame: 0x38244a, spine: 0x8a5cff, plate: 0x201628, plateAlt: 0x3a2a4e, lip: 0x38244a, sign: 0x120a1c, glow: 0.9,
-    },
-    boost: { kind: 'sign', base: 0x0e0418, baseAlt: 0x3a0a2c, arrow: 0xff007f, arrowEdge: 0xfff0f8, frame: 0x00ffa3, frameAlt: 0x160a24, accent: 0x8a5cff, speed: 1.4, glow: 0.9, pulse: false },
-    bunker: { snow: false, tint: 0x5c4470, glow: 0.22, glowColor: 0x80508c, height: 0.03, rim: 0.7, damp: [0, 1], grain: [0.22, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0x8a8070, b: 0x6a6256 }, glitch: { amount: 0.6, band: 9, shift: 0.05, speed: 1.4, a: 0xff007f, b: 65443 } },
+    // placa de metal con flechas ámbar
+    boost: { kind: 'arcade', base: 0x14182f, baseAlt: 0x3a2a1c, arrow: 0xffd07a, arrowEdge: 0xfff4dc, frame: 0x56618f, frameAlt: 0x232a4a, accent: 0xff4fd8, speed: 1.6, glow: 0.9, pulse: false },
+    // túnel de pinball: entrada magenta y salida cian
+    portal: { kind: 'arcade', in: 0xff4fd8, out: 0x35d6ff },
+    bunker: { snow: false, tint: 0x5a5470, glow: 0.22, glowColor: 0x6a64a0, height: 0.03, rim: 0.7, damp: [0, 1], grain: [0.22, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0x8a8070, b: 0x6a6256 }, glitch: { amount: 0.6, band: 9, shift: 0.05, speed: 1.4, a: 0x35d6ff, b: 0xff4fd8 } },
   },
   cyber2078: {
     obstacles: { kind: 'neon', colors: [0x00f0ff, 0xff007f, 0xffd23f], body: 0x1a1830, trim: 0x2c2a4a, warn: [0xffd23f, 0x16142a], glow: 0.9, warnGlow: 0.6 },
@@ -317,6 +325,138 @@ export const THEME_DECOR = {
     portal: { in: 0x3ff4ff, out: 0xeafcff },
     // mamparos de casco (spaceWalls.js) y sus postes (wallCorners.js)
     walls: { kind: 'space', hull: 0x3a4352, hullDark: 0x232a36, stripeA: 0xffc21f, stripeB: 0x15171c, led: 0x3ff4ff, glow: 1 },
+  },
+  // La Galaxia Arcoíris: latón y luz fría, como las barandillas de la cinta; el ámbar marca lo que se mueve. Las piezas van
+  // oscuras para que destaquen sobre las bandas de color
+  galaxia: {
+    obstacles: { kind: 'neon', colors: [0xffd86b, 0x6fe3ff, 0xeaf6ff], body: 0x2a2f4a, trim: 0xc9a45c, warn: [0xffb43a, 0x14182c], glow: 0.8, warnGlow: 0.5 },
+    cupRim: { kind: 'stars', ring: 0xffffff, ringGlow: 0.8, a: 0xffd86b, b: 0x6fe3ff, c: 0xeaf6ff, tip: 0xffffff, glow: 0.6, pulse: 0.3 },
+    loop: {
+      kind: 'neon', colors: [0xffc46b, 0x6bd5ff, 0xff7ad9], bed: 0x181c34, line: 0xeaf6ff, curb: 0xc9a45c, curbAlt: 0x6fe3ff, hull: 0x12162a,
+      rail: 0xeaf6ff, accentRails: true, frame: 0x2a2f4a, spine: 0xc9a45c, plate: 0x1e2340, plateAlt: 0x343b62, lip: 0x2a2f4a, sign: 0x12162a, glow: 0.8,
+    },
+    ramp: { kind: 'ice', slab: 0.05, inset: 0.04, speed: 1.1, deck: 0x232845, edge: 0xc9a45c, under: 0x12162a, support: 0xc9a45c, arrow: 0xffd86b, arrowGlow: 0.9, accent: 0x6fe3ff, accentGlow: 0.6, stripeA: 0xffb43a, stripeB: 0x14182c, seam: 0x343b62 },
+    boost: { kind: 'ice', base: 0x232845, baseAlt: 0x171b33, arrow: 0xffd86b, arrowEdge: 0xffffff, frame: 0xc9a45c, frameAlt: 0x8a6f3c, accent: 0x6fe3ff, speed: 1.8, glow: 0.8, pulse: false },
+    bunker: { snow: false, tint: 0x3a2f7a, glow: 0.4, glowColor: 0x9a8cff, height: 0.02, rim: 0.8, damp: [0, 1], grain: [0.2, 140], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xffffff, b: 0xffffff }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  // Islas en las Nubes: ruinas de piedra clara, cristal cian y oro viejo. El cian es el del cristal de la fuente y el
+  // portal de la salida; el oro marca lo que se mueve
+  skyIsles: {
+    obstacles: { kind: 'totem', colors: [0x35d6ff, 0x7be9ff, 0x2fb4f0], body: 0xd8ccb0, trim: 0xf2c65a, wood: 0x8d8270, warn: [0xf2b43a, 0x5b5346], glow: 0.7, warnGlow: 0.2 },
+    cupRim: { kind: 'sunburst', ring: 0xffffff, ringGlow: 0.7, a: 0xf2c65a, b: 0xfff3cf, c: 0x35d6ff, tip: 0xffffff, glow: 0.5, pulse: 0.3 },
+    ramp: { kind: 'ice', slab: 0.05, inset: 0.05, speed: 0.8, deck: 0xcfc4aa, edge: 0xf2c65a, under: 0x7d735f, support: 0xa79b82, arrow: 0x35d6ff, arrowGlow: 0.9, accent: 0x7be9ff, accentGlow: 0.6, stripeA: 0xe6dcc2, stripeB: 0xd9a23a, seam: 0xa79b82 },
+    bunker: { snow: false, tint: 0xf3dfae, glow: 0.05, glowColor: 0xfff0cc, height: 0.05, rim: 0.85, damp: [0, 1], grain: [0.08, 90], deco: { shape: 'none', density: 0, size: 0.04, scale: 3, a: 0xffffff, b: 0xffffff }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  // El Gran Cañón: madera curtida, hierro forjado y piedra gris cálida sobre roca roja; el dorado del polvo marca lo que
+  // empuja. Los mismos colores de madera, hierro y piedra que el modelo (01-TOOLS/blender/canon)
+  granCanon: {
+    obstacles: { kind: 'mine', colors: [0xa8604a, 0x9a5642, 0xe0a83a], body: 0xa8604a, trim: 0xd9a888, wood: 0x7c6048, warn: [0xd8b484, 0x5e4030], glow: 0.12, warnGlow: 0 },
+    cupRim: { kind: 'sunburst', ring: 0xffffff, ringGlow: 0.3, a: 0xf2dcb0, b: 0xc8452c, c: 0x8a3a26, tip: 0xfff2d8, glow: 0.05, pulse: 0 },
+    loop: {
+      kind: 'barrel', colors: [0xc8452c, 0xe0a83a, 0xf2dcb0], bed: 0x407c2a, line: 0x4e8c34, curb: 0x957558, curbAlt: 0x806148, hull: 0x86694f,
+      rail: 0x6b5341, accentRails: false, frame: 0x6c737e, spine: 0x6b5341, plate: 0x6c737e, plateAlt: 0x50565f, lip: 0xaab0b8, sign: 0xf6e3b4, glow: 0,
+    },
+    ramp: { kind: 'timber', slab: 0.05, inset: 0.05, speed: 0.8, deck: 0x957558, edge: 0x6b5341, under: 0x2c1a10, support: 0x6b5341, arrow: 0xf6e3b4, arrowGlow: 0.05, accent: 0x6c737e, accentGlow: 0, stripeA: 0x6b5341, stripeB: 0x26150d, seam: 0x3a2214 },
+    boost: { kind: 'dust', base: 0xa87e58, baseAlt: 0x8a6244, arrow: 0xfff3d2, arrowEdge: 0x4a2a1a, frame: 0x6b5341, frameAlt: 0x50565f, accent: 0xf6d896, speed: 1.6, glow: 0.3, pulse: false },
+    bunker: { snow: false, tint: 0xf6e2b8, glow: 0.05, glowColor: 0xffe8c0, height: 0.05, rim: 0.6, damp: [0.05, 1.3], grain: [0.14, 90], deco: { shape: 'pebble', density: 0.07, size: 0.035, scale: 3, a: 0xb06a48, b: 0xc9a27c }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+    walls: { kind: 'ashlar', stones: [0x9c8064, 0xa68a6c, 0x8e7258, 0xae9274, 0x96785c], cap: [0xae9474, 0xa48a6a, 0xb69c7c], mortar: 0x5e4836 },
+  },
+  // El Umbral Rúnico: piedra gris pizarra con musgo y tallas que brillan. El cian y el violeta son magia; el rosa marca lo
+  // que se mueve (los cubos de la calle este)
+  runas: {
+    obstacles: { kind: 'rune', colors: [0xff7fa6, 0xf07fc8, 0xff8f9e], body: 0x5c6167, trim: 0x8c9399, warn: [0x4fd8ff, 0x2e3237], glow: 1.1, warnGlow: 0.7 },
+    cupRim: { kind: 'vortex', ring: 0xf4eeff, ringGlow: 0.35, a: 0xb77bff, b: 0x7f5fd8, c: 0x4fd8ff, tip: 0xe6d6ff, glow: 0.55, pulse: 0.25 },
+    cupSwirl: { r: 1.15, color: 0xa78bff, hot: 0xe9dcff, strength: 0.5, speed: 0.35, light: 0xa27bff, lightPower: 0.9 },
+    motes: { kind: 'firefly', dual: true, count: 90, color: 0x5fe0ff, accent: 0xb06bff, size: 0.2, rise: 0.05, sway: 0.8 },
+    walls: { kind: 'rune', stone: 0x72757a, light: 0x9b9ea1, dark: 0x32353a, moss: 0x43592f, mossAmt: 0.5, carve: 0.6 },
+    loop: {
+      kind: 'night', colors: [0x4fd8ff, 0xb77bff, 0xe95bd9], bed: 0x2e3237, line: 0x9fe9ff, curb: 0x5c6167, curbAlt: 0x8c9399, hull: 0x24282c,
+      rail: 0x8c9399, accentRails: true, frame: 0x3a4046, spine: 0x5c6167, plate: 0x2e3237, plateAlt: 0x454b51, lip: 0x5c6167, sign: 0x24282c, glow: 0.7,
+    },
+    ramp: { kind: 'basalt', slab: 0.06, inset: 0.05, speed: 0.7, deck: 0x565c62, edge: 0x8c9399, under: 0x24282c, support: 0x3f454b, arrow: 0x4fd8ff, arrowGlow: 0.8, accent: 0xb77bff, accentGlow: 0.6, stripeA: 0x8c9399, stripeB: 0x2e3237, seam: 0x33383d },
+    boost: { kind: 'rune', base: 0x353b42, baseAlt: 0x20252b, arrow: 0x2bb4e0, arrowEdge: 0x7fe0f5, frame: 0x4b5259, frameAlt: 0x23282d, accent: 0xb77bff, speed: 0.9, glow: 0.35, pulse: false },
+    pit: { wall: [[0, 0x5c6167, 0.02], [0.15, 0x454b51, 0], [0.5, 0x2a3234, 0], [1, 0x18211f, 0.05], [1.6, 0x23403e, 0.2], [2.2, 0x3f6f6c, 0.35]], shadeJitter: 0.12, floor: { color: 0x3f6f6c, glow: 0.35 }, veins: { count: { low: 1, medium: 2, high: 3 }, len: 0.5, width: 0.02, color: 0x4fd8ff, glow: 0.8 }, icicles: { count: { low: 0, medium: 0, high: 0 }, len: [0.1, 0.2], radius: 0.03, color: 0x4d7a2e, tip: 0x6f9a3e, glow: 0 }, rim: { width: 0.18, edgeW: 0.03, stripe: 0.3, slant: 0, jag: 0.03, a: 0x8c9399, aGlow: 0, b: 0x5c6167, bGlow: 0, edge: 0x4fd8ff, edgeGlow: 0.5 }, pulse: { speed: 0.6, amount: 0.25 } },
+    // musgo húmedo: frena como la arena
+    bunker: { snow: false, tint: 0x64863f, glow: 0.02, glowColor: 0x5f9a4a, height: 0.045, rim: 0.7, damp: [0.75, 1.6], grain: [0.3, 70], deco: { shape: 'pebble', density: 0.1, size: 0.035, scale: 3, a: 0x7a828a, b: 0x565c62 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+    // vórtice en pie dentro de un arco de piedra (assets/portalArco.js); in y out, también las partículas y la onda del paso
+    portal: {
+      in: 0x8f6bff, out: 0x4fd8ff, kind: 'arch',
+      a: { rim: 0x9a6bff, arm: 0x7a5cff, armB: 0x8fa8ff, hot: 0xe2d8ff, deep: 0x0c0626, spark: 0xb79bff },
+      b: { rim: 0x3fcfff, arm: 0xe95bd9, armB: 0x7f6bff, hot: 0xffd6f6, deep: 0x090a2c, spark: 0x8fe6ff },
+    },
+  },
+  // La Mansión Encantada: piedra gris azulada, hierro negro y latón viejo. El naranja es de velas y ventanas; el verde y el
+  // violeta, de los espíritus
+  mansion: {
+    // colors: la marca que brilla en lápidas y cruces, y el bajo de la sábana de cada fantasma
+    obstacles: { kind: 'mansion', colors: [0xa98bff, 0x7dffb0, 0xffb052], body: 0xa0a4ba, trim: 0xd0d3e2, warn: [0xe0a944, 0x4c4859], glow: 0.7, warnGlow: 0.25 },
+    // árbol de rebote (course.trees): corteza muerta y cara de calabaza (assets/arbolMuerto.js)
+    deadTree: { bark: 0x8a7d9c, dark: 0x4a4258, moss: 0x5f8260, glow: 0xffa03c },
+    // círculo de espiritismo en oro y violeta
+    cupRim: { kind: 'stars', ring: 0xfff6e0, ringGlow: 0.5, a: 0xf2c05a, b: 0xb48cff, c: 0x7dffb0, tip: 0xfff0c8, glow: 0.65, pulse: 0.3 },
+    // luz tenue de velas alrededor; con ella, el dibujo del aro sigue el embudo de la cripta
+    cupSwirl: { r: 1.1, color: 0xffb060, hot: 0xffe6b8, strength: 0.35, speed: 0.2, light: 0xffa650, lightPower: 0.9 },
+    stars: { tints: [0xffffff, 0xcfd8ff, 0xe6d8ff], band: 0.35, tilt: 0.5, size: 0.8, twinkle: 0.45 },
+    // fuegos fatuos: unos verdes y otros violetas
+    motes: { kind: 'firefly', dual: true, count: 70, color: 0x8dffc8, accent: 0xb48cff, size: 0.24, rise: 0.06, sway: 0.9 },
+    walls: { kind: 'rune', stone: 0x7d7b90, light: 0xb0aec4, dark: 0x343140, moss: 0x3f5a42, mossAmt: 0.25, carve: 0.6, inlay: 0xf0bc58 },
+// puente roto del foso: tablas viejas con clavos de hierro; la punta astillada, clara, dice dónde acaba
+    ramp: { kind: 'bridge', slab: 0.06, inset: 0.05, speed: 0.8, deck: 0x8a6a52, edge: 0x6b4e3c, under: 0x1c1418, support: 0x5a4236, arrow: 0xffcf7a, arrowGlow: 0.55, accent: 0x34323c, accentGlow: 0.3, stripeA: 0xe8c890, stripeB: 0x140e12, seam: 0x1c1214 },
+    boost: { kind: 'ice', base: 0x0c100e, baseAlt: 0x050706, arrow: 0x3dff7c, arrowEdge: 0xd6ffe2, frame: 0x2fd468, frameAlt: 0x12522c, accent: 0x9dffbe, speed: 1.8, glow: 0.8, pulse: false },
+    // fosa: piedra arriba, tierra negra y niebla verde al fondo; el borde lleva un filo verde para verlo a tiempo
+    pit: { wall: [[0, 0x6a6878, 0.02], [0.15, 0x5a5668, 0.03], [0.5, 0x4a4452, 0.08], [1, 0x343a3c, 0.12], [1.6, 0x26503e, 0.3], [2, 0x2c6048, 0.4]], shadeJitter: 0.14, floor: { color: 0x2c6048, glow: 0.4 }, veins: { count: { low: 1, medium: 2, high: 3 }, len: 0.45, width: 0.022, color: 0x6b5a3f, glow: 0 }, icicles: { count: { low: 0, medium: 0, high: 0 }, len: [0.1, 0.2], radius: 0.03, color: 0x6b5a3f, tip: 0x8a7550, glow: 0 }, rim: { width: 0.18, edgeW: 0.03, stripe: 0.3, slant: 0, jag: 0.03, a: 0xa3a1b4, aGlow: 0, b: 0x5d5a6b, bGlow: 0, edge: 0x7dffb0, edgeGlow: 0.55 }, pulse: { speed: 0.6, amount: 0.25 } },
+    // tierra removida de tumba, con piedrecillas y astillas de hueso
+    bunker: { snow: false, tint: 0x927a60, glow: 0.05, glowColor: 0xb08a68, height: 0.05, rim: 0.62, damp: [0.45, 1.5], grain: [0.3, 60], deco: { shape: 'pebble', density: 0.1, size: 0.035, scale: 3, a: 0xd8cfb8, b: 0x6a5a4c }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+    // espejo de pie (assets/portalEspejo.js); in y out, también las partículas y la onda del paso
+    portal: {
+      in: 0xb79bff, out: 0x9fe8ff, kind: 'mirror',
+      a: { rim: 0xa98bff, arm: 0xcfc4f5, armB: 0x7a5fd0, hot: 0xf6f2ff, deep: 0x150f2c, gold: 0xe0ae4a, goldDark: 0x7a5420, wood: 0x6b4838, gem: 0x9a6bff, wax: 0xf2e6cc, flame: 0xffb347 },
+      b: { rim: 0x8fd8ff, arm: 0xc4e2f2, armB: 0x5f7fd0, hot: 0xf2fbff, deep: 0x0d1430, gold: 0xe0ae4a, goldDark: 0x7a5420, wood: 0x6b4838, gem: 0x5fd0ff, wax: 0xf2e6cc, flame: 0xffb347 },
+    },
+  },
+  // El Barco del Kraken: madera cálida, latón e hierro. El verde venenoso es del kraken; el azul, de las velas
+  barco: {
+    obstacles: { kind: 'ship', colors: [0xb8743c, 0xc4803f, 0xa86634], body: 0xb8743c, trim: 0x6a7078, wood: 0x9a5c30, warn: [0xe0ae4a, 0x5a3420], glow: 0.05, warnGlow: 0.18 },
+    // rosa de los vientos en oro y azul
+    cupRim: { kind: 'stars', ring: 0xffffff, ringGlow: 0.4, a: 0xf2c05a, b: 0x3f86e0, c: 0xc8342c, tip: 0xfff0c8, glow: 0.4, pulse: 0.2 },
+    clouds: { top: 0x8a7a94, belly: 0x3e3c54, rim: 0xff9a56, y: [9, 15], r: [70, 92], puff: [2.8, 5.6], stretch: 2.1, height: 0.42, haze: 0.3 },
+    motes: { kind: 'firefly', count: 40, color: 0xffd08a, accent: 0xffffff, size: 0.12, rise: 0.03, sway: 0.6 },
+    // el molino de este tema es un tentáculo que golpea la cubierta (assets/kraken.js)
+    mill: { kind: 'tentacle' },
+    ramp: { kind: 'bridge', slab: 0.06, inset: 0.05, speed: 0.8, deck: 0xb07a48, edge: 0x7d4f2c, under: 0x24140c, support: 0x6b4226, arrow: 0xffe6a8, arrowGlow: 0.35, accent: 0xe0ae4a, accentGlow: 0.15, stripeA: 0xe8c890, stripeB: 0x3a2214, seam: 0x3a2214 },
+    boost: { kind: 'planks', base: 0x7a4c2a, baseAlt: 0x5e3a20, arrow: 0xffd76a, arrowEdge: 0xe08a2c, frame: 0xc9973e, frameAlt: 0x7d4f2c, accent: 0xfff0b8, speed: 1.6, glow: 0.45, pulse: false },
+    // arena de los sacos de lastre
+    bunker: { snow: false, tint: 0xecd29a, glow: 0.05, glowColor: 0xffe2a8, height: 0.05, rim: 0.62, damp: [0.08, 1.3], grain: [0.16, 90], deco: { shape: 'pebble', density: 0.05, size: 0.03, scale: 3, a: 0xb89468, b: 0xd8c094 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  // La Fortaleza de los Espectros: gris pizarra, azul acero y óxido oscuro. El azul pálido (escarcha) marca siempre lo que
+  // golpea o lo que lleva a otro sitio
+  fortaleza: {
+    // colors: la escarcha de rejas, péndulos y espectro. body: piedra; trim: óxido
+    obstacles: { kind: 'prison', colors: [0xaee0ff, 0xc6eaff, 0x93d2f7], body: 0x6d7883, trim: 0x8a5a42, warn: [0xb9e4fb, 0x39424b], glow: 0.55, warnGlow: 0.3 },
+    // hielo gris azulado, agarrado a la losa: escarcha en el filo y poco brillo (el cielo reflejado parecía una pegatina)
+    ice: { deep: 0x8fb0c2, pale: 0xb4cdd9, frost: 0xf2f8fb, rough: 0.34, env: 0.4 },
+    // sin aro ni dibujo: la misma piedra hasta el filo del hoyo
+    cupRim: { plain: true, kind: 'frost', ring: 0xf4fcff, ringGlow: 0.85, a: 0x9bd8f8, b: 0x5f9cc4, c: 0x7cc4ec, tip: 0xe6f7ff, glow: 0.6, pulse: 0.25 },
+    // almas que giran sobre la losa y se traga el hoyo
+    cupSouls: { r: 1.55, color: 0x5aa6cc, hot: 0xa9ddf5, frost: 0x8fcdec, shade: 0x0a141c, strength: 0.9, speed: 0.11 },
+    // aguanieve y bruma: motas pálidas que derivan
+    motes: { kind: 'firefly', count: 60, color: 0xc4def0, accent: 0xffffff, size: 0.12, rise: 0.05, sway: 0.9 },
+    // el molino de este tema es un rastrillo (assets/rastrillo.js)
+    mill: { kind: 'portcullis', iron: 0x59626b, rust: 0x8a5a42, frost: 0xb9e4fb, glow: 0.7 },
+    // losas partidas del puente; en las juntas y en el labio, escarcha en vez de lava
+    ramp: { kind: 'basalt', slab: 0.06, inset: 0.05, speed: 0.8, deck: 0x6a747e, edge: 0x525b64, under: 0x1b2026, support: 0x454e57, arrow: 0xd8f1ff, arrowGlow: 0.6, accent: 0x8cc8ea, accentGlow: 0.35, stripeA: 0xc6eaff, stripeB: 0x232a31, seam: 0x2a3138 },
+    // foso: sillería que se pierde en la niebla; el filo de escarcha lo enseña a tiempo
+    pit: { wall: [[0, 0x6c7680, 0.04], [0.15, 0x545d66, 0.03], [0.5, 0x39414a, 0.03], [1, 0x272e35, 0.05], [1.6, 0x46545f, 0.15], [2, 0x5c6d7a, 0.25]], shadeJitter: 0.16, floor: { color: 0x5c6d7a, glow: 0.25 }, veins: { count: { low: 0, medium: 1, high: 2 }, len: 0.4, width: 0.02, color: 0x9fcbe6, glow: 0.1 }, icicles: { count: { low: 5, medium: 8, high: 12 }, len: [0.1, 0.26], radius: 0.025, color: 0xa8d4ec, tip: 0xecf9ff, glow: 0.25 }, rim: { width: 0.18, edgeW: 0.03, stripe: 0.32, slant: 0, jag: 0.03, a: 0x8c98a3, aGlow: 0.02, b: 0x47515a, bGlow: 0, edge: 0xaee0ff, edgeGlow: 0.55 }, pulse: { speed: 0.6, amount: 0.15 } },
+    // escombros: cascotes de sillar sobre polvo gris
+    bunker: { snow: false, tint: 0x99a2aa, glow: 0.05, glowColor: 0xb9c8d4, height: 0.05, rim: 0.6, damp: [0.35, 1.4], grain: [0.3, 55], deco: { shape: 'pebble', density: 0.1, size: 0.04, scale: 3, a: 0xc2cad1, b: 0x4d565f }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+    // solo si el modelo, que trae los muros, no carga
+    walls: { kind: 'ashlar', stones: [0x66707a, 0x5a646e, 0x727d87, 0x505a63, 0x6b7680], cap: [0x86919c, 0x7a858f, 0x8f9ba6], mortar: 0x2f363d },
+    // jaula montacargas (assets/portalJaula.js); in y out, también las partículas y la onda del paso
+    portal: {
+      in: 0x8fd2f7, out: 0xa9cfe2, kind: 'cage',
+      a: { iron: 0x68727c, rust: 0x8f5c42, frost: 0xb9e4fb, glow: 0x7fd0ff },
+      b: { iron: 0x68727c, rust: 0x8f5c42, frost: 0xbfe2f4, glow: 0x86bcd8 },
+    },
   },
 };
 

@@ -326,52 +326,37 @@ export const THEMES = {
     floaters: { color: 0xff8a3a, count: 180, size: 0.06, speed: 0.7, glow: true },
     eruption: true, // columna de ceniza y brasas (assets/eruption.js)
   },
-  // neón: pista oscura con bordes de luz (neon son los colores de las luces)
+  // neón (Salón Arcade): máquina recreativa de los 80. Metal azul noche, tubos de luz y un atardecer de índigo a rosa con
+  // sol coral. `neon`: cian, magenta, violeta, ámbar y menta. El suelo es casi negro azulado con una rejilla tenue
+  // (`floorGrid`), pero siempre más claro que el vacío: la pista, la bola blanca y el hoyo se distinguen
   neon: {
-    rim: [0x00f0ff, 0xff007f],
-    sound: 'crickets',
-    skyTop: 0x04010a,
-    skyHorizon: 0x200742,
-    sunColor: 0x00f0ff,
-    sunIntensity: 1.2,
-    sunDir: [-0.3, 0.8, 0.4],
-    ambient: 0.5,
-    groundLow: 0x0a0417,
-    groundMid: 0x14082b,
-    groundHigh: 0x1e0d3d,
-    grass: ['#00f0ff', '#0099cc'],
+    rim: [0x35d6ff, 0xff4fd8],
+    sound: 'arcade',
+    sfxSet: 'arcade',
+    music: 'arcade',
+    skyTop: 0x0d0a33,
+    skyHorizon: 0x8a2f86,
+    sunColor: 0xff8a6b,
+    sunIntensity: 1.35,
+    sunDir: [-0.35, 0.38, -0.75], // bajo, al fondo: el sol coral entra en el cielo que ve la cámara
+    // relleno azul: con la luz rosa del horizonte el metal y el suelo salían negros
+    ambient: 1.5,
+    hemiSky: 0x8f9dff,
+    hemiGround: 0x2c2a66,
+    groundLow: 0x07061a,
+    groundMid: 0x120b30,
+    groundHigh: 0x22124a,
+    grass: ['#1d2850', '#1a2449'],
+    floorGrid: { line: '#5a78c8', alpha: 0.42, width: 3, step: 1 },
     terrainOffset: -0.6,
     waterLevel: -1.6,
-    water: 0x00b8ff,
+    water: 0x7a4cff,
     trees: ['rockpile'],
     flowers: false,
-    clouds: 0x200a3d,
+    clouds: 0x3a1a5c,
     stars: true,
-    floaters: { color: 0x00f0ff, count: 120, size: 0.07, speed: 0.25, glow: true },
-    neon: [0x00f0ff, 0xff007f, 0xffd23f],
-  },
-  neonPink: {
-    rim: [0xff007f, 0x00ffa3],
-    sound: 'crickets',
-    skyTop: 0x060114,
-    skyHorizon: 0x420738,
-    sunColor: 0xff2bd6,
-    sunIntensity: 1.2,
-    sunDir: [0.4, 0.75, 0.4],
-    ambient: 0.5,
-    groundLow: 0x0e0417,
-    groundMid: 0x1b0829,
-    groundHigh: 0x290d3a,
-    grass: ['#ff007f', '#b80055'],
-    terrainOffset: -0.6,
-    waterLevel: -1.6,
-    water: 0x8a2bff,
-    trees: ['rockpile'],
-    flowers: false,
-    clouds: 0x3d0a3d,
-    stars: true,
-    floaters: { color: 0xff4fd8, count: 120, size: 0.07, speed: 0.25, glow: true },
-    neon: [0xff007f, 0x00ffa3, 0x8a5cff],
+    floaters: { color: 0x35d6ff, count: 120, size: 0.07, speed: 0.25, glow: true },
+    neon: [0x35d6ff, 0xff4fd8, 0x9a5cff, 0xffd07a, 0x4dffb8],
   },
   // noche de verano en el prado: farolillos de papel alrededor de la pista y guirnaldas
   gardenNight: {
@@ -580,6 +565,270 @@ export const THEMES = {
     // un poco más de exposición: la cubierta de metal oscuro se lee bien con el Sol duro
     exposure: 1.15,
     // reparto fijo (no plantan hierba: flora.grass 0); así no depende de las estrellas
+    grassMix: 'meadow', attractions: 'night',
+  },
+  // Islas en las Nubes (hoyo 23): islas de piedra sobre un mar de nubes en una mañana dorada. Azul intenso arriba y bruma
+  // clara en el horizonte, sol cálido desde la izquierda y por detrás (la cara de las islas que se ve al jugar queda
+  // iluminada) y relleno azul del cielo. Las islas y su vegetación son del modelo; el mar de nubes, de marNubes.js
+  skyIsles: {
+    sound: 'wind',
+    skyTop: 0x2580e6,
+    skyHorizon: 0xc0e2ff,
+    skyEven: true, // mismo cielo con y sin resplandor (Alto y Medio)
+    sunColor: 0xffe2b0,
+    sunIntensity: 3.3,
+    sunDir: [-0.62, 0.62, 0.36],
+    // el cielo se dibuja primero: si no, taparía el mar de nubes y las islas lejanas (a más de 180 m)
+    skyFirst: true,
+    ambient: 0.85,
+    hemiSky: 0xbfdcff,
+    hemiGround: 0x8fa3b8,
+    fill: { color: 0x9cc8ff, intensity: 0.5, dir: [10, 5, -12] },
+    groundLow: 0x5f8f3c,
+    groundMid: 0x6fae45,
+    groundHigh: 0x8cc95a,
+    grass: ['#63b233', '#57a52c'],
+    terrainOffset: -0.4,
+    waterLevel: -6,
+    trees: ['round'],
+    leaves: [0x4fa32f, 0x69b83a, 0x86c94a, 0x3c8a2c],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    // alturas en metros respecto a la salida: y, el nivel medio de las nubes
+    cloudSea: { y: -11, light: 0xffffff, warm: 0xffe9cc, shade: 0x86aee0, deep: 0x5f93d6 },
+    fogNear: 110,
+    fogFar: 620,
+    grassMix: 'lush', attractions: 'day',
+  },
+  // El Gran Cañón: tarde en el Gran Cañón. Sol dorado a unos 35° por la izquierda y algo por detrás de la salida (entra en
+  // el tonel, que mira de lado): sombras largas hacia la derecha, con un relleno frío y sin sombras del lado contrario y el
+  // rebote rojizo de la roca por debajo. La bruma anaranjada funde el fondo del cañón y las mesas lejanas (el modelo llega
+  // a unos 150 m). La roca, los puentes y el atrezo son del modelo (01-TOOLS/blender/canon)
+  granCanon: {
+    sound: 'wind',
+    skyTop: 0xe6cdb4,
+    skyHorizon: 0xffc88c,
+    skyAway: 0xffb988,
+    skyEven: true,
+    skyFirst: true, // las mesas lejanas están cerca de la cúpula del cielo (180 m)
+    sunColor: 0xffd6a4,
+    // sin pasarse: el tono de película (ACES) lava a rosa la roca roja en cuanto se quema
+    sunIntensity: 2.4,
+    exposure: 0.95,
+    sunDir: [-0.7, 0.56, 0.34],
+    ambient: 0.62,
+    hemiSky: 0xe6d8cc,
+    hemiGround: 0xa8603e,
+    fill: { color: 0xc3cde6, intensity: 0.4, dir: [12, 7, -7] },
+    groundLow: 0x8f5a48,
+    groundMid: 0xa86c54,
+    groundHigh: 0xc08c70,
+    grass: ['#45832f', '#3e782a'],
+    terrainOffset: -0.4,
+    waterLevel: -30,
+    trees: ['cactus', 'cactus', 'rockpile'],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    fogColor: 0xd9824e,
+    fogNear: 60,
+    fogFar: 330,
+    grassMix: 'lush', attractions: 'day',
+  },
+  // La Galaxia Arcoíris (hoyo 24): espacio profundo casi negro para que mande la cinta. Luz blanca alta desde la derecha y
+  // relleno turquesa desde la izquierda. La cinta, sus barandillas, los planetas, la nebulosa y las estrellas son del
+  // modelo (01-TOOLS/blender/galaxia)
+  galaxia: {
+    sound: 'space',
+    skyTop: 0x060818,
+    skyHorizon: 0x101738,
+    skyAway: 0x0a0e26,
+    skyFirst: true,
+    sunColor: 0xfff4e6,
+    sunIntensity: 2.1,
+    sunGlow: 0.3,
+    sunDir: [0.5, 0.72, 0.48], // no por detrás de la pista: el reflejo lavaba los colores de la cinta
+    ambient: 0.6,
+    hemiSky: 0x9fb4ff,
+    hemiGround: 0x2a1a48,
+    fill: { color: 0x6fe3ff, intensity: 0.6, dir: [-10, 5, 7] },
+    groundLow: 0x0a0e26,
+    groundMid: 0x141a3c,
+    groundHigh: 0x222a5c,
+    grass: ['#4a6cf0', '#8b55e0'], // solo si el modelo no carga: la cinta es del modelo
+    terrainOffset: -0.4,
+    waterLevel: -6,
+    trees: ['round'],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    fogColor: 0x0a0e26,
+    fogNear: 400,
+    fogFar: 2200,
+    grassMix: 'meadow', attractions: 'night',
+  },
+  // El Umbral Rúnico: ruinas de piedra en un bosque lúgubre, de noche. Luna fría por detrás y arriba (las sombras vienen
+  // hacia el jugador), relleno verde azulado desde la salida para que la cara que se ve al jugar no quede negra, y el
+  // color vivo solo en lo mágico: runas cian y magenta, llamas azul y violeta y los vórtices de los arcos.
+  runas: {
+    sound: 'runas',
+    // cielo casi del color de la bruma: si es más oscuro, los troncos lejanos salen claros sobre negro
+    // (el cielo se ve más oscuro que su número: 0x7d9da4 sale como 0x34565e)
+    skyTop: 0x69858d,
+    skyHorizon: 0x8babb1,
+    skyAway: 0x82a2a9,
+    skyEven: true, // mismo cielo con y sin resplandor
+    skyFirst: true, // el bosque lejano del modelo no queda detrás del cielo
+    sunColor: 0xc8dbf6,
+    sunIntensity: 1.95, // menos de 2: brillo de noche y sin reflejos de estudio
+    sunGlow: 0.35,
+    sunDir: [-0.42, 0.78, -0.5],
+    ambient: 1,
+    hemiSky: 0x9fbdc8,
+    hemiGround: 0x333a34,
+    fill: { color: 0x9cc8bd, intensity: 0.6, dir: [6, 7, 12] },
+    groundLow: 0x1c2a20,
+    groundMid: 0x2c4028,
+    groundHigh: 0x3f5a30,
+    grass: ['#2a7a44', '#1b5530'],
+    // fieltro (feltMaps de textures.js): color, fibra, pelusa y cuánto se aclara el centro de la pista
+    felt: { color: 0x2c6e34, fiber: 0.1, lint: 0.025, center: 0.1, centerR: [3, 17] },
+    sandMoss: true, // las zonas `sand` son musgo húmedo (bunkeres.js)
+    terrainOffset: -2.2,
+    // agua y árboles de reserva: con el modelo de Blender no se ven (él trae su arroyo, a -2,5, y su bosque)
+    waterLevel: -2.95,
+    water: 0x5fa3a0,
+    trees: ['round', 'rockpile'],
+    leaves: [0x2d4a2a, 0x3a5a2e, 0x24402c],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    // manto de niebla por debajo de la pista (assets/marNiebla.js): y, el nivel medio en metros respecto a la salida
+    mistSea: { y: -1.5, light: 0x8fa8a4, deep: 0x3f5552, glow: 0x4fbfc4, opacity: 0.56, clear: 9, radius: 95 },
+    // bruma azul verdosa que se traga el bosque. fogFollow: las distancias valen con la cámara junto a la bola; al alejarse
+    // (vista general) se alejan con ella, y la pista no se vela (GolfGame)
+    fogColor: 0x45666e,
+    fogNear: 14,
+    fogFar: 100,
+    fogFollow: true,
+    exposure: 1.12,
+    floaters: { color: 0x4fd8ff, count: 90, size: 0.09, speed: 0.05, glow: true },
+    grassMix: 'jungle', attractions: 'night',
+  },
+  // La Mansión Encantada: noche de luna sobre un cementerio y, después, dentro de la casa (sin `indoor`: el mismo tema vale
+  // para los dos). Luna fría y grande por detrás a la izquierda, cielo azul violeta, bruma verdosa y un relleno naranja
+  // desde la derecha, como el de unas ventanas encendidas: ese calor se ve también en Bajo, que no tiene luces puntuales
+  mansion: {
+    sound: 'mansion',
+    // el cielo se ve bastante más oscuro que su número
+    skyTop: 0x5a4588,
+    skyHorizon: 0x7a88ac,
+    skyAway: 0x8a7ab8,
+    skyEven: true, // mismo cielo con y sin resplandor
+    skyFirst: true, // lo lejano del modelo no queda detrás del cielo
+    sunColor: 0xc3d2ff,
+    sunIntensity: 1.9, // menos de 2: brillo de noche y sin reflejos de estudio
+    sunGlow: 0.6,
+    sunDir: [-0.45, 0.7, -0.5],
+    ambient: 0.95,
+    hemiSky: 0x9aa6dc,
+    hemiGround: 0x3d3a40,
+    fill: { color: 0xffa860, intensity: 0.55, dir: [11, 6, 9] },
+    groundLow: 0x26333a,
+    groundMid: 0x364a42,
+    groundHigh: 0x4a604c,
+    grass: ['#467c58', '#356850'],
+    terrainOffset: -2.2,
+    waterLevel: -2.95,
+    water: 0x4a7a72,
+    trees: ['rockpile'],
+    leaves: [0x3a4a3a, 0x4a4038, 0x2f3d36],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    stars: true, // con su luna
+    // bruma baja y verdosa por debajo de la pista (assets/marNiebla.js): el foso y los huecos la enseñan. En Bajo no hay
+    mistSea: { y: -1.5, light: 0x8fb09a, deep: 0x33483f, glow: 0x7dffb0, opacity: 0.5, clear: 9, radius: 95 },
+    // la misma bruma a lo lejos; fogFollow, como en las ruinas: al alejarse la cámara, la pista no se vela
+    fogColor: 0x3f5a5e,
+    fogNear: 15,
+    fogFar: 105,
+    fogFollow: true,
+    exposure: 1.12,
+    floaters: { color: 0x8dffc8, count: 70, size: 0.1, speed: 0.06, glow: true },
+    grassMix: 'meadow', attractions: 'night',
+  },
+  // El Barco del Kraken: ocaso de tormenta en alta mar. El sol, bajo, a popa y a babor (se juega hacia él): horizonte
+  // naranja por ese lado y nubarrones verde azulados por el otro. El mar y el kraken los pone assets/kraken.js
+  barco: {
+    sound: 'barco',
+    sfxSet: 'barco', // golpe de los tentáculos (audio/krakenSfx.js)
+    music: 'kraken', // dos capas: la segunda crece junto a la brecha (audio/krakenScore.js)
+    skyTop: 0x46618a,
+    skyHorizon: 0xffa860,
+    skyAway: 0x5f7f92,
+    skyEven: true,
+    skyFirst: true,
+    sunColor: 0xffcf98,
+    sunIntensity: 2.4,
+    sunGlow: 1.3,
+    sunDir: [-0.62, 0.5, -0.5],
+    ambient: 1.0,
+    hemiSky: 0xa9bfe0,
+    hemiGround: 0x8a6a50,
+    fill: { color: 0x9cc4ff, intensity: 0.6, dir: [9, 7, 12] },
+    groundLow: 0x1c5a66,
+    groundMid: 0x237480,
+    groundHigh: 0x2f8a92,
+    grass: ['#4f9f3c', '#458f34'],
+    terrainOffset: -3.4,
+    waterLevel: -6, // el mar es de assets/kraken.js
+    trees: ['round'],
+    leaves: [0x4f8f3c, 0x5fa04a, 0x3f7a34],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    clouds: 0x6a6480,
+    fogColor: 0xb88f7c,
+    fogNear: 60,
+    fogFar: 260,
+    exposure: 0.95,
+    floaters: { color: 0xffd08a, count: 40, size: 0.06, speed: 0.03, glow: true },
+    grassMix: 'meadow', attractions: 'day',
+  },
+  // La Fortaleza de los Espectros: tormenta perpetua en un mar helado. No hay sol a la vista (sunGlow 0): una luz gris y
+  // difusa, algo más fuerte por la izquierda para que se lean los volúmenes, y un relleno azul acero. La luz ambiente es
+  // alta a propósito: el gris oscuro lo ponen las piedras, y la bola, los bordes y el hoyo se ven con brillo medio.
+  // El mar, las nubes, la niebla y los espectros los pone assets/fortaleza.js
+  fortaleza: {
+    sound: 'fortaleza',
+    sfxSet: 'fortaleza', // golpe del rastrillo
+    music: 'fortaleza',
+    skyTop: 0x55616e,
+    skyHorizon: 0x9aa7b3,
+    skyAway: 0x7f8d9a,
+    skyEven: true,
+    skyFirst: true,
+    sunColor: 0xc6d6e6,
+    sunIntensity: 1.85, // menos de 2: brillo de noche en la bola y sin reflejos de estudio
+    sunGlow: 0,
+    sunDir: [-0.5, 0.78, 0.38],
+    ambient: 1.35,
+    hemiSky: 0xa9bccf,
+    hemiGround: 0x4a535d,
+    fill: { color: 0x86a8cc, intensity: 0.6, dir: [9, 6, -11] },
+    groundLow: 0x1d242b,
+    groundMid: 0x2c353e,
+    groundHigh: 0x46515c,
+    grass: ['#59636d', '#4e5862'], // losas: solo se ve si el modelo no carga
+    terrainOffset: -13.4,
+    waterLevel: -14, // el mar es de assets/fortaleza.js
+    water: 0x3a4a54,
+    trees: ['rockpile'],
+    leaves: [0x3b4540, 0x46504a, 0x323b37],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    // lejos: envuelve el horizonte sin velar la pista, tampoco en la vista general
+    fogColor: 0x76838f,
+    fogNear: 48,
+    fogFar: 340,
+    exposure: 1.16,
+    floaters: { color: 0xc4def0, count: 60, size: 0.07, speed: 0.05, glow: true },
     grassMix: 'meadow', attractions: 'night',
   },
 };

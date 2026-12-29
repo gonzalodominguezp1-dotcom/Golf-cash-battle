@@ -8,6 +8,8 @@ import { NOFOG_ENV_INTENSITY, bobOffset, createModelCache, crowdHop, flyDistance
 import { createHinchada, parseCrowd } from './assets/hinchada.js';
 import { quality } from './quality.js';
 import { reducedMotion } from './skins/fxRules.js';
+import { evenLeaves, parseFlora, plantModelFlora, takePrototypes } from './assets/floraModelo.js';
+import { makeModelFires, parseFires } from './assets/fuegoModelo.js';
 
 /** Vueltas del aro de luz (rad/s): gira sobre su propio eje, así solo se mueven sus cuentas y sus rayos. */
 const SPIN_SPEED = 0.9;
@@ -25,10 +27,12 @@ const base = () => (typeof import.meta !== 'undefined' && import.meta.env?.BASE_
 const resolveUrl = (url) => (/^(https?:|data:|blob:)/.test(url) ? url : base().replace(/\/$/, '') + '/' + url.replace(/^\//, ''));
 
 let loader = null;
+const watchers = new Map(); // url -> avisos de descarga (0..1) mientras baja
 const cache = createModelCache(
   async (url) => {
     loader ??= new GLTFLoader();
-    return prepareGltf(await loader.loadAsync(resolveUrl(url)));
+    const onBytes = (e) => { if (e.lengthComputable && e.total > 0) watchers.get(url)?.forEach((fn) => fn(Math.min(1, e.loaded / e.total))); };
+    return prepareGltf(await loader.loadAsync(resolveUrl(url), onBytes));
   },
   { onError: (url, err) => console.warn(`modelo del hoyo: no se ha podido cargar ${url}; se dibuja la pista de siempre.`, err?.message ?? err) },
 );
@@ -59,8 +63,9 @@ const FLOOR_ORDER = ['field', 'asphalt', 'road', 'rubber', 'roadpaint', 'kerbs',
  * parpadean (z-fighting). Cada capa recibe un material propio (los materiales se comparten por tipo: el asfalto es
  * el mismo para pista, carretera y goma) con un polygonOffset que crece con su altura (y, a igual altura, con su
  * orden de pintado): la de más arriba siempre gana. Va una sola vez, al cargar el glb (no por clon).
+ * Un suelo de varios pisos no tiene una altura: si el nodo trae `capa` (0 = la de abajo, sin desplazar), manda ella.
  */
-function layerFlatFloors(root) {
+export function layerFlatFloors(root) {
   const box = new THREE.Box3();
   const flats = [];
   root.updateMatrixWorld(true);
@@ -71,7 +76,8 @@ function layerFlatFloors(root) {
     if (!m) return;
     box.setFromObject(o);
     const order = FLOOR_ORDER.indexOf(m[1]);
-    flats.push({ o, y: Math.round(((box.min.y + box.max.y) / 2) * 2000) / 2000, order: order < 0 ? FLOOR_ORDER.length : order });
+    const capa = o.userData.capa ?? o.parent?.userData.capa;
+    flats.push({ o, y: Number.isFinite(capa) ? capa : Math.round(((box.min.y + box.max.y) / 2) * 2000) / 2000, order: order < 0 ? FLOOR_ORDER.length : order });
   });
   flats.sort((a, b) => a.y - b.y || a.order - b.order);
   let rank = -1, last = null;
@@ -132,6 +138,7 @@ function prepareGltf(gltf) {
     o.userData.gcbFlags = nodeFlags(tagged(o.name) ? o.name : tagged(o.parent?.name) ? o.parent.name : o.name);
     o.geometry.userData.gcbShared = true;
     for (const m of [].concat(o.material)) {
+      if (/_leaf$/.test(m.name)) evenLeaves(m); // hojarasca de una sola cara: se ve igual por delante y por detrás
       for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap']) {
         const t = m[k];
         if (!t) continue;
@@ -152,12 +159,21 @@ export function primeCourseModel(url, gltf) {
   cache.set(url, gltf ? prepareGltf(gltf) : null);
 }
 
-/** Empieza (o reutiliza) la descarga del modelo del hoyo. Resuelve el modelo, o null si no hay o falló. */
-export function preloadCourseModel(course) {
+/**
+ * Empieza (o reutiliza) la descarga del modelo del hoyo. Resuelve el modelo, o null si no hay o falló.
+ * onBytes(0..1): avance real de la descarga, si el servidor dice el tamaño.
+ */
+export function preloadCourseModel(course, onBytes = null) {
   const spec = modelSpecOf(course);
   if (!spec) return Promise.resolve(null);
   if (spec.crowd) crowdCache.get(spec.crowd);
-  return cache.get(spec.url);
+  const loading = cache.get(spec.url);
+  if (onBytes) {
+    const set = watchers.get(spec.url) ?? new Set();
+    watchers.set(spec.url, set.add(onBytes));
+    loading.finally(() => { set.delete(onBytes); });
+  }
+  return loading;
 }
 
 /** Espera el modelo del hoyo como mucho `ms` (null si no llega a tiempo, falla o el hoyo no tiene). */
@@ -227,6 +243,12 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
   const crowds = [];
   const box = new THREE.Box3();
   const center = new THREE.Vector3();
+  // `lod1_`: detalle que no sale en calidad Baja (hiedra, hojarasca)
+  if (q.lod < 1) {
+    const extra = [];
+    root.traverse((o) => { if (nodeFlags(o.name).lod) extra.push(o); });
+    extra.forEach((o) => o.removeFromParent());
+  }
   root.traverse((o) => {
     if (!o.isMesh) return;
     const f = o.userData.gcbFlags ?? nodeFlags(o.name);
@@ -235,6 +257,14 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
     if (f.kind === 'wall') {
       // muro: material propio para transparentarlo cuando tapa la bola, como los procedurales
       box.setFromObject(o).getCenter(center);
+      // pared alta del modelo (propiedades `seg` [ax, az, bx, bz] y `h`, alto en m): trae su propio segmento
+      const seg = o.userData.seg;
+      if (Array.isArray(seg) && seg.length === 4 && seg.every(Number.isFinite) && o.userData.h > 0) {
+        const own = [].concat(o.material).map((m) => Object.assign(m.clone(), { transparent: true }));
+        o.material = Array.isArray(o.material) ? own : own[0];
+        walls.push({ a: [seg[0], seg[1]], b: [seg[2], seg[3]], mats: own, opacity: 1, baseEmissive: null, h: o.userData.h, model: true, solid: o.userData.solido === true, thick: o.userData.g > 0 ? o.userData.g : 0, front: o.userData.f ?? null, mesh: o }); // solido: en el mapa completo no se transparenta (mástiles)
+        return;
+      }
       const { index, dist } = nearestSegment(segments, center.x, center.z);
       if (index >= 0 && dist <= WALL_MATCH_MAX) {
         const own = [].concat(o.material).map((m) => Object.assign(m.clone(), { transparent: true }));
@@ -291,6 +321,18 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
     root.add(crowd.group);
     crowd.group.updateMatrixWorld(true);
   }
+  // plantas del motor en los sitios que trae el modelo (propiedad `flora` de su nodo raíz: assets/floraModelo.js)
+  let flora = null;
+  root.traverse((o) => { if (!flora && o.userData?.flora) flora = parseFlora(o.userData.flora); });
+  if (flora) {
+    flora = plantModelFlora(flora, takePrototypes(root), { level: q.lod >= 2 ? 'high' : q.lod === 1 ? 'medium' : 'low', shadows: q.shadows });
+    root.add(flora.group);
+    flora.group.updateMatrixWorld(true);
+  }
+  // llamas de las antorchas y braseros del modelo (propiedad `fires` de su nodo raíz: assets/fuegoModelo.js)
+  let fires = null;
+  root.traverse((o) => { if (!fires && o.userData?.fires) fires = makeModelFires(parseFires(o.userData.fires)); });
+  if (fires) root.add(fires.mesh);
   // giro: `anim_spin*` gira sobre su eje local Z alrededor de su origen (el aro de luz gira sobre sí mismo)
   const spins = [];
   if (animate) {
@@ -347,6 +389,7 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
     update(t) {
       crowd?.update(t);
       if (!animate) return;
+      fires?.update(t);
       for (const l of leaves) {
         l.o.rotation.x = l.rx + Math.sin(t * 1.3 + l.phase) * l.amp * 0.6;
         l.o.rotation.z = l.rz + Math.sin(t * 0.9 + l.phase * 1.7) * l.amp;
@@ -366,6 +409,10 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
     dispose() {
       crowd?.dispose();
       crowd = null;
+      flora?.dispose();
+      flora = null;
+      fires?.dispose();
+      fires = null;
       root.removeFromParent();
       for (const m of own) m.dispose();
       own.length = 0;

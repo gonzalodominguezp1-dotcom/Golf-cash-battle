@@ -165,6 +165,26 @@
 .invite-card .reason-btn { min-height: 48px; }
 @media (prefers-reduced-motion: reduce) { .invite-overlay, .invite-card { animation: none !important; } }
 
+/* ---------- ventana para elegir el mapa de la carrera (cuelga del body) ---------- */
+.race-card { width: min(560px, 100%); }
+.race-card:focus { outline: none; }
+.race-tracks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 14px; }
+.race-track { display: grid; grid-template-columns: 44% minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 96px; padding: 8px; box-sizing: border-box; text-align: left; border: 2px solid var(--line-light); border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.06); color: #fff; cursor: pointer; transition: transform 0.12s; }
+.race-track.is-selected { border-color: #f2c94c; background: rgba(242, 201, 76, 0.16); }
+.race-track:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.race-track:active { transform: scale(0.98); }
+.race-track img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; background: #0b1119; }
+.race-track-text { display: grid; gap: 4px; min-width: 0; justify-items: start; }
+.race-track b { font: 800 1rem/1.2 var(--display); overflow-wrap: anywhere; }
+.race-track small { font: 500 0.8rem/1.3 var(--body); color: var(--text-dim); }
+.race-track em { font: 800 0.7rem/1 var(--display); font-style: normal; letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 6px; border-radius: 6px; background: #f2c94c; color: #231a02; }
+@media (min-width: 560px) {
+  .race-tracks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .race-track { grid-template-columns: minmax(0, 1fr); align-content: start; align-items: start; gap: 8px; }
+}
+.race-overlay.is-calm, .race-overlay.is-calm * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .race-overlay, .race-card, .race-track { animation: none !important; transition: none !important; } }
+
 /* ---------- tarjeta de otro jugador: toda ella abre su menú (botón estirado, invisible, con nombre accesible) ---------- */
 .sala .party-member.has-menu { cursor: pointer; }
 .sala .party-open { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }

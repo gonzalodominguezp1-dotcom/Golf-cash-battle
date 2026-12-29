@@ -6,7 +6,7 @@ import { THEMES, themeOf } from '../themes.js';
 import { groundHeight } from './terrain.js';
 import { STATIC_COURSE_PREVIEWS, getCourseDistance } from './coursePreviewStatic.js';
 import { preloadCourseModels } from './courseModel.js';
-import { modelFarOf } from './courseModelRules.js';
+import { inZones, isSceneryNode, modelFarOf, previewCutOf, previewSceneryOf } from './courseModelRules.js';
 
 // La parte sin three.js (catálogo de WebP y distancia) vive en coursePreviewStatic.js.
 export { STATIC_COURSE_PREVIEWS, getCourseDistance };
@@ -181,12 +181,33 @@ function fitCameraToCourse(camera, center, dir, bounds) {
   return hi;
 }
 
+/** Quita (en una copia: la geometría es de la caché de modelos) los triángulos de previewCutOf. */
+function cutTriangles(root, { node, minX, minZ, outside }, course) {
+  const field = [{ poly: course.outline }];
+  const drop = (x, z) => (outside != null ? !inZones(field, x, z, outside) : x > minX && z > minZ);
+  root.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), sum = new THREE.Vector3();
+  root.traverse((o) => {
+    if (!o.isMesh || !o.geometry.index || !isSceneryNode(o, [node], root.parent)) return;
+    const { index, attributes } = o.geometry;
+    const keep = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const tri = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      sum.set(0, 0, 0);
+      for (const k of tri) sum.add(v.fromBufferAttribute(attributes.position, k).applyMatrix4(o.matrixWorld));
+      if (!drop(sum.x / 3, sum.z / 3)) keep.push(...tri);
+    }
+    o.geometry = o.geometry.clone();
+    o.geometry.setIndex(keep);
+  });
+}
+
 /**
  * Renderiza o devuelve la vista previa estática de un hoyo/mapa.
  * Si existe asset estático pre-renderizado, lo devuelve al instante (0 ms) sin usar Three.js.
  * Si se solicita dinámicamente o no existe asset, renderiza con WebGL y caché en memoria.
  *
- * @param {object} course Definición del hoyo (de COURSES o TIEBREAK_COURSE)
+ * @param {object} course Definición del hoyo (de COURSES)
  * @param {object} options Opciones de tamaño, formato y forzado dinámico
  * @returns {string} URL de la imagen estática o data URL (WebP)
  */
@@ -273,7 +294,7 @@ export function getCoursePreview(course, { width = 1600, height = 900, format = 
     const hy = groundHeight(course, hx, hz);
     const cupRing = new THREE.Mesh(
       new THREE.RingGeometry(CUP_R * 1.3, CUP_R * 2.1, 32),
-      new THREE.MeshBasicMaterial({ color: course.noCup ? 0xf59e0b : 0x38bdf8, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
     );
     cupRing.rotation.x = -Math.PI / 2;
     cupRing.position.set(hx, hy + 0.015, hz);
@@ -302,6 +323,21 @@ export function getCoursePreview(course, { width = 1600, height = 900, format = 
     camera.position.copy(center).addScaledVector(dir, dist);
     camera.lookAt(center);
     camera.updateMatrixWorld();
+
+    // lo que el modelo pone a lo lejos (`*_lejos`, `*_far_*`) saldría cortado por el borde de la imagen
+    scene.traverse((o) => {
+      if (/_lejos$|_far_/.test(o.name)) o.visible = false;
+    });
+    // decorado del fondo del modelo (previewSceneryOf): la tarjeta de Mapas enseña solo el campo, como los demás mapas
+    const scenery = previewSceneryOf(course);
+    if (scenery.length && view.model) {
+      const root = view.model.root;
+      root.traverse((o) => { if (isSceneryNode(o, scenery, root.parent)) o.visible = false; });
+      for (const o of scene.children) if (scenery.includes(o.name)) o.visible = false; // lo que el modelo cuelga de la escena (vida-mansion)
+    }
+
+    const cut = previewCutOf(course);
+    if (cut && view.model) cutTriangles(view.model.root, cut, course);
 
     // Renderizar
     renderer.clear();

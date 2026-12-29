@@ -1,6 +1,6 @@
 // Vuelca el trazado de un hoyo (courses.js) a JSON para build_cielo.py: así el
 // modelo de Blender sale de la misma geometría que usa la física.
-// Uso: node 01-TOOLS/blender/selva/export_layout.mjs ["<nombre del hoyo>" | índice] [salida.json]
+// Uso: node 01-TOOLS/blender/cielo/export_layout.mjs ["<nombre del hoyo>" | índice] [salida.json]
 // Sin hoyo: el que lleva model.url '/models/cielo-blender.glb' (o el último de COURSES).
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

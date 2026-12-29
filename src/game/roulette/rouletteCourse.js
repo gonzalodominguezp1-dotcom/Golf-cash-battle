@@ -1,6 +1,8 @@
 // La Ruleta: un hoyo dentro de un casino cuyo campo ES una rueda de ruleta europea (circular).
 //
-// No va en COURSES (como el Modo Carrera): es local, sin servidor ni torneos, porque el hoyo cambia en cada giro.
+// En Mapas es local: gira en el propio móvil. En las partidas ocupa un puesto del sorteo (ROULETTE_SLOT, courses.js) y el
+// número lo sortea el servidor; cada jugador sale de su franja (tableRouletteCourse). No va en COURSES, que es la lista
+// de hoyos con salida y hoyo fijos.
 // La física es la de siempre; lo único dinámico son la salida (tee) y el hoyo (cup), que fija rouletteCourse() tras girar.
 //
 // La rueda (centro en el origen, 0 arriba = z+, ángulos en sentido horario como en la pantalla del giro):
@@ -155,6 +157,16 @@ export function rouletteCourse({ zone, number, cine = null }) {
     ...(cine ? { cine: { number, plenary: isPlenary(zone, number), ...cine } } : {}),
   };
 }
+
+/** Máximo de golpes de La Ruleta en las partidas (en Mapas, el de BASE). El mismo que course_max_strokes en la base. */
+export const ROULETTE_TABLE_MAX = 8;
+/** El hoyo de un jugador en una partida: su franja y el número de la mesa. Lo usan el juego y la función submit-hole. */
+export const tableRouletteCourse = (play) => ({ ...rouletteCourse(play), maxStrokes: ROULETTE_TABLE_MAX });
+/**
+ * Su puesto en el sorteo (COURSE_SLOTS): lleva nombre, par y tema, pero no se juega tal cual. `rouletteTable` avisa de
+ * que antes hay que elegir franja y tener el número.
+ */
+export const ROULETTE_SLOT = Object.freeze({ ...tableRouletteCourse({ zone: 1, number: 0 }), rouletteTable: true });
 
 /** Lo que pasa tras el giro: acierta la franja (el número cae en ella) o no. */
 export const hitsZone = (zone, number) => zoneOf(number) === zone;

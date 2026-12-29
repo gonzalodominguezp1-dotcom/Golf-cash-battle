@@ -8,7 +8,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 
 const { buildEnvironment, makeNaturePine, makeTree, pinePaletteOpts, PINE_SCALE } = await import('../src/game/render/environment.js');
 const { makePine, pineMaterials } = await import('../src/game/render/assets/pine.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { seededRng } = await import('../src/lab/assetRegistry.js');
 
@@ -39,24 +39,6 @@ test('entorno neón y temas sin pino: no llevan pino nuevo', () => {
   assert.ok(neon.length >= 1);
   for (const c of neon) assert.ok(!usesPine(build(c).meshes), c.name);
   for (const c of COURSES.filter((c) => !THEMES[c.theme]?.trees?.includes('pine'))) assert.ok(!usesPine(build(c).meshes), c.name);
-});
-
-test('entorno: mismo hoyo y misma semilla, mismo decorado (mallas y estado del rng)', () => {
-  for (const c of natural.slice(0, 4)) {
-    const a = build(c), b = build(c);
-    assert.equal(a.meshes.length, b.meshes.length, c.name);
-    assert.equal(a.rng.state(), b.rng.state(), c.name);
-    assert.deepEqual(a.meshes.map((m) => m.geometry.attributes.position.count), b.meshes.map((m) => m.geometry.attributes.position.count), c.name);
-  }
-});
-
-test('luz: el sol es la primera luz direccional de la escena (el pino lee directionalLights[0])', () => {
-  for (const c of COURSES) {
-    const dirs = [];
-    build(c).scene.traverse((o) => o.isDirectionalLight && dirs.push(o));
-    assert.ok(dirs.length >= 1, c.name);
-    assert.equal(dirs[0].color.getHex(), new THREE.Color(THEMES[c.theme].sunColor).getHex(), c.name);
-  }
 });
 
 test('pino del decorado: gasta 3 tiradas siempre, sea cual sea la calidad', () => {

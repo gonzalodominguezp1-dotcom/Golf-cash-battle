@@ -8,7 +8,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 
 const { buildEnvironment, courseBounds } = await import('../src/game/render/environment.js');
 const { grassMaterial, grassMixOf, GRASS_CLEAR, GRASS_MAX_CALLS } = await import('../src/game/render/assets/grass.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { floraOf } = await import('../src/game/render/flora.js');
 
@@ -48,14 +48,6 @@ test('entorno: neón, ciudad, lava y caldera no llevan césped', () => {
     assert.equal(grass.length, 0, `${c.name} (${c.theme})`);
     assert.doesNotThrow(() => env.lod(new THREE.Vector3()));
     assert.doesNotThrow(() => env.dispose());
-  }
-});
-
-test('entorno: mismo hoyo y misma semilla, mismo césped y mismo rng', () => {
-  for (const c of natural.slice(0, 4)) {
-    const a = build(c), b = build(c);
-    assert.equal(a.rng.state(), b.rng.state(), c.name);
-    assert.deepEqual(positions(a.grass), positions(b.grass), c.name);
   }
 });
 

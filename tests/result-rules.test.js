@@ -79,8 +79,13 @@ test('nearMiss: a un golpe, a varios y diferencia grande', () => {
   assert.equal(nearMiss({ myTotal: 6, winnerTotal: 6 }), null);
 });
 
-test('nearMiss: desempate perdido con metros', () => {
-  assert.equal(nearMiss({ myTotal: 6, winnerTotal: 6, tiebreak: { mine: 1.5, best: 1.18, position: 2 } }), 'Perdiste el desempate por 0.32 m');
+test('nearMiss: desempate perdido por golpes, por tiempo o por metros', () => {
+  const lost = (mine, best) => nearMiss({ myTotal: 6, winnerTotal: 6, tiebreak: { mine, best, position: 2 } });
+  assert.equal(lost(4010, 3012), 'Perdiste el desempate por 1 golpe');
+  assert.equal(lost(5010, 3012), 'Perdiste el desempate por 2 golpes');
+  assert.equal(lost(3012.5, 3010), 'Perdiste el desempate por 2.5 s');
+  assert.equal(lost(3501.5, 3010), 'Perdiste el desempate: no llegaste a embocar');
+  assert.equal(lost(3501.5, 3501.18), 'Perdiste el desempate por 0.32 m');
   assert.equal(nearMiss({ myTotal: 6, winnerTotal: 6, tiebreak: { mine: 1, best: 1, position: 1 } }), null);
 });
 
@@ -123,12 +128,12 @@ test('prizeLine: gana, pierde, práctica y cancelada', () => {
   assert.deepEqual(prizeLine({ status: 'cancelled', payout: 0, pot: 0 }), { kind: 'refund', amount: null, label: 'Te hemos devuelto la entrada' });
 });
 
-test('holeHero: hoyo normal, descalificado y distancia del desempate libre', () => {
+test('holeHero: hoyo normal, descalificado y distancia al hoyo', () => {
   assert.deepEqual(holeHero({ strokes: 3, par: 4 }), { title: '¡Birdie!', sub: '3 golpes · par 4', tone: 'good' });
   assert.equal(holeHero({ strokes: 1, par: 3 }).sub, '1 golpe · par 3');
   assert.deepEqual(holeHero({ strokes: 8, par: 4, dq: true }), { title: 'Fuera de tiempo', sub: 'Se apuntan 8 golpes', tone: 'worse' });
   const d = holeHero({ strokes: 1, par: 1, distance: 0.456 });
-  assert.equal(d.title, 'A 0.46 m de la diana');
+  assert.equal(d.title, 'A 0.46 m del hoyo');
   assert.notEqual(d.title, '¡Hoyo en uno!');
 });
 

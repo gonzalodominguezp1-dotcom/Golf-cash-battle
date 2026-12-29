@@ -1,6 +1,6 @@
 # Prompt 6 — Móvil: tras un popup de Chrome dejan de funcionar los controles
 
-Trabaja **siempre en la rama `la-chaqueta-bionica` y en su worktree de siempre** (`C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica`; la rama ya está sacada ahí, no la saques en la carpeta de `main` ni crees otro worktree ni otra rama). Si la sesión corre en otro sitio (nube), trabaja en `la-chaqueta-bionica` igualmente. Antes de tocar nada: `git fetch origin la-chaqueta-bionica && git pull origin la-chaqueta-bionica`. Commits y push solo a `la-chaqueta-bionica`; nunca a `main` ni a `la-yuinta-mangante` salvo que se pida. pnpm siempre.
+Soy Gonzalo. Trabaja en mi rama según `CLAUDE.md` (`la-yuinta-mangante`: fetch, checkout y pull antes de tocar nada). pnpm siempre.
 
 ## El fallo (SOLO en móvil)
 En partida, en el móvil, salta un **popup/aviso de Chrome** y justo después **dejan de funcionar los controles del juego** (cámara, apuntar, tirar). Creo que viene de lo que hicimos en Desktop para que al hacer clic en la pantalla desapareciera el ratón (Pointer Lock). El aviso es algo del cursor. *(Adjunto captura del aviso si la tengo; si no está, pídemela.)* En Desktop no pasa y **en Desktop no hay que cambiar el comportamiento**.
@@ -28,4 +28,4 @@ En partida, en el móvil, salta un **popup/aviso de Chrome** y justo después **
 - Test (Playwright o simulado) que reproduce el bloqueo con el código viejo y pasa con el nuevo.
 - `pnpm test` y `pnpm run build` en verde.
 - Déjame una checklist para probar en un móvil Android real con Chrome (incluido: que salte una notificación/permiso del sistema a mitad de partida y los controles sigan).
-- Commits en `la-chaqueta-bionica`. Sin PR salvo que lo pida. **Ojo:** el prompt 7 (zoom con pellizco) toca el mismo bloque de entrada de `GolfGame.js`; deja el código ordenado para que encaje.
+- Commits en mi rama. Sin PR salvo que lo pida. **Ojo:** el prompt 7 (zoom con pellizco) toca el mismo bloque de entrada de `GolfGame.js`; deja el código ordenado para que encaje.

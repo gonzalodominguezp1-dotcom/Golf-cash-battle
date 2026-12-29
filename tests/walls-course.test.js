@@ -7,29 +7,43 @@ const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), 
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
 const { buildCourse, wallBlocksBall, wallFamilyOf, WALL_FAMILY } = await import('../src/game/render/course.js');
-const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const { COURSE_SLOTS } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
-const { WALL_HALF, wallSegmentsOf } = await import('../src/game/physics.js');
+const { WALL_HALF, inPit, wallSegmentsOf } = await import('../src/game/physics.js');
 const { WALL_BODY_H_NEW, WALL_BODY_H_OLD } = await import('../src/game/render/assets/wallsCommon.js');
 const { setQuality, quality } = await import('../src/game/render/quality.js');
 const { treeLevel } = await import('../src/game/render/assets/treeKit.js');
 
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 
 // Copia de WALL_FAMILY del laboratorio (src/lab/assets/examples.js), visto bueno del usuario.
 const EXPECTED = {
   meadowDay: 'stone', meadow: 'stone', jungle: 'stone', sunset: 'stone', canyon: 'stone', night: 'stone', gardenNight: 'stone',
   beach: 'fence-beach', beachNight: 'fence-beach', autumn: 'fence-autumn',
   caldera: 'volcanic', volcano: 'volcanic',
-  neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
+  neon: 'arcade', cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
   heaven: 'stone',
+  // 2026-12-21: Islas en las Nubes, muros de piedra
+  skyIsles: 'stone',
+  // El Gran Cañón: sillares con albardilla (sillares.js), dentro de la familia de piedra
+  granCanon: 'stone',
+  // 2026-12-24: El Umbral Rúnico, muros de piedra (rúnicos)
+  runas: 'stone',
+  // 2026-12-27: La Mansión Encantada, la misma sillería con pletina de latón
+  mansion: 'stone',
+  // 2026-12-28: El Barco del Kraken, solo si no carga su modelo
+  barco: 'fence-autumn',
+  // 2026-12-29: La Fortaleza de los Espectros, solo si no carga su modelo
+  fortaleza: 'stone',
   // 2026-12-09: el estadio pasa de los muros de neón a sus vallas LED propias
   stadium: 'stadium',
   // 2026-12-09: el casino (La Ruleta) estrena su barandilla de caoba, latón y cuero
   casino: 'casino',
   // 2026-12-15: La Estación Orbital estrena sus mamparos de casco de estación espacial
   space: 'space',
+  galaxia: 'space',
 };
 // material del cuerpo que pone cada módulo (nombre o rasgo)
 const BODY = {
@@ -42,6 +56,7 @@ const BODY = {
   stadium: (m) => m.name === 'stadium-wall',
   casino: (m) => m.name === 'casino-wall',
   space: (m) => m.name === 'space-wall',
+  arcade: (m) => m.name === 'arcade-wall',
 };
 
 const view = (course) => {
@@ -58,7 +73,7 @@ const meshesOf = (root) => {
 const courseOf = (theme) => ALL.find((c) => c.theme === theme);
 const frame = (v, t, cam, ball) => v.update(t, new THREE.Vector3(...cam), { x: ball[0], z: ball[1] }, null, false);
 
-test('muros: la tabla tema -> familia es la del laboratorio y cubre los 20 temas (goldenHour, el del modo carrera, no lleva muro propio: las vallas van en el glb)', () => {
+test('muros: la tabla tema -> familia es la del laboratorio y cubre todos los temas (goldenHour, el del modo carrera, no lleva muro propio: las vallas van en el glb)', () => {
   assert.deepEqual(Object.keys(EXPECTED).sort(), Object.keys(THEMES).filter((k) => k !== 'goldenHour').sort());
   for (const [k, fam] of Object.entries(EXPECTED)) {
     assert.equal(wallFamilyOf(THEMES[k]), fam, k);
@@ -67,12 +82,15 @@ test('muros: la tabla tema -> familia es la del laboratorio y cubre los 20 temas
   assert.equal(wallFamilyOf({ grass: 0x00ff00 }), null, 'un tema desconocido sigue con el muro de hoy');
 });
 
+/** Los segmentos que se dibujan: con course.openEdges, el muro que cae dentro de un foso a la vista no lleva barandilla. */
+const drawnSegments = (c) => wallSegmentsOf(c).filter(([[ax, az], [bx, bz]]) => !(c.openEdges && inPit({ pits: c.pits.filter((p) => !p.hidden) }, (ax + bx) / 2, (az + bz) / 2)));
+
 test('muros: cada hoyo construye un muro de su familia por segmento, con el material del módulo', () => {
   for (const c of ALL) {
     const { scene } = view(c);
     const fam = EXPECTED[c.wallTheme ?? c.theme]; // el mapa puede pedir los muros de otro tema (Templo: beach)
     const groups = wallGroups(scene);
-    assert.equal(groups.length, wallSegmentsOf(c).length, `${c.name}: un muro por segmento`);
+    assert.equal(groups.length, drawnSegments(c).length, `${c.name}: un muro por segmento`);
     for (const g of groups) {
       assert.equal(g.userData.courseWall.family, fam, c.name);
       const body = meshesOf(g)[0];
@@ -88,7 +106,7 @@ test('muros: cada hoyo construye un muro de su familia por segmento, con el mate
 test('muros: cada muro va de un extremo al otro de su segmento (WALL_HALF de más) y a la altura nueva', () => {
   for (const c of ALL) {
     const { scene } = view(c);
-    const segs = wallSegmentsOf(c);
+    const segs = drawnSegments(c);
     assert.equal(wallGroups(scene).length, segs.length, c.name);
     wallGroups(scene).forEach((g, i) => {
       const [[ax, az], [bx, bz]] = segs[i];
@@ -105,17 +123,18 @@ test('muros: cada muro va de un extremo al otro de su segmento (WALL_HALF de má
 
 test('física: WALL_HALF y wallSegmentsOf no cambian (valores de antes)', () => {
   assert.equal(WALL_HALF, 0.15);
-  // los 17 hoyos de antes y el desempate (los hoyos nuevos van al final y no cuentan)
-  const before = [...COURSES.slice(0, 17), TIEBREAK_COURSE];
+  // los hoyos en juego de los 17 primeros huecos (los hoyos nuevos van al final y no cuentan)
+  const before = COURSES.slice(0, 11);
+  assert.equal(before.length, 11);
   const s = JSON.stringify(before.map(wallSegmentsOf));
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
     h = Math.imul(h, 0x01000193) >>> 0;
   }
-  assert.equal(s.length, 4789);
-  assert.equal(h.toString(16), '8cbdd917');
-  assert.equal(before.reduce((a, c) => a + wallSegmentsOf(c).length, 0), 191);
+  assert.equal(s.length, 3737);
+  assert.equal(h.toString(16), 'bfb72a9b');
+  assert.equal(before.reduce((a, c) => a + wallSegmentsOf(c).length, 0), 145);
 });
 
 test('wallBlocksBall: usa la altura nueva del muro (0,37 + 0,04 de margen)', () => {
@@ -135,9 +154,8 @@ test('wallBlocksBall: usa la altura nueva del muro (0,37 + 0,04 de margen)', () 
 });
 
 test('transparencia: cada muro tiene materiales propios (los reales de sus mallas) y solo se aclara el que tapa la bola', () => {
-  for (const theme of ['meadowDay', 'beach', 'caldera', 'neon', 'glacier', 'autumn']) {
+  for (const theme of ['meadowDay', 'beach', 'caldera', 'cyber2078', 'glacier']) {
     const c = courseOf(theme);
-    if (!c) continue;
     const { scene, v } = view(c);
     const groups = wallGroups(scene);
     const seen = new Set();
@@ -167,7 +185,7 @@ test('transparencia: cada muro tiene materiales propios (los reales de sus malla
 });
 
 test('neón: el golpe y la animación están conectados (hitWall y update)', () => {
-  const c = courseOf('neon');
+  const c = courseOf('cyber2078');
   const { scene, v } = view(c);
   const groups = wallGroups(scene);
   const [[ax, az], [bx, bz]] = wallSegmentsOf(c)[0];
@@ -189,24 +207,21 @@ test('neón: el golpe y la animación están conectados (hitWall y update)', () 
   assert.equal(v.hitWall(1000, 1000, 1), null);
 });
 
-test('neón: en el hoyo todos los muros llevan el mismo color (azul en neon y cyber2078, rosa en neonPink)', () => {
-  for (const [theme, hex] of [['neon', 0x00f0ff], ['neonPink', 0xff007f], ['cyber2078', 0x00f0ff]]) {
-    const c = courseOf(theme);
-    if (!c) continue;
-    const { scene } = view(c);
-    const groups = wallGroups(scene);
-    assert.ok(groups.length > 1, theme);
-    for (const g of groups) {
-      const w = g.userData.courseWall.wall;
-      assert.equal(w.uniforms.uNwColA.value.getHex(), hex, `${c.name}: caracteres`);
-      assert.equal(w.uniforms.uNwColB.value.getHex(), hex, `${c.name}: glitch`);
-      assert.equal(w.mats[0].emissive.getHex(), hex, `${c.name}: tira`);
-    }
+test('neón: en el hoyo todos los muros llevan el mismo color (azul en Cyberpunk2078)', () => {
+  const c = courseOf('cyber2078'), hex = 0x00f0ff;
+  const { scene } = view(c);
+  const groups = wallGroups(scene);
+  assert.ok(groups.length > 1);
+  for (const g of groups) {
+    const w = g.userData.courseWall.wall;
+    assert.equal(w.uniforms.uNwColA.value.getHex(), hex, `${c.name}: caracteres`);
+    assert.equal(w.uniforms.uNwColB.value.getHex(), hex, `${c.name}: glitch`);
+    assert.equal(w.mats[0].emissive.getHex(), hex, `${c.name}: tira`);
   }
 });
 
 test('neón: la calidad sale de quality().lod (programa por nivel)', () => {
-  const c = courseOf('neon');
+  const c = courseOf('cyber2078');
   try {
     for (const q of ['low', 'medium', 'high']) {
       setQuality(q);
@@ -260,18 +275,22 @@ test('determinismo: el mismo hoyo da los mismos muros', () => {
 
 test('relieve: los muros siguen el césped (la Herradura y el Molino del Prado)', async () => {
   const { groundHeight } = await import('../src/game/render/terrain.js');
-  for (const c of ALL.filter((c) => (c.slopes ?? []).length || (c.mounds ?? []).length)) {
+  // (salvo los hoyos cuyo modelo trae sus propios muros: los del motor no se ven)
+  for (const c of ALL.filter((c) => ((c.slopes ?? []).length || (c.mounds ?? []).length) && !c.model?.hide?.includes('walls'))) {
     const { scene } = view(c);
     assert.ok(wallGroups(scene).length > 0, c.name);
     for (const g of wallGroups(scene)) {
       g.updateMatrixWorld(true);
+      const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(g.quaternion);
       for (const m of meshesOf(g)) {
         if (m.isInstancedMesh || !m.visible) continue;
         const p = m.geometry.attributes.position, v = new THREE.Vector3();
         let top = -Infinity, at = null;
         for (let i = 0; i < p.count; i++) {
           v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
-          const lift = groundHeight(c, v.x, v.z);
+          // el muro sigue la altura de su línea central (igual en sus dos caras): fuera puede acabar ya la cuesta
+          const along = (v.x - g.position.x) * axis.x + (v.z - g.position.z) * axis.z;
+          const lift = groundHeight(c, g.position.x + axis.x * along, g.position.z + axis.z * along);
           if (v.y - lift > top) (top = v.y - lift), (at = v.clone());
         }
         // lo más alto del muro sobre el césped que tiene debajo no pasa de la altura nueva (+ coronación)
@@ -287,7 +306,7 @@ test('relieve: los muros siguen el césped (la Herradura y el Molino del Prado)'
 });
 
 test('dispose: libera geometrías y materiales propios de cada muro y deja los compartidos', () => {
-  for (const theme of ['meadowDay', 'beach', 'caldera', 'neon', 'glacier']) {
+  for (const theme of ['meadowDay', 'beach', 'caldera', 'cyber2078', 'glacier']) {
     const c = courseOf(theme);
     const { scene, v } = view(c);
     const groups = wallGroups(scene);

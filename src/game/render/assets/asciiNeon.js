@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { treeLevel } from './treeKit.js';
 import { windUniforms } from './wind.js';
 
-// Elementos con textura ASCII de los temas neón (neon, neonPink, cyber2078), 2026-11-23. Solo dibujo y solo lejos:
+// Elementos con textura ASCII de los temas neón (neon, cyber2078), 2026-11-23. Solo dibujo y solo lejos:
 // la física no los ve, no tocan la pista, las atracciones ni la ciudad del hoyo 15, y nada va al suelo de juego.
 //
 // - Nubes ASCII: bancos de caracteres (. : - ~ ░ ▒) en el cielo, que derivan despacio por una órbita lejana.

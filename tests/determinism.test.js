@@ -2,12 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { quantizeShot } from '../src/game/physics.js';
 import { replayHole } from '../src/game/replay.js';
-import { COURSES, TIEBREAK_COURSE } from '../src/game/courses.js';
+import { COURSES, COURSE_SLOTS } from '../src/game/courses.js';
 import { replayHole as serverReplay } from '../supabase/functions/submit-hole/game/replay.js';
-import { COURSES as SERVER_COURSES, TIEBREAK_COURSE as SERVER_TIEBREAK } from '../supabase/functions/submit-hole/game/courses.js';
+import { COURSE_SLOTS as SERVER_SLOTS } from '../supabase/functions/submit-hole/game/courses.js';
 
-const ALL = [...COURSES, TIEBREAK_COURSE];
-const SERVER_ALL = [...SERVER_COURSES, SERVER_TIEBREAK];
+const ALL = COURSES;
+const SERVER_ALL = SERVER_SLOTS.filter(Boolean);
 
 // golpes al azar (ya redondeados) bien separados para que la bola se pare
 function randomShots(seed, n) {
@@ -23,7 +23,7 @@ function randomShots(seed, n) {
 test('repetir los mismos golpes da siempre el mismo resultado', () => {
   for (const course of ALL) {
     for (let seed = 1; seed <= 15; seed++) {
-      const shots = randomShots(seed * 104729, course.noCup ? 1 : 1 + (seed % 8));
+      const shots = randomShots(seed * 104729, 1 + (seed % 8));
       const a = replayHole(course, shots);
       const b = replayHole(course, structuredClone(shots));
       assert.deepEqual(b, a, `${course.name} ${seed}`);
@@ -32,10 +32,10 @@ test('repetir los mismos golpes da siempre el mismo resultado', () => {
 });
 
 test('el juego y la función del servidor calculan lo mismo', () => {
-  assert.equal(SERVER_ALL.length, ALL.length);
+  assert.deepEqual(SERVER_SLOTS.map((c) => c?.name ?? null), COURSE_SLOTS.map((c) => c?.name ?? null), 'mismos hoyos en los mismos huecos');
   for (let i = 0; i < ALL.length; i++) {
     for (let seed = 1; seed <= 10; seed++) {
-      const shots = randomShots(seed * 7727 + i, ALL[i].noCup ? 1 : 1 + (seed % 8));
+      const shots = randomShots(seed * 7727 + i, 1 + (seed % 8));
       assert.deepEqual(serverReplay(SERVER_ALL[i], shots), replayHole(ALL[i], shots), `${ALL[i].name} ${seed}`);
     }
   }
@@ -46,7 +46,7 @@ test('un hoyo no guarda estado entre partidas', () => {
   const course = COURSES.find((c) => c.spinners?.length || c.movers?.length) ?? COURSES[0];
   const shots = randomShots(99991, 4);
   const first = replayHole(course, shots);
-  for (const other of ALL) replayHole(other, randomShots(31337, other.noCup ? 1 : 3));
+  for (const other of ALL) replayHole(other, randomShots(31337, 3));
   assert.deepEqual(replayHole(course, shots), first);
 });
 

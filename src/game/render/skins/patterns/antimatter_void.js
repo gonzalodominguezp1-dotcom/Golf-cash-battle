@@ -1,91 +1,118 @@
-// Antimateria del Vacío — cámara de contención de un acelerador de partículas.
-// La bola es una jaula de BOBINAS: nueve anillos de acero oscuro por latitud, segmentados y atornillados, con un
-// bisel que atrapa la luz. Entre anillo y anillo hay rendijas por las que se ve la antimateria: plasma cian y violeta
-// en remolino, que se agita sin parar. Por encima corren las LÍNEAS DE CAMPO MAGNÉTICO (meridianos) con pulsos de luz
-// que viajan de polo a polo, y de vez en cuando una chispa de aniquilación blanca estalla en una rendija.
-//   uState (racha 0..5): el plasma se vuelve más caliente (más magenta y más brillo) y los pulsos, más rápidos.
-//   uImpact: todos los anillos se encienden a la vez. uSpeed: el remolino gira más rápido.
-// Material por píxel: anillos = metal oscuro cepillado (rough 0.32); rendijas = vidrio negro dieléctrico.
-// Baja no ejecuta shader (material estándar + canvas).
+// Antimateria del Vacío — un bloque inerte y pesadísimo de materia exótica, como un meteorito metálico imposible.
+// No emite nada: todo es MATERIAL y relieve.
+//   · CORTEZA: metal negro-grafito satinado, cubierto de hoyos de fusión (regmagliptos) en relieve, con crestas
+//     pulidas por el roce y grano de fundición.
+//   · CARAS CORTADAS: varias zonas de borde irregular se han aserrado, pulido y atacado con ácido; dejan ver la red
+//     cristalina interior (figuras de Widmanstätten): láminas entrecruzadas de plata violácea con brillo metálico.
+// uState (racha) templa el color de las láminas (violeta → azul acero). Baja no ejecuta shader (textura horneada).
 export default {
   glsl: /* glsl */ `
-const float AV_N = 9.0;           // anillos entre polos
-const float AV_FM = 0.2;          // metalness / roughness base de finish (los dMetal/dRough son relativos)
-const float AV_FR = 0.35;
+// celda más cercana: xyz = vector del punto a su centro, w = distancia a la segunda menos a la primera
+vec4 av_cells(vec3 p) {
+  vec3 ip = floor(p);
+  vec3 fp = fract(p);
+  float d1 = 8.0, d2 = 8.0;
+  vec3 best = vec3(0.0);
+  for (int k = -1; k <= 1; k++)
+    for (int j = -1; j <= 1; j++)
+      for (int i = -1; i <= 1; i++) {
+        vec3 g = vec3(float(i), float(j), float(k));
+        vec3 r = g + sk_hash3(ip + g) - fp;
+        float d = dot(r, r);
+        if (d < d1) { d2 = d1; d1 = d; best = r; }
+        else if (d < d2) { d2 = d; }
+      }
+  return vec4(best, sqrt(d2) - sqrt(d1));
+}
+
+// láminas cristalinas en una cara: x = lámina (0..1), y = su borde brillante, z = tono
+vec3 av_widman(vec2 uv, float seed) {
+  vec3 o = vec3(0.0, 0.0, 0.5);
+  for (int k = 0; k < 3; k++) {
+    float fk = float(k);
+    float a = fk * 1.0472 + seed;
+    vec2 dir = vec2(cos(a), sin(a));
+    float c = dot(uv, dir) * 13.0 + fk * 3.7;
+    float s = dot(uv, vec2(-dir.y, dir.x)) * 3.8;
+    float ci = floor(c);
+    float h = sk_hash(vec3(ci, floor(s + sk_hash(vec3(ci, fk, 1.0))), fk + 5.0));
+    float on = step(0.5, h);
+    float x = abs(fract(c) - 0.5);
+    float lam = (1.0 - smoothstep(0.25, 0.32, x)) * on;
+    float edge = smoothstep(0.2, 0.28, x) * (1.0 - smoothstep(0.3, 0.37, x)) * on;
+    o.x = mix(o.x, 1.0, lam);
+    o.y = o.y * (1.0 - lam) + edge;
+    o.z = mix(o.z, fract(h * 7.0), lam);
+  }
+  return o;
+}
 
 void skinPattern(vec3 p, inout vec4 diffuse) {
   p = normalize(p);
-  float lat = asin(clamp(p.y, -1.0, 1.0));
-  float lon = atan(p.z, p.x);
   float heat = clamp(uState / 5.0, 0.0, 1.0);
+  vec3 sd = vec3(uSeed * 0.31);
 
-  // ---- bandas por latitud
-  float bl = lat / 3.14159265 * AV_N + AV_N * 0.5;
-  float bi = floor(bl);
-  float bf = fract(bl);                                   // 0..1 dentro de la banda
-  float edge = min(bf, 1.0 - bf);                         // 0 en la rendija
-  float gap = 1.0 - smoothstep(0.035, 0.075, edge);          // rendija de plasma
-  float bevel = smoothstep(0.1, 0.3, edge) * (1.0 - smoothstep(0.3, 0.5, edge));   // 0 .. cresta .. 0
+  // ---- corteza: hoyos de fusión
+  vec3 warp = (vec3(sk_noise3(p * 3.0 + sd), sk_noise3(p * 3.0 + 4.0), sk_noise3(p * 3.0 + 8.0)) - 0.5) * 0.5;
+  vec4 c = av_cells(p * 2.9 + warp + sd);
+  float d = length(c.xyz);
+  vec3 tg = c.xyz - p * dot(c.xyz, p);                  // hacia el centro del hoyo, sobre la superficie
+  float scoop = 1.0 - smoothstep(0.2, 0.7, d);
+  float ridge = (1.0 - smoothstep(0.0, 0.22, c.w)) * smoothstep(0.35, 0.65, sk_noise3(p * 7.0 + sd));
+  float grain = sk_noise3(p * 26.0 + sd);
+  float blotch = sk_fbm3(p * 2.3 + sd, SK_OCT);
+  vec3 crust = mix(vec3(0.045, 0.039, 0.052), vec3(0.125, 0.105, 0.13), smoothstep(0.3, 0.68, blotch));
+  float pit = smoothstep(0.55, 0.85, sk_noise3(p * 13.0 + sd));      // picaduras
+  crust = mix(crust, vec3(0.1, 0.068, 0.05), smoothstep(0.5, 0.75, sk_noise3(p * 4.2 + 9.0 + sd)) * 0.7);   // pátina bronce oscuro
+  crust *= (0.8 + 0.4 * grain) * (1.0 - 0.3 * pit);
+  crust = mix(crust, vec3(0.2, 0.175, 0.2), ridge * 0.3);
+  crust *= 1.0 - 0.6 * scoop * (1.0 - ridge);              // fondo del hoyo en sombra
+  float crustRough = 0.78 - 0.34 * ridge + 0.14 * (grain - 0.5);
+  vec3 pert = tg * smoothstep(0.0, 0.3, c.w) * 1.15 + sk_noiseGrad(p * 9.0, 0.35) * 0.3 + sk_noiseGrad(p * 24.0, 0.35) * 0.12;
 
-  // ---- segmentos del anillo (menos cerca de los polos) y tornillos
-  float cl = max(cos(lat), 0.12);
-  float segs = floor(26.0 * cl) + 3.0;
-  float su = lon / 6.2831853 * segs + (mod(bi, 2.0) > 0.5 ? 0.5 : 0.0);
-  float sfx = fract(su);
-  float seam = 1.0 - smoothstep(0.015, 0.045, min(sfx, 1.0 - sfx) / max(cl, 0.3) * 1.6);
-  vec2 bolt = vec2((sfx - 0.5) * 6.2831853 * cl / segs * AV_N / 3.14159265, bf - 0.5);   // en unidades de banda: círculo real
-  float screw = 1.0 - smoothstep(0.09, 0.115, length(bolt));
-  float screwRing = smoothstep(0.09, 0.115, length(bolt)) * (1.0 - smoothstep(0.115, 0.16, length(bolt)));
+  // ---- caras cortadas y pulidas
+  float jag = (sk_noise3(p * 5.0 + sd) - 0.5) * 0.09 + (sk_noise3(p * 17.0) - 0.5) * 0.03;
+  vec3 n0 = normalize(vec3(0.15, 0.45, 0.88));
+  vec3 n1 = normalize(vec3(0.95, -0.2, -0.2));
+  vec3 n2 = normalize(vec3(-0.75, 0.4, -0.52));
+  vec3 n3 = normalize(vec3(-0.45, -0.8, 0.4));
+  vec3 nf = n0;
+  float best = dot(p, n0) - 0.80;
+  float m = dot(p, n1) - 0.83; if (m > best) { best = m; nf = n1; }
+  m = dot(p, n2) - 0.82; if (m > best) { best = m; nf = n2; }
+  m = dot(p, n3) - 0.85; if (m > best) { best = m; nf = n3; }
+  best += jag;
+  float px = clamp(length(fwidth(p)), 0.001, 0.03);
+  float face = smoothstep(-px, px, best);
+  float lip = 1.0 - smoothstep(0.006, 0.03, abs(best));
 
-  // ---- acero cepillado oscuro (la veta va a lo largo del anillo)
-  float brush = sk_noise3(vec3(lon * 40.0 * cl, bl * 6.0, bi * 3.0));
-  vec3 steel = mix(uPalBase * 0.6, vec3(0.21, 0.2, 0.28), 0.5 + 0.5 * brush);
-  steel *= 0.65 + 0.55 * bevel + 0.15 * brush;
-  steel = mix(steel, vec3(0.025), seam * 0.8);
-  steel = mix(steel, vec3(0.08, 0.07, 0.12), screw * 0.8);
-  steel += vec3(0.35, 0.34, 0.42) * screwRing * 0.7;
+  vec3 u = normalize(cross(nf, vec3(0.1, 1.0, 0.0)));
+  vec3 v = cross(nf, u);
+  vec3 w = av_widman(vec2(dot(p, u), dot(p, v)), uSeed + nf.x * 3.0);
+  vec3 matrix = vec3(0.09, 0.075, 0.14);
+  vec3 lamA = mix(vec3(0.27, 0.23, 0.4), vec3(0.2, 0.3, 0.45), heat);
+  vec3 lamB = mix(vec3(0.62, 0.57, 0.74), vec3(0.55, 0.68, 0.8), heat);
+  vec3 cut = mix(matrix, mix(lamA, lamB, w.z), w.x);
+  cut = mix(cut, vec3(0.86, 0.82, 0.96), w.y * 0.8);
+  cut *= 0.92 + 0.16 * sk_noise3(p * 55.0);
+  float cutRough = mix(0.46, 0.2 + 0.2 * w.z, w.x);
 
-  // ---- plasma en las rendijas (remolino que gira alrededor del eje)
-  float ph = uTime * (0.45 + 0.7 * uSpeed) + bi * 1.3 + uSeed;
-  vec3 q = vec3(cos(lon + ph) * 2.4, sin(lon + ph) * 2.4, lat * 3.5 - uTime * 0.25);
-  float n = sk_fbm3(q, SK_NOISE);
-  vec3 plasma = mix(uPalSecondary * 1.1, mix(uPalAccent * 1.25, vec3(1.0, 0.25, 0.8), heat * 0.7), smoothstep(0.3, 0.7, n));
-  float plasmaI = (0.4 + 1.0 * n) * (1.0 + heat * 0.7);
-
-  // ---- líneas de campo magnético: meridianos con pulsos viajando de polo a polo
-  float mer = fract(lon / 6.2831853 * 12.0);
-  float ml = 1.0 - smoothstep(0.01, 0.03, abs(mer - 0.5) * 2.0 / max(cl, 0.35) * 0.35);
-  float mi = floor(lon / 6.2831853 * 12.0);
-  float pulse = pow(max(0.0, sin(lat * 7.0 * (mod(mi, 2.0) > 0.5 ? 1.0 : -1.0) - uTime * (2.0 + 2.5 * heat) + mi * 2.1)), 10.0);
-  vec3 fieldC = mix(uPalAccent, uPalGlow, 0.5) * 1.4;
-
-  // ---- composición
-  diffuse.rgb = mix(steel, vec3(0.005, 0.004, 0.012), gap);
-  sk_dMetal += mix(1.0 - AV_FM, -AV_FM, gap);              // anillos metálicos, rendijas dieléctricas
-  sk_dRough += mix(0.32 - AV_FR + 0.15 * (1.0 - bevel), 0.0 - AV_FR + 0.04, gap);
-  // bisel: la normal se inclina hacia fuera de la cresta (sube y baja por latitud)
-  vec3 up = normalize(vec3(-p.x * p.y, 1.0 - p.y * p.y, -p.z * p.y));
-  float side = bf < 0.5 ? -1.0 : 1.0;
-  sk_nPert += up * side * (1.0 - smoothstep(0.08, 0.3, edge)) * (1.0 - gap) * 0.75;
-
-  sk_emis += plasma * plasmaI * gap * 1.05;
-  sk_emis += fieldC * ml * (0.1 + 1.6 * pulse) * (1.0 - gap * 0.5);
-  // las rendijas iluminan el borde de los anillos
-  sk_emis += plasma * (1.0 - smoothstep(0.075, 0.2, edge)) * (1.0 - gap) * 0.3 * plasmaI;
-  // chispas de aniquilación en las rendijas
-  vec3 cp = vec3(lon * 3.0, lat * 12.0, floor(uTime * 3.0));
-  float hh = sk_hash(floor(cp));
-  vec2 lc = fract(cp.xy) - 0.5;
-  float spark = smoothstep(0.35, 0.0, length(lc)) * step(0.96, hh) * gap;
-  sk_emis += vec3(1.0) * spark * 3.0;
-  sk_emis += (uPalAccent + uPalSecondary) * uImpact * (0.5 + 1.5 * gap);
+  vec3 col = mix(crust, cut, face);
+  col = mix(col, vec3(0.2, 0.175, 0.25), lip * 0.75);      // canto del corte, desgastado
+  diffuse.rgb = col;
+  sk_dMetal += mix(0.42, 1.0, face) - 0.85;
+  sk_dRough += mix(crustRough, cutRough, face) - 0.4;
+  // cara casi plana (se nota que está cortada); en la corteza, relieve
+  sk_nPert += mix(pert, (nf - p * dot(nf, p)) * 0.6, face);
+  sk_nPert += (nf - p * dot(nf, p)) * lip * -1.2;
+  sk_emis += cut * face * uImpact * 0.25;
 }
 `,
   uniforms: {},
   update() {},
   quality: {
-    low: { noise: 1 },
-    medium: { noise: 2 },
-    high: { noise: 3 },
+    low: { oct: 1 },
+    medium: { oct: 2 },
+    high: { oct: 3 },
   },
 };

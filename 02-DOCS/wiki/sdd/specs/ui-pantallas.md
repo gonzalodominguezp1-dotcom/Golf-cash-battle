@@ -134,7 +134,7 @@ Otras restricciones:
 
 - **CSP de `vercel.json`**: sin scripts inline, sin dominios nuevos. El CSS inline del splash va en `<style>` (permitido por `style-src 'unsafe-inline'`). El JS del splash es un archivo propio.
 - **Permissions-Policy**: no bloquea el giroscopio; en iOS el permiso exige un gesto del usuario, así que en iOS el parallax usa el dedo o la deriva automática.
-- **Calidad gráfica automática** (`quality.js`, ResolutionGovernor, PerfGovernor): no se rompe. Hub y splash consultan el nivel (bajo/medio/alto) para recortar capas y partículas.
+- **Calidad gráfica automática** (`quality.js`, ResolutionGovernor): no se rompe. Hub y splash consultan el nivel (bajo/medio/alto) para recortar capas y partículas.
 - **Three.js solo cuando hace falta**: el chunk de entrada no lo importa de forma estática. Se carga con import dinámico durante el splash para la escena del hub (C7), y además, como hoy, al entrar en partida, en el inspector de skin o en la vista previa.
 - **Comportamiento que debe seguir igual**: atajos 1-6 y M, Esc en partida (vista general / pausa), enlaces de prueba `#hoyoN` y `#hoyoN-empate`, `?skinlab=1`, el popup de avisos de 5 s, la reclamación con skinReveal, el abandono de partida en vivo al salir.
 - **Decisiones previas**: no hay decisiones de UI en `decisions.md`. Las specs cyberpunk2078 son del hoyo 15, no de la UI.

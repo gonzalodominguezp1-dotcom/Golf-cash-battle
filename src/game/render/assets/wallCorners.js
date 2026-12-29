@@ -2,7 +2,8 @@
 // wallSegmentsOf, segmentsOf, collideSegment, bounce) no cambia y este módulo no la toca.
 //
 // Regla: cada esquina ocupa exactamente el cuadrado 2·WALL_HALF x 2·WALL_HALF del extremo (llega a los cuatro lados y
-// no se sale) y mide 0,5 m de alto (CORNER_H). Las vallas de playa y otoño no llevan esquina.
+// no se sale) y mide 0,5 m de alto (CORNER_H). Excepción: en los hoyos con model.decks, course.js la gira y la ensancha
+// lo que diga cornerFit para que tape las puntas de los muros oblicuos (la física no cambia). Las vallas de playa y otoño no llevan esquina.
 // Planta siempre cuadrada, con esquinas vivas (el usuario descartó las variantes redondeadas el 2026-11-28).
 //
 // Técnica: prismas de planta cuadrada (ExtrudeGeometry de un polígono hecho a mano, sin puntos repetidos),
@@ -11,8 +12,8 @@
 // (mismas texturas, que salen del propio módulo del muro) clonados una vez con polygonOffset, para que la esquina gane
 // a las caras del muro con las que coincide. Determinista: sin Math.random.
 //
-// Neón: neon, neonPink y cyber2078 llevan la tira y la línea de la esquina con el color fijo del tema (fixedNeonColor
-// de neonWalls.js).
+// Neón: cyber2078 lleva la tira y la línea de la esquina con el color fijo del tema (fixedNeonColor de neonWalls.js).
+// Recreativa (tema neon): poste de metal sin luz; el tubo del muro acaba antes, en su casquillo (arcadeWalls.js).
 //
 // No está conectado al juego: course.js sigue con su bloque genérico hasta el visto bueno del usuario.
 import * as THREE from 'three';
@@ -23,20 +24,23 @@ import { THEMES } from '../../themes.js';
 import { WALL_BODY_H_NEW } from './wallsCommon.js';
 import { treeLevel } from './treeKit.js';
 import { makePlankWall } from './walls.js';
-import { makeStoneWall } from './stoneWall.js';
+import { makeStoneWall, stoneLayout } from './stoneWall.js';
+import { ashlarCornerUv } from './sillares.js';
 import { makeVolcanicWall } from './volcanicWall.js';
 import { makeIceWall } from './iceWalls.js';
 import { fixedNeonColor } from './neonWalls.js';
+import { ARCADE_SELF_GLSL, arcadeWallStyleOf } from './arcadeWalls.js';
 import { stadiumWallStyleOf } from './stadiumWalls.js';
 import { CASINO_RAIL, casinoWallStyleOf } from './casinoWalls.js';
 import { spaceWallStyleOf } from './spaceWalls.js';
+import { RUNE_TILE, runeWallMaterial, runeWallStyleOf } from './runeWalls.js';
 
 /** Lado de la esquina (= grosor del muro). */
 export const CORNER_SIZE = WALL_HALF * 2;
 /** Alto de la esquina: 0,5 m (antes WALL_H + 0,05 = 0,37; el usuario pidió más altura el 2026-11-28). */
 export const CORNER_H = 0.5;
 /** Familias con esquina propia, más el bloque genérico. Las vallas de playa y otoño no llevan esquina (se conectan a seco). */
-export const CORNER_FAMILIES = Object.freeze(['wood', 'stone', 'volcanic', 'neon', 'ice', 'stadium', 'casino', 'space', 'generic']);
+export const CORNER_FAMILIES = Object.freeze(['wood', 'stone', 'volcanic', 'neon', 'ice', 'stadium', 'casino', 'space', 'arcade', 'generic']);
 /** Familias sin esquina: makeWallCorner devuelve un grupo vacío para ellas. */
 export const NO_CORNER_FAMILIES = Object.freeze(['fence-beach', 'fence-autumn']);
 
@@ -46,12 +50,17 @@ const THEME_FAMILY = Object.freeze({
   meadowDay: 'stone', meadow: 'stone', jungle: 'stone', sunset: 'stone', canyon: 'stone', night: 'stone', gardenNight: 'stone',
   beach: 'fence-beach', beachNight: 'fence-beach', autumn: 'fence-autumn',
   caldera: 'volcanic', volcano: 'volcanic',
-  neon: 'neon', neonPink: 'neon', cyber2078: 'neon',
+  neon: 'arcade', cyber2078: 'neon',
   snow: 'ice', glacier: 'ice',
-  heaven: 'stone',
+  heaven: 'stone', skyIsles: 'stone', granCanon: 'stone',
   stadium: 'stadium',
   casino: 'casino',
   space: 'space',
+  galaxia: 'space',
+  runas: 'stone',
+  mansion: 'stone',
+  fortaleza: 'stone', // sillería de La Fortaleza de los Espectros, como en course.js
+  barco: 'fence-autumn',
 });
 
 /** Familia de muro del tema (o null: el tema usa el bloque genérico). */
@@ -59,6 +68,27 @@ export function cornerFamilyOf(theme) {
   if (!theme) return null;
   const key = Object.keys(THEMES).find((k) => THEMES[k] === theme);
   return (key && THEME_FAMILY[key]) || null;
+}
+
+/**
+ * Giro y ensanche de una esquina para que tape las puntas de los muros que llegan a ella. dirs: ángulos (rad, en planta)
+ * de esos muros. Cada muro pasa WALL_HALF del vértice, así que en un ángulo que no es recto su canto se sale del
+ * cuadrado sin girar. Devuelve { angle, scale }: el giro que menos ensancha y cuánto (de 1 a √2).
+ */
+export function cornerFit(dirs) {
+  const quarter = Math.PI / 2;
+  const need = (a) => Math.max(1, ...dirs.map((d) => Math.abs(Math.cos(d - a)) + Math.abs(Math.sin(d - a))));
+  const off = [...new Set(dirs.map((d) => ((d % quarter) + quarter) % quarter))].sort((a, b) => a - b);
+  let best = { angle: 0, scale: need(0) };
+  // el mejor giro es el de un muro o el del medio entre dos (en giros de 90°)
+  off.forEach((a, i) => {
+    const next = i + 1 < off.length ? off[i + 1] : off[0] + quarter;
+    for (const angle of [a, (a + next) / 2]) {
+      const scale = need(angle);
+      if (scale < best.scale - 1e-6) best = { angle, scale };
+    }
+  });
+  return best;
 }
 
 const W = WALL_HALF;
@@ -223,7 +253,32 @@ function stoneCorner(theme) {
   const parts = [chamferBlock(0, H / 2, 0.01), chamferBlock(H / 2, H, 0.012)];
   // cada cara toma otro trozo de la tesela (en uv): las cuatro caras no repiten el mismo sillar
   const geo = finish(parts, { uv: STONE_UV, color: ao(0.45, 0.1) });
+  // sillares con albardilla: su textura no reparte igual, cada cara toma una sola piedra
+  if (theme?.decor?.walls?.kind === 'ashlar') ashlarCornerUv(geo, H, [stoneLayout(0x57a1), stoneLayout(0x3c19)]);
   return [mesh(geo, stoneMat(theme), 'wall-corner-stone')];
+}
+
+// ruina rúnica: pilar de tres piezas, con el material del muro. Zócalo y capitel llenan el cuadrado, el fuste va algo metido
+// y la coronilla es una pirámide baja de losa partida
+function runeCorner(style, level) {
+  const inner = 0.86, parts = [
+    chamferBlock(0, 0.07, 0.01), prism(0.07, 0.36, { scale: inner }), prism(0.36, 0.38, { scale: inner, top: 1 / inner }),
+    chamferBlock(0.38, 0.45, 0.012), prism(0.45, H, { scale: 0.9, top: 0.5 }),
+  ];
+  const geo = finish(parts, { uv: { tu: RUNE_TILE, tv: 1 }, color: (x, y) => {
+    const k = (0.55 + 0.45 * smooth(0, 0.1, y)) * (y > 0.3 && y < 0.375 ? 0.7 : 1) * (y > 0.44 ? 1.12 : 0.95);
+    return [k, k, k];
+  } });
+  // la mitad de arriba de la textura es piedra lisa (la de abajo lleva la greca)
+  const { uv, position: p, normal: n } = geo.attributes;
+  for (let i = 0; i < uv.count; i++) {
+    const flat = n.getY(i) > 0.5, across = Math.abs(n.getX(i)) > Math.abs(n.getZ(i));
+    uv.setXY(i, (flat || !across ? p.getX(i) : p.getZ(i)) / RUNE_TILE + 0.31, 0.62 + (flat ? p.getZ(i) : p.getY(i) - 0.2) * 0.42);
+  }
+  const base = runeWallMaterial(style, level), mat = cornerMat(base);
+  // clone() no copia el sombreador propio (el musgo)
+  Object.assign(mat, { onBeforeCompile: base.onBeforeCompile, customProgramCacheKey: base.customProgramCacheKey });
+  return [mesh(geo, mat, 'wall-corner-stone')];
 }
 
 // volcán: pedrusco de roca con grietas incandescentes (el material del muro). La base llena el cuadrado; arriba se
@@ -257,7 +312,7 @@ function volcanicCorner(theme, level, seed) {
 }
 
 // neón: poste oscuro metálico (el panel del muro) con la tira de luz arriba (neón A del tema, como la del muro) y una
-// línea fina del segundo neón a media altura. neon y neonPink: tira y línea del mismo color fijo del tema.
+// línea fina del segundo neón a media altura. cyber2078: tira y línea del mismo color fijo del tema.
 const NEON = { strip: 0.03, band: 0.012, panel: 0x0d0c1c, glow: 0.9 };
 const DEFAULT_NEON = [0x00f0ff, 0xff007f, 0xffd23f];
 const neonBodyMat = () => ownMat('neon-body', () => own({ color: NEON.panel, roughness: 0.4, metalness: 0.5, name: 'wall-corner-neon-body' }));
@@ -381,6 +436,32 @@ function spaceCorner(theme) {
   return [mesh(body, hull, 'wall-corner-space-hull'), mesh(finish([prism(c0, c1)]), warn, 'wall-corner-space-warn'), mesh(finish([prism(H - SPACE_POST.cap, H)]), led, 'wall-corner-space-led')];
 }
 
+// recreativa: poste de metal azul noche. Zócalo y tapa llenan el cuadrado, el fuste va algo metido y la tapa lleva el canto
+// biselado. Sin luz: remata los tubos de los muros que llegan a él. Color de vértice sobre blanco: los tres metales de la
+// ficha walls en un solo material
+const ARCADE_POST = { metal: 0x3a446f, metalLight: 0x6f7db0, metalDark: 0x232a4c };
+function arcadeCorner(theme) {
+  const s = arcadeWallStyleOf(theme) ?? ARCADE_POST;
+  const [dark, body, light] = [s.metalDark, s.metal, s.metalLight].map((c) => new THREE.Color(c).toArray());
+  const inner = 0.93, foot = 0.055, cap = 0.41;
+  const mat = ownMat('arcade-post', () => {
+    const m = own({ color: 0xffffff, roughness: 0.42, metalness: 0.35, vertexColors: true, name: 'wall-corner-arcade' });
+    // la misma luz propia que el metal del muro
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${ARCADE_SELF_GLSL}\ntotalEmissiveRadiance += diffuseColor.rgb * awSelf;`);
+    };
+    m.customProgramCacheKey = () => 'gcb-arcade-post';
+    return m;
+  });
+  const parts = [chamferBlock(0, foot, 0.01), prism(foot, cap, { scale: inner }), chamferBlock(cap, H, 0.022)];
+  const geo = finish(parts, {
+    uv: { tu: 1, tv: 1 },
+    // la junta de debajo de la tapa va oscura; el fuste, algo más claro hacia arriba
+    color: (x, y, z, ny) => (y <= foot + 1e-6 ? dark : y >= cap - 1e-6 && Math.max(Math.abs(x), Math.abs(z)) > W * (inner + 0.01) ? (ny < -0.5 ? dark : light) : ny > 0.5 ? light : body),
+  });
+  return [mesh(geo, mat, 'wall-corner-arcade')];
+}
+
 // genérico: el bloque de hoy de course.js (RoundedBox de canto 3 cm, el muro de hoy también lo lleva)
 function genericCorner() {
   const geo = new RoundedBoxGeometry(W * 2, H, W * 2, 2, 0.03).translate(0, H / 2, 0);
@@ -389,20 +470,21 @@ function genericCorner() {
 
 const MAKERS = {
   wood: (t) => woodCorner(t),
-  stone: (t) => stoneCorner(t),
+  stone: (t, l) => (runeWallStyleOf(t) ? runeCorner(runeWallStyleOf(t), l) : stoneCorner(t)),
   volcanic: (t, l, o) => volcanicCorner(t, l, o.seed),
   neon: (t, l, o) => neonCorner(t, o.colorIndex),
   ice: (t, l, o) => iceCorner(t, l, o.seed),
   stadium: (t) => stadiumCorner(t),
   casino: (t, l) => casinoCorner(t, l),
   space: (t) => spaceCorner(t),
+  arcade: (t) => arcadeCorner(t),
 };
 
 /**
  * Esquina de muro de la familia del tema, centrada en el extremo (x = z = 0), de y = 0 a y = CORNER_H, dentro del
  * cuadrado 2·WALL_HALF, con planta cuadrada (esquinas vivas). Siempre la esquina normal de la familia. opts: {
  * level ('low'|'medium'|'high' o 0..2), family (fuerza una familia; si no existe, genérico), colorIndex (neón de la
- * esquina; se ignora en neon y neonPink, de color fijo), seed (roca y hielo) }.
+ * esquina; se ignora en cyber2078, de color fijo), seed (roca y hielo) }.
  * Devuelve un Group con userData.corner = { family, none, size, h, level, mats }.
  */
 export function makeWallCorner(theme, { level = 'medium', family, colorIndex = 0, seed = 0 } = {}) {

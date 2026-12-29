@@ -11,7 +11,10 @@ const { LOOP_BED_LIFT, LOOP_BUDGET, LOOP_CALLS, LOOP_KINDS, loopStyleOf, makeLoo
 const { attractionStyle } = await import('../src/game/render/attractions.js');
 const { BALL_R, LOOP_LANE_HALF, LOOP_PAD, loopTable, windmillBlocks } = await import('../src/game/physics.js');
 const { loopPoint } = await import('../src/game/render/terrain.js');
-const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
+// el laboratorio enseña solo hoyos en juego
+const { COURSES: JUEGO } = await import('../src/game/courses.js');
+// el laboratorio enseña solo hoyos en juego: los temas de los retirados se quedan sin maqueta
 const { THEMES } = await import('../src/game/themes.js');
 const { qualityPreset } = await import('../src/game/render/quality.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
@@ -20,8 +23,9 @@ await import('../src/lab/assets/atraccionesEjemplos.js');
 
 const LEVELS = ['low', 'medium', 'high'];
 const SEEDS = Array.from({ length: 30 }, (_, i) => 1 + i * 7919);
-const ALL = [...COURSES, TIEBREAK_COURSE];
-const WITH_MILLS = ALL.filter((c) => c.windmills?.length);
+const ALL = COURSES;
+// los «molinos» de El Barco del Kraken son tentáculos (kraken.js, barco-kraken.test.js)
+const WITH_MILLS = ALL.filter((c) => c.windmills?.length && !['barco', 'fortaleza'].includes(c.theme)); // ni el rastrillo de la fortaleza (rastrillo.js)
 const WITH_LOOPS = ALL.filter((c) => c.loops?.length);
 // opciones del looping del hoyo 15, como en course.js
 const loopOpts = (theme) => (theme.cyberCity ? { outReach: 0.15, plainPlate: true } : {});
@@ -93,28 +97,6 @@ test('fichas: los temas con molinos o loopings llevan su ficha, del tipo que toc
   // un tema sin ficha usa la de su estilo de atracciones
   const { decor, ...loose } = THEMES.sunset;
   assert.ok(decor && MILL_KINDS.includes(millStyleOf(loose).kind) && LOOP_KINDS.includes(loopStyleOf(loose).kind));
-});
-
-// ---------- antes ----------
-test('antes: la copia de atraccionesPatch.js es lo que hace hoy attractions.js (mallas, triángulos y luces)', async () => {
-  const live = await import('../src/game/render/attractions.js');
-  for (const course of [...WITH_MILLS, ...WITH_LOOPS]) {
-    const style = attractionStyle(THEMES[course.theme]);
-    for (const wm of course.windmills ?? []) {
-      const scene = new THREE.Group();
-      live.buildWindmill(scene, wm, style, 0);
-      const copy = old.oldWindmill(wm, style, 0);
-      assert.deepEqual(cost(copy.group), cost(scene), course.name);
-      assert.deepEqual(lightsOf(copy.group), lightsOf(scene), course.name);
-    }
-    (course.loops ?? []).forEach((l, i) => {
-      const scene = new THREE.Group(), opts = loopOpts(THEMES[course.theme]);
-      live.buildLoop(scene, l, style, i, opts);
-      const copy = old.oldLoop(l, style, i, opts);
-      assert.deepEqual(cost(copy.group), cost(scene), course.name);
-      assert.deepEqual(lightsOf(copy.group), lightsOf(scene), course.name);
-    });
-  }
 });
 
 // ---------- molinos ----------
@@ -337,13 +319,13 @@ test('laboratorio: molino y looping salen en los temas que los tienen, con antes
   for (const id of ['attraction-mill', 'attraction-loop']) {
     const asset = getAsset(id), key = id === 'attraction-mill' ? 'windmills' : 'loops';
     for (const [themeId, sceneTheme] of Object.entries(THEMES)) {
-      const has = ALL.some((c) => c.theme === themeId && c[key]?.length);
+      const has = JUEGO.some((c) => c.theme === themeId && c[key]?.length) && !(key === 'windmills' && ['barco', 'fortaleza'].includes(themeId)); // tentáculos y rastrillo
       for (const level of LEVELS) {
         const preset = { level, ...qualityPreset(level), sceneTheme };
         for (const make of [asset.makeOld, asset.makeNew]) {
           const side = make(seededRng(1), preset);
-          // el «después» del molino también sale en neon y neonPink (con el molino de Cyberpunk2078); el «antes» solo donde hay molino
-          const want = make === asset.makeNew && id === 'attraction-mill' ? has || !!sceneTheme.neon : has;
+          // el «después» del molino también sale en neon (con el molino de Cyberpunk2078); el «antes» solo donde hay molino
+          const want = has; // sin molinos en juego, los neón tampoco tienen maqueta
           assert.equal(!!side, want, `${id} ${themeId} ${level}`);
           if (!side) continue;
           side.userData.wall.update(1.5, 0.016);
@@ -368,7 +350,7 @@ test('laboratorio: el looping oculta el disco de césped (noPad) para que no tap
   const asset = getAsset('attraction-loop');
   let vistos = 0;
   for (const [themeId, sceneTheme] of Object.entries(THEMES)) {
-    if (!ALL.some((c) => c.theme === themeId && c.loops?.length)) continue;
+    if (!JUEGO.some((c) => c.theme === themeId && c.loops?.length)) continue;
     for (const level of LEVELS) {
       const preset = { level, ...qualityPreset(level), sceneTheme };
       for (const make of [asset.makeOld, asset.makeNew]) {

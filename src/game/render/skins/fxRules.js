@@ -99,6 +99,30 @@ export function sinkDecalAllowed(sig, rm) {
   return !(rm && sig?.rmNoSinkDecal);
 }
 
+// ---------------------------------------------------------------- bolas míticas
+const ramp = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+export const BOOST_SECONDS = 0.6;
+/** Segundos mínimos entre dos fogonazos de la misma bola (choques seguidos en una esquina). */
+export const FLASH_GAP = 0.5;
+/** Con el fogonazo del golpe y los del hoyo, nunca más de tres destellos por segundo. */
+export class FlashGate {
+  constructor() { this.last = -Infinity; }
+  /** ¿Puede haber fogonazo en el segundo `t`? Si sí, lo apunta. */
+  ok(t) {
+    if (t >= this.last && t - this.last < FLASH_GAP) return false;
+    this.last = t;
+    return true;
+  }
+}
+/** El acelerador sube un tramo entero durante BOOST_SECONDS. */
+export const fxSpeed = (speed, boostT) => speed + (boostT > 0 ? 4 : 0);
+/** Capa envolvente: nace a 5 u/s (Rápido) y crece de forma continua. */
+export const envelopeOn = (v) => ramp(5, 8, v);
+/** Rasgo exclusivo: tramo Mítico, más de 9 u/s. */
+export const mythicOn = (v) => ramp(9, 10.5, v);
+/** Estela de las bolas míticas: tenue en Suave y plena en Rodando. */
+export const ribbonFade = (v) => 0.25 + 0.75 * ramp(1, 3, v);
+
 // ---------------------------------------------------------------- ajustes a las referencias
 /**
  * Lista «tranquila» para la bandera: sin las celdas `drop` y sin los destellos

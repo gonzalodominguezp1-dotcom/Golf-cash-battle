@@ -52,7 +52,6 @@ function setup({ phase = 'maps', game = null, route = 'maps', goHub } = {}) {
       <button data-lobby>Lobby</button>
       <div class="maps-grid">
         <div class="map-card"><button data-play="0">Hoyo 1</button></div>
-        <div class="map-card"><button data-play="tiebreak">Desempate</button></div>
       </div>
     </section>`;
   dom.body.append(app);
@@ -92,7 +91,7 @@ function startPlay(ctx, tour, course = {}) {
 }
 const panelEl = () => dom.body.querySelector('.gt-panel');
 
-test('Mapas: el Lobby queda bloqueado, el desempate oculto y las teclas no navegan; al cerrar se libera', () => {
+test('Mapas: el Lobby queda bloqueado y las teclas no navegan; al cerrar se libera', () => {
   const ctx = setup();
   const tour = ctx.open();
   flush();
@@ -100,9 +99,7 @@ test('Mapas: el Lobby queda bloqueado, el desempate oculto y las teclas no naveg
   assert.equal(lobby.inert, true);
   assert.equal(lobby.getAttribute('aria-disabled'), 'true');
   assert.ok(lobby.classList.contains('gt-blocked'));
-  assert.ok(ctx.app.querySelector('[data-play="tiebreak"]').closest('.map-card').classList.contains('gt-gone'));
   assert.equal(tour.blocksNav(), true);
-  assert.equal(tour.playHooks('tiebreak'), null, 'el desempate no empieza la Parte 2');
   // los atajos globales (escuchan en window) no reciben la tecla
   let shortcuts = 0;
   const onWin = () => { shortcuts++; };

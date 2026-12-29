@@ -1,26 +1,34 @@
 import * as THREE from 'three';
-import { BALL_R, CUP_R, DT, MAX_SHOT_SPEED, inSand, isMoving, onBoost, quantizeShot, segmentsOf, shotVelocity, spinnerSegment, step, tubeTable } from './physics.js';
+import { BALL_R, CUP_R, DT, MAX_SHOT_SPEED, inSand, isMoving, onBoost, onIce, quantizeShot, segmentsOf, shotVelocity, spinnerSegment, step, tubeTable } from './physics.js';
 import { Bot } from './bots.js';
+import { RaceBot } from './race/raceBots.js';
+import { COAST, driveStep } from './race/raceDrive.js';
+import { RaceGhost, SAMPLE_TICKS } from './race/raceGhost.js';
+import { createKeys, isDriveKey } from './race/raceKeys.js';
 import { createLapTracker, estimateRaceTime, raceOrder } from './race/raceRules.js';
+import { grabWheel, turnWheel, wheelSteer } from './race/raceWheel.js';
 import { RemoteBall } from './remoteBall.js';
 import { THEMES, themeOf } from './themes.js';
 import { buildEnvironment, courseBounds } from './render/environment.js';
-import { buildCourse } from './render/course.js';
+import { buildCourse, loadFlagTextures } from './render/course.js';
 import { preloadCourseModel, waitCourseModel } from './render/courseModel.js';
 import { modelFarOf } from './render/courseModelRules.js';
+import { createMinimap } from './render/minimap.js';
 import { createCyberFx } from './render/cyberpunkFx.js';
-import { ballPose, groundHeight } from './render/terrain.js';
+import { ballPose, groundHeight, surfaceHeight } from './render/terrain.js';
+import { fitWall } from './render/skins/wallFit.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { guardBloom } from './render/finite.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { IS_TOUCH, getQuality, quality } from './render/quality.js';
 import { inputFactors, settings } from '../settings/settings.js';
-import { PerfGovernor } from './render/perfGovernor.js';
 import { ResolutionGovernor } from './render/resolutionGovernor.js';
 import { AimDots, Particles, Shockwaves } from './render/effects.js';
 import { labelTexture, softDotTexture } from './render/textures.js';
+import { textureReady } from './render/textureLoad.js';
 import { attachSkinDecor, createSkinMaterial } from './render/ballSkins.js';
 import { SkinFX } from './render/skins/skinFx.js';
 import { SKINS } from '../progress/skins.js';
@@ -36,18 +44,23 @@ import { createHoleTimer } from './holeTimer.js';
 import { aimPower, approachZoom, cameraNear, clampZoom, dragPower, touchAimPhase, touchReleaseShoots, wheelZoom } from './gestureRules.js';
 import { chunk, collectTextures, keyOf, runSteps, withCap, yieldToMain } from './warmupRules.js';
 import { collectSceneResources, disposeSceneResources } from './render/sceneDisposal.js';
+import { reducedMotion } from './render/skins/fxRules.js';
 import { recoverEnvironment } from './render/contextRecovery.js';
-import { createRouletteCine } from './render/rouletteCine.js';
+import { cineTimes, createRouletteCine } from './render/rouletteCine.js';
 import { setWindField } from './render/assets/wind.js';
-import { crowdCheer, setAmbient, setCharge, setRolling, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
+import { createFortalezaSound } from './audio/fortalezaObstaculos.js';
+import { crowdCheer, setAmbient, setAmbientPlace, setCharge, setMusicTension, setRolling, setSfxSet, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
 
 // Interruptor de rollback: false devuelve la carga anterior (compileAsync sin esperar y bucle directo).
 export const WARM_GPU = true;
 const WARM_CAP_MS = 6000;
 const INTRO_SECONDS = 2.2;
+const CINE_TICKS = Math.round(cineTimes(false).total / DT); // en vivo, los bots esperan a que caiga la bola de La Ruleta
 const FOLLOW_DIST = 3.2;
 const FOLLOW_HEIGHT = 1.45;
 const LOOK_AHEAD = 2.2;
+// modo carrera: cámara pegada a la bola, que gira con ella (rate: por segundo, más alto = más pegada)
+const RACE_CAM = { dist: 2, height: 0.95, ahead: 2.4, turnRate: 6.5, followRate: 24 };
 const SLOWMO = 0.35; // cámara lenta cuando la bola va a entrar
 const BALL_TOUCH_PX = 56; // radio mínimo en pantalla para coger la bola con el dedo
 
@@ -189,11 +202,6 @@ export class GolfGame {
     this.aimStartTick = 0;
     this.lastMouseX = null;
     this.lastMouseTick = 0;
-    // gobernador de los FX de skin: baja el nivel si el frame va lento (no toca física ni calidad global)
-    this.perf = new PerfGovernor({
-      getSkinFx: () => this.skinFx,
-      busy: () => !!this.ball && isMoving(this.ball),
-    });
     // la entrada (Esc, Espacio, puntero) se enlaza al arrancar el hoyo (#ensureInput en load):
     // un juego preparado oculto durante la sala no debe robar teclas
     // ?perf=1: expone el juego para medir (pruebas de rendimiento)
@@ -207,8 +215,9 @@ export class GolfGame {
   /**
    * firstSunkTick: en torneos, el paso en el que embocó el más rápido de los
    * que ya han jugado este hoyo (arranca el contador desde ese momento).
+   * evolution: nivel 0..5 de la bola mítica en esta partida (skinEvolution). Solo imagen.
    */
-  load(course, { bots = [], skin = SKINS[0], instance = null, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, live = false } = {}) {
+  load(course, { bots = [], skin = SKINS[0], instance = null, firstSunkTick = null, timeLimit = HOLE_TIME_LIMIT, live = false, evolution = 0 } = {}) {
     if (PERF) { perf.mark('load:start'); this.perfFirst = true; this.perfPlayable = true; }
     this.#sunkTimer.cancel(); // el final del hoyo anterior no acaba este
     // renderer reutilizado (F3): el sonido del hoyo anterior se corta como al liberar el juego
@@ -217,6 +226,9 @@ export class GolfGame {
       stopAmbient();
       stopRolling();
     }
+    setSfxSet(themeOf(course).sfxSet ?? null); // efectos propios del tema del hoyo
+    // La Fortaleza de los Espectros: oído de sus obstáculos y de sus interiores (null en los demás hoyos)
+    this.fortSound = themeOf(course).sfxSet === 'fortaleza' ? createFortalezaSound(course, (name, vol, x, z) => sfx.obstacle(name, vol, this.#panTo(x, z))) : null;
     const fast = this.preparedKey != null && this.preparedKey === keyOf(course, skin, instance, getQuality());
     this.preparedKey = null; // una preparación vale para un solo arranque
     // F3: hoyo siguiente preparado con la misma clave (hoyo, skin, acabado y calidad) → intercambio de escenas
@@ -233,7 +245,7 @@ export class GolfGame {
       this.#buildBots();
       this.#prevPose.ok = false;
       this.#shadowAt.x = NaN;
-      this.perf.reset();
+      this.skinFx?.setState(evolution);
       this.#resize();
       this.intro = 0;
       this.#ensureInput();
@@ -257,7 +269,7 @@ export class GolfGame {
       this.#buildBots();
       this.#prevPose.ok = false;
       this.#shadowAt.x = NaN;
-      this.perf.reset();
+      this.skinFx?.setState(evolution);
       this.#resize();
       this.intro = 0;
       this.#ensureInput();
@@ -279,7 +291,7 @@ export class GolfGame {
     this.#buildScene();
     this.#prevPose.ok = false;
     this.#shadowAt.x = NaN;
-    this.perf.reset();
+    this.skinFx?.setState(evolution);
     this.#resize();
     this.intro = 0;
     this.#ensureInput();
@@ -313,7 +325,9 @@ export class GolfGame {
   }
 
   /** Asigna los avisos a la interfaz (on*). Un juego preparado se crea sin ellos y los recibe al mostrarse. */
-  setHandlers({ onStroke, onSunk, onAim, onRest, onCup, onRival, onLip, onLava, onWater, onOut, onFall, onOpenSettings, onOverviewChange, onTimer, onTimeUp, onRace } = {}) {
+  setHandlers({ onStroke, onSunk, onAim, onRest, onCup, onRival, onLip, onLava, onWater, onOut, onFall, onOpenSettings, onOverviewChange, onTimer, onTimeUp, onRace, onDrive, onDriveSample } = {}) {
+    this.onDrive = onDrive; // modo carrera: el jugador empieza a pulsar
+    this.onDriveSample = onDriveSample; // modo carrera: tu posición cada SAMPLE_TICKS, para los amigos ({ t, x, z, end })
     this.onRace = onRace; // modo carrera: semáforo, crono y posición (#updateRace)
     this.onLava = onLava;
     this.onFall = onFall;
@@ -362,6 +376,12 @@ export class GolfGame {
     this.#unblockGestures = null;
   }
 
+  /** Minimapa del hoyo en `el` (el `.minimap` del HUD); null lo quita. Con el juego reutilizado, uno por pantalla. */
+  setMinimap(el) {
+    this.minimap?.dispose();
+    this.minimap = el ? createMinimap(el) : null;
+  }
+
   /** Enlaza la entrada una sola vez por instancia, al arrancar el hoyo. */
   #ensureInput() {
     if (this.#inputBound) return;
@@ -374,8 +394,11 @@ export class GolfGame {
    * (skins elegidas aquí) y GPU caliente con un frame dibujado. Sin estado de juego: ni tick, ni bola de
    * física, ni golpes, ni bots, ni bucle, ni audio. load() con la misma clave arranca en el camino rápido.
    * Resuelve true si quedó listo, false si se canceló. Un error se propaga.
+   * `deadline` (performance.now(), pantalla de carga de Mapas): espera de verdad al modelo, a las texturas que aún bajan y
+   * a los shaders, con ese instante como único tope; lo que falte entonces entra tarde, como siempre. `onStep` puede
+   * devolver una promesa (dejar pintar el aviso antes de un paso que bloquea).
    */
-  async prepare(course, { skin = SKINS[0], instance = null, ghosts = [], signal = null, onProgress, onStep } = {}) {
+  async prepare(course, { skin = SKINS[0], instance = null, ghosts = [], signal = null, deadline = null, onProgress, onStep } = {}) {
     const token = ++this.#loadToken;
     // cancelado desde fuera, liberado o reemplazado por otra carga
     const stale = () => !!signal?.cancelled || this.disposed || token !== this.#loadToken;
@@ -384,22 +407,26 @@ export class GolfGame {
     this.preparedKey = null;
     this.renderer.domElement.style.visibility = 'hidden';
     // el preloader deja la marca warm:step:<nombre> con onStep
-    const named = (name, fn) => async () => { onStep?.(name); await fn(); };
+    const named = (name, fn) => async () => { await onStep?.(name); if (!stale()) await fn(); }; // pudo cancelarse mientras se pintaba el aviso
+    // lo que queda hasta `deadline`, reservando `keep` ms para los pasos siguientes
+    const left = (keep = 0) => Math.max(0, deadline - performance.now() - keep);
+    const full = deadline == null ? null : { left, onStep };
     let probes = [];
     const steps = [
       // modelo glTF del hoyo (course.model): descargado antes de montar la pista, con tope (si no, la de siempre)
-      named('model', () => waitCourseModel(course)),
+      named('model', () => (full ? Promise.all([waitCourseModel(course, left(5000)), withCap(loadFlagTextures(), left(5000))]) : waitCourseModel(course))),
       named('visuals', () => this.#applyCourseVisuals(course, skin, instance)),
       named('static', () => this.#buildStatic()),
-      named('ball', () => {
-        this.#buildBall();
+      named('ball', () => this.#buildBall()),
+      named('effects', () => {
+        this.#buildBallFx();
         if (PERF) perf.mark('ball:end');
       }),
       named('ghosts', () => { probes = this.#prepareGhosts(ghosts); }),
       named('gpu', async () => {
         this.#resize();
         this.#placePreviewCamera();
-        if (WARM_GPU) await withCap(this.#warmGpu(token, live, { prepared: true }), WARM_CAP_MS);
+        if (WARM_GPU) await withCap(this.#warmGpu(token, live, { prepared: true, full }), full ? left() + 1500 : WARM_CAP_MS);
       }),
     ];
     let r;
@@ -642,6 +669,12 @@ export class GolfGame {
     return scene.children.filter((o) => !st?.has(o) && !rivals.has(o));
   }
 
+  /** Lo que no es del hoyo ni debe salir en la foto del minimapa: bola, efectos, rivales y bandera. */
+  #notCourse() {
+    const { pole, cloth } = this.courseView.flag;
+    return [...this.#dynamicObjects(), ...(this.bots ?? []).flatMap((b) => [b.mesh, b.label]), pole, cloth];
+  }
+
   /**
    * La escena preparada pasa a activa: se le mueven la bola y sus efectos (scene.add los quita de la anterior),
    * se quitan los rivales del hoyo anterior y la escena vieja se libera en un rato libre (sin sumar a esta tarea).
@@ -776,7 +809,7 @@ export class GolfGame {
     this.inDrop = false;
     this.endTick = null; // paso en el que se acabó el tiempo (se manda al servidor)
     this.sunkTick = null; // paso en el que embocaste
-    this.firstSunkTick = course.noCup ? null : firstSunkTick;
+    this.firstSunkTick = firstSunkTick;
     this.limitTicks = timeLimit != null && Number.isFinite(timeLimit) && timeLimit > 0 ? Math.round(timeLimit / DT) : null;
     this.timerShown = undefined;
     this.camTurns = 0; // giros de cámara desde el último tiro, para el antibots
@@ -789,6 +822,9 @@ export class GolfGame {
     this.drag = null;
     this.charging = false;
     this.chargeAnchor = null;
+    this.wheel = null; // modo carrera: volante (raceWheel.js) mientras se pulsa
+    this.driveKeys = createKeys(); // modo carrera: WASD y flechas
+    this.camRate = 4;
     this.orbiting = false;
     this.orbitYaw = 0;
     this.overview = false;
@@ -810,6 +846,7 @@ export class GolfGame {
     this.yaw = Math.atan2(course.cup[0] - course.tee[0], -(course.cup[1] - course.tee[1]));
     if (course.aimYaw !== undefined) this.yaw = course.aimYaw;
     this.camYaw = this.yaw;
+    if (course.race) this.ball.yaw = this.yaw; // en la carrera la bola lleva su rumbo (raceDrive.js)
     // modo carrera (course.race): vuelta de tu bola, salida tras el semáforo y llegada (src/game/race/raceRules.js)
     this.race = course.race
       ? { goTick: null, finishTick: null, shown: '', lap: createLapTracker(course.race.center, { x: course.tee[0], z: course.tee[1], laps: course.race.laps }) }
@@ -819,6 +856,23 @@ export class GolfGame {
   /** Modo carrera: ¿ya se ha dado la salida? */
   #raceGo() {
     return !this.race || (this.race.goTick != null && this.tick >= this.race.goTick);
+  }
+
+  /** Modo carrera: un paso conduciendo. Solo avanza después del semáforo (se puede tener ya pulsado). */
+  #driveBall() {
+    const keys = this.driveKeys, turn = keys.steer(DT);
+    if (this.overview || !this.#raceGo()) return driveStep(this.course, this.segs, this.ball, COAST, DT);
+    const input = { throttle: !!this.wheel || keys.gas, brake: keys.brake, steer: wheelSteer(this.wheel) + turn };
+    return driveStep(this.course, this.segs, this.ball, input, DT);
+  }
+
+  /** Modo carrera: manda tu posición a los amigos. Al acabar, un punto más allá de la meta para que allí también la cruce. */
+  #sampleDrive(done) {
+    if (!this.onDriveSample || this.race.goTick == null) return;
+    const t = this.tick - this.race.goTick, { x, z, vx, vz } = this.ball;
+    if (t < 0 || (!done && t % SAMPLE_TICKS)) return;
+    this.onDriveSample({ t, x, z, end: false });
+    if (done) this.onDriveSample({ t: t + SAMPLE_TICKS, x: x + vx * SAMPLE_TICKS * DT, z: z + vz * SAMPLE_TICKS * DT, end: true });
   }
 
   /** Segundos de carrera de un paso (desde la salida). */
@@ -888,12 +942,35 @@ export class GolfGame {
     return this.usePost ? this.composer.renderTarget1 : null;
   }
 
-  /** Compila con el mismo render target que usará el juego, sube texturas por trozos y hace el primer render oculto. */
-  async #warmGpu(token, sig, { prepared = false } = {}) {
+  /**
+   * Compila con el mismo render target que usará el juego, sube texturas por trozos y hace el primer render oculto.
+   * `full` ({ left, onStep }, ver prepare): antes espera las texturas que aún bajan, y el render incluye los efectos que
+   * nacen ocultos (marcas, piezas, rocas…), para que sus búferes también estén ya en la gráfica.
+   */
+  async #warmGpu(token, sig, { prepared = false, full = null } = {}) {
     const stale = () => sig.cancelled || this.disposed || token !== this.#loadToken;
     // preparando en la sala: el frame oculto no es el primero del hoyo (ese lo marca #frame al mostrarse)
     const marks = PERF && !prepared;
     const renderer = this.renderer;
+    const upload = async (wait) => {
+      const list = [...collectTextures(this.scene)];
+      let done = 0;
+      for (const part of chunk(list, 4)) {
+        if (wait) await withCap(Promise.all(part.map(textureReady)), full.left(3000));
+        if (stale()) return;
+        part.forEach((t) => renderer.initTexture(t));
+        full?.onStep?.('textures', { done: (done += part.length), total: list.length });
+        await yieldToMain();
+        if (stale()) return;
+      }
+    };
+    if (full) {
+      await full.onStep?.('textures');
+      await upload(true);
+      if (stale()) return;
+      await full.onStep?.('shaders');
+      if (stale()) return;
+    }
     if (PERF) perf.mark('compile:start');
     const prev = renderer.getRenderTarget();
     renderer.setRenderTarget(this.#compileTarget());
@@ -903,27 +980,45 @@ export class GolfGame {
     } finally {
       renderer.setRenderTarget(prev);
     }
-    await withCap(p, 4000);
+    await withCap(p, full ? full.left() : 4000);
     if (PERF) perf.mark('compile:end');
     if (stale()) return;
-    for (const part of chunk([...collectTextures(this.scene)], 4)) {
-      part.forEach((t) => renderer.initTexture(t));
-      await yieldToMain();
-      if (stale()) return;
-    }
+    if (!full) await upload(false);
+    if (stale()) return;
     if (marks) {
       this.perfFirst = false;
       perf.mark('frame1:start', { gl: perf.gl(renderer, 'frame1:start') });
     } else if (PERF) perf.mark('warm:frame:start');
-    if (this.usePost) {
-      this.renderPass.scene = this.scene;
-      this.composer.render(0);
-    } else renderer.render(this.scene, this.camera);
+    const shown = full ? this.#showHiddenFx() : [];
+    try {
+      if (this.usePost) {
+        this.renderPass.scene = this.scene;
+        this.composer.render(0);
+      } else renderer.render(this.scene, this.camera);
+    } finally {
+      for (const o of shown) o.visible = false;
+    }
+    // leer un píxel obliga a la gráfica a terminar de verdad ese dibujo antes de dar el campo por listo
+    if (full) {
+      const gl = renderer.getContext();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    }
     if (marks) {
       perf.mark('frame1:end', { gl: perf.gl(renderer, 'frame1:end') });
       this.perfHole = perf.hole();
       perf.startFrames(`hole${this.perfHole}`);
     } else if (PERF) perf.mark('warm:frame:end', { gl: perf.gl(renderer, 'warm:frame:end') });
+  }
+
+  /** Enseña lo oculto de la bola y sus efectos para el render de calentado; devuelve lo que hay que volver a ocultar. */
+  #showHiddenFx() {
+    const shown = [];
+    for (const root of this.#dynamicObjects()) root.traverse((o) => {
+      if (o.visible) return;
+      o.visible = true;
+      shown.push(o);
+    });
+    return shown;
   }
 
   /**
@@ -941,7 +1036,7 @@ export class GolfGame {
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples }));
     this.renderPass = new RenderPass(null, this.camera);
     const strength = this.bloom?.strength ?? 0.14, threshold = this.bloom?.threshold ?? 0.88;
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), strength, 0.4, threshold);
+    this.bloom = guardBloom(new UnrealBloomPass(new THREE.Vector2(1, 1), strength, 0.4, threshold));
     this.composer.addPass(this.renderPass);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
@@ -1019,6 +1114,7 @@ export class GolfGame {
       if (this.running) {
         this.running = false;
         this.renderer.setAnimationLoop(null);
+        stopRolling(); // sin bucle nadie la bajaría si la bola aún rodaba (tiempo agotado)
       }
     } else if (!this.running && !this.disposed) this.#startLoop();
   }
@@ -1096,7 +1192,6 @@ export class GolfGame {
   }
 
   #noteSunk(tick) {
-    if (this.course.noCup) return;
     if (this.firstSunkTick == null || tick < this.firstSunkTick) this.firstSunkTick = tick;
   }
 
@@ -1110,6 +1205,7 @@ export class GolfGame {
     if (!keepDrag) this.drag = null;
     this.container?.classList.remove('aim-cancel');
     this.charging = false;
+    this.wheel = null;
     this.chargeAnchor = null;
     this.power = 0;
     this.fullPower = false;
@@ -1124,6 +1220,7 @@ export class GolfGame {
    * No toca paused/locked/overview: esos solo los cambia el juego, nunca el navegador.
    */
   #resetInput() {
+    this.driveKeys?.clear(); // solo aquí: abrir el mapa o tocar la pantalla no suelta una tecla pulsada
     resetInput(this, this.#touches, this.renderer?.domElement, () => this.#cancelAim());
   }
 
@@ -1185,7 +1282,7 @@ export class GolfGame {
   /** Los rivales que no han embocado cuando se acaba el tiempo. Devuelve si se ha acabado. */
   #disqualifyLateBots(tick) {
     const dl = this.deadlineTick;
-    if (dl == null || this.course.noCup || tick <= dl) return false;
+    if (dl == null || tick <= dl) return false;
     for (const b of this.bots ?? []) {
       // los jugadores reales dicen ellos mismos si se quedaron sin tiempo
       if (b.done || b.remote) continue;
@@ -1195,14 +1292,10 @@ export class GolfGame {
     return true;
   }
 
-  /** Desempate: distancia final de cada rival al objetivo. */
-  botDistances() {
+  /** Cómo ha quedado cada rival (para puntuar el desempate). Va después de finishBots(). */
+  botResults() {
     const out = {};
-    for (const b of this.bots ?? []) {
-      if (b.remote) continue;
-      if (!b.done) b.finishInstantly(this.t);
-      out[b.player.id] = Math.hypot(b.ball.x - this.course.cup[0], b.ball.z - this.course.cup[1]);
-    }
+    for (const b of this.bots ?? []) if (!b.remote) out[b.player.id] = b.result();
     return out;
   }
 
@@ -1221,14 +1314,15 @@ export class GolfGame {
     if (PERF) { perf.stopFrames(`hole${this.perfHole ?? 0}`); perf.mark('dispose:start'); }
     setCharge(0);
     stopAmbient();
+    if (this.#played) setSfxSet(null); // un juego preparado que no llegó a jugarse no toca los efectos del que suena
     stopRolling();
     this.running = false;
     this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();
     this.#unbindInput?.();
+    this.setMinimap(null);
     this.#disposeFx();
     this.env?.dispose?.(); // anillos del material de agua (compartido) y mallas del hoyo
-    this.perf = null;
     this.composer.dispose();
     this.renderer.dispose();
     // suelta ya el contexto WebGL (si no, vive hasta el GC y se acumula uno por partida; el hub crea el suyo justo después)
@@ -1246,6 +1340,7 @@ export class GolfGame {
   #buildScene() {
     this.#buildStatic();
     this.#buildBall();
+    this.#buildBallFx();
     this.#buildBots();
     if (PERF) perf.mark('ball:end'); // «ball» envuelve a «bots», como espera derive() en perfProbe
     // compila los shaders de bola, réplicas y efectos durante la intro, para no tirar el primer golpe
@@ -1290,6 +1385,7 @@ export class GolfGame {
   #stageCourse(st, marks = false) {
     if (marks) perf.mark('course:start');
     st.courseView = buildCourse(st.scene, st.course, st.theme);
+    st.courseView.onStrike?.((hit) => st.courseView === this.courseView && this.#tentacleHit(hit));
     st.cyberFx = st.theme.cyberCity ? createCyberFx(st.scene, st.course) : null;
     if (marks) perf.mark('course:end');
   }
@@ -1321,13 +1417,12 @@ export class GolfGame {
     st.statics = new Set(scene.children);
   }
 
-  /** Bola propia: skin, malla, sombra de contacto, halo, partículas, efectos de skin, puntos de apuntado y ondas. */
+  /** Bola propia: skin, malla, sombra de contacto y halo. */
   #buildBall() {
     const scene = this.scene;
     const q = quality();
-    const fxLevel = getQuality();
     if (PERF) perf.mark('ball:start');
-    const skinOpts = { quality: fxLevel, instance: this.instance ?? {}, theme: this.theme };
+    const skinOpts = { quality: getQuality(), instance: this.instance ?? {}, theme: this.theme };
     this.skinHandle = createSkinMaterial(this.skin, skinOpts);
     this.ballMesh = new THREE.Mesh(
       new THREE.SphereGeometry(BALL_R, q.ballSegments.w, q.ballSegments.h),
@@ -1353,11 +1448,16 @@ export class GolfGame {
     );
     this.ballGlow.rotation.x = -Math.PI / 2;
     scene.add(this.ballGlow);
+  }
 
+  /** Partículas, efectos de la skin, puntos de apuntado y ondas. */
+  #buildBallFx() {
+    const scene = this.scene;
     this.particles = new Particles(scene);
-    // efectos de la skin: estela, impactos, aura y embocada (sustituyen al Trail genérico)
-    this.skinFx = new SkinFX(scene, this.skin, { quality: fxLevel });
-    this.fxCtx = { pos: this.ballRoot.position, speed: 0, moving: false, camera: this.camera };
+    // efectos de la skin: estela, impactos, aura y embocada (sustituyen al Trail genérico).
+    // Siempre completos: ni la calidad elegida ni los FPS los recortan
+    this.skinFx = new SkinFX(scene, this.skin, { quality: 'high', groundAt: (x, z) => (this.course ? surfaceHeight(this.course, x, z) : 0), wallAt: (x, z, nx, nz, out) => !!this.segs && fitWall(this.segs, x, z, nx, nz, out) });
+    this.fxCtx = { pos: this.ballRoot.position, speed: 0, moving: false, camera: this.camera, cup: null };
     this.matCtx = { speed: 0, impact: 0, state: 0 };
     this.aimDots = new AimDots(scene);
     this.waves = new Shockwaves(scene);
@@ -1374,8 +1474,9 @@ export class GolfGame {
     this.ghostGeo ??= new THREE.SphereGeometry(BALL_R, 20, 14);
     this.ghostHandles ??= new Map();
     if (PERF) perf.mark('bots:start');
+    const racing = !!this.course.race;
     this.bots = this.botPlayers.map((p) => {
-      const bot = p.remote ? new RemoteBall(p, this.course, this.segs, p.remote) : new Bot(p, this.course, this.segs, p.rng ?? Math.random);
+      const bot = racing ? new (p.remote ? RaceGhost : RaceBot)(p, this.course, this.segs, p.remote ?? p.rng ?? Math.random) : p.remote ? new RemoteBall(p, this.course, this.segs, p.remote) : new Bot(p, this.course, this.segs, p.rng ?? Math.random);
       const { handle } = ghostHandleFor(this.ghostHandles, p.skin, (s, i) => this.#ghostHandle(s, i));
       const mesh = new THREE.Mesh(this.ghostGeo, handle.material);
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(p.name, p.color), transparent: true, depthWrite: false }));
@@ -1391,7 +1492,6 @@ export class GolfGame {
       this.bots.forEach((b, i) => {
         const [x, z] = race.grid[i % race.grid.length];
         Object.assign(b.ball, { x, z, vx: 0, vz: 0 });
-        if (b.remote) b.start = { x, z };
         b.lap = createLapTracker(race.center, { x, z, laps: race.laps });
         b.finishTick = null;
         b.dnf = false;
@@ -1496,7 +1596,7 @@ export class GolfGame {
     const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.cine = createRouletteCine({
       scene: this.scene, container: this.container, view: this.courseView, cup: this.course.cup, number: spec.number,
-      text: spec.text, reduced,
+      text: spec.text, reduced, fixed: !!spec.fixed,
     });
     this.intro = 0;
   }
@@ -1541,7 +1641,38 @@ export class GolfGame {
     };
   }
 
+  /** Colores del paso por un portal: los del tema solo en los de arco y los de recreativa (los demás, morado y naranja, como siempre). */
+  #portalFx() {
+    const s = this.theme?.decor?.portal;
+    const standing = s?.kind === 'arch' || s?.kind === 'mirror' || s?.kind === 'cage'; // en pie, a la altura de su suelo
+    return standing || s?.kind === 'arcade' ? { in: s.in, out: s.out, arch: standing } : { in: 0xb46cff, out: 0xffb020, arch: false };
+  }
+
+  /**
+   * Portal con `face`: la bola sale mirando a otro lado. Un corte seco, ya detrás de la bola y a la altura de la salida;
+   * girar o cruzar el hoyo poco a poco marea. En la vista general no se toca la cámara.
+   */
+  #cutToFace([dx, dz]) {
+    this.yaw = this.camYaw = Math.atan2(dx, -dz);
+    if (this.overview) return;
+    this.portalCut = true;
+  }
+
+  /** Modo carrera: detrás de la bola, cerca y baja; la rueda del ratón sigue acercando o alejando. */
+  #raceTarget() {
+    const fwd = forwardOf(this.camYaw);
+    const zoom = this.zoomLevel ?? 1;
+    const pose = this.#renderPose();
+    const at = new THREE.Vector3(pose.x, pose.ground, pose.z);
+    const pos = at.clone().addScaledVector(fwd, -RACE_CAM.dist * zoom);
+    pos.y += RACE_CAM.height * (0.5 + 0.5 * zoom);
+    const look = at.addScaledVector(fwd, RACE_CAM.ahead);
+    look.y += 0.15;
+    return { pos, look };
+  }
+
   #followTarget() {
+    if (this.race) return this.#raceTarget();
     const fwd = forwardOf(this.camYaw);
     const isWidescreen = (this.container.clientWidth || 1) >= (this.container.clientHeight || 1);
     const zoom = this.zoomLevel ?? 1;
@@ -1637,7 +1768,9 @@ export class GolfGame {
       if (drop && !this.inDrop) snap = true;
       this.inDrop = !!drop;
       target = drop ?? this.#followTarget();
+      if (this.portalCut) snap = true; // salida de un arco (#cutToFace)
     }
+    this.portalCut = false;
 
     this.camPos ??= target.pos.clone();
     this.camLook ??= target.look.clone();
@@ -1645,14 +1778,25 @@ export class GolfGame {
       this.camPos.copy(target.pos);
       this.camLook.copy(target.look);
     } else {
-      const k = damp(this.overview ? 4 : 7, dt);
+      // en la carrera va casi fija a la bola (a 16 m/s, con 7 se quedaría 2 m atrás); al volver del mapa entra poco a poco
+      const close = this.race && !this.overview && !this.sunk;
+      this.camRate = close ? Math.min(RACE_CAM.followRate, this.camRate + dt * 25) : 4;
+      const k = damp(this.overview ? 4 : close ? this.camRate : 7, dt);
       this.camPos.lerp(target.pos, k);
       this.camLook.lerp(target.look, k);
     }
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
     // plano cercano según la distancia: en la vista general (lejos) evita el parpadeo de caras casi juntas
-    const near = cameraNear(this.camPos.distanceTo(this.camLook));
+    const reach = this.camPos.distanceTo(this.camLook);
+    const fog = this.theme?.fogFollow && this.scene?.fog;
+    if (fog) {
+      // 6 m: distancia normal de la cámara de juego a lo que mira
+      const extra = Math.max(0, reach - 6);
+      fog.near = this.theme.fogNear + extra;
+      fog.far = this.theme.fogFar + extra * 0.4; // detrás del hoyo la bruma sigue cerrándose
+    }
+    const near = cameraNear(reach);
     if (Math.abs(this.camera.near - near) > near * 0.05) {
       this.camera.near = near;
       this.camera.updateProjectionMatrix();
@@ -1673,6 +1817,26 @@ export class GolfGame {
     this.timerShown = left;
     if (left != null && left <= 5 && left > 0) sfx.tick();
     this.onTimer?.(left);
+  }
+
+  /** De qué lado suena algo que está en (x, z), visto desde la cámara: -0,8 (izquierda) .. 0,8. */
+  #panTo(x, z) {
+    const right = forwardOf(this.camYaw + Math.PI / 2);
+    return THREE.MathUtils.clamp(((x - this.ball.x) * right.x + (z - this.ball.z) * right.z) / 9, -0.8, 0.8);
+  }
+
+  /** Un tentáculo golpea la cubierta (El Barco del Kraken) o cae el rastrillo (La Fortaleza): suena y tiembla según lo cerca que esté la bola. */
+  #tentacleHit({ x, z }) {
+    if (this.sunk || this.timedOut || this.paused) return;
+    if (this.fortSound) {
+      const vol = this.fortSound.rastrillo(this.t, x, z, this.ball);
+      sfx.obstacle('rastrillo', vol, this.#panTo(x, z));
+      if (vol > 0.6 && !reducedMotion()) this.#addShake(0.25 * vol);
+      return;
+    }
+    const near = 1 - THREE.MathUtils.smoothstep(Math.hypot(x - this.ball.x, z - this.ball.z), 2.5, 21);
+    sfx.tentacle(near ** 1.5, this.#panTo(x, z));
+    if (near > 0.6 && !reducedMotion()) this.#addShake(0.45 * near); // tiembla poco: se puede apuntar mientras golpea
   }
 
   #addShake(amount) {
@@ -1706,7 +1870,7 @@ export class GolfGame {
     const el = this.cupMarker;
     if (!el) return;
     const c = this.course;
-    const show = !c.noCup && !c.race && !this.sunk && !this.timedOut && !this.paused && this.intro >= 1 && !this.overview
+    const show = !c.race && !this.sunk && !this.timedOut && !this.paused && this.intro >= 1 && !this.overview
       && !isMoving(this.ball) && this.distanceToCup() > 2.5;
     if (!show) {
       if (!el.hidden) el.hidden = true;
@@ -1737,7 +1901,6 @@ export class GolfGame {
 
   #executeShot(power, dragTicks = 16, turns = 1) {
     if (power < 0.05 || isMoving(this.ball) || this.sunk || this.timedOut) return;
-    if (this.course.noCup && this.strokes >= 1) return;
     if (!this.#raceGo()) return; // modo carrera: nadie tira antes del semáforo
     const shot = quantizeShot(this.yaw, power);
     const v = shotVelocity(shot.yaw, shot.power);
@@ -1751,7 +1914,7 @@ export class GolfGame {
     sfx.skin(this.skin.sfx.set, 'hit', { power });
     if (this.genericFx.hit) {
       this.particles.puff(new THREE.Vector3(this.ball.x, 0.05, this.ball.z), 0x9be37f, 8 + Math.round(power * 10), 1 + power, 0.18);
-      this.waves.emit(this.ball.x, this.ball.z, 0xffffff, 0.5 + power * 0.9, 3);
+      this.waves.emit(this.ball.x, this.ball.z, 0xffffff, 0.5 + power * 0.9, 3, surfaceHeight(this.course, this.ball.x, this.ball.z));
     }
     this.skinFx.onHit(power, this.#fxPos.copy(this.ballRoot.position), this.#fxDir.set(v.vx, 0, v.vz).normalize());
     this.squash = 0.2 + power * 0.25;
@@ -1813,7 +1976,8 @@ export class GolfGame {
 
     this.#onPointerDown = (e) => {
       unlockAudio();
-      if (!this.ambientOn) {
+      // con el hoyo acabado, un toque no enciende el ambiente
+      if (!this.ambientOn && !this.sunk && !this.timedOut && !this.locked) {
         this.ambientOn = true;
         setAmbient(this.theme.sound);
       }
@@ -1825,7 +1989,6 @@ export class GolfGame {
         return;
       }
       if (this.paused || !this.course || this.sunk || this.timedOut || this.locked || this.intro < 1) return;
-      if (this.course.noCup && this.strokes >= 1) return;
       if (this.overview) {
         // En la vista completa del mapa no se tira: con el dedo se gira la maqueta
         // dos dedos: pellizco (zoom de la maqueta)
@@ -1836,6 +1999,10 @@ export class GolfGame {
       }
 
       const isMouse = e.pointerType === 'mouse';
+      if (this.race) {
+        this.#grabWheel(e, isMouse);
+        return;
+      }
       if (isMouse) {
         // Bloquear puntero en pantalla para no salir de ventana ni pasar a otros monitores
         this.requestPointerLock(e.pointerType);
@@ -1880,6 +2047,18 @@ export class GolfGame {
       if (this.paused) return;
       const f = this.#controls();
       const isMouse = e.pointerType === 'mouse';
+      if (this.race && !this.overview) {
+        // modo carrera: solo el volante (ni apuntar, ni girar la cámara, ni pellizco)
+        const w = this.wheel;
+        if (w?.id !== e.pointerId) return;
+        if (isMouse && !(e.buttons & 1)) { // el botón se soltó fuera de la ventana: no llegó el pointerup
+          this.wheel = null;
+          return;
+        }
+        turnWheel(w, isMouse ? (e.movementX ?? 0) : e.clientX - w.x);
+        w.x = e.clientX;
+        return;
+      }
       if (isMouse) {
         const isLocked = typeof document !== 'undefined' && document.pointerLockElement === el;
         if (this.overview) {
@@ -2022,6 +2201,10 @@ export class GolfGame {
 
     this.#onPointerUp = (e) => {
       const isMouse = e.pointerType === 'mouse';
+      if (this.wheel?.id === e.pointerId && (!isMouse || e.button === 0)) {
+        this.wheel = null; // soltar: rueda y frena sola
+        return;
+      }
       if (this.paused || this.overview) {
         if (!isMouse) touchUp(this, this.#touches, e.pointerId, true); // sin tiro, pero sin dejarlo colgado
         return;
@@ -2065,6 +2248,7 @@ export class GolfGame {
         // No cancelamos el tiro en ratón por este evento de transición.
         return;
       }
+      if (this.wheel?.id === e.pointerId) this.wheel = null;
       if (touchGone(this, this.#touches, e.pointerId)) this.#cancelAim();
     };
 
@@ -2077,6 +2261,13 @@ export class GolfGame {
     };
 
     this.#onKeyDown = (e) => {
+      if (this.race && isDriveKey(e.code) && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? '')) {
+        if (e.ctrlKey || e.metaKey || e.altKey || this.paused || this.overview || this.sunk || this.timedOut || this.locked) return;
+        e.preventDefault(); // las flechas moverían la página
+        this.driveKeys.press(e.code);
+        if (this.driveKeys.gas) this.onDrive?.();
+        return;
+      }
       if (e.code === 'Space') {
         if (!this.sunk && this.intro >= 1) {
           e.preventDefault();
@@ -2094,7 +2285,7 @@ export class GolfGame {
       }
     };
 
-    this.#onKeyUp = () => {};
+    this.#onKeyUp = (e) => this.driveKeys?.release(e.code);
 
     // Avisos del navegador (permiso, notificación, cambio de app): pueden comerse el pointerup.
     this.#onBlur = () => this.#resetInput();
@@ -2102,6 +2293,7 @@ export class GolfGame {
     this.#onPageHide = () => this.#resetInput();
     // Captura perdida del dedo que lleva el drag sin haber llegado pointerup (el pointerup normal llega antes)
     this.#onLostCapture = (e) => {
+      if (this.wheel?.id === e.pointerId && e.pointerType !== 'mouse') this.wheel = null;
       if (touchGone(this, this.#touches, e.pointerId)) this.#resetInput();
     };
     // Tipo del último puntero en toda la página: main.js pide pointer lock en clics sin pasar el evento
@@ -2123,6 +2315,21 @@ export class GolfGame {
     }
     // iOS Safari: sin zoom de página con dos dedos (en el canvas; detach los quita y attach los vuelve a poner)
     this.#unblockGestures = blockPageGestures(el);
+  }
+
+  /** Modo carrera: pulsar en cualquier sitio acelera y fija ahí el centro del volante. Un segundo dedo no cuenta. */
+  #grabWheel(e, isMouse) {
+    const el = this.renderer.domElement;
+    if (isMouse) {
+      this.requestPointerLock(e.pointerType);
+      if (e.button !== 0) return;
+    } else {
+      // el dedo anterior manda mientras siga puesto; si se fue sin avisar (sin captura), lo sustituye el nuevo
+      if (this.wheel && this.wheel.id !== e.pointerId && el.hasPointerCapture?.(this.wheel.id)) return;
+      try { el.setPointerCapture?.(e.pointerId); } catch { /* sin captura: los eventos llegan por window */ }
+    }
+    this.wheel = grabWheel({ id: e.pointerId, x: e.clientX, width: el.clientWidth, aim: this.#controls().aim });
+    this.onDrive?.();
   }
 
   /** Toque nuevo en el canvas: descarta un gesto colgado y captura el dedo. 'start' = drag de un dedo, 'pinch' = pellizco. */
@@ -2211,7 +2418,7 @@ export class GolfGame {
       b.prevPose.y = p.y;
       b.prevPose.z = p.z;
       // modo carrera: el que ya ha llegado sigue rodando hasta pararse
-      if (this.race && b.finishTick != null && isMoving(b.ball)) step(this.course, this.segs, b.ball, this.t, DT);
+      if (this.race && b.finishTick != null && isMoving(b.ball)) driveStep(this.course, this.segs, b.ball, COAST, DT);
       const r = b.tick(this.t, DT);
       if (!r) continue;
       if (this.race && b.lap && b.finishTick == null && b.lap.update(b.ball.x, b.ball.z)) {
@@ -2227,7 +2434,7 @@ export class GolfGame {
         sfx.rivalHit(dist, pan);
         if (this.genericFx.hit) this.particles.puff(new THREE.Vector3(b.ball.x, 0.05, b.ball.z), 0x9be37f, 8 + Math.round(r.shot * 10), 1 + r.shot, 0.18);
       }
-      if (r.portal >= 0) this.particles.puff(new THREE.Vector3(b.ball.x, 0.1, b.ball.z), 0xffb020, 8, 1.2, 0.16);
+      if (r.portal >= 0) this.particles.puff(new THREE.Vector3(b.ball.x, this.#portalFx().arch ? b.mesh.position.y : 0.1, b.ball.z), this.#portalFx().out, 8, 1.2, 0.16);
       if (r.lava) this.particles.puff(new THREE.Vector3(r.lava[0], 0, r.lava[1]), r.pit ? 0x2a2420 : r.water ? 0x9fe8ff : 0xffa030, 10, 1.6, 0.12);
       if (r.bumper < 0 && r.hit > 2 && !r.shot) {
         if (this.genericFx.wall) this.particles.puff(new THREE.Vector3(b.ball.x, b.mesh.position.y, b.ball.z), 0xf3e3c3, 5, 0.8, 0.14);
@@ -2245,7 +2452,7 @@ export class GolfGame {
 
   /** ¿Va a entrar en el próximo medio segundo un golpe largo? Para la cámara lenta. */
   #willSinkSoon() {
-    if (!this.course || this.sunk || this.course.noCup || this.course.race || !isMoving(this.ball)) return false;
+    if (!this.course || this.sunk || this.course.race || !isMoving(this.ball)) return false;
     const speed = Math.hypot(this.ball.vx, this.ball.vz);
     if (speed < 1.2 || this.distanceToCup() > 1.8) return false;
     const sim = { ...this.ball };
@@ -2262,7 +2469,6 @@ export class GolfGame {
       perf.mark('frame1:start', { gl: perf.gl(this.renderer, 'frame1:start') });
     }
     const now = performance.now();
-    this.perf?.tick(now);
     this.resGov.tick(now);
     const realDt = Math.min(this.clock.getDelta(), 0.1);
     if (this.course?.cine && this.courseView && this.cineFor !== this.course && this.intro < 1) this.#startCine();
@@ -2282,21 +2488,25 @@ export class GolfGame {
       this.acc -= DT;
       this.tick++;
       this.t = this.tick * DT;
-      if (this.live ? this.tick >= this.botStartTick : this.intro >= 1 && !this.locked && this.#raceGo()) this.#tickBots();
+      if (this.live ? this.tick >= this.botStartTick + (this.course?.cine ? CINE_TICKS : 0) : this.intro >= 1 && !this.locked && this.#raceGo()) this.#tickBots();
       if (this.race && !this.sunk && !this.timedOut && this.race.goTick != null && this.raceSeconds() > (this.course.race.timeLimit ?? 480)) this.#timeUp();
       // se acabó el tiempo: lo que entre en el paso del límite aún vale
       if (!this.sunk && !this.timedOut && this.deadlineTick != null && this.tick > this.deadlineTick) this.#timeUp();
       this.#keepPrevPose();
       // modo carrera: pasada la meta la bola sigue rodando hasta pararse (no cae en ningún hoyo)
-      if (this.race && this.sunk && isMoving(this.ball)) step(this.course, this.segs, this.ball, this.t, DT);
+      if (this.race && this.sunk && isMoving(this.ball)) driveStep(this.course, this.segs, this.ball, COAST, DT);
       if (this.sunk || this.paused || this.timedOut) continue;
       const wasMoving = isMoving(this.ball);
       const vx0 = this.ball.vx, vz0 = this.ball.vz;
       // se simula también con la bola parada: un aspa puede empujarla
-      const r = step(this.course, this.segs, this.ball, this.t, DT);
+      const r = this.race ? this.#driveBall() : step(this.course, this.segs, this.ball, this.t, DT);
       const pose = ballPose(this.course, this.ball);
       const pos = this.#pos.set(pose.x, pose.y, pose.z);
-      if (r.portal >= 0) this.cyberFx?.onPortal(r.portal);
+      if (r.portal >= 0) {
+        this.cyberFx?.onPortal(r.portal);
+        const p = this.course.portals[r.portal];
+        this.skinFx.onPortal(this.#fxPos.set(p.a[0], surfaceHeight(this.course, p.a[0], p.a[1]) + BALL_R, p.a[1]), pos);
+      }
       if (r.portal >= 0 && this.course.portals[r.portal].tube) {
         // entra en un tubo: la bola viaja por dentro y la cámara la sigue
         sfx.portal();
@@ -2304,18 +2514,24 @@ export class GolfGame {
       } else if (r.portal >= 0) {
         const p = this.course.portals[r.portal];
         sfx.portal();
-        this.particles.puff(new THREE.Vector3(p.a[0], 0.1, p.a[1]), 0xb46cff, 14, 1.6, 0.2);
-        this.particles.puff(pos, 0xffb020, 14, 1.6, 0.2);
-        this.waves.emit(p.b[0], p.b[1], 0xffb020, 1.4, 2);
-        // la cámara salta con la bola en vez de cruzar el campo
-        const jump = new THREE.Vector3(p.b[0] - p.a[0], 0, p.b[1] - p.a[1]);
-        this.camPos?.add(jump);
-        this.camLook?.add(jump);
+        const fx = this.#portalFx();
+        const ya = fx.arch ? groundHeight(this.course, p.a[0], p.a[1]) : 0;
+        this.particles.puff(new THREE.Vector3(p.a[0], ya + 0.1, p.a[1]), fx.in, 14, 1.6, 0.2);
+        this.particles.puff(pos, fx.out, 14, 1.6, 0.2);
+        this.waves.emit(p.b[0], p.b[1], fx.out, 1.4, 2, fx.arch ? groundHeight(this.course, p.b[0], p.b[1]) : 0);
+        if (p.face) this.#cutToFace(p.face);
+        else {
+          // la cámara salta con la bola en vez de cruzar el campo
+          const jump = new THREE.Vector3(p.b[0] - p.a[0], 0, p.b[1] - p.a[1]);
+          this.camPos?.add(jump);
+          this.camLook?.add(jump);
+        }
         this.#addShake(0.25);
         this.#vibrate(20);
       }
       if (r.launch) {
         // sale volando por el labio de la rampa
+        this.skinFx.onLaunch(pos);
         sfx.boost();
         this.particles.puff(pos, 0xffb020, 10, 1.4, 0.16);
         this.squash = Math.max(this.squash, 0.2);
@@ -2323,11 +2539,14 @@ export class GolfGame {
         this.#vibrate(12);
       }
       if (r.landed && !r.lava) {
+        this.skinFx.onLand(pos, Math.min(1, r.impact / 6));
         sfx.wall(Math.min(9, r.impact * 1.6));
         this.particles.puff(new THREE.Vector3(pose.x, pose.ground + 0.03, pose.z), 0x8a7470, 8, 1, 0.16);
         this.squash = Math.max(this.squash, Math.min(0.3, r.impact * 0.08));
         this.#addShake(Math.min(0.3, r.impact * 0.06));
       }
+      // r.lava: dónde ha caído (agujero, fuera, agua o lava); la bola ya está de vuelta en su sitio
+      if (r.lava) this.skinFx.onHazard(r.pit ? 'pit' : r.outside ? 'outside' : r.water ? 'water' : 'lava', this.#fxPos.set(r.lava[0], surfaceHeight(this.course, r.lava[0], r.lava[1]) + BALL_R, r.lava[1]));
       if (r.pit) {
         // cae a un agujero: polvo en el borde y vuelve a su sitio
         const [lx, lz] = r.lava;
@@ -2340,7 +2559,8 @@ export class GolfGame {
       } else if (r.outside) {
         // saltó por encima del muro de fuera: vuelve a su sitio
         const [lx, lz] = r.lava;
-        sfx.fall();
+        if (this.fortSound) sfx.splash('mar'); // fuera de la fortaleza solo hay mar
+        else sfx.fall();
         this.particles.puff(new THREE.Vector3(lx, 0, lz), 0x8fbf5a, 12, 1.6, 0.18);
         this.#addShake(0.2);
         this.#vibrate([20, 30, 20]);
@@ -2348,7 +2568,8 @@ export class GolfGame {
       } else if (r.water) {
         // cae al río: salpica y vuelve a su sitio
         const [lx, lz] = r.lava;
-        sfx.fall();
+        if (this.fortSound) sfx.splash(this.fortSound.agua(lx, lz));
+        else sfx.fall();
         this.particles.puff(new THREE.Vector3(lx, 0, lz), 0x9fe8ff, 18, 2, 0.16);
         this.waves.emit(lx, lz, 0x7fdcff, 1.2, 2.2);
         this.#addShake(0.25);
@@ -2371,7 +2592,7 @@ export class GolfGame {
         const tr = this.course.trees[r.tree];
         sfx.wall(Math.max(4, r.hit));
         this.particles.puff(pos, 0xc8a070, 8, 1.4, 0.12);
-        this.particles.puff(new THREE.Vector3(tr.x, tr.h + 1.4, tr.z), 0x6fbf45, 22, 2.2, 0.2);
+        this.particles.puff(new THREE.Vector3(tr.x, tr.h + 1.4, tr.z), this.theme.decor?.deadTree ? 0xb48cff : 0x6fbf45, 22, 2.2, 0.2);
         this.squash = Math.max(this.squash, 0.2);
         this.#addShake(0.2);
         this.#vibrate(15);
@@ -2383,12 +2604,13 @@ export class GolfGame {
         if (this.genericFx.wall) {
           this.particles.puff(pos, 0xffffff, 6, 1.2, 0.15);
           const b = this.course.bumpers[r.bumper];
-          this.waves.emit(b.x, b.z, 0xffffff, b.r * 3, 3.5);
+          this.waves.emit(b.x, b.z, 0xffffff, b.r * 3, 3.5, groundHeight(this.course, b.x, b.z));
         }
         this.squash = Math.max(this.squash, 0.15);
         this.#addShake(Math.min(0.3, r.hit * 0.04));
       } else if (r.hit > 2) {
-        sfx.wall(r.hit);
+        if (this.fortSound) sfx.clash(this.fortSound.choque(this.t, this.ball), r.hit);
+        else sfx.wall(r.hit);
         const wallPower = Math.min(1, r.hit / 8);
         sfx.skin(this.skin.sfx.set, 'wall', { power: wallPower });
         this.skinFx.onWall(wallPower, pos, this.#bounceNormal(vx0, vz0, this.ball) ?? this.#fxNormal.set(0, 1, 0));
@@ -2402,35 +2624,37 @@ export class GolfGame {
       }
       // el hoyo tiene borde: suena el golpe contra el canto y, si al final se sale, "¡uy!"
       const toCup = Math.hypot(this.ball.x - this.course.cup[0], this.ball.z - this.course.cup[1]);
-      if (!this.course.noCup) {
-        if (r.lip) {
-          sfx.lip();
-          this.particles.puff(pos, 0xffffff, 4, 0.8, 0.1);
-          this.#addShake(0.1);
-          this.lipped = true;
-        }
-        if (this.lipped && !r.sunk && !this.ball.cup && toCup > CUP_R + 0.1) {
-          this.lipped = false;
-          this.skinFx.onLip(pos);
-          if (this.genericFx.lip) this.particles.puff(pos, 0xffffff, 6, 1, 0.12);
-          this.onLip?.();
-        }
+      if (r.lip) {
+        sfx.lip();
+        this.particles.puff(pos, 0xffffff, 4, 0.8, 0.1);
+        this.#addShake(0.1);
+        this.lipped = true;
+      }
+      if (this.lipped && !r.sunk && !this.ball.cup && toCup > CUP_R + 0.1) {
+        this.lipped = false;
+        this.skinFx.onLip(pos);
+        if (this.genericFx.lip) this.particles.puff(pos, 0xffffff, 6, 1, 0.12);
+        this.onLip?.();
       }
       const sand = inSand(this.course, this.ball.x, this.ball.z);
       if (sand && !this.wasInSand && wasMoving) {
         sfx.sand();
-        this.particles.puff(pos, 0xf0d58a, 14, 1.6, 0.2);
+        this.particles.puff(pos, this.theme?.sandMoss ? 0xc9dba6 : 0xf0d58a, 14, 1.6, 0.2);
       }
       this.wasInSand = sand;
+      this.skinFx.onSurface(sand ? 'sand' : onIce(this.course, this.ball.x, this.ball.z) ? 'ice' : 'grass');
       const boost = !!onBoost(this.course, this.ball.x, this.ball.z);
       if (boost && !this.wasOnBoost) {
+        this.skinFx.onBoost(pos);
         sfx.boost();
         this.particles.puff(pos, 0x5fd0ff, 10, 1.4, 0.2);
+        if (this.race) this.fovKick = 9; // el turbo abre un poco la vista
       }
       this.wasOnBoost = boost;
       // modo carrera: cruzar la meta con la vuelta hecha es «embocar»
       const raceDone = !!this.race && this.race.finishTick == null && this.race.lap.update(this.ball.x, this.ball.z);
       if (raceDone) this.race.finishTick = this.tick;
+      if (this.race) this.#sampleDrive(raceDone);
       if (r.sunk || raceDone) {
         this.sunk = true;
         this.sunkAt = this.t;
@@ -2444,12 +2668,16 @@ export class GolfGame {
         this.skinFx.onSink(cupPos);
         this.onCup?.(this.strokes);
         if (this.genericFx.sink) this.particles.confetti(new THREE.Vector3().copy(cupPos));
-        this.waves.emit(cupPos.x, cupPos.z, 0xffe066, 2.4, 1.4);
-        this.waves.emit(cupPos.x, cupPos.z, 0xffffff, 1.4, 2);
+        const cupY = surfaceHeight(this.course, cupPos.x, cupPos.z);
+        this.waves.emit(cupPos.x, cupPos.z, 0xffe066, 2.4, 1.4, cupY);
+        this.waves.emit(cupPos.x, cupPos.z, 0xffffff, 1.4, 2, cupY);
         this.#addShake(0.3);
         this.#vibrate([30, 40, 60]);
         this.#sunkTimer.start(() => this.onSunk?.(this.strokes), 2200);
-      } else if (wasMoving && !isMoving(this.ball)) this.onRest?.(this.strokes);
+      } else if (wasMoving && !isMoving(this.ball)) {
+        this.skinFx.onRest(pos);
+        this.onRest?.(this.strokes);
+      }
     }
 
     this.#updateTimer();
@@ -2475,18 +2703,20 @@ export class GolfGame {
     // la cámara gira suavemente hacia donde rueda la bola
     const speed = Math.hypot(this.ball.vx, this.ball.vz);
     // en un looping o un tubo la dirección da vueltas: la cámara espera a la salida
-    if (speed > 1.2 && !this.drag && !this.charging && !this.timedOut && !this.ball.track) {
+    if (this.race) this.yaw = this.ball.yaw; // la cámara gira con la bola
+    else if (speed > 1.2 && !this.drag && !this.charging && !this.timedOut && !this.ball.track) {
       const velYaw = Math.atan2(this.ball.vx, -this.ball.vz);
       this.yaw = lerpAngle(this.yaw, velYaw, damp(1.2, dt));
     }
     const targetCamYaw = this.orbiting ? this.yaw + (this.orbitYaw || 0) : this.yaw;
-    this.camYaw = (this.drag || this.charging || this.orbiting)
+    if (this.race) this.camYaw = lerpAngle(this.camYaw, this.yaw, damp(RACE_CAM.turnRate, dt));
+    else this.camYaw = (this.drag || this.charging || this.orbiting)
       ? targetCamYaw
       : lerpAngle(this.camYaw, targetCamYaw, damp(10, dt));
 
     if (this.renderer?.domElement) {
       // solo se toca el estilo cuando cambia (cada escritura obliga al navegador a recalcular estilos)
-      const cursor = this.orbiting ? 'grabbing' : this.charging || (!isMoving(this.ball) && !this.sunk && this.intro >= 1) ? 'crosshair' : 'default';
+      const cursor = this.race ? 'default' : this.orbiting ? 'grabbing' : this.charging || (!isMoving(this.ball) && !this.sunk && this.intro >= 1) ? 'crosshair' : 'default';
       if (cursor !== this.cursorShown) this.renderer.domElement.style.cursor = this.cursorShown = cursor;
     }
 
@@ -2559,10 +2789,18 @@ export class GolfGame {
     this.env.update(this.t, dt, this.ballRoot.position);
     this.#placeCamera(realDt);
     this.env.lod?.(this.camera.position);
-    this.courseView.update(this.t, this.camera.position, this.ball, this.camLook, this.overview);
+    this.courseView.update(this.t, this.camera.position, this.ball, this.camLook, this.overview || this.intro < 1); // la entrada también enseña el hoyo desde arriba
+    const tension = this.courseView.tension?.(this.ball) ?? this.fortSound?.tension(this.ball) ?? null;
+    if (tension !== null) setMusicTension(tension);
+    if (this.fortSound) {
+      this.fortSound.update(this.t, this.ball, !this.sunk && !this.timedOut && !this.paused && this.intro >= 1);
+      setAmbientPlace(this.fortSound.lugar(this.ball));
+    }
     this.cyberFx?.update(this.t, this.ball);
     this.fxCtx.speed = speed;
     this.fxCtx.moving = speed > 0.5;
+    this.fxCtx.cup = this.race ? null : this.course.cup;
+    this.skinFx.onCharge(isMoving(this.ball) || this.sunk ? 0 : this.power, this.yaw);
     this.skinFx.update(this.t, dt, this.fxCtx);
     this.matCtx.speed = this.skinFx.speedN;
     this.matCtx.impact = this.skinFx.impact;
@@ -2576,6 +2814,7 @@ export class GolfGame {
       this.renderPass.scene = this.scene;
       this.composer.render(realDt);
     } else this.renderer.render(this.scene, this.camera);
+    this.minimap?.update(this, () => this.#notCourse());
     if (perfFirst) {
       perf.mark('frame1:end', { gl: perf.gl(this.renderer, 'frame1:end') });
       this.perfHole = perf.hole();

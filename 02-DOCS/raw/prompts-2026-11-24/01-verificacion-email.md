@@ -1,6 +1,6 @@
 # Prompt 1 — Arreglar el flujo de verificación de email
 
-Trabaja **siempre en la rama `la-chaqueta-bionica` y en su worktree de siempre** (`C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica`; la rama ya está sacada ahí, no la saques en la carpeta de `main` ni crees otro worktree ni otra rama). Si la sesión corre en otro sitio (nube), trabaja en `la-chaqueta-bionica` igualmente. Antes de tocar nada: `git fetch origin la-chaqueta-bionica && git pull origin la-chaqueta-bionica`. Commits y push solo a `la-chaqueta-bionica`; nunca a `main` ni a `la-yuinta-mangante` salvo que se pida. pnpm siempre.
+Soy Gonzalo. Trabaja en mi rama según `CLAUDE.md` (`la-yuinta-mangante`: fetch, checkout y pull antes de tocar nada). pnpm siempre.
 
 ## El fallo (lo que ve un jugador nuevo)
 1. Se crea la cuenta bien y le llega el correo de verificación.
@@ -41,5 +41,5 @@ Quiero el flujo entero arreglado: que al verificar el email se avise al cliente 
 
 ## Cierre
 - Actualiza `02-DOCS/wiki/ftd/auth-email-password.md` y `02-DOCS/wiki/backend/supabase.md` con el flujo nuevo.
-- Commits pequeños en `la-chaqueta-bionica` con mensajes en español. Sin PR salvo que lo pida.
+- Commits pequeños en mi rama con mensajes en español. Sin PR salvo que lo pida.
 - Expón una función/evento claro de «recién verificado» (p. ej. `sessionStorage['gcb.justVerified']` o un flag en la respuesta de arranque) y documenta su nombre: el prompt 2 (tutorial) lo va a usar.

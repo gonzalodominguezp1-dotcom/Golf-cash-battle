@@ -16,6 +16,26 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [La Ruleta (casino)](ftd/mapa-ruleta-casino.md): campo circular de ruleta europea dentro de un casino, giro dentro del juego y hoyo que nace en el bolsillo ganador.
 - [El Gran Estadio](ftd/mapa-gran-estadio.md): hoyo 21 dentro de un estadio de fútbol de noche, modelo de Blender (en revisión).
 - [La Estación Orbital](ftd/mapa-estacion-orbital.md): hoyo 22 en una estación espacial (tema `space`), modelo de Blender; solo en Mapas (en curso).
+- [Islas en las Nubes](ftd/mapa-islas-en-las-nubes.md): hoyo 23 de islas flotantes con vacío y atajos (tema `skyIsles`), modelo de Blender; en Mapas y en las mesas.
+- [La Galaxia Arcoíris](ftd/mapa-galaxia-arcoiris.md): hoyo 24, una sola cinta en espiral sobre el espacio (tema `galaxia`), modelo de Blender; en Mapas y en mesas.
+- [El Gran Cañón](sdd/specs/gran-canon.md): hoyo 25, mesas de roca con tres rutas, tonel y molino (tema `granCanon`), modelo de Blender; en Mapas y en mesas. [Verificación](sdd/verifications/gran-canon-2026-12-24.md).
+- [El Umbral Rúnico](ftd/mapa-umbral-runico.md): hoyo 26, ruinas rúnicas en un bosque de noche con portal de arco (tema `runas`), modelo de Blender; en Mapas y en mesas. [Verificación](sdd/verifications/umbral-runico-2026-12-25.md).
+- [Salón Arcade](ftd/salon-arcade.md): hoyo 28, pinball flotando sobre una ciudad arcade (tema `neon` unificado, con sonido y música propios), modelo de Blender; en Mapas y en mesas. En curso: ver «Falta».
+- La Mansión Encantada: hoyo 29, mansión encantada que se juega por fuera y por dentro (tema `mansion`), modelo de Blender; en Mapas y en mesas.
+- [Los seis mapas en las mesas](ftd/mesas-seis-mapas.md): Galaxia, Gran Cañón, Umbral, Estanque, Arcade y Mansión entran en el sorteo; con [El Gran Cañón](ftd/mapa-gran-canon.md).
+- [El Estanque de las Luciérnagas](ftd/mapa-estanque-luciernagas.md): hoyo 27, jardín de noche con un estanque koi en medio (tema `gardenNight`), modelo de Blender; en Mapas y en mesas.
+- [El Barco del Kraken](ftd/mapa-barco-kraken.md): hoyo 30, barco pirata atacado por un kraken, con tentáculos que golpean por turnos y una brecha que se salta (tema `barco`), modelo de Blender; en Mapas y en mesas.
+- [La Fortaleza de los Espectros](ftd/mapa-fortaleza.md): hoyo 31, prisión gótica en un océano helado, con dos rutas, péndulos y un hoyo que se traga almas (tema `fortaleza`), modelo de Blender; en Mapas y en mesas.
+- [Nürburgring corto](ftd/mapa-nurburgring-corto.md): segundo circuito del modo carrera, 9 turbos, entorno de Blender y ventana para elegir mapa en la sala.
+- [Circuito Ángel Burgueño, entorno nuevo](ftd/mapa-burgueno-entorno.md): karting español rehecho en Blender, misma pista.
+- [Conducción en el modo carrera](ftd/carrera-conduccion.md): mantener pulsado para avanzar, volante, rebote suave y cámara cercana (en curso).
+- [Publicidad propia en los circuitos](ftd/carreras-publi-propia.md): carteles solo de Golf Cash Battle y sin pintadas en el asfalto.
+- [Efectos de las bolas míticas](ftd/bolas-miticas-efectos.md): las cinco, con choques que se doblan sobre el muro; falta el visto bueno (en curso).
+- [Efectos de las bolas legendarias](ftd/bolas-legendarias-efectos.md): objeto 3D en el hoyo; hechos Dragón Carmesí y Rey del Mes, falta el visto bueno (en curso).
+- [Efectos de la bola que desaparecen](ftd/efectos-bola-desaparecen.md): sustituida; el control de rendimiento se retiró.
+- [Pantalla de carga de Mapas](ftd/pantalla-carga-mapas.md): todas las tarjetas de Mapas se cargan enteras con progreso real y los efectos de la bola van siempre al máximo (en curso).
+- [Retirar los mapas más sencillos](ftd/retirar-mapas-simples.md): fuera ocho hoyos; quedan 11, 8 en el sorteo.
+- [Banderín con el logo en todos los mapas](ftd/banderin-logo-todos-los-mapas.md): sin telas lisas ni a cuadros; fotos de Mapas regeneradas.
 
 ## Gobierno y normas
 
@@ -23,6 +43,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [Configuración SDD](sdd/config.yaml): comandos de prueba y verificación que usa el flujo SDD.
 - [Spec: UI por pantallas](sdd/specs/ui-pantallas.md): hub de iconos, pantallas completas con router de pila y splash de marca (borrador).
 - [Spec: Amigos y Mesas, grupo con conectados](sdd/specs/amigos-mesas-grupo-conectados.md): invitaciones de grupo en Amigos (Aceptar/Rechazar) y Mesas solo con amigos conectados (pendiente de revisión humana, escrita tras implementar).
+- [Spec: El Umbral Rúnico](sdd/specs/umbral-runico.md): mapa de ruinas rúnicas con portales de arco y tema propio (aprobada). [Plan](sdd/plans/umbral-runico.md).
 - [Plan: UI por pantallas](sdd/plans/ui-pantallas.md): router de pila, ciclo de vida de pantallas, hub 3D, splash, migración de `main.js` y tareas T001-T044 por fases.
 - [Análisis: UI por pantallas](sdd/analysis/ui-pantallas.md): cruce de constitución, spec y plan antes de implementar; hallazgos H1-H6 y M1-M12 (aplicados al plan).
 - [Pausa: cómo retomar la UI por pantallas](sdd/progress/ui-pantallas-pausa.md): estado, reglas de orquestación, brief de subagentes y prompt para retomar.
@@ -33,3 +54,5 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 ## Entrada de documentos
 
 - `../raw/`: documentos sin procesar. Se añaden ahí y después se convierten en páginas de esta wiki.
+- [Spec: seis mapas en las mesas](sdd/specs/mesas-seis-mapas.md): Galaxia, Gran Cañón, Umbral, Estanque, Arcade y Mansión en el sorteo (aprobada).
+- [Spec: La Fortaleza de los Espectros](sdd/specs/fortaleza-espectros.md): mapa de fortaleza prisión gótica en un océano helado, siete zonas y dos rutas (hecha). [Plan](sdd/plans/fortaleza-espectros.md) y [diario](sdd/progress/fortaleza-espectros.md).

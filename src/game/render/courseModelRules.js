@@ -14,7 +14,7 @@
  * - terrain: colinas de alrededor y lago o río del entorno. decor: árboles, rocas, hierba, flores, antorchas...
  * - backdrop: montañas lejanas.
  */
-export const MODEL_LAYERS = Object.freeze(['floor', 'banks', 'walls', 'sand', 'water', 'ramps', 'slopes', 'terrain', 'decor', 'backdrop']);
+export const MODEL_LAYERS = Object.freeze(['floor', 'banks', 'walls', 'sand', 'water', 'pits', 'ramps', 'slopes', 'terrain', 'decor', 'backdrop']);
 
 /** Atajos de `hide`. */
 export const LAYER_ALIASES = Object.freeze({ environment: ['terrain', 'decor'] });
@@ -142,6 +142,42 @@ export function bridgeHeight(bridges, x, z) {
   return h;
 }
 
+/** Capa de los muros de los puentes del modelo: no es de MODEL_LAYERS, se oculta sola cuando el modelo se enseña. */
+export const DECK_LAYER = 'deckrails';
+
+/**
+ * Puentes entre islas del modelo (course.model.decks): { id, a: [x, z], b: [x, z], w, rail }, el eje del tablero de punta
+ * a punta y su ancho. La física no los lee (el tablero es suelo del hoyo y las barandillas, muros del contorno): dicen al
+ * render qué muros sustituye el modelo por su barandilla, y al minimapa dónde hay un puente.
+ */
+export function decksOf(course) {
+  const pt = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+  const list = course?.model?.decks;
+  return (Array.isArray(list) ? list : []).filter((d) => d && pt(d.a) && pt(d.b) && d.w > 0 && (d.a[0] !== d.b[0] || d.a[1] !== d.b[1]));
+}
+
+/** El puente cuyo tablero (con `margin` m a cada lado) contiene (x, z), o null. */
+export function deckAt(decks, x, z, margin = 0.35) {
+  for (const d of decks) {
+    const dx = d.b[0] - d.a[0], dz = d.b[1] - d.a[1], len = Math.hypot(dx, dz);
+    const along = ((x - d.a[0]) * dx + (z - d.a[1]) * dz) / len, side = Math.abs((x - d.a[0]) * dz - (z - d.a[1]) * dx) / len;
+    if (along >= 0 && along <= len && side <= d.w / 2 + margin) return d;
+  }
+  return null;
+}
+
+/**
+ * Interior del modelo (course.model.indoor): [x0, z0, x1, z1], o una lista de rectángulos así. Dentro, las paredes del modelo ya cierran la pista: los
+ * muros bajos del motor solo se dibujan si el modelo falla (van en DECK_LAYER). La física no cambia.
+ */
+export function indoorAt(course) {
+  const raw = course?.model?.indoor;
+  if (!Array.isArray(raw)) return null;
+  const rects = (Array.isArray(raw[0]) ? raw : [raw]).filter((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite));
+  if (!rects.length) return null;
+  return (x, z) => rects.some((r) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]);
+}
+
 /** `hide` (lista de capas o atajos) → { layers: Set de capas válidas, unknown: [nombres que no existen] }. */
 export function resolveHide(hide) {
   const layers = new Set();
@@ -172,6 +208,57 @@ export function modelSpecOf(course) {
 }
 
 /**
+ * Decorado del fondo del modelo que la vista previa de Mapas no dibuja (solo el campo, como los demás mapas).
+ * Por hoyo, subcadenas del nombre de nodo; se aplican también a sus descendientes. En el juego no se usa.
+ * Los nodos de campo del glb (`floor_*`, `vis_laton`, `vis_metal`, `nocast_floor_*`, `nocast_luz`...) no coinciden con ninguna.
+ */
+const PREVIEW_SCENERY = Object.freeze({
+  'La Galaxia Arcoíris': Object.freeze(['nofog_', 'roca', 'jardin', 'faro', 'manta', 'puerta', 'astrolabio', 'cristal']),
+  // El Umbral Rúnico: fuera bosque, ruinas, agua y adornos; se queda el suelo
+  'El Umbral Rúnico': Object.freeze(['arbol', 'copa', 'raices', 'fondo', 'terreno', 'piedra', 'water_arroyo', 'water_fall',
+    'helechos', 'hiedra', 'setas', 'halo', 'musgo', 'nocast_runas', 'bocas', 'surcos']),
+  // Cañón: se quedan el césped y los puentes de madera; fuera rocas, plantas, agua y adornos
+  'El Gran Cañón': Object.freeze(['roca', 'agave', 'arbusto', 'mata', 'losas', 'tierra', 'tapas', 'saguaro', 'nopal', 'piedra',
+    'cajas', 'cartel', 'farol', 'grupo', 'sillares', 'molino', 'aspas', 'torre', 'pilotes']),
+  // El Estanque de las Luciérnagas: solo el campo; fuera todo lo que rodea la pista (jardín, plantas, guirnaldas)
+  'El Estanque de las Luciérnagas': Object.freeze(['terreno', 'arboleda', 'proto_', 'model-flora', 'postes', 'bombillas', 'cable', 'halos', 'piedras_jardin', 'hierba_muro']),
+  // Salón Arcade: fuera la ciudad entera; se queda la pista flotando
+  'Salón Arcade': Object.freeze(['ciudad', 'railes', 'vidrio', 'garra', 'coche', 'water_fall', 'nofog_']),
+  // El Barco del Kraken: fuera el mar, el kraken, las velas y los palos, que tapan la cubierta; se queda el barco
+  'El Barco del Kraken': Object.freeze(['nocast_cabos', 'nocast_velas', 'nocast_arboladura', 'bandera', 'kraken', 'vida-barco']),
+  // La Fortaleza de los Espectros: fuera bóvedas, torres altas, mar, niebla y espectros; se queda la fortaleza abierta por arriba
+  'La Fortaleza de los Espectros': Object.freeze(['nocast_ceil', 'vis_alto', 'nocast_lod1_manchas_fuera', 'nocast_luz_fuera', 'vis_roca_farallones', 'vida-fortaleza']),
+  // La Mansión Encantada: fuera techos y todo lo de alrededor; se queda el campo entero, con la casa abierta por arriba
+  'La Mansión Encantada': Object.freeze(['nocast_ceil', 'terreno', 'riscos', 'arboles', 'hierba', 'setos', 'hierro', 'teja_ext', 'detalle',
+    'lapidas', 'piedra_ext', 'tierra_ext', 'madera_ext', 'calabazas', 'vida-mansion']),
+});
+
+/**
+ * Trozos de decorado que comparten malla con el campo (no se pueden ocultar por nombre): en la vista previa se quitan
+ * los triángulos de ese nodo con x > minX y z > minZ (mundo) o, con `outside`, los que caen a más de esos metros de la
+ * pista. En el Cañón, el puente roto suelto junto a la plaza; en La Mansión, la fuente y el mausoleo (el foso se queda).
+ */
+const PREVIEW_CUT = Object.freeze({
+  'El Gran Cañón': Object.freeze({ node: 'vis_madera', minX: 9.5, minZ: 6 }),
+  'La Mansión Encantada': Object.freeze({ node: 'nocast_luz_ext', outside: 0.5 }),
+});
+export const previewCutOf = (course) => PREVIEW_CUT[course?.name] ?? null;
+
+/** Subcadenas de nodo que el modelo de este hoyo oculta solo en su vista previa (lista vacía si no hay). */
+export function previewSceneryOf(course) {
+  return PREVIEW_SCENERY[course?.name] ?? [];
+}
+
+/** true si el nodo, o cualquiera de sus ancestros hasta `stop`, coincide con alguna subcadena de `list`. */
+export function isSceneryNode(node, list, stop = null) {
+  for (let n = node; n && n !== stop; n = n.parent) {
+    const name = n.name ?? '';
+    if (name && list.some((s) => name.includes(s))) return true;
+  }
+  return false;
+}
+
+/**
  * Plano lejano de la cámara para el hoyo: `course.model.far` (m) si es mayor que el de siempre (`base`), si no `base`.
  * Los demás hoyos no cambian. Lo usan la cámara del juego (GolfGame) y la vista previa (coursePreview).
  */
@@ -186,7 +273,8 @@ export const NOFOG_ENV_INTENSITY = 0.15;
 /**
  * Banderas de un nodo por los prefijos de su nombre, que pueden ir encadenados (`nocast_anim_water_01`):
  * nocast_ (sin sombra propia), nofog_ (sus materiales no reciben niebla: planetas, sol, estrellas, naves lejanas; vale
- * también para sus descendientes, ver noFogInChain; además llevan envMapIntensity = NOFOG_ENV_INTENSITY), anim_ (lo anima el motor), vis_ (visual normal). Tras los
+ * también para sus descendientes, ver noFogInChain; además llevan envMapIntensity = NOFOG_ENV_INTENSITY), anim_ (lo anima el motor), lod1_ (detalle que no sale en
+ * calidad Baja), vis_ (visual normal). Tras los
  * prefijos, el tipo:
  * water (agua que se desplaza; sin sombra), leaves (balanceo), wall (`wall_NN`: muro que se transparenta si tapa la bola),
  * spin (gira sobre su eje), crowd (público que salta) y los de movimiento de la estación espacial (ejes de Blender,
@@ -207,6 +295,7 @@ export function nodeFlags(name = '') {
     if (rest.startsWith('nocast_')) { flags.cast = false; rest = rest.slice(7); continue; }
     if (rest.startsWith('nofog_')) { flags.fog = false; rest = rest.slice(6); continue; }
     if (rest.startsWith('anim_')) { flags.anim = true; rest = rest.slice(5); continue; }
+    if (rest.startsWith('lod1_')) { flags.lod = 1; rest = rest.slice(5); continue; }
     if (rest.startsWith('vis_')) { rest = rest.slice(4); continue; }
     break;
   }

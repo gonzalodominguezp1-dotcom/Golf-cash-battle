@@ -25,3 +25,20 @@
 ## 2026-12-10 — Capas planas del suelo en modelos de Blender
 - Decisión del usuario: el parpadeo de dibujos planos (alfombras, filetes de oro) ocurre siempre y se arregla mal de primeras; se documenta la receta para aplicarla desde el principio: [Capas planas que parpadean](capas-planas-parpadeo.md).
 - Regla corta: un nodo `nocast_floor_<capa>` por capa, el suelo base como `nocast_floor_field`, 1-2 cm entre capas.
+
+## 2026-12-24 — El Umbral Rúnico
+- Salida orientada de portal: campo opcional `face` en `portals`; conserva la rapidez y orienta la salida. Sin el campo, nada cambia.
+- El hoyo va en el índice 25 (miniatura `course-26.webp`): El Gran Cañón llegó antes a `main` con el 24.
+- Solo en Mapas hasta que el usuario y Gonzalo lo prueben; pasarlo a las mesas espera su aviso.
+- La ruta este queda como rescate más difícil para quien falla el arco (media 11,01 frente a 8,06 libre, medida previa al alta; ver evidencia en [la ficha](../ftd/mapa-umbral-runico.md)).
+
+## 2026-12-28 — El Barco del Kraken
+- Un obstáculo nuevo que abre y cierra el paso se hace como `windmills` con otro dibujo (`decor.mill.kind`), no con física nueva. Campo opcional `half` para el grueso de la puerta.
+- Modelo de Blender sin `bpy` instalado: mallas con Python y shapely, y Blender solo monta y exporta (`01-TOOLS/blender/barco/monta.py`).
+
+## Fotos y datos pesados en respuestas (29/12/2026)
+
+- Ninguna respuesta del servidor lleva una foto entera: se usa `public._avatar_ref(...)` y el juego la resuelve
+  (`src/backend/photoCache.js`). Lo vigila `tests/avatar-egress.test.js`. Única excepción: `my_profile`.
+- Vale igual para cualquier dato grande nuevo: etiqueta por contenido y descarga única, nunca en una consulta en bucle.
+- **Por qué:** las fotos en la lista de amigos (192 KB cada 5 s) agotaron los 5 GB de tráfico del plan.

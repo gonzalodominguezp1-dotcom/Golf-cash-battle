@@ -54,6 +54,16 @@ export class TournamentService {
     return toMatch(data, tier);
   }
 
+  /** Mapa del desempate de esta partida (lo sortea el servidor). Falla con not_ready mientras alguien sigue jugando. */
+  async revealTiebreak(matchId) {
+    return this.#rpc('tiebreak_course', { p_t: matchId });
+  }
+
+  /** La Ruleta: apunta tu franja (o null para solo mirar) y devuelve { zone, left, number, zones }; number, al revelarse. */
+  async roulette(matchId, hole, zone = null) {
+    return this.#rpc('roulette_table', { p_t: matchId, p_hole: hole, p_zone: zone });
+  }
+
   async start(match) {
     return update(match, await this.#rpc('start_round', { p_t: match.id }));
   }

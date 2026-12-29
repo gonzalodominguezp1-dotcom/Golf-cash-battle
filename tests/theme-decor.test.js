@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSES, TIEBREAK_COURSE } from '../src/game/courses.js';
+import { COURSES } from '../src/game/courses.js';
+import { MATCH_COURSE_COUNT, COURSE_SLOTS } from '../src/game/courses.js';
 import { THEMES } from '../src/game/themes.js';
 import { THEME_DECOR } from '../src/game/themeDecor.js';
 import { GRASS_MIXES, grassMixOf } from '../src/game/render/assets/grass.js';
@@ -24,7 +25,6 @@ const BEFORE = {
   volcano: [null, null, null, 'day'],
   caldera: [null, null, null, 'lava'],
   neon: [null, null, null, 'neon'],
-  neonPink: [null, null, null, 'neon'],
   gardenNight: ['meadow', 'night', 'koi', 'night'],
   beachNight: ['beach', null, 'tropical', 'night'],
   cyber2078: [null, null, null, 'neon'],
@@ -36,6 +36,19 @@ const BEFORE = {
   // 2026-12-15: La Estación Orbital (hoyo 22). El reparto de hierba queda el de la pradera, pero su flora no planta
   // hierba (flora.grass 0): fuera de la pista todo es del modelo
   space: ['meadow', null, 'temperate', 'night'],
+  galaxia: ['meadow', null, 'temperate', 'night'],
+  // 2026-12-24: El Umbral Rúnico (hoyo 26): flora de selva, sin flores del motor
+  runas: ['jungle', null, 'temperate', 'night'],
+  // 2026-12-27: La Mansión Encantada: césped de pradera, sin flores del motor
+  mansion: ['meadow', null, 'temperate', 'night'],
+  // 2026-12-28: El Barco del Kraken: alrededor solo hay mar
+  barco: ['meadow', null, 'temperate', 'day'],
+  // 2026-12-29: La Fortaleza de los Espectros: alrededor solo hay mar
+  fortaleza: ['meadow', null, 'temperate', 'night'],
+  // 2026-12-21: Islas en las Nubes (hoyo 23): césped frondoso, sin flores del motor
+  skyIsles: ['lush', null, 'temperate', 'day'],
+  // 2026-12-24: El Gran Cañón: césped frondoso; alrededor, roca del modelo, sin hierba ni flores del motor
+  granCanon: ['lush', null, 'temperate', 'day'],
 };
 
 const pick = (theme) => {
@@ -76,14 +89,14 @@ test('temas: ninguno comparte objetos con otro (tampoco cyber2078 con neon)', ()
   for (const [id, theme] of Object.entries(THEMES)) walk(theme, id, '');
 });
 
-// decisión del usuario (2026-12-01): el neón verde era agresivo para la vista, y Tubos Neón sigue con neonPink
-// decisión del usuario (2026-12-04): El Viejo Roble usa la pradera de día, como El Molino del Prado,
-// y La Selva Esmeralda (hoyo 19, de prueba con modelo de Blender) repite la selva del Templo
-const SHARED = { neonPink: ['Doble Looping', 'Tubos Neón'], meadowDay: ['El Molino del Prado', 'El Viejo Roble'], jungle: ['El Templo de la Selva', 'La Selva Esmeralda'] };
+// ningún tema repetido desde que se retiró El Molino del Prado
+const SHARED = {};
+// temas que siguen en THEMES sin hoyo en juego: hoyos retirados, desempate antiguo (autumn), modo carrera (goldenHour) y La Ruleta (casino)
+const NO_HOLE = ['autumn', 'beach', 'beachNight', 'canyon', 'casino', 'cyber2078', 'goldenHour', 'meadow', 'night', 'snow', 'sunset', 'volcano'];
 
-test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la pareja acordada) y no sobra ninguno', () => {
-  const all = [...COURSES, TIEBREAK_COURSE];
-  assert.equal(all.length, 23);
+test('temas (Paso T): cada hoyo en juego tiene su tema (salvo la pareja acordada) y los temas sin hoyo son los conocidos', () => {
+  const all = COURSES;
+  assert.equal(all.length, 16);
   const byTheme = {};
   for (const c of all) {
     assert.ok(THEMES[c.theme], `${c.name}: tema ${c.theme}`);
@@ -91,9 +104,8 @@ test('temas (Paso T): cada hoyo, con el desempate, tiene su tema (salvo la parej
   }
   const repeated = Object.fromEntries(Object.entries(byTheme).filter(([, names]) => names.length > 1));
   assert.deepEqual(repeated, SHARED);
-  // casino es el tema de La Ruleta (rouletteCourse), que no está en COURSES: tampoco sobra
   assert.equal(ROULETTE_THEME, 'casino');
-  assert.deepEqual(Object.keys(byTheme).sort(), Object.keys(THEMES).filter((k) => k !== 'goldenHour' && k !== 'casino').sort());
+  assert.deepEqual(Object.keys(THEMES).filter((k) => !byTheme[k]).sort(), NO_HOLE);
 });
 
 test('temas: cada ficha de decorado es de un tema que existe y cuelga de él', () => {
@@ -115,7 +127,7 @@ test('temas: la ficha tiene justo los elementos que el tema dibuja', () => {
 });
 
 test('temas: las estrellas de neón solo usan blanco y la paleta de su tema', () => {
-  for (const id of ['neon', 'neonPink', 'cyber2078']) {
+  for (const id of ['neon', 'cyber2078']) {
     for (const c of THEMES[id].decor.stars.tints) assert.ok(c === 0xffffff || THEMES[id].neon.includes(c), `${id}: ${c.toString(16)}`);
     assert.equal(THEMES[id].decor.motes.color, THEMES[id].floaters.color, `${id}: color de las motas`);
   }

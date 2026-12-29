@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WALL_HALF } from '../../physics.js';
 import { DecorBuilder, decorLevel, glowLambert } from './decorKit.js';
+import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
 
 // Obstáculos de pista por tema: setas rebotadoras, aspas giratorias y bloques móviles. SOLO ASPECTO: la física no lee
 // nada de aquí. Los coloca course.js (visto bueno del 2026-12-01).
@@ -14,7 +15,18 @@ import { DecorBuilder, decorLevel, glowLambert } from './decorKit.js';
 //   basalt    corona de obsidiana con el núcleo encendido / cuchillas con vetas de lava / gólem de magma
 //   neon      reactor con anillo y cristal / barra de energía / cubo con circuitos
 //   stadium   balón de fútbol (pentágonos y hexágonos) / barra de futbolín con dos jugadores / fila de jugadores del Madrid
+//   mine      roca rojiza facetada / balancín de viga con contrapeso y tirantes / vagoneta de mina con ruedas (sobre los
+//             raíles de makeMoverTrack). Madera, hierro y roca con su dibujo (rustico.js)
 //   casino    pila de fichas de póker / rastrillo de crupier / dado (o fila de dados) de casino
+//   arcade    rebote de pinball (destella y baja su anillo al golpearlo) / flipper con goma de neón / bloque biselado
+//             sobre un raíl con flechas dobles (makeMoverTrack). Si a la ficha le faltan campos, valen los de ARCADE
+//   mansion   lápida o cruz dentro de un bordillo redondo con musgo, un ramo y flores sueltas / lámpara de forja caída, con velas / fantasma de sábana
+//             (o fila de fantasmas si el bloque es alargado). Más altos que los demás: bumperTop y moverTop
+//   ship      barril de duelas con aros de hierro / cabrestante: barra de aviso con el tambor en medio / caja de carga con
+//             cantoneras de latón
+//   prison    basa de pilar gótico / barra con dos bolas de hierro encadenadas a un poste / según la planta del bloque: reja
+//             de barrotes (más ancho que hondo), hoja de péndulo en media luna (más hondo que ancho; su vara la cuelga
+//             fortaleza.js) o espectro preso (casi cuadrado). Más altos que los demás. El filo de escarcha marca el golpe
 // - Lo que se ve es lo que choca: a la altura de la bola la seta mide su radio (como mucho, 4 cm de hueco); el aspa, su
 //   largo y 2 · WALL_HALF de grueso (como mucho, 1,2 cm de hueco a cada lado); y el bloque, su planta (la barca lleva
 //   las esquinas achaflanadas 4,5 cm). Lo que sobresale va por encima de la bola.
@@ -25,7 +37,7 @@ import { DecorBuilder, decorLevel, glowLambert } from './decorKit.js';
 // - El aspa lleva siempre dos colores de aviso (`warn`) a tramos simétricos, para leer el giro en todos los temas.
 // - Sin rng: las irregularidades salen del índice. La calidad solo cambia las caras.
 
-export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino'];
+export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine', 'rune', 'arcade', 'mansion', 'ship', 'prison'];
 export const OBSTACLE_CALLS = 1;
 /**
  * Tope de triángulos por pieza. Antes, en todas las calidades: seta 2.740 (2.540 con lava), aspa 364 y bloque 24, en
@@ -42,6 +54,20 @@ export const SPINNER_LIFT = 0.02;
 export const SPINNER_TOP = 0.84;
 export const MOVER_H = 0.42;
 export const MOVER_TOP = 0.52;
+
+// la mansión sube más (por encima de la bola) y gasta más: son pocas piezas por hoyo
+const MANSION_BUDGET = { bumper: BUMPER_BUDGET, spinner: { low: 1900, medium: 2900, high: 3300 }, mover: { low: 1200, medium: 1200, high: 1200 } };
+const MANSION_GHOST_H = 1.05;
+const PRISON_BUDGET = { bumper: BUMPER_BUDGET, spinner: { low: 900, medium: 1100, high: 1400 }, mover: { low: 900, medium: 900, high: 900 } };
+/** Bloques de la familia prison: hasta dónde llegan (la vara del péndulo sigue desde ahí). */
+export const PRISON_TOP = 1.2;
+/** Basa del pilar: de aquí para arriba, el fuste es del modelo. */
+export const PILLAR_BASE_H = 0.8;
+/** Alto de la seta y del bloque de una familia (style = theme.decor.obstacles): también, hasta dónde tapan la bola. */
+export const bumperTop = (style, r) => (style?.kind === 'mansion' ? BUMPER_BASE_H + r * 1.2 : style?.kind === 'prison' ? PILLAR_BASE_H : bumperHeight(r));
+export const moverTop = (style) => (style?.kind === 'mansion' ? MANSION_GHOST_H : style?.kind === 'prison' ? PRISON_TOP : MOVER_TOP);
+/** Tope de triángulos de una pieza ('bumper' | 'spinner' | 'mover') de una familia. */
+export const obstacleBudget = (style, piece) => (style?.kind === 'mansion' ? MANSION_BUDGET : style?.kind === 'prison' ? PRISON_BUDGET : { bumper: BUMPER_BUDGET, spinner: SPINNER_BUDGET, mover: MOVER_BUDGET })[piece];
 
 const TAU = Math.PI * 2;
 const SIDES = { low: 16, medium: 20, high: 28 };
@@ -467,6 +493,32 @@ function chip(b, { cx, cz, y0, y1, R, rot, L, color, stripe, label, full }) {
   }
 }
 
+// ---------- mina: roca, balancín y vagoneta (familia mine) ----------
+
+/** Remache: pirámide baja apoyada en `c`, con la cara hacia `n`. */
+const rivet = (b, c, n, radius, color) => dot(b, c, n, radius, 5, color, 0.0005, 0.55);
+/** Viga recta de p a q, de sección cuadrada (medio lado `h`), cerrada por las dos puntas. */
+function girder(b, p, q, h, color, end = color) {
+  const t = unit(sub(q, p)), [u, v] = basis(t);
+  const ring = (o) => [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([i, j]) => add(add(o, u, i * h), v, j * h));
+  const A = ring(p), B = ring(q);
+  for (let k = 0; k < 4; k++) quad(b, A[k], A[(k + 1) % 4], B[(k + 1) % 4], B[k], color);
+  quad(b, B[0], B[1], B[2], B[3], end);
+  quad(b, A[3], A[2], A[1], A[0], end);
+}
+/** Rueda de vagoneta en una cara: llanta y buje de hierro, con cuatro radios. */
+function wheel(b, f, s, R) {
+  const c = onFace(f, s, R, 0), up = [0, 1, 0];
+  dot(b, c, f.n, R, 12, shade(MINE_IRON, 0.62), 0.004, 0);
+  dot(b, c, f.n, R * 0.74, 12, shade(MINE_IRON, 0.28), 0.006, 0);
+  for (const [a, e] of [[1, 0], [0, 1]]) {
+    const d = add(f.u.map((x) => x * a * R * 0.72), up, e * R * 0.72), o = add(c, f.n, 0.0075 + e * 0.0005);
+    strip(b, sub(o, d), add(o, d), f.n, R * 0.1, shade(MINE_IRON, 0.8));
+  }
+  dot(b, c, f.n, R * 0.28, 6, paint(0x9aa0a8), 0.0085, 0.12);
+}
+const MINE_IRON = 0x6c737e;
+
 /** Fichas de la pila. */
 const CHIP_COUNT = 5;
 
@@ -569,10 +621,376 @@ function rakeTip(b, x0, x1, c, ch, steps, side, top, sign) {
   facet(b, [mid, ring[ring.length - 1], ring[0]], same([0, 1, 0], 3), same(paint(top), 3), [0, 1, 0]);
 }
 
+// ---------- mansión: velas y fantasma (familia mansion) ----------
+
+/** Punto girado `a` rad en planta. */
+const spun = ([x, y, z], a) => [x * Math.cos(a) + z * Math.sin(a), y, z * Math.cos(a) - x * Math.sin(a)];
+const PETALS = [0xff5f7e, 0xffffff, 0xffd34f, 0xb98cff, 0x6fb7ff, 0xff9a4d, 0xff8fd0];
+/** Cuña cerrada de cuatro caras: `top` (tres puntos) y la punta de abajo; colores de la cara de arriba (uno por punto) y de los costados. */
+function wedge(b, [p, q, r], low, [cp, cq, cr], side) {
+  const mid = [0, 1, 2].map((k) => (p[k] + q[k] + r[k] + low[k]) / 4);
+  const face = (u, v, w, c0, c1, c2) => {
+    const n = cross(sub(v, u), sub(w, u)), out = sub(u, mid);
+    if (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] >= 0) tri(b, u, v, w, c0, c1, c2);
+    else tri(b, u, w, v, c0, c2, c1);
+  };
+  face(p, q, r, cp, cq, cr);
+  face(p, q, low, side, side, side);
+  face(q, r, low, side, side, side);
+  face(r, p, low, side, side, side);
+}
+/** Flor de cinco pétalos en `at`, algo abierta hacia arriba e inclinada `tilt` [x, z]. Piezas cerradas: no se ve por dentro. */
+function flower(b, [x, y, z], size, a0, tilt, hex) {
+  const petal = paint(hex, 0.22), base = shade(hex, 0.62, 0.14), heart = paint(hex === 0xffd34f ? 0xb5602a : 0xffe27a, 0.3);
+  const P = (R, a, h) => { const c = Math.cos(a) * R, s = Math.sin(a) * R; return [x + c, y + h + c * tilt[0] + s * tilt[1], z + s]; };
+  for (let k = 0; k < 5; k++) {
+    const a = a0 + (k / 5) * TAU;
+    wedge(b, [P(0, 0, 0), P(size, a - 0.52, size * 0.28), P(size, a + 0.52, size * 0.28)], P(size * 0.3, a, -size * 0.12), [base, petal, petal], base);
+  }
+  const h = size * 0.2;
+  wedge(b, [0, 1, 2].map((k) => P(size * 0.34, a0 + (k * TAU) / 3, h)), P(0, 0, -size * 0.05), [heart, heart, heart], heart);
+}
+/** Flores de una tumba: un ramo redondo delante de cada cara y flores sueltas por la tierra. Cada tumba, las suyas. */
+function graveFlowers(b, r, kerb, turn, L, index) {
+  const pick = (k) => PETALS[Math.floor(fixed(index * 13 + k, 41) * PETALS.length) % PETALS.length];
+  for (const g of [1, -1]) {
+    const [cx, , cz] = spun([0, 0, g * r * 0.55], turn), R = r * 0.27, around = L === 'low' ? 5 : 6, n = g > 0 ? 0 : 20;
+    // hojas en corona y, encima, flores en cúpula
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * TAU + index, leaf = blend(0x3f8a4c, 0x7cc060, fixed(k, index + n), 0.08);
+      const at = (d, w, y) => { const p = polar(d, a + w, y); return [cx + p[0], p[1], cz + p[2]]; };
+      const dim = shade(0x3f8a4c, 0.7);
+      wedge(b, [at(R * 0.5, 0.45, kerb + 0.03), at(R * 1.25, 0, kerb + 0.028), at(R * 0.5, -0.45, kerb + 0.03)], at(R * 0.6, 0, kerb + 0.004), [dim, leaf, dim], dim);
+    }
+    const main = pick(n), other = pick(n + 1);
+    flower(b, [cx, kerb + 0.075, cz], R * 0.5, index, [0, 0], pick(n + 2));
+    for (let k = 0; k < around; k++) {
+      const a = (k / around) * TAU + index * 0.7, c = Math.cos(a), s = Math.sin(a);
+      flower(b, [cx + c * R * 0.68, kerb + 0.05, cz + s * R * 0.68], R * 0.42, a, [-c * 0.5, -s * 0.5], k % 2 ? main : other);
+    }
+    // sueltas, a los lados del ramo
+    for (let k = 0; k < (L === 'low' ? 2 : 3); k++) {
+      const side = k % 2 ? 1 : -1, x = side * r * (0.42 + 0.22 * fixed(k, index + n)), z = g * r * (0.3 + 0.24 * fixed(k + 5, index + n));
+      const [fx, , fz] = spun([x, 0, z], turn);
+      flower(b, [fx, kerb + 0.014, fz], r * (0.085 + 0.035 * fixed(k, n + 3)), k + index, [0.25 * side, -0.2 * g], pick(n + 5 + k));
+    }
+  }
+}
+/** Lo que dibuje `draw`, movido a (x, y, z). */
+function moved(b, x, y, z, draw) {
+  const from = b.pos.length;
+  draw();
+  for (let i = from; i < b.pos.length; i += 3) {
+    b.pos[i] += x;
+    b.pos[i + 1] += y;
+    b.pos[i + 2] += z;
+  }
+}
+const WAX = 0xf0e4c8;
+/** Vela encendida con el pie en `at`: copa de latón (dish = su radio; 0, sin ella), cera de radio r y alto h, y llama. */
+function candle(b, at, r, h, sides, { dish = 0, brass = 0xe0a944 } = {}) {
+  moved(b, ...at, () => {
+    if (dish) lathe(b, sides, [[dish * 0.35, 0, dish, 0.035, shade(brass, 0.55), paint(brass, 0.25)], [dish, 0.035, r, 0.022, shade(brass, 0.7)]]);
+    lathe(b, sides, [[r, dish ? 0.022 : 0, r * 0.92, h, shade(WAX, 0.7, 0.1), paint(WAX, 0.45)], [r * 0.92, h, 0, h - 0.004, paint(0xffd890, 0.8)]]);
+    gem(b, [0, h + 0.034, 0], r * 0.75, r * 2.3, 0.038, 5, paint(0xff9a2e, 1), paint(0xffe9a8, 1.1));
+  });
+}
+/** Varilla que sigue una curva plana de normal `ref`; closed = aro. Sin tapas: las puntas van clavadas en otra pieza. */
+function rail(b, pts, radius, ref, color, { sides = 4, closed = false } = {}) {
+  const n = pts.length, at = (i) => pts[closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))];
+  const rings = pts.map((p, i) => {
+    const t = unit(sub(at(i + 1), at(i - 1))), u = unit(cross(ref, t)), v = cross(t, u);
+    return Array.from({ length: sides }, (_, k) => add(add(p, u, Math.cos(((k + 0.5) / sides) * TAU) * radius), v, Math.sin(((k + 0.5) / sides) * TAU) * radius));
+  });
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const A = rings[i], B = rings[(i + 1) % n];
+    for (let k = 0; k < sides; k++) quad(b, A[(k + 1) % sides], B[(k + 1) % sides], B[k], A[k], color);
+  }
+  if (closed) return;
+  for (let k = 1; k + 1 < sides; k++) {
+    tri(b, rings[0][0], rings[0][k + 1], rings[0][k], color);
+    tri(b, rings[n - 1][0], rings[n - 1][k], rings[n - 1][k + 1], color);
+  }
+}
+
+/**
+ * Perfil de la sábana: [altura (0..1 del alto), tamaño, cuánto tiene de óvalo]. Con óvalo 0 el contorno es la planta de
+ * choque; con 1, un óvalo de medios lados RX x RZ (hombros y cabeza).
+ */
+const SHEET = [[0, 1, 0], [0.17, 1, 0], [0.31, 0.95, 0.12], [0.45, 0.97, 0.8], [0.58, 0.8, 1], [0.7, 0.82, 1], [0.83, 0.77, 1], [0.93, 0.5, 1]];
+/**
+ * Fantasma de sábana de alto h, centrado en (cx, cz) y de planta ex x ez (medios lados). Hasta por encima de la bola la
+ * sábana baja recta por la planta de choque, con pliegues de 2 cm; arriba se estrecha en hombros y cabeza redonda. El bajo
+ * va ondulado sobre una sombra metida hacia dentro: parece que flota. Cara y brazos, a lo largo de `face` ('x' o 'z').
+ * folds = pliegues por lado; mood cambia los brazos y la boca.
+ */
+function sheetGhost(b, { cx, cz, ex, ez, h, folds, face, body, hem, mood = 0 }) {
+  // en fila, esquinas y pliegues más finos: la junta entre dos no deja hueco
+  const out = [], c = folds > 1 ? 0.03 : 0.018, fold = folds > 1 ? 0.022 : 0.012;
+  // contorno: por cada lado, crestas (en la planta) y valles (metidos); las esquinas, siempre crestas achaflanadas
+  for (const f of faces(ex * 2, ez * 2)) {
+    const run = f.len - 2 * c, steps = folds * 2;
+    for (let i = 0; i <= steps; i++) out.push({ p: add(add(f.o, f.u, c + (run * i) / steps), f.n, i % 2 ? -fold : 0), dip: i % 2 });
+  }
+  const n = out.length, rx = Math.min(ex, 0.3), rz = Math.min(ez, 0.27);
+  const ring = ([y, size, round], r) => out.map(({ p, dip }) => {
+    const l = Math.hypot(p[0] / ex, p[2] / ez), o = [(p[0] / ex / l) * rx, (p[2] / ez / l) * rz];
+    // los pliegues se pierden hacia los hombros
+    const wave = r < 4 ? 1 - (dip ? 0.03 * Math.max(0, r - 1) : 0) : 1;
+    return [(p[0] + (o[0] - p[0]) * round) * size * wave, r ? y * h : dip * 0.055, (p[2] + (o[1] - p[2]) * round) * size * wave];
+  });
+  const rings = SHEET.map(ring), top = [0, h, 0];
+  const at = (r, j) => (r >= rings.length ? top : rings[r][(j + n) % n]);
+  const normal = (r, j) => unit(cross(sub(at(r + 1, j), at(Math.max(0, r - 1), j)), sub(at(r, j - 1), at(r, j + 1))));
+  const tone = (r, j) => {
+    const k = 1 - (out[j % n].dip ? [0.34, 0.34, 0.3, 0.16, 0.05][r] ?? 0 : 0);
+    return r === 0 ? blend(shade(body, k).color, hem, 0.6, 0.5) : r === 1 ? blend(shade(body, k).color, hem, 0.22, 0.3) : shade(body, k, 0.26 + 0.02 * r);
+  };
+  moved(b, cx, 0, cz, () => {
+    // sombra bajo la sábana: una pared oscura metida 2 cm, que cierra las ondas del bajo
+    const inner = out.map(({ p }) => [p[0] * (1 - 0.022 / ex), p[2] * (1 - 0.022 / ez)]), dark = shade(hem, 0.12);
+    for (let j = 0; j < n; j++) {
+      const [ax, az] = inner[j], [bx, bz] = inner[(j + 1) % n];
+      quad(b, [ax, 0, az], [bx, 0, bz], [bx, 0.09, bz], [ax, 0.09, az], dark);
+    }
+    const put = (r, j) => {
+      const { color, glow } = tone(r, j);
+      b.vertex(at(r, j), r >= rings.length ? [0, 1, 0] : normal(r, j), color, glow);
+    };
+    for (let r = 0; r < rings.length; r++) {
+      for (let j = 0; j < n; j++) {
+        put(r, j);
+        put(r, j + 1);
+        put(r + 1, j);
+        if (r + 1 >= rings.length) continue;
+        put(r, j + 1);
+        put(r + 1, j + 1);
+        put(r + 1, j);
+      }
+    }
+    // cara y brazos: `along` es el eje de lado a lado y `deep` hacia donde mira
+    const along = face === 'z' ? 0 : 2, deep = 2 - along;
+    const depth = (u, y) => {
+      let r = 1;
+      while (r + 2 < rings.length && rings[r + 1][0][1] < y) r++;
+      const m = (y - rings[r][0][1]) / (rings[r + 1][0][1] - rings[r][0][1]);
+      let far = 0;
+      for (let j = 0; j < n; j++) {
+        const p = add(at(r, j), sub(at(r + 1, j), at(r, j)), m), q = add(at(r, j + 1), sub(at(r + 1, j + 1), at(r, j + 1)), m);
+        if ((p[along] - u) * (q[along] - u) > 0 || Math.abs(p[along] - q[along]) < 1e-9) continue;
+        far = Math.max(far, p[deep] + ((q[deep] - p[deep]) * (u - p[along])) / (q[along] - p[along]));
+      }
+      return far;
+    };
+    const wide = along ? rz : rx, k = wide / 0.28, up = h / 1.05, dir = (u, y, d) => (along ? [d, y, u] : [u, y, d]);
+    for (const side of [1, -1]) {
+      const oval = (u, y, ru, ry, sides, rise, color) => {
+        const rim = (j) => {
+          const a = (j / sides) * TAU, v = u + Math.cos(a) * ru, w = y + Math.sin(a) * ry;
+          return dir(v, w, side * (depth(v, w) + rise));
+        };
+        for (let j = 0; j < sides; j++) {
+          const pts = [dir(u, y, side * (depth(u, y) + rise)), rim(j), rim(j + 1)];
+          tri(b, ...((side > 0) === (along === 0) ? pts : [pts[0], pts[2], pts[1]]), color);
+        }
+      };
+      const ink = paint(0x17122a), eye = h * 0.775;
+      for (const g of [-1, 1]) {
+        oval(g * 0.085 * k, eye, 0.05 * k, 0.074 * up, 10, 0.007, ink);
+        oval(g * 0.085 * k + 0.016 * k, eye + 0.03 * up, 0.014 * k, 0.019 * up, 5, 0.012, paint(0xffffff, 0.9));
+      }
+      oval(0, h * 0.635, 0.044 * k, (mood % 2 ? 0.036 : 0.062) * up, 9, 0.008, ink);
+    }
+    // brazos cortos en alto: del hombro hacia fuera y arriba, con la mano redonda
+    const reach = along ? ez : ex;
+    for (const g of [-1, 1]) {
+      const lift = (g > 0) === (mood % 2 > 0) ? 0.07 : 0.02, tip = Math.min(reach - 0.012, wide * 1.03 + 0.06);
+      const path = [[wide * 0.55, 0.5, 0.085], [(wide * 0.85 + tip) / 2, 0.545 + lift * 0.5, 0.075], [tip - 0.035, 0.6 + lift, 0.058], [tip - 0.004, 0.645 + lift, 0.028]];
+      const sides = 7, hoop = path.map(([u, y, rad], i) => {
+        const a = path[Math.max(0, i - 1)], d = path[Math.min(path.length - 1, i + 1)], tan = unit([g * (d[0] - a[0]), (d[1] - a[1]) * h, 0]);
+        // la punta no pasa de la planta de choque
+        return Array.from({ length: sides }, (_, q) => {
+          const w = (q / sides) * TAU, v = g * u - tan[1] * Math.cos(w) * rad;
+          return dir(Math.max(-reach, Math.min(reach, v)), y * h + tan[0] * Math.cos(w) * rad, Math.sin(w) * rad);
+        });
+      });
+      const end = dir(g * Math.min(reach, tip + 0.012), (0.67 + lift) * h, 0), white = shade(body, 1, 0.34), low = shade(body, 0.86, 0.26);
+      // el sentido depende del eje de la cara; las normales salen del centro de cada aro
+      const heart = hoop.map((ring) => ring.reduce((m, v) => add(m, v, 1 / sides), [0, 0, 0])), flip = along !== 0;
+      const turn = (...v) => {
+        for (const [i, q] of flip ? [v[0], v[2], v[1]] : v) {
+          const o = i < 4 ? hoop[i][q % sides] : end, c = i ? white : low;
+          b.vertex(o, i < 4 ? unit(sub(o, heart[i])) : unit(sub(end, heart[3])), c.color, c.glow);
+        }
+      };
+      for (let i = 0; i < hoop.length; i++) {
+        for (let q = 0; q < sides; q++) {
+          turn([i, q], [i, q + 1], [i + 1, q]);
+          if (i < 3) turn([i, q + 1], [i + 1, q + 1], [i + 1, q]);
+        }
+      }
+    }
+  });
+}
+
+// ---------- presos y hierros (familia prison) ----------
+
+/** Triángulo que mira hacia `out`, venga en el orden que venga. */
+function triOut(b, p, q, r, out, c) {
+  const n = cross(sub(q, p), sub(r, p));
+  if (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] >= 0) tri(b, p, q, r, c);
+  else tri(b, p, r, q, c);
+}
+const quadOut = (b, p, q, r, s, out, c) => {
+  triOut(b, p, q, r, out, c);
+  triOut(b, p, r, s, out, c);
+};
+/** Caja con su cara de abajo. */
+function slab(b, x, y, z, side, top = side) {
+  box(b, x, y, z, side, top);
+  quadOut(b, [x[0], y[0], z[0]], [x[1], y[0], z[0]], [x[1], y[0], z[1]], [x[0], y[0], z[1]], [0, -1, 0], side);
+}
+
+/** Reja corredera: zócalo de hierro (lo que toca la bola) y encima barrotes con punta. A lo largo del lado mayor. */
+function prisonGrate(b, w, d, s, main) {
+  const iron = shade(s.body, 0.62), dark = shade(s.body, 0.4), rust = paint(s.trim), rusty = shade(s.trim, 0.72), frost = paint(main, s.glow);
+  const sill = 0.27, alongX = w >= d, long = alongX ? w : d, slim = Math.min(0.045, (alongX ? d : w) * 0.3);
+  const at = (u, y, half, hz = half) => (alongX ? [[u - half, u + half], y, [-hz, hz]] : [[-hz, hz], y, [u - half, u + half]]);
+  box(b, [-w / 2, w / 2], [0, sill], [-d / 2, d / 2], iron, dark);
+  for (const f of faces(w, d)) {
+    strip(b, onFace(f, 0, 0.03, 0.004), onFace(f, f.len, 0.03, 0.004), f.n, 0.03, frost); // filo de escarcha: por aquí pega
+    strip(b, onFace(f, 0, sill - 0.025, 0.004), onFace(f, f.len, sill - 0.025, 0.004), f.n, 0.025, rusty);
+    const n = Math.max(1, Math.round(f.len / 0.3));
+    for (let k = 0; k < n; k++) dot(b, onFace(f, (f.len * (k + 0.5)) / n, 0.15, 0), f.n, 0.024, 6, rust, 0.001, 0.4);
+  }
+  const bars = Math.max(3, Math.min(9, Math.round(long / 0.15)));
+  for (let k = 0; k < bars; k++) {
+    const u = -long / 2 + 0.035 + ((long - 0.07) * k) / (bars - 1), edge = k === 0 || k === bars - 1;
+    box(b, ...at(u, [sill - 0.01, 1.03], edge ? 0.03 : 0.02), k % 2 ? rust : rusty);
+    const p = alongX ? [u, 1.03, 0] : [0, 1.03, u];
+    spike(b, p, add(p, [0, PRISON_TOP - 1.035, 0]), edge ? 0.042 : 0.032, 4, rust, frost);
+  }
+  for (const [y0, y1] of [[0.58, 0.63], [0.93, 0.99]]) slab(b, ...at(0, [y0, y1], long / 2, slim), iron, shade(s.body, 0.8));
+}
+
+/** Hoja de péndulo: media luna de hierro a lo largo de z, tan gruesa como choca, con su mango. */
+function prisonBlade(b, w, d, s, main) {
+  const x = w / 2, iron = shade(s.body, 0.72), dark = shade(s.body, 0.42), rust = shade(s.trim, 0.85), frost = paint(main, s.glow);
+  const half = [[0.42, 0], [0.5, 0.11], [0.5, 0.27], [0.485, 0.44], [0.3, 0.35], [0.1, 0.33]];
+  const rim = [...half, ...half.map(([z, y]) => [-z, y]).reverse()].map(([z, y]) => [z * d, y]), heart = [0, 0.12];
+  for (let i = 0; i < rim.length; i++) {
+    const p = rim[i], q = rim[(i + 1) % rim.length], edge = [q[1] - p[1], p[0] - q[0]];
+    for (const g of [-1, 1]) triOut(b, [g * x, heart[1], heart[0]], [g * x, p[1], p[0]], [g * x, q[1], q[0]], [g, 0, 0], iron);
+    // canto: el de abajo y las puntas, escarchados
+    quadOut(b, [-x, p[1], p[0]], [x, p[1], p[0]], [x, q[1], q[0]], [-x, q[1], q[0]], [0, -edge[1], edge[0]], Math.max(p[1], q[1]) < 0.3 ? frost : dark);
+  }
+  const outer = [[-0.5, 0.27], [-0.5, 0.11], [-0.42, 0], [0.42, 0], [0.5, 0.11], [0.5, 0.27]], inner = [[-0.455, 0.27], [-0.455, 0.125], [-0.39, 0.045], [0.39, 0.045], [0.455, 0.125], [0.455, 0.27]];
+  for (const g of [-1, 1]) {
+    const P = ([z, y]) => [g * (x + 0.003), y, z * d];
+    for (let i = 0; i + 1 < outer.length; i++) quadOut(b, P(outer[i]), P(outer[i + 1]), P(inner[i + 1]), P(inner[i]), [g, 0, 0], frost);
+    for (const z of [-0.26, 0, 0.26]) dot(b, [g * x, 0.2, z * d], [g, 0, 0], 0.03, 6, rust, 0.001, 0.3);
+  }
+  const t = Math.min(0.05, x * 0.5);
+  box(b, [-t * 1.7, t * 1.7], [0.31, 0.46], [-0.1, 0.1], rust);
+  box(b, [-t, t], [0.44, 1.12], [-0.055, 0.055], dark);
+  for (const y of [0.66, 0.9]) slab(b, [-t * 1.35, t * 1.35], [y, y + 0.05], [-0.075, 0.075], rust);
+  box(b, [-t * 1.5, t * 1.5], [1.1, PRISON_TOP], [-0.08, 0.08], iron);
+}
+
+/** Perfil del preso: [altura, tamaño, cuánto tiene de óvalo], como SHEET: hasta por encima de la bola, la planta de choque. */
+const SHROUD = [[0, 1, 0], [0.145, 1, 0], [0.24, 0.92, 0.25], [0.4, 0.8, 0.8], [0.54, 0.74, 1], [0.655, 0.76, 1], [0.71, 0.54, 1], [0.79, 0.53, 1], [0.88, 0.5, 1], [0.95, 0.32, 1]];
+/**
+ * Espectro preso: túnica negra que llena la planta, capucha honda sin rostro, collar de barrotes, grilletes rotos y las
+ * cadenas que arrastra. Mira a -z (o a -x si se mueve a lo largo de z): hacia quien llega.
+ */
+function prisonWraith(b, w, d, s, main, axis) {
+  const ex = w / 2, ez = d / 2, h = PRISON_TOP, rx = Math.min(ex, 0.3), rz = Math.min(ez, 0.3), k = Math.min(rx, rz) / 0.3;
+  const cloth = 0x2c343d, frost = paint(main, s.glow), rust = paint(s.trim, 0.12), iron = shade(s.body, 0.7, 0.08);
+  const out = [], c = 0.03, fold = 0.024, folds = 3;
+  for (const f of faces(w, d)) for (let i = 0; i <= folds * 2; i++) out.push({ p: add(add(f.o, f.u, c + ((f.len - 2 * c) * i) / (folds * 2)), f.n, i % 2 ? -fold : 0), dip: i % 2 });
+  const n = out.length, front = axis === 'x' ? [0, -1] : [-1, 0];
+  const rings = SHROUD.map(([y, size, round], r) => out.map(({ p, dip }) => {
+    const l = Math.hypot(p[0] / ex, p[2] / ez), o = [p[0] / ex / l, p[2] / ez / l];
+    const wave = r < 6 ? 1 - (dip ? 0.05 * Math.max(0, Math.min(2, r - 1)) : 0) : 1;
+    const deep = r >= 7 && r <= 8 && o[0] * front[0] + o[1] * front[1] > 0.72; // el hueco de la capucha
+    const m = size * wave * (deep ? 0.35 : 1);
+    return { at: [(p[0] + (o[0] * rx - p[0]) * round) * m, y * h, (p[2] + (o[1] * rz - p[2]) * round) * m], deep, dip };
+  }));
+  const top = [0, h, 0], at = (r, j) => (r >= rings.length ? top : rings[r][(j + n) % n].at);
+  const normal = (r, j) => (r >= rings.length ? [0, 1, 0] : unit(cross(sub(at(r + 1, j), at(Math.max(0, r - 1), j)), sub(at(r, j - 1), at(r, j + 1)))));
+  const tone = (r, j) => {
+    const o = r < rings.length && rings[r][j % n];
+    if (o?.deep) return paint(0x030406);
+    if (r === 0) return o.dip ? shade(cloth, 0.5) : frost; // jirones escarchados
+    if (r === 1) return o.dip ? shade(cloth, 0.55) : blend(cloth, main, 0.4, 0.25);
+    return shade(cloth, o?.dip ? 0.6 : r > 5 ? 1.25 : 1, 0.05);
+  };
+  const put = (r, j) => { const t = tone(r, j); b.vertex(at(r, j), normal(r, j), t.color, t.glow); };
+  for (let r = 0; r < rings.length; r++) {
+    for (let j = 0; j < n; j++) {
+      put(r, j); put(r, j + 1); put(r + 1, j);
+      if (r + 1 < rings.length) { put(r, j + 1); put(r + 1, j + 1); put(r + 1, j); }
+    }
+  }
+  // (de lado, alto, hacia delante) -> punto
+  const P = (u, y, f) => (axis === 'x' ? [u * k, y * h, -f * k] : [-f * k, y * h, u * k]);
+  // collar de barrotes: un aro en los hombros y ocho hierros alrededor de la capucha
+  const R = 0.205 * k, N = 8;
+  torus(b, R, 0.018 * k, 0.69 * h, 16, 4, () => iron);
+  for (let j = 0; j < N; j++) {
+    const a = ((j + 0.5) / N) * TAU, foot = polar(R, a, 0.69 * h), tip = polar(R * 1.06, a, 0.86 * h);
+    cord(b, [foot, tip], 0.012 * k, rust);
+    spike(b, add(tip, [0, -0.01, 0]), add(tip, [0, 0.07 * h, 0]), 0.022 * k, 4, rust, frost);
+  }
+  for (const g of [-1, 1]) {
+    // brazo, grillete y mano helada
+    cord(b, [P(g * 0.15, 0.62, 0.02), P(g * 0.225, 0.53, 0.12), P(g * 0.15, 0.47, 0.235)], 0.05 * k, shade(cloth, 1.15, 0.05));
+    cord(b, [P(g * 0.17, 0.485, 0.2), P(g * 0.145, 0.465, 0.24)], 0.062 * k, rust);
+    gem(b, P(g * 0.13, 0.44, 0.245), 0.026 * k, 0.03, 0.075, 4, frost);
+    // cadena rota: cae del grillete por delante de la túnica
+    for (let q = 0; q < 5; q++) gem(b, P(g * (0.185 + 0.008 * q), 0.41 - q * 0.05, 0.255 + 0.006 * q), (q % 2 ? 0.012 : 0.02) * k, 0.028, 0.028, 4, q % 2 ? rust : iron);
+  }
+}
+
 // ---------- setas (una función por familia) ----------
 // r = radio de choque; H = alto total. Por debajo de BUMPER_BASE_H nada pasa de 1,06 r; por encima, de 1,26 r.
 
 const BUMPERS = {
+  // roca de arenisca: anillos de vértices irregulares y caras planas. A la altura de la bola no se aparta del radio de
+  // choque (como mucho 4 cm por dentro y un 5 % por fuera); por arriba se tumba hacia un lado
+  mine(b, r, H, s, main, L, index) {
+    const n = { low: 8, medium: 9, high: 9 }[L] + (r > 0.36 ? 2 : 0), stone = s.colors[index % 2], turn = fixed(index, 3) * TAU, lean = fixed(index, 5) * TAU;
+    const top = 0.33 + (H - 0.3) * (0.3 + 0.3 * fixed(index, 8));
+    // [radio, altura, cuánto varía el radio, cuánto varía la altura, cuánto se tumba]
+    const rings = [[1.04, 0, 0.02, 0, 0], [1.035, 0.17, 0.02, 0.02, 0], [0.92, 0.27, 0.06, 0.03, 0.02], [0.56, top - 0.03, 0.14, 0.03, 0.1]];
+    const at = rings.map(([k, y, dr, dy, tilt], i) => Array.from({ length: n }, (_, j) => {
+      const a = turn + ((j + (i % 2) * 0.5 + 0.22 * (fixed(j + index * 13, i) - 0.5)) / n) * TAU;
+      const p = polar(r * (k + dr * (2 * fixed(j + index * 7, i + 20) - 1)), a, y + dy * (2 * fixed(j + index * 5, i + 40) - 1));
+      return add(p, polar(r * tilt, lean, 0));
+    }));
+    // cada cara, de un tono; las que miran arriba, con el polvo claro del cañón
+    const rock = (p, q, t, k) => {
+      const up = Math.max(0, unit(cross(sub(q, p), sub(t, p)))[1]);
+      tri(b, p, q, t, blend(shade(stone, 0.7 + 0.42 * fixed(k, index)).color, s.trim, up * 0.55));
+    };
+    rusticSurf(b).as(SURF.rock, () => {
+      for (let i = 0; i + 1 < rings.length; i++) {
+        for (let j = 0; j < n; j++) {
+          const j1 = (j + 1) % n, [lo, hi] = [at[i], at[i + 1]], id = i * 50 + j;
+          // las filas van al tresbolillo: el triángulo de abajo apunta al vértice de arriba que cae en medio
+          if (i % 2) {
+            rock(lo[j], hi[j1], lo[j1], id);
+            rock(lo[j], hi[j], hi[j1], id + 25);
+          } else {
+            rock(lo[j], hi[j], lo[j1], id);
+            rock(lo[j1], hi[j], hi[j1], id + 25);
+          }
+        }
+      }
+      const last = at[rings.length - 1], peak = add(polar(r * 0.14, lean, top), [0, 0, 0]);
+      for (let j = 0; j < n; j++) rock(last[j], peak, last[(j + 1) % n], 300 + j);
+    });
+  },
   mushroom(b, r, H, s, main, L) {
     const n = SIDES[L], y = BUMPER_BASE_H, top = H - 0.055, skirt = y + (top - y) * 0.12, h = top - skirt, R = r * 1.25;
     lathe(b, n, [
@@ -781,6 +1199,173 @@ const BUMPERS = {
     const R = r, cy = H + 0.015 - R;
     football(b, R, cy, BALL_N[L], 0.9 * index + 0.3, paint(s.body), paint(main, s.glow), L === 'high' ? shade(s.body, 0.82) : null);
   },
+  // menhir de ruina: tambor de piedra con un anillo de luz tallado y, encima, un cristal
+  rune(b, r, H, s, main, L) {
+    const n = SIDES[L], light = paint(main, s.glow), y = BUMPER_BASE_H;
+    lathe(b, n, [
+      [r * 1.04, 0, r * 1.04, 0.05, shade(s.warn[1], 0.9), shade(s.body, 0.9)],
+      [r, 0.06, r, 0.16, shade(s.body, 0.75), paint(s.body)],
+      [r * 0.985, 0.165, r * 0.985, 0.19, light],
+      [r, 0.195, r, y - 0.03, paint(s.body), shade(s.body, 1.15)],
+      [r, y - 0.03, r * 0.9, y, paint(s.trim)],
+      [r * 0.9, y, r * 0.5, y + 0.02, paint(s.trim), shade(s.body, 0.9)],
+      [r * 0.5, y + 0.02, 0, y + 0.02, light, shade(s.body, 0.6)],
+    ]);
+    for (let k = 0; k < 6; k++) dot(b, polar(r * 0.7, (k / 6) * TAU, y + 0.012), [0, 1, 0], r * 0.07, DOT_SIDES[L], light);
+    const mid = y + 0.02 + (H - y - 0.02) * 0.45;
+    gem(b, [0, mid, 0], r * 0.32, H - mid, mid - y - 0.018, 6, paint(s.warn[0], 0.5), light);
+  },
+  // basa de pilar gótico: zócalo redondo del radio de choque con filo de escarcha, dado de ocho caras y el toro del fuste
+  prison(b, r, H, s, main, L) {
+    const n = SIDES[L], stone = paint(s.body), dark = shade(s.body, 0.55), pale = shade(s.body, 1.25), frost = paint(main, s.glow);
+    lathe(b, n, [
+      [r, 0, r, 0.05, frost],
+      [r, 0.05, r, 0.24, dark, stone],
+      [r, 0.24, r * 0.93, 0.29, pale],
+      [r * 0.93, 0.29, r * 0.84, 0.33, stone, dark],
+    ]);
+    lathe(b, 8, [
+      [r * 0.86, 0.32, r * 0.86, 0.52, dark, stone],
+      [r * 0.86, 0.52, r * 0.76, 0.58, pale],
+      [r * 0.76, 0.58, 0, 0.58, stone],
+    ], { flat: true });
+    lathe(b, n, [
+      [r * 0.7, 0.575, r * 0.76, 0.615, dark, stone],
+      [r * 0.76, 0.615, r * 0.7, 0.655, pale, stone],
+      [r * 0.6, 0.665, r * 0.6, 0.69, dark],
+      [r * 0.67, 0.71, r * 0.62, 0.745, pale, stone],
+      [r * 0.56, 0.75, r * 0.55, H, stone],
+      [r * 0.55, H, 0, H, stone],
+    ]);
+    // hueco apuntado en cada cara del dado
+    for (let k = 0; k < 8; k++) {
+      const a = ((k + 0.5) / 8) * TAU, o = polar(1, a, 0), u = [-o[2], 0, o[0]], m = r * 0.86 * Math.cos(Math.PI / 8) + 0.003;
+      const P = (x, y) => add(add([0, y, 0], o, m), u, x * r);
+      const c = shade(s.body, 0.36);
+      quadOut(b, P(-0.17, 0.36), P(0.17, 0.36), P(0.17, 0.43), P(-0.17, 0.43), o, c);
+      triOut(b, P(-0.17, 0.43), P(0.17, 0.43), P(0, 0.5), o, c);
+    }
+  },
+  // barril de barco: duelas de dos tonos, tres aros de hierro y la tapa hundida
+  ship(b, r, H, s, main, L, index) {
+    const n = SIDES[L], iron = paint(s.trim), dark = shade(s.trim, 0.55), wood = (k) => shade(main, 0.82 + 0.3 * fixed(k, index + 3));
+    // panza: el radio de choque está a la altura de la bola
+    const belly = [[r * 0.93, 0], [r * 0.985, 0.07], [r, 0.14], [r, H * 0.5], [r * 0.965, H * 0.78], [r * 0.9, H]];
+    smooth(b, n, belly, (j) => wood(Math.floor(j / 2)));
+    lathe(b, n, [[r * 0.9, H, r * 0.79, H, shade(main, 1.15)], [r * 0.79, H, r * 0.77, H - 0.035, shade(main, 0.45)], [r * 0.77, H - 0.035, 0, H - 0.035, shade(main, 0.75), shade(main, 0.9)]]);
+    // aros: tiras anchas pegadas a la panza
+    const at = (y) => { const k = belly.findIndex((p, i) => i && p[1] >= y), [r0, y0] = belly[k - 1], [r1, y1] = belly[k]; return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0); };
+    for (const [y0, y1] of [[0.035, 0.085], [H * 0.46, H * 0.56], [H * 0.86, H * 0.96]]) {
+      const a = at(y0), c = at(y1), out = 0.01;
+      lathe(b, n, [[a, y0, a + out, y0, dark], [a + out, y0, c + out, y1, dark, iron], [c + out, y1, c, y1, iron]]);
+    }
+    // tapón y juntas de la tapa
+    for (const g of [-0.36, 0, 0.36]) strip(b, [g * r, H - 0.031, -r * 0.62], [g * r, H - 0.031, r * 0.62], [0, 1, 0], 0.006, shade(main, 0.35));
+    dot(b, polar(r * 0.4, 1 + index, H - 0.035), [0, 1, 0], r * 0.12, 6, paint(s.warn[0]), 0.012, 0.3);
+  },
+  // cementerio: lápidas y cruces por turnos, algo vencidas. Abajo, un bordillo bajo de piedra con musgo, del radio de choque
+  mansion(b, r, H, s, main, L, index) {
+    const n = SIDES[L], light = paint(main, s.glow), stone = paint(s.body), pale = paint(s.trim, 0.08), moss = 0x6f9455;
+    const kerb = 0.16, foot = kerb - 0.01, turn = 0.3 * (fixed(index, 31) - 0.5), lean = 0.12 * (fixed(index, 33) - 0.5);
+    const wet = blend(shade(s.body, 0.8).color, moss, 0.4, 0.05), green = blend(s.body, moss, 0.75, 0.05);
+    lathe(b, n, [
+      [r * 1.02, 0, r, 0.04, shade(s.body, 0.4), wet],
+      [r, 0.04, r * 0.985, kerb - 0.018, wet, green],
+      [r * 0.985, kerb - 0.018, r * 0.93, kerb, green],
+      [r * 0.93, kerb, r * 0.8, kerb - 0.006, green, shade(moss, 0.7)],
+      [r * 0.8, kerb - 0.006, 0, kerb + 0.012, shade(0x5f5040, 1), paint(moss, 0.05)],
+    ], { mod: (a) => 1 + 0.012 * Math.sin(a * 5 + index) });
+    // juntas entre las piedras del bordillo
+    for (let k = 0; k < 9; k++) {
+      const a = (Math.floor(((k + 0.3 * fixed(k, index)) / 9) * n) + 0.5) * (TAU / n), R = r * (1 + 0.012 * Math.sin(a * 5 + index)) + 0.003;
+      strip(b, polar(R, a, 0.03), polar(R * 0.985, a, kerb - 0.022), polar(1, a, 0), 0.007, shade(s.body, 0.25));
+    }
+    // todo lo de arriba, girado y vencido hacia un lado
+    const spin = ([x, y, z]) => spun([x + lean * (y - foot), y, z], turn), face = shade(s.body, 1, 0.16), shadow = shade(s.body, 0.62, 0.06);
+    graveFlowers(b, r, kerb, turn, L, index);
+    if (index % 2) {
+      // cruz: palo ancho por abajo, brazos y, en el cruce, un rombo que brilla
+      const t = r * 0.2, w = r * 0.25, arm = r * 0.82, lo = foot + (H - foot) * 0.5, hi = lo + r * 0.5, base = r * 0.4;
+      const half = [[base, foot], [w, lo], [arm, lo - 0.012], [arm, hi + 0.012], [w, hi], [w * 1.12, H]];
+      for (const g of [1, -1]) {
+        const P = ([x, h], z) => spin([x * g, h, z * g]), M = ([x, h]) => [-x, h];
+        const [f, e, a0, a1, c, top] = half;
+        quad(b, P(M(f), t), P(f, t), P(e, t), P(M(e), t), shadow, face);
+        quad(b, P(M(e), t), P(e, t), P(c, t), P(M(c), t), face);
+        quad(b, P(M(c), t), P(c, t), P(top, t), P(M(top), t), face, pale);
+        quad(b, P(e, t), P(a0, t), P(a1, t), P(c, t), face, pale);
+        quad(b, P(M(a0), t), P(M(e), t), P(M(c), t), P(M(a1), t), face, pale);
+        // canto de la mitad derecha de cada cara: entre las dos vueltas, el contorno entero
+        const edge = [...half, [0, H]];
+        for (let k = 0; k + 1 < edge.length; k++) quad(b, P(edge[k], t), P(edge[k], -t), P(edge[k + 1], -t), P(edge[k + 1], t), k === 1 ? shade(s.body, 0.5) : stone, pale);
+        const cy = (lo + hi) / 2, z = t + 0.004, d = r * 0.19;
+        quad(b, P([0, cy - d], z), P([d, cy], z), P([0, cy + d], z), P([-d, cy], z), light);
+        strip(b, P([0, foot + 0.09], z), P([0, cy - d * 1.25], z), spun([0, 0, g], turn), r * 0.035, light);
+      }
+      return;
+    }
+    // lápida: losa de medio punto con marco y una cruz grabada por cada lado
+    const hw = r * 0.82, t = r * 0.21, spring = H - hw * 0.86, arc = { low: 8, medium: 10, high: 14 }[L];
+    const curve = [[hw, foot], ...Array.from({ length: arc + 1 }, (_, k) => [hw * Math.cos((k / arc) * Math.PI), spring + (H - spring) * Math.sin((k / arc) * Math.PI)]), [-hw, foot]];
+    const inner = curve.map(([x, h], k) => (k === 0 || k === curve.length - 1 ? [x * 0.84, h] : [x * 0.84, spring + (h - spring) * 0.84]));
+    const up = [0, foot], rise = ([, h]) => blend(shadow.color, face.color, Math.min(1, (h - foot) / ((H - foot) * 0.6)), 0.14);
+    for (const g of [1, -1]) {
+      const P = ([x, h], z) => spin([x * g, h, z * g]);
+      for (let k = 0; k + 1 < curve.length; k++) {
+        // marco en relieve, su canto y el fondo de la losa
+        const tall = (h) => (h[1] > foot + 0.01 ? pale : blend(s.body, moss, 0.5));
+        quad(b, P(curve[k], t), P(curve[k + 1], t), P(inner[k + 1], t), P(inner[k], t), tall(curve[k]), pale);
+        tri(b, P(up, t), P(inner[k], t), P(inner[k + 1], t), shadow, rise(inner[k]), rise(inner[k + 1]));
+        if (g > 0) quad(b, P(curve[k], t), P(curve[k], -t), P(curve[k + 1], -t), P(curve[k + 1], t), stone, pale);
+      }
+      const mid = foot + (H - foot) * 0.68, z = t + 0.004, n1 = spun([0, 0, g], turn);
+      strip(b, P([0, foot + (H - foot) * 0.36], z), P([0, H - r * 0.26], z), n1, r * 0.06, light);
+      strip(b, P([-hw * 0.4, mid], z + 0.001), P([hw * 0.4, mid], z + 0.001), n1, r * 0.06, light);
+    }
+  },
+  // rebote de pinball: base metálica, cuello luminoso, anillo de solenoide, tapa ancha abombada con bombillitas y disco
+  // central encendido. b.parts marca lo que se anima al golpearlo (aHit: 1 destella; 2 destella y baja)
+  arcade(b, r, H, s, unused, L, index) {
+    const main = s.lamps[index % s.lamps.length];
+    const n = SIDES[L], capY = H - 0.15, metal = paint(s.body), dark = shade(s.body, 0.6), steel = paint(s.trim);
+    const neck = paint(main, s.glow * 0.75), light = paint(main, s.glow), white = blend(main, 0xffffff, 0.7, s.glow);
+    const part = (value, draw) => {
+      const from = b.pos.length / 3;
+      draw();
+      b.parts.push([from, b.pos.length / 3, value]);
+    };
+    b.parts = [];
+    lathe(b, n, [
+      [r * 1.03, 0, r * 1.03, 0.03, steel],
+      [r, 0.03, r, 0.18, dark, metal],
+      [r, 0.18, r * 0.9, 0.2, steel],
+      [r * 0.9, 0.2, r * 0.7, 0.2, dark],
+    ]);
+    part(1, () => lathe(b, n, [[r * 0.7, 0.2, r * 0.7, capY, neck, light]]));
+    // anillo: aro metálico que abraza el cuello, justo bajo la tapa
+    part(2, () => lathe(b, n, [
+      [r * 0.68, capY - 0.07, r * 0.94, capY - 0.07, dark],
+      [r * 0.94, capY - 0.07, r * 0.94, capY - 0.035, steel],
+      [r * 0.94, capY - 0.035, r * 0.68, capY - 0.035, steel],
+    ]));
+    lathe(b, n, [[r * 0.68, capY, r * 1.14, capY, shade(s.body, 0.8)]]);
+    part(1, () => lathe(b, n, [
+      [r * 1.14, capY, r * 1.14, capY + 0.045, light],
+      [r * 1.14, capY + 0.045, r * 0.95, capY + 0.095, shade(main, 0.85, s.glow * 0.3), shade(main, 0.95, s.glow * 0.35)],
+      [r * 0.95, capY + 0.095, r * 0.55, H - 0.012, shade(main, 0.7, s.glow * 0.2), shade(main, 0.85, s.glow * 0.3)],
+    ]));
+    lathe(b, n, [[r * 0.55, H - 0.012, r * 0.44, H - 0.012, steel], [r * 0.44, H - 0.012, r * 0.4, H, steel]]);
+    part(1, () => {
+      lathe(b, n, [[r * 0.4, H, 0, H, light, white]]);
+      // bombillitas en el hombro de la tapa, en el centro de sus caras
+      const count = L === 'low' ? 8 : 10, t = 0.4, R = r * (0.95 - 0.4 * t), y = capY + 0.095 + (H - 0.012 - capY - 0.095) * t;
+      const up = r * 0.4, rise = H - 0.012 - capY - 0.095;
+      for (let k = 0; k < count; k++) {
+        const a = (Math.floor((k / count) * n) + 0.5) * (TAU / n);
+        dot(b, polar(R * Math.cos(Math.PI / n), a, y), [Math.cos(a) * rise, up, Math.sin(a) * rise], r * 0.075, DOT_SIDES[L], white, 0.006);
+      }
+    });
+  },
 };
 
 // ---------- aspas ----------
@@ -791,6 +1376,220 @@ function hub(b, L, top, segs, flat = false) {
 }
 
 const SPINNERS = {
+  // bola de preso: un poste con argolla y, a cada lado, la cadena tirante hasta su bola de hierro. La barra de aviso es lo
+  // que choca, de punta a punta
+  prison(b, len, s, main, L, half) {
+    const iron = shade(s.body, 0.6), dark = shade(s.body, 0.38), rust = paint(s.trim), rusty = shade(s.trim, 0.7), frost = paint(main, s.glow);
+    warnBar(b, len, s, { ch: 0.04, half });
+    lathe(b, HUB_SIDES[L], [
+      [0.25, 0, 0.25, 0.36, dark, iron], [0.25, 0.36, 0.15, 0.42, iron], [0.11, 0.42, 0.09, 0.68, rusty, rust],
+      [0.15, 0.68, 0.15, 0.75, frost], [0.15, 0.75, 0, 0.84, iron, rust],
+    ]);
+    const top = SPINNER_LIFT + SPINNER_H, R = Math.min(0.148, half), ball = Math.max(0.3, len / 2 - 0.152), steps = { low: 6, medium: 8, high: 10 }[L];
+    const pts = Array.from({ length: steps + 1 }, (_, i) => { const a = -0.9 + ((Math.PI / 2 + 0.9) * i) / steps; return [i === steps ? 0 : Math.cos(a) * R, top + 0.1 + Math.sin(a) * R]; });
+    for (const g of [-1, 1]) {
+      moved(b, g * ball, 0, 0, () => {
+        smooth(b, HUB_SIDES[L], pts, (j, k) => (k === 2 ? rust : iron));
+        torus(b, 0.03, 0.012, top + 0.1 + R + 0.005, 8, 4, () => rust);
+      });
+      // eslabones: tumbado y de canto, por turnos
+      const from = 0.24, run = ball - R * 0.7 - from, n = Math.max(1, Math.round(run / 0.13));
+      for (let k = 0; k < n; k++) {
+        const x = g * (from + (run * (k + 0.5)) / n), hx = (run / n) * 0.58;
+        if (k % 2) box(b, [x - hx, x + hx], [top - 0.01, top + 0.075], [-0.016, 0.016], rust);
+        else box(b, [x - hx, x + hx], [top - 0.01, top + 0.035], [-0.045, 0.045], rusty, rust);
+      }
+    }
+  },
+  // cabrestante: la barra con franjas de aviso y zunchos de latón, y en medio el tambor de madera con sus duelas
+  ship(b, len, s, main, L) {
+    warnBar(b, len, s, { ch: 0.05, band: s.warn[0], inset: 0.008 });
+    hub(b, L, 0.8, [
+      [1.02, 0, 0.98, 0.08, shade(s.trim, 0.5), paint(s.trim)],
+      [0.9, 0.09, 0.66, 0.36, shade(s.wood, 0.6), paint(s.wood)],
+      [0.66, 0.36, 0.62, 0.62, paint(s.wood), shade(s.wood, 1.15)],
+      [0.92, 0.64, 1.02, 0.76, shade(s.wood, 0.8), paint(s.wood)],
+      [1.02, 0.76, 1.02, 0.88, paint(s.warn[0], s.warnGlow)],
+      [0.98, 0.9, 0.4, 0.97, paint(s.wood), shade(s.wood, 1.2)],
+      [0.4, 0.97, 0, 1, paint(s.warn[0], s.warnGlow)],
+    ]);
+    // guardainfantes: los refuerzos verticales del tambor
+    const ribs = L === 'low' ? 5 : 8;
+    for (let k = 0; k < ribs; k++) {
+      const a = ((k + 0.5) / ribs) * TAU, out = polar(1, a, 0);
+      strip(b, polar(HUB_R * 0.72, a, 0.3), polar(HUB_R * 0.68, a, 0.5), out, 0.022, shade(s.wood, 0.45), shade(s.wood, 0.7));
+    }
+  },
+  // flipper: cuerpo de metal con la goma de neón a todo el largo (lo que toca la bola) y, encima, dos palas afiladas
+  arcade(b, len, s, main, L) {
+    const H = WALL_HALF, end = len / 2, y0 = SPINNER_LIFT, top = SPINNER_LIFT + SPINNER_H, ch = 0.035;
+    const skirt = paint(s.warn[1]), rubber = paint(s.warn[0], s.warnGlow), steel = paint(s.trim), light = paint(main, s.glow);
+    // sección de la barra: [y, z] de un costado al otro, y el color de cada banda
+    const side = [[y0, H], [0.11, H], [0.24, H], [top - ch, H], [top, H - ch]];
+    const ring = [...side, ...side.map(([y, z]) => [y, -z]).reverse()];
+    const bands = [skirt, rubber, skirt, steel, shade(s.body, 1.2), steel, skirt, rubber, skirt];
+    for (let k = 0; k + 1 < ring.length; k++) {
+      const [ya, za] = ring[k], [yb, zb] = ring[k + 1];
+      quad(b, [-end, ya, za], [end, ya, za], [end, yb, zb], [-end, yb, zb], bands[k]);
+    }
+    // tapas: abanico desde el centro de la sección (sus costados tienen varios puntos en línea)
+    const mid = [(y0 + top) / 2, 0];
+    for (let k = 0; k < ring.length; k++) {
+      const q = ring[k], r = ring[(k + 1) % ring.length];
+      tri(b, [end, ...mid], [end, ...r], [end, ...q], skirt);
+      tri(b, [-end, ...mid], [-end, ...q], [-end, ...r], skirt);
+    }
+    // palas: anchas junto al eje y redondeadas en la punta, con canto de neón y tornillo
+    const far = end - 0.012, deck = top + 0.07;
+    const half = [[HUB_R * 0.8, H - 0.012], [Math.max(HUB_R * 0.9, far - 0.09), H * 0.55], [far - 0.03, H * 0.42], [far, H * 0.18]];
+    const outline = [...half, ...half.map(([x, z]) => [x, -z]).reverse()];
+    for (const g of [-1, 1]) {
+      // en el lado -x se recorre al revés para que las caras sigan mirando hacia fuera
+      const pts = g > 0 ? outline : [...outline].reverse();
+      const at = ([x, z], y) => [g * x, y, z];
+      for (let k = 0; k < pts.length; k++) {
+        const p = pts[k], q = pts[(k + 1) % pts.length];
+        quad(b, at(p, top), at(q, top), at(q, deck), at(p, deck), light);
+      }
+      for (let k = 1; k + 1 < pts.length; k++) tri(b, at(pts[0], deck), at(pts[k], deck), at(pts[k + 1], deck), steel);
+      dot(b, [g * (far - 0.06), deck, 0], [0, 1, 0], H * 0.24, DOT_SIDES[L], paint(s.body), 0.002, 0.3);
+    }
+    hub(b, L, 0.56, [
+      [1, 0, 1, 0.12, skirt],
+      [1, 0.12, 1, 0.24, rubber],
+      [1, 0.24, 0.8, 0.3, skirt],
+      [0.62, 0.3, 0.62, 0.8, shade(s.body, 0.8), paint(s.body)],
+      [0.86, 0.8, 0.86, 0.88, light],
+      [0.86, 0.88, 0.55, 1, steel],
+      [0.55, 1, 0, 1, paint(s.body)],
+    ]);
+    dot(b, [0, 0.56, 0], [0, 1, 0], HUB_R * 0.3, DOT_SIDES[L], rubber, 0.002, 0.4);
+  },
+  // lámpara de forja caída. A la altura de la bola, un brazo macizo de hierro que llena el largo y el grueso de choque, con
+  // un filete de latón; encima, volutas y velas en copas (su luz tiñe el hierro: es lo que avisa del peligro) y, en el
+  // centro, el aro con lágrimas de cristal y la cadena de la que colgaba
+  mansion(b, len, s, main, L) {
+    const [brass, iron] = s.warn, low = L === 'low', high = L === 'high', end = len / 2, metal = paint(iron), bright = shade(iron, 1.7), gold = paint(brass, s.warnGlow);
+    // velas: de la punta hacia el eje, a cada lado
+    const from = HUB_R + 0.1, tip = end - 0.092, spots = Math.max(1, Math.round((tip - from) / (low ? 0.42 : 0.4))), step = (tip - from) / spots;
+    const flames = [-1, 1].flatMap((g) => Array.from({ length: spots }, (_, k) => g * (tip - k * step))).sort((p, q) => p - q);
+    // brazo: sección moldurada (medio círculo a la altura de la bola y nervio arriba); más estaciones donde cae la luz
+    const near = (x) => Math.max(0, ...flames.map((f) => 1 - Math.abs(x - f) / 0.12));
+    const xs = [...new Set([-end, end, ...flames.flatMap((f) => [f - 0.12, f, f + 0.12])])].filter((x) => Math.abs(x) <= end).sort((p, q) => p - q);
+    const H = WALL_HALF, half = [[0.02, H * 0.5], [0.07, H * 0.74], [0.1, H], [0.162, H], [0.19, H * 0.66], [0.225, H * 0.3], [0.285, H * 0.26]];
+    const ring = [...half, ...half.map(([y, z]) => [y, -z]).reverse()], base = [0.5, 0.9, 1.2, 1.4, 1.9, 1.4, 2];
+    const lit = (x, k) => {
+      const i = k < half.length ? k : ring.length - 1 - k, w = near(x) ** 2 * [0, 0, 0, 0.12, 0.5, 0.75, 1][i];
+      return blend(shade(iron, base[i]).color, 0xff9a3c, 0.55 * w, 0.05 + 0.55 * w);
+    };
+    for (let i = 0; i + 1 < xs.length; i++) {
+      for (let k = 0; k + 1 < ring.length; k++) {
+        const [ya, za] = ring[k], [yb, zb] = ring[k + 1], [x0, x1] = [xs[i], xs[i + 1]];
+        const v = [[x0, ya, za], [x1, ya, za], [x1, yb, zb], [x0, yb, zb]], c = [lit(x0, k), lit(x1, k), lit(x1, k + 1), lit(x0, k + 1)];
+        tri(b, v[0], v[1], v[2], c[0], c[1], c[2]);
+        tri(b, v[0], v[2], v[3], c[0], c[2], c[3]);
+      }
+    }
+    for (let k = 0; k < ring.length; k++) {
+      const p = ring[k], q = ring[(k + 1) % ring.length];
+      tri(b, [end, 0.13, 0], [end, ...q], [end, ...p], metal);
+      tri(b, [-end, 0.13, 0], [-end, ...p], [-end, ...q], metal);
+    }
+    for (const g of [-1, 1]) strip(b, [-end, 0.131, g * (H + 0.002)], [end, 0.131, g * (H + 0.002)], [0, 0, g], 0.007, gold);
+    // volutas de forja en relieve por los costados: una C a cada lado de cada vela
+    const arcs = low ? 4 : 8, relief = shade(iron, 3, 0.15);
+    for (const x of flames) {
+      for (const g of [-1, 1]) {
+        for (const e of [-1, 1]) {
+          const at = (i) => {
+            const a = Math.PI * (0.5 + (1.5 * i) / arcs), R = 0.027 * (1 - 0.35 * (i / arcs));
+            return [Math.max(-end + 0.01, Math.min(end - 0.01, x + e * (0.052 - Math.cos(a) * R))), 0.131 + Math.sin(a) * R, g * (H + 0.003)];
+          };
+          for (let i = 0; i < arcs; i++) strip(b, at(i), at(i + 1), [0, 0, g], 0.0055, relief);
+        }
+      }
+    }
+    // velas en sus copas, con pie, y entre una y otra una voluta doble con su lágrima
+    const sides = high ? 7 : low ? 5 : 6, curl = low ? 7 : high ? 14 : 10;
+    const drop = (c, k = 1) => gem(b, c, 0.021 * k, 0.026 * k, 0.062 * k, low ? 4 : 5, paint(0xffffff, 0.8), paint(0xa9cdf5, 0.55));
+    flames.forEach((x, k) => candle(b, [x, 0.275, 0], 0.034, 0.15 + 0.06 * fixed(k, 6), sides, { dish: 0.088, brass }));
+    for (const g of [-1, 1]) {
+      for (let k = 0; k < spots; k++) {
+        // voluta: sube del brazo, se arquea y se enrosca hacia la vela de fuera
+        const mid = tip - (k + 0.5) * step, R = Math.min(0.1, step * 0.3), cy = 0.29 + R;
+        const pts = [[g * (mid - R * 1.25), 0.262, 0]];
+        for (let i = 0; i <= curl; i++) {
+          const a = Math.PI * (1.15 - (2.35 * i) / curl), rad = R * (1 - 0.62 * (i / curl));
+          pts.push([g * (mid + Math.cos(a) * rad), cy + Math.sin(a) * rad, 0]);
+        }
+        rail(b, pts, 0.0145, [0, 0, 1], bright, { sides: low ? 3 : 4 });
+        drop([g * mid, cy - 0.012, 0], 0.8);
+      }
+    }
+    // centro: fuste de forja, aro con velas y lágrimas, y remate de latón
+    hub(b, L, 0.7, [
+      [0.95, 0, 0.8, 0.12, shade(iron, 0.6), metal],
+      [0.8, 0.12, 0.42, 0.42, metal, blend(iron, 0xff9a3c, 0.3, 0.3)],
+      [0.42, 0.42, 0.3, 0.74, blend(iron, 0xff9a3c, 0.45, 0.45), bright],
+      [0.46, 0.76, 0.46, 0.83, gold],
+      [0.3, 0.83, 0.16, 0.97, bright, gold],
+      [0.16, 0.97, 0, 1, gold],
+    ]);
+    const hoop = 0.225, hoopY = 0.44, round = low ? 10 : 16, crown = low ? 4 : 6;
+    rail(b, Array.from({ length: round }, (_, k) => polar(hoop, (k / round) * TAU, hoopY)), 0.02, [0, 1, 0], bright, { closed: true });
+    for (let k = 0; k < crown; k++) {
+      const a = ((k + 0.5) / crown) * TAU, next = a + TAU / crown / 2;
+      candle(b, polar(hoop, a, hoopY + 0.008), 0.026, 0.1 + 0.025 * fixed(k, 12), sides - 1, { dish: 0.05, brass });
+      drop(polar(hoop + 0.004, next, hoopY - 0.045));
+      // radios que sujetan el aro al fuste
+      if (k % 2 === 0) rail(b, [polar(0.06, a, 0.52), polar(0.15, a, 0.5), polar(hoop, a, hoopY)], 0.012, [-Math.sin(a), 0, Math.cos(a)], bright, { sides: 3 });
+    }
+    // cadena: sale del remate y cae sobre el brazo, eslabón a eslabón
+    const links = low ? 4 : 7, reach = Math.min(0.62, end - 0.2);
+    const hang = (u) => [0.03 + reach * u, 0.7 - 0.36 * u ** 0.8 - 0.05 * Math.sin(u * Math.PI), 0.02 + 0.075 * u];
+    for (let k = 0; k < links; k++) {
+      const p = hang(k / links), q = hang((k + 1) / links), t = unit(sub(q, p)), l = Math.hypot(...sub(q, p)) * 0.62, c = p.map((v, i) => (v + q[i]) / 2);
+      const u = unit(cross(k % 2 ? [0, 0, 1] : [0, 1, 0], t)), m = low ? 6 : 8;
+      rail(b, Array.from({ length: m }, (_, i) => add(add(c, t, Math.cos((i / m) * TAU) * l), u, Math.sin((i / m) * TAU) * l * 0.5)), 0.011, cross(t, u), k % 2 ? bright : gold, { sides: 3, closed: true });
+    }
+  },
+  // balancín: viga a tramos claros y oscuros con zunchos, sobre un poste con herraje; dos tirantes de hierro a las
+  // puntas y, en una, el contrapeso (una piedra zunchada, por encima de la bola)
+  mine(b, len, s, main, L) {
+    const surf = rusticSurf(b), top = 0.7, y = SPINNER_LIFT + SPINNER_H, iron = paint(MINE_IRON), dark = shade(MINE_IRON, 0.65);
+    surf.as(SURF.wood, () => warnBar(b, len, s, { ch: 0.03, inset: 0.008 }), (p) => [p[0], (p[1] + p[2]) / 0.17 + 0.3], 2);
+    surf.as(SURF.iron, () => {
+      for (const side of [-1, 1]) {
+        for (const [a, c] of [[len / 2 - 0.075, len / 2], [HUB_R + 0.03, HUB_R + 0.085]]) log(b, Math.min(side * a, side * c), Math.max(side * a, side * c), { ch: 0.03 }, dark, iron);
+        // tirante de la cabeza del poste a la punta
+        cord(b, [[side * 0.06, top - 0.07, 0], [side * (len / 2 - 0.04), y - 0.004, 0]], 0.014, iron);
+        for (const z of [-0.09, 0.09]) rivet(b, [side * (len / 2 - 0.0375), y, z], [0, 1, 0], 0.018, paint(0x9aa0a8));
+      }
+    });
+    surf.as(SURF.wood, () => hub(b, L, top, [
+      [1, 0, 0.98, 0.1, shade(s.wood, 0.5), shade(s.wood, 0.8)],
+      [0.72, 0.12, 0.62, 0.86, shade(s.wood, 0.75), paint(s.wood)],
+    ]), (p) => [p[1], (Math.atan2(p[2], p[0]) / TAU) * 8 + 8], 4);
+    surf.as(SURF.iron, () => hub(b, L, top, [
+      [0.74, 0.86, 0.74, 0.96, dark, iron],
+      [0.74, 0.96, 0.3, 1, iron],
+      [0.3, 1, 0.24, 1.07, paint(0x9aa0a8)],
+      [0.24, 1.07, 0, 1.09, paint(0x9aa0a8)],
+    ]));
+    const cx = len / 2 - 0.17, hx = 0.085, hz = 0.1;
+    surf.as(SURF.rock, () => {
+      const start = b.pos.length;
+      block(b, hx * 2, 0.17, hz * 2, 0.025, shade(main, 0.7), paint(main), blend(main, s.trim, 0.4));
+      for (let i = start; i < b.pos.length; i += 3) {
+        b.pos[i] += cx;
+        b.pos[i + 1] += y - 0.002;
+      }
+    });
+    surf.as(SURF.iron, () => {
+      for (const g of [-1, 1]) strip(b, [cx, y, g * (hz + 0.002)], [cx, y + 0.148, g * (hz + 0.002)], [0, 0, g], 0.022, dark, iron);
+      strip(b, [cx, y + 0.17, -hz + 0.024], [cx, y + 0.17, hz - 0.024], [0, 1, 0], 0.022, iron);
+    });
+  },
   mushroom(b, len, s, main, L) {
     const gold = 0xe8b83c;
     warnBar(b, len, s, { band: gold, inset: 0.008 });
@@ -1015,12 +1814,142 @@ const SPINNERS = {
     ]);
     gem(b, [0, 0.62, 0], 0.05, 0.12, 0.03, 6, paint(0xffffff, 0.5 + s.glow), paint(0xbfe6ff, 0.35 + s.glow));
   },
+  // viga de piedra con tramos encendidos y, en el eje, un pilar con cristal
+  rune(b, len, s, main, L) {
+    warnBar(b, len, s, { ch: 0.03 });
+    const light = paint(main, s.glow), y = SPINNER_LIFT + SPINNER_H + 0.003;
+    for (const side of [-1, 1]) strip(b, [side * HUB_R, y, 0], [side * (len / 2 - 0.05), y, 0], [0, 1, 0], 0.012, light);
+    hub(b, L, 0.6, [
+      [1, 0, 1, 0.12, shade(s.body, 0.7), paint(s.body)],
+      [0.86, 0.13, 0.86, 0.62, shade(s.body, 0.8), paint(s.body)],
+      [0.88, 0.63, 0.88, 0.68, light],
+      [1, 0.7, 1, 0.9, paint(s.trim)],
+      [1, 0.9, 0.8, 1, paint(s.trim)],
+      [0.8, 1, 0, 1, shade(s.body, 0.8)],
+    ]);
+    gem(b, [0, 0.69, 0], 0.08, 0.13, 0.1, 6, paint(s.warn[0], 0.5), light);
+  },
 };
 
 // ---------- bloques ----------
 // Planta w x d (la de choque), con los adornos pegados a cada cara. Hasta MOVER_TOP de alto.
 
 const MOVERS = {
+  // la planta dice qué es: ancha, una reja; honda, la hoja de un péndulo; casi cuadrada, un espectro
+  prison(b, w, d, s, main, L, index, axis = 'x') {
+    if (Math.max(w, d) / Math.min(w, d) < 1.6) prisonWraith(b, w, d, s, main, axis);
+    else if (w > d) prisonGrate(b, w, d, s, main);
+    else prisonBlade(b, w, d, s, main);
+  },
+  // caja de carga: tablas, marco, aspa en cada cara y cantoneras de latón
+  ship(b, w, d, s, main) {
+    const h = MOVER_H - 0.004, frame = shade(s.wood, 1.35), gap = shade(s.wood, 0.4), brass = paint(s.warn[0], s.warnGlow), up = [0, 1, 0];
+    box(b, [-w / 2, w / 2], [0, h], [-d / 2, d / 2], paint(s.wood), shade(s.wood, 1.1));
+    for (const f of faces(w, d)) {
+      for (const y of [h * 0.36, h * 0.64]) strip(b, onFace(f, 0, y, 0.0015), onFace(f, f.len, y, 0.0015), f.n, 0.006, gap);
+      strip(b, onFace(f, 0.05, 0.05, 0.003), onFace(f, f.len - 0.05, h - 0.05, 0.003), f.n, 0.035, frame);
+      for (const y of [0.035, h - 0.035]) strip(b, onFace(f, 0, y, 0.004), onFace(f, f.len, y, 0.004), f.n, 0.035, frame);
+      for (const e of [0.035, f.len - 0.035]) {
+        strip(b, onFace(f, e, 0.07, 0.004), onFace(f, e, h - 0.07, 0.004), f.n, 0.035, frame);
+        for (const y of [0.045, h - 0.045]) {
+          strip(b, onFace(f, e - 0.02, y, 0.006), onFace(f, e + 0.02, y, 0.006), f.n, 0.045, brass);
+          dot(b, onFace(f, e, y, 0.006), f.n, 0.012, 4, paint(s.trim), 0.001, 0.2);
+        }
+      }
+    }
+    for (const k of [-1, 0, 1]) strip(b, [-w / 2 + 0.07, h + 0.002, (k * d) / 4], [w / 2 - 0.07, h + 0.002, (k * d) / 4], up, 0.006, gap);
+    for (const g of [-1, 1]) {
+      strip(b, [-w / 2, h + 0.004, g * (d / 2 - 0.035)], [w / 2, h + 0.004, g * (d / 2 - 0.035)], up, 0.035, frame);
+      strip(b, [g * (w / 2 - 0.035), h + 0.005, -d / 2 + 0.07], [g * (w / 2 - 0.035), h + 0.005, d / 2 - 0.07], up, 0.035, frame);
+      for (const e of [-1, 1]) strip(b, [g * (w / 2 - 0.09), h + 0.007, e * (d / 2 - 0.045)], [g * (w / 2), h + 0.007, e * (d / 2 - 0.045)], up, 0.045, brass);
+    }
+  },
+  // fantasma de sábana, de un metro: llena la planta hasta por encima de la bola. Si el bloque es alargado van varios en
+  // fila, cada uno de su alto y con el bajo unido. Miran de frente al que cruza su camino: la cara va en los lados que no
+  // son los de su recorrido
+  mansion(b, w, d, s, main, L, index, axis = 'x') {
+    const alongX = w >= d, long = alongX ? w : d, short = alongX ? d : w;
+    const n = Math.max(1, Math.min(3, Math.floor(long / short + 0.2))), cell = long / n;
+    const face = n > 1 ? (alongX ? 'z' : 'x') : axis === 'x' ? 'z' : 'x';
+    const tall = n > 1 ? [0.9, 1, 0.8] : [1];
+    for (let k = 0; k < n; k++) {
+      const off = -long / 2 + cell * (k + 0.5);
+      sheetGhost(b, {
+        cx: alongX ? off : 0, cz: alongX ? 0 : off, ex: alongX ? cell / 2 : w / 2, ez: alongX ? d / 2 : cell / 2,
+        h: MANSION_GHOST_H * tall[k], folds: n > 1 ? 1 : 2, face, body: 0xe4e9ff, hem: s.colors[(index + k) % s.colors.length], mood: index + k,
+      });
+    }
+  },
+  // bloque de metal biselado con filo de neón, tornillos en las esquinas y flechas dobles en la tapa hacia donde va
+  arcade(b, w, d, s, main, L, index, axis) {
+    const h = MOVER_H, ch = 0.04, light = paint(main, s.glow), steel = paint(s.trim);
+    block(b, w, h, d, ch, shade(s.body, 0.6), paint(s.body), shade(s.body, 1.25));
+    for (const f of faces(w, d)) {
+      strip(b, onFace(f, 0.015, h - ch - 0.02), onFace(f, f.len - 0.015, h - ch - 0.02), f.n, 0.016, light);
+      strip(b, onFace(f, 0.05, 0.05), onFace(f, f.len - 0.05, 0.05), f.n, 0.008, steel);
+    }
+    const x = w / 2 - ch - 0.03, z = d / 2 - ch - 0.03, up = [0, 1, 0], y = h + 0.003;
+    for (const g of [-1, 1]) {
+      strip(b, [-x, y, g * z], [x, y, g * z], up, 0.01, light);
+      strip(b, [g * x, y + 0.001, -z], [g * x, y + 0.001, z], up, 0.01, light);
+      for (const e of [-1, 1]) dot(b, [g * (x - 0.04), h, e * (z - 0.04)], up, 0.018, 6, steel, 0.004, 0.4);
+    }
+    // flechas: en la tapa, a lo largo del eje del recorrido
+    const [along, across] = axis === 'x' ? [x, z] : [z, x];
+    const at = (u, v) => (axis === 'x' ? [u, y + 0.002, v] : [v, y + 0.002, u]);
+    const size = Math.max(0.03, Math.min(0.07, across - 0.07, (along - 0.06) / 3));
+    for (const g of [-1, 1]) {
+      for (const k of [1, 2]) {
+        const u = k * size * 1.1;
+        for (const e of [-1, 1]) strip(b, at(g * u, e * size), at(g * (u + size * 0.8), 0), up, 0.009, paint(s.warn[0], s.warnGlow));
+      }
+    }
+  },
+  // vagoneta de mina: caja de tablas con cercos y esquineras de hierro, ruedas en las dos caras que siguen los raíles y
+  // un montón de mineral con pepitas. La caja llega a la altura de la bola en todo el contorno
+  mine(b, w, d, s, main, L, index, axis = 'x') {
+    const surf = rusticSurf(b), x = w / 2, z = d / 2, y0 = 0.085, h = 0.375, t = 0.035, sides = faces(w, d);
+    const iron = paint(MINE_IRON), dark = shade(MINE_IRON, 0.6), bolt = paint(0x9aa0a8);
+    surf.as(SURF.iron, () => {
+      box(b, [-x + 0.03, x - 0.03], [0, y0], [-z + 0.03, z - 0.03], shade(MINE_IRON, 0.32));
+      // vuelo del suelo de la caja sobre el bastidor
+      const low = [[-x, y0, z], [x, y0, z], [x, y0, -z], [-x, y0, -z]], inn = [[-x + 0.03, y0, z - 0.03], [x - 0.03, y0, z - 0.03], [x - 0.03, y0, -z + 0.03], [-x + 0.03, y0, -z + 0.03]];
+      for (let k = 0; k < 4; k++) quad(b, low[(k + 1) % 4], low[k], inn[k], inn[(k + 1) % 4], shade(MINE_IRON, 0.3));
+    });
+    for (const f of sides) {
+      surf.as(SURF.wood, () => quad(b, onFace(f, 0, y0, 0), onFace(f, f.len, y0, 0), onFace(f, f.len, h, 0), onFace(f, 0, h, 0), shade(s.wood, 0.72), paint(s.wood)), (p) => [p[0] * f.u[0] + p[2] * f.u[2], (p[1] - y0) / 0.0967], 1);
+      surf.as(SURF.iron, () => {
+        for (const [yy, half, c] of [[y0 + 0.02, 0.02, dark], [h - 0.022, 0.022, iron]]) strip(b, onFace(f, 0, yy, 0.004), onFace(f, f.len, yy, 0.004), f.n, half, c);
+        for (const e of [0.026, f.len - 0.026]) {
+          strip(b, onFace(f, e, y0, 0.006), onFace(f, e, h, 0.006), f.n, 0.026, dark, iron);
+          for (const yy of [0.2]) dot(b, onFace(f, e, yy, 0.006), f.n, 0.012, 3, bolt, 0.0005, 0.35);
+        }
+      });
+    }
+    surf.as(SURF.iron, () => {
+      const along = axis === 'x' ? [sides[0], sides[2]] : [sides[1], sides[3]];
+      for (const f of along) for (const u of [0.24, 0.76]) wheel(b, f, f.len * u, 0.084);
+    });
+    const plan = (k, y) => [[-x + k, y, z - k], [x - k, y, z - k], [x - k, y, -z + k], [-x + k, y, -z + k]];
+    const rim = plan(0, h), lip = plan(t, h), heap = plan(t, h - 0.03), mid = plan(Math.min(x, z) * 0.55, h + 0.055);
+    const tone = (k) => shade(main, 0.6 + 0.35 * fixed(k, 71));
+    surf.as(SURF.iron, () => {
+      for (let k = 0; k < 4; k++) {
+        const j = (k + 1) % 4;
+        quad(b, rim[k], rim[j], lip[j], lip[k], shade(MINE_IRON, 1.15));
+        quad(b, heap[j], heap[k], lip[k], lip[j], dark);
+      }
+    });
+    surf.as(SURF.rock, () => {
+      for (let k = 0; k < 4; k++) quad(b, heap[k], heap[(k + 1) % 4], mid[(k + 1) % 4], mid[k], tone(k), tone(k + 4));
+      quad(b, ...mid, tone(9));
+      for (let k = 0; k < 7; k++) {
+        const size = 0.06 + 0.035 * fixed(k, 62), gold = k % 3 === 1;
+        const at = [(fixed(k, 63) - 0.5) * w * 0.62, h + 0.03 + 0.018 * fixed(k, 60), (((k * 3) % 7) / 6 - 0.5) * d * 0.55];
+        gem(b, at, size, size * 0.85, size, 5, gold ? paint(s.colors[2] ?? 0xe0a83a, s.glow) : blend(tone(k + 11).color, s.trim, 0.35), gold ? shade(s.colors[2] ?? 0xe0a83a, 0.7) : tone(k + 20));
+      }
+    });
+  },
   // cofre del tesoro: cuerpo de tablas, tapa curva, bandas doradas y gema en el cierre
   mushroom(b, w, d, s, main) {
     const x = w / 2, z = d / 2, y = 0.25, gold = paint(0xe8b83c, 0.08), bronze = shade(0xe8b83c, 0.7);
@@ -1267,44 +2196,174 @@ const MOVERS = {
       b.nor[i + 2] = nx;
     }
   },
+  // cubo rúnico: sillar oscuro con dos marcos cuadrados de luz, uno dentro del otro, en cada cara
+  rune(b, w, d, s, main) {
+    const h = MOVER_H, ch = 0.03, stone = shade(s.body, 0.82), foot = shade(s.body, 0.5), light = paint(main, s.glow), soft = paint(main, s.glow * 0.55);
+    block(b, w, h, d, ch, foot, stone, paint(s.trim));
+    // marco cuadrado centrado en c, con lados sobre u y v y las puntas a inglete
+    const frame = (c, u, v, n, half, t, color) => {
+      const at = (a, e, k) => add(add(c, u, a * k), v, e * k), o = half, i = half - t;
+      const turn = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+      const up = cross(u, v).reduce((q, x, k) => q + x * n[k], 0) > 0;
+      for (let k = 0; k < 4; k++) {
+        const [a, e] = turn[k], [p, q] = turn[(k + 1) % 4];
+        const pts = [at(a, e, o), at(p, q, o), at(p, q, i), at(a, e, i)];
+        quad(b, ...(up ? pts : pts.reverse()), color);
+      }
+    };
+    const y = (h - ch) / 2 + 0.005, max = (h - ch) / 2 - 0.025;
+    const pair = (c, u, v, n, k) => {
+      frame(c, u, v, n, k + 0.016, 0.016, foot); // surco alrededor de la luz
+      frame(c, u, v, n, k, 0.024, light);
+      frame(c, u, v, n, k * 0.52, 0.02, soft);
+    };
+    for (const f of faces(w, d)) {
+      const n = Math.max(1, Math.round(f.len / 0.55)), half = Math.min(max, f.len / n / 2 - 0.045);
+      for (let i = 0; i < n; i++) pair(onFace(f, (f.len * (i + 0.5)) / n, y, 0.003), f.u, [0, 1, 0], f.n, half);
+    }
+    pair([0, h + 0.003, 0], [1, 0, 0], [0, 0, -1], [0, 1, 0], Math.min(w, d) / 2 - ch - 0.04);
+  },
 };
 
 // ---------- API ----------
 
-function finish(b, name) {
-  const mat = glowLambert();
+/** Valores de la ficha arcade para los campos que falten. */
+// (lamps: las luces del rebote, cian, magenta y amarillo por índice, aparte de los colores de aspa y bloque)
+const ARCADE = { colors: [0x35d6ff, 0xff4fd8, 0xffd23f], lamps: [0x35d6ff, 0xff4fd8, 0xffd23f], body: 0x2a3050, trim: 0x8a92b0, warn: [0xffd07a, 0x16142a], glow: 0.9, warnGlow: 0.6 };
+const styleOf = (style) => (style?.kind === 'arcade' ? { ...ARCADE, ...style } : style);
+/** squash con el que el destello va a tope (GolfGame pone 0,18 y course.js lo encoge un 15 % por fotograma). */
+const HIT_FULL = 0.15;
+/** Lo que baja el anillo del rebote al golpearlo (m). */
+const HIT_DROP = 0.06;
+
+/**
+ * El material de siempre más el golpe del pinball: uHit (0..1, propio de cada seta) enciende las partes marcadas en aHit
+ * y baja el anillo (aHit = 2). Sigue siendo una malla y una llamada.
+ */
+function pinballMaterial() {
+  const mat = glowLambert(), glow = mat.onBeforeCompile, uHit = { value: 0 };
+  mat.onBeforeCompile = (sh) => {
+    glow(sh);
+    sh.uniforms.uHit = uHit;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aHit;\nuniform float uHit;\nvarying float vHit;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  transformed.y -= step(1.5, aHit) * uHit * ${HIT_DROP};\n  vHit = step(0.5, aHit) * uHit;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vHit;')
+      .replace('totalEmissiveRadiance += vColor.rgb * vGlow;', 'totalEmissiveRadiance += vColor.rgb * vGlow;\n  totalEmissiveRadiance += vColor.rgb * vHit * 1.3;');
+  };
+  mat.customProgramCacheKey = () => 'arcade-bumper';
+  mat.userData.hit = uHit;
+  return mat;
+}
+
+/**
+ * Lee el golpe del propio objeto (userData.squash, que pone GolfGame y course.js va apagando) justo antes de dibujarlo:
+ * así course.js y GolfGame no cambian.
+ */
+function wireHit(group, mesh, b) {
+  const hit = new Float32Array(b.pos.length / 3);
+  for (const [from, to, value] of b.parts) hit.fill(value, from, to);
+  mesh.geometry.setAttribute('aHit', new THREE.BufferAttribute(hit, 1));
+  const uHit = mesh.material.userData.hit;
+  mesh.onBeforeRender = () => {
+    const k = (group.userData.squash ?? 0) / HIT_FULL;
+    uHit.value = k < 0.01 ? 0 : Math.min(1, k);
+  };
+}
+
+function finish(b, name, level = 'low') {
+  // con superficies apuntadas (familia mine) el material lleva su dibujo; si no, el de siempre
+  const mat = b.surf ? rusticMaterial(decorLevel(level)) : b.parts ? pinballMaterial() : glowLambert();
   mat.transparent = true; // el juego baja su opacidad cuando tapa la bola
-  const mesh = new THREE.Mesh(b.geometry(), mat);
+  const mesh = new THREE.Mesh(b.surf ? rusticGeometry(b) : b.geometry(), mat);
   mesh.name = name;
   mesh.castShadow = mesh.receiveShadow = true;
   const group = new THREE.Group();
   group.add(mesh);
   group.userData.mats = [mat];
+  if (b.parts) wireHit(group, mesh, b);
   return group;
 }
 const familyOf = (style) => (OBSTACLE_KINDS.includes(style.kind) ? style.kind : 'mushroom');
 const mainOf = (style, index) => style.colors[index % style.colors.length];
 
 /** Seta rebotadora con el pie en el origen. r = radio de choque. style = theme.decor.obstacles. */
-export function makeBumper({ r, level, style, index = 0 }) {
-  const b = new DecorBuilder();
-  BUMPERS[familyOf(style)](b, r, bumperHeight(r), style, mainOf(style, index), decorLevel(level), index);
-  return finish(b, 'obstacle-bumper');
+export function makeBumper({ r, level, style: ficha, index = 0 }) {
+  const b = new DecorBuilder(), style = styleOf(ficha);
+  BUMPERS[familyOf(style)](b, r, bumperTop(style, r), style, mainOf(style, index), decorLevel(level), index);
+  return finish(b, 'obstacle-bumper', level);
 }
 
 /**
  * Aspa giratoria con el eje en el origen y la barra a lo largo de x. len = largo de choque; half = medio grueso de
  * choque (el de las paredes salvo que el aspa lleve el suyo: course.spinners[i].half, la barra de futbolín).
  */
-export function makeSpinner({ len, level, style, index = 0, half = WALL_HALF }) {
-  const b = new DecorBuilder();
+export function makeSpinner({ len, level, style: ficha, index = 0, half = WALL_HALF }) {
+  const b = new DecorBuilder(), style = styleOf(ficha);
   SPINNERS[familyOf(style)](b, len, style, mainOf(style, index), decorLevel(level), half);
-  return finish(b, 'obstacle-spinner');
+  return finish(b, 'obstacle-spinner', level);
 }
 
-/** Bloque móvil con la base en el origen, de planta w x d (la de choque). Igual en las tres calidades. */
-export function makeMover({ w, d, style, index = 0 }) {
-  const b = new DecorBuilder();
-  MOVERS[familyOf(style)](b, w, d, style, mainOf(style, index), 'low', index);
-  return finish(b, 'obstacle-mover');
+/**
+ * Bloque móvil con la base en el origen, de planta w x d (la de choque). La misma malla en las tres calidades; level y
+ * axis (por dónde se mueve) solo los usa la vagoneta: su dibujo y las caras que llevan ruedas.
+ */
+export function makeMover({ w, d, style: ficha, index = 0, level = 'low', axis = 'x' }) {
+  const b = new DecorBuilder(), style = styleOf(ficha);
+  MOVERS[familyOf(style)](b, w, d, style, mainOf(style, index), 'low', index, axis);
+  return finish(b, 'obstacle-mover', level);
+}
+
+/** Alto de los raíles (m): la bola rueda por encima, la física no los ve. */
+export const TRACK_H = 0.014;
+/** Tope de triángulos de la vía de una vagoneta. */
+export const TRACK_BUDGET = 260;
+
+/** Raíl del bloque arcade: chapa oscura, dos perfiles de acero y flechas dobles hacia fuera en cada extremo. */
+function arcadeTrack(m, s) {
+  const b = new DecorBuilder(), [along, across] = m.axis === 'x' ? [m.w, m.d] : [m.d, m.w];
+  // mismo margen que la vía de la mina: el raíl no atraviesa los muros que cierran el recorrido
+  const L = m.range + along / 2 + 0.05, half = Math.max(0.08, across / 2 - 0.04), up = [0, 1, 0], y = TRACK_H * 0.6;
+  box(b, [-L, L], [-0.004, TRACK_H * 0.4], [-half, half], shade(s.body, 0.5), shade(s.body, 0.7));
+  for (const g of [-1, 1]) box(b, [-L, L], [-0.004, TRACK_H], [g * half - 0.016, g * half + 0.016], shade(s.trim, 0.7), paint(s.trim));
+  const size = Math.min(0.1, half - 0.035), light = paint(s.warn[0], s.warnGlow);
+  for (const g of [-1, 1]) {
+    for (const k of [0, 1]) {
+      const tip = g * (L - 0.04 - k * 0.11);
+      for (const e of [-1, 1]) strip(b, [tip - g * size * 0.8, y, e * size], [tip, y, 0], up, 0.014, light);
+    }
+  }
+  const mesh = new THREE.Mesh(b.geometry(), glowLambert());
+  mesh.name = 'mover-track';
+  mesh.receiveShadow = true;
+  if (m.axis !== 'x') mesh.rotation.y = Math.PI / 2;
+  return mesh;
+}
+
+/**
+ * Vía de una vagoneta (familia mine; la arcade lleva su raíl y las demás nada): dos raíles y traviesas casi a ras del
+ * césped, a lo largo de todo el recorrido del bloque (m.range a cada lado de su centro). Quieta, con el centro del recorrido en el origen.
+ * Devuelve la malla, o null si el tema no la lleva.
+ */
+export function makeMoverTrack(m, style, level = 'medium') {
+  if (style?.kind === 'arcade') return arcadeTrack(m, styleOf(style));
+  if (style?.kind !== 'mine') return null;
+  const b = new DecorBuilder(), surf = rusticSurf(b), [along, across] = m.axis === 'x' ? [m.w, m.d] : [m.d, m.w];
+  const L = m.range + along / 2 + 0.05, gauge = across / 2 - 0.02, n = Math.max(4, Math.min(12, Math.round((2 * L) / 0.24)));
+  const y1 = TRACK_H * 0.55;
+  surf.as(SURF.wood, () => {
+    for (let k = 0; k < n; k++) {
+      const c = -L + 0.06 + ((2 * L - 0.12) * k) / (n - 1), e = 0.03 * (fixed(k, 81) - 0.5), o = gauge + 0.075 + e;
+      box(b, [c - 0.042, c + 0.042], [-0.004, y1], [-o, o], shade(style.wood, 0.5), shade(style.wood, 0.62 + 0.2 * fixed(k, 80)));
+    }
+  }, (p) => [p[2], 0.5], 3);
+  surf.as(SURF.iron, () => {
+    for (const g of [-1, 1]) box(b, [-L, L], [-0.004, TRACK_H], [g * gauge - 0.016, g * gauge + 0.016], shade(MINE_IRON, 0.7), shade(0x9aa0a8, 0.95));
+  });
+  const mesh = new THREE.Mesh(rusticGeometry(b), rusticMaterial(decorLevel(level)));
+  mesh.name = 'mover-track';
+  mesh.receiveShadow = true;
+  if (m.axis !== 'x') mesh.rotation.y = Math.PI / 2;
+  return mesh;
 }

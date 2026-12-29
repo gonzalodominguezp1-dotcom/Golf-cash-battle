@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { softDotTexture } from './textures.js';
 import { BALL_R as BALL_RADIUS } from '../physics.js';
+import { fxMaterial } from './finite.js';
 
 /** Partículas genéricas (confeti, polvo, arena) con un único InstancedMesh. */
 export class Particles {
@@ -172,6 +173,8 @@ void main() {
   vUv = uv;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
+// con `look`: x es el avance real por la cinta (sin saltos al fijar puntos) y vDist, los metros recorridos
+const RIBBON_LOOK_VERT = RIBBON_VERT.replace('varying vec2 vUv;', 'attribute float aDist;\nvarying vec2 vUv;\nvarying float vDist;').replace('vUv = uv;', 'vUv = uv;\n  vDist = aDist;');
 const RIBBON_FRAG = `
 uniform float uTime;
 uniform float uNoise;
@@ -197,7 +200,7 @@ void main() {
  * por longitud. Todos los buffers se reservan una sola vez.
  */
 export class RibbonTrail {
-  constructor(scene, { segments = 32, color = '#ffffff', color2 = null, width = 0.7, taper = 0.5, noise = 0, lifetime = 0.8, step = 0.12, wave = null } = {}) {
+  constructor(scene, { segments = 32, color = '#ffffff', color2 = null, width = 0.7, taper = 0.5, noise = 0, lifetime = 0.8, step = 0.12, wave = null, look = null } = {}) {
     const n = (this.n = segments);
     // Onda lateral opcional (espiral, zigzag eléctrico): desplaza el centro de la
     // cinta hacia `side`. `waveAmp` lo fija quien llama cada frame (0 = recta).
@@ -216,9 +219,15 @@ export class RibbonTrail {
     this.count = 0;
     this.pos = new Float32Array(n * 3);
     this.ages = new Float32Array(n);
+    this.look = !!look;
+    this.dist = new Float32Array(n); // metros recorridos en cada punto
+    this.maxLen = (n - 1) * step;
     this.tan = new THREE.Vector3();
     this.cam = new THREE.Vector3();
     this.side = new THREE.Vector3();
+    this.prev = new THREE.Vector3();
+    this.cutAt = -1; // metros en los que se cortó la cinta (`sever`)
+    this.cutK = 0;
     const geo = (this.geo = new THREE.BufferGeometry());
     this.vp = new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage);
     this.vc = new THREE.BufferAttribute(new Float32Array(n * 8), 4).setUsage(THREE.DynamicDrawUsage);
@@ -230,15 +239,22 @@ export class RibbonTrail {
     }
     geo.setAttribute('position', this.vp);
     geo.setAttribute('color', this.vc);
-    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    this.vu = new THREE.BufferAttribute(uv, 2);
+    geo.setAttribute('uv', this.vu);
+    if (look) {
+      this.vu.setUsage(THREE.DynamicDrawUsage);
+      this.vd = new THREE.BufferAttribute(new Float32Array(n * 2), 1).setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute('aDist', this.vd);
+    }
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
-    this.mat = new THREE.ShaderMaterial({
-      vertexShader: RIBBON_VERT,
-      fragmentShader: RIBBON_FRAG,
-      uniforms: { uTime: { value: 0 }, uNoise: { value: noise } },
+    this.mat = fxMaterial({
+      vertexShader: look ? RIBBON_LOOK_VERT : RIBBON_VERT,
+      fragmentShader: look ?? RIBBON_FRAG, // `look`: fragmento propio de la bola, con alfa premultiplicado
+      uniforms: { uTime: { value: 0 }, uNoise: { value: noise }, uFade: { value: 1 }, uHead: { value: 0 } },
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: look ? THREE.NormalBlending : THREE.AdditiveBlending,
+      premultipliedAlpha: !!look,
       side: THREE.DoubleSide,
     });
     this.obj = new THREE.Mesh(geo, this.mat);
@@ -263,16 +279,19 @@ export class RibbonTrail {
         if (this.count === 1 || dx * dx + dy * dy + dz * dz > this.step2) {
           P.copyWithin(3, 0, (n - 1) * 3);
           A.copyWithin(1, 0, n - 1);
+          this.dist.copyWithin(1, 0, n - 1);
           this.count = Math.min(this.count + 1, n);
         }
       }
       P[0] = pos.x; P[1] = pos.y; P[2] = pos.z;
       A[0] = 0;
+      if (this.count > 1) this.dist[0] = this.dist[1] + Math.sqrt((P[0] - P[3]) ** 2 + (P[1] - P[4]) ** 2 + (P[2] - P[5]) ** 2);
     }
     const cnt = this.count;
     this.obj.visible = cnt >= 2;
     if (cnt < 2) return;
     this.mat.uniforms.uTime.value = t;
+    this.cutK = Math.max(0, this.cutK - dt * 5);
     const vp = this.vp.array, vc = this.vc.array;
     for (let i = 0; i < cnt; i++) {
       const a = Math.max(0, i - 1) * 3, b = Math.min(cnt - 1, i + 1) * 3, o = i * 3;
@@ -281,8 +300,21 @@ export class RibbonTrail {
       this.side.crossVectors(this.tan, this.cam);
       const l = this.side.length();
       if (l > 1e-6) this.side.multiplyScalar(1 / l);
+      // en un rebote la cinta hace esquina: sin esto se retuerce y deja un parche plano
+      let bend = 1;
+      if (this.look) {
+        if (i > 0 && this.side.dot(this.prev) < 0) this.side.negate();
+        this.prev.copy(this.side);
+        if (i > 0 && i < cnt - 1) {
+          const ux = P[a] - P[o], uy = P[a + 1] - P[o + 1], uz = P[a + 2] - P[o + 2], vx = P[o] - P[b], vy = P[o + 1] - P[b + 1], vz = P[o + 2] - P[b + 2];
+          const m = Math.sqrt((ux * ux + uy * uy + uz * uz) * (vx * vx + vy * vy + vz * vz));
+          if (m > 1e-8) bend = Math.min(1, Math.max(0, ((ux * vx + uy * vy + uz * vz) / m - 0.5) * 2.5));
+        }
+      }
+      // tras un corte (`sever`) la cinta nueva nace en punta, no a todo su ancho
+      const born = this.cutAt < 0 || this.dist[i] <= this.cutAt ? 1 : Math.min(1, (this.dist[i] - this.cutAt) / 0.9);
       const k = i / (n - 1);
-      const w = this.width * (1 - this.taper * k);
+      const w = this.width * (1 - this.taper * k) * (0.15 + 0.85 * bend) * (0.1 + 0.9 * born);
       const col = this.rainbow ? this.tmp.setHSL((k * 0.8 + t * 0.15) % 1, 1, 0.6) : this.tmp.copy(this.c1).lerp(this.c2, k);
       const alpha = (1 - A[i] / this.lifetime) * (1 - k * 0.35) * 0.9;
       // desplazamiento de la onda: nulo en la bola y pleno a partir de 1/3 de la cinta
@@ -292,19 +324,57 @@ export class RibbonTrail {
         const s = this.waveZig ? 4 * Math.abs(ph - Math.floor(ph + 0.5)) - 1 : Math.sin(ph * 6.283185307179586);
         off = this.waveAmp * Math.min(1, k * 3) * s;
       }
-      const cx = P[o] + this.side.x * off, cy = P[o + 1] + this.side.y * off, cz = P[o + 2] + this.side.z * off;
+      // las cintas anchas flotan un poco para que el borde de abajo no se meta en el césped
+      const lift = this.look ? Math.max(0, w * Math.abs(this.side.y) + 0.012 - BALL_RADIUS) * Math.min(1, (this.dist[0] - this.dist[i]) / 0.35) : 0;
+      const cx = P[o] + this.side.x * off, cy = P[o + 1] + this.side.y * off + lift, cz = P[o + 2] + this.side.z * off;
       const v = i * 6, c = i * 8;
       vp[v] = cx + this.side.x * w; vp[v + 1] = cy + this.side.y * w; vp[v + 2] = cz + this.side.z * w;
       vp[v + 3] = cx - this.side.x * w; vp[v + 4] = cy - this.side.y * w; vp[v + 5] = cz - this.side.z * w;
       vc[c] = vc[c + 4] = col.r; vc[c + 1] = vc[c + 5] = col.g; vc[c + 2] = vc[c + 6] = col.b;
       vc[c + 3] = vc[c + 7] = alpha;
+      if (this.look) {
+        const old = A[i] / this.lifetime, x = Math.max(old, (this.dist[0] - this.dist[i]) / this.maxLen, i === cnt - 1 ? 1 : 0);
+        this.vu.array[i * 4] = this.vu.array[i * 4 + 2] = Math.min(1, x);
+        this.vd.array[i * 2] = this.vd.array[i * 2 + 1] = this.dist[i];
+        vc[c + 3] = vc[c + 7] = (1 - old * old) * bend * (this.dist[i] <= this.cutAt ? this.cutK : born * born * (3 - 2 * born));
+      }
+    }
+    if (this.look) {
+      this.vu.needsUpdate = this.vd.needsUpdate = true;
+      this.mat.uniforms.uHead.value = this.dist[0]; // con vDist, metros por detrás de la bola
     }
     this.vp.needsUpdate = this.vc.needsUpdate = true;
     this.geo.setDrawRange(0, (cnt - 1) * 6);
   }
 
+  /** Envejece la cinta de golpe: tras un choque se apaga antes y deja ver la marca. */
+  hurry(seconds) {
+    for (let i = 1; i < this.count; i++) this.ages[i] += seconds;
+  }
+
+  /** Corta la cinta en la bola: lo ya dibujado se disuelve en 0,2 s y desde aquí nace otra. */
+  sever() {
+    if (this.count < 2) return;
+    this.cutAt = this.dist[0];
+    this.cutK = 1;
+  }
+
+  /** Punto de la cinta a `d` metros por detrás de la cabeza; false si la cinta no llega. */
+  at(d, out) {
+    const P = this.pos, D = this.dist;
+    for (let i = 1; i < this.count; i++) {
+      const b = D[0] - D[i];
+      if (b < d) continue;
+      const a = D[0] - D[i - 1], k = b > a ? (d - a) / (b - a) : 0, o = i * 3, q = o - 3;
+      out.set(P[q] + (P[o] - P[q]) * k, P[q + 1] + (P[o + 1] - P[q + 1]) * k, P[q + 2] + (P[o + 2] - P[q + 2]) * k);
+      return true;
+    }
+    return false;
+  }
+
   clear() {
     this.count = 0;
+    this.cutAt = -1;
     this.obj.visible = false;
   }
 
@@ -352,6 +422,7 @@ export class AdditiveParticles {
     this.n = 0;
     this.attract = new THREE.Vector3();
     this.attractOn = false;
+    this.floorY = 0; // suelo donde rebotan las que caen
     const f = (k) => new Float32Array(max * k);
     this.px = f(3); this.vel = f(3);
     this.life = f(1); this.decay = f(1); this.grav = f(1); this.drag = f(1);
@@ -370,7 +441,7 @@ export class AdditiveParticles {
     geo.setAttribute('iCol', this.aCol);
     geo.setAttribute('iData', this.aData);
     geo.instanceCount = 0;
-    this.mat = new THREE.ShaderMaterial({
+    this.mat = fxMaterial({
       vertexShader: SPARK_VERT,
       fragmentShader: SPARK_FRAG,
       uniforms: { uMap: { value: atlas }, uGrid: { value: new THREE.Vector2(cols, rows) } },
@@ -437,8 +508,8 @@ export class AdditiveParticles {
       const dr = Math.exp(-this.drag[i] * dt);
       v[i3] *= dr; v[i3 + 1] *= dr; v[i3 + 2] *= dr;
       px[i3] += v[i3] * dt; px[i3 + 1] += v[i3 + 1] * dt; px[i3 + 2] += v[i3 + 2] * dt;
-      if (px[i3 + 1] < 0.03 && this.grav[i] > 0) {
-        px[i3 + 1] = 0.03;
+      if (px[i3 + 1] < this.floorY + 0.03 && this.grav[i] > 0) {
+        px[i3 + 1] = this.floorY + 0.03;
         v[i3 + 1] = Math.abs(v[i3 + 1]) * 0.35;
         v[i3] *= 0.7; v[i3 + 2] *= 0.7;
       }
@@ -595,11 +666,11 @@ export class Shockwaves {
     this.next = 0;
   }
 
-  emit(x, z, color = 0xffffff, size = 0.8, speed = 2.5) {
+  emit(x, z, color = 0xffffff, size = 0.8, speed = 2.5, y = 0) {
     const it = this.items[this.next++ % this.items.length];
     Object.assign(it, { life: 1, size, speed });
     it.m.material.color.set(color);
-    it.m.position.set(x, 0.012, z);
+    it.m.position.set(x, y + 0.012, z);
     it.m.visible = true;
   }
 

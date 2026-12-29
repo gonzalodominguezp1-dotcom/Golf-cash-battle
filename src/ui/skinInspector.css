@@ -83,6 +83,13 @@
 .sk-btn.sk-on { border-color: var(--sk-tier); box-shadow: 0 0 14px color-mix(in srgb, var(--sk-tier) 55%, transparent); }
 .sk-btn:focus-visible { outline: 2px solid var(--sk-tier); outline-offset: 2px; }
 
+/* «Probar efectos»: arriba, un botón por momento; abajo, repetir y detener. En pantallas anchas, todo en una fila */
+.sk-fx-pick { flex: 1 1 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; max-width: 460px; }
+.sk-fx-pick[hidden] { display: none; }
+.sk-fx-pick .sk-btn { padding: 8px 2px; font-size: clamp(12px, 3.4vw, 13px); }
+.sk-fx-actions { display: flex; justify-content: center; gap: 8px; }
+.sk-fxon .sk-btn { min-height: 44px; }
+
 /* ---------------------------------------------------------------- modo panel */
 .sk-panel .sk-stage { aspect-ratio: 1 / 1; flex: 0 0 auto; width: 100%; max-height: 420px; min-height: 260px; }
 
@@ -90,6 +97,14 @@
 .sk-fullscreen { height: 100%; min-height: 520px; border-radius: 0; }
 .sk-fullscreen .sk-stage { position: absolute; inset: 0; min-height: 0; }
 .sk-fullscreen .sk-tools { bottom: 84px; }
+/* con los efectos en marcha no hay «Equipar» debajo: los botones bajan; a la izquierda queda el de volver */
+.sk-fullscreen.sk-fxon .sk-tools { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.sk-fullscreen.sk-fxon .sk-fx-actions { padding-left: calc(64px + env(safe-area-inset-left, 0px)); }
+@media (min-width: 760px) {
+  .sk-fullscreen.sk-fxon .sk-tools { flex-wrap: nowrap; padding-left: calc(64px + env(safe-area-inset-left, 0px)); }
+  .sk-fullscreen.sk-fxon .sk-fx-pick { flex: 0 1 460px; }
+  .sk-fullscreen.sk-fxon .sk-fx-actions { flex: none; padding-left: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .sk-btn { transition: none; }
 }
@@ -117,12 +132,13 @@
 .sk-bare .sk-tools, .sk-bare .sk-hint { display: none; }
 .sk-bare, .sk-bare .sk-stage { background: transparent; }
 
-/* «Probar efectos»: rejilla 2×2 con el nombre de cada efecto; el canvas dibuja los 4 paneles */
-/* «Probar efectos»: 4 celdas (2×2) entre la barra superior y los botones; cada una con marco y nombre centrado arriba */
+/* «Probar efectos»: una celda con el momento elegido (.sk-fx-one) o las cuatro en 2×2, con marco y nombre; el canvas dibuja dentro */
 .sk-fx-grid { position: absolute; left: 0; right: 0; display: none; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; pointer-events: none; }
 .sk-insp.sk-fxon .sk-fx-grid { display: grid; }
 .sk-insp.sk-fxon .sk-hint { display: none; }
+.sk-insp .sk-fx-grid.sk-fx-one { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .sk-fx-cell { position: relative; }
+.sk-fx-cell[hidden] { display: none; }
 .sk-fx-cell::before {
   content: ''; position: absolute; inset: 6px; border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(8, 10, 16, 0.3);

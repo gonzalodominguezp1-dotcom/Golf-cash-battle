@@ -19,13 +19,13 @@ const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), 
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
 const { buildEnvironment, courseBounds } = await import('../src/game/render/environment.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { setQuality, isAutoQuality, getQuality } = await import('../src/game/render/quality.js');
 const { windUniforms } = await import('../src/game/render/assets/wind.js');
 
 const LEVELS = ['low', 'medium', 'high'];
-const NEON = ['neon', 'neonPink', 'cyber2078'];
+const NEON = ['neon', 'cyber2078'];
 const BOUNDS = { minX: -4, maxX: 4, minZ: -10, maxZ: 10, maxY: 0 };
 function withQuality(level, fn) {
   const prev = isAutoQuality() ? null : getQuality();
@@ -94,7 +94,7 @@ test('presupuesto por calidad: nubes, pilares y naves según Bajo < Medio < Alto
 
 test('entorno neón real: un grupo ascii-neon con ≤ 3 llamadas por hoyo, solo en temas neón; 0 tiradas del rng del hoyo', () => {
   const neonCourses = COURSES.filter((c) => THEMES[c.theme].neon);
-  assert.ok(neonCourses.length >= 4);
+  assert.deepEqual(neonCourses.map((c) => c.name), ['Cyberpunk2078', 'Salón Arcade'], 'hoyos neón del catálogo de pruebas');
   for (const level of LEVELS)
     withQuality(level, () => {
       for (const c of neonCourses) {
@@ -131,17 +131,17 @@ test('entorno neón real: un grupo ascii-neon con ≤ 3 llamadas por hoyo, solo 
 
 test('el decorado neón no se mueve: mismas tiradas del rng del hoyo con y sin ASCII', () => {
   // addAsciiNeon no recibe rng (semilla propia): se comprueba que el reparto entero no depende de él
-  const c = COURSES.find((c) => c.theme === 'neon');
+  const c = COURSES.find((c) => c.theme === 'cyber2078');
   const a = lcg(7), b = lcg(7);
-  buildEnvironment(new THREE.Scene(), c, THEMES.neon, a);
+  buildEnvironment(new THREE.Scene(), c, THEMES.cyber2078, a);
   const s2 = new THREE.Scene();
-  addAsciiNeon(s2, { bounds: courseBounds(c), theme: THEMES.neon, level: 'high' });
-  buildEnvironment(s2, c, THEMES.neon, b);
+  addAsciiNeon(s2, { bounds: courseBounds(c), theme: THEMES.cyber2078, level: 'high' });
+  buildEnvironment(s2, c, THEMES.cyber2078, b);
   assert.equal(a.calls, b.calls);
   // y es determinista: dos montajes, mismas posiciones
   const p = () => {
     const s = new THREE.Scene();
-    addAsciiNeon(s, { bounds: BOUNDS, theme: THEMES.neonPink, level: 'high' });
+    addAsciiNeon(s, { bounds: BOUNDS, theme: THEMES.cyber2078, level: 'high' });
     return asciiGroup(s).children.map((m) => Array.from(m.geometry.attributes.position.array));
   };
   assert.deepEqual(p(), p());
@@ -150,7 +150,7 @@ test('el decorado neón no se mueve: mismas tiradas del rng del hoyo con y sin A
 test('no toca física: lejos de la pista, sin sombras, sin rayos y sin tocar el hoyo', () => {
   for (const k of NEON) {
     const scene = new THREE.Scene();
-    const c = COURSES.find((c) => c.theme === k);
+    const c = COURSES.find((c) => THEMES[c.theme].neon);
     const b = courseBounds(c);
     const before = JSON.stringify(c);
     addAsciiNeon(scene, { bounds: b, theme: THEMES[k], level: 'high' });
@@ -220,7 +220,7 @@ test('animación en el sombreador: tiempo del viento, órbitas y desplazamiento 
 
 test('dispose: quita el grupo y libera geometrías y materiales una sola vez; el atlas compartido no se libera', () => {
   const scene = new THREE.Scene();
-  const h = addAsciiNeon(scene, { bounds: BOUNDS, theme: THEMES.neonPink, level: 'medium' });
+  const h = addAsciiNeon(scene, { bounds: BOUNDS, theme: THEMES.cyber2078, level: 'medium' });
   const g = asciiGroup(scene);
   const freed = [];
   for (const m of g.children) {
@@ -262,7 +262,7 @@ test('volumen 3D (2026-11-30): cada carácter es un bloque con rayo; pasos por c
     }
   }
   const scene = new THREE.Scene();
-  const h = addAsciiNeon(scene, { bounds: BOUNDS, theme: THEMES.neonPink, level: 'high' });
+  const h = addAsciiNeon(scene, { bounds: BOUNDS, theme: THEMES.cyber2078, level: 'high' });
   assert.ok(h.stats.triangles <= ASCII_MAX_TRIS);
   assert.ok(h.stats.calls <= ASCII_MAX_CALLS);
   h.dispose();

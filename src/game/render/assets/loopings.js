@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { LOOP_LANE_HALF, loopTable } from '../../physics.js';
 import { loopPoint } from '../terrain.js';
 import { DecorBuilder, decorLevel, glowLambert } from './decorKit.js';
+import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
+import { buildBarrel } from './tonel.js';
 import { add, beam, cross, dot, fader, flatQuad, flatTri, gem, mul, paint, shade, smoothTri, sub, tube, unit } from './atraccionesKit.js';
 
 // Looping de minigolf por tema (laboratorio, 2026-12-01). SOLO ASPECTO: la física no lee nada de aquí.
@@ -12,6 +14,8 @@ import { add, beam, cross, dot, fader, flatQuad, flatTri, gem, mul, paint, shade
 //   night lo mismo con bombillas cálidas en los bordillos y balizas en la cima
 //   neon  pista oscura, bordillos con tramos de luz del color del looping, barandillas de luz, espinazo de energía,
 //         bolardos de luz en las bocas y balizas en la cima
+//   barrel tonel gigante de madera (tonel.js): el carril es de césped con bordillos de tabla y alrededor van las duelas, los
+//         zunchos de hierro y los caballetes; sin barandillas, espinazo, bolardos ni placas
 // - Lo que se ve es lo que choca: el carril sigue a loopPoint (el de la física) con la sección de siempre: suelo a
 //   ±(LOOP_LANE_HALF - 4,5 cm), bordillo de 7,5 cm y casco por fuera hasta LOOP_LANE_HALF (donde están las paredes de
 //   choque de los tramos rectos). El suelo va 2 mm por encima (LOOP_BED_LIFT) para no mezclarse con el césped.
@@ -21,7 +25,7 @@ import { add, beam, cross, dot, fader, flatQuad, flatTri, gem, mul, paint, shade
 // - La luz (PointLight, fase F2) es la de antes: mismo color, intensidad, alcance y sitio, y baja igual al transparentarse.
 // - Sin rng: todo sale de la ficha, del looping y de la calidad (que solo cambia tramos, caras y adornos).
 
-export const LOOP_KINDS = ['day', 'night', 'neon'];
+export const LOOP_KINDS = ['day', 'night', 'neon', 'barrel'];
 export const LOOP_CALLS = 2;
 /**
  * Tope de triángulos por looping (con los cheurones). Hoy: unos 3.300 en Bajo, 4.950 en Medio y 6.600 en Alto.
@@ -156,9 +160,14 @@ const OUTWARD = (() => {
   });
 })();
 
+/** ¿Está p más cerca de a que de c? */
+const nearer = (p, a, c) => Math.hypot(...sub(p, a)) < Math.hypot(...sub(p, c));
+
 function lane(b, sl, s, accent) {
   const alt = s.curbAlt == null ? paint(accent, s.glow) : paint(s.curbAlt, s.kind === 'neon' ? s.glow * 0.6 : 0);
   const curb = paint(s.curb), glowLine = s.kind === 'day' ? 0 : s.glow * 0.4;
+  // tonel: la superficie de cada vértice (césped o tabla), con la veta a lo largo de la vuelta
+  const surf = s.kind === 'barrel' ? rusticSurf(b) : null;
   const colorOf = (role, k) => {
     const striped = Math.floor((sl[k].s + sl[k + 1].s) / 2 / STRIPE) % 2 === 1;
     switch (role) {
@@ -176,8 +185,13 @@ function lane(b, sl, s, accent) {
       const A = sl[k], B = sl[k + 1];
       const nA = add(mul(A.L, nu), A.N, nv), nB = add(mul(B.L, nu), B.N, nv);
       const p0 = at(A, u0, v0), p1 = at(A, u1, v1), q0 = at(B, u0, v0), q1 = at(B, u1, v1);
-      smoothTri(b, p0, p1, q0, nA, nA, nB, c);
-      smoothTri(b, p1, q1, q0, nA, nB, nB, c);
+      const write = () => {
+        smoothTri(b, p0, p1, q0, nA, nA, nB, c);
+        smoothTri(b, p1, q1, q0, nA, nB, nB, c);
+      };
+      if (!surf) write();
+      else if (role === 'bed' || role === 'line') surf.as(SURF.turf, write, (p) => [nearer(p, B.C, A.C) ? B.s : A.s, dot(sub(p, A.C), A.L)]);
+      else surf.as(SURF.wood, write, (p) => [nearer(p, B.C, A.C) ? B.s : A.s, 0.5], Math.floor((A.s + B.s) / 2 / STRIPE));
     });
   }
   // tapas en las bocas
@@ -292,30 +306,35 @@ function plate(b, x, s, loop, plainPlate, { depth = 0.55, shift = 0 } = {}) {
 /**
  * Looping nuevo. loop = el de courses.js; style = attractionStyle(theme) (da la luz y los cheurones, como antes);
  * decor = ficha del tema (loopStyleOf). opts: index (orden del looping en el hoyo), outReach, plainPlate y blocks(cam,
- * ball), como buildLoop. Devuelve { group, main, chevrons, light, update(t, ball, cam) }.
+ * ball), como buildLoop; ghost = opacidad al tapar la bola. Devuelve { group, main, chevrons, light, update(t, ball, cam) }.
  */
-export function makeLoop(loop, style, { level = 'medium', decor = null, index = 0, outReach, plainPlate = false, blocks = null } = {}) {
+export function makeLoop(loop, style, { level = 'medium', decor = null, index = 0, outReach, plainPlate = false, blocks = null, ghost = 0.1 } = {}) {
   const L = decorLevel(level), s = decor ?? FALLBACK.day;
-  const color = style.colors[index % style.colors.length], accent = s.colors[index % s.colors.length];
+  // tonel: las flechas, del color de la ficha (las de su estilo de atracciones, rojas y azules, no se leen en el césped)
+  const color = s.kind === 'barrel' ? s.sign : style.colors[index % style.colors.length], accent = s.colors[index % s.colors.length];
   const sl = slicesOf(loop, SLICES[L]);
   const g = new THREE.Group();
   g.name = 'loop';
 
   const b = new DecorBuilder();
   lane(b, sl, s, accent);
-  rails(b, sl, s, L, accent);
-  spine(b, sl, s, L);
-  crown(b, sl, s, accent);
-  bulbs(b, sl, s);
+  const barrel = s.kind === 'barrel';
+  if (barrel) buildBarrel(b, loop, s, L);
+  else {
+    rails(b, sl, s, L, accent);
+    spine(b, sl, s, L);
+    crown(b, sl, s, accent);
+    bulbs(b, sl, s);
+  }
   const first = sl[0], last = sl[sl.length - 1];
-  for (const x of [first, last]) {
+  for (const x of barrel ? [] : [first, last]) {
     bollards(b, x, s, accent);
     // como antes: opts.outReach acorta la placa de entrada por fuera (hoyo 15)
     const out = x === first && outReach !== undefined ? outReach : null;
     plate(b, x, s, loop, plainPlate, out === null ? {} : { depth: 0.275 + out, shift: (out - 0.275) / 2 });
   }
-  const mat = glowLambert();
-  const main = new THREE.Mesh(b.geometry(), mat);
+  const mat = barrel ? rusticMaterial(L) : glowLambert();
+  const main = new THREE.Mesh(barrel ? rusticGeometry(b) : b.geometry(), mat);
   main.name = 'loop-body';
   main.castShadow = main.receiveShadow = true;
   g.add(main);
@@ -372,7 +391,7 @@ export function makeLoop(loop, style, { level = 'medium', decor = null, index = 
       chevronTex.offset.y = -t * 1.6;
       if (!blocks) return;
       const hidden = !!ball && !!cam && blocks(cam, ball);
-      amount += ((hidden ? 0.1 : 1) - amount) * 0.2;
+      amount += ((hidden ? ghost : 1) - amount) * 0.2;
       fade(amount);
       if (light) light.intensity = baseLightIntensity * (0.1 + (0.9 * (amount - 0.1)) / 0.9);
     },

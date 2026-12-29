@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DT, isMoving, quantizeShot, segmentsOf, shotVelocity, step } from '../src/game/physics.js';
 import { replayHole } from '../src/game/replay.js';
-import { COURSES } from '../src/game/courses.js';
+import { ANTES as COURSES } from './helpers/catalog.js';
 import { RemoteBall, cleanShots, mergeShots, newFeed } from '../src/game/remoteBall.js';
 import { buildRoster, humanLeaders, liveStandings, roundComplete, roundReady, seededRng } from '../src/match/liveRules.js';
 

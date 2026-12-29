@@ -1,6 +1,6 @@
 # Prompt 2 — Popup épico de bienvenida + tutorial por pasos
 
-Trabaja **siempre en la rama `la-chaqueta-bionica` y en su worktree de siempre** (`C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica`; la rama ya está sacada ahí, no la saques en la carpeta de `main` ni crees otro worktree ni otra rama). Si la sesión corre en otro sitio (nube), trabaja en `la-chaqueta-bionica` igualmente. Antes de tocar nada: `git fetch origin la-chaqueta-bionica && git pull origin la-chaqueta-bionica`. Commits y push solo a `la-chaqueta-bionica`; nunca a `main` ni a `la-yuinta-mangante` salvo que se pida. pnpm siempre.
+Soy Gonzalo. Trabaja en mi rama según `CLAUDE.md` (`la-yuinta-mangante`: fetch, checkout y pull antes de tocar nada). pnpm siempre.
 
 **Depende del prompt 1** (verificación de email). Antes de empezar, busca en el código cómo se marca que el usuario «acaba de verificar» (flag de `sessionStorage`, parámetro de arranque o similar; mira `src/account/`, `src/backend/supabase.js` y `02-DOCS/wiki/ftd/auth-email-password.md`). Si no existe todavía, para y dímelo.
 
@@ -43,4 +43,4 @@ Pasos cortos (una frase + ilustración/animación), con barra de progreso, «Sig
 - `pnpm test` y `pnpm run build` en verde.
 - Captura con Playwright el popup y 2-3 pasos en Desktop (1280×800) y móvil (390×844) y enséñamelas.
 - Documenta la feature en `02-DOCS/wiki/ftd/tutorial-bienvenida.md` (formato de las otras FTD: Intent, Scope, Checklist, Evidence, Next) y enlázala en `02-DOCS/wiki/index.md` si procede.
-- Commits en `la-chaqueta-bionica`. Sin PR salvo que lo pida.
+- Commits en mi rama. Sin PR salvo que lo pida.

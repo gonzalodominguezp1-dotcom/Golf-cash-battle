@@ -1,6 +1,6 @@
 # Prompt 7 — Zoom con pellizco en móvil, rueda = zoom en Desktop y menos tiros sin querer
 
-Trabaja **siempre en la rama `la-chaqueta-bionica` y en su worktree de siempre** (`C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica`; la rama ya está sacada ahí, no la saques en la carpeta de `main` ni crees otro worktree ni otra rama). Si la sesión corre en otro sitio (nube), trabaja en `la-chaqueta-bionica` igualmente. Antes de tocar nada: `git fetch origin la-chaqueta-bionica && git pull origin la-chaqueta-bionica`. Commits y push solo a `la-chaqueta-bionica`; nunca a `main` ni a `la-yuinta-mangante` salvo que se pida. pnpm siempre.
+Soy Gonzalo. Trabaja en mi rama según `CLAUDE.md` (`la-yuinta-mangante`: fetch, checkout y pull antes de tocar nada). pnpm siempre.
 
 **Va después del prompt 6** (controles muertos en móvil): toca el mismo bloque de entrada de `src/game/GolfGame.js`. Si el arreglo del prompt 6 no está en la rama, avísame antes de empezar.
 
@@ -46,4 +46,4 @@ Propón e implementa una combinación razonable (explica cada una):
 - Prueba Playwright con móvil emulado (`hasTouch`) simulando dos dedos (CDP `Input.dispatchTouchEvent`) para comprobar que el pellizco cambia `zoomLevel` y no tira.
 - `tests/desktop-controls.test.js` y los de ajustes adaptados y en verde. `pnpm test` y `pnpm run build` en verde.
 - Checklist para probar en un móvil real (pellizco, toque corto en la bola no tira, cancelar volviendo a la bola) y en Desktop (rueda y trackpad).
-- Commits en `la-chaqueta-bionica`. Sin PR salvo que lo pida.
+- Commits en mi rama. Sin PR salvo que lo pida.

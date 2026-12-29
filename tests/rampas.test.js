@@ -8,7 +8,9 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 const THREE = await import('three');
 const { RAMP_CALLS, RAMP_FICHAS, RAMP_KINDS, RAMP_SURF, RAMP_TRIS, makeRamp, rampRotation, rampSize, rampStyleOf } = await import('../src/game/render/assets/rampas.js');
 const { rampHeight } = await import('../src/game/physics.js');
-const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
+// el laboratorio enseña solo hoyos en juego
+const { COURSES: JUEGO } = await import('../src/game/courses.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { qualityPreset } = await import('../src/game/render/quality.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
@@ -17,7 +19,7 @@ await import('../src/lab/assets/rampasEjemplos.js');
 
 const LEVELS = ['low', 'medium', 'high'];
 const SEEDS = Array.from({ length: 30 }, (_, i) => 1 + i * 7919);
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 const WITH_RAMPS = ALL.filter((c) => c.ramps?.length);
 const RAMP_THEMES = [...new Set(WITH_RAMPS.map((c) => c.theme))];
 
@@ -50,7 +52,7 @@ function insideWedge(p, W, L, h, slab, inset) {
 }
 
 test('fichas: cada tema con rampas tiene la suya, completa y sin compartir objetos', () => {
-  assert.deepEqual(RAMP_THEMES.sort(), ['caldera', 'glacier', 'heaven', 'jungle', 'meadowDay', 'space', 'stadium', 'volcano']);
+  assert.deepEqual(RAMP_THEMES.sort(), ['barco', 'caldera', 'fortaleza', 'galaxia', 'glacier', 'granCanon', 'heaven', 'jungle', 'mansion', 'meadowDay', 'skyIsles', 'space', 'stadium', 'volcano']);
   const keys = Object.keys(RAMP_FICHAS.caldera).sort();
   for (const id of RAMP_THEMES) {
     const s = RAMP_FICHAS[id];
@@ -183,8 +185,8 @@ test('sombreador: los puntos de enganche existen y cada tipo y calidad tiene su 
     assert.equal(mat.defines.RAMP_Q, { low: 0, medium: 1, high: 2 }[level]);
     keys.add(mat.customProgramCacheKey());
   }
-  // basalto (caldera y volcano), madera, hielo y estadio, por 3 calidades
-  assert.equal(keys.size, 12);
+  // basalto (caldera y volcano), madera, hielo, estadio, tablones (granCanon) y el puente de la mansión, por 3 calidades
+  assert.equal(keys.size, 18);
 });
 
 test('update(t) solo mueve el tiempo del sombreador', () => {
@@ -201,7 +203,7 @@ test('laboratorio: 30 semillas, determinista, sin tiradas de rng, solo en los te
   for (const [id, theme] of Object.entries(THEMES)) {
     for (const level of LEVELS) {
       const preset = { level, ...qualityPreset(level), sceneTheme: theme };
-      const has = RAMP_THEMES.includes(id);
+      const has = JUEGO.some((c) => c.theme === id && c.ramps?.length);
       let first = null;
       for (const seed of SEEDS) {
         let draws = 0;
@@ -224,6 +226,19 @@ test('laboratorio: 30 semillas, determinista, sin tiradas de rng, solo en los te
         neu.userData.wall.update(1.2);
         old.userData.wall.update(1.2);
       }
+    }
+  }
+});
+
+test('ninguna definición del sombreador vale false: three no la escribe y la rampa no se pinta', async () => {
+  const { makeRamp, RAMP_KINDS, RAMP_FICHAS } = await import('../src/game/render/assets/rampas.js');
+  for (const kind of RAMP_KINDS) {
+    const style = { ...Object.values(RAMP_FICHAS)[0], kind };
+    for (const level of ['low', 'medium', 'high']) {
+      const ramp = makeRamp({ x: 0, z: 0, w: 2, d: 3, h: 0.5, dir: [0, -1] }, { level, style });
+      ramp.group.traverse((o) => {
+        for (const [name, v] of Object.entries(o.material?.defines ?? {})) assert.notEqual(v, false, `${kind}/${level}: ${name}`);
+      });
     }
   }
 });

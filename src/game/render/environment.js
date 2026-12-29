@@ -7,6 +7,7 @@ import { quality } from './quality.js';
 import { makeRoundTree } from './assets/roundTree.js';
 import { detailOak, setOakSight } from './assets/oakDetail.js';
 import { oakSightFocus } from './assets/oakSight.js';
+import { makeBounceTree } from './assets/arbolMuerto.js';
 import { makePine } from './assets/pine.js';
 import { makePalm } from './assets/palm.js';
 import { makeShrub } from './assets/shrub.js';
@@ -38,6 +39,9 @@ import { BACK_VOLCANO_MOUTH, makeBackVolcano } from './assets/volcanFondo.js';
 import { makeStars } from './assets/estrellas.js';
 import { makeMotes } from './assets/motas.js';
 import { makeDecorClouds } from './assets/nubesDecor.js';
+import { makeCloudSea, SKY_EVEN } from './assets/marNubes.js';
+import { makeMistSea } from './assets/marNiebla.js';
+import { reducedMotion } from './skins/fxRules.js';
 import { makeMountains } from './assets/montanas.js';
 import { neonGlowAttribute, neonRelief, neonTerrainMaterial } from './assets/neonTerrain.js';
 import { lushMountains, makeGrassClump, makeLushCloud, meadowGroundTexture } from './lushEnvironment.js';
@@ -72,7 +76,7 @@ const fbm = (x, z) => noise(x, z) * 0.6 + noise(x * 2.1, z * 2.1) * 0.28 + noise
 export function courseBounds(course) {
   const pts = [course.outline, ...(course.tiers ?? []).map((t) => t.poly)].flat();
   const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
-  const maxY = Math.max(0, ...(course.tiers ?? []).map((t) => t.h));
+  const maxY = Math.max(0, ...(course.tiers ?? []).map((t) => t.h), ...(course.levels ?? []).map((l) => l.h));
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs), maxY };
 }
 
@@ -148,6 +152,7 @@ export function buildEnvironment(scene, course, theme, rng) {
           float s = max(dot(d, sunDir), 0.0);
           col += sunColor * (pow(s, 600.0) * 1.5 + pow(s, 12.0) * 0.25 * glow + pow(s, 3.0) * 0.12 * (glow - 1.0));
           gl_FragColor = vec4(col, 1.0);
+          ${theme.skyEven ? SKY_EVEN : ''}
         }`,
     }),
   );
@@ -286,7 +291,7 @@ export function buildEnvironment(scene, course, theme, rng) {
   // el modelo glTF del hoyo asienta sus estructuras (nodos vis_struct_*) en este terreno (courseModel.js)
   scene.userData.terrainHeightAt = heightAt;
   for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
-  if (grounded && !course.noCup && !course.race) {
+  if (grounded && !course.race) {
     // sin losa debajo, el terreno se vería dentro del agujero: se hunden los
     // vértices de las celdas que tocan el hoyo (quedan tapados por el green)
     const [hx, hz] = course.cup, cell = (size / seg) * (focus ? TERRAIN_FOCUS : 1) + CUP_R + 0.02;
@@ -522,6 +527,13 @@ export function buildEnvironment(scene, course, theme, rng) {
     // Con su propio rng: no gasta tiradas del decorado (lo de detrás sale igual)
     const { leaves, bark } = roundTreePalette(theme);
     course.trees.forEach((t, i) => {
+      if (theme.decor?.deadTree) { // La Mansión Encantada: árbol muerto con cara (assets/arbolMuerto.js)
+        const dead = makeBounceTree(t, theme.decor.deadTree);
+        dead.position.set(t.x, 0, t.z);
+        dead.userData.gcbLayer = 'bounceTree'; // fuera de la capa `decor`: el modelo del hoyo no lo oculta
+        scene.add(dead);
+        return;
+      }
       // siempre en Alto (con las tarjetas de hojas que rompen la silueta): es un solo árbol y se ve de cerca
       const oak = detailOak(makeRoundTree(mulberry32(OAK_SEED + i), 'high', bark === undefined ? { leaves, variant: 2 } : { leaves, bark, variant: 2 }));
       oak.scale.setScalar(t.r * OAK_SCALE_PER_R);
@@ -530,8 +542,10 @@ export function buildEnvironment(scene, course, theme, rng) {
     });
     // la copa no tapa el rincón del hoyo ni la bola (assets/oakSight.js): el foco se pone en cada frame, así manda
     // el hoyo que se juega aunque haya otro montado (los materiales del roble son compartidos)
-    const sight = oakSightFocus(course, bounds, heightAt);
-    animated.push((t, dt, ball) => setOakSight(sight, ball));
+    if (!theme.decor?.deadTree) {
+      const sight = oakSightFocus(course, bounds, heightAt);
+      animated.push((t, dt, ball) => setOakSight(sight, ball));
+    }
   }
   // --- orillas del río: piedras, juncos y nenúfares (solo cerca: de lejos no se ven) ---
   if (river) {
@@ -650,6 +664,22 @@ export function buildEnvironment(scene, course, theme, rng) {
       rng, level: q.lod, style: look.clouds, sunDir: theme.sunDir,
       center: [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2],
     })));
+  }
+
+  // mar de nubes (assets/marNubes.js): debajo y alrededor de un hoyo que flota. Con capa propia: el modelo no lo oculta
+  if (theme.cloudSea) {
+    const sea = makeCloudSea({
+      rng, level: q.lod, style: theme.cloudSea, horizon: theme.skyHorizon, sunDir: theme.sunDir,
+      center: [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2],
+    });
+    sea.group.userData.gcbLayer = 'cloudsea';
+    addDecor(sea);
+  }
+  // manto de niebla por debajo de la pista (assets/marNiebla.js; nada en Bajo). La misma capa: alrededor, no sale en el minimapa
+  if (theme.mistSea) {
+    const mist = makeMistSea({ rng, level: q.lod, style: theme.mistSea, center: [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2], still: reducedMotion() });
+    if (mist) mist.group.userData.gcbLayer = 'cloudsea';
+    addDecor(mist);
   }
 
   if (theme.stars) {

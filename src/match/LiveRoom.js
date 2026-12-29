@@ -1,3 +1,4 @@
+import { mergeSamples } from '../game/race/raceGhost.js';
 import { mergeShots, newFeed } from '../game/remoteBall.js';
 
 /**
@@ -19,6 +20,7 @@ export class LiveRoom {
     this.channel = db.channel(`golf:${matchId}`, { config: { broadcast: { self: false } } });
     this.channel
       .on('broadcast', { event: 'shot' }, ({ payload }) => this.receiveShots(payload))
+      .on('broadcast', { event: 'drive' }, ({ payload }) => this.receiveDrive(payload))
       .on('broadcast', { event: 'done' }, ({ payload }) => this.receiveDone(payload))
       .subscribe();
   }
@@ -36,6 +38,14 @@ export class LiveRoom {
   receiveShots(p) {
     if (!this.#valid(p)) return;
     mergeShots(this.feed(p.seat, p.hole), p.shots);
+  }
+
+  /** Modo carrera: posiciones de otro jugador (src/game/race/raceGhost.js). */
+  receiveDrive(p) {
+    if (!this.#valid(p)) return;
+    const f = this.feed(p.seat, p.hole);
+    mergeSamples(f.samples, p.s);
+    if (p.end === true) f.ended = true;
   }
 
   receiveDone(p) {
@@ -57,6 +67,10 @@ export class LiveRoom {
 
   sendShots(hole, shots) {
     this.#send('shot', { hole, shots });
+  }
+
+  sendDrive(hole, s, end) {
+    this.#send('drive', { hole, s, end });
   }
 
   sendDone(hole, { shots, strokes, sunk, sunkTick, dq }) {

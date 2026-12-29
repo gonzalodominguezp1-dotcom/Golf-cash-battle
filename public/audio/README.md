@@ -27,6 +27,15 @@ Bucles de 20-30 s, entre 40 y 150 KB cada uno, en formato `.ogg`:
 
 - `sfx/crowd-cheer.ogg`: aplauso y vítores de público, 2-4 s.
 
+## Sonido propio de un tema
+
+Un tema de `src/game/themes.js` puede llevar, además de `sound` (ambiente):
+
+- `sfxSet`: conjunto que sustituye efectos globales. Hoy solo existe `'arcade'`. Lo que el conjunto no tenga suena con el global.
+- `music`: pista del hoyo. `'arcade'` se compone por código; otro nombre busca `music/<nombre>.mp3`. Sin `music`, suena `game`.
+
+Todo se escucha en `/audio-lab.html`.
+
 ## Si falta un archivo
 
 No pasa nada. Si un archivo no está, el juego sigue sonando con la síntesis actual, sin error en consola ni fallo visible.

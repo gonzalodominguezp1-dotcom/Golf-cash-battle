@@ -295,11 +295,11 @@ export class Progress {
 }
 
 /**
- * Embocada real: hoyo terminado metiendo la bola, con 1..MAX_STROKES_PER_HOLE-1 golpes.
+ * Embocada real: hoyo terminado metiendo la bola, con menos de MAX_STROKES_PER_HOLE golpes (0 es el pleno de La Ruleta).
  * Quien no emboca (límite de golpes o tiempo) se anota el máximo, así que strokes >= máximo
  * no cuenta (un hoyo embocado justo en el golpe 8 es indistinguible y se descarta).
  */
-export const isSunk = (h) => h.strokes > 0 && h.strokes < MAX_STROKES_PER_HOLE;
+export const isSunk = (h) => h.strokes >= 0 && h.strokes < MAX_STROKES_PER_HOLE;
 
 function newDeviceId() {
   const c = globalThis.crypto;

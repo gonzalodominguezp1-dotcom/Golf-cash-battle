@@ -21,11 +21,13 @@ export const RAMP_SURF = Object.freeze({ deck: 0, edge: 1, under: 2, support: 3,
 /** Triángulos por rampa (iguales en las tres calidades) y llamadas de dibujo. */
 export const RAMP_TRIS = 16;
 export const RAMP_CALLS = 1;
-export const RAMP_KINDS = Object.freeze(['basalt', 'wood', 'ice', 'stadium']);
+export const RAMP_KINDS = Object.freeze(['basalt', 'wood', 'ice', 'stadium', 'timber', 'bridge']);
 
 /**
  * Fichas por tema (se pasarán a themeDecor.js como `ramp`). Una ficha completa por tema, sin herencia.
- * kind: 'basalt' | 'wood' | 'ice' | 'stadium'. Colores en hex. slab/inset en metros. speed: m/s de las flechas.
+ * kind: 'basalt' | 'wood' | 'ice' | 'stadium' | 'timber' (tablones entre dos largueros con pletinas: stripeA larguero,
+ * stripeB hueco en sombra, accent hierro) | 'bridge' (tablas de puente viejo y partido: stripeA madera astillada, clara;
+ * stripeB hueco en sombra, accent hierro de los clavos). Colores en hex. slab/inset en metros. speed: m/s de las flechas.
  */
 // las fichas viven en themeDecor.js (theme.decor.ramp): aquí solo se leen, por id de tema
 export const RAMP_FICHAS = Object.fromEntries(Object.entries(THEME_DECOR).filter(([, d]) => d.ramp).map(([id, d]) => [id, d.ramp]));
@@ -169,10 +171,96 @@ const KIND_GLSL = {
   `,
 };
 
+KIND_GLSL.timber = /* glsl */ `
+    if (vSurf < 0.5) {
+      // tablones de lado a lado con veta y dos clavos, entre dos largueros a lo largo
+      float beamW = 0.11, side = uRamp.x * 0.5 - abs(u);
+      float k = floor(v / 0.17), fv = fract(v / 0.17), h = rHash(vec2(k, uRamp.w));
+      float rail = step(side, beamW);
+      vec3 plank = col * (0.8 + 0.32 * h);
+      #if RAMP_Q >= 1
+        plank *= 0.93 + 0.07 * sin(v * 160.0 + sin(u * 5.0 + h * 40.0) * 2.2) * (0.6 + 0.4 * h);
+        plank = mix(plank, uSeam, 1.0 - smoothstep(0.02, 0.09, min(fv, 1.0 - fv)));
+        vec2 nail = vec2(side - beamW - 0.05, (fv - 0.5) * 0.17);
+        plank = mix(plank, uAccent, 1.0 - smoothstep(0.009, 0.014, length(nail)));
+      #endif
+      vec3 beam = uStripeA;
+      #if RAMP_Q >= 1
+        beam *= 0.92 + 0.08 * sin(side * 210.0 + sin(v * 3.0 + uRamp.w) * 3.0);
+        // sombra del larguero sobre las tablas
+        plank *= 1.0 - 0.45 * (1.0 - smoothstep(beamW, beamW + 0.035, side));
+      #endif
+      col = mix(plank, beam, rail);
+      // pletinas de hierro que cosen el larguero en las dos puntas y en el medio
+      float strap = rail * step(min(min(abs(v - 0.12), abs(v - uRamp.y * 0.5)), abs(v - uRamp.y + 0.06)), 0.035);
+      col = mix(col, uAccent, strap);
+      #if RAMP_Q >= 1
+        float bolt = 1.0 - smoothstep(0.011, 0.016, length(vec2(side - beamW * 0.5, min(min(abs(v - 0.12), abs(v - uRamp.y * 0.5)), abs(v - uRamp.y + 0.06)))));
+        col = mix(col, uAccent * 1.9, bolt * rail);
+      #endif
+    } else if (vSurf < 1.5 || (vSurf > 3.5 && vSurf < 4.5)) {
+      // canto: la tabla del larguero; en el labio, una pletina con remaches
+      col = uStripeA * 0.86;
+      #if RAMP_Q >= 1
+        col *= 0.92 + 0.08 * sin(y * 190.0 + sin((u + v) * 4.0) * 2.0);
+      #endif
+      if (vSurf > 3.5) {
+        col = uAccent;
+        float bolt = 1.0 - smoothstep(0.011, 0.016, length(vec2((fract(u / 0.2) - 0.5) * 0.2, y - uRamp.z + 0.035)));
+        col = mix(col, uAccent * 1.9, bolt);
+      }
+    } else if (vSurf > 2.5) {
+      // bastidor: postes y tirantes de madera sobre el hueco en sombra
+      float s = (vSurf > 4.5 ? u : v) / 0.46, f = fract(s);
+      float post = step(min(f, 1.0 - f) * 0.46, 0.045);
+      float brace = step(abs(f - clamp(y / max(uRamp.z, 0.01), 0.0, 1.0)) * 0.46, 0.035);
+      float sill = step(y, 0.05);
+      col = mix(uStripeB, col * (0.8 + 0.2 * post), max(max(post, brace), sill));
+    } else col = uStripeB;
+  `;
+
+KIND_GLSL.bridge = /* glsl */ `
+    // puente viejo: tablas torcidas, cada una de su largo, con huecos en sombra, clavos de hierro y la punta partida en astillas
+    float side = uRamp.x * 0.5 - abs(u);
+    float w = v + u * 0.05 * sin(uRamp.w), k = floor(w / 0.2), fv = fract(w / 0.2), h = rHash(vec2(k, uRamp.w)), g = rHash(vec2(k, uRamp.w + step(0.0, u) * 9.0 + 3.0));
+    if (vSurf < 0.5) {
+      vec3 plank = col * (0.72 + 0.5 * h);
+      #if RAMP_Q >= 1
+        // veta gris de madera a la intemperie y alguna raja
+        plank *= 0.88 + 0.14 * sin(w * 150.0 + sin(u * 4.0 + h * 40.0) * 2.6);
+        plank = mix(plank, vec3(dot(plank, vec3(0.33))) * 1.15, 0.35 * g);
+        float crack = step(0.55, h) * (1.0 - smoothstep(0.004, 0.012, abs((fv - 0.5) * 0.2 + 0.02 * sin(u * 9.0 + h * 20.0)))) * step(side, 0.2 + 0.5 * g);
+        plank = mix(plank, uSeam, crack * 0.85);
+      #endif
+      // clavos: dos por punta
+      float nail = 1.0 - smoothstep(0.012, 0.018, length(vec2(side - 0.17, (abs(fv - 0.5) - 0.22) * 0.2)));
+      plank = mix(plank, uAccent, nail);
+      // hueco entre tablas y puntas de distinto largo
+      float gap = max(1.0 - smoothstep(0.035, 0.075, min(fv, 1.0 - fv)), 1.0 - smoothstep(0.0, 0.012, side - 0.09 * g * g - 0.012 * abs(fract(w * 21.0) - 0.5)));
+      col = mix(plank, uStripeB, gap);
+      // la punta partida: astillas claras que entran en la tabla
+      float tooth = abs(fract(u * 7.0 + 0.3 * sin(u * 19.0)) - 0.5) * 2.0;
+      float raw = step(uRamp.y - 0.045 - 0.13 * tooth * (0.5 + 0.5 * rHash(vec2(floor(u * 7.0), uRamp.w))), v);
+      col = mix(col, uStripeA * (0.85 + 0.2 * sin(u * 170.0)), raw);
+      glow += uStripeA * uAccentGlow * raw;
+    } else if (vSurf > 3.5 && vSurf < 4.5) {
+      col = uStripeA * (0.7 + 0.3 * step(0.4, fract(u * 23.0 + 0.4 * sin(y * 60.0))));
+      glow += uStripeA * uAccentGlow;
+    } else if (vSurf < 1.5) {
+      // canto: la testa de cada tabla y, entre ellas, el hueco
+      col = mix(col * (0.75 + 0.45 * h), uStripeB, 1.0 - smoothstep(0.035, 0.075, min(fv, 1.0 - fv)));
+    } else if (vSurf > 2.5) {
+      // pilotes sueltos sobre la sombra, con un travesaño
+      float f = fract((vSurf > 4.5 ? u : v) / 0.42);
+      float post = step(min(f, 1.0 - f) * 0.42, 0.05), beam = step(abs(y - uRamp.z * 0.45), 0.025);
+      col = mix(uStripeB, col, max(post, beam));
+    } else col = uStripeB;
+  `;
+
 // Flechas que corren hacia el labio por la cubierta (todas las clases); se dejan 0,15 m a cada lado, como antes.
 const ARROW_GLSL = /* glsl */ `
   if (vSurf < 0.5) {
-    float inner = step(abs(u), uRamp.x * 0.5 - 0.15) * step(0.12, v) * step(v, uRamp.y - 0.12);
+    float inner = step(abs(u), uRamp.x * 0.5 - (RAMP_TIMBER == 1 ? 0.24 : 0.15)) * step(0.12, v) * step(v, uRamp.y - 0.12);
     float c = fract((v + abs(u) * 0.7 - uTime * uSpeed) / 0.42);
     float a = smoothstep(0.5, 0.54, c) * (1.0 - smoothstep(0.76, 0.8, c)) * inner;
     col = mix(col, uArrow, a);
@@ -194,7 +282,7 @@ function rampMaterial(s, kind, q, W, L, h, seed) {
     uStripeB: { value: new THREE.Color(s.stripeB) },
     uSeam: { value: new THREE.Color(s.seam) },
   };
-  mat.defines = { RAMP_Q: q };
+  mat.defines = { RAMP_Q: q, RAMP_TIMBER: kind === 'timber' || kind === 'bridge' ? 1 : 0 };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader

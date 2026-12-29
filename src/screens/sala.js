@@ -11,6 +11,8 @@ import { fromWire } from '../progress/avatar.js';
 import { backFloatButton, bindBackFloat, reasonDialog } from './components.js';
 import { computeLocks } from './hubRules.js';
 import { openInviteDialog } from './inviteDialog.js';
+import { openRaceTrackDialog } from './raceTrackDialog.js';
+import { preselectedRaceTrack, preselectRaceTrack } from '../game/race/raceTracks.js';
 import { openMemberMenu } from './memberMenu.js';
 import { openReportDialog } from './reportDialog.js';
 import { mountPartyPanel } from './partyPanel.js';
@@ -36,7 +38,7 @@ export async function mount(root, ctx) {
   const watch = ctx.partyWatch;
   const hasName = Boolean(account?.profile?.username);
   let gone = false, sc = null, panel = null, replay = null;
-  let raceRoom = null, raceFor = null, invite = null, menu = null, menuSig = '', reportDlg = null, rooms = null, roomsState = 'loading', roomsRun = 0, notice = '', sawPending = false;
+  let raceRoom = null, raceFor = null, raceDlg = null, invite = null, menu = null, menuSig = '', reportDlg = null, rooms = null, roomsState = 'loading', roomsRun = 0, notice = '', sawPending = false;
 
   ctx.leavePlay?.(); // al entrar: cerrar final y sala en vivo, liberar la partida (como Mesas)
 
@@ -281,34 +283,50 @@ export async function mount(root, ctx) {
   }
 
   // ---------- carrera en sala ----------
-  // un canal por sala; cualquiera pulsa «Empezar» y todos arrancan la misma carrera (misma semilla)
-  const startRace = (seed, order) => {
+  // un canal por sala; cualquiera pulsa «Empezar», elige mapa y todos arrancan la misma carrera (mismo circuito y semilla)
+  function closeRaceDialog(opts) { raceDlg?.close(opts); raceDlg = null; }
+  const startRace = (seed, order, track) => {
     const room = raceRoom;
     if (!room || !ctx.actions.playRaceRoom) return;
+    closeRaceDialog({ restoreFocus: false }); // otro miembro pudo empezar con la ventana abierta
     raceRoom = null; raceFor = null; room.onStart = null; // el canal pasa a la carrera, que lo cierra al acabar
-    ctx.actions.playRaceRoom({ room, seed, order, members: party()?.members ?? [] });
+    preselectRaceTrack(track);
+    ctx.actions.playRaceRoom({ room, seed, order, track, members: party()?.members ?? [] });
   };
+  function pickRace() {
+    // el foco vuelve al botón vigente (la caja se repinta); si quedó apagado o ya no está, a un elemento estable
+    const back = { focus: () => (root.querySelector('[data-sala-race-go]:not([disabled])') ?? root.querySelector('[data-party-add]') ?? root.querySelector('[data-sala-refresh]'))?.focus?.({ preventScroll: true }) };
+    raceDlg = (ctx.openRaceTrackDialog ?? openRaceTrackDialog)({
+      scope: sc, doc: scope.doc, selected: preselectedRaceTrack(), calm: Boolean(calmClass), returnTo: back,
+      onPick: (track) => {
+        raceDlg = null;
+        if (gone || !raceRoom || (party()?.members.length ?? 0) < 2) return;
+        ctx.sfx?.tap?.();
+        const seed = Date.now();
+        const order = party().members.map((m) => m.name);
+        raceRoom.start(seed, order, track);
+        startRace(seed, order, track);
+      },
+    });
+  }
   function syncRace() {
     const p = party();
     const box = root.querySelector('[data-sala-race]');
-    if (!p || !backend?.db || !box || gone) { if (box) box.innerHTML = ''; return; }
+    if (!p || !backend?.db || !box || gone) { if (box) box.innerHTML = ''; closeRaceDialog(); return; }
     if (raceFor !== p.id) {
+      closeRaceDialog(); // era de la sala anterior
       raceRoom?.close();
       const me = p.members.find((m) => m.me);
       raceFor = p.id;
       raceRoom = new RaceRoom(backend.db, p.id, me?.name ?? '', ctx.mySkin?.());
-      raceRoom.onStart = ({ seed, order }) => { if (!gone) startRace(seed, order); };
+      raceRoom.onStart = ({ seed, order, track }) => { if (!gone) startRace(seed, order, track); };
     }
     const many = p.members.length >= 2;
     repaint('race', box, section('race', t('room.raceTitle'), `<p class="sub">${esc(t(many ? 'room.raceHint' : 'room.raceNeed'))}</p><ul class="sala-race-players">${p.members.map((m) => `<li>${avatarHtml({ size: 'sm', frame: frameById(m.frame), av: fromWire(m.avatar), initial: m.name })}<b>${esc(m.me ? t('race.you') : m.name)}</b></li>`).join('')}</ul><button type="button" class="primary" data-sala-race-go="1"${many ? '' : ' disabled'}>${esc(t('room.raceGo'))}</button>`), (el, bsc) => {
       const b = el.querySelector('[data-sala-race-go]');
-      if (b) bsc.on(b, 'click', () => {
-        const seed = Date.now();
-        const order = (party()?.members ?? []).map((m) => m.name);
-        raceRoom.start(seed, order);
-        startRace(seed, order);
-      });
+      if (b) bsc.on(b, 'click', pickRace);
     }, `${p.id}|${p.members.map((m) => `${m.name}:${m.frame?.id ?? m.frame ?? ''}`).join(',')}`);
+    if (!many) closeRaceDialog();
   }
 
   // ---------- pintado inicial ----------
@@ -352,6 +370,7 @@ export async function mount(root, ctx) {
       raceRoom?.close();
       replay?.stop();
       invite?.close({ restoreFocus: false });
+      closeRaceDialog({ restoreFocus: false });
       closeMenu({ restoreFocus: false });
       closeReport({ restoreFocus: false });
       replay = null;

@@ -2205,6 +2205,10 @@ html.has-mmb .notifs { top: calc(env(safe-area-inset-top, 0px) + 74px); }
   position: absolute;
   top: 72px;
   left: 50%;
+  /* una línea si cabe; si no (móvil estrecho), pasa a dos sin salirse */
+  width: max-content;
+  max-width: calc(100% - 32px);
+  text-align: center;
   transform: translateX(-50%);
   display: none;
   align-items: center;
@@ -2446,8 +2450,6 @@ html.has-mmb .notifs { top: calc(env(safe-area-inset-top, 0px) + 74px); }
   .ov-touch { display: inline; }
   .overview-banner {
     top: calc(env(safe-area-inset-top) + 92px);
-    max-width: calc(100% - 32px);
-    white-space: nowrap;
     border-radius: 16px;
     padding: 8px 16px;
     font-size: 13px;
@@ -2958,3 +2960,34 @@ html.has-mmb .notifs { top: calc(env(safe-area-inset-top, 0px) + 74px); }
 .is-portal .hud.hud-lean .pill.strokes b { color: var(--yellow, #ffd23f); margin-left: 4px; }
 /* portal en vertical: el logo va dibujado en la portada; Logros y Skins bajan para no taparlo */
 @media (orientation: portrait) { .is-portal .hub-mid { align-items: flex-end; padding-bottom: 14px; } }
+/* Minimapa (course.minimap): arriba a la izquierda, bajo el HUD; el resto de esquinas ya tiene botones.
+   Tocarlo lo amplía. --mini-max deja siempre a la vista el botón «Ver mapa» de debajo. */
+.minimap {
+  --mini-top: calc(env(safe-area-inset-top) + 70px);
+  --mini-max: calc(100vh - var(--mini-top) - 84px);
+  position: absolute;
+  top: var(--mini-top);
+  left: calc(env(safe-area-inset-left) + 24px);
+  z-index: 5;
+  width: min(168px, var(--mini-max));
+  aspect-ratio: 1;
+  padding: 4px;
+  border-radius: 16px;
+  background: rgba(11, 15, 21, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  touch-action: none;
+}
+.minimap canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+.minimap.big { width: min(480px, var(--mini-max)); background: rgba(11, 15, 21, 0.8); }
+.minimap.off { visibility: hidden; }
+.minimap:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+@media (max-width: 899px), (pointer: coarse) {
+  .minimap { --mini-top: calc(env(safe-area-inset-top) + 54px); --mini-max: calc(100vh - var(--mini-top) - 72px); left: calc(env(safe-area-inset-left) + 10px); width: min(116px, var(--mini-max)); }
+  /* en vertical, solo la mitad de arriba: la bola y su zona de arrastre quedan libres */
+  .minimap.big { width: min(calc(100vw - 20px), 42vh, var(--mini-max)); }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .minimap.big { width: var(--mini-max); }
+}

@@ -39,11 +39,11 @@ test('hay un único punto que pinta el resultado y lo usan práctica, en vivo y 
   assert.doesNotMatch(main, /class="(?:card )?(?:end-card|tiebreak-card|freeplay-result|standings)/);
 });
 
-test('el último hoyo va directo al final (sin «Ver resultado») y el desempate llega al final con distancias', () => {
+test('el último hoyo va directo al final (sin «Ver resultado») y el desempate llega al final con los resultados', () => {
   assert.match(body('playHole'), /onLast: \(\) => afterLastHole\(match\)/);
   assert.ok(!main.includes('Ver resultado'));
-  assert.match(body('playTiebreak'), /showResults\(match, distances\)/);
-  assert.match(body('simulateTiebreak'), /showResults\(match, distances\)/);
+  assert.match(body('playTiebreak'), /showResults\(match, scores\)/);
+  assert.match(body('simulateTiebreak'), /showResults\(match, scores\)/);
 });
 
 test('la pausa y el resultado se sueltan con el juego: releasePlay y keepPlay cierran el resultado', () => {
@@ -62,7 +62,7 @@ test('dinero y XP pasan por los cierres de una sola vez (matchClose.js)', () => 
 
 test('el final del desempate local y el del hoyo por tiempo usan playScope; el desempate se cierra antes de su espera', () => {
   const tie = body('playTiebreak');
-  assert.ok(tie.indexOf('settleLocalMatch(match, distances, recordMatch)') >= 0 && tie.indexOf('settleLocalMatch(') < tie.indexOf('playScope.timeout('), 'se cierra antes de la espera de 1400 ms');
+  assert.ok(tie.indexOf('settleLocalMatch(match, scores, recordMatch)') >= 0 && tie.indexOf('settleLocalMatch(') < tie.indexOf('playScope.timeout('), 'se cierra antes de la espera de 1400 ms');
   assert.doesNotMatch(tie, /setTimeout\(/);
   assert.doesNotMatch(body('playScreen'), /setTimeout\(\(\) => finish/);
 });

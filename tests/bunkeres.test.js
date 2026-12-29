@@ -8,7 +8,10 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 
 const THREE = await import('three');
 const { BUNKER_CALLS, BUNKER_DECO_THEMES, BUNKER_FADE, BUNKER_FICHAS, BUNKER_PROGRAM, bunkerCorner, bunkerGeometry, bunkerRings, bunkerStyleOf, makeBunker } = await import('../src/game/render/assets/bunkeres.js');
-const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
+// el laboratorio enseña solo hoyos en juego
+const { COURSES: JUEGO } = await import('../src/game/courses.js');
+// el laboratorio enseña solo hoyos en juego: los temas de los retirados se quedan sin maqueta
 const { THEMES } = await import('../src/game/themes.js');
 const { ROULETTE_BASE, ROULETTE_THEME } = await import('../src/game/roulette/rouletteCourse.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
@@ -17,7 +20,7 @@ await import('../src/lab/assets/bunkeresEjemplos.js');
 
 const LEVELS = ['low', 'medium', 'high'];
 const SEEDS = Array.from({ length: 30 }, (_, i) => 1 + i * 7919);
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 const SAND = ALL.flatMap((c) => c.sand.map((s, i) => ({ c, s, i })));
 const SAND_THEMES = [...new Set(ALL.filter((c) => c.sand.length).map((c) => c.theme))];
 // presupuesto de triángulos frente al búnker de antes, por calidad (Bajo: Nothing Phone 2a; Medio: gráficos integrados)
@@ -29,17 +32,16 @@ const roundedSd = (x, y, hw, hd, r) => {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 };
 
-test('hay 40 búnkeres en 18 temas, y todos tienen ficha', () => {
-  // 24 + los 2 de El Viejo Roble (meadowDay) + los 3 de La Selva Esmeralda (jungle)
-  // + los 4 de El Santuario Celestial (heaven) + las 4 calvas de El Gran Estadio (stadium)
-  // + las 3 placas de gravedad de La Estación Orbital (space)
-  assert.equal(SAND.length, 40);
-  assert.equal(SAND_THEMES.length, 18);
+test('catálogo de pruebas: hay 50 búnkeres en 21 temas, y todos tienen ficha', () => {
+  assert.equal(SAND.length, 50);
+  assert.equal(SAND_THEMES.length, 21);
   for (const id of SAND_THEMES) assert.ok(BUNKER_FICHAS[id], `ficha de ${id}`);
+  // temas que siguen en el juego sin ningún hoyo que los use (hoyos retirados y desempate antiguo)
+  const NO_HOLE = ['autumn', 'meadow', 'snow'];
   // + el terciopelo del casino: La Ruleta (rouletteCourse) tiene arena pero no está en COURSES
   assert.equal(ROULETTE_THEME, 'casino');
   assert.ok(ROULETTE_BASE.sand.length > 0);
-  assert.deepEqual(Object.keys(BUNKER_FICHAS).sort(), [...SAND_THEMES, ROULETTE_THEME].sort());
+  assert.deepEqual(Object.keys(BUNKER_FICHAS).sort(), [...SAND_THEMES, ROULETTE_THEME, ...NO_HOLE].sort());
 });
 
 test('fichas completas, con las mismas claves y sin objetos compartidos', () => {
@@ -58,7 +60,7 @@ test('fichas completas, con las mismas claves y sin objetos compartidos', () => 
     assert.ok(f.height > 0 && f.height <= 0.05, `${id}: lomo`);
     assert.ok(['none', 'pebble', 'shell', 'leaf', 'turf'].includes(f.deco.shape), `${id}: forma`);
   }
-  // nieve polvo solo donde el juego la tiene hoy (theme.snowSand: glacier); Turbo (snow) es arena
+  // nieve polvo solo donde el juego la tiene hoy (theme.snowSand: glacier); el tema snow lleva arena
   // heaven: las nubes que frenan usan la textura de polvo (ficha snow), pero el tema no es nevado (sin snowSand)
   for (const id of SAND_THEMES) assert.equal(BUNKER_FICHAS[id].snow, id === 'heaven' ? true : !!THEMES[id].snowSand, `${id}: nieve`);
   assert.equal(BUNKER_FICHAS.glacier.snow, true);
@@ -166,7 +168,7 @@ test('laboratorio: 0 tiradas de rng en los dos lados, 1 llamada, sale solo en lo
     const preset = { level, sceneTheme: theme };
     const neu = asset.makeNew(rng, preset), old = asset.makeOld(rng, preset);
     assert.equal(draws, 0, `${id}: tiradas`);
-    if (!SAND_THEMES.includes(id)) {
+    if (!JUEGO.some((c) => c.theme === id && c.sand?.length)) {
       assert.equal(neu, null, id);
       assert.equal(old, null, id);
       continue;
@@ -175,7 +177,7 @@ test('laboratorio: 0 tiradas de rng en los dos lados, 1 llamada, sale solo en lo
     let calls = 0;
     m.traverse((o) => o.isMesh && calls++);
     assert.equal(calls, 1, `${id}: llamadas`);
-    const s = ALL.find((c) => c.theme === id && c.sand.length).sand[0];
+    const s = JUEGO.find((c) => c.theme === id && c.sand?.length).sand[0];
     assert.equal(tris(old.userData.lab.measure.geometry), oldBunkerTris(s), `${id}: antes`);
     assert.equal(tris(m.geometry), tris(bunkerGeometry(s.w, s.d, level)), `${id}: después`);
     assert.equal(m.renderOrder, 1);
@@ -203,10 +205,8 @@ test('un solo programa: misma clave y mismas opciones en todos los temas y calid
   assert.equal(shapes.size, 1, [...shapes].join(' / '));
 });
 
-test('course.js ya no tiene el búnker viejo: lo monta makeBunker con su ficha', () => {
+test('course.js monta cada búnker con makeBunker y su ficha', () => {
   const src = readFileSync(new URL('../src/game/render/course.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  // el búnker viejo (bunkerGeometry, bunkerMaterial, BUNKER_FADE) se borró al integrar assets/bunkeres.js
-  for (const gone of ['function bunkerGeometry(', 'function bunkerMaterial(', 'const BUNKER_FADE']) assert.ok(!src.includes(gone), gone);
   assert.match(src, /makeBunker\(s, \{ level: getQuality\(\), style: decor\.bunker \?\? bunkerStyleOf\(theme\), seed: i \}\)/);
   // y el montaje: rotación, sombra recibida y orden de dibujo
 

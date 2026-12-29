@@ -15,7 +15,7 @@ const FILTER_TIERS = Object.keys(SKIN_TIERS).reverse();
 const cap = (c) => `${c[0].toUpperCase()}${c.slice(1)}`;
 
 // El filtro y el scroll sobreviven a ir al inspector (Skins se destruye al apilarlo): memoria de módulo, sin storage.
-const DEFAULT_FILTER = { tier: 'all', owned: false, collection: 'all' };
+const DEFAULT_FILTER = { tier: 'all', owned: false };
 let lastFilter = { ...DEFAULT_FILTER };
 let pendingScroll = null; // solo al volver del inspector; una visita nueva empieza arriba
 export const __resetFilter = () => { lastFilter = { ...DEFAULT_FILTER }; pendingScroll = null; };
@@ -24,11 +24,9 @@ export async function mount(root, ctx) {
   const { progress, thumbs } = ctx;
   const scope = ctx.scope.child(); // todo lo de la pantalla cuelga de aquí: destroy lo libera entero
   const icon = (n, o = {}) => ctx.icon(n, o);
-  const collections = [...new Set(SKINS.map((s) => s.collection))];
   const filter = {
     tier: lastFilter.tier === 'all' || SKIN_TIERS[lastFilter.tier] ? lastFilter.tier : 'all',
     owned: lastFilter.owned === true,
-    collection: lastFilter.collection === 'all' || collections.includes(lastFilter.collection) ? lastFilter.collection : 'all',
   };
   const win = ctx.scope.win;
   const restoreY = pendingScroll;
@@ -47,7 +45,6 @@ export async function mount(root, ctx) {
         </div>
         <div class="sk-filter-row">
           <button type="button" class="sk-fchip sk-fowned${filter.owned ? ' on' : ''}" data-sk-owned="1" aria-pressed="${filter.owned}">${esc(t('skins.owned'))}</button>
-          ${collections.length > 1 ? `<select class="sk-fcoll" data-sk-coll="1" aria-label="${esc(t('skins.collection'))}"><option value="all">${esc(t('skins.allCollections'))}</option>${collections.map((c) => `<option value="${esc(c)}"${filter.collection === c ? ' selected' : ''}>${esc(cap(c))}</option>`).join('')}</select>` : ''}
         </div>
       </div>
       <div class="sk-list" data-sk-list="1"></div>
@@ -93,7 +90,7 @@ export async function mount(root, ctx) {
     const open = (s) => progress.isUnlocked(s);
     const shown = [...SKINS]
       .sort((a, b) => open(b) - open(a) || tierOrder(b) - tierOrder(a) || a.name.localeCompare(b.name, 'es'))
-      .filter((s) => (filter.tier === 'all' || s.tier === filter.tier) && (filter.collection === 'all' || s.collection === filter.collection) && (!filter.owned || open(s)));
+      .filter((s) => (filter.tier === 'all' || s.tier === filter.tier) && (!filter.owned || open(s)));
     if (!shown.length) {
       listState(list, { state: 'empty', emptyText: t('skins.empty') });
       return;
@@ -165,13 +162,6 @@ export async function mount(root, ctx) {
     ownedBtn.setAttribute('aria-pressed', String(filter.owned));
     if (list.dataset.state === 'ready' || list.dataset.state === 'empty') render();
   });
-  const coll = root.querySelector('[data-sk-coll="1"]');
-  if (coll) {
-    scope.on(coll, 'change', (e) => {
-      filter.collection = lastFilter.collection = e.target.value;
-      if (list.dataset.state === 'ready' || list.dataset.state === 'empty') render();
-    });
-  }
 
   // pulsar una skin abre el inspector (#/skins/:id); al volver, el host remonta Skins y devuelve el foco a la tarjeta (data-focus-key)
   scope.on(list, 'click', (e) => {

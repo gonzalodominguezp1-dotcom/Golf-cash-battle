@@ -6,12 +6,12 @@ const ctx2d = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx2d(
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx2d() }) };
 
 const {
-  BUMPER_BASE_H, BUMPER_BUDGET, bumperHeight, makeBumper, makeMover, makeSpinner, MOVER_BUDGET, MOVER_H, OBSTACLE_CALLS,
-  MOVER_TOP, OBSTACLE_KINDS, SPINNER_BUDGET, SPINNER_H, SPINNER_LIFT, SPINNER_TOP,
+  BUMPER_BASE_H, bumperTop, makeBumper, makeMover, makeSpinner, MOVER_H, moverTop, OBSTACLE_CALLS, obstacleBudget,
+  OBSTACLE_KINDS, SPINNER_H, SPINNER_LIFT, SPINNER_TOP,
 } = await import('../src/game/render/assets/obstaculos.js');
 const { CUP_RIM_BUDGET, CUP_RIM_CALLS, CUP_RIM_KINDS, CUP_RIM_REACH, CUP_RING_W, makeCupRim } = await import('../src/game/render/assets/bordeHoyo.js');
 const { BALL_R, CUP_R, WALL_HALF } = await import('../src/game/physics.js');
-const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { qualityPreset } = await import('../src/game/render/quality.js');
 const { getAsset, seededRng } = await import('../src/lab/assetRegistry.js');
@@ -21,14 +21,19 @@ await import('../src/lab/assets/decorExamples.js');
 const THREE = await import('three');
 const { mergeGeometries } = await import('three/examples/jsm/utils/BufferGeometryUtils.js');
 const LEVELS = ['low', 'medium', 'high'];
-const ALL = [...COURSES, TIEBREAK_COURSE];
-const RADII = [...new Set(ALL.flatMap((c) => c.bumpers.map((b) => b.r)))];
+const ALL = COURSES;
+const radiiOf = (courses) => [...new Set(courses.flatMap((c) => c.bumpers.map((b) => b.r)))];
+// la roca pequeña de El Gran Cañón (r 0,22) solo la lleva su familia (mine): las demás no llegan a ese tamaño
+const RADII = radiiOf(ALL.filter((c) => c.theme !== 'granCanon')), CANON_RADII = radiiOf(ALL);
+const radiiFor = (kind) => (kind === 'mine' ? CANON_RADII : RADII);
 const LENS = [...new Set(ALL.flatMap((c) => c.spinners.map((s) => s.len)))];
 const sizesOf = (courses) => [...new Set(courses.flatMap((c) => (c.movers ?? []).map((m) => `${m.w},${m.d}`)))].map((s) => s.split(',').map(Number));
 // las filas de jugadores del estadio (3 o 4 en hilera, hasta 0,3 de fondo) solo las dibuja la familia stadium
-const SIZES = sizesOf(ALL.filter((c) => c.theme !== 'stadium'));
+// las hojas de péndulo de La Fortaleza de los Espectros (0,3 x 1) solo las dibuja la familia prison
+const SIZES = sizesOf(ALL.filter((c) => !['stadium', 'fortaleza'].includes(c.theme)));
+const PRISON_SIZES = [...SIZES, ...sizesOf(ALL.filter((c) => c.theme === 'fortaleza'))];
 const STADIUM_SIZES = sizesOf(ALL);
-const sizesFor = (kind) => (kind === 'stadium' ? STADIUM_SIZES : SIZES);
+const sizesFor = (kind) => (kind === 'stadium' ? STADIUM_SIZES : kind === 'prison' ? PRISON_SIZES : SIZES);
 // medio grueso de las barras: el de las paredes y el propio de las barras de futbolín del estadio
 const HALVES = [...new Set(ALL.flatMap((c) => c.spinners.map((s) => s.half ?? WALL_HALF)))];
 const styles = Object.entries(THEMES).map(([id, t]) => [id, t.decor?.obstacles]);
@@ -134,15 +139,21 @@ test('huecos: el control ve un agujero en un tubo con un escalón sin cerrar, y 
   assert.ok(gapsOf(step, 0.4).bad > 0, 'el escalón abierto se detecta');
 });
 
+// los bloques de tamaño intermedio se montan igual: bastan el más pequeño, el más ancho y el más hondo
+const extremes = (sizes) => {
+  const by = (f) => sizes.reduce((a, b) => (f(b) > f(a) ? b : a));
+  return [...new Set([by(([w, d]) => -w * d), by(([w]) => w), by(([, d]) => d)])];
+};
+
 test('huecos: en ninguna seta, aspa ni bloque se ve una cara por dentro (todas las familias y calidades)', () => {
   const kinds = new Map(styles.map(([, s]) => [s.kind, s]));
   assert.equal(kinds.size, OBSTACLE_KINDS.length);
   for (const [kind, style] of kinds) {
     for (const level of LEVELS) {
       const pieces = [
-        ...[Math.min(...RADII), Math.max(...RADII)].map((r, index) => ['seta', makeBumper({ r, level, style, index }), r * 1.3]),
+        ...[Math.min(...radiiFor(kind)), Math.max(...radiiFor(kind))].map((r, index) => ['seta', makeBumper({ r, level, style, index }), r * 1.3]),
         ...[Math.min(...LENS), Math.max(...LENS)].map((len) => ['aspa', makeSpinner({ len, level, style }), len / 2 + 0.1]),
-        ...(level === 'low' ? sizesFor(kind).map(([w, d]) => ['bloque', makeMover({ w, d, style }), Math.max(w, d) / 2 + 0.2]) : []),
+        ...(level === 'low' ? extremes(sizesFor(kind)).map(([w, d]) => ['bloque', makeMover({ w, d, style }), Math.max(w, d) / 2 + 0.2]) : []),
       ];
       for (const [what, g, size] of pieces) {
         const { bad, hit } = gapsOf(g.children[0], size);
@@ -165,7 +176,7 @@ test('fichas: cada tema tiene sus obstáculos y su borde de hoyo, y se usan toda
     for (const k of ['ring', 'ringGlow', 'a', 'b', 'c', 'tip', 'glow', 'pulse']) assert.ok(Number.isFinite(c[k]), `${id}: cupRim.${k}`);
     assert.ok(c.pulse >= 0 && c.pulse <= 0.5);
     if (theme.lava) assert.equal(c.kind, 'magma', id);
-    if (theme.neon) assert.equal(c.kind, 'tech', id);
+    if (theme.neon) assert.ok(['tech', 'arcade'].includes(c.kind), id); // 'arcade': el tema neon unificado
   }
   assert.deepEqual([...new Set(styles.map(([, s]) => s.kind))].sort(), [...OBSTACLE_KINDS].sort());
   assert.deepEqual([...new Set(Object.values(THEMES).map((t) => t.decor.cupRim.kind))].sort(), [...CUP_RIM_KINDS].sort());
@@ -175,12 +186,12 @@ test('fichas: cada tema tiene sus obstáculos y su borde de hoyo, y se usan toda
 test('setas: presupuesto, 1 malla con su propio material, superficie correcta e iguales cada vez', () => {
   for (const [id, style] of styles) {
     for (const level of LEVELS) {
-      for (const r of RADII) {
+      for (const r of radiiFor(style.kind)) {
         for (const index of [0, 1, 2]) {
           const g = makeBumper({ r, level, style, index }), what = `${id} ${level} r=${r} #${index}`;
           const c = cost(g);
           assert.equal(c.calls, OBSTACLE_CALLS);
-          assert.ok(c.tris <= BUMPER_BUDGET[level], `${what}: ${c.tris}`);
+          assert.ok(c.tris <= obstacleBudget(style, 'bumper')[level], `${what}: ${c.tris}`);
           checkSurface(g.children[0], what);
           const again = makeBumper({ r, level, style, index });
           assert.deepEqual(g.children[0].geometry.attributes.position.array, again.children[0].geometry.attributes.position.array);
@@ -195,7 +206,7 @@ test('setas: presupuesto, 1 malla con su propio material, superficie correcta e 
 test('setas: lo que se ve es lo que choca (radio a la altura de la bola) y el sombrero sobresale como antes', () => {
   for (const [id, style] of styles) {
     for (const level of LEVELS) {
-      for (const r of RADII) {
+      for (const r of radiiFor(style.kind)) {
         const mesh = makeBumper({ r, level, style, index: 1 }).children[0], what = `${id} ${level} r=${r}`;
         const p = mesh.geometry.attributes.position;
         for (let i = 0; i < p.count; i++) {
@@ -203,7 +214,7 @@ test('setas: lo que se ve es lo que choca (radio a la altura de la bola) y el so
           assert.ok(d <= r * (y <= BUMPER_BASE_H + 1e-6 ? 1.06 : 1.26) + 1e-6, `${what}: ${(d / r).toFixed(3)} r a ${y.toFixed(2)} m`);
         }
         const box = bounds(mesh);
-        assert.ok(Math.abs(box.min.y) < 1e-6 && box.max.y <= bumperHeight(r) + 0.02, `${what}: alto ${box.max.y.toFixed(3)}`);
+        assert.ok(Math.abs(box.min.y) < 1e-6 && box.max.y <= bumperTop(style, r) + 0.02, `${what}: alto ${box.max.y.toFixed(3)}`);
         // en todas las direcciones hay pared cerca del radio de choque, a la altura del centro de la bola
         // (también en el centro de cada cara, que es lo más hundido): como mucho, 4 cm de hueco
         const cuts = slice(mesh, BALL_R + 0.0007);
@@ -224,7 +235,7 @@ test('aspas: presupuesto, 1 malla, miden lo que chocan a lo largo de toda la bar
         const g = makeSpinner({ len, level, style, half }), mesh = g.children[0], what = `${id} ${level} len=${len} half=${half}`;
         const c = cost(g);
         assert.equal(c.calls, OBSTACLE_CALLS);
-        assert.ok(c.tris <= SPINNER_BUDGET[level], `${what}: ${c.tris}`);
+        assert.ok(c.tris <= obstacleBudget(style, 'spinner')[level], `${what}: ${c.tris}`);
         checkSurface(mesh, what);
         const box = bounds(mesh), { position: p, color } = mesh.geometry.attributes;
         assert.ok(Math.abs(box.max.x - len / 2) < 1e-6 && Math.abs(box.min.x + len / 2) < 1e-6, `${what}: largo`);
@@ -263,13 +274,13 @@ test('bloques: presupuesto, 1 malla y su planta de choque (4 cm de hueco y 1,2 c
       const g = makeMover({ w, d, style }), mesh = g.children[0], what = `${id} ${w}x${d}`;
       const c = cost(g);
       assert.equal(c.calls, OBSTACLE_CALLS);
-      assert.ok(LEVELS.every((l) => c.tris <= MOVER_BUDGET[l]), `${what}: ${c.tris}`);
+      assert.ok(LEVELS.every((l) => c.tris <= obstacleBudget(style, 'mover')[l]), `${what}: ${c.tris}`);
       checkSurface(mesh, what);
       const box = bounds(mesh);
       for (const [got, want, axis] of [[box.max.x, w / 2, 'x'], [-box.min.x, w / 2, 'x'], [box.max.z, d / 2, 'z'], [-box.min.z, d / 2, 'z']]) {
         assert.ok(got >= want - 1e-6 && got <= want + 0.012, `${what}: ${axis} ${got} en vez de ${want}`);
       }
-      assert.ok(Math.abs(box.min.y) < 1e-6 && box.max.y >= MOVER_H - 0.005 && box.max.y <= MOVER_TOP + 1e-6, `${what}: alto ${box.max.y}`);
+      assert.ok(Math.abs(box.min.y) < 1e-6 && box.max.y >= MOVER_H - 0.005 && box.max.y <= moverTop(style) + 1e-6, `${what}: alto ${box.max.y}`);
       // a la altura de la bola, la pared está en su sitio en todo el contorno, esquinas incluidas
       const cuts = slice(mesh, BALL_R + 0.0007);
       for (let k = 0; k < 120; k++) {
@@ -329,7 +340,7 @@ test('borde del hoyo: el aro va entero y lo último (encima del dibujo), y contr
     }
     // relación de contraste (WCAG) del aro con el color más parecido del césped; en neón el aro es el de siempre
     if (theme.neon) {
-      assert.equal(style.ring, theme.neon[0], id);
+      if (style.kind === 'tech') assert.equal(style.ring, theme.neon[0], id); // el arcade lleva el suyo
       continue;
     }
     const ratio = Math.min(...theme.grass.map((g) => {
@@ -370,14 +381,14 @@ test('cada hoyo, con sus obstáculos y su borde, gasta menos triángulos y llama
       ...course.bumpers.map((b, i) => old.oldBumper(b.r, theme, i)),
       ...course.spinners.map((s) => old.oldSpinner(s.len, theme)),
       ...(course.movers ?? []).map((m) => old.oldMover(m.w, m.d)),
-      ...(course.noCup ? [] : [old.oldCupRim(theme)]),
+      old.oldCupRim(theme),
     ]);
     for (const level of LEVELS) {
       const after = sum([
         ...course.bumpers.map((b, index) => makeBumper({ r: b.r, level, style, index })),
         ...course.spinners.map((s, index) => makeSpinner({ len: s.len, level, style, index })),
         ...(course.movers ?? []).map((m, index) => makeMover({ w: m.w, d: m.d, style, index })),
-        ...(course.noCup ? [] : [makeCupRim({ level, style: cupRim }).group]),
+        makeCupRim({ level, style: cupRim }).group,
       ]);
       assert.ok(after.tris < before.tris && after.calls < before.calls, `${course.name} ${level}: ${JSON.stringify({ before, after })}`);
     }

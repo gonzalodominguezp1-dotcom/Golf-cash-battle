@@ -277,7 +277,7 @@ export function windmillBlocks(wm, t) {
   const ph = a - Math.floor(a / period) * period;
   return ph < BLADE_HALF || ph > period - BLADE_HALF;
 }
-export const WINDMILL_GATE_HALF = 0.08;
+export const WINDMILL_GATE_HALF = 0.08; // medio grueso de la puerta, salvo que el molino traiga el suyo (`half`: el tentáculo del kraken)
 
 // ---------- lava y rampas ----------
 //
@@ -489,7 +489,8 @@ function airStep(course, segs, ball, dt) {
   hit = Math.max(hit, rd.hit);
   const out = { sunk: false, hit, bumper, portal: -1, air: true, landed: false, tree: tr.tree };
   if (y > 0) {
-    ball.air = { y, vy };
+    // lx, lz: de dónde salió el salto (solo para dibujarla sobre un terreno a niveles: no cambia la física)
+    ball.air = { y, vy, lx: a.lx, lz: a.lz };
     return out;
   }
   // toca el suelo: si cae en lava se quema; si no, bota o se queda rodando
@@ -510,7 +511,7 @@ function airStep(course, segs, ball, dt) {
   }
   ball.vx *= LAND_KEEP;
   ball.vz *= LAND_KEEP;
-  ball.air = -vy > HOP_MIN ? { y: 0, vy: -vy * HOP_KEEP } : null;
+  ball.air = -vy > HOP_MIN ? { y: 0, vy: -vy * HOP_KEEP, lx: ball.x, lz: ball.z } : null;
   return out;
 }
 
@@ -833,10 +834,14 @@ function flyStep(l, table, ball, dt) {
   return null;
 }
 
+/** Rapidez mínima al salir de un portal con face: rueda unos 0,75 m en llano, fuera de la boca. */
+export const PORTAL_MIN_EXIT = 1.5;
+
 /**
  * Portales de un solo sentido: la bola que entra en a sale por b con la misma
- * velocidad. Los tubos (portales con out) llevan la bola por dentro hasta b y
- * la sueltan hacia out.
+ * velocidad. Con `face` ([dx, dz], unitario) conserva la rapidez pero sale hacia
+ * face: un arco por el que se entra hacia el norte y se sale hacia el sur. Los
+ * tubos (portales con out) llevan la bola por dentro hasta b y la sueltan hacia out.
  */
 export function portalAt(course, x, z) {
   const ps = course.portals ?? [];
@@ -910,7 +915,7 @@ export function step(course, segs, ball, t, dt) {
 
   const air = ramp ? rampLaunch(course, ball, px, pz) : null;
   if (air) {
-    ball.air = { y: air.y, vy: air.vy };
+    ball.air = { y: air.y, vy: air.vy, lx: px, lz: pz };
     return { sunk: false, hit, bumper, portal, launch: true, ramp: air.ramp };
   }
 
@@ -938,7 +943,7 @@ export function step(course, segs, ball, t, dt) {
     hit = Math.max(hit, collideBox(ball, p.x, p.z, m.w / 2, m.d / 2, p.vx, p.vz));
   }
   for (const wm of course.windmills ?? []) {
-    if (windmillBlocks(wm, t)) hit = Math.max(hit, collideBox(ball, wm.x, wm.gateZ, wm.w / 2, WINDMILL_GATE_HALF, 0, 0));
+    if (windmillBlocks(wm, t)) hit = Math.max(hit, collideBox(ball, wm.x, wm.gateZ, wm.w / 2, wm.half ?? WINDMILL_GATE_HALF, 0, 0));
   }
   course.bumpers.forEach((b, i) => {
     const dx = ball.x - b.x, dz = ball.z - b.z;
@@ -963,6 +968,12 @@ export function step(course, segs, ball, t, dt) {
     }
     ball.x = p.b[0];
     ball.z = p.b[1];
+    if (p.face) {
+      // salida orientada: la rapidez que traía, hacia face (y nunca tan despacio que se quede en la boca)
+      const v = Math.max(PORTAL_MIN_EXIT, hyp(ball.vx, ball.vz));
+      ball.vx = p.face[0] * v;
+      ball.vz = p.face[1] * v;
+    }
   }
 
   const lava = course.lava ? inLava(course, ball.x, ball.z) : null;
@@ -971,7 +982,7 @@ export function step(course, segs, ball, t, dt) {
 
   // el hoyo tiene boca y canto: la bola cae al pasar por encima y, si va rápida, choca con el borde
   // (el modo carrera no tiene hoyo: se acaba al cruzar la meta, src/game/race/raceRules.js)
-  if (!course.noCup && !course.race) {
+  if (!course.race) {
     const cup = cupStep(course, ball, dt);
     if (cup) return { sunk: cup.sunk, hit, bumper, portal, lip: cup.lip };
   }

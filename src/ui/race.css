@@ -29,7 +29,7 @@
 .race-lights.go .race-count { color: #3eff7a; animation: race-go .9s ease-out forwards; }
 @keyframes race-go { 0% { transform: scale(.7); opacity: 0; } 25% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
 
-.play-screen.is-race .stroke-marker { display: none !important; }
+.play-screen.is-race .stroke-marker, .play-screen.is-race .power { display: none !important; }
 
 
 /* ---------- clasificación final: mismo lenguaje que la pantalla de resultado (resultScreen.css) ---------- */
@@ -80,14 +80,13 @@
   border-radius: 16px; background: rgba(255, 255, 255, .035); border: 1px solid color-mix(in srgb, var(--rs-a) 30%, transparent);
 }
 .rr-head {
-  position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto 84px; gap: 8px; padding: 6px 10px;
+  position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 30px minmax(0, 1fr) 84px; gap: 8px; padding: 6px 10px;
   background: #121826; border-bottom: 1px solid var(--line); color: var(--muted); font: 800 11px/1.1 var(--display); letter-spacing: .06em; text-transform: uppercase;
 }
 .rr-head > :last-child { text-align: right; }
-.rr-hstrokes { min-width: 64px; }
 .rr-list { list-style: none; margin: 0; padding: 0; font: 700 14px/1.2 var(--display); font-variant-numeric: tabular-nums; }
 .rr-row {
-  position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto 84px; gap: 8px; align-items: center; min-height: 44px; padding: 0 10px;
+  position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) 84px; gap: 8px; align-items: center; min-height: 44px; padding: 0 10px;
   border-bottom: 1px solid rgba(255, 255, 255, .06); transition: background .15s ease;
 }
 .rr-row:last-child { border-bottom: 0; }
@@ -99,11 +98,10 @@
 .rr-pos--silver { color: var(--rs-silver); }
 .rr-pos--bronze { color: var(--rs-bronze); }
 .rr-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.rr-av { flex: none; display: inline-flex; }
+.rr-av { flex: none; display: inline-flex; justify-content: center; width: 60px; } /* cabe el marco más grande: con y sin marco, los nombres quedan alineados */
 .rr-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }
 .rr-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rr-row.is-me .rr-nm { color: var(--rs-a); }
-.rr-strokes { color: var(--muted); font: 600 11px/1 var(--body); min-width: 64px; text-align: right; }
 .rr-time { color: #fff; font: 900 15px/1 var(--display); text-align: right; white-space: nowrap; }
 
 .rr-actions { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -117,6 +115,29 @@
 .rr-actions .primary { grid-column: 1 / -1; border: 0; background: var(--rs-foil); color: var(--rs-ink); }
 .rr-actions .secondary { border-color: color-mix(in srgb, var(--rs-a) 50%, transparent); }
 .rr-actions .ghost { background: transparent; color: var(--text-dim); }
+/* Aspecto de «Otra carrera» y «Mapas» (solo color, borde y sombra: el tamaño lo ponen las reglas de arriba).
+   Tres clases para ganar a los halos y al hover de .primary y .secondary de style.css. */
+.race-result .rr-actions .rr-retry {
+  --rr-check: rgba(29, 19, 0, .16);
+  color: #1d1300; text-shadow: none;
+  /* bandera a cuadros que se desvanece hacia el texto, sobre amarillo de carrera */
+  background:
+    linear-gradient(90deg, #ffc526 0 76%, transparent 100%),
+    conic-gradient(var(--rr-check) 25%, transparent 0 50%, var(--rr-check) 0 75%, transparent 0) 100% 0 / 20px 20px,
+    #ffb514;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -4px 0 #c97f00, 0 6px 16px rgba(0, 0, 0, .35);
+}
+.race-result .rr-actions .rr-maps {
+  color: #fff; text-shadow: none; border-color: #4a6394;
+  background: linear-gradient(180deg, #324770, #25365a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 -4px 0 #18243f, 0 6px 16px rgba(0, 0, 0, .3);
+}
+.race-result .rr-actions .rr-retry::after { display: none; }
+.race-result .rr-actions .rr-retry:active:not(:disabled) { box-shadow: inset 0 2px 0 #c97f00; }
+.race-result .rr-actions .rr-maps:active:not(:disabled) { box-shadow: inset 0 2px 0 #18243f; }
+@media (hover: hover) {
+  .race-result .rr-actions .rr-retry:hover:not(:active), .race-result .rr-actions .rr-maps:hover:not(:active) { filter: brightness(1.08); }
+}
 .race-result button:focus-visible { outline: 2px solid var(--rs-a); outline-offset: 3px; }
 .race-result.is-arming .rr-actions { pointer-events: none; }
 
@@ -146,7 +167,6 @@
   .race-hud b { font-size: 18px; }
   .race-clock { min-width: 96px; }
   .race-lap i { width: 54px; }
-  .rr-strokes, .rr-hstrokes { display: none; }
   .rr-head, .rr-row { grid-template-columns: 26px minmax(0, 1fr) 76px; }
 }
 @media (max-width: 999px) and (max-height: 700px) {

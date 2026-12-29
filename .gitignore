@@ -83,3 +83,5 @@ dist-gamedistribution
 # rsc local state (hooks, seals, logs) and managed skill links — machine-local
 .claude/skills/security-audit
 .claude/commands/rsc-ship.md
+01-TOOLS/blender/mansion/alturas.json
+01-TOOLS/blender/barco/alturas.json

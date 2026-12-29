@@ -1,4 +1,6 @@
+import { guardMaterial, safeGlsl } from '../finite.js';
 import * as THREE from 'three';
+import { loadTexture } from '../textureLoad.js';
 import { COMMON_UNIFORMS, GLSL_COMMON_DECL, GLSL_LIB, GLSL_REVEAL, DEFAULT_PATTERN_FN, declareUniforms } from './shaderLib.js';
 import { getStudioEnv } from './envStudio.js';
 import { getPattern, PATTERN_IDS } from './patterns/index.js';
@@ -35,7 +37,7 @@ function dimpleNormal(level) {
   const file = level === 'low' ? 'dimples-normal-512.png' : 'dimples-normal.png';
   if (!dimples[file]) {
     const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
-    const t = new THREE.TextureLoader().load(`${base}skins/${file}`);
+    const t = loadTexture(`${base}skins/${file}`);
     t.wrapS = THREE.RepeatWrapping; // sin costura en u=0/1
     t.wrapT = THREE.ClampToEdgeWrapping;
     t.colorSpace = THREE.NoColorSpace;
@@ -48,7 +50,7 @@ function dimpleNormal(level) {
 /** Textura horneada de Baja (imagen estática en public/): carga asíncrona; mientras llega la bola muestra el color base. */
 function bakedTexture(path) {
   const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
-  return new THREE.TextureLoader().load(`${base}${path}`);
+  return loadTexture(`${base}${path}`);
 }
 
 function seedValue(seed) {
@@ -185,7 +187,7 @@ export function createSkinMaterial(skin, opts = {}, deps) {
           '#include <begin_vertex>\nvObjPos = normalize(position);\nvObjX = normalize(normalMatrix * vec3(1.0, 0.0, 0.0));\nvObjY = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));\nvObjZ = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));',
         );
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\n${head}`)
+        .replace('#include <common>', `#include <common>\n${safeGlsl(head)}`)
         .replace(
           '#include <map_fragment>',
           '#include <map_fragment>\nsk_dRough = 0.0; sk_dMetal = 0.0; sk_emis = vec3(0.0); sk_nPert = vec3(0.0);\nskinPattern(vObjPos, diffuseColor);\nsk_applyReveal(vObjPos);',
@@ -194,6 +196,7 @@ export function createSkinMaterial(skin, opts = {}, deps) {
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = clamp(metalnessFactor + sk_dMetal, 0.0, 1.0);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + sk_nPert.x * vObjX + sk_nPert.y * vObjY + sk_nPert.z * vObjZ);')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += sk_emis;');
+      shader.fragmentShader = guardMaterial(shader.fragmentShader);
     };
 
     // Animación heredada (offsets del mapa, emisión) mientras la skin no tenga patrón de shader propio

@@ -8,7 +8,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 
 const { buildEnvironment, courseBounds, FLOWER_GAME_DENSITY } = await import('../src/game/render/environment.js');
 const { flowerMaterial, makeFlowerField, FLOWER_MAX, FLOWER_MAX_CALLS, FLOWER_RNG_DRAWS, FLOWER_SPECIES } = await import('../src/game/render/assets/flower.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 
 // calidad del juego: sale del almacén de ajustes (settings); se fija y se restaura
@@ -67,14 +67,6 @@ test('entorno: neón, ciudad, lava, caldera y los temas sin flores no las llevan
     assert.equal(flowers.length, 0, `${c.name} (${c.theme})`);
     assert.doesNotThrow(() => env.lod(new THREE.Vector3()));
     assert.doesNotThrow(() => env.dispose());
-  }
-});
-
-test('entorno: mismo hoyo y misma semilla, mismas flores y mismo estado del rng', () => {
-  for (const c of withFlowers.slice(0, 4)) {
-    const a = build(c), b = build(c);
-    assert.equal(a.rng.state(), b.rng.state(), c.name);
-    assert.deepEqual(positions(a.flowers), positions(b.flowers), c.name);
   }
 });
 

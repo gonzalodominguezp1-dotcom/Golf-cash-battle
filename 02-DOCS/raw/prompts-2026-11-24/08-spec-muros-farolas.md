@@ -1,6 +1,6 @@
 # Prompt 8 — Añadir a la spec de assets: muros por tipo de mapa y farolas/luces
 
-Trabaja **siempre en la rama `la-chaqueta-bionica` y en su worktree de siempre** (`C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica`; la rama ya está sacada ahí, no la saques en la carpeta de `main` ni crees otro worktree ni otra rama). Si la sesión corre en otro sitio (nube), trabaja en `la-chaqueta-bionica` igualmente. Antes de tocar nada: `git fetch origin la-chaqueta-bionica && git pull origin la-chaqueta-bionica`. Commits y push solo a `la-chaqueta-bionica`; nunca a `main` ni a `la-yuinta-mangante` salvo que se pida. pnpm siempre.
+Soy Gonzalo. Trabaja en mi rama según `CLAUDE.md` (`la-yuinta-mangante`: fetch, checkout y pull antes de tocar nada). pnpm siempre.
 
 **Solo documentación:** en esta sesión no se toca código del juego. El objetivo es ampliar la spec para que luego se ejecute como el resto de pasos.
 
@@ -9,7 +9,7 @@ En la spec de la feature de assets, `02-DOCS/wiki/ftd/assets-entorno-1a1.md` («
 1. **Rehacer los muros de todos los mapas**, con **variaciones según el tipo de mapa** (creo que ahora es casi el mismo muro siempre).
 2. **Farolas y luces** que se usan ahora, para modificarlas/rediseñarlas.
 
-**Ojo:** la versión buena de la spec es la de `la-chaqueta-bionica` (puede haber cambios sin commitear en el worktree). Antes de editar, haz `git status` para no pisar trabajo a medias y compárala con `origin/main` por si allí hay algo más nuevo. Dime si hay diferencias.
+**Ojo:** esa spec es de mi compañero (rama `la-chaqueta-bionica`) y allí puede estar más actualizada que en mi rama. Antes de editar, compara la versión de `origin/la-chaqueta-bionica`, `origin/main` y la mía (`git diff`) y parte de la más nueva. No hagas push a su rama: el cambio va en la mía y luego se junta. Dime si hay diferencias.
 
 ## Inventario que tienes que hacer primero (y dejar escrito en la spec)
 ### Muros (pista)
@@ -41,4 +41,4 @@ Sigue el formato de la spec (pasos con nombre, «Hecho cuando», presupuestos, q
 
 ## Cierre
 - Enséñame el diff de la spec antes de hacer commit.
-- Commit en `la-chaqueta-bionica` con mensaje en español (`📝 docs(assets): ...`). Sin PR salvo que lo pida.
+- Commit en mi rama con mensaje en español (`📝 docs(assets): ...`). Sin PR salvo que lo pida.

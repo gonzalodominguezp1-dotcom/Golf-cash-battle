@@ -1,6 +1,6 @@
 # Prompt 4 — Avatares y marcos públicos en todas partes
 
-Trabaja **siempre en la rama `la-chaqueta-bionica` y en su worktree de siempre** (`C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica`; la rama ya está sacada ahí, no la saques en la carpeta de `main` ni crees otro worktree ni otra rama). Si la sesión corre en otro sitio (nube), trabaja en `la-chaqueta-bionica` igualmente. Antes de tocar nada: `git fetch origin la-chaqueta-bionica && git pull origin la-chaqueta-bionica`. Commits y push solo a `la-chaqueta-bionica`; nunca a `main` ni a `la-yuinta-mangante` salvo que se pida. pnpm siempre.
+Soy Gonzalo. Trabaja en mi rama según `CLAUDE.md` (`la-yuinta-mangante`: fetch, checkout y pull antes de tocar nada). pnpm siempre.
 
 ## Qué quiero
 La **foto de perfil (avatar)** y el **marco** de cada usuario pasan a ser **públicos**: se tiene que ver la tuya y la de los demás **siempre**, en todas las pantallas donde sale un jugador: matchmaking, grupo, final de partida (y resultados de cada hoyo), sala/espera de ronda, desempate, amigos y ranking.
@@ -34,4 +34,4 @@ El **prompt 5** (skins de rivales coherentes) también añade un campo a los jug
 - `pnpm test` y `pnpm run build` en verde. La migración no se puede probar contra Postgres desde aquí: dilo claro y déjame los pasos para aplicarla.
 - Capturas Playwright (con datos falsos/mocks) de matchmaking, grupo y final de partida en Desktop y móvil.
 - FTD nueva en `02-DOCS/wiki/ftd/avatares-publicos.md`.
-- Commits en `la-chaqueta-bionica`. Sin PR salvo que lo pida.
+- Commits en mi rama. Sin PR salvo que lo pida.

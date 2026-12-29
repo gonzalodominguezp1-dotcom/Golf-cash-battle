@@ -13,12 +13,12 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}
 const { addWater, waterSupported, waterMaterial, waterPalette, waterShaderSource, WATER_MAX_CALLS } = await import('../src/game/render/assets/water.js');
 const { NEON_FX_BUDGET, NEON_WATER_MAX_CALLS, NEON_WATER, neonGlow, vaporPuff, dirtFade } = await import('../src/game/render/assets/neonWater.js');
 const { buildEnvironment } = await import('../src/game/render/environment.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
 const { setQuality, isAutoQuality, getQuality } = await import('../src/game/render/quality.js');
 
 const LEVELS = ['low', 'medium', 'high'];
-const NEON = ['neon', 'neonPink', 'cyber2078'];
+const NEON = ['neon', 'cyber2078'];
 function withQuality(level, fn) {
   const prev = isAutoQuality() ? null : getQuality();
   setQuality(level);
@@ -43,7 +43,7 @@ const neonWater = (level, theme = THEMES.neon) => {
 };
 const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
-test('neón lleva agua: waterSupported, material y addWater no nulos (neon, neonPink, cyber2078); lava y caldera siguen sin ella', () => {
+test('neón lleva agua: waterSupported, material y addWater no nulos (neon, cyber2078); lava y caldera siguen sin ella', () => {
   for (const k of NEON) {
     assert.equal(waterSupported(THEMES[k]), true, k);
     assert.ok(waterMaterial('medium', THEMES[k]), k);
@@ -184,7 +184,7 @@ test('dispose: quita el agua del neón y libera geometrías y materiales de mota
 
 test('entorno neón: agua tóxica con motas y vapor, sin pez, sin plano viejo, 0 tiradas del rng del hoyo y dispose', () => {
   const neonCourses = COURSES.filter((c) => THEMES[c.theme].neon);
-  assert.ok(neonCourses.length >= 4);
+  assert.deepEqual(neonCourses.map((c) => c.name), ['Cyberpunk2078', 'Salón Arcade'], 'hoyos neón del catálogo de pruebas');
   let withWater = 0;
   for (const level of LEVELS)
     withQuality(level, () => {

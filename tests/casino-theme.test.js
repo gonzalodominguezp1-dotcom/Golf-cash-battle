@@ -259,7 +259,7 @@ test('La Ruleta: rouletteCourse se construye entero con buildCourse (barandillas
   const course = rouletteCourse({ zone: 2, number: 17 });
   assert.equal(course.theme, 'casino');
   assert.ok(!COURSES.includes(course) && !COURSES.some((c) => c.name === course.name), 'no está en COURSES');
-  assert.ok(!(course.name in STATIC_COURSE_PREVIEWS), 'ni en las vistas previas');
+  assert.equal(STATIC_COURSE_PREVIEWS[course.name], '/courses/ruleta-casino.webp', 'en el sorteo del desempate, la foto de su tarjeta');
   const scene = new THREE.Scene();
   const v = buildCourse(scene, course, casino);
   const groups = scene.children.filter((o) => o.userData.courseWall);

@@ -62,14 +62,14 @@ test('par desconocido: se ven los golpes, sin marca ni nombre', () => {
   assert.deepEqual(me.cells, [{ strokes: 1, mark: 'none', label: null }]);
 });
 
-test('sin datos no se inventa nada: ni golpes, ni total, ni un 0', () => {
+test('sin datos no se inventa nada: ni golpes, ni total, ni un 0 (que es un pleno de La Ruleta)', () => {
   const b = scoreboard({
     pars: [3, 4], final: true,
     rows: [
       row('me', 1, [3, 4]),
       { id: 'x', name: 'x', position: 2, scores: null, total: 0 },
       { id: 'y', name: 'y', position: 3, scores: null, total: 9 }, // el servidor manda el total sin los hoyos
-      { id: 'z', name: 'z', position: 4, scores: [0, 'a'], total: null },
+      { id: 'z', name: 'z', position: 4, scores: [null, 'a'], total: null },
     ],
   });
   assert.deepEqual(b.rows.map((r) => r.total), [7, null, 9, null]);
@@ -103,9 +103,9 @@ test('bots: en vivo van sin puesto y avisan de que no cobran; en prÃ¡ctica puntÃ
   assert.deepEqual(b.rows.map((r) => r.notes), [[], ['sin premio'], []]);
 });
 
-test('desempate: cada participante lleva su distancia con dos decimales', () => {
-  const b = scoreboard({ pars: [3], final: true, rows: [row('me', 1, [3], { tiebreak: 0.8 }), row('b', 2, [3], { tiebreak: 1.234 }), row('c', 3, [4])] });
-  assert.deepEqual(b.rows.map((r) => r.notes), [['Desempate 0.80 m'], ['Desempate 1.23 m'], []]);
+test('desempate: cada participante lleva sus golpes y su tiempo o distancia', () => {
+  const b = scoreboard({ pars: [3], final: true, rows: [row('me', 1, [3], { tiebreak: 3021.4 }), row('b', 2, [3], { tiebreak: 4501.234 }), row('c', 3, [4])] });
+  assert.deepEqual(b.rows.map((r) => r.notes), [['Desempate: 3 golpes en 21.4 s'], ['Desempate: 4 golpes, a 1.23 m'], []]);
 });
 
 test('el hoyo fuera de tiempo se dice en tu fila y solo en la tuya', () => {

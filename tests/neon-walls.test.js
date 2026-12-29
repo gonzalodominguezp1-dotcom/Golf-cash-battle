@@ -47,7 +47,7 @@ test('presupuesto medido: triángulos y llamadas por segmento en Bajo/Medio/Alto
 
 test('colisiones: el cuerpo mide WALL_BODY_H_NEW de alto y 2·WALL_HALF de ancho, sin nada encima', () => {
   for (const level of LEVELS) {
-    const g = makeAsciiNeonWall(6, THEMES.neonPink, { level });
+    const g = makeAsciiNeonWall(6, THEMES.cyber2078, { level });
     assert.equal(g.children.length, 1, 'sin remate');
     const b = box(g); // el grupo entero: nada sobresale del cuerpo
     assert.ok(Math.abs(b.min.y) < EPS && Math.abs(b.max.y - WALL_BODY_H_NEW) < EPS, `${level} alto`);
@@ -74,7 +74,7 @@ test('contrato: userData.wall = { len, mats, hit, update }; materiales transpare
 });
 
 test('caracteres en el color neón del tema y atlas ASCII compartido', () => {
-  for (const key of ['neon', 'neonPink', 'cyber2078']) {
+  for (const key of ['neon', 'cyber2078']) {
     const theme = THEMES[key];
     const g = makeAsciiNeonWall(3, theme);
     const [bodyMat] = g.userData.wall.mats;
@@ -89,16 +89,14 @@ test('caracteres en el color neón del tema y atlas ASCII compartido', () => {
   assert.equal(g1.userData.wall.uniforms.uNwColA.value.getHex(), THEMES.cyber2078.neon[0]);
 });
 
-test('color fijo: neon todo azul y neonPink todo rosa (de su paleta), sin depender del segmento; cyber2078 igual, azul', () => {
-  // el azul y el rosa puros de la paleta de cada tema (themes.js, neon[0])
-  assert.equal(fixedNeonColor(THEMES.neon), 0x00f0ff);
-  assert.equal(fixedNeonColor(THEMES.neonPink), 0xff007f);
+test('color fijo: neon todo cian (de su paleta), sin depender del segmento; cyber2078 igual, azul', () => {
+  // el primer neón de la paleta de cada tema (themes.js, neon[0])
+  assert.equal(fixedNeonColor(THEMES.neon), 0x35d6ff);
   assert.ok(THEMES.neon.neon.includes(fixedNeonColor(THEMES.neon)));
-  assert.ok(THEMES.neonPink.neon.includes(fixedNeonColor(THEMES.neonPink)));
   assert.equal(fixedNeonColor(THEMES.cyber2078), 0x00f0ff);
-  for (const k of Object.keys(THEMES)) if (!['neon', 'neonPink', 'cyber2078'].includes(k)) assert.equal(fixedNeonColor(THEMES[k]), null, k);
+  for (const k of Object.keys(THEMES)) if (!['neon', 'cyber2078'].includes(k)) assert.equal(fixedNeonColor(THEMES[k]), null, k);
   assert.equal(fixedNeonColor(null), null);
-  for (const key of ['neon', 'neonPink']) {
+  for (const key of ['neon']) {
     const hex = fixedNeonColor(THEMES[key]);
     for (const colorIndex of [0, 1, 2, 3, 7]) {
       const w = makeAsciiNeonWall(3, THEMES[key], { colorIndex, seed: colorIndex }).userData.wall;
@@ -122,7 +120,7 @@ test('profundidad ASCII: copias más oscuras desplazadas detrás de cada glifo, 
   assert.ok(Math.hypot(sx, sy) < 0.5, 'desplazamiento acotado (menos de media celda)');
   assert.ok(sx > 0 && sy < 0, 'hacia abajo a la derecha');
   for (const level of LEVELS) {
-    for (const key of ['neon', 'neonPink']) {
+    for (const key of ['neon', 'cyber2078']) {
       const g = makeAsciiNeonWall(5, THEMES[key], { level });
       const src = patched(g.userData.wall.mats[0]).fragmentShader;
       assert.match(src, new RegExp(`for \\(int k = 1; k <= ${NEON_WALL_DEPTH.taps[level]}; k\\+\\+\\)`), `${key}/${level}: capas`);
@@ -157,7 +155,7 @@ test('el parche del sombreador encaja en el MeshStandardMaterial de three', () =
     const src = sb.fragmentShader;
     assert.equal((src.match(/\{/g) || []).length, (src.match(/\}/g) || []).length);
     // un programa por nivel, compartido entre muros
-    const other = makeAsciiNeonWall(9, THEMES.neonPink, { level }).userData.wall.mats[0];
+    const other = makeAsciiNeonWall(9, THEMES.cyber2078, { level }).userData.wall.mats[0];
     assert.equal(bodyMat.customProgramCacheKey(), other.customProgramCacheKey());
   }
 });

@@ -10,6 +10,8 @@ if (!existsSync(join(dir, 'index.html'))) throw new Error(`Falta ${dir}/index.ht
 
 // el hub del portal usa una imagen fija (portada Golfito Loco): el vídeo del inicio (lleva el logo de Golf Cash Battle) sobra
 for (const f of readdirSync(join(dir, 'hub'))) if (f.startsWith('lobby-loop-')) rmSync(join(dir, 'hub', f));
+// La Ruleta (casino) no sale en el portal: su modelo y su portada sobran
+for (const f of ['models/casino-blender.glb', 'courses/ruleta-casino.webp']) rmSync(join(dir, f), { force: true });
 
 // la portada pide la moneda con ruta absoluta; el portal sirve el juego desde una subcarpeta
 const splash = join(dir, 'splash.js');

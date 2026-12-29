@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSES, TIEBREAK_COURSE } from '../src/game/courses.js';
+import { COURSE_SLOTS } from '../src/game/courses.js';
+import { ANTES as COURSES } from './helpers/catalog.js';
 import { getCoursePreview, getCourseDistance, preloadCoursePreviews } from '../src/game/render/coursePreview.js';
 
 test('cálculo de distancia tee-hoyo para todos los mapas', () => {
@@ -8,14 +9,10 @@ test('cálculo de distancia tee-hoyo para todos los mapas', () => {
   const d1 = getCourseDistance(COURSES[0]);
   assert.equal(d1, 17.5);
 
-  // Desempate: tee [0, 9], cup [0, -6] => 15m
-  const dtb = getCourseDistance(TIEBREAK_COURSE);
-  assert.equal(dtb, 15);
-
   // Verificar que todos los hoyos tienen distancias positivas y coherentes
   for (let i = 0; i < COURSES.length; i++) {
     const dist = getCourseDistance(COURSES[i]);
-    assert.ok(typeof dist === 'number' && dist >= 4 && dist < 45, `distancia de hoyo ${i + 1} debe ser coherente: ${dist}m`);
+    assert.ok(typeof dist === 'number' && dist >= 4 && dist < 70, `distancia de hoyo ${i + 1} debe ser coherente: ${dist}m`);
   }
 });
 
@@ -34,13 +31,10 @@ test('preloadCoursePreviews ejecuta sin errores en entornos seguros', () => {
   });
 });
 
-test('getCoursePreview devuelve rutas estáticas WebP para todos los hoyos y el desempate (0 ms)', () => {
-  for (let i = 0; i < COURSES.length; i++) {
-    const preview = getCoursePreview(COURSES[i]);
-    assert.equal(preview, `/courses/course-${i + 1}.webp`, `El hoyo ${i + 1} (${COURSES[i].name}) debe usar /courses/course-${i + 1}.webp`);
+test('getCoursePreview devuelve rutas estáticas WebP para todos los hoyos (0 ms)', () => {
+  for (const course of COURSES) {
+    const n = COURSE_SLOTS.indexOf(course) + 1;
+    if (!n) continue; // retirado: sin imagen
+    assert.equal(getCoursePreview(course), `/courses/course-${n}.webp`, `${course.name} debe usar /courses/course-${n}.webp`);
   }
-
-  const tbPreview = getCoursePreview(TIEBREAK_COURSE);
-  assert.equal(tbPreview, '/courses/tiebreak.webp', 'El desempate debe usar /courses/tiebreak.webp');
 });
-

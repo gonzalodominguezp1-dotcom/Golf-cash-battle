@@ -21,7 +21,7 @@ test('las skins nuevas están en el catálogo con su nombre y desbloqueo', () =>
     assert.deepEqual(s.unlock, want.unlock);
     assert.ok(ART_PATTERNS.includes(s.pattern), `${id}: patrón pintado`);
   }
-  assert.equal(SKINS.filter((s) => s.collection === 'ojo_loco').length, 3);
+  assert.equal(SKINS.filter((s) => s.id.startsWith('ojo_loco')).length, 3);
 });
 
 test('el código CHILENO da El Culo del Chileno', () => {

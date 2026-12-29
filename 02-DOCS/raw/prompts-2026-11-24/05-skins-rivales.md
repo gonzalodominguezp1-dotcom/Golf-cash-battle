@@ -1,6 +1,6 @@
 # Prompt 5 — Skins de bola de los rivales coherentes en partida
 
-Trabaja **siempre en la rama `la-chaqueta-bionica` y en su worktree de siempre** (`C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica`; la rama ya está sacada ahí, no la saques en la carpeta de `main` ni crees otro worktree ni otra rama). Si la sesión corre en otro sitio (nube), trabaja en `la-chaqueta-bionica` igualmente. Antes de tocar nada: `git fetch origin la-chaqueta-bionica && git pull origin la-chaqueta-bionica`. Commits y push solo a `la-chaqueta-bionica`; nunca a `main` ni a `la-yuinta-mangante` salvo que se pida. pnpm siempre.
+Soy Gonzalo. Trabaja en mi rama según `CLAUDE.md` (`la-yuinta-mangante`: fetch, checkout y pull antes de tocar nada). pnpm siempre.
 
 ## El problema
 Dentro de la partida, las bolas de los **oponentes salen con una skin aleatoria**. Quiero que cada jugador vea a los demás con **la skin que cada uno tiene seleccionada**, igual en todos los mapas online (los 3 actuales y los que vengan). Si el usuario X tiene la skin «Dragón carmesí» equipada, todos sus rivales le ven con esa skin.
@@ -32,4 +32,4 @@ El **prompt 4** (avatares y marcos públicos) toca el mismo `_tournament_json`. 
 ## Pruebas y cierre
 - Tests `node --test`: roster con skins, bot con skin determinista (misma semilla → misma skin), fallback a `classic` si llega una skin desconocida, `ghostHandles` con dos instancias de la misma skin. Hay tests de `GolfGame` sin GPU (`tests/golfgame-dispose.test.js`, `tests/game-preloader.test.js`): úsalos de modelo.
 - `pnpm test` y `pnpm run build` en verde. Migración: avisa de que no se ha probado en Postgres y deja los pasos para aplicarla.
-- Commits en `la-chaqueta-bionica`. Sin PR salvo que lo pida.
+- Commits en mi rama. Sin PR salvo que lo pida.

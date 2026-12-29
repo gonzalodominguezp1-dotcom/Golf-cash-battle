@@ -2,17 +2,20 @@ import * as THREE from 'three';
 import './skinInspector.css';
 import { attachSkinDecor, createSkinMaterial } from '../game/render/ballSkins.js';
 import { SkinFX } from '../game/render/skins/skinFx.js';
-import { BALL_R } from '../game/physics.js';
+import { BALL_R, CUP_R } from '../game/physics.js';
+import { WALL_VIEW_D, WALL_VIEW_H } from '../game/render/skins/wallFit.js';
 import { QUALITY_LEVELS, QUALITY_NAMES, getQuality } from '../game/render/quality.js';
 import { SKINS, TIERS } from '../progress/skins.js';
-import { isSkinLabRequested } from '../game/render/perfGovernor.js';
+import { isSkinLabRequested } from '../game/skinLab.js';
+import { FX_CUP, FX_GRASS, FX_VIEWS, FX_WALL, FxRun, frameMoment, fxCaption, fxCells, fxViewMoments } from './skinFxScenes.js';
 
 // Inspector 360° de skins v2 (P8).
 //   createSkinInspector(container, { skin, instance, mode: 'panel'|'fullscreen', quality? })
-//     -> { setSkin(skin, instance?, { quality }?), playFx(on?), destroy(), ... }
+//     -> { setSkin(skin, instance?, { quality }?), playFx(on?, vista?), destroy(), ... }
 // Un único WebGLRenderer por inspector. Render bajo demanda: solo hay bucle mientras hay interacción o
 // una animación en curso (entrada, giro con inercia, zoom, efectos); en reposo no se dibuja nada.
-// «Probar efectos» divide el visor en 4 paneles (2×2), cada uno con un bucle de un efecto de la bola.
+// «Probar efectos» enseña un momento de la bola a todo el visor (golpe, avance, choque u hoyo) o los cuatro en 2×2. Se
+// repiten solos; con «reducir movimiento», solo al pulsar. El guion de cada momento está en skinFxScenes.js.
 // Pixel ratio ≤ 1,5 (1 en Baja), reflejo de suelo solo en Alta, pausa si no es visible y en destroy()
 // se libera todo (dispose + forceContextLoss). Este módulo se carga con import() al abrir el visor.
 
@@ -21,51 +24,17 @@ const R = 0.38; // radio de la bola en la escena del inspector
 const FLOOR_Y = -R - 0.02;
 const ZOOM_MIN = 0.6;
 const ZOOM_MAX = 2;
-const FX_K = R / BALL_R; // unidades de juego -> unidades del inspector
 const SPHERE = { low: [32, 20], medium: [48, 32], high: [64, 48] };
 const MAX_DPR = { low: 1, medium: 1.5, high: 2 };
 const SPIN = Math.PI / 4; // rad/s del giro continuo (vuelta completa en 8 s)
 // Las vistas previas de skins siempre se dibujan en calidad máxima, sea cual sea la calidad del juego.
 const PREVIEW_QUALITY = 'high';
 const EPS = 0.02; // rad/s de inercia por debajo de los cuales la bola se considera parada
-const FX_CUP_X = -0.1;
-const FX_WALL_X = 1.0;
-// zona de «Probar efectos» en píxeles CSS: libre arriba (barra con nombre) y abajo (botones), y margen entre paneles
-const FX_TOP = 96;
-const FX_BOTTOM = 136;
+// zona de «Probar efectos» en píxeles CSS: libre arriba (en pantalla completa, el nombre) y margen de cada panel. Abajo se
+// mide lo que ocupan los botones, que en móvil van en dos filas
+const FX_TOP = { fullscreen: 96, panel: 4 };
 const FX_GAP = 6;
-// Paneles de «Probar efectos»: cada uno repite un efecto de la bola (x en unidades del inspector).
-const FX_SCENES = [
-  {
-    id: 'golpe', name: 'Golpe', loop: 2.6,
-    pose: (t) => ({ x: t < 0.3 ? -0.8 : -0.8 + 1.25 * easeOut(Math.min(1, (t - 0.3) / 1.3)), y: 0, s: 1 }),
-    events: [{ t: 0.3, kind: 'hit', power: 0.9, dx: 1 }],
-  },
-  {
-    id: 'pared', name: 'Pared', loop: 2.6,
-    pose: (t) => {
-      if (t < 0.2) return { x: -0.5, y: 0, s: 1 };
-      if (t < 1.0) return { x: -0.5 + (0.57 + 0.5) * easeOut((t - 0.2) / 0.8), y: 0, s: 1 };
-      return { x: 0.57 + (0.2 - 0.57) * easeOut(Math.min(1, (t - 1.0) / 0.8)), y: 0, s: 1 };
-    },
-    events: [{ t: 1.0, kind: 'wall', power: 0.8 }],
-  },
-  {
-    id: 'embocada', name: 'Embocada', loop: 2.8,
-    pose: (t) => {
-      if (t < 0.2) return { x: 0.2, y: 0, s: 1 };
-      if (t < 1.4) return { x: 0.2 + (FX_CUP_X - 0.2) * easeOut((t - 0.2) / 1.2), y: 0, s: 1 };
-      const u = Math.min(1, (t - 1.4) / 0.4);
-      return { x: FX_CUP_X, y: -0.45 * u, s: 1 - u };
-    },
-    events: [{ t: 1.4, kind: 'sink' }],
-  },
-  {
-    id: 'rodada', name: 'Rodada', loop: 3,
-    pose: (t) => ({ x: -0.8 + 1.37 * easeOut(Math.min(1, t / 2.8)), y: 0, s: 1 }),
-    events: [],
-  },
-];
+const FX_FOV = 36;
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const easeOut = (u) => 1 - (1 - u) * (1 - u) * (1 - u);
@@ -102,6 +71,9 @@ function grassTexture() {
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.repeat.x = (FX_GRASS.to - FX_GRASS.from) / 8; // franjas de 1 m
+  t.anisotropy = 4;
   return t;
 }
 
@@ -147,16 +119,31 @@ export function createSkinInspector(container, opts = {}) {
   const tools = el('div', 'sk-tools');
   const btnFx = el('button', 'sk-btn sk-btn-fx', 'Probar efectos');
   btnFx.type = 'button';
-  tools.append(btnFx);
-  // rejilla 2×2 de «Probar efectos»: solo visible en ese modo; cada celda lleva el nombre de su efecto
+  // un botón por momento: a todo el visor, o los cuatro a la vez. Pulsar el que ya está lo repite
+  const fxPick = el('div', 'sk-fx-pick');
+  fxPick.setAttribute('role', 'group');
+  fxPick.setAttribute('aria-label', 'Efecto que se prueba');
+  const fxBtns = FX_VIEWS.map((v) => {
+    const b = el('button', 'sk-btn', v.name);
+    b.type = 'button';
+    b.addEventListener('click', () => showFx(v.id));
+    fxPick.append(b);
+    return b;
+  });
+  const btnAgain = el('button', 'sk-btn', 'Repetir');
+  btnAgain.type = 'button';
+  const fxActions = el('div', 'sk-fx-actions');
+  fxActions.append(btnAgain, btnFx);
+  fxPick.hidden = btnAgain.hidden = true;
+  tools.append(fxPick, fxActions);
+  // marcos de «Probar efectos»: solo visibles en ese modo; cada celda lleva el nombre de su momento
   const fxGrid = el('div', 'sk-fx-grid');
-  fxGrid.style.top = `${FX_TOP}px`;
-  fxGrid.style.bottom = `${FX_BOTTOM}px`;
-  for (const sc of FX_SCENES) {
-    const cell = el('div', 'sk-fx-cell');
-    cell.append(el('span', 'sk-fx-cap', sc.name));
+  const fxCaps = fxViewMoments('todos').map(() => {
+    const cell = el('div', 'sk-fx-cell'), cap = el('span', 'sk-fx-cap');
+    cell.append(cap);
     fxGrid.append(cell);
-  }
+    return { cell, cap };
+  });
   stage.append(canvas, fxGrid, tools);
   root.append(stage);
   container.replaceChildren(root);
@@ -198,15 +185,20 @@ export function createSkinInspector(container, opts = {}) {
   glow.renderOrder = 2;
   scene.add(floor, glow);
 
-  // recursos compartidos de «Probar efectos»: tramo de césped, hoyo y valla (un juego por panel, mismos recursos)
+  // recursos compartidos de «Probar efectos» (unidades de juego): césped, hoyo y muro con las medidas de la partida
   const fxAssets = {
-    stripGeo: new THREE.BoxGeometry(2.3, 0.04, 1.1),
-    cupGeo: new THREE.CircleGeometry(0.3, 32),
-    wallGeo: new THREE.BoxGeometry(0.1, 0.34, 1.1),
+    grassGeo: new THREE.PlaneGeometry(FX_GRASS.to - FX_GRASS.from, FX_GRASS.width),
+    cupGeo: new THREE.CircleGeometry(CUP_R, 40),
+    rimGeo: new THREE.RingGeometry(CUP_R, CUP_R + 0.014, 40),
+    wallGeo: new THREE.BoxGeometry(WALL_VIEW_D, WALL_VIEW_H, FX_WALL[1][1] - FX_WALL[0][1] + WALL_VIEW_D),
     grassMat: new THREE.MeshStandardMaterial({ map: grassTexture(), roughness: 0.95 }),
     cupMat: new THREE.MeshBasicMaterial({ color: 0x05070a }),
+    rimMat: new THREE.MeshBasicMaterial({ color: 0xe8edf2 }),
     wallMat: new THREE.MeshStandardMaterial({ color: 0xc9a46a, roughness: 0.7 }),
   };
+  let fxView = 'avance';
+  let fxGeo = null; // bola a tamaño de juego
+  let fxRects = [];
   let fxPanels = [];
 
   function buildBall() {
@@ -226,54 +218,87 @@ export function createSkinInspector(container, opts = {}) {
     if (fxMode) buildFxPanels();
   }
 
-  /** Un panel de «Probar efectos»: escena propia (luces, césped, hoyo, valla, bola y partículas). */
-  function makeFxPanel(i) {
-    const sc = FX_SCENES[i];
+  /** Un panel de «Probar efectos»: escena propia (luces, césped, hoyo o muro, bola y efectos), en unidades de juego. */
+  function makeFxPanel(moment) {
     const pScene = new THREE.Scene();
-    const pCamera = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
     addStudioLights(pScene, tierColor);
-    const stage3 = new THREE.Group();
-    const strip = new THREE.Mesh(fxAssets.stripGeo, fxAssets.grassMat);
-    strip.position.y = FLOOR_Y - 0.02;
-    const cup = new THREE.Mesh(fxAssets.cupGeo, fxAssets.cupMat);
-    cup.rotation.x = -Math.PI / 2;
-    cup.position.set(FX_CUP_X, FLOOR_Y + 0.003, 0);
-    const wall = new THREE.Mesh(fxAssets.wallGeo, fxAssets.wallMat);
-    wall.position.set(FX_WALL_X, FLOOR_Y + 0.17, 0);
-    stage3.add(strip, cup, wall);
-    pScene.add(stage3);
-    const pBall = new THREE.Mesh(geo, handle.material);
-    attachSkinDecor(pBall, handle, R);
+    const flat = (g, m, x, y, z) => {
+      const mesh = new THREE.Mesh(g, m);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(x, y, z);
+      pScene.add(mesh);
+    };
+    flat(fxAssets.grassGeo, fxAssets.grassMat, (FX_GRASS.from + FX_GRASS.to) / 2, 0, 0);
+    if (moment.cup) {
+      flat(fxAssets.cupGeo, fxAssets.cupMat, FX_CUP[0], 0.004, FX_CUP[1]);
+      flat(fxAssets.rimGeo, fxAssets.rimMat, FX_CUP[0], 0.005, FX_CUP[1]);
+    }
+    if (moment.wall) {
+      const wall = new THREE.Mesh(fxAssets.wallGeo, fxAssets.wallMat);
+      wall.position.set(FX_WALL[0][0], WALL_VIEW_H / 2, 0);
+      pScene.add(wall);
+    }
+    const pBall = new THREE.Mesh(fxGeo, handle.material);
+    attachSkinDecor(pBall, handle, BALL_R);
     pScene.add(pBall);
-    const pFxGroup = new THREE.Group(); // las partículas viven en unidades de juego
-    pFxGroup.scale.setScalar(FX_K);
-    pScene.add(pFxGroup);
+    const fx = new SkinFX(pScene, skin, FxRun.options(level));
     return {
-      index: i,
-      scene: pScene,
-      camera: pCamera,
-      ball: pBall,
-      skinFx: new SkinFX(pFxGroup, skin, { quality: level }),
+      moment, fx, scene: pScene, ball: pBall,
+      camera: new THREE.PerspectiveCamera(FX_FOV, 1, 0.1, 80),
+      run: new FxRun(moment, fx, THREE.Vector3, { repeat: !reducedMotion() }),
       matCtx: { speed: 0, impact: 0, state: 0 },
-      camLocal: { position: new THREE.Vector3() },
-      t: 0,
-      prev: 0,
-      x: sc.pose(0).x,
-      q: new THREE.Quaternion(),
-      disposeLocal() {
-        this.skinFx.dispose();
-      },
     };
   }
 
   function disposeFxPanels() {
-    for (const p of fxPanels) p.disposeLocal();
+    for (const p of fxPanels) p.fx.dispose();
     fxPanels = [];
+    fxGeo?.dispose();
+    fxGeo = null;
   }
 
   function buildFxPanels() {
     disposeFxPanels();
-    fxPanels = FX_SCENES.map((_, i) => makeFxPanel(i));
+    const [w, h] = SPHERE[level] ?? SPHERE.medium;
+    fxGeo = new THREE.SphereGeometry(BALL_R, w, h);
+    fxPanels = fxViewMoments(fxView).map(makeFxPanel);
+    fxCaps.forEach(({ cell, cap }, i) => {
+      const p = fxPanels[i];
+      cell.hidden = !p;
+      if (p) cap.textContent = fxCaption(p.moment, p.fx);
+    });
+    fxGrid.classList.toggle('sk-fx-one', fxPanels.length === 1);
+    layoutFx();
+    // los shaders del choque y del hoyo se preparan ya, para que su primera vez no dé un tirón
+    for (const p of fxPanels) renderer.compile(p.scene, p.camera);
+  }
+
+  /** Reparte el hueco entre el nombre y los botones. */
+  function layoutFx() {
+    const H = Math.max(1, stage.clientHeight), top = FX_TOP[mode], bottom = (tools.offsetHeight ? H - tools.offsetTop : 0) + FX_GAP;
+    fxGrid.style.top = `${top}px`;
+    fxGrid.style.bottom = `${bottom}px`;
+    fxRects = fxCells(fxPanels.length, Math.max(1, stage.clientWidth), H, top, bottom, FX_GAP);
+    fxPanels.forEach((p, i) => {
+      p.camera.aspect = fxRects[i].w / fxRects[i].h;
+      p.camera.updateProjectionMatrix();
+      p.frame = frameMoment(p.moment, p.camera.aspect, FX_FOV);
+    });
+  }
+
+  /** Enseña una vista (un momento o «todos») desde el principio; si ya está puesta, la repite. */
+  function showFx(view) {
+    if (!fxMode) return;
+    if (view !== fxView || !fxPanels.length) {
+      fxView = view;
+      buildFxPanels();
+    } else for (const p of fxPanels) p.run.restart();
+    fxBtns.forEach((b, i) => {
+      const on = FX_VIEWS[i].id === fxView;
+      b.classList.toggle('sk-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    invalidate();
   }
 
   // ---------------------------------------------------------------- estado de vista
@@ -282,7 +307,6 @@ export function createSkinInspector(container, opts = {}) {
   const qAxis = new THREE.Quaternion();
   const AX = new THREE.Vector3(1, 0, 0);
   const AY = new THREE.Vector3(0, 1, 0);
-  const AZ = new THREE.Vector3(0, 0, 1);
   const goodQ = new THREE.Quaternion();
   let vx = 0, vy = 0; // velocidad angular (rad/s)
   let spinMul = 1, spinTarget = 1; // multiplicador del giro automático (setSpin), suavizado; la dirección no cambia
@@ -441,87 +465,51 @@ export function createSkinInspector(container, opts = {}) {
   canvas.addEventListener('dblclick', onDbl);
 
   btnFx.addEventListener('click', () => api.playFx(!fxMode));
+  btnAgain.addEventListener('click', () => showFx(fxView));
 
-  // ---------------------------------------------------------------- probar efectos (4 paneles)
-  const pPos = new THREE.Vector3();
-  const pDir = new THREE.Vector3();
-  const pNormal = new THREE.Vector3();
-  const pCup = new THREE.Vector3();
-  const fxCtx = { pos: pPos, speed: 0, moving: false, camera: null };
-
-  /** Avanza un panel: pose de su efecto, eventos al cruzar su tiempo y bucle. */
-  function stepPanel(p, dt) {
-    const sc = FX_SCENES[p.index];
-    p.prev = p.t;
-    p.t += dt;
-    if (p.t >= sc.loop) {
-      p.t -= sc.loop;
-      p.prev = -1;
-      p.skinFx.reset();
-    }
-    const { x, y, s } = sc.pose(p.t);
-    const dx = x - p.x;
-    p.x = x;
-    const k = 1 / FX_K;
-    for (const ev of sc.events) {
-      if (!(p.prev < ev.t && p.t >= ev.t)) continue;
-      if (ev.kind === 'hit') p.skinFx.onHit(ev.power, pPos.set(x * k, 0, 0), pDir.set(ev.dx, 0, 0));
-      else if (ev.kind === 'wall') p.skinFx.onWall(ev.power, pPos.set((x + R) * k, 0, 0), pNormal.set(-1, 0, 0));
-      else if (ev.kind === 'sink') p.skinFx.onSink(pCup.set(FX_CUP_X * k, FLOOR_Y * k, 0));
-    }
-    const speedW = dt > 0 ? Math.abs(dx) / dt : 0;
-    p.ball.position.set(x, y, 0);
-    p.ball.scale.setScalar(Math.max(0.001, s));
-    p.ball.visible = s > 0.01;
-    if (dx !== 0) {
-      qTmp.setFromAxisAngle(AZ, -dx / R);
-      p.q.premultiply(qTmp);
-    }
-    p.q.normalize();
-    p.ball.quaternion.copy(p.q);
-    const speed = speedW * k;
-    pPos.set(x * k, y * k, 0);
-    fxCtx.speed = speed;
-    fxCtx.moving = speed > 0.3 && s > 0.5;
-    fxCtx.camera = p.camLocal;
-    p.camLocal.position.copy(p.camera.position).multiplyScalar(k);
-    p.skinFx.update(time, dt, fxCtx);
-    p.matCtx.speed = Math.min(1, speed / 12);
-    p.matCtx.impact = p.skinFx.impact;
+  // ---------------------------------------------------------------- probar efectos
+  const rollAxis = new THREE.Vector3();
+  /** Coloca la cámara del panel: encuadre de su momento, zoom del usuario y, en el avance, a la par de la bola. */
+  function aimPanel(p) {
+    const { target, dir, dist } = p.frame, d = dist / zoom, x = p.moment.follow ? p.run.pos.x : 0;
+    p.camera.position.set(target[0] + x + dir[0] * d, Math.max(0.1, target[1] + dir[1] * d), target[2] + dir[2] * d);
+    p.camera.lookAt(target[0] + x, target[1], target[2]);
   }
 
-  /** Dibuja los 4 paneles en una rejilla 2×2 con viewport y scissor (un solo renderer). */
+  /** Avanza un panel: la cámara va antes, porque los efectos se orientan hacia ella. */
+  function stepPanel(p, dt) {
+    const { run, ball: b, fx } = p;
+    aimPanel(p);
+    run.step(time, dt, p.camera);
+    if (p.moment.follow) aimPanel(p);
+    b.position.copy(run.pos);
+    b.visible = run.pose.drop < 0.3;
+    if (run.moved > 0 && !run.done) {
+      qTmp.setFromAxisAngle(rollAxis.set(run.dz / run.moved, 0, -run.dx / run.moved), run.moved / BALL_R);
+      b.quaternion.premultiply(qTmp).normalize();
+    }
+    p.matCtx.speed = fx.speedN;
+    p.matCtx.impact = fx.impact;
+  }
+
+  /** Dibuja los paneles con viewport y scissor (un solo renderer). */
   const fxSize = new THREE.Vector2();
-  function renderFxGrid(dt) {
+  function renderFx(dt) {
     // three.js (setViewport/setScissor) recibe píxeles CSS y multiplica por el pixelRatio: aquí no se escala a mano
-    // (escalar dos veces dejaba las celdas de abajo fuera del canvas en pantallas de alta densidad)
-    const size = renderer.getSize(fxSize);
-    const W = size.x, H = size.y;
-    const top = FX_TOP, bottom = FX_BOTTOM, gap = FX_GAP;
-    const cw = Math.max(1, Math.floor(W / 2)), ch = Math.max(1, Math.floor((H - top - bottom) / 2));
-    const t = Math.tan((36 * Math.PI) / 360);
+    const { x: W, y: H } = renderer.getSize(fxSize);
+    zoom += (zoomT - zoom) * (1 - Math.exp(-8 * dt));
     renderer.setScissorTest(true);
     renderer.setScissor(0, 0, W, H);
     renderer.setViewport(0, 0, W, H);
     renderer.clear();
-    for (const p of fxPanels) {
+    fxPanels.forEach((p, i) => {
+      const { x, y, w, h } = fxRects[i];
       stepPanel(p, dt);
-      const col = p.index % 2, row = Math.floor(p.index / 2);
-      // celda en GL (origen abajo): fila 0 arriba; el panel va con margen para dejar la separación
-      const cx = col * cw, cy = bottom + (1 - row) * ch;
-      const x = cx + gap, y = cy + gap, w = Math.max(1, cw - 2 * gap), h = Math.max(1, ch - 2 * gap);
       renderer.setViewport(x, y, w, h);
       renderer.setScissor(x, y, w, h);
-      // distancia que encaja la bola y el tramo en la celda (el mismo encuadre para los 4)
-      const aspect = w / h;
-      const d = clamp(1.5 / (t * aspect), 1.6, 9);
-      p.camera.aspect = aspect;
-      p.camera.position.set(0, d * 0.3, d);
-      p.camera.lookAt(0, -0.18, 0);
-      p.camera.updateProjectionMatrix();
       handle.update(time, dt, p.matCtx);
       renderer.render(p.scene, p.camera);
-    }
+    });
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, W, H);
   }
@@ -535,9 +523,12 @@ export function createSkinInspector(container, opts = {}) {
   let camGoalY = camY, lookGoalY = lookY;
   const visibleNow = () => intersecting && !document.hidden && root.isConnected && !destroyed;
   /** ¿Sigue moviéndose algo? Si no, el bucle se detiene hasta la próxima interacción. */
-  const animating = () =>
-    (autoSpin && !reducedMotion()) || !!tween || dragging || pointers.size > 0 || fxMode || Math.abs(vx) >= EPS || Math.abs(vy) >= EPS ||
-    Math.abs(zoomT - zoom) > 0.001 || Math.abs(camGoalY - camY) > 0.001 || Math.abs(lookGoalY - lookY) > 0.001;
+  const animating = () => {
+    if (dragging || pointers.size > 0 || Math.abs(zoomT - zoom) > 0.001) return true;
+    if (fxMode) return fxPanels.some((p) => !p.run.done);
+    return (autoSpin && !reducedMotion()) || !!tween || Math.abs(vx) >= EPS || Math.abs(vy) >= EPS ||
+      Math.abs(camGoalY - camY) > 0.001 || Math.abs(lookGoalY - lookY) > 0.001;
+  };
   function invalidate() {
     dirty = true;
     sync();
@@ -551,7 +542,7 @@ export function createSkinInspector(container, opts = {}) {
     last = now;
     time += dt;
     if (fxMode) {
-      renderFxGrid(dt);
+      renderFx(dt);
     } else {
       matCtx.impact = matCtx.speed = 0;
       stepRotation(dt);
@@ -603,7 +594,10 @@ export function createSkinInspector(container, opts = {}) {
     const fitBall = (R * 2.2) / (t * Math.min(1, camera.aspect));
     baseDist = clamp(fitBall, 1.6, 9);
     camera.updateProjectionMatrix();
-    if (visibleNow() && !raf) renderer.render(scene, camera);
+    if (fxMode) {
+      layoutFx();
+      invalidate();
+    } else if (visibleNow() && !raf) renderer.render(scene, camera);
   };
   const ro = new ResizeObserver(resize);
   ro.observe(stage);
@@ -633,18 +627,24 @@ export function createSkinInspector(container, opts = {}) {
       buildBall();
       startEntrance();
     },
-    /** Arranca (o detiene con false) la mini-escena de efectos. Devuelve si queda activa. */
-    playFx(on = true) {
+    /** Arranca (o detiene con false) los efectos, en la vista dada ('golpe', 'avance', 'choque', 'hoyo', 'todos'). Devuelve si quedan activos. */
+    playFx(on = true, view = fxView) {
       if (destroyed) return false;
       on = !!on;
-      if (on === fxMode) return fxMode;
+      if (on === fxMode) {
+        if (on) showFx(view);
+        return fxMode;
+      }
       fxMode = on;
+      fxPick.hidden = btnAgain.hidden = !on;
       btnFx.classList.toggle('sk-on', on);
       btnFx.textContent = on ? 'Detener efectos' : 'Probar efectos';
       root.classList.toggle('sk-fxon', on);
       if (on) {
-        zoomT = 1;
-        buildFxPanels();
+        zoom = zoomT = 1;
+        tween = null;
+        vx = vy = 0;
+        showFx(view);
       } else {
         disposeFxPanels();
         matCtx.impact = matCtx.speed = 0;

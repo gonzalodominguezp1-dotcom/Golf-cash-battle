@@ -8,16 +8,27 @@ const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), 
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
 const { buildCourse } = await import('../src/game/render/course.js');
-const { bumperHeight, MOVER_TOP, SPINNER_TOP } = await import('../src/game/render/assets/obstaculos.js');
+const { bumperTop, moverTop, SPINNER_TOP } = await import('../src/game/render/assets/obstaculos.js');
 const { groundHeight, hasRelief, tierHeight } = await import('../src/game/render/terrain.js');
 const { BALL_R, CUP_R, moverPos } = await import('../src/game/physics.js');
-const { COURSES, TIEBREAK_COURSE } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
+const { balanceo, pendulos } = await import('../src/game/render/assets/fortaleza.js');
+/** Lo que sube un bloque: solo las hojas de péndulo de la familia `prison`, que se balancean con su vara. */
+const rise = (course, m, t) => (THEMES[course.theme].decor.obstacles.kind === 'prison' && pendulos(course).includes(m) ? balanceo(m, t).up : 0);
+/** ¿El suelo llega hasta el filo del hoyo, sin aro ni dibujo (cupRim.plain)? */
+const plain = (course) => !!THEMES[course.theme].decor.cupRim.plain;
 
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 const build = (course, theme = THEMES[course.theme]) => {
   const scene = new THREE.Scene();
   return { scene, view: buildCourse(scene, course, theme) };
+};
+// los tests que solo miran la pista recién montada comparten la construcción
+const built = new Map();
+const still = (course) => {
+  if (!built.has(course)) built.set(course, build(course));
+  return built.get(course);
 };
 const liftOf = (c) => (hasRelief(c) ? (x, z) => groundHeight(c, x, z) : c.tiers ? (x, z) => tierHeight(c, x, z) : () => 0);
 const FAR = new THREE.Vector3(0, 60, 60);
@@ -28,13 +39,13 @@ const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} !=
 
 test('cada hoyo coloca sus setas, aspas y bloques en su sitio, a la altura del suelo y con su altura real', () => {
   for (const course of ALL) {
-    const { scene, view } = build(course);
+    const { scene, view } = still(course);
     const lift = liftOf(course), movers = moversIn(scene);
     assert.equal(view.bumpers.length, course.bumpers.length, course.name);
     assert.equal(view.spinners.length, course.spinners.length, course.name);
     assert.equal(movers.length, (course.movers ?? []).length, course.name);
-    const check = (g, what, y, top) => {
-      near(g.position.y, y, `${what} altura`);
+    const check = (g, what, y, top, up = 0) => {
+      near(g.position.y, y + up, `${what} altura`);
       near(g.userData.h, y + top, `${what} altura que tapa`);
       assert.equal(g.userData.opacity, 1, what);
       assert.equal(g.userData.mats.length, 1, what);
@@ -45,7 +56,7 @@ test('cada hoyo coloca sus setas, aspas y bloques en su sitio, a la altura del s
     };
     course.bumpers.forEach((b, i) => {
       const g = view.bumpers[i], what = `${course.name} seta ${i}`;
-      check(g, what, lift(b.x, b.z), bumperHeight(b.r));
+      check(g, what, lift(b.x, b.z), bumperTop(THEMES[course.theme].decor.obstacles, b.r));
       assert.deepEqual([g.position.x, g.position.z, g.userData.x, g.userData.z, g.userData.r], [b.x, b.z, b.x, b.z, b.r], what);
       const contact = g.children.filter((o) => o.userData.noShadow);
       assert.equal(contact.length, 1, `${what}: sombra de contacto`);
@@ -60,7 +71,7 @@ test('cada hoyo coloca sus setas, aspas y bloques en su sitio, a la altura del s
       near(g.userData.r, s.len / 2 + 0.1, what);
     });
     (course.movers ?? []).forEach((m, i) => {
-      check(movers[i], `${course.name} bloque ${i}`, lift(m.x, m.z), MOVER_TOP);
+      check(movers[i], `${course.name} bloque ${i}`, lift(m.x, m.z), moverTop(THEMES[course.theme].decor.obstacles), rise(course, m, 0));
       assert.deepEqual([movers[i].userData.w, movers[i].userData.d], [m.w, m.d]);
     });
     // ningún material compartido: cada pieza se transparenta sola
@@ -69,7 +80,7 @@ test('cada hoyo coloca sus setas, aspas y bloques en su sitio, a la altura del s
   }
 });
 
-test('los bloques siguen a la física, sin cambiar de altura', () => {
+test('los bloques siguen a la física, sin cambiar de altura (salvo las hojas de péndulo, que se balancean)', () => {
   let seen = 0;
   for (const course of ALL.filter((c) => c.movers?.length)) {
     const { scene, view } = build(course);
@@ -80,7 +91,8 @@ test('los bloques siguen a la física, sin cambiar de altura', () => {
         const p = moverPos(m, t);
         near(movers[i].position.x, p.x, `${course.name} x`);
         near(movers[i].position.z, p.z, `${course.name} z`);
-        near(movers[i].position.y, liftOf(course)(m.x, m.z), `${course.name} y`);
+        near(movers[i].position.y, liftOf(course)(m.x, m.z) + rise(course, m, t), `${course.name} y`);
+        near(movers[i].rotation.x, rise(course, m, t) ? balanceo(m, t).angle : 0, `${course.name} giro`);
         seen++;
       });
     }
@@ -142,13 +154,13 @@ test('transparencia: con dos setas separadas, la que no tapa sigue opaca', () =>
   assert.equal(view.bumpers[1].userData.mats[0].opacity, 1, 'la otra');
 });
 
-test('borde del hoyo: uno por hoyo con copa, en su sitio y por debajo de la sombra de la bola; en el Desempate, la diana', () => {
+test('borde del hoyo: uno por hoyo con copa, en su sitio y por debajo de la sombra de la bola', () => {
   for (const course of ALL) {
-    const { scene } = build(course);
+    const { scene } = still(course);
     const rims = [];
     scene.traverse((o) => o.name === 'cup-rim' && rims.push(o));
-    assert.equal(rims.length, course.noCup ? 0 : 1, course.name);
-    if (course.noCup) continue;
+    assert.equal(rims.length, plain(course) ? 0 : 1, course.name);
+    if (plain(course)) continue;
     scene.updateMatrixWorld(true);
     const p = rims[0].getWorldPosition(new THREE.Vector3());
     const theme = THEMES[course.theme], hc = liftOf(course)(...course.cup);
@@ -162,8 +174,8 @@ test('borde del hoyo: uno por hoyo con copa, en su sitio y por debajo de la somb
 });
 
 test('borde del hoyo: nada opaco lo tapa en ningún hoyo, y lo que se pinta encima no escribe profundidad', () => {
-  for (const course of COURSES) {
-    const { scene } = build(course);
+  for (const course of COURSES.filter((c) => !plain(c))) {
+    const { scene } = still(course);
     scene.updateMatrixWorld(true);
     const rim = scene.getObjectByName('cup-rim');
     const y = rim.getWorldPosition(new THREE.Vector3()).y;
@@ -193,7 +205,7 @@ test('borde del hoyo: nada opaco lo tapa en ningún hoyo, y lo que se pinta enci
 test('borde del hoyo: late en el juego; los hoyos con lava conservan su luz y su halo, sin la roca ni las grietas de antes', () => {
   for (const id of Object.keys(THEMES)) {
     const course = COURSES.find((c) => c.theme === id);
-    if (!course) continue;
+    if (!course || plain(course)) continue;
     const { scene, view } = build(course);
     const { pulse } = scene.getObjectByName('cup-rim').userData;
     const values = new Set();

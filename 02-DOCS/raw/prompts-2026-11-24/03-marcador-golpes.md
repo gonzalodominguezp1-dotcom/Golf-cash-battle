@@ -1,6 +1,6 @@
 # Prompt 3 — Marcador de golpes propio en cada hoyo (abajo a la derecha)
 
-Trabaja **siempre en la rama `la-chaqueta-bionica` y en su worktree de siempre** (`C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica`; la rama ya está sacada ahí, no la saques en la carpeta de `main` ni crees otro worktree ni otra rama). Si la sesión corre en otro sitio (nube), trabaja en `la-chaqueta-bionica` igualmente. Antes de tocar nada: `git fetch origin la-chaqueta-bionica && git pull origin la-chaqueta-bionica`. Commits y push solo a `la-chaqueta-bionica`; nunca a `main` ni a `la-yuinta-mangante` salvo que se pida. pnpm siempre.
+Soy Gonzalo. Trabaja en mi rama según `CLAUDE.md` (`la-yuinta-mangante`: fetch, checkout y pull antes de tocar nada). pnpm siempre.
 
 ## Qué quiero
 Un marcador con **cuántos golpes llevas tú en el hoyo actual**, que se actualiza **en tiempo real** (en cuanto tiras) y sale **abajo a la derecha**, tanto en **Desktop** como en **móvil**. **Solo tus golpes**: nada de los rivales.
@@ -27,4 +27,4 @@ Un marcador con **cuántos golpes llevas tú en el hoyo actual**, que se actuali
 - Tests: si separas lógica (texto, color según par, «último golpe») hazla pura y pruébala con `node --test`. Hay tests de layout (`tests/layout-desktop-lobby.test.js`, `tests/desktop-controls.test.js`): añade uno parecido que compruebe que el marcador existe en el HUD de partida.
 - `pnpm test` y `pnpm run build` en verde.
 - Capturas Playwright de una partida (Modo Libre sirve) en 1280×800 y 390×844 (vertical) y 844×390 (horizontal) mostrando que no se solapa con nada. Enséñamelas.
-- Commits en `la-chaqueta-bionica`. Sin PR salvo que lo pida.
+- Commits en mi rama. Sin PR salvo que lo pida.

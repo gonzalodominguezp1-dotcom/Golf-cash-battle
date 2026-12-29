@@ -9,7 +9,7 @@ import { mount } from '../src/screens/skinInspect.js';
 import { SKINS, skinById } from '../src/progress/skins.js';
 
 const settle = () => new Promise((r) => setImmediate(r));
-const OPEN0 = ['classic', 'mint'];
+const OPEN0 = ['classic', 'turquesa_pulida'];
 const LOCKED = SKINS.find((s) => !OPEN0.includes(s.id) && s.unlock?.level);
 const LOGRO = SKINS.find((s) => s.unlock?.challenge);
 
@@ -74,7 +74,7 @@ const text = (root, sel) => root.querySelector(sel).textContent;
 
 test('skin-inspect: Equipada / Obtenida / Bloqueada con texto y botón acorde', async () => {
   const env = fakeEnv();
-  for (const [id, state, label, disabled] of [['classic', 'Equipada', 'Equipada', true], ['mint', 'Obtenida', 'Equipar', false], [LOCKED.id, 'Bloqueada', 'Bloqueada', true]]) {
+  for (const [id, state, label, disabled] of [['classic', 'Equipada', 'Equipada', true], ['turquesa_pulida', 'Obtenida', 'Equipar', false], [LOCKED.id, 'Bloqueada', 'Bloqueada', true]]) {
     const root = fakeRoot(env);
     const { ctx } = makeCtx(env);
     const h = await mount(root, ctx, { id });
@@ -113,16 +113,16 @@ test('skin-inspect: mount no espera al visor, pinta Cargando y el marcador 2D, y
   const root = fakeRoot(env);
   let release;
   const { ctx, viewer } = makeCtx(env, { loadViewer: () => new Promise((res) => { release = res; }) });
-  const h = await Promise.race([mount(root, ctx, { id: 'mint' }), new Promise((r) => setTimeout(() => r('colgado'), 200))]);
+  const h = await Promise.race([mount(root, ctx, { id: 'turquesa_pulida' }), new Promise((r) => setTimeout(() => r('colgado'), 200))]);
   assert.notEqual(h, 'colgado');
   assert.match(root.innerHTML, /Cargando/);
-  assert.match(root.innerHTML, /<img class="sk-view-poster" src="data:preview\/mint"/);
+  assert.match(root.innerHTML, /<img class="sk-view-poster" src="data:preview\/turquesa_pulida"/);
   assert.equal(viewer.created.length, 0);
   release(viewer.load.call(null).then((f) => f));
   await settle(); await settle();
   assert.equal(viewer.created.length, 1);
   const { opts, container } = viewer.created[0];
-  assert.equal(opts.skin.id, 'mint');
+  assert.equal(opts.skin.id, 'turquesa_pulida');
   assert.equal(opts.mode, 'fullscreen');
   assert.deepEqual(opts.instance, { seed: 7 });
   assert.equal(container, root.querySelector('[data-sk-canvas]'));
@@ -135,9 +135,9 @@ test('skin-inspect: Equipar usa progress.equip, repinta el estado y avisa', asyn
   const env = fakeEnv();
   const root = fakeRoot(env);
   const { ctx } = makeCtx(env);
-  const h = await mount(root, ctx, { id: 'mint' });
+  const h = await mount(root, ctx, { id: 'turquesa_pulida' });
   root.querySelector('[data-sk-equip]').emit('click');
-  assert.equal(ctx.progress.st.equipped, 'mint');
+  assert.equal(ctx.progress.st.equipped, 'turquesa_pulida');
   assert.equal(text(root, '[data-sk-state]'), 'Equipada');
   assert.equal(root.querySelector('[data-sk-equip]').disabled, true);
   assert.match(text(root, '[data-sk-live]'), /Skin equipada/);
@@ -173,18 +173,18 @@ test('skin-inspect: si three o WebGL fallan queda el marcador 2D y lo demás fun
   // 1) la importación de three falla
   let root = fakeRoot(env);
   let { ctx } = makeCtx(env, { loadViewer: () => Promise.reject(new Error('chunk')) });
-  let h = await mount(root, ctx, { id: 'mint' });
+  let h = await mount(root, ctx, { id: 'turquesa_pulida' });
   await settle();
   assert.match(root.innerHTML, /sk-view-poster/);
   assert.equal(root.querySelector('[data-sk-loading]').hidden, true);
   root.querySelector('[data-sk-equip]').emit('click');
-  assert.equal(ctx.progress.st.equipped, 'mint');
+  assert.equal(ctx.progress.st.equipped, 'turquesa_pulida');
   h.destroy();
   // 2) el visor se crea pero no hay WebGL: se libera y vuelve el marcador
   root = fakeRoot(env);
   const viewer = fakeViewer({ webgl: false });
   ({ ctx } = makeCtx(env, { loadViewer: viewer.load }));
-  h = await mount(root, ctx, { id: 'mint' });
+  h = await mount(root, ctx, { id: 'turquesa_pulida' });
   await settle();
   assert.equal(viewer.created.length, 1);
   assert.equal(viewer.destroyed, 1);
@@ -194,7 +194,7 @@ test('skin-inspect: si three o WebGL fallan queda el marcador 2D y lo demás fun
   // 3) el creador lanza
   root = fakeRoot(env);
   ({ ctx } = makeCtx(env, { loadViewer: () => Promise.resolve(() => { throw new Error('webgl'); }) }));
-  h = await mount(root, ctx, { id: 'mint' });
+  h = await mount(root, ctx, { id: 'turquesa_pulida' });
   await settle();
   assert.equal(root.querySelector('[data-sk-loading]').hidden, true);
   h.destroy();
@@ -267,7 +267,7 @@ test('skin-inspect: destroy libera el visor y deja el scope a {0,0,0} (medido an
   const env = fakeEnv();
   const root = fakeRoot(env);
   const { ctx, viewer } = makeCtx(env);
-  const h = await mount(root, ctx, { id: 'mint' });
+  const h = await mount(root, ctx, { id: 'turquesa_pulida' });
   await settle();
   const before = ctx.scope.live();
   assert.ok(before.listeners > 0, `había algo vivo: ${JSON.stringify(before)}`);
@@ -286,7 +286,7 @@ test('skin-inspect: destroy antes de que llegue three no crea el visor', async (
   const root = fakeRoot(env);
   let release;
   const { ctx, viewer } = makeCtx(env, { loadViewer: () => new Promise((res) => { release = res; }) });
-  const h = await mount(root, ctx, { id: 'mint' });
+  const h = await mount(root, ctx, { id: 'turquesa_pulida' });
   h.destroy();
   release((...a) => { viewer.created.push(a); return { destroy() { viewer.destroyed++; } }; });
   await settle(); await settle();
@@ -298,7 +298,7 @@ test('skin-inspect: 20 ciclos mount/destroy sin fugas (medido tras destroy y SIN
   const { ctx, viewer } = makeCtx(env);
   for (let i = 0; i < 20; i++) {
     const root = fakeRoot(env);
-    const h = await mount(root, ctx, { id: i % 2 ? 'mint' : LOCKED.id });
+    const h = await mount(root, ctx, { id: i % 2 ? 'turquesa_pulida' : LOCKED.id });
     await settle();
     const alive = ctx.scope.live();
     assert.ok(alive.listeners > 0, `el ciclo ${i} no tenía nada vivo: ${JSON.stringify(alive)}`);
@@ -354,7 +354,7 @@ test('skin-inspect: título con la categoría del tier, texto de flechas por t()
   const env = fakeEnv();
   const root = fakeRoot(env);
   const { ctx } = makeCtx(env);
-  const h = await mount(root, ctx, { id: 'mint' });
+  const h = await mount(root, ctx, { id: 'turquesa_pulida' });
   assert.match(root.innerHTML, /sk-view-title/);
   assert.match(root.innerHTML, /aria-label="Skin anterior"/);
   assert.match(root.innerHTML, /aria-label="Skin siguiente"/);
@@ -377,7 +377,7 @@ test('skin-inspect: sin botón Volver en la cabecera; sí botón flotante atrás
   const env = fakeEnv();
   const root = fakeRoot(env);
   const { ctx, calls } = makeCtx(env);
-  const h = await mount(root, ctx, { id: 'mint' });
+  const h = await mount(root, ctx, { id: 'turquesa_pulida' });
   assert.doesNotMatch(root.innerHTML, /data-back|scr-back/);
   const btn = root.querySelector('[data-prev]');
   assert.ok(btn);
@@ -392,13 +392,13 @@ test('skin-inspect: routes carga esta pantalla; entrada directa #/skins/<id> = [
   const route = routes.find((r) => r.id === 'skin');
   assert.equal((await route.load()).mount, mount);
   assert.equal(route.restorable, true);
-  assert.deepEqual(parseHash('#/skins/mint', routes), { id: 'skin', params: { id: 'mint' } });
+  assert.deepEqual(parseHash('#/skins/turquesa_pulida', routes), { id: 'skin', params: { id: 'turquesa_pulida' } });
   assert.equal(formatHash('skin', { id: 'a b' }, routes), '#/skins/a%20b');
-  const win = { location: { hash: '#/skins/mint' }, history: { state: null, pushState() {}, replaceState() {}, back() {}, go() {} }, addEventListener() {}, removeEventListener() {} };
+  const win = { location: { hash: '#/skins/turquesa_pulida' }, history: { state: null, pushState() {}, replaceState() {}, back() {}, go() {} }, addEventListener() {}, removeEventListener() {} };
   const router = createRouter({ routes, root: 'hub', win });
   router.start();
   assert.deepEqual(router.stack.map((e) => e.id), ['hub', 'skins', 'skin']);
-  assert.equal(router.top.params.id, 'mint');
+  assert.equal(router.top.params.id, 'turquesa_pulida');
 });
 
 test('skin-inspect: skins.js hace router.push(skin, { id }) y el legado desaparece de main.js', () => {

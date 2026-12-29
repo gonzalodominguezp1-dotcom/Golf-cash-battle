@@ -38,7 +38,7 @@ function fakeNode(env, parent = null) {
 }
 
 const settle = () => new Promise((r) => setImmediate(r));
-const OPEN0 = ['classic', 'mint', 'sunset'];
+const OPEN0 = ['classic', 'turquesa_pulida', 'sunset'];
 
 function makeProgress(open = OPEN0) {
   const st = { open: new Set(open), equipped: 'classic' };
@@ -93,8 +93,8 @@ test('skins: lista con todas las skins con las desbloqueadas primero y estado en
   const cardOf = (id) => html.split('<li').find((c) => c.includes(`data-skin-id="${id}"`));
   assert.match(cardOf('classic'), /sk-card[^"]* equipped/);
   assert.match(cardOf('classic'), /sk-state">Equipada</);
-  assert.match(cardOf('mint'), /sk-state">Obtenida</);
-  assert.doesNotMatch(cardOf('mint'), / equipped/);
+  assert.match(cardOf('turquesa_pulida'), /sk-state">Obtenida</);
+  assert.doesNotMatch(cardOf('turquesa_pulida'), / equipped/);
   const locked = SKINS.find((s) => !OPEN0.includes(s.id));
   assert.match(cardOf(locked.id), /sk-state">Bloqueada</);
   assert.match(cardOf(locked.id), / locked/);
@@ -104,7 +104,7 @@ test('skins: lista con todas las skins con las desbloqueadas primero y estado en
   assert.match(root.innerHTML, /data-lobby/);
 });
 
-test('skins: filtros por rareza, solo desbloqueadas y colección; vacío con mensaje', async () => {
+test('skins: filtros por rareza y solo desbloqueadas; vacío con mensaje', async () => {
   const env = fakeEnv();
   const root = fakeNode(env);
   const { ctx } = makeCtx(env);
@@ -123,9 +123,7 @@ test('skins: filtros por rareza, solo desbloqueadas y colección; vacío con men
   assert.match(list(root).innerHTML, /Ninguna skin cumple estos filtros\./);
   tierBtn(root, 'all').emit('click');
   root.querySelector('[data-sk-owned="1"]').emit('click'); // se apaga
-  root.querySelector('[data-sk-coll="1"]').emit('change', { target: { value: 'prestigio' } });
-  const coll = idsIn(list(root).innerHTML);
-  assert.ok(coll.length > 0 && coll.every((id) => skinById(id).collection === 'prestigio'));
+  assert.equal(root.querySelector('[data-sk-coll="1"]'), null); // ya no hay filtro por colección
 });
 
 test('skins: pulsar una skin apila el inspector con router.push(skin, { id }) y la tarjeta lleva su clave de foco', async () => {
@@ -133,9 +131,9 @@ test('skins: pulsar una skin apila el inspector con router.push(skin, { id }) y 
   const root = fakeNode(env);
   const { ctx, calls } = makeCtx(env);
   await mount(root, ctx, {}); await settle();
-  assert.match(list(root).innerHTML, /data-skin-id="mint" data-focus-key="skin-mint"/);
-  clickCard(root, 'mint');
-  assert.deepEqual(calls.push, [['skin', { id: 'mint' }]]);
+  assert.match(list(root).innerHTML, /data-skin-id="turquesa_pulida" data-focus-key="skin-turquesa_pulida"/);
+  clickCard(root, 'turquesa_pulida');
+  assert.deepEqual(calls.push, [['skin', { id: 'turquesa_pulida' }]]);
 });
 
 test('skins: la pantalla solo tiene skins: sin tarjeta de nivel, XP ni bloque de logros; conserva el contador', async () => {
@@ -204,11 +202,11 @@ test('skins: cuando la caché responde tarde, las miniaturas se mejoran sin repi
   const handle = await mount(root, ctx, {}); await settle();
   const html = list(root).innerHTML;
   const binds = thumbs.bound;
-  url.set('mint', 'blob:mint');
+  url.set('turquesa_pulida', 'blob:mint');
   release(); await settle();
   assert.equal(list(root).innerHTML, html); // misma lista
   assert.equal(thumbs.bound, binds); // sin volver a vincular
-  assert.equal(thumbs.items.find((i) => i.skin.id === 'mint').img.src, 'blob:mint');
+  assert.equal(thumbs.items.find((i) => i.skin.id === 'turquesa_pulida').img.src, 'blob:mint');
   assert.equal(thumbs.items.find((i) => i.skin.id === 'classic').img.src, undefined);
   handle.destroy();
 });
@@ -291,7 +289,7 @@ test('skins: solo vincula miniaturas de las desbloqueadas, la equipada primero',
   await mount(root, ctx, {}); await settle();
   assert.deepEqual(thumbs.items.map((i) => i.skin.id).sort(), [...OPEN0].sort());
   assert.equal(thumbs.items.find((i) => i.skin.id === 'classic').priority, true);
-  assert.equal(thumbs.items.find((i) => i.skin.id === 'mint').priority, false);
+  assert.equal(thumbs.items.find((i) => i.skin.id === 'turquesa_pulida').priority, false);
 });
 
 test('hook de miniaturas: el observador se libera y no mejora imágenes después', () => {
@@ -369,17 +367,15 @@ test('skins: el filtro y el scroll sobreviven a abrir el inspector y volver; un 
   h4.destroy();
 });
 
-test('skins: una colección o rareza guardadas que ya no existen caen a Todas', async () => {
+test('skins: una rareza guardada que ya no existe cae a Todas', async () => {
   const env = fakeEnv();
   const { ctx } = makeCtx(env);
   const root = fakeNode(env);
   const h = await mount(root, ctx, {}); await settle();
-  root.querySelector('[data-sk-coll="1"]').emit('change', { target: { value: 'inventada' } });
   tierBtn(root, 'rare').emit('click');
   h.destroy();
   let root2 = fakeNode(env);
   const h2 = await mount(root2, ctx, {}); await settle();
-  assert.match(root2.innerHTML, /<option value="all">/);
-  assert.doesNotMatch(root2.innerHTML, /selected/);
+  assert.doesNotMatch(root2.innerHTML, /data-sk-coll/);
   h2.destroy();
 });

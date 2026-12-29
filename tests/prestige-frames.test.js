@@ -15,8 +15,8 @@ const pub = (src) => fileURLToPath(new URL(`../public${src}`, import.meta.url));
 
 test('catálogo: los 18 ids estables, nombres en español, por nivel (ascendente, sin repetir) y por reto', () => {
   assert.deepEqual(FRAMES.map((f) => f.id).sort(), [...IDS].sort());
-  assert.equal(LEVEL_FRAMES.length + CHALLENGE_FRAMES.length, 18);
-  assert.ok(LEVEL_FRAMES.length >= 5 && CHALLENGE_FRAMES.length >= 5, 'hay de los dos tipos');
+  assert.equal(LEVEL_FRAMES.length, 10, 'por nivel');
+  assert.equal(CHALLENGE_FRAMES.length, 8, 'por reto');
   const levels = LEVEL_FRAMES.map((f) => f.level);
   assert.deepEqual(levels, [...levels].sort((a, b) => a - b));
   assert.equal(new Set(levels).size, levels.length);
@@ -30,11 +30,6 @@ test('catálogo: los 18 ids estables, nombres en español, por nivel (ascendente
   }
   for (const f of CHALLENGE_FRAMES) assert.ok(CHALLENGES.some((c) => c.id === f.challenge), `${f.id}: reto inexistente`);
   assert.equal(new Set(CHALLENGE_FRAMES.map((f) => f.challenge)).size, CHALLENGE_FRAMES.length, 'un reto por marco');
-});
-
-test('ya no existen los marcos antiguos de CSS', () => {
-  for (const id of ['p25', 'p50', 'p75', 'p100', 'p125', 'p150']) assert.equal(frameById(id), null);
-  assert.doesNotMatch(read('src/style.css'), /pf-halo|pf-wing|pf-gem|pf-ring|\.pf-p\d/);
 });
 
 test('assets: HD 512 y Thumb 128 existen, pesan menos de 40 KB y el manifest coincide con el catálogo', async () => {

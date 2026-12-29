@@ -136,8 +136,8 @@ test('puentes: perfil h·sin(π·t), cero fuera y en los extremos, eje x o z', (
 test('ballPose: la bola (y su sombra, previsión y rivales) sube sobre el puente sin tocar la física', async () => {
   const { ballPose } = await import('../src/game/render/terrain.js');
   const { BALL_R } = await import('../src/game/physics.js');
-  const course = COURSES.find((c) => c.model?.bridges);
-  assert.ok(course, 'hay un hoyo con puente');
+  // hoy ningún hoyo en juego lleva puente: un campo llano de prueba con uno
+  const course = { tee: [0, 8], cup: [0, -8], outline: [[-8, 10], [8, 10], [8, -10], [-8, -10]], walls: [], bumpers: [], sand: [], spinners: [], model: { bridges: [{ x0: 5.2, x1: 6.8, z0: 6.1, z1: 9, h: 0.25, axis: 'z' }] } };
   const [br] = course.model.bridges;
   const cx = (br.x0 + br.x1) / 2, cz = (br.z0 + br.z1) / 2;
   const ball = { x: cx, z: cz, vx: 0, vz: 0 };
@@ -149,8 +149,8 @@ test('ballPose: la bola (y su sombra, previsión y rivales) sube sobre el puente
   const flat = { ...course, model: undefined };
   assert.equal(ballPose(flat, ball).y, BALL_R);
   assert.deepEqual(ballPose(course, { x: 0, z: 0, vx: 0, vz: 0 }), ballPose(flat, { x: 0, z: 0, vx: 0, vz: 0 }));
-  // los demás hoyos (sin puentes) no cambian en ningún punto
-  for (const c of COURSES.filter((k) => !k.model?.bridges)) {
+  // los hoyos en juego (sin puentes) no cambian con su modelo
+  for (const c of COURSES) {
     const q = { x: c.tee[0], z: c.tee[1], vx: 0, vz: 0 };
     assert.deepEqual(ballPose(c, q), ballPose({ ...c, model: undefined }, q), c.name);
   }
@@ -197,7 +197,7 @@ function fakeGltf(course) {
 }
 
 test('el hoyo con modelo: monta el modelo, oculta sus capas y nunca la copa, bandera, tee ni obstáculos', () => {
-  const course = COURSES.find((c) => c.model);
+  const course = COURSES.find((c) => c.model?.url);
   assert.ok(course, 'hay un hoyo con modelo');
   const theme = THEMES[course.theme];
   primeCourseModel(course.model.url, fakeGltf(course));
@@ -245,7 +245,7 @@ test('el hoyo con modelo: monta el modelo, oculta sus capas y nunca la copa, ban
 });
 
 test('sin modelo cargado (falló o no ha llegado): la pista de siempre, nada oculto', () => {
-  const course = COURSES.find((c) => c.model);
+  const course = COURSES.find((c) => c.model?.url);
   primeCourseModel(course.model.url, null);
   const scene = new THREE.Scene();
   const view = buildCourse(scene, course, THEMES[course.theme]);
@@ -256,7 +256,7 @@ test('sin modelo cargado (falló o no ha llegado): la pista de siempre, nada ocu
 });
 
 test('montaje diferido (show: false) y dispose: libera solo los materiales propios de los muros', () => {
-  const course = COURSES.find((c) => c.model);
+  const course = COURSES.find((c) => c.model?.url);
   primeCourseModel(course.model.url, fakeGltf(course));
   const scene = new THREE.Scene();
   primeCourseModel(course.model.url, null);
@@ -283,7 +283,7 @@ test('montaje diferido (show: false) y dispose: libera solo los materiales propi
 });
 
 test('un fallo al montar el modelo no rompe la pista: null y aviso', () => {
-  const course = COURSES.find((c) => c.model);
+  const course = COURSES.find((c) => c.model?.url);
   const bad = fakeGltf(course);
   bad.scene.clone = () => { throw new Error('roto'); };
   primeCourseModel(course.model.url, bad);
@@ -302,7 +302,7 @@ test('un fallo al montar el modelo no rompe la pista: null y aviso', () => {
 });
 
 test('las estructuras vis_struct_* asientan en el terreno del motor (si la escena lo tiene)', () => {
-  const course = COURSES.find((c) => c.model);
+  const course = COURSES.find((c) => c.model?.url);
   const g = fakeGltf(course);
   const temple = new THREE.Group();
   temple.name = 'vis_struct_temple';

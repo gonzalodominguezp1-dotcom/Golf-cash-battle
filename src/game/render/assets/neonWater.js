@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TAU, smooth, treeLevel } from './treeKit.js';
 import { windUniforms } from './wind.js';
 
-// Agua tóxica de los temas neón (neon, neonPink, cyber2078), 2026-11-23. Solo dibujo: la física no la ve.
+// Agua tóxica de los temas neón (neon, cyber2078), 2026-11-23. Solo dibujo: la física no la ve.
 //
 // - Color (lo usa water.js en su paleta y su sombreador): cuerpo pútrido y oscuro (lodo verde-amarillo, más
 //   oscuro donde es hondo) y una capa superficial radiactiva (verde neón) que se ve más de canto (fresnel) y en lo

@@ -6,7 +6,7 @@ register('room', {
   link: 'Sala de grupo',
   linkHint: 'Invita a amigos conectados o busca sala',
   raceTitle: 'Carrera en sala',
-  raceHint: 'Corred a la vez el circuito de karting: al acabar sale quién gana.',
+  raceHint: 'Corred a la vez el mismo circuito. Al acabar sale quién gana.',
   raceGo: 'Empezar carrera',
   raceNeed: 'Invita a algún amigo para correr juntos.',
   tablesTitle: 'Mesa del grupo',

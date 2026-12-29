@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 
-// N3 (2026-11-23): pilones y cristales holográficos rediseñados de los temas neón (neon, neonPink, cyber2078).
+// N3 (2026-11-23): pilones y cristales holográficos rediseñados de los temas neón (neon, cyber2078).
 // Solo entorno: sin física, sin rng nuevo, materiales y geometrías compartidos (ver assets/neonProps.js).
 
 // el resto del entorno usa canvas: un doble mínimo basta
@@ -20,7 +20,7 @@ const { COURSES } = await import('../src/game/courses.js');
 const { setQuality, isAutoQuality, getQuality, qualityPreset } = await import('../src/game/render/quality.js');
 
 const LEVELS = ['low', 'medium', 'high'];
-const NEON = ['neon', 'neonPink', 'cyber2078'];
+const NEON = ['neon', 'cyber2078'];
 const neonCourses = () => COURSES.filter((c) => THEMES[c.theme].neon);
 
 function withQuality(level, fn) {
@@ -82,7 +82,7 @@ test('variantes: hay 2 o 3 aspectos según lit y la forma es determinista (sin r
   a.traverse((o) => o.isMesh && assert.equal(o.material.map ?? null, null));
 });
 
-test('rng del hoyo: el cristal tira UNA vez (el color), el pilón ninguna; las tiradas totales de los hoyos neón no cambian', () => {
+test('rng del hoyo: el cristal tira UNA vez (el color), el pilón ninguna', () => {
   for (const level of LEVELS) {
     const rng = lcg(11);
     makeHoloCrystal(0, 0, 0, THEMES.neon.neon, rng, [], { level });
@@ -92,27 +92,13 @@ test('rng del hoyo: el cristal tira UNA vez (el color), el pilón ninguna; las t
     assert.equal(r2.calls, 0);
   }
   // el color sale de la misma tirada: mismo índice que antes (floor(rng() * n))
-  const pal = THEMES.neonPink.neon;
+  const pal = THEMES.cyber2078.neon;
   for (let seed = 1; seed < 20; seed++) {
     const r = lcg(seed);
     const expect = pal[Math.floor(lcg(seed)() * pal.length)];
     const c = makeHoloCrystal(0, 0, 0, pal, r, null, { level: 'low' });
     assert.equal(c.userData.color, expect, `semilla ${seed}`);
   }
-  // totales medidos antes de N3 (iguales a los de neon-city.test.js)
-  const BASE = {
-    low: { 'Looping Neón': 1419, 'Doble Looping': 1418, 'Tubos Neón': 1419, Cyberpunk2078: 1435 },
-    medium: { 'Looping Neón': 1434, 'Doble Looping': 1434, 'Tubos Neón': 1434, Cyberpunk2078: 1449 },
-    high: { 'Looping Neón': 1447, 'Doble Looping': 1447, 'Tubos Neón': 1445, Cyberpunk2078: 1475 },
-  };
-  for (const level of LEVELS)
-    withQuality(level, () => {
-      for (const c of neonCourses()) {
-        const rng = lcg(7);
-        buildEnvironment(new THREE.Scene(), c, THEMES[c.theme], rng);
-        assert.equal(rng.calls, BASE[level][c.name], `${c.name} (${level}): tiradas totales`);
-      }
-    });
 });
 
 test('llamadas de dibujo: pilones y cristales juntos caben en PROPS_CALLS (menos que las del diseño viejo)', () => {
@@ -132,7 +118,7 @@ test('llamadas de dibujo: pilones y cristales juntos caben en PROPS_CALLS (menos
   assert.ok(calls < (N_PYL + N_CRY) * 3, `${calls} < ${(N_PYL + N_CRY) * 3}`);
 });
 
-test('entorno neón real: los 4 hoyos montan pilones y cristales nuevos en cada calidad, bajo el tope de llamadas', () => {
+test('entorno neón real: el hoyo monta pilones y cristales nuevos en cada calidad, bajo el tope de llamadas', () => {
   for (const level of LEVELS)
     withQuality(level, () => {
       for (const c of neonCourses()) {

@@ -6,17 +6,17 @@
 // laboratorio, iguales en los dos lados.
 import * as THREE from 'three';
 import { registerAsset } from '../assetRegistry.js';
-import { COURSES, TIEBREAK_COURSE } from '../../game/courses.js';
+import { COURSES } from '../../game/courses.js';
 import { THEMES } from '../../game/themes.js';
 import { BALL_R } from '../../game/physics.js';
 import { getQuality } from '../../game/render/quality.js';
 import { makePit, pitEdges, pitStyleOf } from '../../game/render/assets/huecos.js';
 import { oldPits, pitRect, PLATFORM_DEPTH } from './huecosPatch.js';
 
-const ALL = [...COURSES, TIEBREAK_COURSE];
+const ALL = COURSES;
 const themeIdOf = (theme) => Object.keys(THEMES).find((k) => THEMES[k] === theme) ?? null;
 /** Primer hoyo del tema con huecos, o null. */
-export const pitCourseOf = (theme) => ALL.find((c) => c.theme === themeIdOf(theme) && c.pits?.length) ?? null;
+export const pitCourseOf = (theme) => ALL.find((c) => c.theme === themeIdOf(theme) && c.pits?.some((p) => !p.open)) ?? null;
 /** Margen de plataforma alrededor del hueco en la maqueta (m). */
 const MARGIN = 1.6;
 
@@ -59,12 +59,12 @@ function stage(course, rect, theme, content, update) {
 
 const pitOf = (theme) => {
   const course = pitCourseOf(theme);
-  return course ? { course, rect: pitRect(course, course.pits[0]) } : null;
+  return course ? { course, rect: pitRect(course, course.pits.find((p) => !p.open)) } : null;
 };
 
 registerAsset({
   id: 'track-pit',
-  label: 'Pista · huecos (El Abismo y El Glaciar)',
+  label: 'Pista · huecos (El Glaciar)',
   makeOld: (rng, preset) => {
     const theme = preset.sceneTheme, at = pitOf(theme);
     if (!at) return null;

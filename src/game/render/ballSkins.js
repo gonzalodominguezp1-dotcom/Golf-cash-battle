@@ -56,16 +56,6 @@ function setupSkinAnimation(material, skin, map, disposables = []) {
   let update = null;
 
   switch (id) {
-    case 'galaxy': {
-      material.emissive = new THREE.Color(skin.accent || '#b26bff');
-      update = (t, dt) => {
-        map.offset.x = (map.offset.x + dt * 0.035) % 1;
-        map.offset.y = Math.sin(t * 0.5) * 0.02;
-        material.emissiveIntensity = 0.25 + Math.sin(t * 2.2) * 0.18;
-      };
-      break;
-    }
-
     case 'supernova_solar': {
       material.emissive = new THREE.Color(skin.base || '#ed450c');
       update = (t, dt) => {
@@ -114,16 +104,6 @@ function setupSkinAnimation(material, skin, map, disposables = []) {
       break;
     }
 
-    case 'streak': {
-      material.emissive = new THREE.Color(skin.accent || '#ff3d00');
-      update = (t, dt) => {
-        map.offset.y = (map.offset.y + dt * 0.065) % 1;
-        map.offset.x = Math.sin(t * 4.0) * 0.012;
-        material.emissiveIntensity = 0.25 + Math.sin(t * 6.0) * 0.16;
-      };
-      break;
-    }
-
     case 'holo': {
       update = (t, dt) => {
         map.offset.x = (map.offset.x + dt * 0.035) % 1;
@@ -138,14 +118,6 @@ function setupSkinAnimation(material, skin, map, disposables = []) {
       update = (t, dt) => {
         material.emissiveIntensity = 0.14 + Math.sin(t * 2.0) * 0.1;
         if (shiny) material.iridescence = 0.45 + Math.sin(t * 1.5) * 0.15;
-      };
-      break;
-    }
-
-    case 'zephyr_nacre': {
-      update = (t, dt) => {
-        if (shiny) material.iridescence = 0.88 + Math.sin(t * 1.5) * 0.12;
-        map.offset.y = Math.sin(t * 0.8) * 0.015;
       };
       break;
     }

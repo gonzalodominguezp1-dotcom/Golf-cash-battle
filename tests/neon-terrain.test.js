@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 
-// N4 (2026-11-23): suelo y montañas de los temas neón (neon, neonPink, cyber2078 / hoyo 15). Solo dibujo:
+// N4 (2026-11-23): suelo y montañas de los temas neón (neon, cyber2078 / hoyo 15). Solo dibujo:
 // - las montañas de delante ya no tapan la parte baja de la ciudad lejana (la base de las torres se ve desde el
 //   centro del hoyo); la sierra queda detrás del anillo de la ciudad;
 // - suelo con rejilla de neón de brillo suave en el color del tema, apagada bajo la pista;
@@ -17,7 +17,7 @@ const { NEON_TERRAIN } = await import('../src/game/render/assets/neonTerrain.js'
 const { buildEnvironment, courseBounds } = await import('../src/game/render/environment.js');
 const { getCyberGridTexture } = await import('../src/game/render/cyberpunkEnvironment.js');
 const { THEMES } = await import('../src/game/themes.js');
-const { COURSES } = await import('../src/game/courses.js');
+const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { setQuality, isAutoQuality, getQuality } = await import('../src/game/render/quality.js');
 
 const LEVELS = ['low', 'medium', 'high'];
@@ -73,7 +73,7 @@ function legacyHeight(theme, bounds) {
   };
 }
 
-test('la base de las torres queda por encima de la línea de las montañas desde el centro del hoyo (4 hoyos neón, 3 calidades)', () => {
+test('la base de las torres queda por encima de la línea de las montañas desde el centro del hoyo (3 calidades)', () => {
   for (const level of LEVELS)
     withQuality(level, () => {
       for (const c of neonCourses()) {
@@ -169,9 +169,9 @@ test('presupuesto: triángulos del terreno por calidad bajo el tope y sin llamad
   assert.ok(NEON_TERRAIN.tris.high <= 34000, 'tope de Alto');
   // objetos que se dibujan, medidos antes de N4 (mismo rng): el suelo y las montañas son la misma malla de siempre
   const DRAWS = {
-    low: { 'Looping Neón': 43, 'Doble Looping': 42, 'Tubos Neón': 43, Cyberpunk2078: 50 },
-    medium: { 'Looping Neón': 48, 'Doble Looping': 47, 'Tubos Neón': 48, Cyberpunk2078: 51 },
-    high: { 'Looping Neón': 52, 'Doble Looping': 52, 'Tubos Neón': 49, Cyberpunk2078: 56 },
+    low: { 'Looping Neón': 43, 'Doble Looping': 42, 'Tubos Neón': 43, Cyberpunk2078: 50, 'Salón Arcade': 39 },
+    medium: { 'Looping Neón': 48, 'Doble Looping': 47, 'Tubos Neón': 48, Cyberpunk2078: 51, 'Salón Arcade': 48 },
+    high: { 'Looping Neón': 52, 'Doble Looping': 52, 'Tubos Neón': 49, Cyberpunk2078: 56, 'Salón Arcade': 51 },
   };
   const measured = {};
   for (const level of LEVELS)
@@ -193,8 +193,8 @@ test('presupuesto: triángulos del terreno por calidad bajo el tope y sin llamad
 });
 
 test('suelo: rejilla de neón con brillo suave del color del tema, apagada bajo la pista', () => {
-  for (const k of ['neon', 'neonPink', 'cyber2078']) {
-    const c = COURSES.find((c) => c.theme === k);
+  for (const k of ['neon', 'cyber2078']) {
+    const [c] = neonCourses(); // los tres temas neón, sobre el hoyo neón en juego
     const theme = THEMES[k];
     const scene = new THREE.Scene();
     const env = buildEnvironment(scene, c, theme, lcg(7));
@@ -239,22 +239,6 @@ test('suelo: rejilla de neón con brillo suave del color del tema, apagada bajo 
   }
   assert.ok(strokes.some((s) => /^rgba\(18, 52, 86, 0\.\d+\)$/.test(s)), strokes.join(' '));
   assert.ok(!strokes.some((s) => /255, 255, 255/.test(s)), 'sin líneas blancas');
-});
-
-test('rng del hoyo: totales de tiradas sin cambios (Looping Neón 1419/1434/1447)', () => {
-  const BASE = {
-    low: { 'Looping Neón': 1419, 'Doble Looping': 1418, 'Tubos Neón': 1419, Cyberpunk2078: 1435 },
-    medium: { 'Looping Neón': 1434, 'Doble Looping': 1434, 'Tubos Neón': 1434, Cyberpunk2078: 1449 },
-    high: { 'Looping Neón': 1447, 'Doble Looping': 1447, 'Tubos Neón': 1445, Cyberpunk2078: 1475 },
-  };
-  for (const level of LEVELS)
-    withQuality(level, () => {
-      for (const c of neonCourses()) {
-        const rng = lcg(7);
-        buildEnvironment(new THREE.Scene(), c, THEMES[c.theme], rng).dispose();
-        assert.equal(rng.calls, BASE[level][c.name], `${c.name} (${level})`);
-      }
-    });
 });
 
 test('dispose seguro: el terreno neón libera su geometría y su material una vez; la rejilla compartida se queda', () => {

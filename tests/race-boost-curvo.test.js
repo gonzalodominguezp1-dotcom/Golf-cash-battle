@@ -8,8 +8,8 @@ import { KART_TRACK as T } from '../src/game/race/kartTrack.data.js';
 import { onBoost } from '../src/game/physics.js';
 import { onBoost as onBoostServer } from '../supabase/functions/submit-hole/game/physics.js';
 
-// las 9 marcas rojas de la foto (metros del juego); BOOST_MARKS de trace.py
-const MARKS = [[-31.99, -1.25], [-22.39, 16.41], [-3.68, 3.61], [8.9, -5.65], [10.57, 12.76], [20.34, -18.43], [23.69, -9.26], [24.93, 0.98], [34.05, 7.11]];
+// las 7 marcas rojas de la foto que se usan (metros del juego); BOOST_MARKS de trace.py
+const MARKS = [[-31.99, -1.25], [-22.39, 16.41], [-3.68, 3.61], [8.9, -5.65], [10.57, 12.76], [20.34, -18.43], [23.69, -9.26]];
 const course = raceCourse({ slot: 0 });
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const near = (p) => Math.min(...T.center.map((c) => dist(c, p)));
@@ -24,8 +24,8 @@ const inRing = (ring, x, z) => {
 };
 const onTrack = (x, z) => inRing(T.outline, x, z) && !T.islands.some((h) => inRing(h, x, z));
 
-test('hay 9 turbos y cada uno es el tramo de línea central más cercano a su marca', () => {
-  assert.equal(course.boosts.length, 9);
+test('hay 7 turbos y cada uno es el tramo de línea central más cercano a su marca', () => {
+  assert.equal(course.boosts.length, 7);
   course.boosts.forEach((b, k) => {
     // el centro del turbo está en la línea central, en su punto más cercano a la marca (la línea central va cada 0,5 m en kartTrack)
     assert.ok(near([b.x, b.z]) < 0.26, `turbo ${k + 1}: centro sobre la línea central`);
@@ -34,7 +34,7 @@ test('hay 9 turbos y cada uno es el tramo de línea central más cercano a su ma
     // y no hay ningún punto de la línea central (el turbo no puede salirse de la pista) más cerca de la marca que su centro
     assert.ok(near(MARKS[k]) >= dMark - 0.26, `turbo ${k + 1}: es lo más cerca que se puede estar de la marca`);
   });
-  // seis de las nueve marcas están a menos de 0,55 m del centro; las otras (R1, R5, R8, R9) quedan fuera de la pista en la foto
+  // cinco de las siete marcas están a menos de 0,55 m del centro; las otras (R1, R5) quedan fuera de la pista en la foto
   assert.ok(course.boosts.filter((b, k) => dist([b.x, b.z], MARKS[k]) < 0.55).length >= 5);
 });
 

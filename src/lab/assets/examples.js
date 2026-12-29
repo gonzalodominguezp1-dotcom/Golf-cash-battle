@@ -13,6 +13,8 @@ import { makeStoneWall } from '../../game/render/assets/stoneWall.js';
 import { makeFenceWall } from '../../game/render/assets/fenceWall.js';
 import { makeVolcanicWall } from '../../game/render/assets/volcanicWall.js';
 import { makeAsciiNeonWall } from '../../game/render/assets/neonWalls.js';
+import { arcadeWallStyleOf, makeArcadeChain } from '../../game/render/assets/arcadeWalls.js';
+import { arcPoints, circlePoints, wallsAlong } from '../../game/arcos.js';
 import { makeStadiumWall } from '../../game/render/assets/stadiumWalls.js';
 import { makeCasinoWall } from '../../game/render/assets/casinoWalls.js';
 import { makeSpaceWall } from '../../game/render/assets/spaceWalls.js';
@@ -93,13 +95,17 @@ const WALL_FAMILY = {
   canyon: (t) => makeStoneWall(WALL_LAB_LEN, t),
   night: (t) => makeStoneWall(WALL_LAB_LEN, t),
   gardenNight: (t) => makeStoneWall(WALL_LAB_LEN, t),
+  runas: (t) => makeStoneWall(WALL_LAB_LEN, t),
+  mansion: (t) => makeStoneWall(WALL_LAB_LEN, t),
+  fortaleza: (t) => makeStoneWall(WALL_LAB_LEN, t),
   beach: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'beach' }),
   beachNight: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'beach' }),
   autumn: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'autumn' }),
+  barco: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'autumn' }),
   caldera: (t) => makeVolcanicWall(WALL_LAB_LEN, t),
   volcano: (t) => makeVolcanicWall(WALL_LAB_LEN, t),
-  neon: (t, p) => makeAsciiNeonWall(WALL_LAB_LEN, t, { level: p.level }),
-  neonPink: (t, p) => makeAsciiNeonWall(WALL_LAB_LEN, t, { level: p.level }),
+  // recreativa: metal con tubo de neón encima (familia propia del tema)
+  neon: (t, p) => makeArcadeChain([[[WALL_HALF - WALL_LAB_LEN / 2, 0], [WALL_LAB_LEN / 2 - WALL_HALF, 0]]], t, { level: p.level }),
   cyber2078: (t, p) => makeAsciiNeonWall(WALL_LAB_LEN, t, { level: p.level }),
   // vallas LED de estadio (familia propia del tema)
   stadium: (t, p) => makeStadiumWall(WALL_LAB_LEN, t, { level: p.level }),
@@ -117,7 +123,9 @@ registerAsset({
   makeOld: (rng, preset) => withLab(currentWall(WALL_LAB_LEN, preset.sceneTheme)),
   makeNew: (rng, preset) => {
     const make = WALL_FAMILY[themeIdOf(preset.sceneTheme)];
-    return make ? withLab(make(preset.sceneTheme, preset)) : null;
+    if (!make) return null;
+    const wall = make(preset.sceneTheme, preset);
+    return withLab(wall, { keepShadows: !!wall.userData.posts }); // el resplandor de los de recreativa no da sombra
   },
 });
 
@@ -177,8 +185,32 @@ registerAsset({
   label: 'Esquina · por familia de muro (sin pivote)',
   // antes: el muro de hoy con sus pivotes; después: el muro nuevo de la familia con su esquina propia (esquinas vivas)
   makeOld: (rng, preset) => withLab(pivotCorners(currentWall(WALL_LAB_LEN, preset.sceneTheme), preset.sceneTheme)),
-  makeNew: (rng, preset) => withLab(familyCorners(familyBody(preset), preset.sceneTheme, preset)),
+  makeNew: (rng, preset) => withLab(familyCorners(familyBody(preset), preset.sceneTheme, preset), { keepShadows: !!arcadeWallStyleOf(preset.sceneTheme) }),
 });
+
+// Muros de recreativa en curva (assets/arcadeWalls.js): solo el tema neon. Los tramos son los que tendría el hoyo, hechos
+// con arcos.js; los postes salen donde los pondría course.js.
+const ARCADE_SHAPES = {
+  circle: ['círculo cerrado (r 2 m)', () => wallsAlong(circlePoints(0, 0, 2), true)],
+  bend: ['recta, curva de 90°, inglete de 45° y esquina viva', () => wallsAlong([[-3, 2.5], [-3, 0], ...arcPoints(-1.5, 0, 1.5, Math.PI, Math.PI * 1.5), [1, -1.5], [2.2, -0.3], [2.2, 2.5], [0.2, 2.5]])],
+};
+for (const [id, [label, segs]] of Object.entries(ARCADE_SHAPES)) {
+  registerAsset({
+    id: `wall-arcade-${id}`,
+    label: `Muro de recreativa · ${label}`,
+    makeOld: (rng, preset) => withLab(currentWall(WALL_LAB_LEN, preset.sceneTheme)),
+    makeNew: (rng, preset) => {
+      if (!arcadeWallStyleOf(preset.sceneTheme)) return null;
+      const chain = makeArcadeChain(segs(), preset.sceneTheme, { level: preset.level });
+      for (const [x, z] of chain.userData.posts) {
+        const post = makeWallCorner(preset.sceneTheme, { level: preset.level });
+        post.position.set(x, 0, z);
+        chain.add(post);
+      }
+      return withLab(chain, { dist: 8, keepShadows: true });
+    },
+  });
+}
 
 // Matas de ceniza (Paso V1): solo la lava (`volcano`) y la caldera tienen diseño nuevo.
 const ASH_THEMES = new Set(['volcano', 'caldera']);

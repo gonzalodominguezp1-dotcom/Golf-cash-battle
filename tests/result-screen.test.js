@@ -127,10 +127,10 @@ test('final sin gained: «XP ya sumada» y ninguna cifra de XP', () => {
   view.close();
 });
 
-test('desempate: casilla extra con la distancia y la posición', () => {
-  const { model } = finalModel({ tiebreak: { mine: 0.84, best: 0.84, position: 1 } });
+test('desempate: casilla extra con tu resultado y la posición', () => {
+  const { model } = finalModel({ tiebreak: { mine: 3021.4, best: 3021.4, position: 1 } });
   const { view } = mountIn(model);
-  assert.match(view.el.querySelector('.rs-card').textContent, /Desempate · 0\.84 m/);
+  assert.match(view.el.querySelector('.rs-card').textContent, /Desempate · 3 golpes en 21\.4 s/);
   assert.match(view.el.querySelector('.rs-card').textContent, /1\.º en el desempate/);
   view.close();
 });
@@ -184,7 +184,7 @@ test('hole de práctica: título del hoyo, tarjeta con pendientes, clasificació
   view.close();
 });
 
-test('hole de Modo Libre: acciones y desempate con la distancia a la diana', () => {
+test('hole de Modo Libre: acciones y distancia al hoyo', () => {
   const log = {};
   const m = holeModel({
     mode: 'free', tier: null, standings: null, card: [{ strokes: 1, par: 1 }], pars: [1],
@@ -192,7 +192,7 @@ test('hole de Modo Libre: acciones y desempate con la distancia a la diana', () 
     actions: { onNext: () => { log.next = 1; }, onRetry: () => { log.retry = 1; }, onMap: () => { log.map = 1; }, onExit: () => { log.exit = 1; }, nextNumber: 4 },
   });
   const { view } = mountIn(m);
-  assert.equal(view.el.querySelector('#rs-title').textContent, 'A 0.46 m de la diana');
+  assert.equal(view.el.querySelector('#rs-title').textContent, 'A 0.46 m del hoyo');
   assert.ok(view.el.classList.contains('tier--practice'));
   for (const sel of ['.rs-next-hole', '.rs-retry', '.rs-map', '.rs-exit']) assert.ok(view.el.querySelector(sel), sel);
   assert.match(view.el.querySelector('.rs-next-hole').textContent, /Siguiente hoyo \(4\)/);

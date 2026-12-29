@@ -50,12 +50,16 @@ function glowTexture() {
 
 const easeOutBack = (x) => { const t = clamp01(x) - 1; return 1 + 2.4 * t * t * t + 1.4 * t * t; };
 
-/** Duración de cada fase (s). Con movimiento reducido todo es más corto y la cámara no orbita. */
-export function cineTimes(reduced) {
+/**
+ * Duración de cada fase (s). Con movimiento reducido todo es más corto y la cámara no orbita. `fixed` (partidas): dura lo
+ * mismo para todos, alargando el final, y así nadie empieza a tirar antes.
+ */
+export function cineTimes(reduced, fixed = false) {
   const spin = reduced ? 1.4 : SPIN_SECONDS;
   const rest = reduced ? 0.4 : 0.8; // la bola quieta en su bolsillo
   const morph = reduced ? 0.6 : 1.0; // la bola se apaga y el bolsillo se vuelve hoyo
-  const hold = reduced ? 0.4 : 1.0; // la cámara se queda en el hoyo recién nacido
+  let hold = reduced ? 0.4 : 1.0; // la cámara se queda en el hoyo recién nacido
+  if (reduced && fixed) hold = cineTimes(false).total - spin - rest - morph;
   return { spin, rest, morph, hold, total: spin + rest + morph + hold };
 }
 
@@ -70,8 +74,8 @@ export function cineTimes(reduced) {
  * @param {boolean} [o.reduced]
  * @param {() => number} [o.rand]
  */
-export function createRouletteCine({ scene, container, view, cup, number, text, reduced = false, rand = Math.random }) {
-  const T = cineTimes(reduced);
+export function createRouletteCine({ scene, container, view, cup, number, text, reduced = false, fixed = false, rand = Math.random }) {
+  const T = cineTimes(reduced, fixed);
   const plan = spinPlan(number, { rand, seconds: T.spin });
   const [cx, cz] = cup;
   const pocketAngle = Math.atan2(cx, cz); // el hoyo está en el centro de su bolsillo

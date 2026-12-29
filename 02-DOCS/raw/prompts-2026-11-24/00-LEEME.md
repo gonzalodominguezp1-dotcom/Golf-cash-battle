@@ -16,4 +16,4 @@ Un prompt por cambio. Copia el contenido entero de cada fichero en una sesión n
 **Orden recomendado:** 1 → 2, 6 → 7, 4 → 5; 3 y 8 cuando quieras. 6 y 7 tocan el mismo bloque de
 `GolfGame.js`: no los lances a la vez. 4 y 5 tocan el mismo JSON de jugadores del servidor: mejor en serie.
 
-Todos los prompts se ejecutan en la rama `la-chaqueta-bionica`, siempre en el mismo worktree (`C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica`). pnpm siempre.
+Todos los prompts asumen que la sesión lee `CLAUDE.md` (rama por persona, pnpm siempre).
