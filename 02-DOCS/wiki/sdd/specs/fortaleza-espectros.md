@@ -52,7 +52,21 @@ por un lado o por el otro y se acaba en la torre central, visible desde la salid
 
 Medido con la física real sobre el borrador (`difficulty-lab --json`, jugador imperfecto calibrado):
 
-@@MEDIDAS@@
+| Medida | Partidas | Media | Sin embocar en 26 | Caídas por partida |
+|---|---|---|---|---|
+| Ruta libre | 300 | 15,7 (mejor 8, mediana 15) | 6,3 % | 0,85 |
+| Solo galería | 100 | 15,5 | 2 % | 0,84 |
+| Solo mazmorra | 100 | 16,7 | 3 % | 1,20 |
+| Puente solo por la pasarela (por la galería) | 80 | 16,0 | 1,3 % | 1,24 |
+| Puente solo por el salto (por la galería) | 80 | 16,2 | 3,8 % | 0,51 |
+
+Todas las rutas se completan. Quedan dos ajustes para la versión jugable, y no se da por buena sin ellos:
+
+- La media está en la parte alta y un 6,3 % no termina: hay que quitar 1 o 2 golpes, sobre todo en la sala y la torre.
+- La mazmorra todavía no compensa: cuesta 1,2 golpes más que la galería y casi nadie la elige. Debe quedar igual o algo
+  mejor para quien apunta bien.
+
+Las rutas forzadas se midieron con una rejilla más gruesa que la libre, así que valen para comparar, no como cifra final.
 
 El medidor golpea en un momento al azar: no comprueba si los tiempos de los obstáculos se leen bien. Eso se mira jugando.
 
@@ -139,7 +153,8 @@ Jugadores en móvil y escritorio, y los rivales automáticos.
 - **AC1** Dado el hoyo final, cuando se mide con 600 partidas, entonces la media está entre 12 y 16 golpes y menos del
   5 % no emboca dentro de `maxStrokes`.
 - **AC2** Dada cada ruta forzada (galería, mazmorra, cuesta, jaula, salto y rodeo), cuando se mide, entonces emboca, y la
-  media de galería y mazmorra difiere menos de 1,5 golpes.
+  mazmorra no cuesta más que la galería
+  (margen de 0,5 golpes).
 - **AC3** Dado un golpe desde cualquier celda alcanzable, cuando la bola se para, entonces existe camino al hoyo, y ningún
   golpe salta de una zona a otra que no sea la siguiente.
 - **AC4** Dado un golpe por el centro de la rampa a cualquier fuerza, entonces la bola no entra sola en el hoyo.
