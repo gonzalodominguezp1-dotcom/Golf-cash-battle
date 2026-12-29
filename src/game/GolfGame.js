@@ -46,7 +46,7 @@ import { chunk, collectTextures, keyOf, runSteps, withCap, yieldToMain } from '.
 import { collectSceneResources, disposeSceneResources } from './render/sceneDisposal.js';
 import { reducedMotion } from './render/skins/fxRules.js';
 import { recoverEnvironment } from './render/contextRecovery.js';
-import { createRouletteCine } from './render/rouletteCine.js';
+import { cineTimes, createRouletteCine } from './render/rouletteCine.js';
 import { setWindField } from './render/assets/wind.js';
 import { createFortalezaSound } from './audio/fortalezaObstaculos.js';
 import { crowdCheer, setAmbient, setAmbientPlace, setCharge, setMusicTension, setRolling, setSfxSet, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
@@ -55,6 +55,7 @@ import { crowdCheer, setAmbient, setAmbientPlace, setCharge, setMusicTension, se
 export const WARM_GPU = true;
 const WARM_CAP_MS = 6000;
 const INTRO_SECONDS = 2.2;
+const CINE_TICKS = Math.round(cineTimes(false).total / DT); // en vivo, los bots esperan a que caiga la bola de La Ruleta
 const FOLLOW_DIST = 3.2;
 const FOLLOW_HEIGHT = 1.45;
 const LOOK_AHEAD = 2.2;
@@ -1595,7 +1596,7 @@ export class GolfGame {
     const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.cine = createRouletteCine({
       scene: this.scene, container: this.container, view: this.courseView, cup: this.course.cup, number: spec.number,
-      text: spec.text, reduced,
+      text: spec.text, reduced, fixed: !!spec.fixed,
     });
     this.intro = 0;
   }
@@ -2487,7 +2488,7 @@ export class GolfGame {
       this.acc -= DT;
       this.tick++;
       this.t = this.tick * DT;
-      if (this.live ? this.tick >= this.botStartTick : this.intro >= 1 && !this.locked && this.#raceGo()) this.#tickBots();
+      if (this.live ? this.tick >= this.botStartTick + (this.course?.cine ? CINE_TICKS : 0) : this.intro >= 1 && !this.locked && this.#raceGo()) this.#tickBots();
       if (this.race && !this.sunk && !this.timedOut && this.race.goTick != null && this.raceSeconds() > (this.course.race.timeLimit ?? 480)) this.#timeUp();
       // se acabó el tiempo: lo que entre en el paso del límite aún vale
       if (!this.sunk && !this.timedOut && this.deadlineTick != null && this.tick > this.deadlineTick) this.#timeUp();

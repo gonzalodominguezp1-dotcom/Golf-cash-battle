@@ -104,5 +104,5 @@ test('sinks cuenta solo embocadas reales, no hoyos con el máximo de golpes', ()
     position: 1, won: false, entryFee: 0,
     holes: [{ strokes: 2, par: 3 }, { strokes: 8, par: 3 }, { strokes: 7, par: 3 }, { strokes: 0, par: 3 }],
   });
-  assert.equal(p.instance('diamond').counter.sinks, 2);
+  assert.equal(p.instance('diamond').counter.sinks, 3); // el 0 es un pleno de La Ruleta: embocada
 });

@@ -22,6 +22,7 @@ export const STATIC_COURSE_PREVIEWS = {
   'La Mansión Encantada': '/courses/course-29.webp',
   'El Barco del Kraken': '/courses/course-30.webp',
   'La Fortaleza de los Espectros': '/courses/course-31.webp',
+  'La Ruleta': '/courses/ruleta-casino.webp',
 };
 
 /** URL de la imagen estática de un mapa, o null si no tiene (hay que renderizarla con coursePreview.js). */

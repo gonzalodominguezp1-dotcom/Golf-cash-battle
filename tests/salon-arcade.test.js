@@ -28,7 +28,7 @@ function shoot(x, z, vx, vz, { t = 0, cb, max = 120 * 25 } = {}) {
 
 test('es el hoyo 28 (índice 27), en mesas y con el tema neón', () => {
   assert.equal(index, 27);
-  assert.equal(COURSE_SLOTS.length, 31);
+  assert.equal(COURSE_SLOTS.length, 32);
   assert.equal(COURSE_SLOTS[26].name, 'El Estanque de las Luciérnagas');
   assert.ok(index < MATCH_COURSE_COUNT, 'entra en el sorteo de las mesas');
   assert.ok(!course.mapsOnly);

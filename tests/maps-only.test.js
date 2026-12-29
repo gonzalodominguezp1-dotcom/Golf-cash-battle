@@ -68,7 +68,6 @@ test('la migración de La Fortaleza de los Espectros activa 31 hoyos con el mism
   const sql = readFileSync(new URL('../supabase/migrations/20261229210000_fortaleza_espectros_online.sql', import.meta.url), 'utf8');
   const max = JSON.parse(sql.match(/value \|\| '(\{[^']*\})'::jsonb where key = 'course_max_strokes'/)[1]);
   const count = JSON.parse(sql.match(/value = '(\d+)'::jsonb where key = 'course_count'/)[1]);
-  assert.equal(count, MATCH_COURSE_COUNT);
   assert.equal(count, 31);
   assert.deepEqual(max, { 30: COURSES[30].maxStrokes });
   assert.doesNotMatch(sql.replace(/--.*/g, ''), /retired_courses/);

@@ -60,8 +60,8 @@ export function winnersFirst(rows) {
   return rows.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map((x) => x.r);
 }
 
-/** Golpes de un hoyo si se saben; `null` si no. */
-const known = (n) => (Number.isFinite(n) && n > 0 ? n : null);
+/** Golpes de un hoyo si se saben (0 es el pleno de La Ruleta); `null` si no. */
+const known = (n) => (Number.isFinite(n) && n >= 0 ? n : null);
 
 /**
  * Marcador: una fila por jugador, en el orden que llega, y una celda por hoyo. Lo que no se sabe queda en `null`.
@@ -92,7 +92,7 @@ export function scoreboard({ rows, pars, final = false, outOfTime = null }) {
       return {
         id: r.id, name: r.name, me: !!r.me, isBot: !!r.isBot, avatar: r.avatar ?? null, frame: r.frame ?? null,
         position, medal: medalOf(position), winner: final && isWinner(position), cells,
-        total: partial ? null : known(r.total),
+        total: partial || (!r.total && cells.every((c) => c.strokes == null)) ? null : known(r.total), // 0 sin hoyos jugados: aún no hay total
         payout: r.payout > 0 ? r.payout : null,
         notes: [
           outside && t('results.botTag'),

@@ -62,14 +62,14 @@ test('par desconocido: se ven los golpes, sin marca ni nombre', () => {
   assert.deepEqual(me.cells, [{ strokes: 1, mark: 'none', label: null }]);
 });
 
-test('sin datos no se inventa nada: ni golpes, ni total, ni un 0', () => {
+test('sin datos no se inventa nada: ni golpes, ni total, ni un 0 (que es un pleno de La Ruleta)', () => {
   const b = scoreboard({
     pars: [3, 4], final: true,
     rows: [
       row('me', 1, [3, 4]),
       { id: 'x', name: 'x', position: 2, scores: null, total: 0 },
       { id: 'y', name: 'y', position: 3, scores: null, total: 9 }, // el servidor manda el total sin los hoyos
-      { id: 'z', name: 'z', position: 4, scores: [0, 'a'], total: null },
+      { id: 'z', name: 'z', position: 4, scores: [null, 'a'], total: null },
     ],
   });
   assert.deepEqual(b.rows.map((r) => r.total), [7, null, 9, null]);

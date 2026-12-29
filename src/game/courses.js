@@ -1,4 +1,5 @@
 import { dcos, dsin } from './physics.js';
+import { ROULETTE_SLOT } from './roulette/rouletteCourse.js';
 
 // Cada hoyo: contorno (polígono cerrado de paredes), paredes internas,
 // setas, arena, aspas giratorias, aceleradores, bloques móviles, pendientes,
@@ -1375,10 +1376,13 @@ export const COURSE_SLOTS = [
     ],
   },
   // </fortaleza>
+  // La Ruleta: el hoyo sale del número que sortea el servidor y la salida, de la franja de cada jugador
+  ROULETTE_SLOT,
 ];
 
 // Hoyos en juego, y sus posiciones en COURSE_SLOTS (lo que viaja en match.courses y guarda el servidor)
-export const COURSES = COURSE_SLOTS.filter(Boolean);
+// COURSES son los de salida y hoyo fijos: sin La Ruleta, que tiene su propia tarjeta en Mapas
+export const COURSES = COURSE_SLOTS.filter((c) => c && !c.rouletteTable);
 // Hoyos que sortean las partidas: los primeros, hasta el primero marcado mapsOnly (esos van al final y solo salen en
 // la pantalla Mapas)
 const firstMapsOnly = COURSE_SLOTS.findIndex((c) => c?.mapsOnly);
@@ -1409,6 +1413,7 @@ export function tiebreakScore({ strokes, sunk, sunkTick, distance }) {
 
 /** Lo que hay dentro de un tiebreakScore: { strokes, sunk, seconds | distance }. Un valor menor de 1000 es el formato antiguo (distancia en metros, sin golpes): se lee como legacy. */
 export function readTiebreak(score) {
+  if (score === 0) return { strokes: 0, sunk: true, seconds: 0 }; // pleno en La Ruleta: 0 golpes
   if (score < 1000) return { strokes: 0, sunk: false, distance: score, legacy: true };
   const strokes = Math.floor(score / 1000), rest = score - strokes * 1000;
   return rest < MISS ? { strokes, sunk: true, seconds: rest } : { strokes, sunk: false, distance: rest - MISS };

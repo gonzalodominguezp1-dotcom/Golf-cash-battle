@@ -24,7 +24,8 @@ import { RACE_TRACKS } from './game/race/raceTracks.js';
 import { bestTime, formatRaceTime, saveBestTime } from './game/race/raceRules.js';
 import { mountRaceHud, raceHudHtml, raceResultView } from './ui/raceUi.js';
 import { ROULETTE_NAME, ZONES, colorOf, isPlenary, rouletteCourse, spinNumber, zoneOf } from './game/roulette/rouletteCourse.js';
-import { rouletteSelectView } from './ui/rouletteUi.js';
+import { rouletteSelectView, rouletteTableView } from './ui/rouletteUi.js';
+import { pickLocal, pickOnline, rouletteTable } from './match/rouletteTable.js';
 import './screens/texts/roulette.js';
 import { createBackend } from './backend/index.js';
 import { COURSE_SLOTS, COURSES, MATCH_COURSE_IDS, TIEBREAK_POOL, readTiebreak, tiebreakCourseId, tiebreakScore } from './game/courses.js';
@@ -293,6 +294,7 @@ const reusableGame = ({ reuse = false, live = false, prepared = null } = {}) =>
 
 /** Empieza a construir el hoyo siguiente (o el desempate) en el juego en curso mientras se ve el resultado. */
 function prepareNextHole(course, ghosts) {
+  if (course?.rouletteTable) return void preloadCasino(); // su hoyo aún no se sabe: solo se descarga la sala
   if (!persistOn() || !NEXT_HOLE_PREBUILD || urlOff('next') || !course) return;
   if (!game || game.disposed || !game.prepareNext) return;
   game.prepareNext(course, { ghosts }).catch(() => {});
@@ -934,8 +936,40 @@ function playScreen(match, { course, title, subtitle, players, onDone, firstSunk
   });
 }
 
-function playHole(match, index, { prepared = null, reuse = false } = {}) {
-  const course = COURSE_SLOTS[match.courses[index]];
+/** Descarga el modelo del casino mientras se elige franja. */
+const preloadCasino = () => import('./game/render/courseModel.js').then((m) => m.preloadCourseModel(COURSE_SLOTS.find((c) => c?.rouletteTable))).catch(() => {});
+
+/**
+ * La Ruleta en una partida: se elige franja, cae el número y devuelve { course, players } para jugarlo. null si se ha
+ * salido mientras se elegía, o si la partida ya se ha cerrado (entonces enseña el resultado).
+ */
+async function chooseRoulette({ match, hole, players, live = null }) {
+  preloadCasino();
+  importGolfGame().catch(() => {});
+  setMusic(themeMusic(themeOf(COURSE_SLOTS.find((c) => c?.rouletteTable))));
+  const ui = rouletteTableView({ hole, holes: match.holes, tiebreak: hole >= match.holes });
+  layers.showNotice(ui.el);
+  const alive = () => ui.el.isConnected && !live?.stopped;
+  const play = live
+    ? await pickOnline({ ask: (zone) => backend.tournaments.roulette(match.id, hole, zone), picked: ui.picked, alive, onState: ui.state })
+    : await pickLocal({ picked: ui.picked });
+  if (!play || !alive()) return null;
+  ui.el.remove();
+  if (play.closed) {
+    liveClose.showResults(live);
+    return null;
+  }
+  return rouletteTable({ match, hole, players, ...play, cine: { text: rouletteCineText(play.zone, play.number), fixed: true } });
+}
+
+function playHole(match, index, { prepared = null, reuse = false, table = null } = {}) {
+  const slot = COURSE_SLOTS[match.courses[index]];
+  if (slot.rouletteTable && !table) {
+    prepared?.dispose(); // la sala preparó el campo sin saber el número
+    chooseRoulette({ match, hole: index, players: match.players }).then((chosen) => chosen && playHole(match, index, { reuse, table: chosen }));
+    return;
+  }
+  const course = table?.course ?? slot;
   perf.setContext({ hole: index, course: course.name, courseIndex: match.courses[index] });
   playScreen(match, {
     course,
@@ -943,7 +977,7 @@ function playHole(match, index, { prepared = null, reuse = false } = {}) {
     reuse,
     title: `Hoyo ${index + 1}/${match.holes}`,
     subtitle: `Hoyo ${index + 1}`,
-    players: match.players,
+    players: table?.players ?? match.players,
     place: () => holePlace({ index, holes: match.holes, sent: !!match.myHoles[index] }),
     onDone: (g, strokes) => {
       const bots = g.finishBots();
@@ -1063,6 +1097,12 @@ function afterLastHole(match) {
       const here = stillHere();
       // sin jugarlo tú no hay mapa al que entrar: el telón se abre sobre el resultado
       if (!meTied) return curtain.open(simulateTiebreak(match, tied, courseId));
+      if (COURSE_SLOTS[courseId].rouletteTable) {
+        curtain.close();
+        const table = await chooseRoulette({ match, hole: match.holes, players: tied });
+        if (table) playTiebreak(match, table.players, courseId, null, table.course);
+        return;
+      }
       await waitNextHole();
       if (!here()) return curtain.close(); // se salió mientras se preparaba el hoyo
       const started = new Promise((onGame) => playTiebreak(match, tied, courseId, onGame));
@@ -1092,8 +1132,7 @@ async function spinTiebreak(courseId) {
   return null;
 }
 
-function playTiebreak(match, tied, courseId, onGame) {
-  const course = COURSE_SLOTS[courseId];
+function playTiebreak(match, tied, courseId, onGame, course = COURSE_SLOTS[courseId]) {
   perf.setContext({ tiebreak: true, course: course.name, courseIndex: courseId });
   playScreen(match, {
     course,
@@ -1119,10 +1158,11 @@ function playTiebreak(match, tied, courseId, onGame) {
 
 // si no estás en el empate, los rivales empatados juegan sin pantalla
 function simulateTiebreak(match, tied, courseId) {
-  const course = COURSE_SLOTS[courseId];
+  let course = COURSE_SLOTS[courseId], players = tied;
+  if (course.rouletteTable) ({ course, players } = rouletteTable({ match, hole: match.holes, players: tied, zone: 1, number: spinNumber() }));
   const segs = segmentsOf(course);
   const scores = {};
-  for (const p of tied) {
+  for (const p of players) {
     const bot = new Bot(p, course, segs, Math.random);
     bot.finishInstantly(0);
     scores[p.id] = tiebreakScore(bot.result());
@@ -1417,21 +1457,30 @@ async function beginLive(live) {
   else liveAfterRound(live);
 }
 
-function playLiveHole(live, index) {
+function playLiveHole(live, index, table = null) {
   const { match } = live;
   tutorialView?.closeTutorial(); // la partida empieza: el tutorial no se queda encima (ya cuenta como visto)
   app.querySelector('.overlay')?.remove();
-  const course = COURSE_SLOTS[match.courses[index]];
+  const slot = COURSE_SLOTS[match.courses[index]];
+  if (slot.rouletteTable && !table) {
+    live.hole = index;
+    live.game = null;
+    live.check = null;
+    chooseRoulette({ match, hole: index, players: live.roster, live }).then((chosen) => chosen && !live.stopped && playLiveHole(live, index, chosen));
+    return;
+  }
+  const course = table?.course ?? slot;
+  const roster = table?.players ?? live.roster;
   perf.setContext({ hole: index, course: course.name, courseIndex: match.courses[index] });
   live.hole = index;
   live.game = null;
   live.check = null;
-  const me = live.roster.find((r) => r.id === 'me');
-  const rivals = live.roster
+  const me = roster.find((r) => r.id === 'me');
+  const rivals = roster
     .filter((r) => r.id !== 'me')
     .map((r) => (r.isBot ? { ...r, rng: seededRng(`${match.id}:${index}:${r.seat}`) } : { ...r, remote: live.room.feed(r.seat, index) }));
   // hoyo 1 preparado en la sala (solo con WARM_LIVE; si no, live.warm no existe)
-  const prepared = index === 0 && live.warm ? gamePreloader.take(live.warm, warmKey(course)) : null;
+  const prepared = index === 0 && live.warm && !table ? gamePreloader.take(live.warm, warmKey(course)) : null;
   live.warm = null;
   playScreen(match, {
     course,
@@ -1688,22 +1737,30 @@ function liveTiebreak(live, tied) {
     // el mapa lo sortea el servidor: se pide ahora, cuando ya no juega nadie (ver tiebreak_course)
     const courseId = await revealTiebreak(live);
     if (courseId == null || live.stopped) return;
-    const course = COURSE_SLOTS[courseId];
-    const curtain = await spinTiebreak(courseId);
+    let course = COURSE_SLOTS[courseId];
+    let curtain = await spinTiebreak(courseId);
     if (!curtain) return;
     if (live.stopped) return curtain.close();
     let started;
     const ready = new Promise((resolve) => (started = resolve));
     const hole = match.holes;
     live.hole = hole;
-    const me = live.roster.find((r) => r.id === 'me');
+    let me = live.roster.find((r) => r.id === 'me');
     // los rivales salen de los empatados: si falta alguno en el roster, se monta con sus datos del servidor
-    const rivals = tied
+    let rivals = tied
       .filter((p) => p.id !== 'me')
       .map((p) => ({
         ...(live.roster.find((r) => r.id === p.id) ?? { id: p.id, seat: p.seat, name: p.name, color: p.color, skin: p.skin, human: true }),
         remote: live.room.feed(p.seat, hole),
       }));
+    if (course.rouletteTable) {
+      curtain.close();
+      curtain = null;
+      const table = await chooseRoulette({ match, hole, players: [me, ...rivals], live });
+      if (!table || live.stopped) return;
+      course = table.course;
+      [me, ...rivals] = table.players;
+    }
     playScreen(match, {
       course,
       tiebreak: true,
@@ -1726,7 +1783,7 @@ function liveTiebreak(live, tied) {
         submitOnline(match, hole, g, (r) => liveClose.tiebreakSent(live, () => banner(tiebreakText({ strokes: r.strokes, sunk: r.distance === 0, distance: r.distance }))));
       },
     });
-    curtain.open(ready, stillHere());
+    curtain?.open(ready, stillHere());
   };
   const auto = setTimeout(play, 5000);
   layers.showNotice(overlay);

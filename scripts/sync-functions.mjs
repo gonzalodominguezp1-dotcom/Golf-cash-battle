@@ -15,6 +15,7 @@ export const SHARED = [
   ['game/physics.js', 'game/physics.js'],
   ['game/replay.js', 'game/replay.js'],
   ['game/courses.js', 'game/courses.js'],
+  ['game/roulette/rouletteCourse.js', 'game/roulette/rouletteCourse.js'],
   ['antibot/risk.js', 'antibot/risk.js'],
 ];
 const root = new URL('../', import.meta.url);

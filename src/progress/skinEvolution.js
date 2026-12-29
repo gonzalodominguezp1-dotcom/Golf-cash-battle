@@ -7,6 +7,6 @@ export const MAX_EVOLUTION = 5;
 export function skinEvolution(skin, card) {
   if (skin?.tier !== 'mythic') return 0;
   let n = 0;
-  for (const h of card ?? []) if (h && h.strokes > 0 && h.par != null && h.strokes <= h.par) n++;
+  for (const h of card ?? []) if (h && h.strokes >= 0 && h.par != null && h.strokes <= h.par) n++;
   return Math.min(MAX_EVOLUTION, n);
 }

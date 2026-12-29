@@ -38,9 +38,10 @@ function wheelSvg() {
 }
 
 /**
- * Selector de franja. onPick(zone) al elegir; onBack() al volver a Mapas. Devuelve el elemento.
+ * Selector de franja. onPick(zone) al elegir; onBack() al volver a Mapas. En una partida (`table`: { kicker, lead }) no
+ * hay vuelta atrás y una línea dice cuánto queda. Devuelve el elemento.
  */
-export function rouletteSelectView({ onPick, onBack }) {
+export function rouletteSelectView({ onPick, onBack = null, table = null }) {
   const zoneBtn = (z) => `
     <button type="button" class="rl-zone rl-zone--${z.id}" data-zone="${z.id}" aria-describedby="rl-where-${z.id}">
       <span class="rl-chip" aria-hidden="true"><i></i></span>
@@ -54,15 +55,16 @@ export function rouletteSelectView({ onPick, onBack }) {
     <main class="roulette roulette--pick" aria-labelledby="rl-title">
       <div class="rl-bg" aria-hidden="true"></div>
       <header class="rl-head">
-        <button type="button" class="rl-back" aria-label="${esc(t('roulette.back'))}">${icon('back')}<span>${esc(t('roulette.back'))}</span></button>
+        ${table ? '' : `<button type="button" class="rl-back" aria-label="${esc(t('roulette.back'))}">${icon('back')}<span>${esc(t('roulette.back'))}</span></button>`}
         <div class="rl-titlebox">
-          <p class="rl-kicker">${esc(t('roulette.kicker'))}</p>
+          <p class="rl-kicker">${esc(table?.kicker ?? t('roulette.kicker'))}</p>
           <h1 id="rl-title" class="rl-title">${esc(t('roulette.title'))}</h1>
         </div>
       </header>
       <div class="rl-layout">
         <section class="rl-pick" aria-label="${esc(t('roulette.pickLabel'))}">
-          <p class="rl-lead">${esc(t('roulette.lead'))}</p>
+          <p class="rl-lead">${esc(table?.lead ?? t('roulette.lead'))}</p>
+          ${table ? '<p class="rl-status" role="status"></p>' : ''}
           <div class="rl-zones">${ZONES.map(zoneBtn).join('')}</div>
         </section>
         <aside class="rl-table" aria-hidden="false">
@@ -91,9 +93,37 @@ export function rouletteSelectView({ onPick, onBack }) {
       onPick(id);
     });
   }
-  view.querySelector('.rl-back').addEventListener('click', () => onBack());
+  view.querySelector('.rl-back')?.addEventListener('click', () => onBack?.());
   mark(null);
   return view;
+}
+
+/**
+ * La elección dentro de una partida: tapa la pantalla (es un `.overlay`: con él no hay pausa). Devuelve
+ * { el, picked, state }: `picked` se resuelve con la franja; state() pinta { left, zone, offline }.
+ */
+export function rouletteTableView({ hole, holes, tiebreak = false }) {
+  let choose;
+  const picked = new Promise((resolve) => { choose = resolve; });
+  const el = h('<div class="overlay rl-over"></div>');
+  const view = rouletteSelectView({
+    onPick: (zone) => choose(zone),
+    table: { kicker: tiebreak ? t('roulette.tableTiebreak') : t('roulette.tableKicker', { n: hole + 1, m: holes }), lead: t('roulette.tableLead') },
+  });
+  el.append(view);
+  const line = view.querySelector('.rl-status');
+  const state = ({ left = null, zone = null, offline = false }) => {
+    const text = offline ? t('roulette.tableOffline')
+      : left == null ? '' : left <= 0 ? t('roulette.tableSoon')
+        : t(zone == null && !view.classList.contains('is-picked') ? 'roulette.tableLeft' : 'roulette.tableWait', { s: left });
+    if (line.textContent !== text) line.textContent = text;
+    // al volver a una partida: la franja ya estaba elegida
+    if (zone != null && !view.classList.contains('is-picked')) {
+      view.classList.add('is-picked');
+      view.querySelector(`.rl-zone[data-zone="${zone}"]`)?.classList.add('chosen');
+    }
+  };
+  return { el, picked, state };
 }
 
 // ---------- la rueda (canvas 2D) ----------

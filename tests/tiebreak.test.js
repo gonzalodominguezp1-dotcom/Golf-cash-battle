@@ -137,11 +137,11 @@ test('tiebreakScore: sin embocar nunca gana a embocado con más golpes; el tiemp
   assert.equal(back.sunk, true, 'un embocado lento sigue siendo embocado');
 });
 
-// El pool del servidor sale de course_count (31 en la última migración) menos los retirados de la migración.
-test('pool del servidor = pool del cliente: course_count 31 menos los retirados de la migración', () => {
-  const sql = readFileSync(new URL('../supabase/migrations/20261229210000_fortaleza_espectros_online.sql', import.meta.url), 'utf8');
+// El pool del servidor sale de course_count (32 en la última migración) menos los retirados de la migración.
+test('pool del servidor = pool del cliente: course_count 32 menos los retirados de la migración', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261229230000_ruleta_mesas.sql', import.meta.url), 'utf8');
   const count = Number(sql.match(/set value = '(\d+)'::jsonb where key = 'course_count'/)?.[1]);
-  assert.equal(count, 31);
+  assert.equal(count, 32);
   const retired = JSON.parse(readFileSync(new URL('../supabase/migrations/20261226120000_retirar_hoyos_simples.sql', import.meta.url), 'utf8').match(/'retired_courses', '(\[[^\]]*\])'/)[1]);
   const serverPool = Array.from({ length: count }, (_, i) => i).filter((i) => !retired.includes(i));
   assert.deepEqual(serverPool, MATCH_COURSE_IDS);
@@ -168,7 +168,7 @@ test('readTiebreak: un valor antiguo (distancia en metros) se lee como legacy y 
 
 test('submit-hole: el desempate pasa course -1 al antibots, no el mapa sorteado', () => {
   const fn = readFileSync(new URL('../supabase/functions/submit-hole/index.ts', import.meta.url), 'utf8');
-  assert.match(fn, /hole, tiebreak \? -1 : courseIndex, r,/);
+  assert.match(fn, /hole, tiebreak \|\| roulette \? -1 : courseIndex, r,/);
 });
 
 // La devolución de mesas abiertas cubre justo los hoyos que se retiran en esa migración.
