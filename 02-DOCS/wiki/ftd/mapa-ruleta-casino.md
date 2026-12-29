@@ -33,12 +33,12 @@ Lo pidió Chakets, con el hoyo siempre aleatorio. [Spec](../sdd/specs/la-ruleta-
 - No entra en la media por mapa del antibots (curso -1): la distancia cambia en cada partida.
 
 Comprobado:
-- [x] Controles (`verify`): tests, 2881 de 2881; `pnpm build` correcto; `pnpm audit --prod` sin avisos y sin claves en el cambio; trazabilidad, spec y petición de Chakets. `deno check` no ejecutado en local: lo hace la CI.
+- [x] Controles (`verify`): tests, 2881 de 2881; `pnpm build` correcto; `pnpm audit --prod` sin avisos y sin claves en el cambio; trazabilidad, spec y petición de Chakets. `deno check` no ejecutado en local: lo hace la CI. Allí falló por tipos y se corrigió en 836026f7; en local se puede pasar con `pnpm dlx deno@2.9.10 check --node-modules-dir=none --no-lock supabase/functions/*/*.ts`.
 - [x] Migración en un Postgres local (PGlite, con tablas mínimas): secreto, permisos, plazo, desconectados, desempate y 74.000 tiradas uniformes.
 - [x] Chrome sin ventana, en práctica: escritorio y móvil, pleno, tres hoyos seguidos y desempate en La Ruleta. Sin errores.
 - Aceptado tras la revisión de seguridad: el antibots no mide la puntería en este hoyo (sí tiempos y gesto), y `roulette_table` bloquea la partida un instante en cada consulta, como `tournament_status`.
 - Hueco conocido: la migración y el pleno dentro de `submit-hole` no se ejecutan en `pnpm test`, que solo mira su texto. Si se toca ese SQL, hay que volver a probarlo en un Postgres.
-- [ ] Publicar: web, `submit-hole` y después `20261229230000_ruleta_mesas.sql`, sola.
+- [x] Publicado el 2026-12-29 (Chakets lo autorizó): `main` en 836026f7 con la CI en verde, web al día, `submit-hole` versión 26 con la física `2290d383eee2`, y la migración `20261229230000` aplicada sola y registrada. Leído de vuelta: `course_count` 32, máximo 8 en el 31, los demás mapas igual, tablas y número sin acceso desde fuera.
 - [ ] Una partida online entre dos personas. No se ha podido probar aquí.
 
 Vuelta atrás: `course_count` a 31. Las partidas abiertas que ya la tengan siguen funcionando.
