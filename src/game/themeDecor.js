@@ -59,6 +59,7 @@
 //            con kind: 'mirror', espejo de pie con marco dorado (portalEspejo.js): a y b son { rim (borde y luz), arm y armB (remolino),
 //              hot (plata clara), deep (fondo), gold y goldDark (marco), wood (trasera), gem (piedra), wax y flame (velas) }
 //            con kind: 'cage', jaula montacargas (portalJaula.js): a y b son { iron, rust, frost, glow } (glow: la luz que sube)
+//   cupSouls { r (radio, m), color, hot, frost, shade, strength (0..1), speed (vidas/s) } (almas que se traga el hoyo)
 //   cupSwirl { r (radio, m), color, hot, strength (0..1), speed (vueltas/s), light, lightPower } (espiral de luz tenue
 //              alrededor del hoyo, espiralHoyo.js; sin ficha no hay)
 //   walls    { kind ('stadium'), housing (carcasa), top (cara de arriba), trim (filo y tapa del poste), stripe (azul de los
@@ -436,6 +437,8 @@ export const THEME_DECOR = {
     ice: { deep: 0x8fb0c2, pale: 0xb4cdd9, frost: 0xf2f8fb, rough: 0.34, env: 0.4 },
     // sin aro ni dibujo: la misma piedra hasta el filo del hoyo
     cupRim: { plain: true, kind: 'frost', ring: 0xf4fcff, ringGlow: 0.85, a: 0x9bd8f8, b: 0x5f9cc4, c: 0x7cc4ec, tip: 0xe6f7ff, glow: 0.6, pulse: 0.25 },
+    // almas que giran sobre la losa y se traga el hoyo
+    cupSouls: { r: 1.55, color: 0x5aa6cc, hot: 0xa9ddf5, frost: 0x8fcdec, shade: 0x0a141c, strength: 0.9, speed: 0.11 },
     // aguanieve y bruma: motas pálidas que derivan
     motes: { kind: 'firefly', count: 60, color: 0xc4def0, accent: 0xffffff, size: 0.12, rise: 0.05, sway: 0.9 },
     // el molino de este tema es un rastrillo (assets/rastrillo.js)

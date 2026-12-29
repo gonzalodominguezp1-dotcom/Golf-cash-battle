@@ -6,14 +6,16 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { Bot } from '../src/game/bots.js';
 import { COURSE_SLOTS } from '../src/game/courses.js';
-import { moverPos, segmentsOf, windmillBlocks } from '../src/game/physics.js';
+import { CUP_R, moverPos, segmentsOf, windmillBlocks } from '../src/game/physics.js';
 import { THEMES } from '../src/game/themes.js';
 import { THEME_DECOR } from '../src/game/themeDecor.js';
 import { MODEL_LAYERS, indoorAt, previewSceneryOf } from '../src/game/render/courseModelRules.js';
+import { layerFlatFloors } from '../src/game/render/courseModel.js';
 import { groundHeight } from '../src/game/render/terrain.js';
 import { ALTO, ESPECTROS, Y_MAR, PENDULO_H, balanceo, bandada, brumas, colgadas, corro, darVidaFortaleza, parseFortaleza, pendulos } from '../src/game/render/assets/fortaleza.js';
 import { ROMPIENTES_MAX, relampago } from '../src/game/render/assets/fortalezaAire.js';
 import { PRISON_TOP, makeBumper, makeMover, makeSpinner } from '../src/game/render/assets/obstaculos.js';
+import { CUP_SOULS_COUNT, CUP_SOULS_MAX, makeCupSouls } from '../src/game/render/assets/almasHoyo.js';
 import { ICE_FRINGE, icePlateGeometry, makeIcePlates } from '../src/game/render/assets/placaHielo.js';
 import { behindWall, camInWall } from '../src/game/render/course.js';
 import { makePortcullis, portcullisY } from '../src/game/render/assets/rastrillo.js';
@@ -362,4 +364,41 @@ test('hielo: la lámina llena justo el rectángulo que resbala, la escarcha se d
   // el suelo del modelo lleva polygonOffset: sin uno mayor, el hielo desaparece bajo él según el ángulo
   const [m] = makeIcePlates(course.ice, style, null, () => 0);
   assert.ok(m.material.polygonOffset && m.material.polygonOffsetFactor <= -12 && !m.material.depthWrite);
+});
+
+test('suelo: la losa va debajo; ribete, alcantarilla y lo que pone el motor (salida, sombra de la bola) no quedan tapados', () => {
+  const floors = glb.nodes.filter((n) => /^nocast_floor_/.test(n.name)), capa = (k) => floors.find((n) => n.name === `nocast_floor_${k}`).extras?.capa;
+  assert.deepEqual([capa('losa'), capa('ribete'), capa('lines')], [0, 1, 2]);
+  assert.ok(floors.every((n) => Number.isFinite(n.extras?.capa)), 'todos con su capa');
+  // el motor hace caso a la capa aunque las alturas digan lo contrario (la losa abarca tres pisos)
+  const root = new THREE.Group(), add = (name, y, extras) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, y, 0), new THREE.MeshBasicMaterial());
+    m.name = name; m.userData = extras; root.add(m); return m;
+  };
+  const losa = add('nocast_floor_losa', 2.6, { capa: 0 }), lines = add('nocast_floor_lines', 0.2, { capa: 2 });
+  layerFlatFloors(root);
+  assert.ok(!losa.material.polygonOffset || losa.material.polygonOffsetFactor >= 0, 'la losa no adelanta a nada');
+  assert.ok(lines.material.polygonOffset && lines.material.polygonOffsetFactor < 0);
+});
+
+test('almas del hoyo: rodean el hoyo sin taparlo, siguen el suelo, no saltan y se calman con movimiento reducido', () => {
+  const style = THEME_DECOR.fortaleza.cupSouls, drape = (x, z) => 0.1 * x - 0.05 * z;
+  for (const level of ['low', 'medium', 'high']) {
+    const s = makeCupSouls({ level, style, drape }), [m] = s.group.children, p = m.geometry.attributes.position;
+    for (let k = 0; k < p.count; k++) {
+      const r = Math.hypot(p.getX(k), p.getZ(k));
+      assert.ok(r > CUP_R - 1e-6 && r < style.r + 1e-6);
+      assert.ok(Math.abs(p.getY(k) - drape(p.getX(k), p.getZ(k)) - 0.007) < 1e-6);
+    }
+    assert.equal(m.material.defines.SOULS, CUP_SOULS_COUNT[level]);
+    assert.ok(m.material.transparent && !m.material.depthWrite && m.material.polygonOffsetFactor < 0 && m.renderOrder < 0);
+    s.dispose();
+  }
+  const life = (o) => { const s = makeCupSouls({ level: 'low', style, ...o }); return [s, s.group.children[0].material.uniforms]; };
+  const [s, u] = life(), [, calm] = life({ still: true }), [, strong] = life({ style: { ...style, strength: 5 } });
+  assert.ok(Math.abs(u.uSpeed.value * 1000 - Math.round(u.uSpeed.value * 1000)) < 1e-9, 'vidas enteras: no salta');
+  assert.ok(calm.uSpeed.value <= u.uSpeed.value * 0.12);
+  assert.equal(strong.uStrength.value, CUP_SOULS_MAX);
+  s.update(1003);
+  assert.equal(u.uT.value, 3);
 });

@@ -29,6 +29,7 @@ import { makeRuneWall, mergeRuneWalls, runeRuns, runeWallMaterial, runeWallStyle
 import { makeMossTufts } from './assets/matasMusgo.js';
 import { archOf, buildArchPortal } from './assets/portalArco.js';
 import { buildMirrorPortal } from './assets/portalEspejo.js';
+import { makeCupSouls } from './assets/almasHoyo.js';
 import { makeCupSwirl } from './assets/espiralHoyo.js';
 import { cornerFit, makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
@@ -263,9 +264,11 @@ export function buildCourse(scene, course, theme) {
     scene.add(cupInside, cupBottom);
     if (!decor.cupRim.plain) scene.add(cupRim.group); // `plain`: el suelo llega hasta el filo del hoyo, sin aro ni dibujo
   }
-  // espiral de luz del tema (assets/espiralHoyo.js): ella y el dibujo del aro siguen el embudo que haya en el hoyo
-  const cupSwirl = decor.cupSwirl && !cupless
-    ? makeCupSwirl({ level: getQuality(), style: decor.cupSwirl, drape: (x, z) => lift(hx + x, hz + z) - hc, still: reducedMotion() })
+  // espiral de luz del tema (assets/espiralHoyo.js) o almas que se traga el hoyo (assets/almasHoyo.js): siguen, como el
+  // dibujo del aro, el embudo que haya en el hoyo
+  const cupFx = decor.cupSwirl ?? decor.cupSouls;
+  const cupSwirl = cupFx && !cupless
+    ? (decor.cupSwirl ? makeCupSwirl : makeCupSouls)({ level: getQuality(), style: cupFx, drape: (x, z) => lift(hx + x, hz + z) - hc, still: reducedMotion() })
     : null;
   if (cupSwirl) {
     cupSwirl.group.position.set(hx, hc, hz);

@@ -35,7 +35,8 @@ def construye():
     fino = unary_union([box(s['x'] - s['w'] / 2, s['z'] - s['d'] / 2, s['x'] + s['w'] / 2, s['z'] + s['d'] / 2) for s in T.hoyo['slopes']] + [Point(q['x'], q['z']).buffer(q['base'] + .05) for q in T.hoyo['mounds']])
     copa = Point(*T.HOYO).buffer(COPA, 16)
     m.suelo(PISO.difference(fino).difference(copa), tono, C.altura, .75); m.suelo(PISO.intersection(fino), tono, C.altura, .3)
-    C.nodo('nocast_floor_losa', m)
+    # capa: orden de pintado. Por altura media saldría mal (la losa abarca tres pisos) y taparía la alcantarilla, la salida y la sombra de la bola
+    C.nodo('nocast_floor_losa', m, dict(capa=0))
     # ribete: claro junto a los muros; helado y más ancho donde hay caída. Troceado con la misma cuadrícula que la losa: en las
     # cuestas, con otra, se hundiría en ella a trozos
     m = C.Malla('labra'); alto = lambda x, z: C.altura(x, z) + .006
@@ -44,13 +45,13 @@ def construye():
     borde = visto.difference(visto.buffer(-.055, join_style=2)).difference(b2)
     for g, col in ((borde, C.color(0xb9c5cd) * .7), (b2, C.color(0xd8edf7))):
         m.suelo(g.difference(fino), col, alto, .75); m.suelo(g.intersection(fino), col, alto, .3)
-    C.nodo('nocast_floor_ribete', m, ao=0, limpio=True)          # sin pátina: el musgo de los muros lo teñía de verde
+    C.nodo('nocast_floor_ribete', m, dict(capa=1), ao=0, limpio=True)          # sin pátina: el musgo de los muros lo teñía de verde
     # desagüe del patio: aro y barrotes
     m = C.Malla('labra'); al2 = lambda x, z: C.altura(x, z) + .009
     d = T.hoyo['mounds'][0]; c = Point(d['x'], d['z'])
     aro = c.buffer(.5, 10).difference(c.buffer(.42, 10)); rej = unary_union([box(d['x'] - .5, d['z'] + q - .025, d['x'] + .5, d['z'] + q + .025) for q in np.arange(-.36, .4, .12)]).intersection(c.buffer(.45, 10))
     m.suelo(c.buffer(.42, 10).difference(rej), C.color(0x10151a), al2, .3); m.suelo(unary_union([aro, rej]), C.color(0x6e4a36), al2, .3)
-    C.nodo('nocast_floor_lines', m, ao=0)
+    C.nodo('nocast_floor_lines', m, dict(capa=2), ao=0)
     # cortes bajo el borde del agua de la mazmorra y de la calzada
     m = C.Malla('sillar')
     for q in C.partes(PISO):
