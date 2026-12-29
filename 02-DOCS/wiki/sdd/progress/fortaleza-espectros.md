@@ -25,11 +25,11 @@ Hechas T1 a T5: el mapa está completo y se puede jugar. Chakets lo prueba.
 | Tarea | Estado |
 |---|---|
 | T1 Trazado y hoyo | Hecho y medido. 12 tests pasan |
-| T2 Modelo de Blender | Hecho. 110.630 triángulos, 4,98 MB, 55 nodos y 53 muros |
+| T2 Modelo de Blender | Hecho. 108.971 triángulos, 4,87 MB, 110 nodos, 54 de ellos muros |
 | T3 Tema, mar, espectros, obstáculos | Hecho y visto sobre el modelo |
 | T4 Sonido | Hecho. 17 tests pasan. Nadie lo ha oído |
 | T5 Integración | Hecho |
-| T6 Revisión en navegador | A petición de Chakets |
+| T6 Revisión | Primera ronda hecha; falta que Chakets la juegue |
 | T7 Ficha | Cuando Chakets apruebe el mapa |
 
 ### T1 · Trazado
@@ -42,15 +42,25 @@ Hechas T1 a T5: el mapa está completo y se puede jugar. Chakets lo prueba.
 - `comprueba.py`: cada muro de la física tiene pieza, nada invade la pista y las alturas son las del juego (error 0,0 mm). Probado que falla al quitar un muro y al meter un bloque en el patio.
 - El tono de la piedra (`TONO`) se eligió con las luces del juego: en las fotos de Blender sale más claro.
 - Barandas, pretiles, torno, altar y pilares son `vis_wall_*`: se aclaran si tapan la bola. En ellos no van manchas con transparencia: escriben profundidad y agujerean la pared (hay test).
-- Peso al límite: 20 KB libres. Para añadir algo, quitar antes o bajar `export_image_quality` en `monta.py`.
+- Peso cerca del límite de 5 MB: 4,87. Para añadir algo, quitar antes o bajar `export_image_quality` en `monta.py`.
 
 ### T5 · Integración
-- Capa nueva `pits` en `courseModelRules.js`: el foso del motor se oculta solo en este hoyo. Cambia `courses.js`, así que `SIM_VERSION` es 7178d5a73db5 y las copias de la función están sincronizadas.
+- Capa nueva `pits` en `courseModelRules.js`: el foso del motor se oculta solo en este hoyo. Cambia `courses.js`, así que `SIM_VERSION` cambió (hoy b045ae783b9b, tras alisar la cima) y las copias de la función están sincronizadas.
 - Miniatura `public/courses/course-31.webp`. Colores del paso por la jaula y brillo de su columna.
 - Rivales: embocan 120 de 120 partidas, con 12,4 a 13 golpes de media según su habilidad.
-- **Controles:** suite completa, 2857 pasan, 0 fallan, 0 omitidos; `pnpm build` correcto. Revisión de un agente Haiku, sin bloqueos.
+- **Controles (también tras la ronda de T6):** suite completa, 2857 pasan, 0 fallan, 0 omitidos; `pnpm build` correcto. Revisión de un agente Haiku, sin bloqueos.
 - **Dibujo:** 45-155 llamadas y hasta 170.000 triángulos en Alta, 124.000 en Baja (medido en este PC con el entorno y la pista del juego, sin interfaz).
 - **Sin comprobar:** partida entera en el navegador, sonido, FPS y carga en un móvil, y parpadeo en movimiento.
+
+### T6 · Primera ronda, pedida por Chakets el 2026-12-29
+- **Parpadeos.** Tres causas: caras dobles en el mismo plano (38 m² a 2), muros que se aclaran pintados mezclados con luces y brumas (ahora van antes, `renderOrder` -1) y la cámara metida en un muro (`g` y `camInWall`).
+- **Puerta de la torre.** Con un solo muro, el motor lo aclaraba al ver la bola por la puerta. Ahora son dos lados y un dintel.
+- **Huecos al mar o al cielo.** Rellenos bajo las celdas y la mazmorra, costados de las cuestas, tejado oeste y suelo de los vanos con reja.
+- **Péndulos.** `balanceo` en `assets/fortaleza.js`: hoja y vara giran juntas desde un eje a 3,4 m, unos 17° en el extremo. La física no cambia.
+- **Hoyo.** Cima llana (fuera el `mound`), sin aro (`cupRim.plain`) y hueco oscuro para que se vea.
+- **Medido.** 13 zonas por 8 ángulos. Dificultad: 600 partidas, 14,2 de media, 0,8 % sin terminar. Para repetirlo: `node scripts/difficulty-lab.mjs "La Fortaleza de los Espectros"`, unos 2,5 min.
+- **Controles (`verify`):** tests, 2857 de 2857; `pnpm build` correcto; seguridad, sin entradas, claves ni llamadas de red nuevas; trazabilidad, las cinco peticiones de Chakets. No ejecutado: partida en navegador y móvil, que las hace Chakets.
+- **Ojo:** lo que se ve desde fuera de un muro que se aclara va en el nodo de ese muro. En uno fijo, tapa la bola.
 
 ### T3 · Efectos visuales (`src/game/render/`)
 - `assets/fortaleza.js`: `darVidaFortaleza` lee `userData.fortaleza` y monta todo. `assets/fortalezaAire.js`: cielo, mar, agua, haces, brumas y escarcha. 11 llamadas de dibujo como mucho.

@@ -44,7 +44,7 @@ Un tema nuevo sobre el trazado de la Mansión. Se descarta: no daría calzada, m
 | 4 Gran sala (12) | 21 x 6,6 m | Cruzar bajo el péndulo o rodearlo entre pilares | dos `movers` que oscilan, cuatro `bumpers`, altar |
 | 5 Hueco de la torre (11) | 9 x 7 m | Cuesta con fuerza (+1,3 m) o jaula con puntería junto al foso | `slopes`, `portals` (jaula montacargas) y `pits` |
 | 6 Puente roto (09) | 7,4 x 5,6 m | Saltar 2,1 m con rampa o rodear por una pasarela de 1,3 m | `ramps` con `maxV` y agua |
-| 7 Cima (14) | 9 x 8 m | Entrar cuando no cruza el espectro | un `mover` y un círculo hundido que recoge la bola (`mounds`) |
+| 7 Cima (14) | 9 x 8 m | Entrar cuando no cruza el espectro | un `mover`. Llana y con la misma losa hasta el filo del hoyo, sin aro ni círculo (lo pidió Chakets el 2026-12-29) |
 
 ## What result they get
 Todo cabe en un solo hoyo, sin fundir ninguna zona. El recorrido es una espiral: se entra por el sur, se rodea la fortaleza
