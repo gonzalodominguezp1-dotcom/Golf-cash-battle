@@ -1,9 +1,9 @@
 ---
 type: progress
 title: Relevo — La Fortaleza de los Espectros
-description: En qué punto está el mapa de la fortaleza el 2026-12-29 (T1, T3 y T4 hechas), qué falta y cómo seguir por T2.
+description: En qué punto está el mapa de la fortaleza el 2026-12-29 (T1 a T5 hechas): lo juega Chakets; T6 si ve fallos y T7 cuando lo apruebe.
 tags: [sdd, progress, mapas]
-timestamp: 2026-12-29T18:20:00Z
+timestamp: 2026-12-29T19:00:00Z
 topic: sdd
 slug: fortaleza-espectros
 branch: la-chaqueta-bionica-fortaleza
@@ -11,7 +11,9 @@ branch: la-chaqueta-bionica-fortaleza
 
 # Relevo — La Fortaleza de los Espectros
 
-Hechas T1, T3 y T4. **Lo siguiente es T2, el modelo de Blender.** Sin su glb el hoyo arranca, pero sale con la pista del motor y sin nada de T3.
+Hechas T1 a T5: el mapa está completo y se puede jugar. Chakets lo prueba.
+- **T6** (revisión y arreglos) solo si Chakets lo pide tras jugarlo.
+- **T7** (ficha y decisiones) cuando Chakets lo apruebe.
 
 ## Dónde está todo
 - Carpeta: `C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica-fortaleza`, rama `la-chaqueta-bionica-fortaleza`. Sin push.
@@ -23,10 +25,12 @@ Hechas T1, T3 y T4. **Lo siguiente es T2, el modelo de Blender.** Sin su glb el 
 | Tarea | Estado |
 |---|---|
 | T1 Trazado y hoyo | Hecho y medido. 12 tests pasan |
-| T2 Modelo de Blender | A medias. Nunca se ha construido: no hay glb ni fotos |
-| T3 Tema, mar, espectros, obstáculos | Hecho. 15 tests pasan y 1 espera al glb. Visto solo sobre volúmenes de prueba |
+| T2 Modelo de Blender | Hecho. 110.630 triángulos, 4,98 MB, 55 nodos y 53 muros |
+| T3 Tema, mar, espectros, obstáculos | Hecho y visto sobre el modelo |
 | T4 Sonido | Hecho. 17 tests pasan. Nadie lo ha oído |
-| T5 Integración, T6 Revisión, T7 Ficha | Sin empezar |
+| T5 Integración | Hecho |
+| T6 Revisión en navegador | A petición de Chakets |
+| T7 Ficha | Cuando Chakets apruebe el mapa |
 
 ### T1 · Trazado
 - Fuente única: `01-TOOLS/blender/fortaleza/trazado.py`. Tras cambiarlo: `python 01-TOOLS/blender/fortaleza/trazado.py --courses` y `pnpm run sync:functions`.
@@ -34,22 +38,19 @@ Hechas T1, T3 y T4. **Lo siguiente es T2, el modelo de Blender.** Sin su glb el 
 - Medido con 200 partidas por ruta (rejilla 1,2, ruido 1, aún con par 14): galería 15,7 de media y 5 % sin terminar; mazmorra 15,3 y 2,5 %. Chakets acepta en torno al 6 %.
 
 ### T2 · Modelo de Blender (`01-TOOLS/blender/fortaleza/`)
-Escrito, pero sin ejecutar entero ni revisar: `build_fortaleza.py`, `monta.py` (oclusión, exportación y fotos), `comun.py`, `piezas.py`, `texturas.py`, `isla.py` (roca y peñascos), `exterior.py` (murallas, portón, calzada, torre alta, arbotantes) y `vistas.json` (cámaras de las fotos).
+- Órdenes y ficheros en su [README](../../../../01-TOOLS/blender/fortaleza/README.md). El build tarda menos de un minuto y no sustituye el glb si algo falla.
+- `comprueba.py`: cada muro de la física tiene pieza, nada invade la pista y las alturas son las del juego (error 0,0 mm). Probado que falla al quitar un muro y al meter un bloque en el patio.
+- El tono de la piedra (`TONO`) se eligió con las luces del juego: en las fotos de Blender sale más claro.
+- Barandas, pretiles, torno, altar y pilares son `vis_wall_*`: se aclaran si tapan la bola. En ellos no van manchas con transparencia: escriben profundidad y agujerean la pared (hay test).
+- Peso al límite: 20 KB libres. Para añadir algo, quitar antes o bajar `export_image_quality` en `monta.py`.
 
-Falta. `build_fortaleza.py` ya importa los cuatro módulos:
-- `interior.py`, con `construye()`: galería con 8 celdas por lado, mazmorra, gran sala y hueco de la torre con el foso.
-- `patio.py`, con `construye()`: arcos enrejados, rejillas, cadenas, torno, cestos.
-- `suelos.py`, con `construye()`: capas `nocast_floor_*` a la altura exacta de `groundHeight`, con ribete claro en los bordes.
-- `comprueba.py`, con `todo(tmp)`: que cada muro del trazado tenga pieza y que nada visible invada la pista.
-- Decidir en qué módulo van la terraza de la cima y el puente roto, y comprobar si `exterior.py` ya cubre algo.
-- `README.md` con los comandos y `public/models/fortaleza-blender.glb`.
-
-Reglas: 250.000 triángulos y 5 MB como mucho, sin Draco, texturas WebP, menos de 60 nodos sin contar muros. Suelos más claros que los muros. Nada de cerraduras en las celdas, ni playas, ni vegetación salvo musgo. Comparar las fotos con las imágenes 01-05 y corregir varias rondas.
-
-    python 01-TOOLS/blender/fortaleza/build_fortaleza.py --fotos <carpeta fuera del repo>
-    python 01-TOOLS/blender/fortaleza/build_fortaleza.py --solo isla,exterior --sin-ao --fotos <carpeta>
-
-La segunda orden sirve para ver ya lo escrito, sin los módulos que faltan. Está sin probar.
+### T5 · Integración
+- Capa nueva `pits` en `courseModelRules.js`: el foso del motor se oculta solo en este hoyo. Cambia `courses.js`, así que `SIM_VERSION` es 7178d5a73db5 y las copias de la función están sincronizadas.
+- Miniatura `public/courses/course-31.webp`. Colores del paso por la jaula y brillo de su columna.
+- Rivales: embocan 120 de 120 partidas, con 12,4 a 13 golpes de media según su habilidad.
+- **Controles:** suite completa, 2857 pasan, 0 fallan, 0 omitidos; `pnpm build` correcto. Revisión de un agente Haiku, sin bloqueos.
+- **Dibujo:** 45-155 llamadas y hasta 170.000 triángulos en Alta, 124.000 en Baja (medido en este PC con el entorno y la pista del juego, sin interfaz).
+- **Sin comprobar:** partida entera en el navegador, sonido, FPS y carga en un móvil, y parpadeo en movimiento.
 
 ### T3 · Efectos visuales (`src/game/render/`)
 - `assets/fortaleza.js`: `darVidaFortaleza` lee `userData.fortaleza` y monta todo. `assets/fortalezaAire.js`: cielo, mar, agua, haces, brumas y escarcha. 11 llamadas de dibujo como mucho.
@@ -57,7 +58,6 @@ La segunda orden sirve para ver ya lo escrito, sin los módulos que faltan. Est�
 - `vis_alto_*`: opacidad 0,14 si su caja tapa la bola o contiene la cámara, o si tapa el hoyo con la bola a menos de 9 m; 0,24 si tapa el recorrido en la vista aérea. Desde la salida y con la cámara a ras quedan enteros. Va por caja, no por malla: con los arbotantes en diagonal, mirar que no se aclaren sin motivo.
 - No devuelve `tension`: la da el sonido. El rastrillo avisa una vez por golpe (probado).
 - `indoorAt` ya admite una lista, pero este hoyo no lo usa: su modelo oculta la capa de muros entera.
-- **Por decidir en T2:** el motor dibuja las paredes del foso (`makePit`) y `hide` no las quita, porque no llevan capa. Si el glb también trae el foso, saldrá doble. Deducido del código, sin ver.
 - **Sospechoso si faltan FPS en Baja:** el mar mira hasta 24 rompientes por píxel en todas las calidades (`ROMPIENTES_MAX`).
 - Tests ajenos: lo que tocó el agente anterior son recuentos y altas del tema, sin aflojar nada. Hoy se añade este mapa a las excepciones de `water-env` y `rock-env`, como la Mansión y el Barco: su modelo oculta esa agua y esas rocas. Con eso queda cerrado el aviso de 1593 triángulos de agua en Baja.
 - La arena del tema cumple ya el tope de piedrecitas y grano, y `wallCorners.js` conoce el tema.
@@ -74,14 +74,13 @@ Controles del 2026-12-29, tras el último cambio:
 - El susurro del espectro del pasillo supone (-9, -19): `VIGIA` en `fortalezaObstaculos.js`. Tiene que coincidir con el primer `fijos` del modelo.
 - Si las olas cansan, `TURNOS` en `fortalezaAmbiente.js`.
 
-## Después de T2 y T3
-1. Suite completa y `pnpm build` a la vez.
-2. Comparar las fotos del modelo con el aire de T3 ya montado: densidad de la niebla, tamaño de las llamas y rociones pegados a la roca.
-3. Miniatura `public/courses/course-31.webp`: `node scripts/capture-course-previews.mjs "La Fortaleza de los Espectros"` y su línea en `coursePreviewStatic.js`. Sin ella falla el test de la pantalla de carga.
-4. Revisión en navegador con un agente Haiku, autorizada por Chakets: Alta y Baja, vertical y horizontal, zona por zona.
-5. Contrastar con capturas cada elemento de las dos tablas de la spec, y dos capturas quietas iguales contra el parpadeo.
-6. Carga en 5 s o menos. Los FPS en un móvil real solo los puede medir Chakets.
-7. Ficha `02-DOCS/wiki/ftd/mapa-fortaleza.md` enlazada en el índice, commits y lista corta de pruebas para Chakets.
+## Si Chakets pide T6
+1. Revisión en navegador con un agente Haiku: Alta y Baja, vertical y horizontal, zona por zona.
+2. Contrastar con capturas cada elemento de las dos tablas de la spec, y dos capturas quietas iguales contra el parpadeo.
+3. Carga en 5 s o menos. Los FPS en un móvil real solo los puede medir Chakets.
+
+## T7, cuando lo apruebe
+Ficha `02-DOCS/wiki/ftd/mapa-fortaleza.md` enlazada en el índice, y decisiones.
 
 ## Límites que puso Chakets
 - No tocar las mesas, `course_count`, migraciones ni producción hasta que lo pida. No hacer push ni fusiones sin pedírselo.
@@ -90,4 +89,4 @@ Controles del 2026-12-29, tras el último cambio:
 - Agentes: Haiku para leer y revisar, Sonnet para lo sencillo, Opus con esfuerzo medio para 3D y efectos. Para gastar menos, uno cada vez.
 
 ## Para retomarlo
-> Continúa La Fortaleza de los Espectros. Lee `02-DOCS/wiki/sdd/progress/fortaleza-espectros.md` en el worktree `la-chaqueta-bionica-fortaleza` y sigue por T2.
+> Continúa La Fortaleza de los Espectros. Lee `02-DOCS/wiki/sdd/progress/fortaleza-espectros.md` en el worktree `la-chaqueta-bionica-fortaleza` y haz lo que Chakets pida tras jugarlo (T6) o la ficha (T7).
