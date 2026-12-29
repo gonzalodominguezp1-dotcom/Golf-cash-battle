@@ -30,19 +30,18 @@ def reja(P, pl, g, w, sep=.2, r=.022, cruces=.55, col=HIERRO, lados=4, marco=Tru
 _eslabon = None
 
 
-def cadena(P, pts, paso=.13, col=HIERRO, r=.016):
+def cadena(P, pts, paso=.165, col=HIERRO, r=.016):
     """Cadena de eslabones por una línea quebrada."""
     global _eslabon
     if _eslabon is None:
         _eslabon = Pieza()
-        a = np.arange(7) * math.tau / 6
-        q = [(math.sin(t) * .045, math.cos(t) * .085, 0) for t in a]
+        q = [(.0, .1, 0), (.05, .045, 0), (.05, -.045, 0), (0, -.1, 0), (-.05, -.045, 0), (-.05, .045, 0), (.0, .1, 0)]
         m = _eslabon['hierro']
         for A, B in zip(q, q[1:]):
-            m.liston(A, B, .03, .03, col, arriba=(0, 0, 1), tapas=False)
+            m.tubo([A, B], .02, .02, 3, col)
     q = np.asarray(pts, float)
     L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]
-    n = max(1, int(L[-1] / paso))
+    n = max(1, int(L[-1] / max(paso, .165)))
     for i in range(n):
         s = (i + .5) * L[-1] / n
         k = min(len(q) - 2, int(np.searchsorted(L, s, 'right')) - 1)
@@ -118,26 +117,26 @@ def almenas(P, a, b, y, g=.34, bajo=.42, alto=.5, an=.78, hueco=.55, col=PIEDRA,
             f = [pl.P(q, y + bajo, -h), pl.P(q, y + bajo, h), pl.P(q, t, h), pl.P(q, t, -h)]
             s.cara(f if sg < 0 else f[::-1], col)
         v = vuelo
-        pl.perfil(l, u - v * .6, u1 + v * .6, [(-h - v, t), (h + v, t), (h + v, t + .05), (0, t + .17), (-h - v, t + .05)], C.vario(CLARA, .08))
+        pl.perfil(l, u - v * .6, u1 + v * .6, [(h + v, t), (0, t + .17), (-h - v, t)], C.vario(CLARA, .08), cerrado=False)
         if saetera and an > .6:
             c = (u + u1) / 2
             for f, q in ((pl, c), (trasero, pl.L - c)):
                 f.rect(P['hierro'], q - .035, y + bajo - .02, q + .035, t - .1, h + .006, NEGRO)
         if i < n - 1:
-            pl.perfil(l, u1, u1 + hueco, [(-h - v, y + bajo), (h + v, y + bajo), (h + v, y + bajo + .04), (0, y + bajo + .09), (-h - v, y + bajo + .04)], C.vario(CLARA, .08), tapas=False)
+            pl.perfil(l, u1, u1 + hueco, [(h + v, y + bajo), (0, y + bajo + .08), (-h - v, y + bajo)], C.vario(CLARA, .08), tapas=False, cerrado=False)
         u = u1 + hueco
 
 
-def mensulas(P, pl, u0, u1, v, vuela=.3, alto=.62, paso=.66, col=PIEDRA):
+def mensulas(P, pl, u0, u1, v, vuela=.3, alto=.62, paso=.8, col=PIEDRA):
     """Ladronera: canecillos con arquillos y, encima, la cornisa que vuela. v: altura de la cornisa."""
     n = max(1, round((u1 - u0) / paso)); p = (u1 - u0) / n
     s, l = P['sillar'], P['labra']
     g = box(u0, v - alto * .52, u1, v)
     for i in range(n):
         c = u0 + (i + .5) * p
-        g = g.difference(medio(c, v - alto, p * .62, v - alto * .5, 4))
+        g = g.difference(medio(c, v - alto, p * .62, v - alto * .5, 3))
         q = u0 + i * p
-        pl.perfil(l, q - p * .17, q + p * .17, [(0, v - alto - .1), (vuela * .4, v - alto), (vuela * .45, v - alto * .78), (vuela * .95, v - alto * .7), (vuela, v - alto * .5), (0, v - alto * .5)], C.vario(col, .1), cerrado=False)
+        pl.perfil(P['talla'], q - p * .17, q + p * .17, [(0, v - alto - .1), (vuela * .5, v - alto * .85), (vuela, v - alto * .5), (0, v - alto * .5)], C.vario(col, .1), cerrado=False)
     pl.panel(s, g, vuela, col, 2.2)
     for an in C.partes(g):
         cs = [c for c in np.array(C.shapely.geometry.polygon.orient(an, 1).exterior.coords)]
@@ -194,10 +193,10 @@ def pinaculo(P, x, y, z, s=.4, h=2.4, col=PIEDRA, garras=True, aguja=.62):
         Q = lambda u, v, w: np.array([x, y, z]) + R @ np.array([u, v, w])
         m.tri([[Q(-b, f, b), Q(b, f, b), Q(.02, t, .02)], [Q(-b, f, b), Q(.02, t, .02), Q(-.02, t, .02)]], C.vario(col, .1))
         if garras:
-            for q in (.22, .42, .62, .8):
+            for q in (.25, .5, .74):
                 e = b * (1 - q) + .01; v = f + (t - f) * q; g = s * .17 * (1.15 - q * .6)
                 A, B, D, E = Q(e - g * .3, v - g * .6, e + g * .2), Q(e + g * .2, v - g * .6, e - g * .3), Q(e + g, v + g * .5, e + g), Q(e - g * .1, v + g * .7, e - g * .1)
-                m.tri([[A, B, D], [B, E, D], [E, A, D]], CLARA)
+                P['talla'].tri([[A, B, D], [B, E, D], [E, A, D]], CLARA)
     r = s * .2
     m.torno([(.02, t - .02), (r, t + r * .7), (r * .45, t + r * 1.3), (r * .5, t + r * 1.5), (0, h)], 4, (x, y, z), CLARA, suave=False)
 
@@ -209,7 +208,7 @@ def gargola(P, x, y, z, ry, e=1.0):
     """Gárgola agazapada que asoma: grupa, cuello, cabeza con cuernos y fauces, y alas plegadas. Mira hacia +z antes de girar."""
     global _garg
     if _garg is None:
-        _garg = Pieza(); m = _garg['labra']; c = 0x7e8a86
+        _garg = Pieza(); m = _garg['talla']; c = 0x7e8a86
         def tronco(q):              # secciones (z, y, medio ancho, medio alto)
             R = [[(-w, y0 - h, z0), (w, y0 - h, z0), (w * 1.05, y0 + h * .3, z0), (0, y0 + h, z0), (-w * 1.05, y0 + h * .3, z0)] for z0, y0, w, h in q]
             for A, B in zip(R, R[1:]):
@@ -235,14 +234,15 @@ def gargola(P, x, y, z, ry, e=1.0):
 
 def ventana(P, pl, u, v, an, al, w=0.0, fondo=.34, luz=None, barrotes=True, derrame=True, marco=.13, oxido=True, manchas=None):
     """Lo que rodea un hueco ya recortado en la pared: jambas, fondo, marco, barrotes. Devuelve el hueco (para recortarlo)."""
-    g = ojiva(u, v, an, v + al, an * .85, 4)
+    k = 4 if an > .5 else 2
+    g = ojiva(u, v, an, v + al, an * .85, k)
     pl.cantos(P['labra'], g, w - fondo, w, OSCURA, hueco=True)
     if luz is None:
         pl.panel(P['hierro'], g, w - fondo, NEGRO, 9)
     else:
         pl.panel(luz, g, w - fondo, C.color(0xc9deee) * C.azar.uniform(.65, 1.1), 9)
     if marco:
-        m = ojiva(u, v, an + 2 * marco, v + al, (an + 2 * marco) * .85, 4).difference(g)
+        m = ojiva(u, v, an + 2 * marco, v + al, (an + 2 * marco) * .85, k).difference(g)
         pl.bulto(P['labra'], m.difference(box(u - 9, v - 9, u + 9, v + 1e-3)), w, w + .06, C.vario(CLARA, .08))
         pl.perfil(P['labra'], u - an / 2 - marco * 1.4, u + an / 2 + marco * 1.4, [(w, v - .14), (w + .12, v - .1), (w + .12, v - .05), (w, v + .02)], CLARA, cerrado=False)
     if barrotes:
@@ -253,7 +253,7 @@ def ventana(P, pl, u, v, an, al, w=0.0, fondo=.34, luz=None, barrotes=True, derr
 
 
 def hueco_ventana(u, v, an, al):
-    return ojiva(u, v, an, v + al, an * .85, 4)
+    return ojiva(u, v, an, v + al, an * .85, 4 if an > .5 else 2)
 
 
 def mancha(m, pl, u, v, an, al, w, k, tono=1.0):
@@ -269,7 +269,7 @@ def mancha(m, pl, u, v, an, al, w, k, tono=1.0):
 
 def carambanos(P, pl, u0, u1, v, w, largo=.4, n=None):
     """Hilera de carámbanos que cuelga de un borde."""
-    m = P['labra']
+    m = P['talla']
     for _ in range(n or max(2, int((u1 - u0) / .12))):
         u, L, r = C.azar.uniform(u0, u1), largo * C.azar.uniform(.3, 1), C.azar.uniform(.02, .042)
         q = [pl.P(u + r * math.cos(t), v, w + r * math.sin(t)) for t in (0, math.tau / 3, 2 * math.tau / 3)]
@@ -316,7 +316,7 @@ def torre(P, x, z, s, y0, y1, talud=.45, ventanas='nseo', manchas=None, pin=2.0,
         almenas(P, np.array(p) + d, np.array(q) - d, y1, g, .4, .46, .62, .42, saetera=s > 3)
     for q in Fi:
         P['sillar'].caja(q[0] - .24, y1, q[1] - .24, q[0] + .24, y1 + .95, q[1] + .24, PIEDRA, 'b')
-        pinaculo(P, q[0], y1 + .95, q[1], .36, pin * .78, aguja=.72, garras=s > 3)
+        pinaculo(P, q[0], y1 + .95, q[1], .36, pin * .78, aguja=.72, garras=False)
         if garg:
             gargola(P, x + np.sign(q[0] - x) * (e - .1), y1 - .12, z + np.sign(q[1] - z) * (e - .1), math.atan2(q[0] - x, q[1] - z), .72)
     C.DATOS['almenas'].append(C.r2(x, y1 + 2.6, z))

@@ -26,9 +26,13 @@ def ruido(N, beta, seed, sx=1.0, sy=1.0):
     return np.clip(0.5 + v / v.std() * 0.2, 0, 1)
 
 
+MITAD = ('sillar_n', 'losa_n', 'roca', 'roca_n', 'pizarra')
+
+
 def guarda(nombre, v):
     v = np.repeat(v[..., None], 3, 2) if v.ndim == 2 else v
-    Image.fromarray((np.clip(v, 0, 1)[::-1] * 255 + 0.5).astype(np.uint8)).save(OUT / f'{nombre}.png')
+    im = Image.fromarray((np.clip(v, 0, 1)[::-1] * 255 + 0.5).astype(np.uint8))
+    (im.resize((im.width // 2, im.height // 2), Image.LANCZOS) if nombre in MITAD else im).save(OUT / f'{nombre}.png')
 
 
 def normales(nombre, h, k):
@@ -129,4 +133,4 @@ for k, (c, a) in enumerate(celdas):
     y, x = divmod(k, 4)
     q = im[y * N:(y + 1) * N, x * N:(x + 1) * N]
     q[..., :3] = c * (.8 + .4 * ruido(N, .7, 80 + k)[..., None]); q[..., 3] = np.clip(a, 0, 1)
-Image.fromarray((np.clip(im, 0, 1)[::-1] * 255 + .5).astype(np.uint8)).save(OUT / 'mancha.png')
+Image.fromarray((np.clip(im, 0, 1)[::-1] * 255 + .5).astype(np.uint8)).resize((2 * N, N), Image.LANCZOS).save(OUT / 'mancha.png')
