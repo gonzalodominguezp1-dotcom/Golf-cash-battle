@@ -74,7 +74,7 @@ def murallas():
     # desagüe de la mazmorra en el acantilado
     P = Pieza(); pl = Plano((13.75, -2.2), (13.75, -4.8))
     g = medio(1.3, -5.6, 1.1, -4.9, 7)
-    pl.bulto(P['labra'], medio(1.3, -5.6, 1.7, -4.9, 7).difference(g), -1.5, .1, CLARA); pl.cantos(P['labra'], g, -1.2, .1, OSCURA, hueco=True); pl.panel(P['hierro'], g, -1.2, NEGRO)
+    pl.bulto(P['labra'], medio(1.3, -5.6, 1.7, -4.9, 7).difference(g), -.05, .1, CLARA); pl.cantos(P['labra'], g, -1.2, .1, OSCURA, hueco=True); pl.panel(P['hierro'], g, -1.2, NEGRO)
     Z.mancha(M['e'], pl, 1.3, -6.7, 1.3, 2.0, .1, 2)
     C.nodo('vis_desague', P)
     porton(M['s'])
@@ -158,7 +158,7 @@ def calzada():
             c = C.vario(PIEDRA, .14); f = .035
             g = [(-.15 - k, .86), (.15 - k, .86), (.15 - k, .9 + h - f), (.15 - f - k, .9 + h), (-.15 + f - k, .9 + h), (-.15 - k, .9 + h - f)]
             q.perfil(l, u + .012, u + L - .012, g, c); u += L
-        q.caja(s, 0, .84, -.14, q.L, 1.02, .12, OSCURA, 'b'); Plano(b, a).rect(s, 0, .84, q.L, 1.02, .14, OSCURA); C.pared(Q, a, b, .55)
+        q.caja(s, 0, .84, -.1, q.L, 1.02, .1, OSCURA, 'b'); Plano(b, a).rect(s, 0, .84, q.L, 1.02, .1, OSCURA); C.pared(Q, a, b, .55)
     bloques((-1.7, 22.15), (-1.7, 31)); bloques((1.7, 31), (1.7, 27.02)); bloques((1.7, 25.38), (1.7, 22.15)); bloques((-1.7, 31), (1.7, 31), .22)
     for x in (-1.8, 1.8):
         s.caja(x - .24, .3, 30.9, x + .24, 1.5, 31.3, PIEDRA, 'b'); l.torno([(.36, 0), (.36, .06), (.0, .34)], 4, (x, 1.5, 31.1), CLARA, suave=False, fase=math.pi / 4)
@@ -282,7 +282,7 @@ def arbotantes():
             q = Plano(tuple(pl.P(L, 0, -.72)[[0, 2]]), tuple(pl.P(0, 0, -.72)[[0, 2]]))
             pl.panel(s, g, 0, PIEDRA, 1.2); q.panel(s, C.shapely.affinity.scale(g, -1, 1, origin=(L / 2, 0)), 0, PIEDRA, 1.2)
             for a, b in zip(abajo, abajo[1:]):          # dovelas del intradós, algo salidas
-                e = [pl.P(*a, .05), pl.P(*b, .05), pl.P(*b, -.77), pl.P(*a, -.77)]; l.cara(e if lado > 0 else e[::-1], C.vario(OSCURA, .15))
+                e = [pl.P(*a, 0), pl.P(*b, 0), pl.P(*b, -.72), pl.P(*a, -.72)]; l.cara(e if lado > 0 else e[::-1], C.vario(OSCURA, .15))
             aro = Polygon(abajo + [(u, y + .3) for u, y in abajo[::-1]]).buffer(0)
             pl.bulto(l, aro, 0, .05, CLARA); q.bulto(l, C.shapely.affinity.scale(aro, -1, 1, origin=(L / 2, 0)), 0, .05, CLARA)
             a, b = pl.P(f(0), 9.74, -.36), pl.P(f(L), 13.34, -.36); l.liston(a, b, .92, .16, CLARA)

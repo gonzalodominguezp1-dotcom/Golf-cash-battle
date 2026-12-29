@@ -127,10 +127,9 @@ test('puente: el rodeo cruza rodando', () => {
   assert.ok(some(2.95, -5.8, SOUTH, (e) => !e.lost && e.z > 0.4 && e.z < 7.9));
 });
 
-test('cima: el círculo hundido recoge la bola hacia el hoyo', () => {
-  const [cx, cz] = course.cup, bowl = course.mounds[1];
-  assert.deepEqual([bowl.x, bowl.z], [cx, cz]);
-  assert.ok(groundHeight(course, cx, cz) < groundHeight(course, cx + bowl.base + 0.3, cz));
+test('cima: llana alrededor del hoyo, y se puede embocar', () => {
+  const [cx, cz] = course.cup, h = groundHeight(course, cx, cz);
+  for (let a = 0; a < 16; a++) for (const r of [0.3, 1, 2, 2.6]) assert.equal(groundHeight(course, cx + r * Math.cos(a * Math.PI / 8), cz + r * Math.sin(a * Math.PI / 8)), h);
   assert.ok(some(cx + 2, cz, WEST, (e) => e.sunk));
 });
 

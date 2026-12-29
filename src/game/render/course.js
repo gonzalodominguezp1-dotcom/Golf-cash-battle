@@ -44,7 +44,7 @@ import { attachCourseModel, hideLayers } from './courseModel.js';
 import { vestirCiudad } from './assets/ciudadArcade.js';
 import { darVidaMansion } from './assets/vidaMansion.js';
 import { darVidaBarco, makeStrikeTentacle } from './assets/kraken.js';
-import { darVidaFortaleza } from './assets/fortaleza.js';
+import { balanceo, darVidaFortaleza, pendulos } from './assets/fortaleza.js';
 import { makePortcullis } from './assets/rastrillo.js';
 import { buildCagePortal } from './assets/portalJaula.js';
 import { useLightPcf } from './lightPcf.js';
@@ -252,13 +252,15 @@ export function buildCourse(scene, course, theme) {
   const cupBottom = new THREE.Mesh(new THREE.CircleGeometry(CUP_R, 32), new THREE.MeshBasicMaterial({ color: 0x1b1b1b }));
   cupBottom.rotation.x = -Math.PI / 2;
   cupBottom.position.set(hx, hc - 0.38, hz);
+  if (decor.cupRim.plain) for (const o of [cupInside, cupBottom]) o.material.color.setHex(0x0b0e11); // sin aro, el hueco oscuro es lo que lo enseña
   // aro y dibujo del tema alrededor del hoyo (assets/bordeHoyo.js). Hoyo 15: a 6 mm (no 3) para separarse de la lámina
   // del green en lejanía (ver cyberpunk2078). Se pinta antes que la sombra y el brillo de la bola
   const cupRim = cupless ? null : makeCupRim({ level: getQuality(), style: decor.cupRim });
   if (cupRim) {
     cupRim.group.position.set(hx, hc + (theme.cyberCity ? 0.006 : 0.003), hz);
     cupRim.group.traverse((o) => (o.renderOrder = -1));
-    scene.add(cupInside, cupBottom, cupRim.group);
+    scene.add(cupInside, cupBottom);
+    if (!decor.cupRim.plain) scene.add(cupRim.group); // `plain`: el suelo llega hasta el filo del hoyo, sin aro ni dibujo
   }
   // espiral de luz del tema (assets/espiralHoyo.js): ella y el dibujo del aro siguen el embudo que haya en el hoyo
   const cupSwirl = decor.cupSwirl && !cupless
@@ -607,6 +609,13 @@ export function buildCourse(scene, course, theme) {
     ]);
 
   // bloques que se mueven
+  const hojas = decor.obstacles.kind === 'prison' ? pendulos(course) : []; // se balancean con su vara
+  const swing = (g, m, y, t) => {
+    if (!hojas.includes(m)) return;
+    const { angle, up } = balanceo(m, t);
+    g.rotation.x = angle;
+    g.position.y = y + up;
+  };
   const movers = (course.movers ?? []).map((m, i) => {
     const g = makeMover({ w: m.w, d: m.d, style: decor.obstacles, index: i, level: obstacleLevel, axis: m.axis });
     const y = lift(m.x, m.z);
@@ -618,8 +627,9 @@ export function buildCourse(scene, course, theme) {
     }
     const at = moverPos(m, 0); // después las mueve update; la miniatura es quieta y se queda con estas
     g.position.set(at.x, y, at.z);
+    swing(g, m, y, 0);
     scene.add(g);
-    Object.assign(g.userData, { opacity: 1, w: m.w, d: m.d, h: y + moverTop(decor.obstacles) });
+    Object.assign(g.userData, { floor: y, opacity: 1, w: m.w, d: m.d, h: y + moverTop(decor.obstacles) });
     return g;
   });
 
@@ -813,6 +823,7 @@ export function buildCourse(scene, course, theme) {
         const p = moverPos(m, t);
         movers[i].position.x = p.x;
         movers[i].position.z = p.z;
+        swing(movers[i], m, movers[i].userData.floor, t);
       });
       // ondeo del hub (sin viento con calidad baja o reduced-motion: la tela queda quieta); la carrera no tiene bandera
       if (windSpec && !course.race) {
@@ -839,8 +850,10 @@ export function buildCourse(scene, course, theme) {
 
       // las paredes se vuelven 90% invisibles (10% opacidad) ÚNICA Y EXCLUSIVAMENTE si tapan la pelota
       for (const w of fadeWalls) {
-        const blocks = ball && !(isOverview && w.solid) ? wallBlocksBall(cam, ball, w.a, w.b, lift, w.h) : false;
+        const blocks = ball && !(isOverview && w.solid) ? wallBlocksBall(cam, ball, w.a, w.b, lift, w.h) || (w.thick > 0 && camInWall(cam, w, lift)) : false;
         w.opacity += ((blocks ? 0.1 : 1) - w.opacity) * 0.2;
+        // muro grueso del modelo: entero, se pinta antes que luces y brumas; si no, al girar la cámara cambiaría cuál tapa a cuál
+        if (w.thick > 0) w.mesh.renderOrder = w.opacity > 0.95 ? -1 : 0;
         w.solo?.(w.opacity < 0.995); // muros unidos en una malla: este se dibuja aparte mientras se transparenta
         for (const m of w.mats) {
           m.opacity = w.opacity;
@@ -1258,6 +1271,13 @@ function lavaCrater(scene, hx, hz, cupInside, cupBottom, haloStyle) {
       light.intensity = 3 + k * 2.5;
     },
   };
+}
+
+/** ¿Está la cámara metida en un muro grueso del modelo (`thick`: medio grueso)? Desde dentro se vería su interior. */
+export function camInWall(cam, { a: [ax, az], b: [bx, bz], h, thick }, lift) {
+  const sx = bx - ax, sz = bz - az, u = Math.max(0, Math.min(1, ((cam.x - ax) * sx + (cam.z - az) * sz) / (sx * sx + sz * sz || 1)));
+  const x = ax + u * sx, z = az + u * sz;
+  return Math.hypot(cam.x - x, cam.z - z) < thick && cam.y < (lift ? lift(x, z) : 0) + h + 0.1;
 }
 
 // Comprueba si un muro corta la línea de visión 3D entre la cámara y la pelota. `wallH`: altura del cuerpo del

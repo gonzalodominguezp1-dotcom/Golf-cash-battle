@@ -89,16 +89,30 @@ export function brumas(course, data, level) {
 // ---------- varas de los péndulos ----------
 /** Los bloques que la familia `prison` dibuja como hoja de péndulo: más hondos que anchos (obstaculos.js). */
 export const pendulos = (course) => (course.movers ?? []).filter((m) => m.d / m.w >= 1.6);
-/** Vara y anilla de cada péndulo: cuelgan de un punto fijo de la bóveda y acaban en el mango de su hoja. */
+/** Del suelo al eje del péndulo (m). Corto a propósito: cuanto más corto, más se ve la inclinación. */
+export const PENDULO_H = 3.4;
+/**
+ * Balanceo de una hoja: gira alrededor de su eje, con su vara, y su centro cae siempre donde la física tiene el bloque.
+ * `angle` va en rotation.x; `up` es lo que sube al alejarse del centro.
+ */
+export function balanceo(m, t) {
+  const angle = -Math.asin((moverPos(m, t).z - m.z) / PENDULO_H);
+  return { angle, up: PENDULO_H * (1 - Math.cos(angle)) };
+}
+/** Eje, colgante y vara de cada péndulo: el colgante baja de la bóveda; la vara acaba en el mango de su hoja. */
 function makeRods(course, top) {
   const list = pendulos(course);
   if (!list.length) return null;
   const geo = new THREE.CylinderGeometry(0.045, 0.055, 1, 7), mat = new THREE.MeshStandardMaterial({ color: 0x68727c, roughness: 0.6, metalness: 0.2 });
   const hub = new THREE.CylinderGeometry(0.16, 0.16, 0.34, 10).rotateZ(Math.PI / 2);
-  const rods = new THREE.InstancedMesh(geo, mat, list.length), hubs = new THREE.InstancedMesh(hub, mat, list.length);
-  const pins = list.map((m) => new THREE.Vector3(m.x, top, m.z)), foot = list.map((m) => groundHeight(course, m.x, m.z) + PRISON_TOP - 0.03);
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3(), D = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  pins.forEach((p, i) => hubs.setMatrixAt(i, M.makeTranslation(p.x, p.y, p.z)));
+  const rods = new THREE.InstancedMesh(geo, mat, list.length * 2), hubs = new THREE.InstancedMesh(hub, mat, list.length);
+  const pins = list.map((m) => new THREE.Vector3(m.x, groundHeight(course, m.x, m.z) + PENDULO_H, m.z)), L = PENDULO_H - PRISON_TOP + 0.03;
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0);
+  pins.forEach((p, i) => {
+    hubs.setMatrixAt(i, M.makeTranslation(p.x, p.y, p.z));
+    rods.setMatrixAt(list.length + i, M.compose(P.set(p.x, (p.y + top) / 2, p.z), Q, S.set(1.5, top - p.y, 1.5)));
+  });
+  S.set(1, L, 1);
   const ends = pins.map(() => new THREE.Vector3());
   const group = new THREE.Group();
   group.name = 'fort_varas';
@@ -107,11 +121,8 @@ function makeRods(course, top) {
     group, pins, ends,
     update(t) {
       list.forEach((m, i) => {
-        const at = moverPos(m, t);
-        ends[i].set(at.x, foot[i], at.z);
-        D.subVectors(pins[i], ends[i]);
-        S.y = D.length();
-        Q.setFromUnitVectors(UP, D.normalize());
+        Q.setFromAxisAngle(X, balanceo(m, t).angle);
+        ends[i].set(0, -L, 0).applyQuaternion(Q).add(pins[i]);
         rods.setMatrixAt(i, M.compose(P.addVectors(pins[i], ends[i]).multiplyScalar(0.5), Q, S));
       });
       rods.instanceMatrix.needsUpdate = true;
@@ -170,7 +181,7 @@ function makeHeights(root, course) {
         s.opacity = s.opacity === null || Math.abs(goal - s.opacity) < 0.01 ? goal : s.opacity + (goal - s.opacity) * 0.16;
         const solid = s.opacity > 0.95;
         for (const { mat, base, write } of s.mats) { mat.opacity = base * s.opacity; mat.depthWrite = write && solid; }
-        for (const o of s.meshes) o.renderOrder = solid ? 0 : 6;
+        for (const o of s.meshes) o.renderOrder = solid ? -1 : 6; // enteras, antes que luces y brumas (como los muros gruesos, course.js)
       }
     },
     dispose() { for (const m of own) m.dispose(); },

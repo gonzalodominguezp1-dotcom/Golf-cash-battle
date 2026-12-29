@@ -110,7 +110,7 @@ hoyo = dict(
     sand=[dict(x=8.6, z=17.6, w=2.4, d=1.6), dict(x=8.4, z=-18.4, w=2.4, d=1.4)],
     ice=[dict(x=0, z=17.6, w=3, d=2.2), dict(x=-7, z=11.4, w=2.6, d=1.8), dict(x=-9, z=-10.4, w=2.4, d=4.2)],
     boosts=[],
-    mounds=[dict(x=1.2, z=12, top=0.5, base=1.5, accel=-1.8), dict(x=HOYO[0], z=HOYO[1], top=1.3, base=2.5, accel=-1.8)],   # desagüe y círculo hundido
+    mounds=[dict(x=1.2, z=12, top=0.5, base=1.5, accel=-1.8)],   # el desagüe; la cima es llana
     portals=[dict(a=[-3.7, -11.5], b=[-3.5, -6.4], r=0.5, face=[1, 0])],                                                     # la jaula montacargas
     slopes=[cuesta(*CUESTA_BAJA, -1, H_MAZMORRA, H_BASE - H_MAZMORRA), cuesta(*CUESTA_SUBE, 1, H_MAZMORRA, H_BASE - H_MAZMORRA), cuesta(*CUESTA_TORRE, -1, H_BASE, H_CIMA - H_BASE)],
     lava=[

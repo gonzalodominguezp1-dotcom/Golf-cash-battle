@@ -1350,7 +1350,7 @@ export const COURSE_SLOTS = [
       { x: 0, z: 17.6, w: 3, d: 2.2 }, { x: -7, z: 11.4, w: 2.6, d: 1.8 }, { x: -9, z: -10.4, w: 2.4, d: 4.2 },
     ],
     boosts: [],
-    mounds: [{ x: 1.2, z: 12, top: 0.5, base: 1.5, accel: -1.8 }, { x: 0, z: 4.4, top: 1.3, base: 2.5, accel: -1.8 }],
+    mounds: [{ x: 1.2, z: 12, top: 0.5, base: 1.5, accel: -1.8 }],
     portals: [{ a: [-3.7, -11.5], b: [-3.5, -6.4], r: 0.5, face: [1, 0] }],
     slopes: [
       { x: 7.5, z: 6.8, w: 2.6, d: 3.6, dir: [0, -1], base: 0, accel: 2.94 },

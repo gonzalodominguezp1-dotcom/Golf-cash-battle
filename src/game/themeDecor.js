@@ -432,8 +432,8 @@ export const THEME_DECOR = {
   fortaleza: {
     // colors: la escarcha de rejas, péndulos y espectro. body: piedra; trim: óxido
     obstacles: { kind: 'prison', colors: [0xaee0ff, 0xc6eaff, 0x93d2f7], body: 0x6d7883, trim: 0x8a5a42, warn: [0xb9e4fb, 0x39424b], glow: 0.55, warnGlow: 0.3 },
-    // círculo de escarcha: el punto más claro de la cima
-    cupRim: { kind: 'frost', ring: 0xf4fcff, ringGlow: 0.85, a: 0x9bd8f8, b: 0x5f9cc4, c: 0x7cc4ec, tip: 0xe6f7ff, glow: 0.6, pulse: 0.25 },
+    // sin aro ni dibujo: la misma piedra hasta el filo del hoyo
+    cupRim: { plain: true, kind: 'frost', ring: 0xf4fcff, ringGlow: 0.85, a: 0x9bd8f8, b: 0x5f9cc4, c: 0x7cc4ec, tip: 0xe6f7ff, glow: 0.6, pulse: 0.25 },
     // aguanieve y bruma: motas pálidas que derivan
     motes: { kind: 'firefly', count: 60, color: 0xc4def0, accent: 0xffffff, size: 0.12, rise: 0.05, sway: 0.9 },
     // el molino de este tema es un rastrillo (assets/rastrillo.js)

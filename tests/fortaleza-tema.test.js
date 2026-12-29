@@ -11,9 +11,10 @@ import { THEMES } from '../src/game/themes.js';
 import { THEME_DECOR } from '../src/game/themeDecor.js';
 import { MODEL_LAYERS, indoorAt, previewSceneryOf } from '../src/game/render/courseModelRules.js';
 import { groundHeight } from '../src/game/render/terrain.js';
-import { ALTO, ESPECTROS, Y_MAR, bandada, brumas, corro, darVidaFortaleza, parseFortaleza, pendulos } from '../src/game/render/assets/fortaleza.js';
+import { ALTO, ESPECTROS, Y_MAR, PENDULO_H, balanceo, bandada, brumas, corro, darVidaFortaleza, parseFortaleza, pendulos } from '../src/game/render/assets/fortaleza.js';
 import { ROMPIENTES_MAX, relampago } from '../src/game/render/assets/fortalezaAire.js';
 import { PRISON_TOP, makeBumper, makeMover, makeSpinner } from '../src/game/render/assets/obstaculos.js';
+import { camInWall } from '../src/game/render/course.js';
 import { makePortcullis, portcullisY } from '../src/game/render/assets/rastrillo.js';
 
 const course = COURSE_SLOTS.find((c) => c?.name === 'La Fortaleza de los Espectros');
@@ -41,6 +42,7 @@ test('el tema y su decorado están completos', () => {
   assert.equal(decor.obstacles.kind, 'prison');
   assert.equal(decor.mill.kind, 'portcullis');
   assert.equal(decor.portal.kind, 'cage');
+  assert.equal(decor.cupRim.plain, true, 'la piedra llega hasta el filo del hoyo');
   for (const k of ['cupRim', 'motes', 'ramp', 'pit', 'bunker', 'walls']) assert.ok(decor[k], k);
 });
 
@@ -151,7 +153,7 @@ test('la tormenta no parpadea: como mucho un destello en cualquier segundo, y ni
   for (let i = 1; i < peaks.length; i++) assert.ok(peaks[i] - peaks[i - 1] > 1);
 });
 
-test('las varas unen la bóveda con el mango de cada hoja, también con movimiento reducido', () => {
+test('cada hoja se inclina con su vara: misma recta, y su centro donde la física tiene el bloque', () => {
   assert.deepEqual(pendulos(course), [course.movers[2], course.movers[3]]);
   for (const still of [false, true]) {
     const v = vida({ still }), cam = { x: 0, y: 3, z: -10 };
@@ -159,9 +161,13 @@ test('las varas unen la bóveda con el mango de cada hoja, también con movimien
     for (const t of [0, 0.9, 2.1, 3.7]) {
       v.update(t, null, cam);
       pendulos(course).forEach((m, i) => {
-        const p = moverPos(m, t), e = v.rods.ends[i];
-        assert.ok(Math.hypot(e.x - p.x, e.z - p.z) < 1e-6 && Math.abs(e.y - groundHeight(course, m.x, m.z) - PRISON_TOP) < 0.05);
-        assert.ok(v.rods.pins[i].y > e.y + 2 && v.rods.pins[i].y < course.model.ceilingY);
+        const p = moverPos(m, t), e = v.rods.ends[i], pin = v.rods.pins[i], g = groundHeight(course, m.x, m.z), { angle, up } = balanceo(m, t);
+        // la hoja, colocada como en course.js: su mango acaba donde acaba la vara
+        const mango = new THREE.Vector3(0, PRISON_TOP - 0.03, 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), angle).add(new THREE.Vector3(p.x, g + up, p.z));
+        assert.ok(mango.distanceTo(e) < 1e-6, `${mango.distanceTo(e)}`);
+        assert.ok(Math.abs(pin.y - g - PENDULO_H) < 1e-9 && pin.y < course.model.ceilingY && up < 0.2);
+        // en el extremo del recorrido se ve inclinada
+        if (Math.abs(p.z - m.z) > 0.9) assert.ok(Math.abs(angle) > 0.26);
         seen.add(e.z.toFixed(3));
       });
     }
@@ -287,6 +293,12 @@ test('cada muro de la física tiene un muro del modelo que se aclara, con su seg
   const walls = glb.nodes.filter((n) => /^vis_wall_\d/.test(n.name));
   // un material con transparencia en un muro que se aclara escribe profundidad y deja ver el cielo a través de la pared
   for (const n of walls) for (const p of glb.meshes[n.mesh].primitives) assert.notEqual(glb.materials[p.material].alphaMode, 'BLEND', n.name);
+  // gruesos: se aclaran con la cámara dentro
+  for (const n of walls) {
+    const [ax, az, bx, bz] = n.extras.seg, { h, g } = n.extras, w = { a: [ax, az], b: [bx, bz], h, thick: g };
+    const L = Math.hypot(bx - ax, bz - az), x = (ax + bx) / 2, z = (az + bz) / 2, at = (d) => ({ x: x - ((bz - az) / L) * d, y: 0.5, z: z + ((bx - ax) / L) * d });
+    assert.ok(g > 0.15 && camInWall(at(0.1), w) && !camInWall(at(0.4), w) && !camInWall({ ...at(0), y: h + 0.3 }, w), n.name);
+  }
   assert.ok(walls.length >= 40 && walls.every((n) => n.extras?.seg?.length === 4 && n.extras.h > 0));
   const near = ([ax, az, bx, bz], x, z) => { const dx = bx - ax, dz = bz - az, k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(ax + dx * k - x, az + dz * k - z); };
   const [ramp] = course.ramps, bare = [];
