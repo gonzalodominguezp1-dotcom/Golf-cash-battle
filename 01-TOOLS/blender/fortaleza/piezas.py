@@ -154,21 +154,22 @@ def contrafuerte(P, pl, u, an, v0, v1, fondo, tramos=3, col=PIEDRA, base=True):
     """Contrafuerte escalonado con vierteaguas en cada retallo."""
     s, l = P['sillar'], P['labra']
     a, b = u - an / 2, u + an / 2
+    fr, lat = C.color(col) * 1.22, C.color(col) * .62         # frente claro y costados en sombra: con el tono del muro no se distinguía y lo que lleva parecía flotar
     hs = [v0 + (v1 - v0) * q for q in ([0, .4, .74, 1] if tramos == 3 else [0, .58, 1])]
     ds = [fondo * q for q in ([1, .7, .42] if tramos == 3 else [1, .6])]
     for i, d in enumerate(ds):
         sig = ds[i + 1] if i + 1 < len(ds) else 0
         c = (d - sig) * 1.35
         lo, hi = hs[i], hs[i + 1] - c
-        pl.rect(s, a, lo, b, hi, d, col, 1.6)
+        pl.rect(s, a, lo, b, hi, d, fr, 1.6)
         for q, sg in ((a, -1), (b, 1)):
             f = [pl.P(q, lo, 0), pl.P(q, lo, d), pl.P(q, hi, d), pl.P(q, hi, 0)]
-            s.cara(f if sg < 0 else f[::-1], col)
+            s.cara(f if sg < 0 else f[::-1], lat)
             f = [pl.P(q, hi, sig), pl.P(q, hi, d), pl.P(q, hi + c, sig)]
-            s.cara(f if sg < 0 else f[::-1], col)
+            s.cara(f if sg < 0 else f[::-1], lat)
             if sig:
                 f = [pl.P(q, hi, 0), pl.P(q, hi, sig), pl.P(q, hi + c, sig), pl.P(q, hi + c, 0)]
-                s.cara(f if sg < 0 else f[::-1], col)
+                s.cara(f if sg < 0 else f[::-1], lat)
         k = .05
         pl.perfil(l, a - k, b + k, [(d + k, hi - .06), (d + k, hi + .03), (sig, hi + c + .05), (sig, hi + c - .02)], C.vario(CLARA, .08))
 
