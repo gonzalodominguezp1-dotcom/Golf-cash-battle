@@ -42,7 +42,9 @@ test('submit-hole saca franja y número de la base, no de la petición, y el ple
   const index = read('../supabase/functions/submit-hole/index.ts');
   assert.match(index, /const \{ tournament, hole, shots, aim, end \} = body/);
   assert.match(index, /rpc\('_roulette_play', \{ p_t: t\.id, p_hole: hole, p_user: auth\.user\.id \}\)/);
-  assert.match(index, /strokes: 0, sunk: true, sunkTick: null/);
+  assert.match(index, /plenary = isPlenary\(play\.zone, play\.number\);/);
+  assert.match(index, /const r = plenary\s*\? \{ ok: true, strokes: 0, sunk: true, sunkTick: null/);
+  assert.match(index, /p_shots: plenary \? \[\] : clean/);
 });
 
 test('el servidor repite igual que el juego con cualquier franja y número', () => {
@@ -66,6 +68,10 @@ test('cada jugador sale de su franja; los bots eligen igual en todos los móvile
   const zones = Array.from({ length: 400 }, (_, i) => botZone(`m${i}`, 0, 'bot1'));
   for (let z = 0; z < 4; z++) assert.ok(zones.filter((v) => v === z).length > 60, `franja ${z}`);
   assert.ok(!('tee' in players[0]), 'no toca a los jugadores de la partida');
+  const plenary = (number, zones) => rouletteTable({ ...args, number, zones }).players.slice(0, 2).map((p) => p.plenary);
+  assert.deepEqual(plenary(0, { 1: 0 }), [false, true], 'pleno solo de quien eligió el 0');
+  assert.deepEqual(plenary(5, { 1: 0 }), [false, false]);
+  assert.deepEqual(rouletteTable({ ...args, zones: {} }).players[1].tee, teeOfZone(1), 'sin franja conocida, la 1');
 });
 
 test('las bolas de rivales salen de su franja, y con pleno acaban en 0 golpes', () => {

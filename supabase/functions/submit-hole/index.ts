@@ -92,8 +92,8 @@ Deno.serve(async (req) => {
 
   // el antibots no debe impedir apuntar el hoyo si falla
   try {
-    // La Ruleta cambia de distancia en cada partida y
-    // el desempate no es un hoyo del contrato del antibots (course -1): no entra en la base de cada mapa
+    // course -1: el hoyo no entra en la media de su mapa. El desempate no es un hoyo del contrato del antibots,
+    // y La Ruleta cambia de distancia en cada partida
     await checkRisk(admin, auth.user.id, tournament, hole, tiebreak || roulette ? -1 : courseIndex, r, Array.isArray(aim) ? aim.slice(0, MAX_SHOTS_PER_HOLE) : []);
   } catch (e) {
     console.error('antibot', e);
