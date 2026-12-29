@@ -71,6 +71,12 @@ Hechas T1 a T5: el mapa está completo y se puede jugar. Chakets lo prueba.
 - **Queda:** con la cámara más allá del final de un muro, casi de canto, aún asoma el fondo negro de alguna puerta (esquina este del patio, mirando al oeste).
 - **Controles (`verify`):** tests, 2858 de 2858; `pnpm build` correcto; seguridad, sin entradas, claves ni red; trazabilidad, las capturas de Chakets. `courses.js` y la física no cambian. No ejecutado: partida en movimiento y móvil.
 
+### T6 · Tercera ronda (2026-12-29)
+- **Salida y alcantarilla tapadas.** Era la causa del hielo, pero en su origen: `layerFlatFloors` ordenaba las capas del suelo por altura media, y la losa abarca tres pisos, así que pasaba por delante de todo. Los nodos `nocast_floor_*` llevan ahora `capa` (losa 0, ribete 1, alcantarilla 2) y el motor la respeta. Con ello tampoco tapa la sombra de la bola. Los modelos sin `capa` siguen igual.
+- **Efecto del hoyo**, a petición de Chakets («similar a la casa encantada, sin copiarlo»): `decor.cupSouls` → `assets/almasHoyo.js`. Almas que dan vueltas sobre la losa y caen al hoyo, bruma oscura y grietas de escarcha. Una lámina, una llamada, sin luces; 4, 5 o 6 almas según calidad y diez veces más lento con movimiento reducido.
+- Las cabezas van en azul y no en blanco: en blanco se confundían con la bola.
+- **Controles (`verify`):** tests, 2860 de 2860; `pnpm build` correcto; seguridad, sin entradas, claves ni red; trazabilidad, petición de Chakets. Visto en fotos en Alta y Baja. No ejecutado: partida en movimiento, móvil ni coste en un equipo lento.
+
 ### T3 · Efectos visuales (`src/game/render/`)
 - `assets/fortaleza.js`: `darVidaFortaleza` lee `userData.fortaleza` y monta todo. `assets/fortalezaAire.js`: cielo, mar, agua, haces, brumas y escarcha. 11 llamadas de dibujo como mucho.
 - Una lista vacía o que falte en el modelo solo quita lo suyo. Bandada: 34, 26 y 14 espectros en Alta, Media y Baja; corro sobre el hoyo: 8, 6 y 4.
