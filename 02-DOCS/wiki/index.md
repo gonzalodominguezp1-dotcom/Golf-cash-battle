@@ -54,4 +54,4 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 
 - `../raw/`: documentos sin procesar. Se añaden ahí y después se convierten en páginas de esta wiki.
 - [Spec: seis mapas en las mesas](sdd/specs/mesas-seis-mapas.md): Galaxia, Gran Cañón, Umbral, Estanque, Arcade y Mansión en el sorteo (aprobada).
-- [Spec: La Fortaleza de los Espectros](sdd/specs/fortaleza-espectros.md): mapa de fortaleza prisión gótica en un océano helado, siete zonas y dos rutas (borrador, pendiente de aprobación).
+- [Spec: La Fortaleza de los Espectros](sdd/specs/fortaleza-espectros.md): mapa de fortaleza prisión gótica en un océano helado, siete zonas y dos rutas (aprobada). [Plan](sdd/plans/fortaleza-espectros.md).

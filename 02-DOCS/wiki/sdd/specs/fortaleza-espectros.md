@@ -6,13 +6,13 @@ tags: [sdd, spec, mapas]
 timestamp: 2026-12-29T12:00:00Z
 topic: sdd
 slug: fortaleza-espectros
-status: draft
+status: approved
 branch: la-chaqueta-bionica-fortaleza
 ---
 
 # Spec — La Fortaleza de los Espectros
 
-> Slug: `fortaleza-espectros` · Status: draft, pendiente de aprobación de Chakets · Created: 2026-12-29
+> Slug: `fortaleza-espectros` · Status: approved (Chakets, 2026-12-29: «Apruebo el plano, procede a hacer el mapa completo, deja ese 6% de veces que no se termina») · Created: 2026-12-29
 > Inherits: [constitution](../constitution.md)
 > Referencias: [README y 17 imágenes](../../../attachments/fortaleza/README.md) (mandan 01, 04 y 05)
 
@@ -60,9 +60,8 @@ Medido con la física real sobre el borrador (`difficulty-lab --json`, jugador i
 | Puente solo por la pasarela (por la galería) | 80 | 16,0 | 1,3 % | 1,24 |
 | Puente solo por el salto (por la galería) | 80 | 16,2 | 3,8 % | 0,51 |
 
-Todas las rutas se completan. Quedan dos ajustes para la versión jugable, y no se da por buena sin ellos:
+Todas las rutas se completan. El 6,3 % sin terminar se acepta. Queda un ajuste para la versión jugable:
 
-- La media está en la parte alta y un 6,3 % no termina: hay que quitar 1 o 2 golpes, sobre todo en la sala y la torre.
 - La mazmorra todavía no compensa: cuesta 1,2 golpes más que la galería y casi nadie la elige. Debe quedar igual o algo
   mejor para quien apunta bien.
 
@@ -150,8 +149,8 @@ Jugadores en móvil y escritorio, y los rivales automáticos.
 - En calidad Baja hay menos espectros y bruma, y el recorrido se ve igual de claro.
 
 ## Acceptance criteria
-- **AC1** Dado el hoyo final, cuando se mide con 600 partidas, entonces la media está entre 12 y 16 golpes y menos del
-  5 % no emboca dentro de `maxStrokes`.
+- **AC1** Dado el hoyo final, cuando se mide con 600 partidas, entonces la media está entre 12 y 16 golpes y no más del
+  8 % se queda sin embocar dentro de `maxStrokes` (Chakets acepta en torno al 6 %: es un mapa largo y complejo).
 - **AC2** Dada cada ruta forzada (galería, mazmorra, cuesta, jaula, salto y rodeo), cuando se mide, entonces emboca, y la
   mazmorra no cuesta más que la galería
   (margen de 0,5 golpes).
@@ -178,5 +177,9 @@ Jugadores en móvil y escritorio, y los rivales automáticos.
 - **suposición tomada** — hielo por zonas incluido. *Base:* el motor ya lo admite por rectángulos (El Glaciar): coste cero.
 - **suposición tomada** — `model.indoor` admite un solo rectángulo y aquí los interiores rodean la torre. Se ampliará a una
   lista de rectángulos; solo cambia el dibujo, no la física. *Riesgo:* bajo, con test para la Mansión.
-- **suposición tomada** — `par` 14 y `maxStrokes` 26, que se ajustan con la medida final.
+- **suposición tomada** — `par` 15 y `maxStrokes` 26, que se ajustan con la medida final.
 - **decisión diferida** — entrada en las mesas online.
+
+## Clarifications
+- 2026-12-29 · ¿Hay que bajar del 6 % las partidas sin terminar? → No. *Por qué:* Chakets lo ve bien en un mapa largo y complejo.
+- 2026-12-29 · Torre y cima seguidas, espectro como preso encadenado e hielo por zonas → aprobados con el plano.
