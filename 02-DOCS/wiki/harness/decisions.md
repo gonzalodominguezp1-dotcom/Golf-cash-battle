@@ -35,3 +35,10 @@
 ## 2026-12-28 — El Barco del Kraken
 - Un obstáculo nuevo que abre y cierra el paso se hace como `windmills` con otro dibujo (`decor.mill.kind`), no con física nueva. Campo opcional `half` para el grueso de la puerta.
 - Modelo de Blender sin `bpy` instalado: mallas con Python y shapely, y Blender solo monta y exporta (`01-TOOLS/blender/barco/monta.py`).
+
+## Fotos y datos pesados en respuestas (29/12/2026)
+
+- Ninguna respuesta del servidor lleva una foto entera: se usa `public._avatar_ref(...)` y el juego la resuelve
+  (`src/backend/photoCache.js`). Lo vigila `tests/avatar-egress.test.js`. Única excepción: `my_profile`.
+- Vale igual para cualquier dato grande nuevo: etiqueta por contenido y descarga única, nunca en una consulta en bucle.
+- **Por qué:** las fotos en la lista de amigos (192 KB cada 5 s) agotaron los 5 GB de tráfico del plan.

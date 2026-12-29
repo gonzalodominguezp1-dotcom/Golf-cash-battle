@@ -51,6 +51,7 @@ export function mountNetStats(el, { ping = null } = {}) {
   const measure = () => {
     if (stopped) return;
     if (gone()) return stop();
+    if (globalThis.document?.hidden) return; // nadie mira: no se gasta tráfico
     ping().then((v) => (ms = v), () => (ms = null)).finally(paint);
   };
   if (ping) {
