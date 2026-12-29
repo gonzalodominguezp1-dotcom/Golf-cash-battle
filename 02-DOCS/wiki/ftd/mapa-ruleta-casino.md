@@ -33,9 +33,10 @@ Lo pidió Chakets, con el hoyo siempre aleatorio. [Spec](../sdd/specs/la-ruleta-
 - No entra en la media por mapa del antibots (curso -1): la distancia cambia en cada partida.
 
 Comprobado:
-- [x] Controles (`verify`): tests, 2882 de 2882; `pnpm build` correcto; `pnpm audit --prod` sin avisos y sin claves en el cambio; trazabilidad, spec y petición de Chakets. `deno check` no ejecutado en local: lo hace la CI.
+- [x] Controles (`verify`): tests, 2881 de 2881; `pnpm build` correcto; `pnpm audit --prod` sin avisos y sin claves en el cambio; trazabilidad, spec y petición de Chakets. `deno check` no ejecutado en local: lo hace la CI.
 - [x] Migración en un Postgres local (PGlite, con tablas mínimas): secreto, permisos, plazo, desconectados, desempate y 74.000 tiradas uniformes.
 - [x] Chrome sin ventana, en práctica: escritorio y móvil, pleno, tres hoyos seguidos y desempate en La Ruleta. Sin errores.
+- Aceptado tras la revisión de seguridad: el antibots no mide la puntería en este hoyo (sí tiempos y gesto), y `roulette_table` bloquea la partida un instante en cada consulta, como `tournament_status`.
 - [ ] Publicar: web, `submit-hole` y después `20261229230000_ruleta_mesas.sql`, sola.
 - [ ] Una partida online entre dos personas. No se ha podido probar aquí.
 
