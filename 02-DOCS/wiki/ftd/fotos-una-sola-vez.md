@@ -19,14 +19,19 @@ todos los sitios, pero descargarse una vez.
   versión vieja mostrarían el avatar por defecto hasta recargar.
 
 ## Checklist
-- [ ] Cliente resuelve etiquetas y cachea — `tests/photo-cache.test.js`
-- [ ] Migración con las cuatro funciones y `avatar_images` — mismo test (texto SQL)
-- [ ] `pnpm test` y `pnpm build` en verde
-- [ ] Revisión según `rsc risk`
+- [x] Cliente resuelve etiquetas y cachea — `tests/photo-cache.test.js`
+- [x] Migración con las cuatro funciones y `avatar_images` — mismo test (texto SQL)
+- [x] `pnpm test` y `pnpm build` en verde
+- [x] Revisión según `rsc risk`
 - [ ] Publicado (juego, luego migración), con permiso
 - [ ] Las fotos se ven en amigos, sala y partida (lo mira la persona)
 
 ## Evidence
+- `pnpm test`: 2814 pasan, 0 fallan. `pnpm build`: correcto (29/12/2026).
+- Riesgo 2 (migración). Spec: [sdd/specs/fotos-una-sola-vez](../sdd/specs/fotos-una-sola-vez.md), `spec gate` PASS; falta que la apruebe Chakets.
+- Tres revisores: corregidos el tope de 50 fotos y la descarga colgada. Sin fallos de seguridad.
+- Pendiente: el SQL nuevo no se ha ejecutado en ninguna base; comprobarlo al aplicarlo.
+- Al publicar NO usar `db push --include-all`: aplicaría la antigua `20261207120000`, que pondría `course_count` a 19.
 
 ## Next
-Escribir el código.
+Publicar con permiso: commit, juego a main, esperar a Vercel, aplicar solo la migración 20261229190000.
