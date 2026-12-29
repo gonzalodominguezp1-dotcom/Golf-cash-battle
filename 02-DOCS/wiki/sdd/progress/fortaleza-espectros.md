@@ -1,9 +1,9 @@
 ---
 type: progress
 title: Relevo — La Fortaleza de los Espectros
-description: En qué punto quedó el mapa de la fortaleza el 2026-12-29, qué falta y cómo seguir.
+description: En qué punto está el mapa de la fortaleza el 2026-12-29 (T1, T3 y T4 hechas), qué falta y cómo seguir por T2.
 tags: [sdd, progress, mapas]
-timestamp: 2026-12-29T16:00:00Z
+timestamp: 2026-12-29T18:20:00Z
 topic: sdd
 slug: fortaleza-espectros
 branch: la-chaqueta-bionica-fortaleza
@@ -11,13 +11,11 @@ branch: la-chaqueta-bionica-fortaleza
 
 # Relevo — La Fortaleza de los Espectros
 
-Pausado el 2026-12-29 a petición de Chakets, para ahorrar tokens. Se pararon a medias los agentes del modelo 3D y de los efectos visuales; el del sonido había terminado.
-
-**Ahora mismo el juego no arranca en esta carpeta:** `src/game/render/course.js` importa `assets/fortaleza.js`, que no existe. Es lo primero que hay que crear.
+Hechas T1, T3 y T4. **Lo siguiente es T2, el modelo de Blender.** Sin su glb el hoyo arranca, pero sale con la pista del motor y sin nada de T3.
 
 ## Dónde está todo
 - Carpeta: `C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica-fortaleza`, rama `la-chaqueta-bionica-fortaleza`. Sin push.
-- **El código, los tests y los scripts de Blender están sin commit**, solo en esa carpeta. No borrar el worktree ni descartar cambios.
+- Código, tests y scripts de Blender, en commits locales de esa rama. No borrar el worktree: no hay copia fuera.
 - [Spec](../specs/fortaleza-espectros.md) (aprobada), [plan](../plans/fortaleza-espectros.md), [encargo e imágenes](../../../attachments/fortaleza/README.md).
 - [Contrato modelo-juego](../../../../01-TOOLS/blender/fortaleza/CONTRATO.md): nombres de nodos, alturas y quién pone cada cosa. Leerlo antes de seguir con T2 o T3.
 
@@ -26,7 +24,7 @@ Pausado el 2026-12-29 a petición de Chakets, para ahorrar tokens. Se pararon a 
 |---|---|
 | T1 Trazado y hoyo | Hecho y medido. 12 tests pasan |
 | T2 Modelo de Blender | A medias. Nunca se ha construido: no hay glb ni fotos |
-| T3 Tema, mar, espectros, obstáculos | A medias. Falta el módulo principal |
+| T3 Tema, mar, espectros, obstáculos | Hecho. 14 tests pasan y 1 espera al glb. Visto solo sobre volúmenes de prueba |
 | T4 Sonido | Hecho. 17 tests pasan. Nadie lo ha oído |
 | T5 Integración, T6 Revisión, T7 Ficha | Sin empezar |
 
@@ -54,31 +52,27 @@ Reglas: 250.000 triángulos y 5 MB como mucho, sin Draco, texturas WebP, menos d
 La segunda orden sirve para ver ya lo escrito, sin los módulos que faltan. Está sin probar.
 
 ### T3 · Efectos visuales (`src/game/render/`)
-Escrito; la sintaxis de los módulos nuevos es correcta, pero no se ha visto en pantalla ni tiene tests propios:
-- Tema `fortaleza` en `themes.js` y `themeDecor.js`, y enganches en `course.js`.
-- Familia de obstáculos `prison` en `assets/obstaculos.js`: reja, péndulo, espectro, bola con cadena y basa de pilar.
-- `assets/rastrillo.js`, `assets/portalJaula.js`, `assets/kitHierro.js`, `assets/espectro.js` (`makeWraiths`, todos en una llamada).
-- Capas ocultas en la miniatura, en `courseModelRules.js`.
+- `assets/fortaleza.js`: `darVidaFortaleza` lee `userData.fortaleza` y monta todo. `assets/fortalezaAire.js`: cielo, mar, agua, haces, brumas y escarcha. 11 llamadas de dibujo como mucho.
+- Una lista vacía o que falte en el modelo solo quita lo suyo. Bandada: 34, 26 y 14 espectros en Alta, Media y Baja; corro sobre el hoyo: 8, 6 y 4.
+- `vis_alto_*`: opacidad 0,14 si su caja tapa la bola o el hoyo, o contiene la cámara; 0,24 si tapa el recorrido en la vista aérea. Va por caja, no por malla: con los arbotantes en diagonal, mirar que no se aclaren sin motivo.
+- No devuelve `tension`: la da el sonido. El rastrillo avisa una vez por golpe (probado).
+- `indoorAt` ya admite una lista, pero este hoyo no lo usa: su modelo oculta la capa de muros entera.
+- Ajustes: `ESPECTROS` y `ALTO` en `fortaleza.js`; `STORM` (relámpago, uno cada 13 s) en `fortalezaAire.js`.
 
-Falta:
-- **`assets/fortaleza.js`**, con `darVidaFortaleza(root, course, theme, { level, still })`. Lee `userData.fortaleza` y devuelve null si no está. Modelo: `darVidaBarco` en `assets/kraken.js`. Tiene que poner:
-  - mar gris violento a y -13, espuma y rociones; agua de la mazmorra; niebla en la base y en lo alto;
-  - haces de luz en las rendijas, llamas pálidas y goteras;
-  - 24 espectros o más alrededor de las almenas, un corro junto al hoyo y los fijos que levitan con escarcha y vaho;
-  - varas de los péndulos y fundido de `vis_alto_*` cuando tapan la bola o el hoyo;
-  - nunca más de 3 destellos por segundo, menos efectos en Baja, y `dispose` completo.
-- `indoorAt` con lista de rectángulos, o comprobar que ya no hace falta. La Mansión debe seguir igual.
-- `tests/fortaleza-tema.test.js`: tema completo, rastrillo cerrado solo cuando cierra `windmillBlocks`, obstáculos del tamaño de la física, número de espectros por calidad, `dispose`.
-- Revisar los tests ajenos que tocó el agente: huecos, molinos-loopings, motas, obstaculos-borde, rampas, theme-decor y walls-course.
+Controles del 2026-12-29, tras el último cambio:
+- **Tests:** suite completa, 2849 pasan, 1 omitido (glb) y 2 fallan. Los dos piden `course-31.webp`, que es de T5.
+- **Build:** correcto. **Seguridad:** `pnpm audit --prod` sin avisos; no hay entradas de usuario ni claves nuevas.
+- **Sombreadores:** compilan sin errores en Chrome sin ventana (SwiftShader), en Alta y Baja. No se han probado en un móvil.
+- **Trazabilidad:** AC7 y AC10 cubiertos en parte; las capturas por zona son de T6 y necesitan el modelo.
+- **Revisión:** 1 revisor (riesgo 1), sin bloqueos. Descartado: el salto de las animaciones a los 3600 s, porque ningún hoyo dura una hora.
 
 ### T4 · Sonido (`src/game/audio/fortaleza*.js`)
-- Confirmar que `rastrillo.js` llama a `onHit({ x, z })` una vez por golpe: sin eso el rastrillo es mudo.
 - El susurro del espectro del pasillo supone (-9, -19): `VIGIA` en `fortalezaObstaculos.js`. Tiene que coincidir con el primer `fijos` del modelo.
 - Si las olas cansan, `TURNOS` en `fortalezaAmbiente.js`.
 
 ## Después de T2 y T3
-1. Suite completa por partes en paralelo, y `pnpm build`. La última suite completa que lanzó el agente de sonido dio 28 fallos, antes de los últimos cambios. Repetirla antes de sacar conclusiones.
-2. Fallo conocido, sin investigar: triángulos de agua en calidad Baja, 1593 con tope de 1500.
+1. Suite completa y `pnpm build` a la vez.
+2. Comparar las fotos del modelo con el aire de T3 ya montado: densidad de la niebla, tamaño de las llamas y rociones pegados a la roca.
 3. Miniatura `public/courses/course-31.webp`: `node scripts/capture-course-previews.mjs "La Fortaleza de los Espectros"` y su línea en `coursePreviewStatic.js`. Sin ella falla el test de la pantalla de carga.
 4. Revisión en navegador con un agente Haiku, autorizada por Chakets: Alta y Baja, vertical y horizontal, zona por zona.
 5. Contrastar con capturas cada elemento de las dos tablas de la spec, y dos capturas quietas iguales contra el parpadeo.
@@ -89,7 +83,7 @@ Falta:
 - No tocar las mesas, `course_count`, migraciones ni producción hasta que lo pida. No hacer push ni fusiones sin pedírselo.
 - No tocar la carpeta principal del repo: la usa otra sesión.
 - No cambiar `physics.js`. Usar pnpm. Commits con gitmoji y sin firmas de IA.
-- Agentes: Haiku para leer y revisar, Sonnet para lo sencillo, Opus con esfuerzo medio para 3D y efectos. Para gastar menos, uno cada vez: primero T3 (desbloquea el arranque), luego T2.
+- Agentes: Haiku para leer y revisar, Sonnet para lo sencillo, Opus con esfuerzo medio para 3D y efectos. Para gastar menos, uno cada vez.
 
 ## Para retomarlo
-> Continúa La Fortaleza de los Espectros. Lee `02-DOCS/wiki/sdd/progress/fortaleza-espectros.md` en el worktree `la-chaqueta-bionica-fortaleza` y sigue por T3.
+> Continúa La Fortaleza de los Espectros. Lee `02-DOCS/wiki/sdd/progress/fortaleza-espectros.md` en el worktree `la-chaqueta-bionica-fortaleza` y sigue por T2.
