@@ -1,7 +1,7 @@
 ---
 type: progress
 title: Relevo — La Fortaleza de los Espectros
-description: En qué punto está el mapa de la fortaleza el 2026-12-29 (T1 a T5 hechas): lo juega Chakets; T6 si ve fallos y T7 cuando lo apruebe.
+description: En qué punto está el mapa de la fortaleza el 2026-12-29 : terminado y aprobado por Chakets; diario de las rondas de arreglos.
 tags: [sdd, progress, mapas]
 timestamp: 2026-12-29T19:00:00Z
 topic: sdd
@@ -11,13 +11,10 @@ branch: la-chaqueta-bionica-fortaleza
 
 # Relevo — La Fortaleza de los Espectros
 
-Hechas T1 a T5: el mapa está completo y se puede jugar. Chakets lo prueba.
-- **T6** (revisión y arreglos) solo si Chakets lo pide tras jugarlo.
-- **T7** (ficha y decisiones) cuando Chakets lo apruebe.
+Terminado. Chakets lo aprobó el 2026-12-29 y pidió subirlo y meterlo en las mesas. El estado vivo está en la [ficha](../../ftd/mapa-fortaleza.md); esto queda como diario.
 
 ## Dónde está todo
-- Carpeta: `C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica-fortaleza`, rama `la-chaqueta-bionica-fortaleza`. Sin push.
-- Código, tests y scripts de Blender, en commits locales de esa rama. No borrar el worktree: no hay copia fuera.
+- Carpeta: `C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica-fortaleza`, rama `la-chaqueta-bionica-fortaleza`. Fusionado en `la-chaqueta-bionica` y `main`.
 - [Spec](../specs/fortaleza-espectros.md) (aprobada), [plan](../plans/fortaleza-espectros.md), [encargo e imágenes](../../../attachments/fortaleza/README.md).
 - [Contrato modelo-juego](../../../../01-TOOLS/blender/fortaleza/CONTRATO.md): nombres de nodos, alturas y quién pone cada cosa. Leerlo antes de seguir con T2 o T3.
 
@@ -29,12 +26,12 @@ Hechas T1 a T5: el mapa está completo y se puede jugar. Chakets lo prueba.
 | T3 Tema, mar, espectros, obstáculos | Hecho y visto sobre el modelo |
 | T4 Sonido | Hecho. 17 tests pasan. Nadie lo ha oído |
 | T5 Integración | Hecho |
-| T6 Revisión | Primera ronda hecha; falta que Chakets la juegue |
-| T7 Ficha | Cuando Chakets apruebe el mapa |
+| T6 Revisión | Tres rondas hechas |
+| T7 Ficha | Hecha: [mapa-fortaleza](../../ftd/mapa-fortaleza.md) |
 
 ### T1 · Trazado
 - Fuente única: `01-TOOLS/blender/fortaleza/trazado.py`. Tras cambiarlo: `python 01-TOOLS/blender/fortaleza/trazado.py --courses` y `pnpm run sync:functions`.
-- Índice 30, `mapsOnly`, par 15, máximo 26.
+- Índice 30, par 15, máximo 26.
 - Medido con 200 partidas por ruta (rejilla 1,2, ruido 1, aún con par 14): galería 15,7 de media y 5 % sin terminar; mazmorra 15,3 y 2,5 %. Chakets acepta en torno al 6 %.
 
 ### T2 · Modelo de Blender (`01-TOOLS/blender/fortaleza/`)
@@ -98,20 +95,3 @@ Controles del 2026-12-29, tras el último cambio:
 ### T4 · Sonido (`src/game/audio/fortaleza*.js`)
 - El susurro del espectro del pasillo supone (-9, -19): `VIGIA` en `fortalezaObstaculos.js`. Tiene que coincidir con el primer `fijos` del modelo.
 - Si las olas cansan, `TURNOS` en `fortalezaAmbiente.js`.
-
-## Si Chakets pide T6
-1. Revisión en navegador con un agente Haiku: Alta y Baja, vertical y horizontal, zona por zona.
-2. Contrastar con capturas cada elemento de las dos tablas de la spec, y dos capturas quietas iguales contra el parpadeo.
-3. Carga en 5 s o menos. Los FPS en un móvil real solo los puede medir Chakets.
-
-## T7, cuando lo apruebe
-Ficha `02-DOCS/wiki/ftd/mapa-fortaleza.md` enlazada en el índice, y decisiones.
-
-## Límites que puso Chakets
-- No tocar las mesas, `course_count`, migraciones ni producción hasta que lo pida. No hacer push ni fusiones sin pedírselo.
-- No tocar la carpeta principal del repo: la usa otra sesión.
-- No cambiar `physics.js`. Usar pnpm. Commits con gitmoji y sin firmas de IA.
-- Agentes: Haiku para leer y revisar, Sonnet para lo sencillo, Opus con esfuerzo medio para 3D y efectos. Para gastar menos, uno cada vez.
-
-## Para retomarlo
-> Continúa La Fortaleza de los Espectros. Lee `02-DOCS/wiki/sdd/progress/fortaleza-espectros.md` en el worktree `la-chaqueta-bionica-fortaleza` y haz lo que Chakets pida tras jugarlo (T6) o la ficha (T7).

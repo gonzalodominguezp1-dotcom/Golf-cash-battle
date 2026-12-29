@@ -115,7 +115,7 @@ antorcha (1, 2), rejilla (2), pináculo, gárgola y almena (torre y murallas).
 - Que sea oscuro y se lea: bola, bordes, huecos, peligros y hoyo se distinguen con brillo medio.
 
 ## Non-goals / out of scope
-- Mesas online, sorteo, `course_count`, migraciones y producción. Solo sale en Mapas (`mapsOnly`).
+- ~~Mesas online~~: Chakets pidió incluirlo el 2026-12-29, ya con el mapa aprobado.
 - Push y fusión con otras ramas.
 - Física nueva: ni viento que mueva la bola, ni hielo de otro tipo, ni dos pisos superpuestos.
 - Que los espectros persigan o castiguen al jugador; el que cruza la cima es un obstáculo con ritmo fijo.
@@ -160,7 +160,7 @@ Jugadores en móvil y escritorio, y los rivales automáticos.
 - **AC5** Dado cualquier obstáculo móvil, entonces en cada ciclo deja al menos 1,5 s seguidos con un paso de 0,6 m o más.
 - **AC6** Dado `fortaleza-blender.glb`, entonces tiene como mucho 250.000 triángulos y 5 MB, sin Draco y con texturas WebP.
 - **AC7** Dadas las dos tablas de elementos, entonces cada fila tiene su captura.
-- **AC8** Dado el sorteo de mesas, entonces `MATCH_COURSE_COUNT` sigue en 30 y el hoyo no sale.
+- **AC8** Dado el sorteo de mesas, entonces `MATCH_COURSE_COUNT` es 31 y el hoyo sale (cambiado el 2026-12-29: Chakets pidió meterlo en las mesas).
 - **AC9** Dada la partida con rivales, entonces todos terminan el hoyo siguiendo sus puntos de paso.
 - **AC10** Dadas calidad Baja, vertical y horizontal, entonces bola, bordes, agua, foso y hoyo se distinguen en las capturas.
 - **AC11** Dado el hoyo con la cámara quieta, entonces los suelos no parpadean.
@@ -178,7 +178,7 @@ Jugadores en móvil y escritorio, y los rivales automáticos.
 - **suposición tomada** — `model.indoor` admite un solo rectángulo y aquí los interiores rodean la torre. Se ampliará a una
   lista de rectángulos; solo cambia el dibujo, no la física. *Riesgo:* bajo, con test para la Mansión.
 - **suposición tomada** — `par` 15 y `maxStrokes` 26, que se ajustan con la medida final.
-- **decisión diferida** — entrada en las mesas online.
+- **resuelta el 2026-12-29** — entra en las mesas online, a petición de Chakets.
 
 ## Clarifications
 - 2026-12-29 · ¿Hay que bajar del 6 % las partidas sin terminar? → No. *Por qué:* Chakets lo ve bien en un mapa largo y complejo.
