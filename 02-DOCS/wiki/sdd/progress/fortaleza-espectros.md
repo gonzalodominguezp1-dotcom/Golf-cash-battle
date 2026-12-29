@@ -25,7 +25,7 @@ Hechas T1 a T5: el mapa está completo y se puede jugar. Chakets lo prueba.
 | Tarea | Estado |
 |---|---|
 | T1 Trazado y hoyo | Hecho y medido. 12 tests pasan |
-| T2 Modelo de Blender | Hecho. 108.971 triángulos, 4,87 MB, 110 nodos, 54 de ellos muros |
+| T2 Modelo de Blender | Hecho. 110.426 triángulos, 4,94 MB, 115 nodos, 57 de ellos muros |
 | T3 Tema, mar, espectros, obstáculos | Hecho y visto sobre el modelo |
 | T4 Sonido | Hecho. 17 tests pasan. Nadie lo ha oído |
 | T5 Integración | Hecho |
@@ -42,7 +42,7 @@ Hechas T1 a T5: el mapa está completo y se puede jugar. Chakets lo prueba.
 - `comprueba.py`: cada muro de la física tiene pieza, nada invade la pista y las alturas son las del juego (error 0,0 mm). Probado que falla al quitar un muro y al meter un bloque en el patio.
 - El tono de la piedra (`TONO`) se eligió con las luces del juego: en las fotos de Blender sale más claro.
 - Barandas, pretiles, torno, altar y pilares son `vis_wall_*`: se aclaran si tapan la bola. En ellos no van manchas con transparencia: escriben profundidad y agujerean la pared (hay test).
-- Peso cerca del límite de 5 MB: 4,87. Para añadir algo, quitar antes o bajar `export_image_quality` en `monta.py`.
+- Peso cerca del límite de 5 MB: 4,94. Para añadir algo, quitar antes o bajar `export_image_quality` en `monta.py`.
 
 ### T5 · Integración
 - Capa nueva `pits` en `courseModelRules.js`: el foso del motor se oculta solo en este hoyo. Cambia `courses.js`, así que `SIM_VERSION` cambió (hoy b045ae783b9b, tras alisar la cima) y las copias de la función están sincronizadas.
@@ -61,6 +61,15 @@ Hechas T1 a T5: el mapa está completo y se puede jugar. Chakets lo prueba.
 - **Medido.** 13 zonas por 8 ángulos. Dificultad: 600 partidas, 14,2 de media, 0,8 % sin terminar. Para repetirlo: `node scripts/difficulty-lab.mjs "La Fortaleza de los Espectros"`, unos 2,5 min.
 - **Controles (`verify`):** tests, 2857 de 2857; `pnpm build` correcto; seguridad, sin entradas, claves ni llamadas de red nuevas; trazabilidad, las cinco peticiones de Chakets. No ejecutado: partida en navegador y móvil, que las hace Chakets.
 - **Ojo:** lo que se ve desde fuera de un muro que se aclara va en el nodo de ese muro. En uno fijo, tapa la bola.
+
+### T6 · Segunda ronda, con capturas de Chakets (2026-12-29)
+- **Hielo.** El suelo de los modelos lleva `polygonOffset` (`layerFlatFloors`) y se comía la lámina del motor, que va a 3 mm. Ahora la pone `assets/placaHielo.js` (`decor.ice`), con el suyo, borde de escarcha y poco brillo. Afecta a cualquier mapa con modelo e `ice` que no use `decor.ice`.
+- **Puertas.** La piedra tiene una sola cara: con la cámara detrás de un muro solo quedaban rejas, fondos y arcos sueltos. Cada muro de una cara lleva ahora `f` (hacia dónde mira) y el motor lo quita entero (`behindWall`), con sus llamas (`colgadas`). Lo que se ve desde los dos lados (jambas, coronación, cara de fuera) va en su propio nodo.
+- **Rendijas.** Esquina del patio con la mazmorra, esquina este de la sala y pretiles. Los tres arcos de la sala tenían la cara de abajo al revés. `comprueba.rendijas()` recorre todos los muros del contorno y el build falla si hay alguna. Probado en los dos sentidos. Solo cuenta si llega al suelo y hay 30 cm de muro a cada lado. No mira los muros interiores ni por encima de 1,7 m.
+- **Manchas.** Se ponían al azar, también sobre rejas y arcos. `apoya_manchas` exige pared detrás: 49 recolocadas y 27 quitadas.
+- **Ribete.** Salía verdoso por el musgo de los muros: ya no lleva pátina (`limpio`), ni el relleno de debajo del suelo.
+- **Queda:** con la cámara más allá del final de un muro, casi de canto, aún asoma el fondo negro de alguna puerta (esquina este del patio, mirando al oeste).
+- **Controles (`verify`):** tests, 2858 de 2858; `pnpm build` correcto; seguridad, sin entradas, claves ni red; trazabilidad, las capturas de Chakets. `courses.js` y la física no cambian. No ejecutado: partida en movimiento y móvil.
 
 ### T3 · Efectos visuales (`src/game/render/`)
 - `assets/fortaleza.js`: `darVidaFortaleza` lee `userData.fortaleza` y monta todo. `assets/fortalezaAire.js`: cielo, mar, agua, haces, brumas y escarcha. 11 llamadas de dibujo como mucho.
