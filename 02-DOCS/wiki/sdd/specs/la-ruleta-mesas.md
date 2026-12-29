@@ -1,7 +1,7 @@
 ---
 type: spec
 title: Spec — La Ruleta en las partidas de mesa
-description: WHAT y WHY de meter La Ruleta en el sorteo de las partidas de mesa, con un bolsillo elegido por el servidor al crear la partida y una franja por jugador.
+description: WHAT y WHY de meter La Ruleta en el sorteo de las partidas de mesa, con un bolsillo sorteado por el servidor al llegar al hoyo y una franja por jugador.
 tags: [sdd, spec, mapas, mesas, ruleta]
 timestamp: 2026-12-16T18:00:00Z
 topic: sdd
@@ -32,13 +32,13 @@ tenga el suyo.
 - Cada jugador elige su franja (0, 1-12, 13-24 o 25-36) al entrar, y su salida cambia según la franja.
 
 ## What result they get
-- El hoyo cae en el bolsillo que salió al crear la partida. Todos los jugadores de la mesa juegan contra el mismo bolsillo.
+- El hoyo cae en el bolsillo que sortea el servidor al llegar al hoyo. Todos los jugadores de la mesa juegan contra el mismo bolsillo.
 - Cada jugador ve el giro (la bola cae en su bolsillo) como en el modo local, pero con el número que decidió el servidor.
 - El servidor valida los golpes de cada jugador con la franja que eligió y con el bolsillo de la partida.
 
 ## Goals
 - La Ruleta sale en el sorteo de las partidas de mesa, locales y online, como cualquier otro hoyo.
-- El bolsillo lo sortea el servidor con aleatoriedad criptográfica al crear la partida; el cliente no puede elegirlo.
+- El bolsillo lo sortea el servidor con aleatoriedad criptográfica al llegar al hoyo; el cliente no puede elegirlo ni verlo antes de elegir franja.
 - Cada jugador tiene su franja y el servidor la conoce para validar sus golpes.
 
 ## Non-goals / out of scope
@@ -62,7 +62,7 @@ Jugadores de Golf Cash Battle en mesas locales (con bots) y online (con otros ju
 - `pnpm test` completo en verde antes de cualquier despliegue.
 
 ## Behaviour
-- Main path: al crear la partida, el servidor sortea el bolsillo y lo guarda. Al entrar en La Ruleta, cada jugador elige su franja; el cliente dibuja el giro hasta ese bolsillo y el servidor repite los golpes con la franja y el bolsillo guardados.
+- Main path: al entrar en La Ruleta, el servidor sortea el bolsillo y lo guarda en secreto. Cada jugador elige su franja; el cliente dibuja el giro hasta ese bolsillo y el servidor repite los golpes con la franja y el bolsillo guardados.
 - Edge cases: franja 0 con bolsillo 0 (pleno, 0 golpes; no pone en marcha el contador de 30 s de los demás); quien no elige en 20 s recibe una franja al azar; quien está desconectado no hace esperar a nadie; en el desempate solo eligen los empatados en cabeza; dos jugadores con la misma franja (la salida es la misma, el juego sigue normal).
 - Error paths: si el servidor no encuentra la franja del jugador, responde error controlado y no valida el hoyo (sin `invalid_shots` engañoso).
 

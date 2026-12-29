@@ -37,6 +37,7 @@ Comprobado:
 - [x] Migración en un Postgres local (PGlite, con tablas mínimas): secreto, permisos, plazo, desconectados, desempate y 74.000 tiradas uniformes.
 - [x] Chrome sin ventana, en práctica: escritorio y móvil, pleno, tres hoyos seguidos y desempate en La Ruleta. Sin errores.
 - Aceptado tras la revisión de seguridad: el antibots no mide la puntería en este hoyo (sí tiempos y gesto), y `roulette_table` bloquea la partida un instante en cada consulta, como `tournament_status`.
+- Hueco conocido: la migración y el pleno dentro de `submit-hole` no se ejecutan en `pnpm test`, que solo mira su texto. Si se toca ese SQL, hay que volver a probarlo en un Postgres.
 - [ ] Publicar: web, `submit-hole` y después `20261229230000_ruleta_mesas.sql`, sola.
 - [ ] Una partida online entre dos personas. No se ha podido probar aquí.
 
