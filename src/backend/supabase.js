@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { withPhotos } from './photoCache.js';
 import { SupabaseWallet } from '../wallet/SupabaseWallet.js';
 import { SupabaseMatchService } from '../match/SupabaseMatchService.js';
 import { TournamentService } from '../match/TournamentService.js';
@@ -52,7 +53,7 @@ function clearSupabaseStorage() {
 export async function connectSupabase() {
   // PKCE: el enlace del correo trae un código de un solo uso que solo canjea este navegador.
   // detectSessionInUrl va apagado: el canje lo hacemos nosotros para poder mostrar el resultado.
-  const db = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: false } });
+  const db = withPhotos(createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: false } }));
   const auth = new AuthService(db);
   // antes de getSession(): el aviso del enlace de recuperación sale mientras arranca el cliente
   let recovery = false;
@@ -146,7 +147,8 @@ export async function connectSupabase() {
     // latencia para el HUD: ida y vuelta de la petición más pequeña del servidor
     async ping() {
       const t0 = performance.now();
-      const res = await fetch(`${SUPABASE_URL}/auth/v1/health`, { headers: { apikey: SUPABASE_KEY }, cache: 'no-store' });
+      // la clave pública va en la URL: con cabecera propia el navegador mandaría antes un OPTIONS (dos peticiones por medida)
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/health?apikey=${SUPABASE_KEY}`, { cache: 'no-store' });
       if (res.status >= 500) throw new Error('ping');
       return performance.now() - t0;
     },
