@@ -6,7 +6,7 @@ tags: [sdd, spec, rendimiento]
 timestamp: 2026-12-29T19:00:00Z
 topic: sdd
 slug: fotos-una-sola-vez
-status: draft
+status: approved
 branch: la-chaqueta-bionica
 ---
 
