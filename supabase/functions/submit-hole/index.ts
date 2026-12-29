@@ -69,7 +69,9 @@ Deno.serve(async (req) => {
     }
     courseIndex = drawn;
   }
-  let course = COURSE_SLOTS[courseIndex];
+  // los mapas son JS sin tipos y no todos llevan los mismos campos
+  // deno-lint-ignore no-explicit-any
+  let course: any = COURSE_SLOTS[courseIndex];
   // La Ruleta: el número de la mesa y la franja del jugador salen de la base, nunca de la petición
   let plenary = false;
   const roulette = !!course?.rouletteTable;
