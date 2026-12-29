@@ -14,7 +14,7 @@ branch: la-chaqueta-bionica-fortaleza
 Terminado. Chakets lo aprobó el 2026-12-29 y pidió subirlo y meterlo en las mesas. El estado vivo está en la [ficha](../../ftd/mapa-fortaleza.md); esto queda como diario.
 
 ## Dónde está todo
-- Carpeta: `C:\Users\DEV\Desktop\golfito\.worktrees\la-chaqueta-bionica-fortaleza`, rama `la-chaqueta-bionica-fortaleza`. Fusionado en `la-chaqueta-bionica` y `main`.
+- Carpeta: `.worktrees/la-chaqueta-bionica-fortaleza`, rama `la-chaqueta-bionica-fortaleza`. Fusionado en `la-chaqueta-bionica` y `main`.
 - [Spec](../specs/fortaleza-espectros.md) (aprobada), [plan](../plans/fortaleza-espectros.md), [encargo e imágenes](../../../attachments/fortaleza/README.md).
 - [Contrato modelo-juego](../../../../01-TOOLS/blender/fortaleza/CONTRATO.md): nombres de nodos, alturas y quién pone cada cosa. Leerlo antes de seguir con T2 o T3.
 
