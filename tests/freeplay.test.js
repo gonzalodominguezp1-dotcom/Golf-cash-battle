@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { COURSES } from '../src/game/courses.js';
 import { DT, segmentsOf, step, isMoving, shotVelocity } from '../src/game/physics.js';
 
-test('catálogo de juego libre: 15 hoyos en juego y ningún hueco retirado', () => {
-  assert.equal(COURSES.length, 15, 'los 30 huecos menos los 15 retirados');
+test('catálogo de juego libre: 16 hoyos en juego y ningún hueco retirado', () => {
+  assert.equal(COURSES.length, 16, 'los 31 huecos menos los 15 retirados');
   assert.ok(COURSES.every(Boolean), 'sin huecos vacíos');
   for (let i = 0; i < COURSES.length; i++) {
     const c = COURSES[i];
@@ -33,14 +33,14 @@ test('juego libre: en todos los hoyos en juego un tiro desde la salida se simula
 });
 
 // Lo que se juega hoy (2026-12-26, tras retirar los ocho hoyos sencillos).
-test('hoyos en juego: los quince, y con qué mecánicas cuentan', () => {
+test('hoyos en juego: los dieciséis, y con qué mecánicas cuentan', () => {
   assert.deepEqual(COURSES.map((c) => c.name), [
     'Dentro del Volcán', 'El Templo de la Selva', 'El Glaciar', 'El Viejo Roble', 'El Santuario Celestial',
     'El Gran Estadio', 'La Estación Orbital', 'Islas en las Nubes', 'La Galaxia Arcoíris', 'El Gran Cañón', 'El Umbral Rúnico',
-    'El Estanque de las Luciérnagas', 'Salón Arcade', 'La Mansión Encantada', 'El Barco del Kraken',
+    'El Estanque de las Luciérnagas', 'Salón Arcade', 'La Mansión Encantada', 'El Barco del Kraken', 'La Fortaleza de los Espectros',
   ]);
   const withKey = (key) => COURSES.filter((c) => c[key]?.length).map((c) => c.name);
-  assert.deepEqual(withKey('windmills'), ['El Barco del Kraken'], 'solo los tentáculos del barco');
+  assert.deepEqual(withKey('windmills'), ['El Barco del Kraken', 'La Fortaleza de los Espectros'], 'los tentáculos del barco y el rastrillo de la fortaleza');
   assert.deepEqual(withKey('loops'), ['El Santuario Celestial', 'El Gran Cañón']);
   assert.ok(withKey('portals').length >= 3 && withKey('boosts').length >= 3 && withKey('ramps').length >= 1);
 });

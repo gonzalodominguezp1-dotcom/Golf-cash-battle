@@ -29,9 +29,11 @@ const radiiFor = (kind) => (kind === 'mine' ? CANON_RADII : RADII);
 const LENS = [...new Set(ALL.flatMap((c) => c.spinners.map((s) => s.len)))];
 const sizesOf = (courses) => [...new Set(courses.flatMap((c) => (c.movers ?? []).map((m) => `${m.w},${m.d}`)))].map((s) => s.split(',').map(Number));
 // las filas de jugadores del estadio (3 o 4 en hilera, hasta 0,3 de fondo) solo las dibuja la familia stadium
-const SIZES = sizesOf(ALL.filter((c) => c.theme !== 'stadium'));
+// las hojas de péndulo de La Fortaleza de los Espectros (0,3 x 1) solo las dibuja la familia prison
+const SIZES = sizesOf(ALL.filter((c) => !['stadium', 'fortaleza'].includes(c.theme)));
+const PRISON_SIZES = [...SIZES, ...sizesOf(ALL.filter((c) => c.theme === 'fortaleza'))];
 const STADIUM_SIZES = sizesOf(ALL);
-const sizesFor = (kind) => (kind === 'stadium' ? STADIUM_SIZES : SIZES);
+const sizesFor = (kind) => (kind === 'stadium' ? STADIUM_SIZES : kind === 'prison' ? PRISON_SIZES : SIZES);
 // medio grueso de las barras: el de las paredes y el propio de las barras de futbolín del estadio
 const HALVES = [...new Set(ALL.flatMap((c) => c.spinners.map((s) => s.half ?? WALL_HALF)))];
 const styles = Object.entries(THEMES).map(([id, t]) => [id, t.decor?.obstacles]);

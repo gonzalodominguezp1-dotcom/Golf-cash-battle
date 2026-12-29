@@ -159,13 +159,14 @@ const FLOOR_FRAGMENT = /* glsl */ `
  * cada arco ([x, z]; sin ellos, los puntos a y b del portal); w y h, ancho y alto del hueco (m); face, hacia dónde mira el
  * de entrada ([dx, dz]; sin él, al sur). El de salida mira hacia `portal.face`. end: 'a' | 'b'.
  */
-export function archOf(portal, end) {
+export function archOf(portal, end, kind = null) {
   const arch = portal.arch ?? {};
   return {
     at: arch[end] ?? portal[end],
     w: arch.w ?? portal.r * 2 + 0.26,
     h: arch.h ?? ARCH_H,
-    face: (end === 'b' ? portal.face : arch.face) ?? [0, 1],
+    // la jaula (kind 'cage') sale por donde se entra: sin arch.face, las dos bocas miran a portal.face
+    face: (end === 'b' ? portal.face : arch.face ?? (kind === 'cage' ? portal.face : null)) ?? [0, 1],
   };
 }
 

@@ -167,13 +167,15 @@ export function deckAt(decks, x, z, margin = 0.35) {
 }
 
 /**
- * Interior del modelo (course.model.indoor): [x0, z0, x1, z1]. Dentro, las paredes del modelo ya cierran la pista: los
+ * Interior del modelo (course.model.indoor): [x0, z0, x1, z1], o una lista de rectángulos así. Dentro, las paredes del modelo ya cierran la pista: los
  * muros bajos del motor solo se dibujan si el modelo falla (van en DECK_LAYER). La física no cambia.
  */
 export function indoorAt(course) {
-  const r = course?.model?.indoor;
-  if (!Array.isArray(r) || r.length !== 4 || !r.every(Number.isFinite)) return null;
-  return (x, z) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3];
+  const raw = course?.model?.indoor;
+  if (!Array.isArray(raw)) return null;
+  const rects = (Array.isArray(raw[0]) ? raw : [raw]).filter((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite));
+  if (!rects.length) return null;
+  return (x, z) => rects.some((r) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]);
 }
 
 /** `hide` (lista de capas o atajos) → { layers: Set de capas válidas, unknown: [nombres que no existen] }. */
@@ -224,6 +226,8 @@ const PREVIEW_SCENERY = Object.freeze({
   'Salón Arcade': Object.freeze(['ciudad', 'railes', 'vidrio', 'garra', 'coche', 'water_fall', 'nofog_']),
   // El Barco del Kraken: fuera el mar, el kraken, las velas y los palos, que tapan la cubierta; se queda el barco
   'El Barco del Kraken': Object.freeze(['nocast_cabos', 'nocast_velas', 'nocast_arboladura', 'bandera', 'kraken', 'vida-barco']),
+  // La Fortaleza de los Espectros: fuera bóvedas, torres altas, mar, niebla y espectros; se queda la fortaleza abierta por arriba
+  'La Fortaleza de los Espectros': Object.freeze(['nocast_ceil', 'vis_alto', 'vida-fortaleza']),
   // La Mansión Encantada: fuera techos y todo lo de alrededor; se queda el campo entero, con la casa abierta por arriba
   'La Mansión Encantada': Object.freeze(['nocast_ceil', 'terreno', 'riscos', 'arboles', 'hierba', 'setos', 'hierro', 'teja_ext', 'detalle',
     'lapidas', 'piedra_ext', 'tierra_ext', 'madera_ext', 'calabazas', 'vida-mansion']),
