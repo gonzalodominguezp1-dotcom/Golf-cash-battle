@@ -42,9 +42,9 @@ def construye():
     visto = PISO.intersection(T.suelo.buffer(-JUNTO, join_style=2))
     b2 = visto.intersection(unary_union([AGUA, FOSO]).buffer(.1, join_style=2))
     borde = visto.difference(visto.buffer(-.055, join_style=2)).difference(b2)
-    for g, col in ((borde, C.color(0xb9c5cd) * .8), (b2, C.color(0xd8edf7))):
+    for g, col in ((borde, C.color(0xb9c5cd) * .7), (b2, C.color(0xd8edf7))):
         m.suelo(g.difference(fino), col, alto, .75); m.suelo(g.intersection(fino), col, alto, .3)
-    C.nodo('nocast_floor_ribete', m, ao=0)
+    C.nodo('nocast_floor_ribete', m, ao=0, limpio=True)          # sin pátina: el musgo de los muros lo teñía de verde
     # desagüe del patio: aro y barrotes
     m = C.Malla('labra'); al2 = lambda x, z: C.altura(x, z) + .009
     d = T.hoyo['mounds'][0]; c = Point(d['x'], d['z'])
@@ -75,14 +75,15 @@ def construye():
     lejos = T.suelo.buffer(-.1, join_style=2); maz_o = box(4.7, -12.9, 13, 8.9)
     m.poligono(fuera.difference(maz_o), .87, 0x3c454d)
     # junto a la mazmorra, a su altura (más alto taparía la bola), con su escalón hacia el patio; y a los lados de la grieta
-    m.poligono(unary_union([maz_o, box(3.7, -5.4, 4.7, .2)]).difference(box(6.3, -12.9, 10.7, 8.9)).difference(box(10.6, 1.5, 13, 6.5)).difference(lejos), -.06, 0x3c454d)
-    m.cara([(4.7, -.06, 8.9), (4.7, .87, 8.9), (6.4, .87, 8.9), (6.4, -.06, 8.9)], 0x3c454d)
+    m.poligono(unary_union([maz_o, box(3.7, -5.4, 4.7, .2)]).difference(box(6.3, -12.9, 10.7, 8.9)).difference(box(10.6, 3.0, 13, 5.8)).difference(lejos), -.06, 0x3c454d)
+    for x0, x1 in ((4.7, 6.4), (10.5, 13)):
+        m.cara([(x0, -.06, 8.9), (x0, .88, 8.9), (x1, .88, 8.9), (x1, -.06, 8.9)], 0x3c454d); m.cara([(x1, -.06, -12.9), (x1, .88, -12.9), (x0, .88, -12.9), (x0, -.06, -12.9)], 0x3c454d)
     for x, z0, z1, d in ((4.42, -12.9, -5.2, 1), (6.42, -12.9, 8.9, -1), (10.58, -12.9, 8.9, 1)):                      # costado de las cuestas
         for p, q in zip(np.linspace(z0, z1, 25), np.linspace(z0, z1, 25)[1:]):
             h0, h1 = (float(C.altura(x - d * .02, z)) - .012 for z in (p, q)); e = [(x, -.06, q), (x, -.06, p), (x, h0, p), (x, h1, q)]
             if min(h0, h1) > -.05:
                 m.cara(e if d > 0 else e[::-1], 0x4a555e)
-    m.poligono(unary_union([box(-12.6, -13.2, -6.1, 9), box(-6.1, -5.4, -3.9, .2)]).difference(lejos), .8, 0x2c343b)      # bajo las celdas: sin él se ve el mar
+    m.poligono(unary_union([box(-12.9, -13.6, -5.8, 9.4), box(-6.1, -5.4, -3.9, .2)]).difference(lejos), .8, 0x2c343b)      # bajo las celdas: sin él se ve el mar
     for g, y in ((PISO.difference(base[0]).difference(base[1]), .87), (cima, 2.17), (maz, -.03)):
         m.poligono(g.difference(hondos), y, 0x5b666f)
-    C.nodo('nocast_relleno', m, ao=0)
+    C.nodo('nocast_relleno', m, ao=0, limpio=True)

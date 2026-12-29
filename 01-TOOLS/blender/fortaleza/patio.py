@@ -22,7 +22,7 @@ def tea(P, pl, u):
 
 def fachada(P, M, pl, y1, vanos, y0=SUELO - .02, piso=True, almenas=False, fuerte=True):
     """Muro del patio: `vanos` = [(u, ancho)] arcos enrejados abajo; encima, imposta, ventanas y contrafuertes que nacen a 2,2 m."""
-    hs = [arco_reja(P, pl, u, SUELO, w, 1.9, w * .52, .6, .2) for u, w in vanos]
+    hs = [arco_reja(P, pl, u, SUELO, w, 1.9, w * .52, .3, .2) for u, w in vanos]      # poco hondos: desde el lado se vería su caja negra
     if piso:
         for u, w in vanos:
             v = 3.95; g = Z.ventana(P, pl, u, v, .5, .62, manchas=M); hs.append(g)
@@ -46,10 +46,11 @@ def construye():
     P = Pieza(); pl = Plano((-7.8 - J, 9 + J), (6.2 + J, 9 + J)); L = pl.L
     vanos = [(1.5, 1.25), (4.25, 1.5), (7.15, 1.7), (10.05, 1.5), (12.8, 1.25)]
     fachada(P, None, pl, yo - .55, vanos, piso=False)      # sin manchas: se aclara a menudo y flotarían
-    Z.mensulas(P, pl, 0, L, yo - .5, .24, .5, .6)
-    s = P['sillar']; s.cara([pl.P(0, yo - .5, .24), pl.P(L, yo - .5, .24), pl.P(L, yo - .5, -.65), pl.P(0, yo - .5, -.65)], CLARA)
+    R = Pieza()                                        # la coronación, aparte: también se ve desde la cima, por detrás
+    Z.mensulas(R, pl, 0, L, yo - .5, .24, .5, .6)
+    s = R['sillar']; s.cara([pl.P(0, yo - .5, .24), pl.P(L, yo - .5, .24), pl.P(L, yo - .5, -.65), pl.P(0, yo - .5, -.65)], CLARA)
     f = lambda pl, u, w: tuple(pl.P(u, 0, w)[[0, 2]])
-    Z.almenas(P, f(pl, .1, .08), f(pl, L - .1, .08), yo - .5, .3, .36, .42)
+    Z.almenas(R, f(pl, .1, .08), f(pl, L - .1, .08), yo - .5, .3, .36, .42); C.nodo('vis_almenas_patio', R)
     for u in (2.87, 5.7, 8.6, 11.43):
         tea(P, pl, u)
     C.pared(P, (-7.8, 9), (6.2, 9), 3.2)
@@ -58,6 +59,9 @@ def construye():
     for a, b, im, h, x0, x1 in ((-10.2 + J, -7.8 - J, 2.6, 1.0, -10.2, -7.8 - J), (6.2 + J, 8.8 - J, 2.6, 1.05, 6.2 + J, 10.8)):
         pl = Plano((x0, 9 + J), (x1, 9 + J)); c = (a + b) / 2 - x0
         pl.panel(s, box(0, 2.6, x1 - x0, yo - .5).difference(ojiva(c, 1, b - a, im, h, 7)), 0, PIEDRA, 1.1)
+        for u0, u1 in ((max(0, c - (b - a) / 2 - .3), c - (b - a) / 2), (c + (b - a) / 2, min(x1 - x0, c + (b - a) / 2 + .3))):      # impostas: el arco apoya en algo
+            if u1 - u0 > .05:
+                pl.bulto(l, box(u0, 2.44, u1, 2.62), 0, .13, CLARA)
         pl.cantos(s, ojiva(c, 2.6, b - a, im, h, 7), -.45, 0, OSCURA, hueco=True, sin_base=2.6)
         m = ojiva(c, 2.2, b - a + .4, im, h * 1.15, 7).difference(ojiva(c, 1, b - a, im, h, 7)).intersection(box(0, 2.6, x1 - x0, 9)); pl.bulto(l, m, 0, .08, CLARA)
         Z.mensulas(P, pl, 0, x1 - x0, yo - .5, .24, .5, .6); s.cara([pl.P(0, yo - .5, .24), pl.P(x1 - x0, yo - .5, .24), pl.P(x1 - x0, yo - .5, -.4), pl.P(0, yo - .5, -.4)], CLARA)
@@ -107,7 +111,7 @@ def pretil(P, a, b, y, alto=.95, g=.3):
 
 def cima(M):
     x0, x1, zn, zs = -4.5, 4.5, .2, 8.2
-    for a, b in (((x0, zs), (x0, zn + .17)), ((x1, zn + .17), (x1, zs))):
+    for a, b in (((x0, zs), (x0, zn + J)), ((x1, zn + J), (x1, zs))):
         P = Pieza(); pretil(P, a, b, CIMA, 1.15)
         C.pared(P, a, b, 1.3)
     # sur: espalda de la fachada del patio, con hornacinas
@@ -160,7 +164,7 @@ def puente(M):
         while u < pl.L - .05:
             L = min(pl.L - u, r.uniform(.5, .9)); L = pl.L - u if pl.L - u - L < .35 else L
             a_ = .5 * r.uniform(.8, 1.25)
-            pl.perfil(Q['labra'], u + .01, u + L - .01, [(-.15, -.04 + CIMA), (.15, -.04 + CIMA), (.15, CIMA + a_ - .04), (.11, CIMA + a_), (-.11, CIMA + a_), (-.15, CIMA + a_ - .04)], C.vario(PIEDRA, .14)); u += L
+            pl.perfil(Q['labra'], u, u + L, [(-.15, -.04 + CIMA), (.15, -.04 + CIMA), (.15, CIMA + a_ - .04), (.11, CIMA + a_), (-.11, CIMA + a_), (-.15, CIMA + a_ - .04)], C.vario(PIEDRA, .14)); u += L
         C.pared(Q, a, b, .7)
     # arcos de los tableros: el de la pasarela (entero) y el del salto (roto)
     fondo = lambda z: CIMA - .28 - .95 * abs((z + 2.6) / 2.8) ** 2.4

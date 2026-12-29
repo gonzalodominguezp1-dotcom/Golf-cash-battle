@@ -19,6 +19,7 @@ import { makeStoneWall } from './assets/stoneWall.js';
 import { makeFenceWall } from './assets/fenceWall.js';
 import { makeVolcanicWall } from './assets/volcanicWall.js';
 import { fixedNeonColor, makeAsciiNeonWall } from './assets/neonWalls.js';
+import { makeIcePlates } from './assets/placaHielo.js';
 import { makeIceWall } from './assets/iceWalls.js';
 import { makeStadiumWall } from './assets/stadiumWalls.js';
 import { makeCasinoWall } from './assets/casinoWalls.js';
@@ -300,8 +301,10 @@ export function buildCourse(scene, course, theme) {
   if (course.ice?.length) {
     const iceMap = iceTexture();
     iceMap.repeat.set(0.35, 0.35);
+    const own = decor.ice ? makeIcePlates(course.ice, decor.ice, iceMap, lift) : null; // hielo del tema, con su borde
+    if (own) scene.add(...own);
     const iceMat = new THREE.MeshStandardMaterial({ map: iceMap, roughness: 0.08, metalness: 0.1, envMapIntensity: 1.4, transparent: true, opacity: 0.94 });
-    for (const r of course.ice) {
+    for (const r of own ? [] : course.ice) {
       const x0 = r.x - r.w / 2, x1 = r.x + r.w / 2, z0 = r.z - r.d / 2, z1 = r.z + r.d / 2;
       const plate = new THREE.Shape([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => new THREE.Vector2(x, -z)));
       for (const l of course.lava ?? []) {
@@ -851,7 +854,9 @@ export function buildCourse(scene, course, theme) {
       // las paredes se vuelven 90% invisibles (10% opacidad) ÚNICA Y EXCLUSIVAMENTE si tapan la pelota
       for (const w of fadeWalls) {
         const blocks = ball && !(isOverview && w.solid) ? wallBlocksBall(cam, ball, w.a, w.b, lift, w.h) || (w.thick > 0 && camInWall(cam, w, lift)) : false;
-        w.opacity += ((blocks ? 0.1 : 1) - w.opacity) * 0.2;
+        // de una sola cara y con la cámara detrás: fuera entero (solo enseñaría el revés de sus rejas y arcos)
+        const goal = ball && !isOverview && w.front && behindWall(cam, w) ? 0 : blocks ? 0.1 : 1;
+        w.opacity += (goal - w.opacity) * 0.2;
         // muro grueso del modelo: entero, se pinta antes que luces y brumas; si no, al girar la cámara cambiaría cuál tapa a cuál
         if (w.thick > 0) w.mesh.renderOrder = w.opacity > 0.95 ? -1 : 0;
         w.solo?.(w.opacity < 0.995); // muros unidos en una malla: este se dibuja aparte mientras se transparenta
@@ -1272,6 +1277,9 @@ function lavaCrater(scene, hx, hz, cupInside, cupBottom, haloStyle) {
     },
   };
 }
+
+/** ¿Está la cámara detrás de un muro de una sola cara? `front`: hacia dónde mira, [nx, nz]. La cara va a 15 cm del eje. */
+export const behindWall = (cam, { a, front }) => (cam.x - a[0]) * front[0] + (cam.z - a[1]) * front[1] < 0.15;
 
 /** ¿Está la cámara metida en un muro grueso del modelo (`thick`: medio grueso)? Desde dentro se vería su interior. */
 export function camInWall(cam, { a: [ax, az], b: [bx, bz], h, thick }, lift) {

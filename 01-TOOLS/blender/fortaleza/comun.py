@@ -455,7 +455,7 @@ def suelda(p, n, c):
     return np.where(ok, s, m).reshape(p.shape)
 
 
-def nodo(nombre, que, extras=None, ao=1.0):
+def nodo(nombre, que, extras=None, ao=1.0, limpio=False):
     """que: Malla o Pieza. Lo que comparte textura de sillar va en un solo nodo; los demás tipos, con su sufijo.
 
     Prefijos del motor: vis_ (con sombra), nocast_ (sin sombra), nocast_ceil_ (se oculta en la vista aérea), vis_wall_NN (se
@@ -472,7 +472,7 @@ def nodo(nombre, que, extras=None, ao=1.0):
             p, n, uv, c = (np.concatenate(v) for v in (m.p, m.n, m.uv, m.c))
             if m.tipo in SOLDADO:
                 n = suelda(p, n, c); uv = np.broadcast_to(np.array(PARCHES[0]), uv.shape)
-            if m.tipo in ('sillar', 'labra', 'talla'):
+            if m.tipo in ('sillar', 'labra', 'talla') and not limpio:
                 c = patina(p, n, c * TONO)
             elif m.tipo == 'hierro':
                 c = oxido(p, c)
@@ -495,7 +495,41 @@ def comun_a(nombre, tipo):
     return JUNTOS.setdefault(nombre, Malla(tipo))
 
 
+def apoya_manchas():
+    """Cada mancha necesita pared entera detrás, a menos de 6 cm y en su plano. Si no la tiene se corre a los lados; si tampoco, se quita:
+    sobre una reja, un arco o el canto de un muro se vería flotar."""
+    from shapely.ops import unary_union
+    T_, N_ = [], []
+    for k, v in NODOS.items():
+        if v['tipo'] in ('sillar', 'roca'):
+            t = v['p'][v['t']].reshape(-1, 3, 3); n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); L = np.linalg.norm(n, axis=1); ok = (L > 1e-6) & (np.abs(n[:, 1]) < .1 * L)
+            T_.append(t[ok]); N_.append(n[ok] / L[ok, None])
+    t, n = np.concatenate(T_), np.concatenate(N_); lo, hi = t.min(1), t.max(1); azar_ = np.random.default_rng(7); movidas = quitadas = 0
+    for m in (m for m in JUNTOS.values() if m.tipo == 'mancha'):
+        P, buenas = [np.asarray(q, float) for q in m.p], []
+        # las caras llegan de dos en dos triángulos
+        q = np.concatenate([x.reshape(-1, 3, 3) for x in P]); nn = np.concatenate([x.reshape(-1, 3, 3) for x in m.n]); uv = np.concatenate([x.reshape(-1, 3, 2) for x in m.uv]); c = np.concatenate([x.reshape(-1, 3, 3) for x in m.c])
+        for i in range(0, len(q), 2):
+            w = nn[i, 0]; u = np.array([w[2], 0, -w[0]]); u /= np.linalg.norm(u)
+            for intento in range(16):
+                d = np.zeros(3) if not intento else u * azar_.uniform(-.25, .25) * (1 + intento / 3) + np.array([0, azar_.uniform(-.1, .1) * (1 + intento / 4), 0])
+                e = q[i:i + 2].reshape(-1, 3) + d; a, b = e.min(0) - .1, e.max(0) + .1
+                j = np.where((lo < b).all(1) & (hi > a).all(1) & (n @ w > .985))[0]; h = ((e[0] - t[j, 0]) * w).sum(1); j = j[(h > -.004) & (h < .06)]
+                if not len(j):
+                    continue
+                en2 = lambda x: np.stack([x @ u, x[..., 1]], -1)
+                pared_ = unary_union([Polygon(x).buffer(.004) for x in en2(t[j])]); yo = Polygon(en2(e)[[0, 1, 2, 5]])
+                if yo.difference(pared_).area < .01 * yo.area:
+                    buenas.append((i, d)); movidas += intento > 0; break
+            else:
+                quitadas += 1
+        ii = [k for i, _ in buenas for k in (i, i + 1)]; D = np.array([d for _, d in buenas for _ in (0, 1)]).reshape(-1, 1, 3)
+        m.p[:], m.n[:], m.uv[:], m.c[:] = ([x] for x in (q[ii] + D, nn[ii], uv[ii], c[ii]))
+    print(f'manchas: {movidas} recolocadas, {quitadas} quitadas por no tener pared detrás')
+
+
 def cierra():
+    apoya_manchas()
     for k, m in JUNTOS.items():
         nodo(k, m)
 
@@ -507,7 +541,21 @@ def pared(pieza, a, b, h, **extras):
     """Muro junto a la pista: se transparenta cuando queda entre la cámara y la bola. a, b: extremos (x, z); h: alto sobre el suelo.
     g: medio grueso de lo dibujado; el motor aclara el muro también con la cámara dentro y lo pinta antes que luces y brumas."""
     assert 'mancha' not in pieza, 'una mancha en un muro que se aclara escribe profundidad y agujerea la pared'
+    f = frente(pieza, a, b)
+    if f:
+        extras['f'] = f
     nodo(f'vis_wall_{_n[0]:02d}', pieza, dict(seg=r2(*a, *b), h=float(h), g=.32, **extras)); _n[0] += 1
+
+
+def frente(pieza, a, b):
+    """Hacia dónde mira un muro de una sola cara: (nx, nz), o None si tiene dos. Por detrás no hay piedra, solo el revés de sus rejas y arcos:
+    el motor lo quita entero cuando la cámara está a ese lado (extra `f`)."""
+    u = np.array([b[0] - a[0], 0, b[1] - a[1]], float); N = np.array([-u[2], 0, u[0]]) / np.linalg.norm(u); s = [0.0, 0.0]
+    for k in ('sillar', 'labra'):
+        for t in (pieza[k].p if k in pieza else []):
+            t = np.asarray(t, float).reshape(-1, 3, 3); n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); L = np.linalg.norm(n, axis=1); c = (n @ N) / np.maximum(L, 1e-9)
+            s[0] += L[c > .9].sum() / 2; s[1] += L[c < -.9].sum() / 2
+    return None if min(s) > .04 * max(s) else r2(*(N[[0, 2]] * (1 if s[0] > s[1] else -1)))
 
 
 def guarda(tmp, raiz):

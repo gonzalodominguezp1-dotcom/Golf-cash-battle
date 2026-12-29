@@ -432,6 +432,8 @@ export const THEME_DECOR = {
   fortaleza: {
     // colors: la escarcha de rejas, péndulos y espectro. body: piedra; trim: óxido
     obstacles: { kind: 'prison', colors: [0xaee0ff, 0xc6eaff, 0x93d2f7], body: 0x6d7883, trim: 0x8a5a42, warn: [0xb9e4fb, 0x39424b], glow: 0.55, warnGlow: 0.3 },
+    // hielo gris azulado, agarrado a la losa: escarcha en el filo y poco brillo (el cielo reflejado parecía una pegatina)
+    ice: { deep: 0x8fb0c2, pale: 0xb4cdd9, frost: 0xf2f8fb, rough: 0.34, env: 0.4 },
     // sin aro ni dibujo: la misma piedra hasta el filo del hoyo
     cupRim: { plain: true, kind: 'frost', ring: 0xf4fcff, ringGlow: 0.85, a: 0x9bd8f8, b: 0x5f9cc4, c: 0x7cc4ec, tip: 0xe6f7ff, glow: 0.6, pulse: 0.25 },
     // aguanieve y bruma: motas pálidas que derivan

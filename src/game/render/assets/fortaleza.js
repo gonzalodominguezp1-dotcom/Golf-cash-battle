@@ -188,6 +188,16 @@ function makeHeights(root, course) {
   };
 }
 
+/** El muro de una sola cara (extras `seg` y `f`) del que cuelga cada llama, o null si está exenta. */
+export function colgadas(root, flames) {
+  const walls = [];
+  root.traverse(({ userData: { seg, f } }) => { if (Array.isArray(seg) && Array.isArray(f)) walls.push({ seg, f, x: seg[0], z: seg[1] }); });
+  return flames.map(([x, , z]) => walls.find(({ seg: [ax, az, bx, bz], f }) => {
+    const L = Math.hypot(bx - ax, bz - az), u = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / L, d = (x - ax) * f[0] + (z - az) * f[1];
+    return u > -0.1 && u < L + 0.1 && d > 0 && d < 0.95;
+  }) ?? null);
+}
+
 /** Pone en marcha la fortaleza sobre su modelo. Devuelve null si el modelo no es el suyo. */
 export function darVidaFortaleza(root, course, theme, { level = 'high', still = false } = {}) {
   let data = null;
@@ -203,9 +213,10 @@ export function darVidaFortaleza(root, course, theme, { level = 'high', still = 
   // escarcha solo donde hay suelo cerca de los pies: no sobre el foso ni el agua
   const frost = data.fijos.map(([x, y, z]) => [x, groundHeight(course, x, z) + 0.012, z, 1.5, y]).filter((f) => Math.abs(f[4] - f[1]) < 1.6 && !data.agua.some(([a, b, c, d]) => (f[0] - a) * (f[0] - c) < 0 && (f[2] - b) * (f[2] - d) < 0));
   const beams = makeBeams(level === 'low' ? data.rendijas.filter((_, i) => i % 2 === 0) : data.rendijas);
+  const fires = flames.length ? makeModelFires(flames) : null, hung = colgadas(root, flames);
   const air = [
     makeStormSky(theme, level), makeStormSea(theme, Y_MAR, data.rompientes, level), makeDungeonWater(data.agua), beams, makeFrost(frost),
-    makeMists(brumas(course, data, level), theme), flames.length ? makeModelFires(flames) : null, flock, close,
+    makeMists(brumas(course, data, level), theme), fires, flock, close,
   ].filter(Boolean);
   const rods = makeRods(course, top - 0.35), heights = makeHeights(root, course);
   group.add(...air.map((p) => p.mesh));
@@ -222,6 +233,16 @@ export function darVidaFortaleza(root, course, theme, { level = 'high', still = 
     if (rods) { rods.group.visible = inside; rods.update(t); }
     if (beams) beams.mesh.visible = inside;
     heights.update(ball, cam, overview);
+    // sin su muro (cámara detrás: behindWall, course.js), una llama flotaría
+    if (fires && cam) {
+      const size = fires.mesh.geometry.attributes.aFire;
+      let moved = false;
+      hung.forEach((w, i) => {
+        const s = w && !overview && (cam.x - w.x) * w.f[0] + (cam.z - w.z) * w.f[1] < 0.15 ? 0 : flames[i][3];
+        if (Math.abs(size.getW(i) - s) > 1e-4) { size.setW(i, s); moved = true; }
+      });
+      if (moved) size.needsUpdate = true;
+    }
     // desde el aire los espectros pasan por encima del recorrido: se ven, pero dejan leerlo
     const above = !!(overview && cam && steep(cam, middle));
     for (const w of [flock, close]) w?.show(above ? 0.42 : 1);

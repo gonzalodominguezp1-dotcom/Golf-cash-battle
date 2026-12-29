@@ -11,10 +11,11 @@ import { THEMES } from '../src/game/themes.js';
 import { THEME_DECOR } from '../src/game/themeDecor.js';
 import { MODEL_LAYERS, indoorAt, previewSceneryOf } from '../src/game/render/courseModelRules.js';
 import { groundHeight } from '../src/game/render/terrain.js';
-import { ALTO, ESPECTROS, Y_MAR, PENDULO_H, balanceo, bandada, brumas, corro, darVidaFortaleza, parseFortaleza, pendulos } from '../src/game/render/assets/fortaleza.js';
+import { ALTO, ESPECTROS, Y_MAR, PENDULO_H, balanceo, bandada, brumas, colgadas, corro, darVidaFortaleza, parseFortaleza, pendulos } from '../src/game/render/assets/fortaleza.js';
 import { ROMPIENTES_MAX, relampago } from '../src/game/render/assets/fortalezaAire.js';
 import { PRISON_TOP, makeBumper, makeMover, makeSpinner } from '../src/game/render/assets/obstaculos.js';
-import { camInWall } from '../src/game/render/course.js';
+import { ICE_FRINGE, icePlateGeometry, makeIcePlates } from '../src/game/render/assets/placaHielo.js';
+import { behindWall, camInWall } from '../src/game/render/course.js';
 import { makePortcullis, portcullisY } from '../src/game/render/assets/rastrillo.js';
 
 const course = COURSE_SLOTS.find((c) => c?.name === 'La Fortaleza de los Espectros');
@@ -299,6 +300,19 @@ test('cada muro de la física tiene un muro del modelo que se aclara, con su seg
     const L = Math.hypot(bx - ax, bz - az), x = (ax + bx) / 2, z = (az + bz) / 2, at = (d) => ({ x: x - ((bz - az) / L) * d, y: 0.5, z: z + ((bx - ax) / L) * d });
     assert.ok(g > 0.15 && camInWall(at(0.1), w) && !camInWall(at(0.4), w) && !camInWall({ ...at(0), y: h + 0.3 }, w), n.name);
   }
+  // de una sola cara: el motor los quita si la cámara está detrás; por delante, nunca
+  const single = walls.filter((n) => n.extras.f);
+  assert.ok(single.length >= 28, `${single.length} de una cara`);
+  for (const { name, extras: { seg: [ax, az, bx, bz], f } } of single) {
+    const at = (d) => ({ x: (ax + bx) / 2 + f[0] * d, z: (az + bz) / 2 + f[1] * d }), w = { a: [ax, az], front: f };
+    assert.ok(Math.abs(Math.hypot(...f) - 1) < 0.01 && Math.abs(f[0] * (bx - ax) + f[1] * (bz - az)) < 0.05, name);
+    assert.ok(behindWall(at(-0.5), w) && behindWall(at(0.05), w) && !behindWall(at(0.5), w), name);
+  }
+  // y las antorchas del patio cuelgan de uno: se apagan con él
+  const root = new THREE.Group();
+  walls.forEach((n) => { const o = new THREE.Object3D(); o.userData = n.extras; root.add(o); });
+  const data = parseFortaleza(glb.nodes.find((n) => n.extras?.fortaleza).extras.fortaleza), patio = data.antorchas.filter(([, , z]) => z > 9 && z < 20.8);
+  assert.ok(patio.length >= 8 && colgadas(root, patio).every(Boolean));
   assert.ok(walls.length >= 40 && walls.every((n) => n.extras?.seg?.length === 4 && n.extras.h > 0));
   const near = ([ax, az, bx, bz], x, z) => { const dx = bx - ax, dz = bz - az, k = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(ax + dx * k - x, az + dz * k - z); };
   const [ramp] = course.ramps, bare = [];
@@ -327,4 +341,25 @@ test('los rivales acaban el hoyo por sus puntos de paso', () => {
     if (bot.result().sunk) sunk++;
   }
   assert.equal(sunk, 8, 'todos embocan: acabar por tope de golpes no vale');
+});
+
+test('hielo: la lámina llena justo el rectángulo que resbala, la escarcha se deshace por fuera y gana siempre a la losa', () => {
+  const style = THEME_DECOR.fortaleza.ice;
+  for (const [i, r] of course.ice.entries()) {
+    const g = icePlateGeometry(r, style, i), p = g.attributes.position, c = g.attributes.color, n = g.attributes.normal;
+    let edge = 0;
+    for (let k = 0; k < p.count; k++) {
+      const over = Math.max(Math.abs(p.getX(k)) - r.w / 2, Math.abs(p.getZ(k)) - r.d / 2);
+      assert.ok(over <= ICE_FRINGE + 1e-6 && n.getY(k) === 1 && p.getY(k) === 0);
+      if (over > 0.01) assert.equal(c.getW(k), 0, 'fuera del rectángulo no hay lámina');
+      if (Math.abs(over) < 1e-6) edge++;
+    }
+    assert.ok(edge >= 30);
+    // todos los triángulos miran arriba
+    const ix = g.index, v = (k) => [p.getX(ix.getX(k)), p.getZ(ix.getX(k))];
+    for (let k = 0; k < ix.count; k += 3) { const [a, b, d] = [v(k), v(k + 1), v(k + 2)]; assert.ok((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) < 1e-6); }
+  }
+  // el suelo del modelo lleva polygonOffset: sin uno mayor, el hielo desaparece bajo él según el ángulo
+  const [m] = makeIcePlates(course.ice, style, null, () => 0);
+  assert.ok(m.material.polygonOffset && m.material.polygonOffsetFactor <= -12 && !m.material.depthWrite);
 });

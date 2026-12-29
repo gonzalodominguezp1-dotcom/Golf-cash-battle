@@ -14,7 +14,7 @@ Quién pone cada cosa en La Fortaleza de los Espectros. Coordenadas del juego: x
 |---|---|
 | `nocast_floor_<capa>` | todas las capas planas de suelo |
 | `nocast_ceil_*` | bóvedas y tejados de los interiores (se ocultan con la cámara por encima de 5,4) |
-| `vis_wall_NN` con `seg`, `h` y `g` | muros junto a la pista: se transparentan cuando tapan la bola o cuando la cámara está dentro (a menos de `g` de su eje) |
+| `vis_wall_NN` con `seg`, `h` y `g` | muros junto a la pista: se transparentan cuando tapan la bola o cuando la cámara está dentro (a menos de `g` de su eje). `f` = hacia dónde mira el que tiene una sola cara: se quita entero si la cámara está detrás. Lo que se vea desde los dos lados va en otro nodo |
 | `vis_alto_<n>` | masas altas (torre alta, arbotantes, partes altas de murallas y torreones): el juego las desvanece si tapan la bola o la cámara está dentro |
 | `nocast_lod1_*` | detalle que sobra en calidad Baja. `*_manchas_fuera` y `nocast_luz_fuera` se ocultan en la vista aérea |
 | `nocast_luz*`, material `fort_luz` | rendijas y ventanucos encendidos, sin luces (unlit) |

@@ -71,6 +71,12 @@ def murallas():
     for k, x, z, s, y1, v in ((11, -12.7, 21.1, 3.6, 9.3, 'so'), (12, 12.9, 21.1, 3.6, 9.3, 'se'), (13, -12.7, -21.1, 3.6, 9.9, 'no'), (14, 12.9, -21.1, 3.6, 9.3, 'ne'),
                               (15, -13.3, 8.2, 3.2, 8.3, 'oe'), (16, 13.3, 8.2, 3.2, 8.3, 'eo')):
         P = Pieza(); Z.torre(P, x, z, s, -5.0, y1, ventanas=v, manchas=M['o' if x < 0 else 'e'], pin=2.3); C.nodo(f'vis_alto_{k}_torreon', P)
+    # tapias en los huecos entre los muros de dentro y la muralla: al quitarse un muro de dentro se vería el cielo por ellos
+    P = Pieza()
+    for a, b in (((OE, -19.5), (-9.9, -19.5)), ((-10.04, 19.2), (OE, 19.2)), ((10.7, -19.5), (EE, -19.5)), ((EE, 19.2), (10.84, 19.2)),
+                 ((-10.1, -19.5), (-10.1, NE)), ((10.95, NE), (10.95, -19.5)), ((-8.4, SE), (-8.4, 20.8)), ((9.4, 20.8), (9.4, SE))):
+        pl = Plano(a, b); pl.rect(P['sillar'], 0, .5, pl.L, Y_ADARVE, 0, OSCURA)
+    C.nodo('vis_tapias', P)
     # desagüe de la mazmorra en el acantilado
     P = Pieza(); pl = Plano((13.75, -2.2), (13.75, -4.8))
     g = medio(1.3, -5.6, 1.1, -4.9, 7)
@@ -157,7 +163,7 @@ def calzada():
             h = alto * r.uniform(.82, 1.2); k = r.uniform(0, .025)
             c = C.vario(PIEDRA, .14); f = .035
             g = [(-.15 - k, .86), (.15 - k, .86), (.15 - k, .9 + h - f), (.15 - f - k, .9 + h), (-.15 + f - k, .9 + h), (-.15 - k, .9 + h - f)]
-            q.perfil(l, u + .012, u + L - .012, g, c); u += L
+            q.perfil(l, u , u + L , g, c); u += L
         q.caja(s, 0, .84, -.1, q.L, 1.02, .1, OSCURA, 'b'); Plano(b, a).rect(s, 0, .84, q.L, 1.02, .1, OSCURA); C.pared(Q, a, b, .55)
     bloques((-1.7, 22.15), (-1.7, 31)); bloques((1.7, 31), (1.7, 27.02)); bloques((1.7, 25.38), (1.7, 22.15)); bloques((-1.7, 31), (1.7, 31), .22)
     for x in (-1.8, 1.8):
