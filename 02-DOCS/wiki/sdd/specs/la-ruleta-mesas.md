@@ -7,7 +7,7 @@ timestamp: 2026-12-16T18:00:00Z
 topic: sdd
 slug: la-ruleta-mesas
 status: approved
-branch: la-chaqueta-bionica
+branch: la-chaqueta-bionica-ruleta
 ---
 
 # Spec — La Ruleta en las partidas de mesa
@@ -28,7 +28,7 @@ tenga el suyo.
 
 ## What the user can do
 - En una partida de mesa, el sorteo puede poner La Ruleta como un hoyo más.
-- Al entrar en ese hoyo, el bolsillo ya está decidido para toda la mesa (lo sortea el servidor al crear la partida).
+- Al entrar en ese hoyo, el servidor sortea el bolsillo, el mismo para toda la mesa. Es secreto hasta que todos han elegido franja o pasan 20 s.
 - Cada jugador elige su franja (0, 1-12, 13-24 o 25-36) al entrar, y su salida cambia según la franja.
 
 ## What result they get
@@ -49,7 +49,7 @@ tenga el suyo.
 Jugadores de Golf Cash Battle en mesas locales (con bots) y online (con otros jugadores), con cuenta o invitados.
 
 ## What it must respect
-- Los hoyos 0 a 23 no cambian de índice ni de máximo de golpes (el 22 y el 23 son Islas en las Nubes y La Galaxia Arcoíris, solo de Mapas). La Ruleta entra como índice 24, al final. Corrección de 2026-12-23: la versión anterior decía índice 22, que ya no está libre.
+- Los hoyos 0 a 23 no cambian de índice ni de máximo de golpes (el 22 y el 23 son Islas en las Nubes y La Galaxia Arcoíris, solo de Mapas). La Ruleta entra como índice 31, al final. Corrección de 2026-12-29: el 24 lo ocupa El Gran Cañón.
 - El servidor no confía en lo que mande el cliente sobre el bolsillo ni la franja: los toma de la partida guardada.
 - Migraciones nuevas y ordenadas; ninguna migración anterior se edita.
 - Los archivos compartidos con el servidor se sincronizan con `pnpm run sync:functions`, y `submit-hole` se redespliega.
@@ -63,11 +63,12 @@ Jugadores de Golf Cash Battle en mesas locales (con bots) y online (con otros ju
 
 ## Behaviour
 - Main path: al crear la partida, el servidor sortea el bolsillo y lo guarda. Al entrar en La Ruleta, cada jugador elige su franja; el cliente dibuja el giro hasta ese bolsillo y el servidor repite los golpes con la franja y el bolsillo guardados.
-- Edge cases: franja 0 con bolsillo 0 (pleno, 0 golpes); dos jugadores con la misma franja (la salida es la misma, el juego sigue normal).
+- Edge cases: franja 0 con bolsillo 0 (pleno, 0 golpes; no pone en marcha el contador de 30 s de los demás); quien no elige en 20 s recibe una franja al azar; quien está desconectado no hace esperar a nadie; en el desempate solo eligen los empatados en cabeza; dos jugadores con la misma franja (la salida es la misma, el juego sigue normal).
 - Error paths: si el servidor no encuentra la franja del jugador, responde error controlado y no valida el hoyo (sin `invalid_shots` engañoso).
 
 ## Acceptance criteria
-- Given una partida con La Ruleta en el sorteo, When se crea, Then el servidor guarda un bolsillo entre 0 y 36.
+- Given una partida con La Ruleta en el sorteo, When el primer jugador llega a ese hoyo, Then el servidor guarda un bolsillo entre 0 y 36.
+- Given un jugador que aún no ha elegido, When pregunta por la mesa, Then el servidor no le da el bolsillo.
 - Given una partida ya creada, When dos jugadores entran en La Ruleta con franjas distintas, Then cada uno ve su salida y el mismo bolsillo.
 - Given un jugador con franja 1-12, When envía golpes válidos, Then `submit-hole` los acepta con el hoyo de su franja y el bolsillo guardado.
 - Given la pantalla Mapas, When se juega La Ruleta en local, Then sigue girando como ahora.
@@ -77,7 +78,7 @@ Jugadores de Golf Cash Battle en mesas locales (con bots) y online (con otros ju
 - **aprobado** — **Bots en La Ruleta.** Cada bot elige franja al azar.
 - **aprobado** — **Máximo de golpes.** 8, el valor por defecto.
 - **aprobado** — **Modos.** Entra en mesas locales, online y matchmaking, como el resto de hoyos.
-- **suposición tomada** — El bolsillo se sortea al crear la partida, no al llegar al hoyo. *Riesgo:* si se quiere sortear al llegar, la validación cambia.
+- **cambiado el 2026-12-29** — El bolsillo se sortea al llegar al hoyo y se revela cuando la mesa ha elegido. *Por qué:* quien lo supiera antes elegiría siempre la salida más cercana, también con una segunda cuenta en la misma mesa.
 - **suposición tomada** — El modo local de Mapas no cambia. *Riesgo:* ninguno; se mantiene como ahora.
 
 ## Out of scope
