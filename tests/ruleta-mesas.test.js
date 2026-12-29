@@ -10,7 +10,7 @@ import { replayHole } from '../src/game/replay.js';
 import { cineTimes } from '../src/game/render/rouletteCine.js';
 import { ROULETTE_BASE, ROULETTE_TABLE_MAX, cellCenter, tableRouletteCourse, teeOfZone } from '../src/game/roulette/rouletteCourse.js';
 import { scoreboard } from '../src/ui/resultRules.js';
-import { botZone, pickLocal, pickOnline, rouletteTable } from '../src/match/rouletteTable.js';
+import { MAX_FAILS, botZone, pickLocal, pickOnline, rouletteTable } from '../src/match/rouletteTable.js';
 import { tableRouletteCourse as serverCourse } from '../supabase/functions/submit-hole/game/roulette/rouletteCourse.js';
 import { replayHole as serverReplay } from '../supabase/functions/submit-hole/game/replay.js';
 
@@ -137,6 +137,9 @@ test('online: el número solo vale cuando lo da el servidor; aguanta cortes y sa
   assert.deepEqual(late, { zone: 1, number: 0, zones: { 0: 1 } });
   const closed = await pickOnline({ picked: new Promise(() => {}), alive: () => true, wait: now, ask: async () => { throw Object.assign(new Error('x'), { code: 'match_closed' }); } });
   assert.deepEqual(closed, { closed: 'match_closed' });
+  let fails = 0;
+  const lost = await pickOnline({ picked: new Promise(() => {}), alive: () => true, wait: now, ask: async () => { fails++; throw Object.assign(new Error('x'), { code: 'not_authenticated' }); } });
+  assert.ok(lost.offline && fails === MAX_FAILS, 'no insiste para siempre');
   assert.equal(await pickOnline({ picked: new Promise(() => {}), alive: () => false, wait: now, ask: async () => assert.fail('ya no pregunta') }), null);
 });
 

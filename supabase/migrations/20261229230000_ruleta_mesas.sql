@@ -76,6 +76,9 @@ begin
   v_course := case when p_hole < v_n then v_t.courses[p_hole + 1] else public._tiebreak_draw(p_t) end;
   if v_course is distinct from (public._cfg('roulette_course'))::int then raise exception 'wrong_hole'; end if;
 
+  -- preguntar por la mesa cuenta como estar conectado: así nadie revela sin esperarle
+  update public.tournament_entries set last_seen = now() where id = v_e.id;
+
   insert into public.roulette_draws (tournament_id, hole, number) values (p_t, p_hole, public._fair_int(37))
     on conflict (tournament_id, hole) do nothing;
   select * into v_d from public.roulette_draws where tournament_id = p_t and hole = p_hole for update;

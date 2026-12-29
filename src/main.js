@@ -953,11 +953,16 @@ async function chooseRoulette({ match, hole, players, live = null }) {
   const play = live
     ? await pickOnline({ ask: (zone) => backend.tournaments.roulette(match.id, hole, zone), picked: ui.picked, alive, onState: ui.state })
     : await pickLocal({ picked: ui.picked });
-  if (!play || !alive()) return null;
+  const here = alive();
   ui.el.remove();
+  if (!play || !here) return null;
   if (play.closed) {
     liveClose.showResults(live);
     return null;
+  }
+  if (play.offline) {
+    // el servidor guarda la franja y el número: al reintentar se sigue donde se quedó
+    return new Promise((resolve) => retryMsg('No se ha podido elegir franja.', () => resolve(chooseRoulette({ match, hole, players, live })), { onCancel: () => { resolve(null); goHome(); } }));
   }
   return rouletteTable({ match, hole, players, ...play, cine: { text: rouletteCineText(play.zone, play.number), fixed: true } });
 }

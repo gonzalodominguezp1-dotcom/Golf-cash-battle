@@ -5,8 +5,10 @@ import { ZONES, isPlenary, spinNumber, tableRouletteCourse, teeOfZone } from '..
 import { seededRng } from './liveRules.js';
 
 export const POLL_MS = 1000;
+/** Fallos seguidos antes de dejar de insistir y ofrecer salida. */
+export const MAX_FAILS = 15;
 /** Errores que cierran la elección: la partida ha terminado o este hoyo ya no toca. */
-const CLOSED = ['time_up', 'match_closed', 'wrong_hole', 'match_not_found', 'not_started'];
+const CLOSED = ['time_up', 'match_closed', 'wrong_hole', 'match_not_found', 'not_started', 'bad_request'];
 
 /** Franja de un bot: al azar, pero la misma en todos los móviles de la partida (sale del id, el hoyo y el bot). */
 export const botZone = (matchId, hole, botId) => Math.floor(seededRng(`roulette:${matchId}:${hole}:${botId}`)() * ZONES.length);
@@ -31,10 +33,11 @@ export async function pickLocal({ picked, spin = spinNumber }) {
 
 /**
  * Partida online: manda la franja al elegirla y pregunta hasta que se revela el número. `ask(zone|null)` es la llamada
- * al servidor. Devuelve { zone, number, zones }, null si se sale (`alive`) o { closed } si la partida ya no espera.
+ * al servidor. Devuelve { zone, number, zones }, null si se sale (`alive`), { closed } si la partida ya no espera
+ * u { offline } tras MAX_FAILS fallos seguidos.
  */
 export async function pickOnline({ ask, picked, alive, onState = () => {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-  let mine = null;
+  let mine = null, fails = 0;
   const chosen = Promise.resolve(picked).then((z) => { mine = z; });
   for (;;) {
     if (!alive()) return null;
@@ -42,8 +45,10 @@ export async function pickOnline({ ask, picked, alive, onState = () => {}, wait 
     const asked = mine;
     try {
       r = await ask(asked);
+      fails = 0;
     } catch (e) {
       if (CLOSED.includes(e?.code)) return { closed: e.code };
+      if (++fails >= MAX_FAILS) return { offline: true, picked: mine };
       onState({ offline: true });
     }
     if (!alive()) return null;
