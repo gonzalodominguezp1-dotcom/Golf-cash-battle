@@ -15,7 +15,8 @@
    "banks",
    "slopes",
    "walls",
-   "water"
+   "water",
+   "pits"
   ],
   "far": 600,
   "ceilingY": 5.4

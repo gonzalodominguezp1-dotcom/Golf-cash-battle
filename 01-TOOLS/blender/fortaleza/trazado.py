@@ -94,7 +94,7 @@ hoyo = dict(
     name='La Fortaleza de los Espectros',
     tip='Cruza el portón con el rastrillo levantado. En el patio, elige: por la izquierda, la galería de celdas, con rejas que siempre dejan un lado libre; por la derecha, la mazmorra, un atajo junto al agua. En la torre, sube la cuesta con fuerza o mete la bola en la jaula. Salta el puente roto o rodéalo por la pasarela: el hoyo está en la cima',
     par=15, maxStrokes=26, theme='fortaleza', mapsOnly=True,
-    model=dict(url='/models/fortaleza-blender.glb', hide=['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes', 'walls', 'water'], far=600, ceilingY=5.4),
+    model=dict(url='/models/fortaleza-blender.glb', hide=['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes', 'walls', 'water', 'pits'], far=600, ceilingY=5.4),
     minimap=True, roundWalls=True, aimYaw=0,
     tee=list(SALIDA), cup=list(HOYO),
     outline=contorno, walls=muros,

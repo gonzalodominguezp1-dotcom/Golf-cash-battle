@@ -18,10 +18,12 @@ import trazado as T
 HERE = Path(__file__).resolve().parent
 HOYO = json.loads(json.dumps(T.hoyo))
 TEXTURA = ['sillar', 'losa', 'roca', 'pizarra', 'hielo', 'mancha']
-METROS = dict(sillar=3.6, labra=3.6, hierro=3.6, losa=3.6, roca=5.0, pizarra=2.4, hielo=2.0)   # lado de la textura
+METROS = dict(sillar=3.6, labra=3.6, hierro=3.6, talla=3.6, losa=3.6, roca=5.0, pizarra=2.4, hielo=2.0)   # lado de la textura
 # 'labra' (molduras) y 'hierro' (rejas, madera, cadenas) usan la textura de sillar, pero cada cara cae dentro de una sola
 # piedra (sin juntas): así todo un macizo es un material y una llamada de dibujo
-MISMO = dict(labra='sillar', hierro='sillar')
+MISMO = dict(labra='sillar', hierro='sillar', talla='sillar')
+# hierros y tallas menudas (gárgolas, garras, canecillos): un solo punto de textura y normales suaves, para compartir vértices
+SOLDADO = ('hierro', 'talla')
 PARCHES = [(0.125, 0.0625), (0.375, 0.0625), (0.625, 0.0625), (0.875, 0.0625)]   # centros (u, v) de las piedras lisas de texturas.py
 PARCHE = (0.2, 0.09)
 azar = random.Random(77)
@@ -30,8 +32,9 @@ LUCES = []               # (punto, radio, rgb lineal): claridad de rendijas y an
 DATOS = dict(antorchas=[], braseros=[], rendijas=[], almenas=[], fijos=[], rompientes=[], agua=[], goteras=[])
 r2 = lambda *v: [round(float(q), 3) for q in v]
 
+TONO = .92              # la piedra de muros y torres, más oscura que los suelos
 PIEDRA, CLARA, OSCURA, RIBETE = 0x8b959e, 0xa3adb5, 0x565f68, 0xd3dce2
-HIERRO, OXIDO, MADERA, HIELO, NEGRO = 0x4a3a34, 0x7c452b, 0x5d4a38, 0xcfe6f2, 0x0b0e12
+HIERRO, OXIDO, MADERA, HIELO, NEGRO = 0x453a35, 0x74492f, 0x5c4a3a, 0xcfe6f2, 0x0b0e12
 JUNTO = 0.15             # la física para la bola a 0,15 m del eje de cada muro: ahí va la cara visible
 
 
@@ -432,6 +435,15 @@ def luz(x, y, z, r=1.8, i=1.6, col=0xc4dcf0):
     LUCES.append((np.array([x, y, z], float), r, color(col) * i))
 
 
+def suelda(p, n, c):
+    """Vértices en el mismo sitio y del mismo color: normal media (si no se anulan, como en una chapa de dos caras)."""
+    q = p.reshape(-1, 3); m = n.reshape(-1, 3)
+    _, inv = np.unique(np.round(np.c_[q * 1e3, c.reshape(-1, 3) * 40]).astype(np.int64), axis=0, return_inverse=True); inv = inv.reshape(-1)
+    s = np.stack([np.bincount(inv, m[:, k]) for k in range(3)], 1); L = np.linalg.norm(s, axis=1, keepdims=True); s = (s / np.maximum(L, 1e-9))[inv]
+    ok = ((s * m).sum(1) > .3)[:, None]
+    return np.where(ok, s, m).reshape(p.shape)
+
+
 def nodo(nombre, que, extras=None, ao=1.0):
     """que: Malla o Pieza. Lo que comparte textura de sillar va en un solo nodo; los demás tipos, con su sufijo.
 
@@ -447,8 +459,10 @@ def nodo(nombre, que, extras=None, ao=1.0):
         P, N, U, K = [], [], [], []
         for m in ms:
             p, n, uv, c = (np.concatenate(v) for v in (m.p, m.n, m.uv, m.c))
-            if m.tipo in ('sillar', 'labra'):
-                c = patina(p, n, c)
+            if m.tipo in SOLDADO:
+                n = suelda(p, n, c); uv = np.broadcast_to(np.array(PARCHES[0]), uv.shape)
+            if m.tipo in ('sillar', 'labra', 'talla'):
+                c = patina(p, n, c * TONO)
             elif m.tipo == 'hierro':
                 c = oxido(p, c)
             if tipo not in ('luz', 'mancha', 'roca'):
@@ -462,11 +476,25 @@ def nodo(nombre, que, extras=None, ao=1.0):
         NODOS[nom] = dict(tipo=tipo, p=p[i], n=n[i], uv=uv[i], c=c[i], t=inv.reshape(-1).astype(np.int32), extras=extras or {}, ao=ao)
 
 
+JUNTOS = {}
+
+
+def comun_a(nombre, tipo):
+    """Malla que llenan varias piezas y sale como un solo nodo (cierra)."""
+    return JUNTOS.setdefault(nombre, Malla(tipo))
+
+
+def cierra():
+    for k, m in JUNTOS.items():
+        nodo(k, m)
+
+
 _n = [0]
 
 
 def pared(pieza, a, b, h, **extras):
     """Muro junto a la pista: se transparenta cuando queda entre la cámara y la bola. a, b: extremos (x, z); h: alto sobre el suelo."""
+    assert 'mancha' not in pieza, 'una mancha en un muro que se aclara escribe profundidad y agujerea la pared'
     nodo(f'vis_wall_{_n[0]:02d}', pieza, dict(seg=r2(*a, *b), h=float(h), **extras)); _n[0] += 1
 
 
