@@ -215,8 +215,7 @@ class Malla:
                 for w in ([b] if pg.contains(b) else partes(g.intersection(b))):
                     for r in ([np.array(b.exterior.coords)[[0, 1, 2]], np.array(b.exterior.coords)[[0, 2, 3]]] if w is b else triangula(w)):
                         r = r[::-1] if cruz2(r) > 0 else r
-                        c = r + (r.mean(0) - r) * .004
-                        h = y(c[:, 0], c[:, 1]) if callable(y) else np.full(3, y)
+                        h = alto_de(y, r) if callable(y) else np.full(3, y)
                         self.tri([np.c_[r[:, 0], h, r[:, 1]]], col(r[:, 0], r[:, 1]).reshape(1, 3, 3) if callable(col) else col)
         return self
 
@@ -259,6 +258,18 @@ class Malla:
         for p, n, uv, c in zip(otra.p, otra.n, otra.uv, otra.c):
             self.p.append((p * e) @ R.T + np.asarray(en, float)); self.n.append(n @ R.T); self.uv.append(uv); self.c.append(c * tono)
         return self
+
+
+ALTURAS = {}             # función -> {(x, z): altura}: los triángulos que comparten un punto comparten su altura, sin rendijas
+
+
+def alto_de(y, r):
+    c = r + (r.mean(0) - r) * .004; h = np.array(y(c[:, 0], c[:, 1]), float); t = ALTURAS.setdefault(y, {})
+    for i, q in enumerate(r):
+        k = (round(q[0], 3), round(q[1], 3)); v = t.setdefault(k, h[i])
+        if abs(v - h[i]) < .02:
+            h[i] = v
+    return h
 
 
 def cruz2(r):
@@ -493,9 +504,10 @@ _n = [0]
 
 
 def pared(pieza, a, b, h, **extras):
-    """Muro junto a la pista: se transparenta cuando queda entre la cámara y la bola. a, b: extremos (x, z); h: alto sobre el suelo."""
+    """Muro junto a la pista: se transparenta cuando queda entre la cámara y la bola. a, b: extremos (x, z); h: alto sobre el suelo.
+    g: medio grueso de lo dibujado; el motor aclara el muro también con la cámara dentro y lo pinta antes que luces y brumas."""
     assert 'mancha' not in pieza, 'una mancha en un muro que se aclara escribe profundidad y agujerea la pared'
-    nodo(f'vis_wall_{_n[0]:02d}', pieza, dict(seg=r2(*a, *b), h=float(h), **extras)); _n[0] += 1
+    nodo(f'vis_wall_{_n[0]:02d}', pieza, dict(seg=r2(*a, *b), h=float(h), g=.32, **extras)); _n[0] += 1
 
 
 def guarda(tmp, raiz):

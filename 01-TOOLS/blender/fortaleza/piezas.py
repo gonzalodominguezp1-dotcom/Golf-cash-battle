@@ -121,7 +121,7 @@ def almenas(P, a, b, y, g=.34, bajo=.42, alto=.5, an=.78, hueco=.55, col=PIEDRA,
         if saetera and an > .6:
             c = (u + u1) / 2
             for f, q in ((pl, c), (trasero, pl.L - c)):
-                f.rect(P['hierro'], q - .035, y + bajo - .02, q + .035, t - .1, h + .006, NEGRO)
+                f.rect(P['hierro'], q - .035, y + bajo - .02, q + .035, t - .1, h + .018, NEGRO)
         if i < n - 1:
             pl.perfil(l, u1, u1 + hueco, [(h + v, y + bajo), (0, y + bajo + .08), (-h - v, y + bajo)], C.vario(CLARA, .08), tapas=False, cerrado=False)
         u = u1 + hueco
@@ -185,8 +185,8 @@ def pinaculo(P, x, y, z, s=.4, h=2.4, col=PIEDRA, garras=True, aguja=.62):
         Q = lambda u, v, w: np.array([x, y, z]) + R @ np.array([u, v, w])
         q = [Q(-a * 1.12, f - g * .35, a * 1.1), Q(a * 1.12, f - g * .35, a * 1.1), Q(0, f + g, a * 1.1)]
         m.tri([q], C.vario(CLARA, .1)); m.tri([[q[1], Q(0, f + g, 0), q[2]], [q[0], q[2], Q(0, f + g, 0)]], col)
-        m.tri([[Q(-a * .45, f * .3, a + .006), Q(a * .45, f * .3, a + .006), Q(a * .45, f * .8, a + .006)], [Q(-a * .45, f * .3, a + .006), Q(a * .45, f * .8, a + .006), Q(-a * .45, f * .8, a + .006)],
-               [Q(-a * .45, f * .8, a + .006), Q(a * .45, f * .8, a + .006), Q(0, f * .98, a + .006)]], OSCURA)
+        m.tri([[Q(-a * .45, f * .3, a + .018), Q(a * .45, f * .3, a + .018), Q(a * .45, f * .8, a + .018)], [Q(-a * .45, f * .3, a + .018), Q(a * .45, f * .8, a + .018), Q(-a * .45, f * .8, a + .018)],
+               [Q(-a * .45, f * .8, a + .018), Q(a * .45, f * .8, a + .018), Q(0, f * .98, a + .018)]], OSCURA)
     b, t = a * .86, h - s * .5
     for k in range(4):
         R = C.giro(k * math.pi / 2)
@@ -232,7 +232,7 @@ def gargola(P, x, y, z, ry, e=1.0):
     P.pon(_garg, (x, y, z), ry, e)
 
 
-def ventana(P, pl, u, v, an, al, w=0.0, fondo=.34, luz=None, barrotes=True, derrame=True, marco=.13, oxido=True, manchas=None):
+def ventana(P, pl, u, v, an, al, w=0.0, fondo=.3, luz=None, barrotes=True, derrame=True, marco=.13, oxido=True, manchas=None):
     """Lo que rodea un hueco ya recortado en la pared: jambas, fondo, marco, barrotes. Devuelve el hueco (para recortarlo)."""
     k = 4 if an > .5 else 2
     g = ojiva(u, v, an, v + al, an * .85, k)

@@ -8,7 +8,7 @@ import comun as C
 import piezas as Z
 import trazado as T
 from comun import CLARA, HIERRO, JUNTO, MADERA, OSCURA, OXIDO, PIEDRA, Pieza, Plano, medio, ojiva
-from interior import arco_reja, pano
+from interior import alfeizar, arco_reja, pano
 
 J = JUNTO
 SUELO, CIMA = T.H_BASE, T.H_CIMA
@@ -43,19 +43,19 @@ def construye():
     M = C.comun_a('nocast_lod1_manchas_dentro', 'mancha')
     yo = 5.05                                          # alto de la fachada norte: tapa el fondo de la cima
     # norte: entre las dos bocas, y el paño de la derecha del todo
-    P = Pieza(); pl = Plano((-7.8, 9 + J), (6.2, 9 + J)); L = pl.L
-    vanos = [(1.35, 1.25), (4.1, 1.5), (7.0, 1.7), (9.9, 1.5), (12.65, 1.25)]
+    P = Pieza(); pl = Plano((-7.8 - J, 9 + J), (6.2 + J, 9 + J)); L = pl.L
+    vanos = [(1.5, 1.25), (4.25, 1.5), (7.15, 1.7), (10.05, 1.5), (12.8, 1.25)]
     fachada(P, None, pl, yo - .55, vanos, piso=False)      # sin manchas: se aclara a menudo y flotarían
     Z.mensulas(P, pl, 0, L, yo - .5, .24, .5, .6)
     s = P['sillar']; s.cara([pl.P(0, yo - .5, .24), pl.P(L, yo - .5, .24), pl.P(L, yo - .5, -.65), pl.P(0, yo - .5, -.65)], CLARA)
     f = lambda pl, u, w: tuple(pl.P(u, 0, w)[[0, 2]])
     Z.almenas(P, f(pl, .1, .08), f(pl, L - .1, .08), yo - .5, .3, .36, .42)
-    for u in (2.72, 5.55, 8.45, 11.3):
+    for u in (2.87, 5.7, 8.6, 11.43):
         tea(P, pl, u)
     C.pared(P, (-7.8, 9), (6.2, 9), 3.2)
     # bocas de la galería y de la mazmorra: arco sobre el hueco
     P = Pieza(); s, l = P['sillar'], P['labra']
-    for a, b, im, h, x0, x1 in ((-10.2 + J, -7.8 - J, 2.6, 1.0, -10.2, -7.8), (6.2 + J, 8.8 - J, 2.6, 1.05, 6.2, 10.8)):
+    for a, b, im, h, x0, x1 in ((-10.2 + J, -7.8 - J, 2.6, 1.0, -10.2, -7.8 - J), (6.2 + J, 8.8 - J, 2.6, 1.05, 6.2 + J, 10.8)):
         pl = Plano((x0, 9 + J), (x1, 9 + J)); c = (a + b) / 2 - x0
         pl.panel(s, box(0, 2.6, x1 - x0, yo - .5).difference(ojiva(c, 1, b - a, im, h, 7)), 0, PIEDRA, 1.1)
         pl.cantos(s, ojiva(c, 2.6, b - a, im, h, 7), -.45, 0, OSCURA, hueco=True, sin_base=2.6)
@@ -63,7 +63,7 @@ def construye():
         Z.mensulas(P, pl, 0, x1 - x0, yo - .5, .24, .5, .6); s.cara([pl.P(0, yo - .5, .24), pl.P(x1 - x0, yo - .5, .24), pl.P(x1 - x0, yo - .5, -.4), pl.P(0, yo - .5, -.4)], CLARA)
         Z.almenas(P, f(pl, .1, .08), f(pl, x1 - x0 - .1, .08), yo - .5, .3, .36, .42)
     C.nodo('vis_bocas', P)
-    P = Pieza(); pl = Plano((8.8, 9 + J), (9.62, 9 + J)); pl.rect(P['sillar'], 0, SUELO - .02, pl.L, 2.6, 0, PIEDRA); C.pared(P, (8.8, 9), (10.8, 9), 2.4)
+    P = Pieza(); pl = Plano((8.8 - J, 9 + J), (9.62, 9 + J)); pl.rect(P['sillar'], 0, SUELO - .02, pl.L, 2.6, 0, PIEDRA); C.pared(P, (8.8, 9), (10.8, 9), 2.4)
     P = Pieza(); d = np.array([1, 1]) / math.sqrt(2) * J * np.array([-1, 1])
     pl = Plano((9.61 + d[0], 9.01 + d[1]), (11 + d[0], 10.4 + d[1])); fachada(P, M, pl, Y_PATIO, [(.98, .95)], piso=False); C.pared(P, (9.61, 9.01), (11, 10.4), 4.5)
     # oeste, este y sur
@@ -72,7 +72,7 @@ def construye():
     C.pared(P, (-10.2, 19.2), (-10.2, 9), 4.5)
     P = Pieza(); pl = Plano((11 - J, 10.35), (11 - J, 19.25)); fachada(P, M, pl, Y_PATIO, [(1.4, 1.3), (4.3, 1.7), (7.3, 1.5)]); tea(P, pl, 2.85); tea(P, pl, 5.8)
     Z.cadena(P, Z.catenaria(pl.P(5.4, 3.1, .06), pl.P(6.4, 3.1, .06), .5), .13); C.pared(P, (11, 10.4), (11, 19.2), 4.5)
-    for a, b, vanos in ((9.4, 1.9, [(1.6, 1.4), (4.6, 1.6)]), (-1.9, -8.4, [(1.9, 1.5), (4.9, 1.4)])):
+    for a, b, vanos in ((9.4, 1.95, [(1.6, 1.4), (4.6, 1.6)]), (-1.95, -8.4, [(1.85, 1.5), (4.85, 1.4)])):
         P = Pieza(); pl = Plano((a, 20.81 - J), (b, 20.81 - J)); fachada(P, M, pl, Y_PATIO, vanos)
         Z.antorcha(P, pl, 6.7 if a > 0 else .6, 2.75); C.pared(P, (a, 20.81), (b, 20.81), 4.5)
     for a, b, d in (((-8.4, 20.81), (-10.2, 19.2), (.1, -.11)), ((11, 19.2), (9.4, 20.81), (-.11, -.1))):
@@ -107,13 +107,13 @@ def pretil(P, a, b, y, alto=.95, g=.3):
 
 def cima(M):
     x0, x1, zn, zs = -4.5, 4.5, .2, 8.2
-    for a, b in (((x0, zs), (x0, zn)), ((x1, zn), (x1, zs))):
+    for a, b in (((x0, zs), (x0, zn + .17)), ((x1, zn + .17), (x1, zs))):
         P = Pieza(); pretil(P, a, b, CIMA, 1.15)
         C.pared(P, a, b, 1.3)
     # sur: espalda de la fachada del patio, con hornacinas
     P = Pieza(); pl = Plano((x1, zs - J), (x0, zs - J)); hs = []
     for u in (1.5, 4.5, 7.5):
-        g = ojiva(u, CIMA + .02, 1.0, CIMA + .85, .62, 5); hs.append(g); pl.cantos(P['labra'], g, -.35, 0, OSCURA, hueco=True, sin_base=CIMA + .02); pl.panel(P['sillar'], g, -.35, OSCURA, 9)
+        g = ojiva(u, CIMA + .02, 1.0, CIMA + .85, .62, 5); hs.append(g); pl.cantos(P['labra'], g, -.35, 0, OSCURA, hueco=True, sin_base=CIMA + .02); pl.panel(P['sillar'], g, -.35, OSCURA, 9); alfeizar(P, pl, u, CIMA + .02, 1.0, .35)
     pano(P, pl, 0, CIMA - .02, 9, 5.05 - .5, hs); Z.imposta(P, pl, 0, 9, 4.0, .08, .14, tapas=False); C.pared(P, (x0, zs), (x1, zs), 2.0)
     # norte: los dos trozos a los lados del puente
     for a, b in ((-4.5, -3.8), (3.6, 4.5)):
@@ -122,7 +122,6 @@ def cima(M):
     P = Pieza(); s = P['sillar']
     s.cara([(-6.0, CIMA + .3, .2), (-6.0, CIMA + .3, 9), (-4.65, CIMA + .3, 9), (-4.65, CIMA + .3, .2)], OSCURA)
     s.cara([(4.65, CIMA + .3, .2), (4.65, CIMA + .3, 9), (6.2, CIMA + .3, 9), (6.2, CIMA + .3, .2)], OSCURA)
-    pl = Plano((-5.95, 9), (-5.95, .2)); pl.rect(s, 0, CIMA + .3, 8.8, 3.35, 0, PIEDRA)
     pl = Plano((6.1, .2), (6.1, 9)); pl.rect(s, 0, CIMA + .3, 8.8, 4.65, 0, PIEDRA)
     pl = Plano((-4.65, 8.9), (-6.05, 8.9)); pl.rect(s, 0, CIMA, 1.4, 4.55, 0, PIEDRA); pl = Plano((6.2, 8.9), (4.65, 8.9)); pl.rect(s, 0, CIMA, 1.55, 4.55, 0, PIEDRA)
     # grieta: caras de los macizos que dan al puente
