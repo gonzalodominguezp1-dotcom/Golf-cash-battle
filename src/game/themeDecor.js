@@ -461,6 +461,27 @@ export const THEME_DECOR = {
       b: { iron: 0x68727c, rust: 0x8f5c42, frost: 0xbfe2f4, glow: 0x86bcd8 },
     },
   },
+  // La Plaza de Las Ventas: almagre de la barrera, albero, papel rizado y los paños de torear. El rosa del capote marca solo lo
+  // que lanza la bola; el rojo de la muleta, solo lo que cierra el paso. Sin `walls`: la barrera es del modelo
+  ventas: {
+    // los campos propios de cada pieza los explica assets/ventasPiezas.js. papel, palo y acero: banderillas; granito: bolardos
+    obstacles: {
+      kind: 'toro', colors: [0xc8102e, 0xf2c230, 0x1f7a3a], body: 0x191210, trim: 0xe4d6b4, wood: 0xb98a55, warn: [0xc8102e, 0xf2efe6], glow: 0, warnGlow: 0,
+      pelo: 0x191210, lomo: 0x2b1c13, hocico: 0x2a2220, polvo: 0xb08a55, cuerno: 0xe4d6b4, punta: 0x1d1815, pezuna: 0x17120f,
+      divisas: [[0xc8102e, 0xf2c230], [0x1f7a3a, 0xf2efe6], [0x1d4fa3, 0xf2efe6]],
+      papel: [[0xc8102e, 0xf4bd17, 0xf4bd17, 0xc8102e], [0xf5f1e8, 0xc8102e], [0x12833f, 0xf5f1e8]],
+      palo: 0xb98a55, acero: 0xb9bec4, granito: 0x9b968e,
+    },
+    // sin aro: la acera llega hasta el filo del hoyo
+    cupRim: { plain: true, kind: 'sunburst', ring: 0x7c2a20, ringGlow: 0, a: 0xb5202a, b: 0xe0ad32, c: 0xc65a3c, tip: 0xf1ece0, glow: 0.1, pulse: 0 },
+    mill: { kind: 'muleta', cloth: 0xb3121d, hem: 0x8a0d17, wood: 0xa87845, cord: 0xcdb88c },
+    // tablones de carpintería de plaza, pintados de almagre en los cantos
+    ramp: { kind: 'timber', slab: 0.06, inset: 0.05, speed: 0.7, deck: 0xb08757, edge: 0x7c2a20, under: 0x3a2118, support: 0x7c2a20, arrow: 0xf1ece0, arrowGlow: 0.05, accent: 0xe0ad32, accentGlow: 0, stripeA: 0xf1ece0, stripeB: 0x7c2a20, seam: 0x6d4f31 },
+    // out: el rosa del capote; lining: el vuelto amarillo; stitch: los pespuntes
+    boost: { kind: 'capote', out: 0xe8407f, lining: 0xe9ae24, stitch: 0xffe3ef, base: 0xd0467e, baseAlt: 0xa93263, arrow: 0xf6ecd2, arrowEdge: 0xe0b03a, frame: 0xe0b03a, frameAlt: 0xb98a26, accent: 0xe0b03a, speed: 1.4, glow: 0.05, pulse: false },
+    // albero regado y pisado: oscuro, liso y con algún terrón
+    bunker: { kind: 'barro', snow: false, tint: 0x7d5d3f, glow: 0, glowColor: 0xffe2b4, height: 0.025, rim: 0.7, damp: [0.55, 1.5], grain: [0.2, 60], deco: { shape: 'pebble', density: 0.05, size: 0.035, scale: 3, a: 0x94734f, b: 0x57402b }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
   // La Gran Operación: juguete de plástico y látex. Verde claro = empuja; amarillo y negro = foso
   operacion: {
     // colors: glóbulos rojos; body: hueso; trim: acero; wood: la otra mitad de las píldoras; warn: tonos de hueso, sin rayas de aviso

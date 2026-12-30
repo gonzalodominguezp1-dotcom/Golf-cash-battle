@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { WALL_HALF } from '../../physics.js';
 import { DecorBuilder, decorLevel, glowLambert } from './decorKit.js';
 import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
+import { TORO_TOP, VENTAS_BUDGET, makeBanderilla, makeBolardo, makeToro } from './ventasPiezas.js';
 
 // Obstáculos de pista por tema: setas rebotadoras, aspas giratorias y bloques móviles. SOLO ASPECTO: la física no lee
 // nada de aquí. Los coloca course.js (visto bueno del 2026-12-01).
@@ -27,6 +28,8 @@ import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
 //   prison    basa de pilar gótico / barra con dos bolas de hierro encadenadas a un poste / según la planta del bloque: reja
 //             de barrotes (más ancho que hondo), hoja de péndulo en media luna (más hondo que ancho; su vara la cuelga
 //             fortaleza.js) o espectro preso (casi cuadrado). Más altos que los demás. El filo de escarcha marca el golpe
+//   toro      (La Plaza de Las Ventas) bolardo de granito / banderilla de papel rizado / toro. Son de ventasPiezas.js: varias
+//             mallas con luz física, y el toro se anima con userData.update(t). La ficha también vale con kind 'banderilla'
 //   surgery   glóbulo rojo con otro inclinado encima / fémur sobre una férula de aviso, con un tornillo de cirugía en el
 //             eje / cápsula de medicina de dos colores, tumbada a lo largo del lado mayor
 // - Lo que se ve es lo que choca: a la altura de la bola la seta mide su radio (como mucho, 4 cm de hueco); el aspa, su
@@ -39,7 +42,7 @@ import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
 // - El aspa lleva siempre dos colores de aviso (`warn`) a tramos simétricos, para leer el giro en todos los temas.
 // - Sin rng: las irregularidades salen del índice. La calidad solo cambia las caras.
 
-export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine', 'rune', 'arcade', 'mansion', 'ship', 'prison', 'surgery'];
+export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine', 'rune', 'arcade', 'mansion', 'ship', 'prison', 'toro', 'surgery'];
 export const OBSTACLE_CALLS = 1;
 /**
  * Tope de triángulos por pieza. Antes, en todas las calidades: seta 2.740 (2.540 con lava), aspa 364 y bloque 24, en
@@ -61,6 +64,8 @@ export const MOVER_TOP = 0.52;
 const MANSION_BUDGET = { bumper: BUMPER_BUDGET, spinner: { low: 1900, medium: 2900, high: 3300 }, mover: { low: 1200, medium: 1200, high: 1200 } };
 const MANSION_GHOST_H = 1.05;
 const PRISON_BUDGET = { bumper: BUMPER_BUDGET, spinner: { low: 900, medium: 1100, high: 1400 }, mover: { low: 900, medium: 900, high: 900 } };
+const isVentas = (style) => style?.kind === 'toro' || style?.kind === 'banderilla';
+const VENTAS_PIECES = { bumper: VENTAS_BUDGET.bolardo, spinner: VENTAS_BUDGET.banderilla, mover: VENTAS_BUDGET.toro };
 // superficies lisas (glóbulos, hueso y cápsula): más caras que las piezas de caras planas
 const SURGERY_BUDGET = { bumper: BUMPER_BUDGET, spinner: { low: 1000, medium: 1400, high: 1900 }, mover: { low: 520, medium: 520, high: 520 } };
 /** Bloques de la familia prison: hasta dónde llegan (la vara del péndulo sigue desde ahí). */
@@ -69,9 +74,9 @@ export const PRISON_TOP = 1.2;
 export const PILLAR_BASE_H = 0.8;
 /** Alto de la seta y del bloque de una familia (style = theme.decor.obstacles): también, hasta dónde tapan la bola. */
 export const bumperTop = (style, r) => (style?.kind === 'mansion' ? BUMPER_BASE_H + r * 1.2 : style?.kind === 'prison' ? PILLAR_BASE_H : bumperHeight(r));
-export const moverTop = (style) => (style?.kind === 'mansion' ? MANSION_GHOST_H : style?.kind === 'prison' ? PRISON_TOP : MOVER_TOP);
+export const moverTop = (style) => (style?.kind === 'mansion' ? MANSION_GHOST_H : style?.kind === 'prison' ? PRISON_TOP : isVentas(style) ? TORO_TOP : MOVER_TOP);
 /** Tope de triángulos de una pieza ('bumper' | 'spinner' | 'mover') de una familia. */
-export const obstacleBudget = (style, piece) => (style?.kind === 'mansion' ? MANSION_BUDGET : style?.kind === 'prison' ? PRISON_BUDGET : style?.kind === 'surgery' ? SURGERY_BUDGET : { bumper: BUMPER_BUDGET, spinner: SPINNER_BUDGET, mover: MOVER_BUDGET })[piece];
+export const obstacleBudget = (style, piece) => (style?.kind === 'mansion' ? MANSION_BUDGET : style?.kind === 'prison' ? PRISON_BUDGET : isVentas(style) ? VENTAS_PIECES : style?.kind === 'surgery' ? SURGERY_BUDGET : { bumper: BUMPER_BUDGET, spinner: SPINNER_BUDGET, mover: MOVER_BUDGET })[piece];
 
 const TAU = Math.PI * 2;
 const SIDES = { low: 16, medium: 20, high: 28 };
@@ -2439,6 +2444,7 @@ const mainOf = (style, index) => style.colors[index % style.colors.length];
 
 /** Seta rebotadora con el pie en el origen. r = radio de choque. style = theme.decor.obstacles. */
 export function makeBumper({ r, level, style: ficha, index = 0 }) {
+  if (isVentas(ficha)) return makeBolardo({ r, level, style: ficha, top: bumperTop(ficha, r) });
   const b = new DecorBuilder(), style = styleOf(ficha);
   BUMPERS[familyOf(style)](b, r, bumperTop(style, r), style, mainOf(style, index), decorLevel(level), index);
   return finish(b, 'obstacle-bumper', level);
@@ -2449,6 +2455,7 @@ export function makeBumper({ r, level, style: ficha, index = 0 }) {
  * choque (el de las paredes salvo que el aspa lleve el suyo: course.spinners[i].half, la barra de futbolín).
  */
 export function makeSpinner({ len, level, style: ficha, index = 0, half = WALL_HALF }) {
+  if (isVentas(ficha)) return makeBanderilla({ len, level, style: ficha, index, half });
   const b = new DecorBuilder(), style = styleOf(ficha);
   SPINNERS[familyOf(style)](b, len, style, mainOf(style, index), decorLevel(level), half);
   return finish(b, 'obstacle-spinner', level);
@@ -2459,6 +2466,7 @@ export function makeSpinner({ len, level, style: ficha, index = 0, half = WALL_H
  * axis (por dónde se mueve) solo los usa la vagoneta: su dibujo y las caras que llevan ruedas.
  */
 export function makeMover({ w, d, style: ficha, index = 0, level = 'low', axis = 'x' }) {
+  if (isVentas(ficha)) return makeToro({ w, d, style: ficha, index, level, axis });
   const b = new DecorBuilder(), style = styleOf(ficha);
   MOVERS[familyOf(style)](b, w, d, style, mainOf(style, index), 'low', index, axis);
   return finish(b, 'obstacle-mover', level);

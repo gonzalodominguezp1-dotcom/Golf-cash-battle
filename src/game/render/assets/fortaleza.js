@@ -140,7 +140,25 @@ function makeRods(course, top) {
 const NEAR_CUP = 9; // m
 /** ¿Mira la cámara hacia ese punto desde arriba (más de unos 35°)? */
 const steep = (eye, p) => eye.y - p.y > 0.7 * Math.hypot(eye.x - p.x, eye.z - p.z);
-function makeHeights(root, course) {
+/** Paños de las mallas de más de `min` m²: [ax, ay, az, bx, ..., cz, ...] en el mundo. Bastan para saber si algo tapa la vista. */
+function panes(meshes, min = 0.02) {
+  const out = [], v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], e = new THREE.Vector3(), f = new THREE.Vector3();
+  for (const o of meshes) {
+    const p = o.geometry.attributes.position, idx = o.geometry.index, n = (idx ?? p).count;
+    for (let i = 0; i < n; i += 3) {
+      v.forEach((q, k) => q.fromBufferAttribute(p, idx ? idx.getX(i + k) : i + k).applyMatrix4(o.matrixWorld));
+      if (e.subVectors(v[1], v[0]).cross(f.subVectors(v[2], v[0])).length() / 2 > min) for (const q of v) out.push(q.x, q.y, q.z);
+    }
+  }
+  return new Float32Array(out);
+}
+/**
+ * reach: más lejos de la bola, nada se aclara por ella (la presentación por fuera).
+ * exact: solo se aclara lo que tapa la bola con un paño de verdad, y no por estar la cámara dentro de su caja (una plaza redonda
+ * o un túnel la llenan de aire). Los nodos con el mismo `pieza` en sus extras (uno por material) se aclaran juntos.
+ */
+export function makeHeights(root, course, { onFade = null, reach = Infinity, exact = false } = {}) {
+  const clear = exact ? 0 : ALTO.clear; // lo exacto desaparece del todo: un velo pegado a la cámara ensucia la vista
   const list = [], own = [], taken = new Set();
   root.updateMatrixWorld(true);
   root.traverse((node) => {
@@ -157,7 +175,10 @@ function makeHeights(root, course) {
     });
     if (!meshes.length) return;
     own.push(...mats.values());
-    list.push({ name: node.name, meshes, mats: [...mats].map(([from, mat]) => ({ mat, base: from.opacity, write: from.depthWrite })), box: new THREE.Box3().setFromObject(node), opacity: null });
+    const parts = [...mats].map(([from, mat]) => ({ mat, base: from.opacity, write: from.depthWrite })), box = new THREE.Box3().setFromObject(node), pieza = node.userData.pieza;
+    const mate = pieza && list.find((s) => s.pieza === pieza);
+    if (mate) { mate.meshes.push(...meshes); mate.mats.push(...parts); mate.box.union(box); return; }
+    list.push({ name: node.name, pieza, meshes, mats: parts, box, opacity: null });
   });
   const spot = ([x, z]) => new THREE.Vector3(x, groundHeight(course, x, z) + 0.1, z), cup = spot(course.cup);
   const route = [course.tee, ...(course.waypoints ?? []), ...(course.movers ?? []).map((m) => [m.x, m.z]), ...(course.portals ?? []).flatMap((p) => [p.a, p.b])].map(spot);
@@ -167,18 +188,41 @@ function makeHeights(root, course) {
     ray.direction.subVectors(to, eye).normalize();
     return !!ray.intersectBox(box, hit) && hit.distanceTo(eye) < to.distanceTo(eye);
   };
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), side = new THREE.Vector3(), aim = new THREE.Vector3(), seen = new THREE.Vector3(1e9, 0, 0), seenAt = new THREE.Vector3();
+  if (exact) for (const s of list) { s.panes = panes(s.meshes); s.hides = false; }
+  /** ¿Hay un paño entre la cámara y la bola? Mira al centro y a los dos lados: basta con que se tape más de uno. */
+  const hides = (s) => {
+    let n = 0;
+    side.set(at.z - eye.z, 0, eye.x - at.x).normalize();
+    for (const k of [0, 0.22, -0.22]) {
+      if (!covers(s.box, aim.copy(at).addScaledVector(side, k))) continue; // deja puesto ray
+      const far = aim.distanceTo(eye) - 0.15, p = s.panes;
+      for (let i = 0; i < p.length; i += 9) {
+        A.fromArray(p, i); B.fromArray(p, i + 3); C.fromArray(p, i + 6);
+        if (ray.intersectTriangle(A, B, C, false, hit) && hit.distanceTo(eye) < far) { n++; break; }
+      }
+    }
+    return n > 1;
+  };
   return {
     list,
     update(ball, cam, overview) {
       if (cam) eye.set(cam.x, cam.y, cam.z);
       if (ball) at.set(ball.x, ball.y, ball.z);
       const cupCounts = cam && (overview ? steep(eye, cup) : ball && Math.hypot(ball.x - cup.x, ball.z - cup.z) < NEAR_CUP);
+      const close = ball && eye.distanceTo(at) < reach;
+      if (exact && close && (seen.distanceToSquared(eye) > 0.0025 || seenAt.distanceToSquared(at) > 0.0025)) { // con todo quieto, vale lo ya mirado
+        seen.copy(eye);
+        seenAt.copy(at);
+        for (const s of list) s.hides = hides(s);
+      }
       for (const s of list) {
         const goal = !cam ? ALTO.solid
-          : s.box.containsPoint(eye) || (cupCounts && covers(s.box, cup)) || (ball && covers(s.box, at)) ? ALTO.clear
+          : (exact ? close && s.hides : s.box.containsPoint(eye) || (close && covers(s.box, at))) || (cupCounts && (!exact || overview) && covers(s.box, cup)) ? clear
           : overview && route.some((p) => steep(eye, p) && covers(s.box, p)) ? ALTO.map : ALTO.solid;
         if (s.opacity === goal) continue;
         s.opacity = s.opacity === null || Math.abs(goal - s.opacity) < 0.01 ? goal : s.opacity + (goal - s.opacity) * 0.16;
+        onFade?.(s);
         const solid = s.opacity > 0.95;
         for (const { mat, base, write } of s.mats) { mat.opacity = base * s.opacity; mat.depthWrite = write && solid; }
         for (const o of s.meshes) o.renderOrder = solid ? -1 : 6; // enteras, antes que luces y brumas (como los muros gruesos, course.js)

@@ -12,13 +12,14 @@ import { THEMES, themeOf } from './themes.js';
 import { buildEnvironment, courseBounds } from './render/environment.js';
 import { buildCourse, loadFlagTextures } from './render/course.js';
 import { preloadCourseModel, waitCourseModel } from './render/courseModel.js';
-import { modelFarOf } from './render/courseModelRules.js';
+import { modelFarOf, modelSpecOf } from './render/courseModelRules.js';
 import { createMinimap } from './render/minimap.js';
 import { createCyberFx } from './render/cyberpunkFx.js';
 import { ballPose, groundHeight, surfaceHeight } from './render/terrain.js';
 import { fitWall } from './render/skins/wallFit.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { SoftAoPass } from './render/aoPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { guardBloom } from './render/finite.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -48,6 +49,7 @@ import { reducedMotion } from './render/skins/fxRules.js';
 import { recoverEnvironment } from './render/contextRecovery.js';
 import { cineTimes, createRouletteCine } from './render/rouletteCine.js';
 import { setWindField } from './render/assets/wind.js';
+import { createVentasSound } from './audio/ventasObstaculos.js';
 import { createFortalezaSound } from './audio/fortalezaObstaculos.js';
 import { createMonitor } from './audio/operacionMonitor.js';
 import { crowdCheer, setAmbient, setAmbientPlace, setCharge, setMusicTension, setRolling, setSfxSet, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
@@ -56,6 +58,7 @@ import { crowdCheer, setAmbient, setAmbientPlace, setCharge, setMusicTension, se
 export const WARM_GPU = true;
 const WARM_CAP_MS = 6000;
 const INTRO_SECONDS = 2.2;
+const INTRO_SHOW = 0.5; // parte de la entrada que se lleva la presentación propia del modelo (course.model.intro), si la trae
 const CINE_TICKS = Math.round(cineTimes(false).total / DT); // en vivo, los bots esperan a que caiga la bola de La Ruleta
 const FOLLOW_DIST = 3.2;
 const FOLLOW_HEIGHT = 1.45;
@@ -171,6 +174,7 @@ export class GolfGame {
       if (this.disposed) return;
       // el reflejo PMREM vive en un render target: su contenido se perdió; se dibuja de nuevo y se reasigna a la escena
       this.envMap = recoverEnvironment({ scene: this.scene, envMap: this.envMap, make: () => this.#makeEnvMap() });
+      if (this.theme?.skyEnv && this.scene) this.scene.environment = this.#makeSkyEnv(this.scene, this.theme) ?? this.scene.environment;
       this.renderer.shadowMap.needsUpdate = true;
     });
     // indicador del hoyo: se ve a través de las paredes y, si queda fuera de pantalla, apunta hacia él
@@ -229,7 +233,8 @@ export class GolfGame {
     }
     setSfxSet(themeOf(course).sfxSet ?? null); // efectos propios del tema del hoyo
     // La Fortaleza de los Espectros: oído de sus obstáculos y de sus interiores (null en los demás hoyos)
-    this.fortSound = themeOf(course).sfxSet === 'fortaleza' ? createFortalezaSound(course, (name, vol, x, z) => sfx.obstacle(name, vol, this.#panTo(x, z))) : null;
+    this.fortSound = themeOf(course).sfxSet === 'fortaleza' ? createFortalezaSound(course, (name, vol, x, z) => sfx.obstacle(name, vol, this.#panTo(x, z)))
+      : themeOf(course).sfxSet === 'ventas' ? createVentasSound(course, (name, vol, x, z) => sfx.obstacle(name, vol, this.#panTo(x, z))) : null;
     // La Gran Operación: cada toque de muro es un «pi» del monitor (null en los demás hoyos)
     this.monitor = themeOf(course).sfxSet === 'operacion' ? createMonitor() : null;
     sfx.cutFlatline();
@@ -508,6 +513,7 @@ export class GolfGame {
     this.genericFx = { hit: fx.hit === 'generic', wall: fx.wall === 'generic', lip: !fx.lip, sink: fx.sink === 'generic' };
     this.course = course;
     this.theme = themeOf(course);
+    this.introShow = modelSpecOf(course)?.intro ?? null;
     this.#applyBloom(this.theme);
     this.#applyQuality();
   }
@@ -997,6 +1003,7 @@ export class GolfGame {
     try {
       if (this.usePost) {
         this.renderPass.scene = this.scene;
+        if (this.aoPass) this.aoPass.scene = this.scene;
         this.composer.render(0);
       } else renderer.render(this.scene, this.camera);
     } finally {
@@ -1035,6 +1042,8 @@ export class GolfGame {
       old.renderTarget1.dispose();
       old.renderTarget2.dispose();
       this.bloom?.dispose();
+      this.aoPass?.dispose();
+      this.aoPass = null;
     }
     this.composerSamples = samples;
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples }));
@@ -1044,6 +1053,17 @@ export class GolfGame {
     this.composer.addPass(this.renderPass);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+  }
+
+  /** Oclusión ambiental (theme.ao, solo en Alto): el pase se crea la primera vez que hace falta. */
+  #applyAo() {
+    const on = !!this.theme?.ao && getQuality() === 'high' && !this.course?.race;
+    if (on && !this.aoPass) {
+      this.aoPass = new SoftAoPass(this.camera);
+      this.composer.insertPass(this.aoPass, 1); // tras la escena y antes del resplandor
+      this.#resize();
+    }
+    if (this.aoPass) this.aoPass.enabled = on;
   }
 
   #setPixelRatio(pr) {
@@ -1061,6 +1081,7 @@ export class GolfGame {
       this.#resize();
     }
     this.bloom.enabled = q.bloom;
+    this.#applyAo();
     this.usePost = this.#wantsPost(this.theme);
     this.renderer.shadowMap.enabled = q.shadows;
     const type = q.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
@@ -1398,6 +1419,21 @@ export class GolfGame {
     return new THREE.PMREMGenerator(this.renderer).fromScene(new RoomEnvironment(), 0.04).texture;
   }
 
+  /** Reflejos del cielo del propio mapa (theme.skyEnv): azul por arriba, el sol en su sitio y el suelo por abajo. */
+  #makeSkyEnv(scene, theme) {
+    const sky = scene.getObjectByName('cielo');
+    if (!sky) return null;
+    const from = new THREE.Scene(), geo = new THREE.CircleGeometry(170, 32), mat = new THREE.MeshBasicMaterial({ color: theme.skyEnv.ground ?? theme.groundMid });
+    const ground = new THREE.Mesh(geo, mat), copy = new THREE.Mesh(sky.geometry, sky.material);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -3;
+    from.add(copy, ground);
+    const pmrem = new THREE.PMREMGenerator(this.renderer), texture = pmrem.fromScene(from, 0.02, 0.1, 400).texture;
+    geo.dispose();
+    mat.dispose();
+    return texture;
+  }
+
   /** Reflejos (PMREM, uno por partida), recorte de luces, límites y lo que es del hoyo (statics). */
   #stageFinish(st, marks = false) {
     const scene = st.scene;
@@ -1409,8 +1445,9 @@ export class GolfGame {
       if (marks) perf.mark('pmrem:start', { cached: !!this.envMap });
       this.envMap ??= this.#makeEnvMap();
       if (marks) perf.mark('pmrem:end');
-      scene.environment = this.envMap;
-      scene.environmentIntensity = 0.12;
+      const own = st.theme.skyEnv ? this.#makeSkyEnv(scene, st.theme) : null;
+      scene.environment = own ?? this.envMap;
+      scene.environmentIntensity = own ? st.theme.skyEnv.intensity ?? 0.4 : 0.12;
     }
     // cada luz puntual encarece todos los materiales: solo las más fuertes
     const points = [];
@@ -1761,8 +1798,12 @@ export class GolfGame {
     } else if (this.intro < 1) {
       // venimos de la secuencia de La Ruleta: el movimiento sale desde donde quedó la cámara (sin corte)
       const a = this.introFrom ?? this.#overviewTarget(), f = this.#followTarget();
-      const k = ease(Math.max(0, (this.intro - (this.introFrom ? 0.05 : 0.35)) / (this.introFrom ? 0.95 : 0.65)));
-      target = { pos: a.pos.clone().lerp(f.pos, k), look: a.look.clone().lerp(f.look, k) };
+      // el modelo trae su propia presentación (course.model.intro): la primera mitad, y luego la de siempre
+      const show = this.introFrom ? null : this.introShow, at = show ? Math.max(0, (this.intro - INTRO_SHOW) / (1 - INTRO_SHOW)) : this.intro;
+      const k = ease(Math.max(0, (at - (this.introFrom ? 0.05 : 0.35)) / (this.introFrom ? 0.95 : 0.65)));
+      if (show && this.intro < INTRO_SHOW) {
+        target = { pos: new THREE.Vector3(...show.from).lerp(new THREE.Vector3(...show.to), ease(this.intro / INTRO_SHOW)), look: new THREE.Vector3(...show.look) };
+      } else target = { pos: a.pos.clone().lerp(f.pos, k), look: a.look.clone().lerp(f.look, k) };
       snap = true;
     } else if (this.sunk) target = this.#celebrateTarget();
     else if (this.overview) target = this.#overviewTarget();
@@ -2485,7 +2526,7 @@ export class GolfGame {
     const realDt = Math.min(this.clock.getDelta(), 0.1);
     if (this.course?.cine && this.courseView && this.cineFor !== this.course && this.intro < 1) this.#startCine();
     if (this.cine) { if (!this.paused) this.#stepCine(realDt); }
-    else if (this.intro < 1) this.intro = Math.min(1, this.intro + realDt / (this.introFrom ? INTRO_SECONDS * 1.5 : INTRO_SECONDS));
+    else if (this.intro < 1) this.intro = Math.min(1, this.intro + realDt / (this.introFrom ? INTRO_SECONDS * 1.5 : this.introShow ? INTRO_SECONDS / (1 - INTRO_SHOW) : INTRO_SECONDS));
     if (this.intro >= 1) this.introFrom = null;
     this.timeScale += ((this.#willSinkSoon() ? SLOWMO : 1) - this.timeScale) * damp(this.timeScale > 0.6 ? 14 : 5, realDt);
     // la cámara lenta solo estira el tiempo: la física sigue a paso fijo y el servidor ve los mismos pasos
@@ -2662,7 +2703,7 @@ export class GolfGame {
       const boost = !!onBoost(this.course, this.ball.x, this.ball.z);
       if (boost && !this.wasOnBoost) {
         this.skinFx.onBoost(pos);
-        sfx.boost();
+        sfx.cape(); // el turbo de siempre, o el capote en Las Ventas
         this.particles.puff(pos, 0x5fd0ff, 10, 1.4, 0.2);
         if (this.race) this.fovKick = 9; // el turbo abre un poco la vista
       }
@@ -2828,6 +2869,7 @@ export class GolfGame {
     this.#updateShadows(pose);
     if (this.usePost) {
       this.renderPass.scene = this.scene;
+      if (this.aoPass) this.aoPass.scene = this.scene;
       this.composer.render(realDt);
     } else this.renderer.render(this.scene, this.camera);
     this.minimap?.update(this, () => this.#notCourse());

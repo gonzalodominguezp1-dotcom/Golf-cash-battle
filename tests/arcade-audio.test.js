@@ -332,7 +332,7 @@ test('la música del hoyo es la de su tema o la de partida', () => {
 test('ningún otro tema cambia de sonido', () => {
   for (const [id, t] of Object.entries(THEMES)) {
     if (id === 'neon') continue;
-    if (!['barco', 'fortaleza', 'operacion'].includes(id)) { // tienen los suyos (tests/barco-audio, fortaleza-audio y operacion-audio)
+    if (!['barco', 'fortaleza', 'ventas', 'operacion'].includes(id)) { // tienen los suyos (tests/barco-audio, fortaleza-audio, ventas-tema y operacion-audio)
       assert.equal(t.music, undefined, id);
       assert.equal(t.sfxSet, undefined, id);
     }

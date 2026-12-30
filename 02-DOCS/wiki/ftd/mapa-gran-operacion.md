@@ -1,6 +1,6 @@
 ---
 type: feature
-title: La Gran Operación (hoyo 33, índice 32)
+title: La Gran Operación (hoyo 34, índice 33)
 description: Mapa dentro de un paciente de quirófano. Se entra por un asterisco de piel bajo la sábana y el hoyo está en el corazón. Solo en Mapas.
 tags: [ftd, mapas]
 timestamp: 2026-12-30T18:00:00Z
@@ -8,7 +8,7 @@ topic: ftd
 slug: mapa-gran-operacion
 ---
 
-# La Gran Operación (hoyo 33, índice 32)
+# La Gran Operación (hoyo 34, índice 33)
 
 ## Intención
 Un mapa como un juego de mesa de operaciones, según dos imágenes de referencia. Plano aprobado el 2026-12-30, con un cambio: el asterisco es de piel oscurecida con restos de heces, fondo negro y vuelta a la luz al entrar.
@@ -43,4 +43,4 @@ Cama y lengua de tela, asterisco, bifurcación (colon con empujones, vía de sue
 - Sin comprobar: sonido de oído, fluidez en un móvil real y `deno check` (no está instalado).
 
 ## Para llevarlo a las mesas
-Aprobación, quitar `mapsOnly`, migración (`course_max_strokes` `{"32":22}`, `course_count` 33) y publicar `submit-hole`.
+Aprobación, quitar `mapsOnly`, migración (`course_max_strokes` `{"33":22}`, `course_count` 34) y publicar `submit-hole`. Antes tiene delante, en el 33, La Plaza de Las Ventas.

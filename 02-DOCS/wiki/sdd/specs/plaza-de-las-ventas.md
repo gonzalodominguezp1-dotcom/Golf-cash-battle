@@ -6,13 +6,13 @@ tags: [sdd, spec, mapas]
 timestamp: 2026-12-30T12:00:00Z
 topic: sdd
 slug: plaza-de-las-ventas
-status: draft
-branch: por confirmar
+status: implemented
+branch: la-chaqueta-bionica
 ---
 
 # Spec — La Plaza de Las Ventas
 
-> Slug: `plaza-de-las-ventas` · Status: draft, sin empezar · Created: 2026-12-30
+> Slug: `plaza-de-las-ventas` · Status: construido (fases 0-5); falta el visto bueno de la persona jugándolo · Created: 2026-12-30
 > Inherits: [constitution](../constitution.md)
 > Modelo a seguir: [La Fortaleza](fortaleza-espectros.md) y su [contrato modelo-juego](../../../../01-TOOLS/blender/fortaleza/CONTRATO.md)
 
@@ -21,7 +21,7 @@ Marcas: **[pedido]** lo pidió la persona; **[propuesta]** lo decide esta spec y
 ## Qué se pide
 - Un mapa de temática única: la plaza de Las Ventas (Madrid), lo más parecida posible por fuera y por dentro, con referencias descargadas de internet y modelo de Blender. **[pedido]**
 - Se empieza en el burladero y se sale por la Puerta Grande. El hoyo está fuera del terreno de la plaza. **[pedido]**
-- Las cajas de movimiento lateral son toros: cuernos a ambos lados, o cuernos en un lado y cola en el otro. **[pedido]**
+- Las cajas de movimiento lateral son toros, todos con una cabeza y una cola (cambiado el 2026-12-30: antes había uno con cuernos a los dos lados). **[pedido]**
 - Los molinos anclados al suelo son banderillas, con su textura real en detalle. **[pedido]**
 - Hay capotes, el rojo y los rosas, con una función inventada para ellos. **[pedido]**
 - Los búnkeres son de barro. **[pedido]**
@@ -63,11 +63,28 @@ Coordenadas del juego: x este, z sur; se avanza hacia -z. Es un borrador: manda 
 - Las dos rutas del ruedo deben quedar a un golpe de diferencia como mucho.
 - Par orientativo 11 y máximo 24. Se fijan con la medida, no antes.
 
+### Trazado medido (2026-12-30)
+[Plano](../../../attachments/ventas/plano.png) · fuente: `01-TOOLS/blender/ventas/trazado.py`. Manda sobre la tabla de arriba.
+
+| Medida (600 partidas, `difficulty-lab --cell 1.1`) | Resultado |
+|---|---|
+| Libre | media 9,2; sin terminar 0 % |
+| Solo por los medios | media 9,5; sin terminar 0 % |
+| Solo por el callejón | media 9,0; sin terminar 0 % |
+| Rivales con habilidad 0,5, 0,75, 0,85 y 0,9 | 400 de 400 embocan |
+
+- Par 9 y máximo 22, según la media; el 11 y el 24 eran orientativos.
+- Los capotes rosas van uno ante la Puerta Grande y otro en el callejón. Son 3 toros, 3 banderillas y 6 barros.
+- El túnel se alargó 7,6 m para respetar la proporción real del edificio (catastro); las cifras son ya con ese cambio.
+- El callejón solo se juega por el oeste; el del este va en el modelo.
+- El labio de la rampa es el propio bordillo: con un hueco entre los dos, la bola se encajaba.
+- Falta jugarlo entero (AC12). Pruebas: [verificación](../verifications/plaza-de-las-ventas-2026-12-30.md).
+
 ## Obstáculos [pedido, con diseño propuesto]
 
 **Toros (`movers`), 3 o 4.** Caja negra zaina con lomo algo redondeado, pezuñas y divisa de colores en el morrillo.
-- A: cuernos en los dos extremos del eje de movimiento. Embiste igual en los dos sentidos; se usa en los toros rápidos.
-- B: cuernos en un extremo y cola con borlón en el otro; la cola se balancea al moverse.
+- Todos llevan cabeza en un extremo y cola con borlón en el otro. Trotan con patas articuladas y se dan la vuelta al final de cada carrera, para ir siempre de frente.
+- La caja de choque es la de las pezuñas (1,6 x 0,7). Durante la media vuelta, menos de un segundo, el cuerpo se sale de ella.
 - Cuernos de color hueso con punta oscura. **Cuerpo, cuernos y cola caben en la caja de choque** (`w` × `d`): la bola no atraviesa un cuerno ni rebota en el aire. Lo que pase por encima de la bola puede volar un poco.
 
 **Banderillas (`spinners`), 2 o 3.** Un palo tumbado que gira sobre un perno clavado en el suelo.
@@ -123,29 +140,30 @@ El hoyo se añade **al final** de `COURSE_SLOTS`, después de `ROULETTE_SLOT` (�
 - Commit y push al acabar cada fase: el contenedor es temporal y así se puede retomar.
 
 ## Criterios de aceptación
-- [ ] AC1 La salida está tras el burladero, y la bola pasa por la Puerta Grande para llegar al hoyo: no hay otro camino.
-- [ ] AC2 El hoyo está fuera del muro exterior de la plaza.
-- [ ] AC3 Todos los `movers` llevan cuernos, con las variantes A y B presentes; nada visible a la altura de la bola sale de su caja de choque.
-- [ ] AC4 Todos los `spinners` son banderillas con papel rizado y arpón reconocibles en una captura de cerca.
-- [ ] AC5 Hay una muleta roja y al menos dos capotes rosas, y los tres cambian la jugada.
-- [ ] AC6 Todos los búnkeres son de barro y se distinguen del albero.
+- [x] AC1 La salida está tras el burladero, y la bola pasa por la Puerta Grande para llegar al hoyo: no hay otro camino.
+- [x] AC2 El hoyo está fuera del muro exterior de la plaza.
+- [x] AC3 Todos los `movers` llevan cuernos, con una cabeza y una cola; mientras corren, nada visible a la altura de la bola sale de su caja de choque.
+- [x] AC4 Todos los `spinners` son banderillas con papel rizado y arpón reconocibles en una captura de cerca.
+- [x] AC5 Hay una muleta roja y al menos dos capotes rosas, y los tres cambian la jugada.
+- [x] AC6 Todos los búnkeres son de barro y se distinguen del albero.
 - [ ] AC7 Fachada, Puerta Grande y ruedo se reconocen al ponerlos junto a sus referencias; la persona da el visto bueno.
-- [ ] AC8 `node scripts/difficulty-lab.mjs "La Plaza de Las Ventas"`: como mucho un 1 % de partidas sin terminar, y rutas a un golpe de diferencia como mucho.
-- [ ] AC9 Los rivales embocan con habilidad 0,5, 0,75 y 0,9.
-- [ ] AC10 El glb pesa 5 MB o menos.
-- [ ] AC11 `pnpm test` y `pnpm build` pasan.
+- [x] AC8 `node scripts/difficulty-lab.mjs "La Plaza de Las Ventas"`: como mucho un 1 % de partidas sin terminar, y rutas a un golpe de diferencia como mucho.
+- [x] AC9 Los rivales embocan con habilidad 0,5, 0,75 y 0,9.
+- [x] AC10 El glb pesa 5 MB o menos.
+- [x] AC11 `pnpm test` y `pnpm build` pasan.
 - [ ] AC12 Jugado entero en el navegador, en vertical y horizontal: ni gradas, ni túnel, ni fachada tapan la bola.
 - [ ] AC13 Miniatura y minimapa correctos; el mapa sale en Mapas y no en las mesas.
 
 ## Riesgos
-- **Blender no está instalado** en el contenedor del 2026-12-30 y no se ha comprobado si la red deja descargarlo. Es lo primero que hay que probar; sin él no hay modelo.
+- ~~Blender no está instalado~~: resuelto. Blender 5.2.2 arranca en el equipo del compañero (2026-12-30).
 - **Cámara en el túnel y junto a las gradas.** Probar con cajas grises antes de detallar.
 - **Peso del modelo.** La Fortaleza ya gastó 4,94 MB. Repetir módulos: un arco y un tramo de tendido, instanciados.
 - **Ruedo demasiado abierto.** Si se cruza de un tiro, sobran los toros. Cerrar líneas con barreras interiores y barro, y medir.
 
 ## Preguntas abiertas
-1. ¿En qué rama va? `CLAUDE.md` asigna `la-yuinta-mangante` a Gonzalo y `la-chaqueta-bionica` a su compañero, y falta saber quién lo pide. Esta spec está en `claude/zen-volta-2b7c7y`.
-2. ¿Se construye el harness (`pnpm dlx @ericrisco/rsc@<catalogVersion> sync`)? No está en esta máquina; en la rama de Gonzalo es obligatorio.
+1. ~~Rama~~: lo pide el compañero; va en `la-chaqueta-bionica`.
+2. ~~Harness~~: ya está construido en su equipo, en la versión declarada (5.1.6).
+3. ~~Plano~~: aprobado el 2026-12-30, con referencias nuevas y el encargo de máximo realismo (plaza y barrio).
 
 ## Para retomarlo
 > Ejecuta la spec `02-DOCS/wiki/sdd/specs/plaza-de-las-ventas.md` (rama `claude/zen-volta-2b7c7y`). Soy [Gonzalo / su compañero]. Harness: [sí / no]. Empieza por las fases 0, 1 y 2, y enséñame el plano antes de modelar.

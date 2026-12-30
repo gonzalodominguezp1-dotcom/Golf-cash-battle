@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { decorLevel, disposeDecor } from './decorKit.js';
+import { makeCapote } from './ventasPiezas.js';
 import { THEME_DECOR } from '../../themeDecor.js';
 
 // Aceleradores de pista (course.boosts), rediseño por tema (2026-12-02). Solo en el laboratorio: course.js no cambia.
@@ -48,7 +49,7 @@ export const BOOST_BEVEL = 0.01;
 const DETAIL = { low: 0, medium: 1, high: 2 };
 // 3, 4, 6 y 7 eran estilos que ya no existen (meadow, neon, ascii y sign): no se reutilizan esos números
 const KINDS = { plain: 0, ice: 1, planks: 2, cyber: 5, fair: 8, stadium: 9, racing: 10, dust: 11, rune: 12, arcade: 13 };
-export const BOOST_KINDS = Object.keys(KINDS);
+export const BOOST_KINDS = [...Object.keys(KINDS), 'capote']; // capote: malla propia (ventasPiezas.js), sin este sombreador
 const TWINKLE_PERIOD = 60;
 /** Valores de la ficha arcade para los campos que falten. */
 const ARCADE = { base: 0x141a30, baseAlt: 0x4a3818, arrow: 0xffd07a, arrowEdge: 0xfff1cf, frame: 0x8a92b0, frameAlt: 0x2a3050, accent: 0x35d6ff, speed: 1.2, glow: 0.7, pulse: false };
@@ -362,6 +363,7 @@ const FRAGMENT = [
  * @returns {{ group: THREE.Group, mesh: THREE.Mesh, update(t: number): void, dispose(): void }}
  */
 export function makeBoost(b, { level, style: ficha, cyber = false, bias = false } = {}) {
+  if (ficha?.kind === 'capote') return makeCapote(b, { level, style: ficha });
   const style = ficha?.kind === 'arcade' ? { ...ARCADE, ...ficha } : ficha;
   const lv = decorLevel(level);
   const F = BOOST_FRAME;

@@ -49,6 +49,8 @@ import { attachCourseModel, hideLayers } from './courseModel.js';
 import { vestirCiudad } from './assets/ciudadArcade.js';
 import { darVidaMansion } from './assets/vidaMansion.js';
 import { darVidaBarco, makeStrikeTentacle } from './assets/kraken.js';
+import { makeMuleta } from './assets/ventasPiezas.js';
+import { darVidaVentas } from './assets/ventasAire.js';
 import { balanceo, darVidaFortaleza, pendulos } from './assets/fortaleza.js';
 import { darVidaOperacion } from './assets/vidaOperacion.js';
 import { makePortcullis } from './assets/rastrillo.js';
@@ -75,6 +77,7 @@ export const WALL_FAMILY = Object.freeze({
   space: 'space',
   galaxia: 'space', // solo si el modelo, que trae las barandillas, no carga
   runas: 'stone', // con su propia sillería (decor.walls.kind 'rune', runeWalls.js)
+  ventas: 'fence-autumn', // madera, solo si no carga el modelo, que trae la barrera
   mansion: 'stone', // la misma sillería, más oscura y con una pletina de latón (decor.walls.inlay)
   barco: 'fence-autumn', // solo si el modelo, que trae los bordillos, no carga
   fortaleza: 'stone', // igual: con el modelo, los muros son suyos
@@ -576,7 +579,7 @@ export function buildCourse(scene, course, theme) {
   // atracciones: molinos y loopings de assets/ (mismo sitio, misma firma update(t, ball, cam)); cada uno añade su malla
   const attach = (a) => (scene.add(a.group), a);
   let strikeHook = null; // golpe de un tentáculo contra la cubierta, o del rastrillo contra el suelo (onStrike)
-  const strikers = { tentacle: makeStrikeTentacle, portcullis: makePortcullis, asterisk: makeAsterisk }; // El Barco del Kraken, La Fortaleza de los Espectros y La Gran Operación
+  const strikers = { tentacle: makeStrikeTentacle, portcullis: makePortcullis, muleta: makeMuleta, asterisk: makeAsterisk }; // El Barco del Kraken, La Fortaleza de los Espectros, Las Ventas y La Gran Operación
   const attractions = [
     // solo el hoyo 15 (tema cyber2078) y el tonel transparentan el looping cuando tapa la bola
     ...(course.loops ?? []).map((l, i) =>
@@ -729,6 +732,8 @@ export function buildCourse(scene, course, theme) {
           ?? darVidaBarco(model.root, course, theme, { level: wallLevel, still: reducedMotion() })
           // La Fortaleza de los Espectros: mar, tormenta, niebla, llamas y espectros (null en los demás modelos)
           ?? darVidaFortaleza(model.root, course, theme, { level: wallLevel, still: reducedMotion() })
+          // La Plaza de Las Ventas: público, banderas, polvo y vencejos (null en los demás modelos)
+          ?? darVidaVentas(model.root, { course, theme, level: wallLevel, still: reducedMotion() })
           // La Gran Operación: la bilis que hierve, el pulso, la respiración, el monitor y el suero (null en los demás modelos)
           ?? darVidaOperacion(model.root, course, { level: wallLevel, still: reducedMotion() });
         // carrera: el suelo del glb (casi toda la pantalla) con el PCF de 5 lecturas en vez de 17 (lightPcf.js)
@@ -824,10 +829,10 @@ export function buildCourse(scene, course, theme) {
       cupRim?.update(t);
       cupSwirl?.update(t);
       lavaCup?.update(t);
-      boosts.forEach((m) => m.update(t));
+      boosts.forEach((m) => m.update(t, ball));
       ramps.forEach((rp) => rp.update(t));
       pits.forEach((p) => p.update(t));
-      bunkers.forEach((bk) => bk.update(t));
+      bunkers.forEach((bk) => bk.update(t, ball));
       lavaMats.forEach((m) => m.update(t));
       if (shown) { model?.update(t); model?.setCameraHeight?.(cam.y); ciudad?.update(t, ball, cam, !!isOverview); }
       portalTime.value = t;
@@ -837,6 +842,7 @@ export function buildCourse(scene, course, theme) {
         movers[i].position.x = p.x;
         movers[i].position.z = p.z;
         swing(movers[i], m, movers[i].userData.floor, t);
+        movers[i].userData.update?.(t, m); // el trote y la cola de los toros
       });
       // ondeo del hub (sin viento con calidad baja o reduced-motion: la tela queda quieta); la carrera no tiene bandera
       if (windSpec && !course.race) {

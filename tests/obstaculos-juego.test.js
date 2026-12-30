@@ -20,6 +20,8 @@ const rise = (course, m, t) => (THEMES[course.theme].decor.obstacles.kind === 'p
 const plain = (course) => !!THEMES[course.theme].decor.cupRim.plain;
 
 const ALL = COURSES;
+// La Plaza de Las Ventas: sus piezas las cubre tests/ventas-piezas.test.js
+const VENTAS = 'ventas';
 const build = (course, theme = THEMES[course.theme]) => {
   const scene = new THREE.Scene();
   return { scene, view: buildCourse(scene, course, theme) };
@@ -37,8 +39,22 @@ const frame = (view, t, cam, ball) => view.update(t, cam, ball, null, false);
 const moversIn = (scene) => scene.children.filter((o) => o.userData.mats && o.userData.w && o.userData.d);
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} != ${b}`);
 
+test('Las Ventas: bolardos, banderillas y toros, cada uno en su sitio y con su material', () => {
+  const course = ALL.find((c) => c.theme === VENTAS), { scene, view } = still(course), movers = moversIn(scene);
+  assert.deepEqual([view.bumpers.length, view.spinners.length, movers.length], [course.bumpers.length, course.spinners.length, course.movers.length]);
+  course.bumpers.forEach((b, i) => assert.deepEqual([view.bumpers[i].position.x, view.bumpers[i].position.z, view.bumpers[i].userData.r], [b.x, b.z, b.r]));
+  course.spinners.forEach((s, i) => assert.deepEqual([view.spinners[i].position.x, view.spinners[i].position.z], [s.x, s.z]));
+  course.movers.forEach((m, i) => {
+    assert.deepEqual([movers[i].userData.w, movers[i].userData.d], [m.w, m.d]);
+    const { x, z } = movers[i].position;
+    assert.ok(Math.abs(x - m.x) <= (m.axis === 'x' ? m.range : 0) + 1e-6 && Math.abs(z - m.z) <= (m.axis === 'z' ? m.range : 0) + 1e-6, `toro ${i}`);
+  });
+  const mats = [...view.bumpers, ...view.spinners, ...movers].flatMap((g) => g.userData.mats);
+  assert.equal(new Set(mats).size, mats.length, 'materiales propios');
+});
+
 test('cada hoyo coloca sus setas, aspas y bloques en su sitio, a la altura del suelo y con su altura real', () => {
-  for (const course of ALL) {
+  for (const course of ALL.filter((c) => c.theme !== VENTAS)) {
     const { scene, view } = still(course);
     const lift = liftOf(course), movers = moversIn(scene);
     assert.equal(view.bumpers.length, course.bumpers.length, course.name);

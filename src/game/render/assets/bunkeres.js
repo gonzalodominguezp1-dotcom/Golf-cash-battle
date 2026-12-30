@@ -16,6 +16,7 @@
 // - Sin rng: la semilla (el índice del búnker, como antes) solo mueve el ruido del contorno. Sin luces (F2).
 import * as THREE from 'three';
 import { sandMaps } from '../textures.js';
+import { makeBarro } from './ventasPiezas.js';
 import { THEMES } from '../../themes.js';
 import { THEME_DECOR } from '../../themeDecor.js';
 
@@ -376,6 +377,7 @@ export function asMoss(mat) {
  * @param {{ level?: 'low'|'medium'|'high', style: object, seed?: number }} opts  seed: el índice del búnker (como antes)
  */
 export function makeBunker(s, { level = 'medium', style, seed = 0 } = {}) {
+  if (style?.kind === 'barro') return makeBarro(s, { level, style, seed }); // La Plaza de Las Ventas
   const st = style ?? BUNKER_FICHAS.meadow;
   const mat = bunkerMaterial(s.w, s.d, seed, st);
   const mesh = new THREE.Mesh(bunkerGeometry(s.w, s.d, level), mat);

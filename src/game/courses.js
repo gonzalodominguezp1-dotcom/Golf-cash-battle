@@ -1378,6 +1378,61 @@ export const COURSE_SLOTS = [
   // </fortaleza>
   // La Ruleta: el hoyo sale del número que sortea el servidor y la salida, de la franja de cada jugador
   ROULETTE_SLOT,
+  // <ventas: generado por 01-TOOLS/blender/ventas/trazado.py>
+  {
+    name: 'La Plaza de Las Ventas',
+    tip: 'Sal del burladero por la izquierda o por la derecha. Cruza los medios entre toros y banderillas, o rodea por el callejón: más largo, pero sin toros. El capote rosa lanza la bola. Pasa la Puerta Grande con la muleta levantada y busca el hoyo fuera, junto a la fachada',
+    par: 9,
+    maxStrokes: 22,
+    theme: 'ventas',
+    mapsOnly: true,
+    model: { url: '/models/ventas-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop', 'banks', 'walls', 'slopes'], far: 600, ceilingY: 4.1, intro: { from: [9, 5.5, -46], to: [3.5, 3, -36], look: [0, 5.6, -18.6] } },
+    minimap: true,
+    roundWalls: true,
+    aimYaw: 0,
+    tee: [0, 19],
+    cup: [-8, -21.6],
+    outline: [
+      [1.6, -4.86], [1.6, -7.09], [1.5, -7.09], [1.5, -18.6], [9, -18.6], [9, -29.6], [7, -31.6], [-9, -31.6], [-11, -29.6],
+      [-11, -18.6], [-1.5, -18.6], [-1.5, -7.09], [-1.72, -7.09], [-5.05, -6.2], [-8.04, -4.47], [-10.47, -2.04],
+      [-12.2, 0.95], [-13.09, 4.28], [-13.09, 7.72], [-12.2, 11.05], [-10.47, 14.04], [-8.04, 16.47], [-5.05, 18.2],
+      [-1.72, 19.09], [-1.6, 19.09], [-1.6, 20.4], [1.6, 20.4], [1.6, 16.86], [4.21, 16.16], [6.7, 14.73], [8.73, 12.7],
+      [10.16, 10.21], [10.91, 7.44], [10.91, 4.56], [10.16, 1.79], [8.73, -0.7], [6.7, -2.73], [4.21, -4.16],
+    ],
+    walls: [
+      [[1.45, -4.9], [1.6, -4.86]], [[1.6, 16.86], [1.45, 16.9]], [[-1.45, 16.9], [-4.21, 16.16]],
+      [[-4.21, 16.16], [-6.7, 14.73]], [[-6.7, 14.73], [-8.73, 12.7]], [[-8.73, 12.7], [-10.16, 10.21]],
+      [[-10.16, 10.21], [-10.91, 7.44]], [[-10.91, 7.44], [-10.91, 4.56]], [[-10.91, 4.56], [-10.16, 1.79]],
+      [[-10.16, 1.79], [-8.73, -0.7]], [[-8.73, -0.7], [-6.7, -2.73]], [[-6.7, -2.73], [-4.21, -4.16]],
+      [[-4.21, -4.16], [-1.45, -4.9]], [[-1.15, 15.55], [1.15, 15.55]], [[-2.4, -18.6], [-2.4, -20.95]],
+      [[-2.4, -22.65], [-2.4, -27]], [[-2.4, -22.65], [-0.9, -22.65]], [[-2.4, -20.95], [-0.9, -20.95]],
+    ],
+    ramps: [{ x: -1.65, z: -21.8, w: 1.5, d: 1.7, dir: [-1, 0], h: 0.36, lift: 0.5, maxV: 6.5 }],
+    windmills: [{ x: 0, z: -9, w: 3, depth: 0.6, gateZ: -9, face: 1, blades: 3, speed: 0.5, phase: 0, half: 0.12 }],
+    movers: [
+      { x: 0, z: 11.2, w: 1.6, d: 0.7, axis: 'x', range: 4.2, speed: 0.9, phase: 0 },
+      { x: -5.2, z: 5.4, w: 0.7, d: 1.6, axis: 'z', range: 2.4, speed: 0.8, phase: 1.5 },
+      { x: 0.6, z: 2.2, w: 1.6, d: 0.7, axis: 'x', range: 3.6, speed: 1, phase: 2.4 },
+    ],
+    spinners: [
+      { x: 4.8, z: 7.2, len: 3.3, speed: 0.9, half: 0.13 }, { x: -4.4, z: -0.6, len: 2.9, speed: -1, half: 0.13 },
+      { x: -5.6, z: -28.2, len: 2.9, speed: 0.8, half: 0.13 },
+    ],
+    bumpers: [
+      { x: 3.2, z: -23.1, r: 0.3 }, { x: 5.6, z: -26.6, r: 0.3 }, { x: -8.6, z: -26.2, r: 0.3 },
+      { x: -5.2, z: -23.8, r: 0.3 },
+    ],
+    sand: [
+      { x: 0.2, z: 6.8, w: 3.4, d: 2 }, { x: 6.4, z: 1.6, w: 2.4, d: 1.8 }, { x: -7.6, z: 9.6, w: 2.2, d: 1.8 },
+      { x: -8.6, z: -2.4, w: 1.6, d: 1.4 }, { x: 1.4, z: -25.8, w: 3, d: 1.8 }, { x: -9.4, z: -29, w: 2, d: 1.8 },
+    ],
+    boosts: [{ x: 0, z: -2.4, w: 1.6, d: 1.4, dir: [0, -1], speed: 9 }, { x: -11.99, z: 6, w: 1.5, d: 1.6, dir: [0, -1], speed: 6.5 }],
+    waypoints: [
+      [1, 16.6], [2.4, 14.4], [3.2, 9.4], [2.8, 4.4], [0, -1], [0, -7], [0, -13.5], [0, -20], [-1.2, -25.1], [-1.3, -28.3],
+      [-3.8, -30], [-7, -25],
+    ],
+  },
+  // </ventas>
   // <operacion: generado por 01-TOOLS/blender/operacion/trazado.py>
   {
     name: 'La Gran Operación',

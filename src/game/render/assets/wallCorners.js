@@ -59,6 +59,7 @@ const THEME_FAMILY = Object.freeze({
   galaxia: 'space',
   runas: 'stone',
   mansion: 'stone',
+  ventas: 'fence-autumn', // La Plaza de Las Ventas, como en course.js
   fortaleza: 'stone', // sillería de La Fortaleza de los Espectros, como en course.js
   operacion: 'space', // como en course.js
   barco: 'fence-autumn',

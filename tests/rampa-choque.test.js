@@ -42,8 +42,8 @@ function roll(c, [x, z], [dx, dz], v, each = () => {}, air = null) {
 
 const RAMPS = ALL.flatMap((c) => (c.ramps ?? []).map((r, i) => ({ c, r, i })));
 
-test("hay rampas en los hoyos (24) y todas en ejes", () => {
-  assert.equal(RAMPS.length, 24);
+test("hay rampas en los hoyos (25) y todas en ejes", () => {
+  assert.equal(RAMPS.length, 25);
   for (const { r } of RAMPS) assert.ok(Math.abs(r.dir[0]) + Math.abs(r.dir[1]) === 1);
 });
 

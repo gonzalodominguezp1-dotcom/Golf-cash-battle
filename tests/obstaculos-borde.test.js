@@ -21,7 +21,9 @@ await import('../src/lab/assets/decorExamples.js');
 const THREE = await import('three');
 const { mergeGeometries } = await import('three/examples/jsm/utils/BufferGeometryUtils.js');
 const LEVELS = ['low', 'medium', 'high'];
-const ALL = COURSES;
+// La Plaza de Las Ventas: sus piezas las cubre tests/ventas-piezas.test.js
+const VENTAS = 'ventas';
+const ALL = COURSES.filter((c) => c.theme !== VENTAS);
 const radiiOf = (courses) => [...new Set(courses.flatMap((c) => c.bumpers.map((b) => b.r)))];
 // la roca pequeña de El Gran Cañón (r 0,22) solo la lleva su familia (mine): las demás no llegan a ese tamaño
 const RADII = radiiOf(ALL.filter((c) => c.theme !== 'granCanon')), CANON_RADII = radiiOf(ALL);
@@ -37,6 +39,9 @@ const sizesFor = (kind) => (kind === 'stadium' ? STADIUM_SIZES : kind === 'priso
 // medio grueso de las barras: el de las paredes y el propio de las barras de futbolín del estadio
 const HALVES = [...new Set(ALL.flatMap((c) => c.spinners.map((s) => s.half ?? WALL_HALF)))];
 const styles = Object.entries(THEMES).map(([id, t]) => [id, t.decor?.obstacles]);
+// las fichas se miran en todos los temas; las mallas, sin la familia `toro` de Las Ventas (tests/ventas-piezas.test.js)
+const piezas = styles.filter(([id]) => id !== VENTAS);
+const KINDS = OBSTACLE_KINDS.filter((k) => k !== 'toro');
 const triCount = (g) => (g.index?.count ?? g.attributes.position.count) / 3;
 function cost(root) {
   const c = { tris: 0, calls: 0 };
@@ -146,8 +151,8 @@ const extremes = (sizes) => {
 };
 
 test('huecos: en ninguna seta, aspa ni bloque se ve una cara por dentro (todas las familias y calidades)', () => {
-  const kinds = new Map(styles.map(([, s]) => [s.kind, s]));
-  assert.equal(kinds.size, OBSTACLE_KINDS.length);
+  const kinds = new Map(piezas.map(([, s]) => [s.kind, s]));
+  assert.equal(kinds.size, KINDS.length);
   for (const [kind, style] of kinds) {
     for (const level of LEVELS) {
       const pieces = [
@@ -184,7 +189,7 @@ test('fichas: cada tema tiene sus obstáculos y su borde de hoyo, y se usan toda
 
 // ---------- setas ----------
 test('setas: presupuesto, 1 malla con su propio material, superficie correcta e iguales cada vez', () => {
-  for (const [id, style] of styles) {
+  for (const [id, style] of piezas) {
     for (const level of LEVELS) {
       for (const r of radiiFor(style.kind)) {
         for (const index of [0, 1, 2]) {
@@ -204,7 +209,7 @@ test('setas: presupuesto, 1 malla con su propio material, superficie correcta e 
 });
 
 test('setas: lo que se ve es lo que choca (radio a la altura de la bola) y el sombrero sobresale como antes', () => {
-  for (const [id, style] of styles) {
+  for (const [id, style] of piezas) {
     for (const level of LEVELS) {
       for (const r of radiiFor(style.kind)) {
         const mesh = makeBumper({ r, level, style, index: 1 }).children[0], what = `${id} ${level} r=${r}`;
@@ -229,7 +234,7 @@ test('setas: lo que se ve es lo que choca (radio a la altura de la bola) y el so
 
 // ---------- aspas ----------
 test('aspas: presupuesto, 1 malla, miden lo que chocan a lo largo de toda la barra y llevan los dos colores de aviso', () => {
-  for (const [id, style] of styles) {
+  for (const [id, style] of piezas) {
     for (const level of LEVELS) {
       for (const [len, half] of LENS.flatMap((l) => (style.kind === 'stadium' ? HALVES : [WALL_HALF]).map((h) => [l, h]))) {
         const g = makeSpinner({ len, level, style, half }), mesh = g.children[0], what = `${id} ${level} len=${len} half=${half}`;
@@ -269,7 +274,7 @@ test('aspas: presupuesto, 1 malla, miden lo que chocan a lo largo de toda la bar
 
 // ---------- bloques ----------
 test('bloques: presupuesto, 1 malla y su planta de choque (4 cm de hueco y 1,2 cm de adorno como mucho)', () => {
-  for (const [id, style] of styles) {
+  for (const [id, style] of piezas) {
     for (const [w, d] of sizesFor(style.kind)) {
       const g = makeMover({ w, d, style }), mesh = g.children[0], what = `${id} ${w}x${d}`;
       const c = cost(g);

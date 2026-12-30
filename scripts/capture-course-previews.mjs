@@ -59,6 +59,16 @@ const browser = spawn(chrome, [
 ], { stdio: 'ignore' });
 
 const debugUrl = `http://127.0.0.1:${port}`;
+// En Windows, kill() solo para el lanzador y el navegador oculto sigue gastando procesador: se le pide que se cierre él
+const closeBrowser = async () => {
+  await fetch(`${debugUrl}/json/version`).then((r) => r.json()).then(({ webSocketDebuggerUrl }) => new Promise((ok) => {
+    const all = new WebSocket(webSocketDebuggerUrl);
+    all.onopen = () => all.send(JSON.stringify({ id: 1, method: 'Browser.close' }));
+    all.onclose = all.onerror = ok;
+    setTimeout(ok, 5000).unref();
+  })).catch(() => {});
+  browser.kill();
+};
 
 async function waitForDebugger() {
   for (let i = 0; i < 100; i++) {
@@ -132,6 +142,6 @@ try {
     console.log(`${job.file}  ←  ${job.name}`);
   }
 } finally {
-  browser.kill();
+  await closeBrowser();
   await vite.close();
 }

@@ -12,10 +12,13 @@
   <div id="stage"></div>
   <script type="module">
     import { COURSES } from '/src/game/courses.js';
+    import { setQuality } from '/src/game/render/quality.js';
     import { GolfGame } from '/src/game/GolfGame.js';
     import { preloadCourseModels } from '/src/game/render/coursePreview.js';
 
     const name = new URLSearchParams(location.search).get('course') ?? 'El Gran Estadio';
+    const level = new URLSearchParams(location.search).get('quality'); // low, medium o high
+    if (level) setQuality(level);
     const course = COURSES.find((c) => c.name === name);
     await preloadCourseModels([course], 60000);
     const game = new GolfGame(document.getElementById('stage'), {});

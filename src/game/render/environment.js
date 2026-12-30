@@ -156,6 +156,7 @@ export function buildEnvironment(scene, course, theme, rng) {
         }`,
     }),
   );
+  sky.name = 'cielo';
   // theme.skyFirst (el espacio): el cielo se dibuja antes que lo opaco. Si no, pinta por encima de los objetos lejanos del
   // modelo (el Sol, la Tierra, el gigante y las naves a más de ~180 m) y los vela
   if (theme.skyFirst) sky.renderOrder = -1;

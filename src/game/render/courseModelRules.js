@@ -202,6 +202,9 @@ export function modelSpecOf(course) {
   if (typeof m.crowd === 'string' && m.crowd) spec.crowd = m.crowd;
   // altura del techo (m): con la cámara por encima, los nodos `nocast_ceil_*` se ocultan (la vista aérea de una sala cerrada)
   if (Number.isFinite(m.ceilingY)) spec.ceilingY = m.ceilingY;
+  // presentación: antes de la vista del hoyo, la cámara se acerca a un punto (la fachada de una plaza) de `from` a `to`, mirando a `look`
+  const p3 = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+  if (m.intro && p3(m.intro.from) && p3(m.intro.to) && p3(m.intro.look)) spec.intro = m.intro;
   // plano lejano de la cámara (m): un hoyo con cielo o astros lejanos (tema espacial) pide ver más lejos
   if (Number.isFinite(m.far) && m.far > 0) spec.far = m.far;
   return spec;
@@ -228,6 +231,8 @@ const PREVIEW_SCENERY = Object.freeze({
   'El Barco del Kraken': Object.freeze(['nocast_cabos', 'nocast_velas', 'nocast_arboladura', 'bandera', 'kraken', 'vida-barco']),
   // La Fortaleza de los Espectros: fuera bóvedas, torres altas, mar, niebla y espectros; se queda la fortaleza abierta por arriba
   'La Fortaleza de los Espectros': Object.freeze(['nocast_ceil', 'vis_alto', 'nocast_lod1_manchas_fuera', 'nocast_luz_fuera', 'vis_roca_farallones', 'vida-fortaleza']),
+  // La Plaza de Las Ventas: la plaza entera es el mapa; fuera la ciudad y el público
+  'La Plaza de Las Ventas': Object.freeze(['nocast_ceil', 'vis_corrales', 'nocast_barrio', 'nocast_arboles', 'nocast_coches', 'nocast_farolas', 'nocast_floor_calles', 'vida-ventas']),
   // La Gran Operación: fuera el quirófano; se queda el paciente en su camilla
   'La Gran Operación': Object.freeze(['vis_sala', 'nocast_floor_sala', 'nocast_luz_sala', 'nocast_luz_pulso', 'gotero']),
   // La Mansión Encantada: fuera techos y todo lo de alrededor; se queda el campo entero, con la casa abierta por arriba

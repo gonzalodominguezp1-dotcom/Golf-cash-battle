@@ -29,7 +29,8 @@ test('courses.js lleva el mismo hoyo que trazado.json (trazado.py --courses)', (
 
 test('va detrás de La Ruleta, que conserva su índice, y solo sale en Mapas', () => {
   assert.ok(COURSE_SLOTS[31].rouletteTable);
-  assert.ok(index > 31 && course.mapsOnly && MATCH_COURSE_COUNT <= index);
+  assert.equal(index, 33, 'detrás de La Plaza de Las Ventas');
+  assert.ok(course.mapsOnly && MATCH_COURSE_COUNT === 32, 'las mesas no cambian');
   assert.deepEqual([course.par, course.maxStrokes], [10, 22]);
 });
 

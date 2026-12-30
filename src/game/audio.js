@@ -5,6 +5,8 @@ import { ARCADE_SFX, SFX_RATE, createBumperRun } from './audio/arcadeSfx.js';
 import { BARCO_SFX } from './audio/krakenSfx.js';
 import { createFortalezaAmbient } from './audio/fortalezaAmbiente.js';
 import { FORTALEZA_SFX } from './audio/fortalezaSfx.js';
+import { createVentasAmbient } from './audio/ventasAmbiente.js';
+import { VENTAS_SFX } from './audio/ventasSfx.js';
 import { createOperacionAmbient } from './audio/operacionAmbiente.js';
 import { OPERACION_SFX } from './audio/operacionSfx.js';
 
@@ -275,7 +277,7 @@ export function previewFile(path) {
 }
 // ---- efectos por tema: un conjunto sustituye los efectos globales que tenga; el resto suena como siempre ----
 // Va en una capa aparte de `buffers`, para que los samples que llegan tarde no lo pisen.
-const SFX_SETS = { arcade: ARCADE_SFX, barco: BARCO_SFX, fortaleza: FORTALEZA_SFX, operacion: OPERACION_SFX };
+const SFX_SETS = { arcade: ARCADE_SFX, barco: BARCO_SFX, fortaleza: FORTALEZA_SFX, ventas: VENTAS_SFX, operacion: OPERACION_SFX };
 let sfxSet = null;
 const setBuffers = {}; // conjunto -> { efecto -> AudioBuffer }
 const bumperRun = createBumperRun();
@@ -404,6 +406,7 @@ const COMPOSED = {
   arcade: () => import('./audio/arcadeMusic.js').then((m) => m.renderArcadeMusic(ctx)),
   kraken: () => import('./audio/krakenMusic.js').then((m) => m.renderKrakenMusic(ctx)),
   fortaleza: () => import('./audio/fortalezaMusic.js').then((m) => m.renderFortalezaMusic(ctx)),
+  ventas: () => import('./audio/ventasMusic.js').then((m) => m.renderVentasMusic(ctx)),
   operacion: () => import('./audio/operacionMusic.js').then((m) => m.renderOperacionMusic(ctx)),
 };
 // pistas de dos capas en un solo búfer: el canal 0 suena siempre y el 1 sube con setMusicTension
@@ -533,6 +536,12 @@ function play(name, { vol = 1, rate = 1, wet = true, pan = 0 } = {}) {
 const OBSTACLE_VOICES = 3;
 const obstacleEnds = new Array(OBSTACLE_VOICES).fill(0); // cuándo acaba cada voz (reloj del contexto)
 function playObstacle(name, vol, pan = 0) {
+  // el toque de clarín va afinado, centrado y sin gastar voz; false si aún no puede sonar (quien lo pide lo reintenta)
+  if (name === 'clarin') {
+    if (!ctx || finale || ctx.state !== 'running' || sfxSource(name) === 'global') return false;
+    play(name, { vol });
+    return true;
+  }
   if (!ctx || finale || ctx.state !== 'running' || !(vol > 0.02) || sfxSource(name) === 'global') return;
   const now = ctx.currentTime, slot = obstacleEnds.findIndex((end) => end <= now);
   if (slot < 0) return;
@@ -1194,6 +1203,8 @@ export const sfx = {
   cup: () => play('cup', { vol: 0.9 }),
   sand: () => play('sand', { vol: 0.8, rate: vary(0.1) }),
   boost: () => play('boost', { vol: 0.7 }),
+  /** Acelerador de pista: en La Plaza de Las Ventas es un capote (paño y «¡olé!»); en los demás hoyos, el de siempre. */
+  cape: () => (sfxSource('capote') === 'global' ? sfx.boost() : play('capote', { vol: 0.8, rate: vary(0.05) })),
   lava: () => play('lava', { vol: 0.8, rate: vary(0.08) }),
   fall: () => (sfxSource('fall') === 'operacion' ? playFlatline() : play('fall', { vol: 0.8 })),
   cutFlatline,
@@ -1712,6 +1723,8 @@ function synthAmbient(kind, g, amb) {
     });
   } else if (kind === 'fortaleza') {
     Object.assign(amb, createFortalezaAmbient(ctx, g, timers)); // place (setAmbientPlace) y stop
+  } else if (kind === 'ventas') {
+    Object.assign(amb, createVentasAmbient(ctx, g, timers)); // igual
   } else if (kind === 'operacion') {
     Object.assign(amb, createOperacionAmbient(ctx, g, timers)); // stop
   } else if (kind === 'waves') {
