@@ -56,3 +56,4 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - `../raw/`: documentos sin procesar. Se añaden ahí y después se convierten en páginas de esta wiki.
 - [Spec: seis mapas en las mesas](sdd/specs/mesas-seis-mapas.md): Galaxia, Gran Cañón, Umbral, Estanque, Arcade y Mansión en el sorteo (aprobada).
 - [Spec: La Fortaleza de los Espectros](sdd/specs/fortaleza-espectros.md): mapa de fortaleza prisión gótica en un océano helado, siete zonas y dos rutas (hecha). [Plan](sdd/plans/fortaleza-espectros.md) y [diario](sdd/progress/fortaleza-espectros.md).
+- [Spec: La Plaza de Las Ventas](sdd/specs/plaza-de-las-ventas.md): mapa de la plaza de toros, del burladero al hoyo tras la Puerta Grande (borrador, sin empezar).
