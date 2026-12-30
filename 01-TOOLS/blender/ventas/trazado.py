@@ -74,7 +74,7 @@ toro = lambda x, z, eje, rango, vel, fase: dict(x=x, z=z, w=1.9 if eje == 'x' el
 hoyo = dict(
     name='La Plaza de Las Ventas',
     tip='Sal del burladero por la izquierda o por la derecha. Cruza los medios entre toros y banderillas, o rodea por el callejón: más largo, pero sin toros. El capote rosa lanza la bola. Pasa la Puerta Grande con la muleta levantada y busca el hoyo fuera, junto a la fachada',
-    par=8, maxStrokes=22, theme='ventas', mapsOnly=True, minimap=True, roundWalls=True, aimYaw=0,
+    par=9, maxStrokes=22, theme='ventas', mapsOnly=True, minimap=True, roundWalls=True, aimYaw=0,
     tee=list(SALIDA), cup=list(HOYO),
     outline=contorno, walls=muros,
     ramps=[SALTO],

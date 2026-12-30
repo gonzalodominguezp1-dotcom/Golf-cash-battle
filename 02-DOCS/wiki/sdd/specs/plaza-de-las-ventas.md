@@ -63,6 +63,22 @@ Coordenadas del juego: x este, z sur; se avanza hacia -z. Es un borrador: manda 
 - Las dos rutas del ruedo deben quedar a un golpe de diferencia como mucho.
 - Par orientativo 11 y máximo 24. Se fijan con la medida, no antes.
 
+### Trazado medido (2026-12-30), pendiente de aprobar
+[Plano](../../../attachments/ventas/plano.png) · fuente: `01-TOOLS/blender/ventas/trazado.py`. Manda sobre la tabla de arriba.
+
+| Medida (600 partidas, `difficulty-lab --cell 1.1`) | Resultado |
+|---|---|
+| Libre | media 8,7; sin terminar 0 % |
+| Solo por los medios | media 8,8; sin terminar 0 % |
+| Solo por el callejón | media 8,8; sin terminar 0 % |
+| Rivales con habilidad 0,5, 0,75, 0,85 y 0,9 | 400 de 400 embocan |
+
+- Par 9 y máximo 22, según la media; el 11 y el 24 eran orientativos.
+- Los capotes rosas van uno ante la Puerta Grande y otro en el callejón. Son 3 toros, 3 banderillas y 6 barros.
+- El callejón solo se juega por el oeste; el del este va en el modelo.
+- El labio de la rampa es el propio bordillo: con un hueco entre los dos, la bola se encajaba.
+- Falta comprobar en la fase 4, ya en el juego: la cámara (AC12) y los tests (AC11).
+
 ## Obstáculos [pedido, con diseño propuesto]
 
 **Toros (`movers`), 3 o 4.** Caja negra zaina con lomo algo redondeado, pezuñas y divisa de colores en el morrillo.
