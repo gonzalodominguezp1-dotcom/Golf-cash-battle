@@ -214,6 +214,7 @@ export function modelSpecOf(course) {
  * Decorado del fondo del modelo que la vista previa de Mapas no dibuja (solo el campo, como los demás mapas).
  * Por hoyo, subcadenas del nombre de nodo; se aplican también a sus descendientes. En el juego no se usa.
  * Los nodos de campo del glb (`floor_*`, `vis_laton`, `vis_metal`, `nocast_floor_*`, `nocast_luz`...) no coinciden con ninguna.
+ * Un hoyo sin entrada se captura sin su modelo, solo con la pista del motor: es lo normal. Aquí van solo los que la necesitan.
  */
 const PREVIEW_SCENERY = Object.freeze({
   'La Galaxia Arcoíris': Object.freeze(['nofog_', 'roca', 'jardin', 'faro', 'manta', 'puerta', 'astrolabio', 'cristal']),
@@ -229,12 +230,6 @@ const PREVIEW_SCENERY = Object.freeze({
   'Salón Arcade': Object.freeze(['ciudad', 'railes', 'vidrio', 'garra', 'coche', 'water_fall', 'nofog_']),
   // El Barco del Kraken: fuera el mar, el kraken, las velas y los palos, que tapan la cubierta; se queda el barco
   'El Barco del Kraken': Object.freeze(['nocast_cabos', 'nocast_velas', 'nocast_arboladura', 'bandera', 'kraken', 'vida-barco']),
-  // La Fortaleza de los Espectros: fuera bóvedas, torres altas, mar, niebla y espectros; se queda la fortaleza abierta por arriba
-  'La Fortaleza de los Espectros': Object.freeze(['nocast_ceil', 'vis_alto', 'nocast_lod1_manchas_fuera', 'nocast_luz_fuera', 'vis_roca_farallones', 'vida-fortaleza']),
-  // La Plaza de Las Ventas: la plaza entera es el mapa; fuera la ciudad y el público
-  'La Plaza de Las Ventas': Object.freeze(['nocast_ceil', 'vis_corrales', 'nocast_barrio', 'nocast_arboles', 'nocast_coches', 'nocast_farolas', 'nocast_floor_calles', 'vida-ventas']),
-  // La Gran Operación: fuera el quirófano; se queda el paciente en su camilla
-  'La Gran Operación': Object.freeze(['vis_sala', 'nocast_floor_sala', 'nocast_luz_sala', 'nocast_luz_pulso', 'gotero']),
   // La Mansión Encantada: fuera techos y todo lo de alrededor; se queda el campo entero, con la casa abierta por arriba
   'La Mansión Encantada': Object.freeze(['nocast_ceil', 'terreno', 'riscos', 'arboles', 'hierba', 'setos', 'hierro', 'teja_ext', 'detalle',
     'lapidas', 'piedra_ext', 'tierra_ext', 'madera_ext', 'calabazas', 'vida-mansion']),
@@ -255,6 +250,12 @@ export const previewCutOf = (course) => PREVIEW_CUT[course?.name] ?? null;
 export function previewSceneryOf(course) {
   return PREVIEW_SCENERY[course?.name] ?? [];
 }
+
+/** Piezas del motor (no del modelo) que se salen de la pista y la vista previa no dibuja: nombres exactos de objeto. */
+const PREVIEW_HIDDEN = Object.freeze({
+  'La Gran Operación': Object.freeze(['asterisco-pano']), // el paño azul; se queda el asterisco, que es el obstáculo
+});
+export const previewHiddenOf = (course) => PREVIEW_HIDDEN[course?.name] ?? [];
 
 /** true si el nodo, o cualquiera de sus ancestros hasta `stop`, coincide con alguna subcadena de `list`. */
 export function isSceneryNode(node, list, stop = null) {

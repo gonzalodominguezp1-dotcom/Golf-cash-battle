@@ -44,3 +44,7 @@ Cama y lengua de tela, asterisco, bifurcación (colon con empujones, vía de sue
 
 ## Para llevarlo a las mesas
 Aprobación, quitar `mapsOnly`, migración (`course_max_strokes` `{"33":22}`, `course_count` 34) y publicar `submit-hole`. Antes tiene delante, en el 33, La Plaza de Las Ventas.
+
+## Miniatura (2026-12-30)
+Pedido por Chakets: como en los primeros mapas, solo el terreno de juego. El hoyo ya no está en `PREVIEW_SCENERY` (`courseModelRules.js`), así que la captura no carga su modelo y sale la pista del motor. El paño azul se oculta aparte (`PREVIEW_HIDDEN`), porque sobresale de la pista.
+- Controles (`verify`, 2026-12-30): tests, 2978 de 2978; `pnpm build` correcto; `pnpm audit --prod` sin avisos y sin claves en el cambio; trazabilidad, petición de Chakets. Las tres imágenes, miradas junto a la de El Santuario Celestial.

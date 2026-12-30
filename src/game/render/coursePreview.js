@@ -6,7 +6,7 @@ import { THEMES, themeOf } from '../themes.js';
 import { groundHeight } from './terrain.js';
 import { STATIC_COURSE_PREVIEWS, getCourseDistance } from './coursePreviewStatic.js';
 import { preloadCourseModels } from './courseModel.js';
-import { inZones, isSceneryNode, modelFarOf, previewCutOf, previewSceneryOf } from './courseModelRules.js';
+import { inZones, isSceneryNode, modelFarOf, previewCutOf, previewHiddenOf, previewSceneryOf } from './courseModelRules.js';
 
 // La parte sin three.js (catálogo de WebP y distancia) vive en coursePreviewStatic.js.
 export { STATIC_COURSE_PREVIEWS, getCourseDistance };
@@ -334,6 +334,11 @@ export function getCoursePreview(course, { width = 1600, height = 900, format = 
       const root = view.model.root;
       root.traverse((o) => { if (isSceneryNode(o, scenery, root.parent)) o.visible = false; });
       for (const o of scene.children) if (scenery.includes(o.name)) o.visible = false; // lo que el modelo cuelga de la escena (vida-mansion)
+    }
+
+    for (const name of previewHiddenOf(course)) {
+      const o = scene.getObjectByName(name);
+      if (o) o.visible = false;
     }
 
     const cut = previewCutOf(course);

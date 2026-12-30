@@ -188,7 +188,7 @@ export function darVidaOperacion(root, course, { level = 'high', still = false }
   const drip = instanced(new THREE.SphereGeometry(1, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15 }), 2);
   drip.setColorAt(0, new THREE.Color(0x7fd8ff)); drip.setColorAt(1, new THREE.Color(0xd4323a));
   const glass = instanced(new THREE.CylinderGeometry(0.42, 0.42, 1.5, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0xe6fbff, roughness: 0.08, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }), 2, 1);
-  drip.name = 'gotero-gota'; glass.name = 'gotero-camara'; // la miniatura los oculta por este nombre (courseModelRules.js)
+  drip.name = 'gotero-gota'; glass.name = 'gotero-camara';
   const M = new THREE.Matrix4(), BAGS = [[-26.2, 7.5, -8], [-21.8, 7.5, -8]];
   BAGS.forEach(([x, y, z], i) => glass.setMatrixAt(i, M.makeTranslation(x, y, z)));
 

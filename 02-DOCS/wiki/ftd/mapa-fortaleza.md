@@ -45,3 +45,6 @@ Vuelta atrás: `course_count` a 30 y quitar la clave `"30"` de `course_max_strok
 ## Sin comprobar
 - Sonido de oído, partida entera en un móvil y FPS en un equipo lento.
 - Con la cámara casi de canto a un muro del patio, puede asomar el fondo negro de una puerta.
+
+## Miniatura (2026-12-30)
+Pedido por Chakets: como en los primeros mapas, solo el terreno de juego. El hoyo ya no está en `PREVIEW_SCENERY` (`courseModelRules.js`), así que la captura no carga su modelo y sale la pista del motor.

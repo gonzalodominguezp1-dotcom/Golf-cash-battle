@@ -9,7 +9,7 @@ import { COURSE_SLOTS } from '../src/game/courses.js';
 import { CUP_R, moverPos, segmentsOf, windmillBlocks } from '../src/game/physics.js';
 import { THEMES } from '../src/game/themes.js';
 import { THEME_DECOR } from '../src/game/themeDecor.js';
-import { MODEL_LAYERS, indoorAt, previewSceneryOf } from '../src/game/render/courseModelRules.js';
+import { MODEL_LAYERS, indoorAt } from '../src/game/render/courseModelRules.js';
 import { layerFlatFloors } from '../src/game/render/courseModel.js';
 import { groundHeight } from '../src/game/render/terrain.js';
 import { ALTO, ESPECTROS, Y_MAR, PENDULO_H, balanceo, bandada, brumas, colgadas, corro, darVidaFortaleza, parseFortaleza, pendulos } from '../src/game/render/assets/fortaleza.js';
@@ -231,7 +231,7 @@ test('desde la salida y en la presentación a ras, la portada y los espectros se
   v.dispose();
 });
 
-test('pocas llamadas de dibujo, el grupo que oculta la miniatura, y sin tensión propia', () => {
+test('pocas llamadas de dibujo, y sin tensión propia', () => {
   const v = vida({ level: 'high' });
   let calls = 0, tris = 0;
   v.group.traverse((o) => {
@@ -243,7 +243,6 @@ test('pocas llamadas de dibujo, el grupo que oculta la miniatura, y sin tensión
   assert.ok(calls <= 11, `${calls} llamadas`);
   assert.ok(v.group.getObjectByName('fort_mar').geometry.index.count / 3 < 11000);
   assert.ok(tris < 60000, `${Math.round(tris)} triángulos`);
-  assert.ok(previewSceneryOf(course).includes(v.group.name));
   assert.equal('tension' in v, false, 'la da audio/fortalezaObstaculos.js');
   assert.ok(ROMPIENTES_MAX >= 12 && MODELO.rompientes.length > ROMPIENTES_MAX);
   v.dispose();

@@ -58,3 +58,6 @@ Segunda ronda, el mismo día, con tres capturas suyas: muro de la salida sin car
 - [ ] La persona lo juega entero, en móvil y en ordenador, y escucha la música y los efectos (AC7 y AC12).
 - [ ] Medir la fluidez en un móvil de verdad: las cifras de arriba son de un ordenador con gráfica.
 - [ ] Decidir dónde se cita el catastro dentro del juego antes de publicarlo.
+
+## Miniatura (2026-12-30)
+Pedido por Chakets: como en los primeros mapas, solo el terreno de juego. El hoyo ya no está en `PREVIEW_SCENERY` (`courseModelRules.js`), así que la captura no carga su modelo y sale la pista del motor.
