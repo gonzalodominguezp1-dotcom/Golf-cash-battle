@@ -64,37 +64,51 @@ def rendija(P, luz, pl, u, v, an, al, dato=True, fuerza=1.7):
     return g
 
 
-def arco_reja(P, pl, u, v0, an, imp, al, fondo=.7, sep=.19, col=OXIDO):
+def fuera(a, b, y0, y1, sa, sb, h):
+    """Cara de fuera de un muro, en pieza aparte: así cada una sabe hacia dónde mira y el motor quita la que se ve por detrás."""
+    P = Pieza(); pl = Plano(a, b); pl.rect(P['sillar'], 0, y0, pl.L, y1, 0, PIEDRA); C.pared(P, sa, sb, h)
+
+
+def alfeizar(P, pl, u, v0, an, fondo, col=OSCURA):
+    """Suelo de un vano ciego: sin él, bajo la reja se ve el cielo."""
+    f = [pl.P(u - an / 2, v0 - .004, -fondo), pl.P(u + an / 2, v0 - .004, -fondo), pl.P(u + an / 2, v0 - .004, 0), pl.P(u - an / 2, v0 - .004, 0)]
+    P['sillar'].cara(f if np.cross(f[1] - f[0], f[2] - f[0])[1] > 0 else f[::-1], col)
+
+
+def arco_reja(P, pl, u, v0, an, imp, al, fondo=.22, sep=.19, col=OXIDO):
     """Vano ciego con reja de hierro. Devuelve su hueco."""
     g = ojiva(u, v0, an, imp, al, 5)
     pl.cantos(P['sillar'], g, -fondo, 0, OSCURA, hueco=True, sin_base=v0)
-    pl.panel(P['hierro'], g, -fondo, NEGRO, 9)
+    pl.panel(P['hierro'], g, -fondo, NEGRO, 9); alfeizar(P, pl, u, v0, an, fondo)
     m = ojiva(u, v0, an + .34, imp, al * (an + .34) / an, 5).difference(ojiva(u, v0 - .1, an, imp, al, 5)).intersection(box(u - 9, v0 + 1.0, u + 9, 99))
     pl.bulto(P['labra'], m, 0, .05, C.vario(CLARA, .08))
+    j = ojiva(u, v0, an + .34, imp, al * (an + .34) / an, 5).difference(ojiva(u, v0 - .1, an, imp, al, 5)).intersection(box(u - 9, v0, u + 9, v0 + 1.0))
+    pl.bulto(P['labra'], j, 0, .03, C.vario(CLARA, .08))              # jambas hasta el suelo, menos salidas: por ahí rueda la bola
     Z.reja(P, pl, g, -min(.16, fondo * .6), sep=sep, r=.028, cruces=.62, col=col)
     return g
 
 
-def baranda(P, a, b, y0, y1=None, alto=.62, piedra=True):
+def baranda(P, a, b, y0, y1=None, alto=.62, piedra=True, postes=(True, True)):
     """Antepecho bajo de a hasta b (x, z) con el grueso de choque; y0, y1: suelo en cada punta."""
     y1 = y0 if y1 is None else y1
     a, b = np.array(a, float), np.array(b, float); L = np.linalg.norm(b - a); d = (b - a) / L
     Q = lambda s, y: (a[0] + d[0] * s, y0 + (y1 - y0) * s / L + y, a[1] + d[1] * s)
     s, l = P['sillar'], P['labra']
-    s.liston(Q(-.1, .06), Q(L + .1, .06), .3, .24, PIEDRA)
+    e0, e1 = (.1 if q else 0 for q in postes)
+    s.liston(Q(-e0, .06), Q(L + e1, .06), .3, .24, PIEDRA)
     n = max(1, round(L / (.3 if piedra else .22)))
     if piedra:
         for i in range(n):
             p = Q((i + .5) * L / n, 0); l.torno([(.055, .16), (.085, .3), (.045, .42), (.07, alto - .12)], 5, p, CLARA, suave=False)
-        l.liston(Q(-.12, alto - .06), Q(L + .12, alto - .06), .3, .14, CLARA)
+        l.liston(Q(-e0, alto - .06), Q(L + e1, alto - .06), .28, .14, CLARA)
     else:
         m = P['hierro']
         for i in range(n + 1):
             m.barra(Q(i * L / n, .1), Q(i * L / n, alto), .02 if i % 4 else .034, OXIDO, 4)
         for h in (alto, .34):
             m.liston(Q(0, h), Q(L, h), .05, .05, HIERRO)
-    for q in (0, L):
-        p = Q(q, 0); l.caja(p[0] - .15, p[1] - .1, p[2] - .15, p[0] + .15, p[1] + alto + .16, p[2] + .15, CLARA, 'b')
+    for q in [v for v, si in zip((0, L), postes) if si]:
+        p = Q(q, 0); l.caja(p[0] - .16, p[1] - .1, p[2] - .16, p[0] + .16, p[1] + alto + .16, p[2] + .16, CLARA, 'b')
         l.torno([(.2, 0), (.2, .05), (0, .2)], 4, (p[0], p[1] + alto + .16, p[2]), PIEDRA, suave=False, fase=math.pi / 4)
 
 
@@ -108,7 +122,7 @@ def celda(P, pl, u, an, hondo, puerta, cama):
     pl.cantos(s, g, -.32, 0, OSCURA, hueco=True, sin_base=y0)
     s.cara([pl.P(a, y0, f), pl.P(b, y0, f), pl.P(b, y1, f), pl.P(a, y1, f)], col)
     s.cara([pl.P(a, y0, -.32), pl.P(a, y0, f), pl.P(a, y1, f), pl.P(a, y1, -.32)], col); s.cara([pl.P(b, y0, f), pl.P(b, y0, -.32), pl.P(b, y1, -.32), pl.P(b, y1, f)], col)
-    s.cara([pl.P(a, y0, 0), pl.P(b, y0, 0), pl.P(b, y0, f), pl.P(a, y0, f)], 0x4a535b); s.cara([pl.P(a, y1, f), pl.P(b, y1, f), pl.P(b, y1, 0), pl.P(a, y1, 0)], 0x2c3238)
+    s.cara([pl.P(a, y0, 0), pl.P(b, y0, 0), pl.P(b, y0, f), pl.P(a, y0, f)], 0x4a535b); s.cara([pl.P(a, y1, f), pl.P(b, y1, f), pl.P(b, y1, -.32), pl.P(a, y1, -.32)], 0x2c3238)
     lado = 1 if cama % 2 else -1
     c0, c1 = (b - .62, b) if lado > 0 else (a, a + .62)
     if cama % 3:
@@ -139,7 +153,7 @@ def pano(P, pl, u0, v0, u1, v1, huecos=(), col=PIEDRA, paso=1.1):
 def galeria(luz, M):
     z0, z1 = -12.99, 9.0
     imp, al = 3.35, 1.25
-    pares = [(z1, -2.0), (-2.0, z0)]                 # dos tramos por lado: se transparentan por separado
+    pares = [(z1 + J, -2.0), (-2.0, z0 - J)]         # dos tramos por lado: se transparentan por separado. Doblan la esquina
     for lado, x in ((-1, T.X_GAL[0] + J), (1, T.X_GAL[1] - J)):
         for a, b in pares:
             P = Pieza()
@@ -162,6 +176,8 @@ def galeria(luz, M):
             for k in range(3):
                 u = C.azar.uniform(1, pl.L - 1); Z.mancha(M, pl, u, 3.2, .5, .7, .02, C.azar.choice((0, 2, 3)))
             sg = T.X_GAL[0] if lado < 0 else T.X_GAL[1]
+            if lado > 0 and a > 0:                    # su cara de fuera, sobre la terraza: se aclara con el muro
+                fuera((-5.95, 9), (-5.95, .2), T.H_CIMA + .3, 3.35, (sg, a), (sg, b), 2.4)
             C.pared(P, (sg, a), (sg, b), 2.4)
     P = Pieza()
     boveda(P, 'z', -9.0, 2.1, imp, al, z0, z1, [7.8 - 2.4 * i for i in range(9)])
@@ -190,7 +206,7 @@ def sala(luz, M):
             Z.mancha(M, pl, C.azar.uniform(.8, pl.L - .8), 2.0, 1.2, 1.4, .02, C.azar.choice((5, 6, 2)))
         C.pared(P, (a, zn), (b, zn), 2.7)
     # sur: bocas de la galería, del paso a la torre y de la mazmorra
-    for a, b, bocas in ((-7.8, -1.0, []), (2.2, 7.8, [])):
+    for a, b in ((-7.8 - J, -1.0 + J), (2.2 - J, 7.8 + J)):
         P = Pieza(); pl = Plano((b, zs - J), (a, zs - J)); L = pl.L; hs = []
         for u in ((L * .3, L * .7)):
             hs.append(arco_reja(P, pl, u, SUELO, 1.3, 2.0, .85))
@@ -198,18 +214,20 @@ def sala(luz, M):
         C.pared(P, (a, zs), (b, zs), 2.7)
     P = Pieza(); s = P['sillar']                      # dinteles con arco sobre las tres bocas, y los de la galería y la torre al otro lado
     for a, b, im, h in ((x0 + J, -7.8 - J, 2.5, .95), (-1 + J, 2.2 - J, 2.5, .98), (7.8 + J, 10.8 - J, 2.5, .98)):
-        pl = Plano((b + .3, zs - J), (a - .3, zs - J)); L = pl.L
+        pl = Plano((b, zs - J), (a, zs - J)); L = pl.L
         g = ojiva(L / 2, 1.5, b - a, im, h, 6)
         pl.panel(s, box(0, 2.5, L, imp).difference(g), 0, PIEDRA, 1.2)
         fondo = .75 if a == -1 + J else .3
         for (u0, v0), (u1, v1) in zip(arco(b - a, h), arco(b - a, h)[1:]):
-            P['labra'].cara([pl.P(L / 2 + u0, im + v0, 0), pl.P(L / 2 + u1, im + v1, 0), pl.P(L / 2 + u1, im + v1, -fondo), pl.P(L / 2 + u0, im + v0, -fondo)], CLARA)
+            P['labra'].cara([pl.P(L / 2 + u0, im + v0, 0), pl.P(L / 2 + u1, im + v1, 0), pl.P(L / 2 + u1, im + v1, -fondo), pl.P(L / 2 + u0, im + v0, -fondo)][::-1], CLARA)
         m = ojiva(L / 2, im, b - a + .36, im, h * 1.14, 6).difference(ojiva(L / 2, im - .1, b - a, im, h, 6)); pl.bulto(P['labra'], m.intersection(box(0, im, L, imp)), 0, .07, CLARA)
     C.nodo('nocast_ceil_dinteles', P)
     # testeros este y oeste
     for x, xs, a, b in ((x0 + J, x0, zs, zn), (x1 - J, x1, zn, zs)):
         P = Pieza(); pl = Plano((x, a), (x, b)); u = pl.L / 2
         hs = [arco_reja(P, pl, u, SUELO, 1.7, 2.1, 1.05)]
+        if xs == x1:                                  # la sala es 20 cm más ancha que la mazmorra: el trozo que falta en la esquina
+            Plano((x1 - J, zs - J), (10.8 - J, zs - J)).rect(P['sillar'], 0, SUELO - .02, .2, imp, 0, PIEDRA)
         pano(P, pl, 0, SUELO - .02, pl.L, imp, hs); Z.imposta(P, pl, 0, pl.L, imp - .05, .08, .13, tapas=False); C.pared(P, (xs, a), (xs, b), 2.7)
     P = Pieza()
     boveda(P, 'x', c, an, imp, al, x0, x1, ejes, 7)
@@ -251,31 +269,34 @@ def sala(luz, M):
 def torre(luz, M):
     x0, x1, zn, zs = -4.5, 4.5, -12.4, -5.39
     F0, F1, F2, F3 = T.FOSO; hondo = -4.9; techo = 5.32
-    # norte, con el paso a la sala
-    P = Pieza(); pl = Plano((x0, zn + J), (x1, zn + J)); L = pl.L
-    paso = ojiva(5.1, 0, 2.9, 2.5, .98, 6)
-    pano(P, pl, 0, SUELO - .02, L, techo, [paso, *(rendija(P, luz, pl, u, 3.85, .3, .75, fuerza=1.6) for u in (1.6, 3.0, 7.6))])
-    for z, sg in ((0, 1),):
-        for x, d in ((-1 + J, 1), (2.2 - J, -1)):   # jambas del paso
-            f = [(x, SUELO - .02, zn + J), (x, SUELO - .02, -12.99 - J), (x, 2.55, -12.99 - J), (x, 2.55, zn + J)]; P['sillar'].cara(f if d > 0 else f[::-1], PIEDRA)
-    m = ojiva(5.1, 2.0, 3.3, 2.5, 1.12, 6).difference(ojiva(5.1, 1.9, 2.9, 2.5, .98, 6)); pl.bulto(P['labra'], m, 0, .07, CLARA)
-    Z.imposta(P, pl, 0, L, 3.55, .09, .15, tapas=False)
-    C.pared(P, (x0, zn), (x1, zn), 2.6)
+    # norte: un muro a cada lado del paso, cada uno con su segmento, y el dintel. Con uno solo, el motor lo aclararía al ver la
+    # bola por la puerta
+    pl = Plano((x0, zn + J), (x1, zn + J)); L = pl.L; v0 = 2.5
+    D = Pieza()                                        # jambas del paso y dintel: se ven también desde la sala
+    for a, b, us, x, d in ((x0, -1.0 + J, (1.6, 3.0), -1.0 + J, 1), (2.2 - J, x1, (7.6,), 2.2 - J, -1)):
+        P = Pieza()
+        pano(P, pl, a - x0, SUELO - .02, b - x0, techo, [rendija(P, luz, pl, u, 3.85, .3, .75, fuerza=1.6) for u in us])
+        Z.imposta(P, pl, a - x0, b - x0, 3.55, .09, .15, tapas=False)
+        f = [(x, SUELO - .02, zn + J), (x, SUELO - .02, -12.99 - J), (x, v0, -12.99 - J), (x, v0, zn + J)]; D['sillar'].cara(f if d > 0 else f[::-1], PIEDRA)
+        C.pared(P, (min(a, -1.0) if d > 0 else 2.2, zn), (-1.0 if d > 0 else b, zn), 2.6)
+    P = D; paso = ojiva(5.1, 0, 2.9, v0, .98, 6)
+    pano(P, pl, 3.65, v0, 6.55, techo, [paso]); pl.cantos(P['labra'], ojiva(5.1, v0, 2.9, v0, .98, 6), -.15, 0, CLARA, hueco=True, sin_base=v0)
+    m = ojiva(5.1, 2.0, 3.3, v0, 1.12, 6).difference(ojiva(5.1, 1.9, 2.9, v0, .98, 6)).intersection(box(0, v0, 9, 9)); pl.bulto(P['labra'], m, 0, .07, CLARA)
+    Z.imposta(P, pl, 3.65, 6.55, 3.55, .09, .15, tapas=False)
+    C.nodo('vis_dintel_torre', P)
     # oeste (baja hasta el fondo del foso) y este
     P = Pieza(); pl = Plano((x0 + J, zs), (x0 + J, zn)); L = pl.L; U = lambda z: zs - z
     hs = [arco_reja(P, pl, U(-9.0), v, 1.2, v + .9, .75, .6) for v in (-2.1, -4.4)] + [rendija(P, luz, pl, U(z), 3.85, .3, .75, fuerza=1.6) for z in (-7.2, -10.6)]
     hs.append(arco_reja(P, pl, U(-9.0), 2.3, 1.1, 2.9, .6, .5))
-    pano(P, pl, 0, hondo, L, techo, hs); Z.imposta(P, pl, 0, L, 3.55, .09, .15, tapas=False); C.pared(P, (x0, zs), (x0, zn), 2.6)
+    pano(P, pl, 0, hondo, L, techo, hs); Z.imposta(P, pl, 0, L, 3.55, .09, .15, tapas=False); C.pared(P, (x0, zs), (x0, zn), 2.6); fuera((-5.35, -13.1), (-5.35, -5.24), 3.3, 5.38, (x0, zs), (x0, zn), 2.6)
     P = Pieza(); pl = Plano((x1 - J, zn), (x1 - J, zs)); L = pl.L
     hs = [rendija(P, luz, pl, u, 3.85, .3, .75, fuerza=1.6) for u in (1.6, 3.5, 5.4)]
-    pano(P, pl, 0, SUELO - .02, L, techo, hs); Z.imposta(P, pl, 0, L, 3.55, .09, .15, tapas=False); C.pared(P, (x1, zn), (x1, zs), 2.6)
+    pano(P, pl, 0, SUELO - .02, L, techo, hs); Z.imposta(P, pl, 0, L, 3.55, .09, .15, tapas=False); C.pared(P, (x1, zn), (x1, zs), 2.6); fuera((5.35, -5.24), (5.35, -13.1), 4.6, 5.38, (x1, zn), (x1, zs), 2.6)
     # sur: gran arco que da al puente
     P = Pieza(); s, l = P['sillar'], P['labra']
     hueco = lambda c: ojiva(c, 0, 7.4 - 2 * J, 3.2, 1.85, 9)
-    q = Plano((x1, zs - J), (x0, zs - J)); q.panel(s, box(0, T.H_CIMA - .02, 9, techo).difference(hueco(4.6)), 0, PIEDRA, 1.1)
-    f = Plano((-6.0, -5.24), (6.2, -5.24)); f.panel(s, box(0, -1.0, 12.2, 5.45).difference(hueco(5.9)).difference(box(2.05, -2, 9.75, 2.2)), 0, PIEDRA, 1.1)
-    for u0, u1 in ((2.05, 5.6), (8.1, 9.75)):       # bajo los tableros
-        f.panel(s, box(u0, -1.0, u1, 1.4), 0, OSCURA, 1.1)
+    q = Plano((x1, zs - J), (x0, zs - J)); q.panel(s, box(0, 2.75, 9, techo).difference(hueco(4.6)), 0, PIEDRA, 1.1)
+    f = Plano((-6.0, -5.24), (6.2, -5.24)); f.panel(s, box(0, -1.0, 12.2, 5.45).difference(hueco(5.9).intersection(box(0, 2.19, 99, 99))), 0, PIEDRA, 1.1)
     for c, pl in ((4.6, q), (5.9, f)):
         m = ojiva(c, 3.2, 7.7, 3.2, 2.0, 9).difference(ojiva(c, 3.1, 7.1, 3.2, 1.85, 9)).intersection(box(-9, 3.2, 99, 5.3)); pl.bulto(l, m, 0, .08, CLARA)
     for (u0, v0), (u1, v1) in zip(arco(7.1, 1.85, 9), arco(7.1, 1.85, 9)[1:]):
@@ -284,8 +305,8 @@ def torre(luz, M):
         c = [(x, 2.18, -5.24), (x, 2.18, -5.54), (x, 3.22, -5.54), (x, 3.22, -5.24)]; s.cara(c if d > 0 else c[::-1], PIEDRA)
     C.nodo('vis_alto_30_arco_torre', P)
     P = Pieza()                                      # los dos machones, con su segmento de la física
-    for a, b in ((-4.5, -3.8), (3.6, 4.5)):
-        Plano((b, zs - J - .002), (a, zs - J - .002)).rect(P['sillar'], 0, T.H_CIMA - .02, b - a, 2.75, 0, PIEDRA)
+    for a, b in ((-4.5, -3.8 + J), (3.6 - J, 4.5)):
+        Plano((b, zs - J), (a, zs - J)).rect(P['sillar'], 0, T.H_CIMA - .02, b - a, 2.75, 0, PIEDRA)
     C.pared(P, (-4.5, zs), (-3.8, zs), .6)
     # techo: ocho nervios hacia una clave
     P = Pieza(); s, l = P['sillar'], P['labra']; cx, cz = 0, (zn + zs) / 2
@@ -315,12 +336,12 @@ def torre(luz, M):
         pl.panel(s, g, 0, PIEDRA, 1.0)
     s.cara([(F0, hondo, F1), (F0, hondo, F3), (F2, hondo, F3), (F2, hondo, F1)], 0x39424a)
     for z, y in ((F1, SUELO), (F3, T.H_CIMA)):
-        a = (-3.7 if z == F1 else F0 + .15, z); Q = Pieza(); baranda(Q, a, (F2, z), y); C.pared(Q, a, (F2, z), .85)
+        a = (-3.7 if z == F1 else F0 + .15, z); Q = Pieza(); baranda(Q, a, (F2, z), y, postes=(True, False)); C.pared(Q, a, (F2, z), 1.2)
     zz = [-10.9, -9.75, -8.6, -7.4]; h = [float(C.altura(F2 + .2, z)) for z in zz]
     Q = Pieza()
     for i in range(3):
-        baranda(Q, (F2, zz[i]), (F2, zz[i + 1]), h[i], h[i + 1])
-    C.pared(Q, (F2, zz[0]), (F2, zz[3]), .95)
+        baranda(Q, (F2, zz[i]), (F2, zz[i + 1]), h[i], h[i + 1], postes=(True, i == 2))
+    C.pared(Q, (F2, zz[0]), (F2, zz[3]), 1.3)
     C.nodo('vis_foso', P)
     C.luz(-2, -2.6, -9, 2.6, 1.3); C.luz(-2, 1.4, -9, 3.0, .7)
     C.DATOS['fijos'].append(C.r2(-2.0, -3.3, -9.0, .5, 2.6))
@@ -333,7 +354,7 @@ def mazmorra(luz, M):
     hondo, imp, al = -1.3, 2.75, 1.75; c, an = (x0 + x1) / 2, x1 - x0 - 2 * J
     arcos = [7.6, 5.0, 2.4, -.9, -3.6, -6.2, -8.8, -11.4]
     for lado in (-1, 1):
-        for a, b in ((zs, -1.0), (-1.0, zn)):
+        for a, b in ((zs + J, -1.0), (-1.0, zn - J)):    # doblan las esquinas: sin ese palmo queda una rendija
             P = Pieza(); x = x0 + J if lado < 0 else x1 - J
             pl = Plano((x, a), (x, b)) if lado < 0 else Plano((x, b), (x, a)); U = (lambda z: a - z) if lado < 0 else (lambda z: z - b)
             hs = []
@@ -342,8 +363,8 @@ def mazmorra(luz, M):
                     mensula(P, pl, U(z), imp, 1.1)
             if lado > 0 and a > 0:                    # gran boca con rastrillo que da al mar
                 u = U(4.4); g = ojiva(u, hondo + .5, 2.5, 1.2, 1.35, 7)
-                pl.cantos(P['sillar'], g, -1.2, 0, OSCURA, hueco=True); pl.panel(luz, g, -1.2, C.color(0x7f96a5), 9)
-                m = ojiva(u, .3, 3.1, 1.2, 1.35 * 1.22, 7).difference(ojiva(u, .2, 2.5, 1.2, 1.35, 7)); pl.bulto(P['labra'], m, 0, .1, CLARA)
+                pl.cantos(P['sillar'], g, -1.2, 0, OSCURA, hueco=True); [pl.panel(luz, g.intersection(box(0, y0_, 99, y1_)), -1.2, C.color(col_), 9) for y0_, y1_, col_ in ((-2, -.1, 0x2c3f4a), (-.1, .3, 0x40555f), (.3, .55, 0x62777f), (.55, 1.0, 0x7d919b), (1.0, 1.7, 0x889ca6), (1.7, 9, 0x778b96))]   # mar, horizonte y cielo
+                m = ojiva(u, hondo + .5, 3.1, 1.2, 1.35 * 1.22, 7).difference(ojiva(u, hondo + .4, 2.5, 1.2, 1.35, 7)); pl.bulto(P['labra'], m, 0, .1, CLARA)
                 Z.reja(P, pl, g.intersection(box(0, .55, 99, 9)), -.5, .3, .045, .42, OXIDO, 4); hs.append(g)
                 C.DATOS['rendijas'] += [C.r2(x - .1, 1.9, 4.0, -1, 0), C.r2(x - .1, 1.9, 4.9, -1, 0)]; C.luz(9.6, 1.4, 4.4, 3.0, 2.4)
             elif lado > 0:
@@ -358,9 +379,10 @@ def mazmorra(luz, M):
             sx = x0 if lado < 0 else x1
             C.pared(P, (sx, a), (sx, b), 2.7)
     # fondos: al sur sobre el agua y al norte, junto a la salida
-    P = Pieza(); pl = Plano((x1, zs - J), (T.A_MAZ, zs - J)); pano(P, pl, 0, hondo, pl.L, imp + .9, [arco_reja(P, pl, 1.0, -.6, 1.1, .9, .75, .1)]); C.pared(P, (T.A_MAZ, zs), (x1, zs), 2.7)
-    P = Pieza(); pl = Plano((x0, zn + J), (7.8, zn + J)); pano(P, pl, 0, hondo, pl.L, imp + .9, [arco_reja(P, pl, .85, -.6, .95, .9, .7, .1)]); C.pared(P, (x0, zn), (7.8, zn), 2.7)
-    P = Pieza()
+    P = Pieza(); pl = Plano((x1, zs - J), (T.A_MAZ - J, zs - J)); pano(P, pl, 0, hondo, pl.L, imp, [arco_reja(P, pl, 1.0, -.6, 1.1, .9, .75, .1)]); C.pared(P, (T.A_MAZ, zs), (x1, zs), 2.7)
+    P = Pieza(); pl = Plano((x0, zn + J), (7.8 + J, zn + J)); pano(P, pl, 0, hondo, pl.L, imp, [arco_reja(P, pl, .85, -.6, .95, .9, .7, .1)]); C.pared(P, (x0, zn), (7.8, zn), 2.7)
+    P = Pieza()                                        # jambas de las dos bocas: con los dinteles, que no se quitan
+    Plano((T.A_MAZ - J, zs + J), (T.A_MAZ - J, zs - J)).rect(P['sillar'], 0, hondo, 2 * J, imp, 0, PIEDRA); Plano((7.8 + J, zn - J), (7.8 + J, zn + J)).rect(P['sillar'], 0, hondo, 2 * J, imp, 0, PIEDRA)
     boveda(P, 'z', c, an, imp, al, zn, zs, arcos, 7)
     for z, a, b, d in ((zs - J, x1, x0, 7.5), (zn + J, x0, x1, 9.3)):
         pl = Plano((a, z), (b, z)); q = arco(an, al, 7); g = Polygon([(pl.L / 2 + u, imp + v) for u, v in q]).buffer(.02)
@@ -401,6 +423,8 @@ def tejados():
     dos_aguas('x', -19.75, -13.0, -11.75, 11.65, 5.45, 6.6)
     for z0, z1 in ((-13, -5.3), (-5.3, .2), (.2, 9)):  # azotea baja sobre las celdas de dentro
         s.cara([(-7.5, 4.2, z0), (-7.5, 4.2, z1), (-5.95, 3.35, z1), (-5.95, 3.35, z0)], 0x59636c)
+    pl = Plano((-7.5, 9.0), (-7.5, -13.1)); pl.rect(s, 0, 4.15, pl.L, 4.8, 0, PIEDRA)
+    s.cara([(4.4, 4.66, -13.1), (4.4, 4.66, .2), (6.05, 4.66, .2), (6.05, 4.66, -13.1)], 0x59636c)
     C.nodo('nocast_ceil_tejados', P)
 
 

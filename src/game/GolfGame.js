@@ -46,14 +46,16 @@ import { chunk, collectTextures, keyOf, runSteps, withCap, yieldToMain } from '.
 import { collectSceneResources, disposeSceneResources } from './render/sceneDisposal.js';
 import { reducedMotion } from './render/skins/fxRules.js';
 import { recoverEnvironment } from './render/contextRecovery.js';
-import { createRouletteCine } from './render/rouletteCine.js';
+import { cineTimes, createRouletteCine } from './render/rouletteCine.js';
 import { setWindField } from './render/assets/wind.js';
-import { crowdCheer, setAmbient, setCharge, setMusicTension, setRolling, setSfxSet, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
+import { createFortalezaSound } from './audio/fortalezaObstaculos.js';
+import { crowdCheer, setAmbient, setAmbientPlace, setCharge, setMusicTension, setRolling, setSfxSet, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
 
 // Interruptor de rollback: false devuelve la carga anterior (compileAsync sin esperar y bucle directo).
 export const WARM_GPU = true;
 const WARM_CAP_MS = 6000;
 const INTRO_SECONDS = 2.2;
+const CINE_TICKS = Math.round(cineTimes(false).total / DT); // en vivo, los bots esperan a que caiga la bola de La Ruleta
 const FOLLOW_DIST = 3.2;
 const FOLLOW_HEIGHT = 1.45;
 const LOOK_AHEAD = 2.2;
@@ -225,6 +227,8 @@ export class GolfGame {
       stopRolling();
     }
     setSfxSet(themeOf(course).sfxSet ?? null); // efectos propios del tema del hoyo
+    // La Fortaleza de los Espectros: oído de sus obstáculos y de sus interiores (null en los demás hoyos)
+    this.fortSound = themeOf(course).sfxSet === 'fortaleza' ? createFortalezaSound(course, (name, vol, x, z) => sfx.obstacle(name, vol, this.#panTo(x, z))) : null;
     const fast = this.preparedKey != null && this.preparedKey === keyOf(course, skin, instance, getQuality());
     this.preparedKey = null; // una preparación vale para un solo arranque
     // F3: hoyo siguiente preparado con la misma clave (hoyo, skin, acabado y calidad) → intercambio de escenas
@@ -1592,7 +1596,7 @@ export class GolfGame {
     const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.cine = createRouletteCine({
       scene: this.scene, container: this.container, view: this.courseView, cup: this.course.cup, number: spec.number,
-      text: spec.text, reduced,
+      text: spec.text, reduced, fixed: !!spec.fixed,
     });
     this.intro = 0;
   }
@@ -1640,7 +1644,7 @@ export class GolfGame {
   /** Colores del paso por un portal: los del tema solo en los de arco y los de recreativa (los demás, morado y naranja, como siempre). */
   #portalFx() {
     const s = this.theme?.decor?.portal;
-    const standing = s?.kind === 'arch' || s?.kind === 'mirror'; // en pie, a la altura de su suelo
+    const standing = s?.kind === 'arch' || s?.kind === 'mirror' || s?.kind === 'cage'; // en pie, a la altura de su suelo
     return standing || s?.kind === 'arcade' ? { in: s.in, out: s.out, arch: standing } : { in: 0xb46cff, out: 0xffb020, arch: false };
   }
 
@@ -1815,12 +1819,23 @@ export class GolfGame {
     this.onTimer?.(left);
   }
 
-  /** Un tentáculo golpea la cubierta (El Barco del Kraken): suena y tiembla según lo cerca que esté la bola. */
+  /** De qué lado suena algo que está en (x, z), visto desde la cámara: -0,8 (izquierda) .. 0,8. */
+  #panTo(x, z) {
+    const right = forwardOf(this.camYaw + Math.PI / 2);
+    return THREE.MathUtils.clamp(((x - this.ball.x) * right.x + (z - this.ball.z) * right.z) / 9, -0.8, 0.8);
+  }
+
+  /** Un tentáculo golpea la cubierta (El Barco del Kraken) o cae el rastrillo (La Fortaleza): suena y tiembla según lo cerca que esté la bola. */
   #tentacleHit({ x, z }) {
     if (this.sunk || this.timedOut || this.paused) return;
+    if (this.fortSound) {
+      const vol = this.fortSound.rastrillo(this.t, x, z, this.ball);
+      sfx.obstacle('rastrillo', vol, this.#panTo(x, z));
+      if (vol > 0.6 && !reducedMotion()) this.#addShake(0.25 * vol);
+      return;
+    }
     const near = 1 - THREE.MathUtils.smoothstep(Math.hypot(x - this.ball.x, z - this.ball.z), 2.5, 21);
-    const right = forwardOf(this.camYaw + Math.PI / 2);
-    sfx.tentacle(near ** 1.5, THREE.MathUtils.clamp(((x - this.ball.x) * right.x + (z - this.ball.z) * right.z) / 9, -0.8, 0.8));
+    sfx.tentacle(near ** 1.5, this.#panTo(x, z));
     if (near > 0.6 && !reducedMotion()) this.#addShake(0.45 * near); // tiembla poco: se puede apuntar mientras golpea
   }
 
@@ -2473,7 +2488,7 @@ export class GolfGame {
       this.acc -= DT;
       this.tick++;
       this.t = this.tick * DT;
-      if (this.live ? this.tick >= this.botStartTick : this.intro >= 1 && !this.locked && this.#raceGo()) this.#tickBots();
+      if (this.live ? this.tick >= this.botStartTick + (this.course?.cine ? CINE_TICKS : 0) : this.intro >= 1 && !this.locked && this.#raceGo()) this.#tickBots();
       if (this.race && !this.sunk && !this.timedOut && this.race.goTick != null && this.raceSeconds() > (this.course.race.timeLimit ?? 480)) this.#timeUp();
       // se acabó el tiempo: lo que entre en el paso del límite aún vale
       if (!this.sunk && !this.timedOut && this.deadlineTick != null && this.tick > this.deadlineTick) this.#timeUp();
@@ -2544,7 +2559,8 @@ export class GolfGame {
       } else if (r.outside) {
         // saltó por encima del muro de fuera: vuelve a su sitio
         const [lx, lz] = r.lava;
-        sfx.fall();
+        if (this.fortSound) sfx.splash('mar'); // fuera de la fortaleza solo hay mar
+        else sfx.fall();
         this.particles.puff(new THREE.Vector3(lx, 0, lz), 0x8fbf5a, 12, 1.6, 0.18);
         this.#addShake(0.2);
         this.#vibrate([20, 30, 20]);
@@ -2552,7 +2568,8 @@ export class GolfGame {
       } else if (r.water) {
         // cae al río: salpica y vuelve a su sitio
         const [lx, lz] = r.lava;
-        sfx.fall();
+        if (this.fortSound) sfx.splash(this.fortSound.agua(lx, lz));
+        else sfx.fall();
         this.particles.puff(new THREE.Vector3(lx, 0, lz), 0x9fe8ff, 18, 2, 0.16);
         this.waves.emit(lx, lz, 0x7fdcff, 1.2, 2.2);
         this.#addShake(0.25);
@@ -2592,7 +2609,8 @@ export class GolfGame {
         this.squash = Math.max(this.squash, 0.15);
         this.#addShake(Math.min(0.3, r.hit * 0.04));
       } else if (r.hit > 2) {
-        sfx.wall(r.hit);
+        if (this.fortSound) sfx.clash(this.fortSound.choque(this.t, this.ball), r.hit);
+        else sfx.wall(r.hit);
         const wallPower = Math.min(1, r.hit / 8);
         sfx.skin(this.skin.sfx.set, 'wall', { power: wallPower });
         this.skinFx.onWall(wallPower, pos, this.#bounceNormal(vx0, vz0, this.ball) ?? this.#fxNormal.set(0, 1, 0));
@@ -2772,8 +2790,12 @@ export class GolfGame {
     this.#placeCamera(realDt);
     this.env.lod?.(this.camera.position);
     this.courseView.update(this.t, this.camera.position, this.ball, this.camLook, this.overview || this.intro < 1); // la entrada también enseña el hoyo desde arriba
-    const tension = this.courseView.tension?.(this.ball) ?? null;
+    const tension = this.courseView.tension?.(this.ball) ?? this.fortSound?.tension(this.ball) ?? null;
     if (tension !== null) setMusicTension(tension);
+    if (this.fortSound) {
+      this.fortSound.update(this.t, this.ball, !this.sunk && !this.timedOut && !this.paused && this.intro >= 1);
+      setAmbientPlace(this.fortSound.lugar(this.ball));
+    }
     this.cyberFx?.update(this.t, this.ball);
     this.fxCtx.speed = speed;
     this.fxCtx.moving = speed > 0.5;

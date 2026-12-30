@@ -43,13 +43,13 @@ export class RemoteBall {
   }
 
   reset() {
-    this.ball = { x: this.course.tee[0], z: this.course.tee[1], vx: 0, vz: 0 };
+    const tee = this.player.tee ?? this.course.tee; // La Ruleta: cada jugador sale de su franja
+    this.ball = { x: tee[0], z: tee[1], vx: 0, vz: 0 };
     this.rt = 0; // pasos de física simulados (en el reloj del otro jugador)
     this.applied = 0;
     this.seen = [];
     this.strokes = 0;
-    this.done = false;
-    this.sunk = false;
+    this.done = this.sunk = !!this.player.plenary; // sale ya en el hoyo: 0 golpes
     this.dq = false;
   }
 

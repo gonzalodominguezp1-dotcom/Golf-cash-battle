@@ -226,10 +226,12 @@ function gauss(rng) {
 export class Bot {
   constructor(player, course, segs, rng) {
     Object.assign(this, { player, course, segs, rng });
-    this.ball = { x: course.tee[0], z: course.tee[1], vx: 0, vz: 0 };
+    const tee = player.tee ?? course.tee; // La Ruleta: cada jugador sale de su franja
+    this.ball = { x: tee[0], z: tee[1], vx: 0, vz: 0 };
     this.strokes = 0;
     this.progress = 0;
     this.done = false;
+    if (player.plenary) Object.assign(this, { done: true, sunk: true }); // sale ya en el hoyo: 0 golpes
     this.wait = 0.8 + rng() * 2.2;
   }
 

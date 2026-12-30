@@ -19,6 +19,7 @@ import { makeStoneWall } from './assets/stoneWall.js';
 import { makeFenceWall } from './assets/fenceWall.js';
 import { makeVolcanicWall } from './assets/volcanicWall.js';
 import { fixedNeonColor, makeAsciiNeonWall } from './assets/neonWalls.js';
+import { makeIcePlates } from './assets/placaHielo.js';
 import { makeIceWall } from './assets/iceWalls.js';
 import { makeStadiumWall } from './assets/stadiumWalls.js';
 import { makeCasinoWall } from './assets/casinoWalls.js';
@@ -28,6 +29,7 @@ import { makeRuneWall, mergeRuneWalls, runeRuns, runeWallMaterial, runeWallStyle
 import { makeMossTufts } from './assets/matasMusgo.js';
 import { archOf, buildArchPortal } from './assets/portalArco.js';
 import { buildMirrorPortal } from './assets/portalEspejo.js';
+import { makeCupSouls } from './assets/almasHoyo.js';
 import { makeCupSwirl } from './assets/espiralHoyo.js';
 import { cornerFit, makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
@@ -44,6 +46,9 @@ import { attachCourseModel, hideLayers } from './courseModel.js';
 import { vestirCiudad } from './assets/ciudadArcade.js';
 import { darVidaMansion } from './assets/vidaMansion.js';
 import { darVidaBarco, makeStrikeTentacle } from './assets/kraken.js';
+import { balanceo, darVidaFortaleza, pendulos } from './assets/fortaleza.js';
+import { makePortcullis } from './assets/rastrillo.js';
+import { buildCagePortal } from './assets/portalJaula.js';
 import { useLightPcf } from './lightPcf.js';
 import { DECK_LAYER, deckAt, decksOf, indoorAt, tagLayer } from './courseModelRules.js';
 
@@ -68,6 +73,7 @@ export const WALL_FAMILY = Object.freeze({
   runas: 'stone', // con su propia sillería (decor.walls.kind 'rune', runeWalls.js)
   mansion: 'stone', // la misma sillería, más oscura y con una pletina de latón (decor.walls.inlay)
   barco: 'fence-autumn', // solo si el modelo, que trae los bordillos, no carga
+  fortaleza: 'stone', // igual: con el modelo, los muros son suyos
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
@@ -248,17 +254,21 @@ export function buildCourse(scene, course, theme) {
   const cupBottom = new THREE.Mesh(new THREE.CircleGeometry(CUP_R, 32), new THREE.MeshBasicMaterial({ color: 0x1b1b1b }));
   cupBottom.rotation.x = -Math.PI / 2;
   cupBottom.position.set(hx, hc - 0.38, hz);
+  if (decor.cupRim.plain) for (const o of [cupInside, cupBottom]) o.material.color.setHex(0x0b0e11); // sin aro, el hueco oscuro es lo que lo enseña
   // aro y dibujo del tema alrededor del hoyo (assets/bordeHoyo.js). Hoyo 15: a 6 mm (no 3) para separarse de la lámina
   // del green en lejanía (ver cyberpunk2078). Se pinta antes que la sombra y el brillo de la bola
   const cupRim = cupless ? null : makeCupRim({ level: getQuality(), style: decor.cupRim });
   if (cupRim) {
     cupRim.group.position.set(hx, hc + (theme.cyberCity ? 0.006 : 0.003), hz);
     cupRim.group.traverse((o) => (o.renderOrder = -1));
-    scene.add(cupInside, cupBottom, cupRim.group);
+    scene.add(cupInside, cupBottom);
+    if (!decor.cupRim.plain) scene.add(cupRim.group); // `plain`: el suelo llega hasta el filo del hoyo, sin aro ni dibujo
   }
-  // espiral de luz del tema (assets/espiralHoyo.js): ella y el dibujo del aro siguen el embudo que haya en el hoyo
-  const cupSwirl = decor.cupSwirl && !cupless
-    ? makeCupSwirl({ level: getQuality(), style: decor.cupSwirl, drape: (x, z) => lift(hx + x, hz + z) - hc, still: reducedMotion() })
+  // espiral de luz del tema (assets/espiralHoyo.js) o almas que se traga el hoyo (assets/almasHoyo.js): siguen, como el
+  // dibujo del aro, el embudo que haya en el hoyo
+  const cupFx = decor.cupSwirl ?? decor.cupSouls;
+  const cupSwirl = cupFx && !cupless
+    ? (decor.cupSwirl ? makeCupSwirl : makeCupSouls)({ level: getQuality(), style: cupFx, drape: (x, z) => lift(hx + x, hz + z) - hc, still: reducedMotion() })
     : null;
   if (cupSwirl) {
     cupSwirl.group.position.set(hx, hc, hz);
@@ -279,7 +289,7 @@ export function buildCourse(scene, course, theme) {
   // un hueco puede quitar el remate de un lado (edges: { x0: false }): el que da a un borde de la pista que no es el del
   // recuadro (puentes sin barandilla)
   const pits = pitRects.map((r, i) => makePit(r, { level: getQuality(), style: pitStyleOf(theme) ?? pitStyleOf(THEMES.volcano), depth: PLATFORM_DEPTH - 0.2, edges: { ...pitEdges(course.outline, r), ...shutPits[i].edges } }));
-  pits.forEach((p) => scene.add(p.group));
+  pits.forEach((p) => { p.group.userData.gcbLayer = 'pits'; scene.add(p.group); }); // un modelo con su propio hueco lo oculta (hide: 'pits')
 
   // arena: un montoncito con volumen que se deshace en granos sobre el césped,
   // sin borde dibujado. La zona de juego (física) es el rectángulo; el fundido
@@ -294,8 +304,10 @@ export function buildCourse(scene, course, theme) {
   if (course.ice?.length) {
     const iceMap = iceTexture();
     iceMap.repeat.set(0.35, 0.35);
+    const own = decor.ice ? makeIcePlates(course.ice, decor.ice, iceMap, lift) : null; // hielo del tema, con su borde
+    if (own) scene.add(...own);
     const iceMat = new THREE.MeshStandardMaterial({ map: iceMap, roughness: 0.08, metalness: 0.1, envMapIntensity: 1.4, transparent: true, opacity: 0.94 });
-    for (const r of course.ice) {
+    for (const r of own ? [] : course.ice) {
       const x0 = r.x - r.w / 2, x1 = r.x + r.w / 2, z0 = r.z - r.d / 2, z1 = r.z + r.d / 2;
       const plate = new THREE.Shape([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => new THREE.Vector2(x, -z)));
       for (const l of course.lava ?? []) {
@@ -558,7 +570,8 @@ export function buildCourse(scene, course, theme) {
 
   // atracciones: molinos y loopings de assets/ (mismo sitio, misma firma update(t, ball, cam)); cada uno añade su malla
   const attach = (a) => (scene.add(a.group), a);
-  let strikeHook = null; // golpe de un tentáculo contra la cubierta (onStrike)
+  let strikeHook = null; // golpe de un tentáculo contra la cubierta, o del rastrillo contra el suelo (onStrike)
+  const strikers = { tentacle: makeStrikeTentacle, portcullis: makePortcullis }; // El Barco del Kraken y La Fortaleza de los Espectros
   const attractions = [
     // solo el hoyo 15 (tema cyber2078) y el tonel transparentan el looping cuando tapa la bola
     ...(course.loops ?? []).map((l, i) =>
@@ -574,8 +587,8 @@ export function buildCourse(scene, course, theme) {
         ? { ghost: 0.22, blocks: (cam, ball) => loopBlocksBall(cam, ball, { x: l.x, z: l.z, dir: l.dir, radius: l.radius, halfWidth: BARREL_HALF }) }
         : {}) }))),
     // course.liftTracks: el looping del motor sube a la altura de su terraza
-    ...(course.windmills ?? []).map((wm) => attach(millStyleOf(theme)?.kind === 'tentacle'
-      ? makeStrikeTentacle(wm, { level: getQuality(), lift: lift(wm.x, wm.z), still: reducedMotion(), onHit: (hit) => strikeHook?.(hit) }) // El Barco del Kraken
+    ...(course.windmills ?? []).map((wm) => attach(strikers[millStyleOf(theme)?.kind]
+      ? strikers[millStyleOf(theme).kind](wm, { level: getQuality(), lift: lift(wm.x, wm.z), style: millStyleOf(theme), still: reducedMotion(), onHit: (hit) => strikeHook?.(hit) })
       : makeWindmill(wm, style, { level: getQuality(), decor: millStyleOf(theme), lift: lift(wm.x, wm.z) }))),
     ...(course.tunnels ?? []).map((tn, i) => buildTunnel(scene, tn, style, lift(tn.x, tn.z), i)),
   ];
@@ -588,9 +601,10 @@ export function buildCourse(scene, course, theme) {
   const portalIn = decor.portal?.in ?? 0xb46cff, portalOut = decor.portal?.out ?? 0xffb020;
   // con kind 'arch', vórtice en pie dentro del arco del modelo (assets/portalArco.js)
   // con kind 'mirror', un espejo de pie con su marco, todo del motor (assets/portalEspejo.js)
-  const standing = { arch: buildArchPortal, mirror: buildMirrorPortal }[decor.portal?.kind];
+  // con kind 'cage', una jaula montacargas colgada de su cadena (assets/portalJaula.js)
+  const standing = { arch: buildArchPortal, mirror: buildMirrorPortal, cage: buildCagePortal }[decor.portal?.kind];
   const archPortal = (p, end, seed) => {
-    const { at, w, h, face } = archOf(p, end);
+    const { at, w, h, face } = archOf(p, end, decor.portal.kind);
     return standing(scene, { at, w, h, face, y: lift(...at), style: decor.portal[end], seed, level: getQuality(), still: reducedMotion(), ghost: end === 'b' });
   };
   const portals = (course.portals ?? [])
@@ -601,6 +615,13 @@ export function buildCourse(scene, course, theme) {
     ]);
 
   // bloques que se mueven
+  const hojas = decor.obstacles.kind === 'prison' ? pendulos(course) : []; // se balancean con su vara
+  const swing = (g, m, y, t) => {
+    if (!hojas.includes(m)) return;
+    const { angle, up } = balanceo(m, t);
+    g.rotation.x = angle;
+    g.position.y = y + up;
+  };
   const movers = (course.movers ?? []).map((m, i) => {
     const g = makeMover({ w: m.w, d: m.d, style: decor.obstacles, index: i, level: obstacleLevel, axis: m.axis });
     const y = lift(m.x, m.z);
@@ -612,8 +633,9 @@ export function buildCourse(scene, course, theme) {
     }
     const at = moverPos(m, 0); // después las mueve update; la miniatura es quieta y se queda con estas
     g.position.set(at.x, y, at.z);
+    swing(g, m, y, 0);
     scene.add(g);
-    Object.assign(g.userData, { opacity: 1, w: m.w, d: m.d, h: y + moverTop(decor.obstacles) });
+    Object.assign(g.userData, { floor: y, opacity: 1, w: m.w, d: m.d, h: y + moverTop(decor.obstacles) });
     return g;
   });
 
@@ -699,7 +721,9 @@ export function buildCourse(scene, course, theme) {
           // La Mansión Encantada: cuervos, murciélagos, el ojo de la fachada... (null en los demás modelos)
           ?? darVidaMansion(model.root, scene, { level: wallLevel, still: reducedMotion() })
           // El Barco del Kraken: el mar, el kraken y sus tentáculos de fuera (null en los demás modelos)
-          ?? darVidaBarco(model.root, course, theme, { level: wallLevel, still: reducedMotion() });
+          ?? darVidaBarco(model.root, course, theme, { level: wallLevel, still: reducedMotion() })
+          // La Fortaleza de los Espectros: mar, tormenta, niebla, llamas y espectros (null en los demás modelos)
+          ?? darVidaFortaleza(model.root, course, theme, { level: wallLevel, still: reducedMotion() });
         // carrera: el suelo del glb (casi toda la pantalla) con el PCF de 5 lecturas en vez de 17 (lightPcf.js)
         if (course.race) model?.root.traverse((o) => o.isMesh && [].concat(o.material).forEach(useLightPcf));
       } catch (err) {
@@ -715,7 +739,7 @@ export function buildCourse(scene, course, theme) {
   return {
     attachModel,
     showModel,
-    /** fn({ x, z, side }): cada vez que un tentáculo golpea la cubierta (El Barco del Kraken). */
+    /** fn({ x, z, side }): cada vez que un tentáculo golpea la cubierta (El Barco del Kraken) o el rastrillo toca el suelo (La Fortaleza). */
     onStrike(fn) { strikeHook = fn; },
     /** Cuánta tensión pide la música según dónde está la bola (0..1); null si el hoyo no la usa. */
     tension: (ball) => ciudad?.tension?.(ball) ?? null,
@@ -798,13 +822,14 @@ export function buildCourse(scene, course, theme) {
       pits.forEach((p) => p.update(t));
       bunkers.forEach((bk) => bk.update(t));
       lavaMats.forEach((m) => m.update(t));
-      if (shown) { model?.update(t); model?.setCameraHeight?.(cam.y); ciudad?.update(t, ball, cam); }
+      if (shown) { model?.update(t); model?.setCameraHeight?.(cam.y); ciudad?.update(t, ball, cam, !!isOverview); }
       portalTime.value = t;
       portals.forEach((p) => p.update(t, ball, cam));
       (course.movers ?? []).forEach((m, i) => {
         const p = moverPos(m, t);
         movers[i].position.x = p.x;
         movers[i].position.z = p.z;
+        swing(movers[i], m, movers[i].userData.floor, t);
       });
       // ondeo del hub (sin viento con calidad baja o reduced-motion: la tela queda quieta); la carrera no tiene bandera
       if (windSpec && !course.race) {
@@ -831,8 +856,12 @@ export function buildCourse(scene, course, theme) {
 
       // las paredes se vuelven 90% invisibles (10% opacidad) ÚNICA Y EXCLUSIVAMENTE si tapan la pelota
       for (const w of fadeWalls) {
-        const blocks = ball && !(isOverview && w.solid) ? wallBlocksBall(cam, ball, w.a, w.b, lift, w.h) : false;
-        w.opacity += ((blocks ? 0.1 : 1) - w.opacity) * 0.2;
+        const blocks = ball && !(isOverview && w.solid) ? wallBlocksBall(cam, ball, w.a, w.b, lift, w.h) || (w.thick > 0 && camInWall(cam, w, lift)) : false;
+        // de una sola cara y con la cámara detrás: fuera entero (solo enseñaría el revés de sus rejas y arcos)
+        const goal = ball && !isOverview && w.front && behindWall(cam, w) ? 0 : blocks ? 0.1 : 1;
+        w.opacity += (goal - w.opacity) * 0.2;
+        // muro grueso del modelo: entero, se pinta antes que luces y brumas; si no, al girar la cámara cambiaría cuál tapa a cuál
+        if (w.thick > 0) w.mesh.renderOrder = w.opacity > 0.95 ? -1 : 0;
         w.solo?.(w.opacity < 0.995); // muros unidos en una malla: este se dibuja aparte mientras se transparenta
         for (const m of w.mats) {
           m.opacity = w.opacity;
@@ -1250,6 +1279,16 @@ function lavaCrater(scene, hx, hz, cupInside, cupBottom, haloStyle) {
       light.intensity = 3 + k * 2.5;
     },
   };
+}
+
+/** ¿Está la cámara detrás de un muro de una sola cara? `front`: hacia dónde mira, [nx, nz]. La cara va a 15 cm del eje. */
+export const behindWall = (cam, { a, front }) => (cam.x - a[0]) * front[0] + (cam.z - a[1]) * front[1] < 0.15;
+
+/** ¿Está la cámara metida en un muro grueso del modelo (`thick`: medio grueso)? Desde dentro se vería su interior. */
+export function camInWall(cam, { a: [ax, az], b: [bx, bz], h, thick }, lift) {
+  const sx = bx - ax, sz = bz - az, u = Math.max(0, Math.min(1, ((cam.x - ax) * sx + (cam.z - az) * sz) / (sx * sx + sz * sz || 1)));
+  const x = ax + u * sx, z = az + u * sz;
+  return Math.hypot(cam.x - x, cam.z - z) < thick && cam.y < (lift ? lift(x, z) : 0) + h + 0.1;
 }
 
 // Comprueba si un muro corta la línea de visión 3D entre la cámara y la pelota. `wallH`: altura del cuerpo del

@@ -43,6 +43,8 @@ const BEFORE = {
   mansion: ['meadow', null, 'temperate', 'night'],
   // 2026-12-28: El Barco del Kraken: alrededor solo hay mar
   barco: ['meadow', null, 'temperate', 'day'],
+  // 2026-12-29: La Fortaleza de los Espectros: alrededor solo hay mar
+  fortaleza: ['meadow', null, 'temperate', 'night'],
   // 2026-12-21: Islas en las Nubes (hoyo 23): césped frondoso, sin flores del motor
   skyIsles: ['lush', null, 'temperate', 'day'],
   // 2026-12-24: El Gran Cañón: césped frondoso; alrededor, roca del modelo, sin hierba ni flores del motor
@@ -94,7 +96,7 @@ const NO_HOLE = ['autumn', 'beach', 'beachNight', 'canyon', 'casino', 'cyber2078
 
 test('temas (Paso T): cada hoyo en juego tiene su tema (salvo la pareja acordada) y los temas sin hoyo son los conocidos', () => {
   const all = COURSES;
-  assert.equal(all.length, 15);
+  assert.equal(all.length, 16);
   const byTheme = {};
   for (const c of all) {
     assert.ok(THEMES[c.theme], `${c.name}: tema ${c.theme}`);

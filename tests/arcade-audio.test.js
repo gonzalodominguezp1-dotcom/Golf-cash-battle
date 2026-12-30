@@ -332,7 +332,7 @@ test('la música del hoyo es la de su tema o la de partida', () => {
 test('ningún otro tema cambia de sonido', () => {
   for (const [id, t] of Object.entries(THEMES)) {
     if (id === 'neon') continue;
-    if (id !== 'barco') { // El Barco del Kraken tiene los suyos (tests/barco-audio.test.js)
+    if (id !== 'barco' && id !== 'fortaleza') { // tienen los suyos (tests/barco-audio.test.js y tests/fortaleza-audio.test.js)
       assert.equal(t.music, undefined, id);
       assert.equal(t.sfxSet, undefined, id);
     }

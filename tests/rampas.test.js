@@ -52,7 +52,7 @@ function insideWedge(p, W, L, h, slab, inset) {
 }
 
 test('fichas: cada tema con rampas tiene la suya, completa y sin compartir objetos', () => {
-  assert.deepEqual(RAMP_THEMES.sort(), ['barco', 'caldera', 'galaxia', 'glacier', 'granCanon', 'heaven', 'jungle', 'mansion', 'meadowDay', 'skyIsles', 'space', 'stadium', 'volcano']);
+  assert.deepEqual(RAMP_THEMES.sort(), ['barco', 'caldera', 'fortaleza', 'galaxia', 'glacier', 'granCanon', 'heaven', 'jungle', 'mansion', 'meadowDay', 'skyIsles', 'space', 'stadium', 'volcano']);
   const keys = Object.keys(RAMP_FICHAS.caldera).sort();
   for (const id of RAMP_THEMES) {
     const s = RAMP_FICHAS[id];

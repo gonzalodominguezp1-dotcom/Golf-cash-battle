@@ -63,8 +63,9 @@ const FLOOR_ORDER = ['field', 'asphalt', 'road', 'rubber', 'roadpaint', 'kerbs',
  * parpadean (z-fighting). Cada capa recibe un material propio (los materiales se comparten por tipo: el asfalto es
  * el mismo para pista, carretera y goma) con un polygonOffset que crece con su altura (y, a igual altura, con su
  * orden de pintado): la de más arriba siempre gana. Va una sola vez, al cargar el glb (no por clon).
+ * Un suelo de varios pisos no tiene una altura: si el nodo trae `capa` (0 = la de abajo, sin desplazar), manda ella.
  */
-function layerFlatFloors(root) {
+export function layerFlatFloors(root) {
   const box = new THREE.Box3();
   const flats = [];
   root.updateMatrixWorld(true);
@@ -75,7 +76,8 @@ function layerFlatFloors(root) {
     if (!m) return;
     box.setFromObject(o);
     const order = FLOOR_ORDER.indexOf(m[1]);
-    flats.push({ o, y: Math.round(((box.min.y + box.max.y) / 2) * 2000) / 2000, order: order < 0 ? FLOOR_ORDER.length : order });
+    const capa = o.userData.capa ?? o.parent?.userData.capa;
+    flats.push({ o, y: Number.isFinite(capa) ? capa : Math.round(((box.min.y + box.max.y) / 2) * 2000) / 2000, order: order < 0 ? FLOOR_ORDER.length : order });
   });
   flats.sort((a, b) => a.y - b.y || a.order - b.order);
   let rank = -1, last = null;
@@ -260,7 +262,7 @@ function mountModel(scene, course, { segments = [], add = true } = {}) {
       if (Array.isArray(seg) && seg.length === 4 && seg.every(Number.isFinite) && o.userData.h > 0) {
         const own = [].concat(o.material).map((m) => Object.assign(m.clone(), { transparent: true }));
         o.material = Array.isArray(o.material) ? own : own[0];
-        walls.push({ a: [seg[0], seg[1]], b: [seg[2], seg[3]], mats: own, opacity: 1, baseEmissive: null, h: o.userData.h, model: true, solid: o.userData.solido === true }); // solido: en el mapa completo no se transparenta (mástiles)
+        walls.push({ a: [seg[0], seg[1]], b: [seg[2], seg[3]], mats: own, opacity: 1, baseEmissive: null, h: o.userData.h, model: true, solid: o.userData.solido === true, thick: o.userData.g > 0 ? o.userData.g : 0, front: o.userData.f ?? null, mesh: o }); // solido: en el mapa completo no se transparenta (mástiles)
         return;
       }
       const { index, dist } = nearestSegment(segments, center.x, center.z);

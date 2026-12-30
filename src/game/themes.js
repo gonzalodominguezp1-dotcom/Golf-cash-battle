@@ -791,6 +791,46 @@ export const THEMES = {
     floaters: { color: 0xffd08a, count: 40, size: 0.06, speed: 0.03, glow: true },
     grassMix: 'meadow', attractions: 'day',
   },
+  // La Fortaleza de los Espectros: tormenta perpetua en un mar helado. No hay sol a la vista (sunGlow 0): una luz gris y
+  // difusa, algo más fuerte por la izquierda para que se lean los volúmenes, y un relleno azul acero. La luz ambiente es
+  // alta a propósito: el gris oscuro lo ponen las piedras, y la bola, los bordes y el hoyo se ven con brillo medio.
+  // El mar, las nubes, la niebla y los espectros los pone assets/fortaleza.js
+  fortaleza: {
+    sound: 'fortaleza',
+    sfxSet: 'fortaleza', // golpe del rastrillo
+    music: 'fortaleza',
+    skyTop: 0x55616e,
+    skyHorizon: 0x9aa7b3,
+    skyAway: 0x7f8d9a,
+    skyEven: true,
+    skyFirst: true,
+    sunColor: 0xc6d6e6,
+    sunIntensity: 1.85, // menos de 2: brillo de noche en la bola y sin reflejos de estudio
+    sunGlow: 0,
+    sunDir: [-0.5, 0.78, 0.38],
+    ambient: 1.35,
+    hemiSky: 0xa9bccf,
+    hemiGround: 0x4a535d,
+    fill: { color: 0x86a8cc, intensity: 0.6, dir: [9, 6, -11] },
+    groundLow: 0x1d242b,
+    groundMid: 0x2c353e,
+    groundHigh: 0x46515c,
+    grass: ['#59636d', '#4e5862'], // losas: solo se ve si el modelo no carga
+    terrainOffset: -13.4,
+    waterLevel: -14, // el mar es de assets/fortaleza.js
+    water: 0x3a4a54,
+    trees: ['rockpile'],
+    leaves: [0x3b4540, 0x46504a, 0x323b37],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    // lejos: envuelve el horizonte sin velar la pista, tampoco en la vista general
+    fogColor: 0x76838f,
+    fogNear: 48,
+    fogFar: 340,
+    exposure: 1.16,
+    floaters: { color: 0xc4def0, count: 60, size: 0.07, speed: 0.05, glow: true },
+    grassMix: 'meadow', attractions: 'night',
+  },
 };
 
 /** Tema de un hoyo: el modo carrera (course.race) usa siempre la hora dorada, sea cual sea su course.theme. */

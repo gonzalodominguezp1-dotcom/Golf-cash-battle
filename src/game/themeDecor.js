@@ -19,7 +19,7 @@
 //   snow     { kind: 'snow' y lo mismo que motes } (nieve que cae)
 //   backVolcano { rock, ash, burnt, lava, lavaHot, glow, glowSize (m) } (volcán de fondo)
 //   cupHalo  { base, top, spark, height (m), flare (radio de arriba, en radios del hoyo), strength (0..0,6) }
-//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon' | 'stadium' | 'casino' | 'mine' | 'rune' | 'arcade' | 'mansion' | 'ship'), colors[] (uno por
+//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon' | 'stadium' | 'casino' | 'mine' | 'rune' | 'arcade' | 'mansion' | 'ship' | 'prison'), colors[] (uno por
 //              obstáculo, en orden; en casino, los colores de las fichas), body, trim, wood (mushroom, totem, buoy, cactus y
 //              casino), lamp (buoy), die (casino: el dado), warn[2] (colores de aviso), glow, warnGlow }
 //   cupRim   { kind ('petals' | 'shells' | 'glyphs' | 'frost' | 'sunburst' | 'leaves' | 'stars' | 'magma' | 'tech' | 'stadium' | 'casino' | 'vortex' | 'arcade'), ring y
@@ -32,6 +32,7 @@
 //   clouds   { top, belly, rim, y: [min, max] (altura), r: [min, max] (distancia al hoyo), puff: [min, max] (tamaño),
 //              stretch, height, haze (0..1, cuánto las tapa la niebla como mucho) }
 //            La cámara solo ve una franja baja del cielo: con más altura o menos distancia, las nubes no se ven.
+//   mill     con kind 'portcullis', un rastrillo que cae: { iron, rust, frost, glow } (rastrillo.js)
 //   mill     { kind ('wood' | 'tower' | 'neon'), base (zócalo), body, bodyAlt (tablas, banda o paneles), trim (esquinas y
 //              marcos), roof, roofAlt (hiladas), window, windowGlow, door (paso), arm, sail, sailAlt (lona a rayas), cap
 //              (buje), tip (bombilla de las puntas, o null), edge (aristas de luz, o null), glow, bulbs } (molinos.js;
@@ -57,6 +58,8 @@
 //              borde), arm y armB (brazos), hot (hebras claras), deep (núcleo), spark (chispas) }, y el paso de la bola usa in y out
 //            con kind: 'mirror', espejo de pie con marco dorado (portalEspejo.js): a y b son { rim (borde y luz), arm y armB (remolino),
 //              hot (plata clara), deep (fondo), gold y goldDark (marco), wood (trasera), gem (piedra), wax y flame (velas) }
+//            con kind: 'cage', jaula montacargas (portalJaula.js): a y b son { iron, rust, frost, glow } (glow: la luz que sube)
+//   cupSouls { r (radio, m), color, hot, frost, shade, strength (0..1), speed (vidas/s) } (almas que se traga el hoyo)
 //   cupSwirl { r (radio, m), color, hot, strength (0..1), speed (vueltas/s), light, lightPower } (espiral de luz tenue
 //              alrededor del hoyo, espiralHoyo.js; sin ficha no hay)
 //   walls    { kind ('stadium'), housing (carcasa), top (cara de arriba), trim (filo y tapa del poste), stripe (azul de los
@@ -424,6 +427,36 @@ export const THEME_DECOR = {
     boost: { kind: 'planks', base: 0x7a4c2a, baseAlt: 0x5e3a20, arrow: 0xffd76a, arrowEdge: 0xe08a2c, frame: 0xc9973e, frameAlt: 0x7d4f2c, accent: 0xfff0b8, speed: 1.6, glow: 0.45, pulse: false },
     // arena de los sacos de lastre
     bunker: { snow: false, tint: 0xecd29a, glow: 0.05, glowColor: 0xffe2a8, height: 0.05, rim: 0.62, damp: [0.08, 1.3], grain: [0.16, 90], deco: { shape: 'pebble', density: 0.05, size: 0.03, scale: 3, a: 0xb89468, b: 0xd8c094 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+  },
+  // La Fortaleza de los Espectros: gris pizarra, azul acero y óxido oscuro. El azul pálido (escarcha) marca siempre lo que
+  // golpea o lo que lleva a otro sitio
+  fortaleza: {
+    // colors: la escarcha de rejas, péndulos y espectro. body: piedra; trim: óxido
+    obstacles: { kind: 'prison', colors: [0xaee0ff, 0xc6eaff, 0x93d2f7], body: 0x6d7883, trim: 0x8a5a42, warn: [0xb9e4fb, 0x39424b], glow: 0.55, warnGlow: 0.3 },
+    // hielo gris azulado, agarrado a la losa: escarcha en el filo y poco brillo (el cielo reflejado parecía una pegatina)
+    ice: { deep: 0x8fb0c2, pale: 0xb4cdd9, frost: 0xf2f8fb, rough: 0.34, env: 0.4 },
+    // sin aro ni dibujo: la misma piedra hasta el filo del hoyo
+    cupRim: { plain: true, kind: 'frost', ring: 0xf4fcff, ringGlow: 0.85, a: 0x9bd8f8, b: 0x5f9cc4, c: 0x7cc4ec, tip: 0xe6f7ff, glow: 0.6, pulse: 0.25 },
+    // almas que giran sobre la losa y se traga el hoyo
+    cupSouls: { r: 1.55, color: 0x5aa6cc, hot: 0xa9ddf5, frost: 0x8fcdec, shade: 0x0a141c, strength: 0.9, speed: 0.11 },
+    // aguanieve y bruma: motas pálidas que derivan
+    motes: { kind: 'firefly', count: 60, color: 0xc4def0, accent: 0xffffff, size: 0.12, rise: 0.05, sway: 0.9 },
+    // el molino de este tema es un rastrillo (assets/rastrillo.js)
+    mill: { kind: 'portcullis', iron: 0x59626b, rust: 0x8a5a42, frost: 0xb9e4fb, glow: 0.7 },
+    // losas partidas del puente; en las juntas y en el labio, escarcha en vez de lava
+    ramp: { kind: 'basalt', slab: 0.06, inset: 0.05, speed: 0.8, deck: 0x6a747e, edge: 0x525b64, under: 0x1b2026, support: 0x454e57, arrow: 0xd8f1ff, arrowGlow: 0.6, accent: 0x8cc8ea, accentGlow: 0.35, stripeA: 0xc6eaff, stripeB: 0x232a31, seam: 0x2a3138 },
+    // foso: sillería que se pierde en la niebla; el filo de escarcha lo enseña a tiempo
+    pit: { wall: [[0, 0x6c7680, 0.04], [0.15, 0x545d66, 0.03], [0.5, 0x39414a, 0.03], [1, 0x272e35, 0.05], [1.6, 0x46545f, 0.15], [2, 0x5c6d7a, 0.25]], shadeJitter: 0.16, floor: { color: 0x5c6d7a, glow: 0.25 }, veins: { count: { low: 0, medium: 1, high: 2 }, len: 0.4, width: 0.02, color: 0x9fcbe6, glow: 0.1 }, icicles: { count: { low: 5, medium: 8, high: 12 }, len: [0.1, 0.26], radius: 0.025, color: 0xa8d4ec, tip: 0xecf9ff, glow: 0.25 }, rim: { width: 0.18, edgeW: 0.03, stripe: 0.32, slant: 0, jag: 0.03, a: 0x8c98a3, aGlow: 0.02, b: 0x47515a, bGlow: 0, edge: 0xaee0ff, edgeGlow: 0.55 }, pulse: { speed: 0.6, amount: 0.15 } },
+    // escombros: cascotes de sillar sobre polvo gris
+    bunker: { snow: false, tint: 0x99a2aa, glow: 0.05, glowColor: 0xb9c8d4, height: 0.05, rim: 0.6, damp: [0.35, 1.4], grain: [0.3, 55], deco: { shape: 'pebble', density: 0.1, size: 0.04, scale: 3, a: 0xc2cad1, b: 0x4d565f }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+    // solo si el modelo, que trae los muros, no carga
+    walls: { kind: 'ashlar', stones: [0x66707a, 0x5a646e, 0x727d87, 0x505a63, 0x6b7680], cap: [0x86919c, 0x7a858f, 0x8f9ba6], mortar: 0x2f363d },
+    // jaula montacargas (assets/portalJaula.js); in y out, también las partículas y la onda del paso
+    portal: {
+      in: 0x8fd2f7, out: 0xa9cfe2, kind: 'cage',
+      a: { iron: 0x68727c, rust: 0x8f5c42, frost: 0xb9e4fb, glow: 0x7fd0ff },
+      b: { iron: 0x68727c, rust: 0x8f5c42, frost: 0xbfe2f4, glow: 0x86bcd8 },
+    },
   },
 };
 

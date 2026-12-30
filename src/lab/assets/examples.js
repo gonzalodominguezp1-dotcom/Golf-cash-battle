@@ -97,6 +97,7 @@ const WALL_FAMILY = {
   gardenNight: (t) => makeStoneWall(WALL_LAB_LEN, t),
   runas: (t) => makeStoneWall(WALL_LAB_LEN, t),
   mansion: (t) => makeStoneWall(WALL_LAB_LEN, t),
+  fortaleza: (t) => makeStoneWall(WALL_LAB_LEN, t),
   beach: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'beach' }),
   beachNight: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'beach' }),
   autumn: (t) => makeFenceWall(WALL_LAB_LEN, t, { variant: 'autumn' }),

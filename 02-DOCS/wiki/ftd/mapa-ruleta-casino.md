@@ -21,3 +21,24 @@ Mapa local (como el Modo Carrera): no está en `COURSES`, no hay servidor ni tor
 ## Pendiente / ideas
 - Terciopelo (búnker del tema) se ve como mancha roja con motas; viene del sombreador común.
 - Online (torneos) fuera de alcance de momento.
+
+## En las mesas (2026-12-29)
+Lo pidió Chakets, con el hoyo siempre aleatorio. [Spec](../sdd/specs/la-ruleta-mesas.md). Índice 31, par 3, máximo 8. Las mesas sortean 17 mapas. El modo de Mapas no cambia (máximo 12, gira en el móvil).
+- **Número:** lo sortea el servidor (`roulette_draws`), uniforme de 0 a 36, uno por partida y hoyo. `roulette_table` solo lo da cuando ha elegido toda la mesa o pasan 20 s (`roulette_pick_seconds`).
+- **Franja:** se guarda en `roulette_picks` y no se cambia. A quien no elige le toca una al azar.
+- **Golpes:** `submit-hole` los repite con la franja y el número guardados (`_roulette_play`), nunca con lo que mande el móvil.
+- **Juego:** `src/match/rouletteTable.js` (elección y salidas), `rouletteTableView` en `src/ui/rouletteUi.js`, y `tee` y `plenary` por jugador en `bots.js` y `remoteBall.js`. Los bots eligen al azar, igual en todos los móviles.
+- **Pleno:** 0 golpes, sin `sunk_tick`: no arranca el contador de los demás. En el marcador se ve 0; antes, un 0 se pintaba como hoyo sin jugar.
+- El giro dura lo mismo para todos, también con movimiento reducido.
+- No entra en la media por mapa del antibots (curso -1): la distancia cambia en cada partida.
+
+Comprobado:
+- [x] Controles (`verify`): tests, 2881 de 2881; `pnpm build` correcto; `pnpm audit --prod` sin avisos y sin claves en el cambio; trazabilidad, spec y petición de Chakets. `deno check` no ejecutado en local: lo hace la CI. Allí falló por tipos y se corrigió en 836026f7; en local se puede pasar con `pnpm dlx deno@2.9.10 check --node-modules-dir=none --no-lock supabase/functions/*/*.ts`.
+- [x] Migración en un Postgres local (PGlite, con tablas mínimas): secreto, permisos, plazo, desconectados, desempate y 74.000 tiradas uniformes.
+- [x] Chrome sin ventana, en práctica: escritorio y móvil, pleno, tres hoyos seguidos y desempate en La Ruleta. Sin errores.
+- Aceptado tras la revisión de seguridad: el antibots no mide la puntería en este hoyo (sí tiempos y gesto), y `roulette_table` bloquea la partida un instante en cada consulta, como `tournament_status`.
+- Hueco conocido: la migración y el pleno dentro de `submit-hole` no se ejecutan en `pnpm test`, que solo mira su texto. Si se toca ese SQL, hay que volver a probarlo en un Postgres.
+- [x] Publicado el 2026-12-29 (Chakets lo autorizó): `main` en 836026f7 con la CI en verde, web al día, `submit-hole` versión 26 con la física `2290d383eee2`, y la migración `20261229230000` aplicada sola y registrada. Leído de vuelta: `course_count` 32, máximo 8 en el 31, los demás mapas igual, tablas y número sin acceso desde fuera.
+- [ ] Una partida online entre dos personas. No se ha podido probar aquí.
+
+Vuelta atrás: `course_count` a 31. Las partidas abiertas que ya la tengan siguen funcionando.

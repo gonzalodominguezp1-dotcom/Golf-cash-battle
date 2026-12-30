@@ -6,13 +6,13 @@ tags: [sdd, spec, mapas]
 timestamp: 2026-12-29T12:00:00Z
 topic: sdd
 slug: fortaleza-espectros
-status: draft
+status: approved
 branch: la-chaqueta-bionica-fortaleza
 ---
 
 # Spec — La Fortaleza de los Espectros
 
-> Slug: `fortaleza-espectros` · Status: draft, pendiente de aprobación de Chakets · Created: 2026-12-29
+> Slug: `fortaleza-espectros` · Status: approved (Chakets, 2026-12-29: «Apruebo el plano, procede a hacer el mapa completo, deja ese 6% de veces que no se termina») · Created: 2026-12-29
 > Inherits: [constitution](../constitution.md)
 > Referencias: [README y 17 imágenes](../../../attachments/fortaleza/README.md) (mandan 01, 04 y 05)
 
@@ -44,7 +44,7 @@ Un tema nuevo sobre el trazado de la Mansión. Se descarta: no daría calzada, m
 | 4 Gran sala (12) | 21 x 6,6 m | Cruzar bajo el péndulo o rodearlo entre pilares | dos `movers` que oscilan, cuatro `bumpers`, altar |
 | 5 Hueco de la torre (11) | 9 x 7 m | Cuesta con fuerza (+1,3 m) o jaula con puntería junto al foso | `slopes`, `portals` (jaula montacargas) y `pits` |
 | 6 Puente roto (09) | 7,4 x 5,6 m | Saltar 2,1 m con rampa o rodear por una pasarela de 1,3 m | `ramps` con `maxV` y agua |
-| 7 Cima (14) | 9 x 8 m | Entrar cuando no cruza el espectro | un `mover` y un círculo hundido que recoge la bola (`mounds`) |
+| 7 Cima (14) | 9 x 8 m | Entrar cuando no cruza el espectro | un `mover`. Llana y con la misma losa hasta el filo del hoyo, sin aro ni círculo (lo pidió Chakets el 2026-12-29) |
 
 ## What result they get
 Todo cabe en un solo hoyo, sin fundir ninguna zona. El recorrido es una espiral: se entra por el sur, se rodea la fortaleza
@@ -52,7 +52,20 @@ por un lado o por el otro y se acaba en la torre central, visible desde la salid
 
 Medido con la física real sobre el borrador (`difficulty-lab --json`, jugador imperfecto calibrado):
 
-@@MEDIDAS@@
+| Medida | Partidas | Media | Sin embocar en 26 | Caídas por partida |
+|---|---|---|---|---|
+| Ruta libre | 300 | 15,7 (mejor 8, mediana 15) | 6,3 % | 0,85 |
+| Solo galería | 100 | 15,5 | 2 % | 0,84 |
+| Solo mazmorra | 100 | 16,7 | 3 % | 1,20 |
+| Puente solo por la pasarela (por la galería) | 80 | 16,0 | 1,3 % | 1,24 |
+| Puente solo por el salto (por la galería) | 80 | 16,2 | 3,8 % | 0,51 |
+
+Todas las rutas se completan. El 6,3 % sin terminar se acepta. Queda un ajuste para la versión jugable:
+
+- La mazmorra todavía no compensa: cuesta 1,2 golpes más que la galería y casi nadie la elige. Debe quedar igual o algo
+  mejor para quien apunta bien.
+
+Las rutas forzadas se midieron con una rejilla más gruesa que la libre, así que valen para comparar, no como cifra final.
 
 El medidor golpea en un momento al azar: no comprueba si los tiempos de los obstáculos se leen bien. Eso se mira jugando.
 
@@ -102,7 +115,7 @@ antorcha (1, 2), rejilla (2), pináculo, gárgola y almena (torre y murallas).
 - Que sea oscuro y se lea: bola, bordes, huecos, peligros y hoyo se distinguen con brillo medio.
 
 ## Non-goals / out of scope
-- Mesas online, sorteo, `course_count`, migraciones y producción. Solo sale en Mapas (`mapsOnly`).
+- ~~Mesas online~~: Chakets pidió incluirlo el 2026-12-29, ya con el mapa aprobado.
 - Push y fusión con otras ramas.
 - Física nueva: ni viento que mueva la bola, ni hielo de otro tipo, ni dos pisos superpuestos.
 - Que los espectros persigan o castiguen al jugador; el que cruza la cima es un obstáculo con ritmo fijo.
@@ -136,17 +149,18 @@ Jugadores en móvil y escritorio, y los rivales automáticos.
 - En calidad Baja hay menos espectros y bruma, y el recorrido se ve igual de claro.
 
 ## Acceptance criteria
-- **AC1** Dado el hoyo final, cuando se mide con 600 partidas, entonces la media está entre 12 y 16 golpes y menos del
-  5 % no emboca dentro de `maxStrokes`.
+- **AC1** Dado el hoyo final, cuando se mide con 600 partidas, entonces la media está entre 12 y 16 golpes y no más del
+  8 % se queda sin embocar dentro de `maxStrokes` (Chakets acepta en torno al 6 %: es un mapa largo y complejo).
 - **AC2** Dada cada ruta forzada (galería, mazmorra, cuesta, jaula, salto y rodeo), cuando se mide, entonces emboca, y la
-  media de galería y mazmorra difiere menos de 1,5 golpes.
+  mazmorra no cuesta más que la galería
+  (margen de 0,5 golpes).
 - **AC3** Dado un golpe desde cualquier celda alcanzable, cuando la bola se para, entonces existe camino al hoyo, y ningún
   golpe salta de una zona a otra que no sea la siguiente.
 - **AC4** Dado un golpe por el centro de la rampa a cualquier fuerza, entonces la bola no entra sola en el hoyo.
 - **AC5** Dado cualquier obstáculo móvil, entonces en cada ciclo deja al menos 1,5 s seguidos con un paso de 0,6 m o más.
 - **AC6** Dado `fortaleza-blender.glb`, entonces tiene como mucho 250.000 triángulos y 5 MB, sin Draco y con texturas WebP.
 - **AC7** Dadas las dos tablas de elementos, entonces cada fila tiene su captura.
-- **AC8** Dado el sorteo de mesas, entonces `MATCH_COURSE_COUNT` sigue en 30 y el hoyo no sale.
+- **AC8** Dado el sorteo de mesas, entonces `MATCH_COURSE_COUNT` es 31 y el hoyo sale (cambiado el 2026-12-29: Chakets pidió meterlo en las mesas).
 - **AC9** Dada la partida con rivales, entonces todos terminan el hoyo siguiendo sus puntos de paso.
 - **AC10** Dadas calidad Baja, vertical y horizontal, entonces bola, bordes, agua, foso y hoyo se distinguen en las capturas.
 - **AC11** Dado el hoyo con la cámara quieta, entonces los suelos no parpadean.
@@ -163,5 +177,9 @@ Jugadores en móvil y escritorio, y los rivales automáticos.
 - **suposición tomada** — hielo por zonas incluido. *Base:* el motor ya lo admite por rectángulos (El Glaciar): coste cero.
 - **suposición tomada** — `model.indoor` admite un solo rectángulo y aquí los interiores rodean la torre. Se ampliará a una
   lista de rectángulos; solo cambia el dibujo, no la física. *Riesgo:* bajo, con test para la Mansión.
-- **suposición tomada** — `par` 14 y `maxStrokes` 26, que se ajustan con la medida final.
-- **decisión diferida** — entrada en las mesas online.
+- **suposición tomada** — `par` 15 y `maxStrokes` 26, que se ajustan con la medida final.
+- **resuelta el 2026-12-29** — entra en las mesas online, a petición de Chakets.
+
+## Clarifications
+- 2026-12-29 · ¿Hay que bajar del 6 % las partidas sin terminar? → No. *Por qué:* Chakets lo ve bien en un mapa largo y complejo.
+- 2026-12-29 · Torre y cima seguidas, espectro como preso encadenado e hielo por zonas → aprobados con el plano.

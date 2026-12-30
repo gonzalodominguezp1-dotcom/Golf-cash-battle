@@ -18,6 +18,7 @@
 // Las carpetas game/ y antibot/ son copias de src (pnpm run sync:functions).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { COURSE_SLOTS, tiebreakScore } from './game/courses.js';
+import { isPlenary, tableRouletteCourse } from './game/roulette/rouletteCourse.js';
 import { replayHole, MAX_SHOTS_PER_HOLE } from './game/replay.js';
 import { SIM_VERSION } from './game/version.js';
 import { assessRisk, holeSignals } from './antibot/risk.js';
@@ -68,17 +69,34 @@ Deno.serve(async (req) => {
     }
     courseIndex = drawn;
   }
-  const course = COURSE_SLOTS[courseIndex];
+  // los mapas son JS sin tipos y no todos llevan los mismos campos
+  // deno-lint-ignore no-explicit-any
+  let course: any = COURSE_SLOTS[courseIndex];
+  // La Ruleta: el número de la mesa y la franja del jugador salen de la base, nunca de la petición
+  let plenary = false;
+  const roulette = !!course?.rouletteTable;
+  if (roulette) {
+    const { data: play, error: playError } = await admin.rpc('_roulette_play', { p_t: t.id, p_hole: hole, p_user: auth.user.id });
+    if (playError) return json({ error: 'db_error' }, 500);
+    if (!play) return json({ error: 'roulette_not_ready' }, 409);
+    course = tableRouletteCourse(play);
+    plenary = isPlenary(play.zone, play.number);
+  }
   if (!course) return json({ error: 'wrong_hole' }, 400);
 
   const clean = shots.map((s: { tick: unknown; yaw: unknown; power: unknown }) => ({ tick: s?.tick, yaw: s?.yaw, power: s?.power }));
-  const r = replayHole(course, clean, { maxStrokes: Number(cfg?.value ?? 8), endTick: end ?? null });
+  // pleno (el 0 elegido y sale el 0): la bola sale ya en el hoyo. 0 golpes y sin sunkTick: no pone en marcha el contador
+  // de los demás
+  const r = plenary
+    ? { ok: true, strokes: 0, sunk: true, sunkTick: null, timedOut: false, distance: 0, waits: [] }
+    : replayHole(course, clean, { maxStrokes: Number(cfg?.value ?? 8), endTick: end ?? null });
   if (!r.ok) return json({ error: 'invalid_shots', reason: 'reason' in r ? r.reason : null }, 422);
 
   // el antibots no debe impedir apuntar el hoyo si falla
   try {
-    // el desempate no es un hoyo del contrato del antibots (course -1): no entra en la base de cada mapa
-    await checkRisk(admin, auth.user.id, tournament, hole, tiebreak ? -1 : courseIndex, r, Array.isArray(aim) ? aim.slice(0, MAX_SHOTS_PER_HOLE) : []);
+    // course -1: el hoyo no entra en la media de su mapa. El desempate no es un hoyo del contrato del antibots,
+    // y La Ruleta cambia de distancia en cada partida
+    await checkRisk(admin, auth.user.id, tournament, hole, tiebreak || roulette ? -1 : courseIndex, r, Array.isArray(aim) ? aim.slice(0, MAX_SHOTS_PER_HOLE) : []);
   } catch (e) {
     console.error('antibot', e);
   }
@@ -87,7 +105,7 @@ Deno.serve(async (req) => {
     p_user: auth.user.id,
     p_t: tournament,
     p_hole: hole,
-    p_shots: clean,
+    p_shots: plenary ? [] : clean,
     p_strokes: r.strokes,
     // en el desempate, la columna guarda el resultado entero en un número (menor gana)
     p_distance: tiebreak ? tiebreakScore(r) : r.distance,

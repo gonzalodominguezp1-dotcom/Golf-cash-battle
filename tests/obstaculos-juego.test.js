@@ -13,6 +13,11 @@ const { groundHeight, hasRelief, tierHeight } = await import('../src/game/render
 const { BALL_R, CUP_R, moverPos } = await import('../src/game/physics.js');
 const { ANTES: COURSES } = await import('./helpers/catalog.js');
 const { THEMES } = await import('../src/game/themes.js');
+const { balanceo, pendulos } = await import('../src/game/render/assets/fortaleza.js');
+/** Lo que sube un bloque: solo las hojas de péndulo de la familia `prison`, que se balancean con su vara. */
+const rise = (course, m, t) => (THEMES[course.theme].decor.obstacles.kind === 'prison' && pendulos(course).includes(m) ? balanceo(m, t).up : 0);
+/** ¿El suelo llega hasta el filo del hoyo, sin aro ni dibujo (cupRim.plain)? */
+const plain = (course) => !!THEMES[course.theme].decor.cupRim.plain;
 
 const ALL = COURSES;
 const build = (course, theme = THEMES[course.theme]) => {
@@ -39,8 +44,8 @@ test('cada hoyo coloca sus setas, aspas y bloques en su sitio, a la altura del s
     assert.equal(view.bumpers.length, course.bumpers.length, course.name);
     assert.equal(view.spinners.length, course.spinners.length, course.name);
     assert.equal(movers.length, (course.movers ?? []).length, course.name);
-    const check = (g, what, y, top) => {
-      near(g.position.y, y, `${what} altura`);
+    const check = (g, what, y, top, up = 0) => {
+      near(g.position.y, y + up, `${what} altura`);
       near(g.userData.h, y + top, `${what} altura que tapa`);
       assert.equal(g.userData.opacity, 1, what);
       assert.equal(g.userData.mats.length, 1, what);
@@ -66,7 +71,7 @@ test('cada hoyo coloca sus setas, aspas y bloques en su sitio, a la altura del s
       near(g.userData.r, s.len / 2 + 0.1, what);
     });
     (course.movers ?? []).forEach((m, i) => {
-      check(movers[i], `${course.name} bloque ${i}`, lift(m.x, m.z), moverTop(THEMES[course.theme].decor.obstacles));
+      check(movers[i], `${course.name} bloque ${i}`, lift(m.x, m.z), moverTop(THEMES[course.theme].decor.obstacles), rise(course, m, 0));
       assert.deepEqual([movers[i].userData.w, movers[i].userData.d], [m.w, m.d]);
     });
     // ningún material compartido: cada pieza se transparenta sola
@@ -75,7 +80,7 @@ test('cada hoyo coloca sus setas, aspas y bloques en su sitio, a la altura del s
   }
 });
 
-test('los bloques siguen a la física, sin cambiar de altura', () => {
+test('los bloques siguen a la física, sin cambiar de altura (salvo las hojas de péndulo, que se balancean)', () => {
   let seen = 0;
   for (const course of ALL.filter((c) => c.movers?.length)) {
     const { scene, view } = build(course);
@@ -86,7 +91,8 @@ test('los bloques siguen a la física, sin cambiar de altura', () => {
         const p = moverPos(m, t);
         near(movers[i].position.x, p.x, `${course.name} x`);
         near(movers[i].position.z, p.z, `${course.name} z`);
-        near(movers[i].position.y, liftOf(course)(m.x, m.z), `${course.name} y`);
+        near(movers[i].position.y, liftOf(course)(m.x, m.z) + rise(course, m, t), `${course.name} y`);
+        near(movers[i].rotation.x, rise(course, m, t) ? balanceo(m, t).angle : 0, `${course.name} giro`);
         seen++;
       });
     }
@@ -153,7 +159,8 @@ test('borde del hoyo: uno por hoyo con copa, en su sitio y por debajo de la somb
     const { scene } = still(course);
     const rims = [];
     scene.traverse((o) => o.name === 'cup-rim' && rims.push(o));
-    assert.equal(rims.length, 1, course.name);
+    assert.equal(rims.length, plain(course) ? 0 : 1, course.name);
+    if (plain(course)) continue;
     scene.updateMatrixWorld(true);
     const p = rims[0].getWorldPosition(new THREE.Vector3());
     const theme = THEMES[course.theme], hc = liftOf(course)(...course.cup);
@@ -167,7 +174,7 @@ test('borde del hoyo: uno por hoyo con copa, en su sitio y por debajo de la somb
 });
 
 test('borde del hoyo: nada opaco lo tapa en ningún hoyo, y lo que se pinta encima no escribe profundidad', () => {
-  for (const course of COURSES) {
+  for (const course of COURSES.filter((c) => !plain(c))) {
     const { scene } = still(course);
     scene.updateMatrixWorld(true);
     const rim = scene.getObjectByName('cup-rim');
@@ -198,7 +205,7 @@ test('borde del hoyo: nada opaco lo tapa en ningún hoyo, y lo que se pinta enci
 test('borde del hoyo: late en el juego; los hoyos con lava conservan su luz y su halo, sin la roca ni las grietas de antes', () => {
   for (const id of Object.keys(THEMES)) {
     const course = COURSES.find((c) => c.theme === id);
-    if (!course) continue;
+    if (!course || plain(course)) continue;
     const { scene, view } = build(course);
     const { pulse } = scene.getObjectByName('cup-rim').userData;
     const values = new Set();

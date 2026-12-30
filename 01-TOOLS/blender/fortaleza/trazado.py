@@ -93,7 +93,7 @@ agua = lambda *r: dict(water=True, poly=caja4(*r))
 hoyo = dict(
     name='La Fortaleza de los Espectros',
     tip='Cruza el portón con el rastrillo levantado. En el patio, elige: por la izquierda, la galería de celdas, con rejas que siempre dejan un lado libre; por la derecha, la mazmorra, un atajo junto al agua. En la torre, sube la cuesta con fuerza o mete la bola en la jaula. Salta el puente roto o rodéalo por la pasarela: el hoyo está en la cima',
-    par=15, maxStrokes=26, theme='fortaleza', mapsOnly=True,
+    par=15, maxStrokes=26, theme='fortaleza',
     model=dict(url='/models/fortaleza-blender.glb', hide=['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes', 'walls', 'water', 'pits'], far=600, ceilingY=5.4),
     minimap=True, roundWalls=True, aimYaw=0,
     tee=list(SALIDA), cup=list(HOYO),
@@ -110,7 +110,7 @@ hoyo = dict(
     sand=[dict(x=8.6, z=17.6, w=2.4, d=1.6), dict(x=8.4, z=-18.4, w=2.4, d=1.4)],
     ice=[dict(x=0, z=17.6, w=3, d=2.2), dict(x=-7, z=11.4, w=2.6, d=1.8), dict(x=-9, z=-10.4, w=2.4, d=4.2)],
     boosts=[],
-    mounds=[dict(x=1.2, z=12, top=0.5, base=1.5, accel=-1.8), dict(x=HOYO[0], z=HOYO[1], top=1.3, base=2.5, accel=-1.8)],   # desagüe y círculo hundido
+    mounds=[dict(x=1.2, z=12, top=0.5, base=1.5, accel=-1.8)],   # el desagüe; la cima es llana
     portals=[dict(a=[-3.7, -11.5], b=[-3.5, -6.4], r=0.5, face=[1, 0])],                                                     # la jaula montacargas
     slopes=[cuesta(*CUESTA_BAJA, -1, H_MAZMORRA, H_BASE - H_MAZMORRA), cuesta(*CUESTA_SUBE, 1, H_MAZMORRA, H_BASE - H_MAZMORRA), cuesta(*CUESTA_TORRE, -1, H_BASE, H_CIMA - H_BASE)],
     lava=[

@@ -3,6 +3,8 @@
 // calcula una vez a un AudioBuffer y luego se reproduce con variaciones.
 import { ARCADE_SFX, SFX_RATE, createBumperRun } from './audio/arcadeSfx.js';
 import { BARCO_SFX } from './audio/krakenSfx.js';
+import { createFortalezaAmbient } from './audio/fortalezaAmbiente.js';
+import { FORTALEZA_SFX } from './audio/fortalezaSfx.js';
 
 let ctx = null;
 let master = null;
@@ -271,7 +273,7 @@ export function previewFile(path) {
 }
 // ---- efectos por tema: un conjunto sustituye los efectos globales que tenga; el resto suena como siempre ----
 // Va en una capa aparte de `buffers`, para que los samples que llegan tarde no lo pisen.
-const SFX_SETS = { arcade: ARCADE_SFX, barco: BARCO_SFX };
+const SFX_SETS = { arcade: ARCADE_SFX, barco: BARCO_SFX, fortaleza: FORTALEZA_SFX };
 let sfxSet = null;
 const setBuffers = {}; // conjunto -> { efecto -> AudioBuffer }
 const bumperRun = createBumperRun();
@@ -399,9 +401,10 @@ let musicSeq = 0; // sube en cada setMusic/stopMusic: solo la última petición 
 const COMPOSED = {
   arcade: () => import('./audio/arcadeMusic.js').then((m) => m.renderArcadeMusic(ctx)),
   kraken: () => import('./audio/krakenMusic.js').then((m) => m.renderKrakenMusic(ctx)),
+  fortaleza: () => import('./audio/fortalezaMusic.js').then((m) => m.renderFortalezaMusic(ctx)),
 };
 // pistas de dos capas en un solo búfer: el canal 0 suena siempre y el 1 sube con setMusicTension
-const LAYERED = new Set(['kraken']);
+const LAYERED = new Set(['kraken', 'fortaleza']);
 let tension = 0;
 
 /** Tensión de la música del hoyo, 0..1: cuánto suena la segunda capa. En las pistas de una capa no hace nada. */
@@ -520,6 +523,17 @@ function play(name, { vol = 1, rate = 1, wet = true, pan = 0 } = {}) {
   node.connect(sfxBus);
   if (wet) node.connect(reverb);
   src.start();
+}
+
+// Obstáculos de La Fortaleza: como mucho OBSTACLE_VOICES a la vez, para que varios juntos no tapen el golpe ni la música
+const OBSTACLE_VOICES = 3;
+const obstacleEnds = new Array(OBSTACLE_VOICES).fill(0); // cuándo acaba cada voz (reloj del contexto)
+function playObstacle(name, vol, pan = 0) {
+  if (!ctx || finale || ctx.state !== 'running' || !(vol > 0.02) || sfxSource(name) === 'global') return;
+  const now = ctx.currentTime, slot = obstacleEnds.findIndex((end) => end <= now);
+  if (slot < 0) return;
+  obstacleEnds[slot] = now + setBuffer(name).duration * 0.7; // la cola no cuenta
+  play(name, { vol, rate: vary(0.12), pan });
 }
 
 const vary = (a = 0.06) => 1 + (Math.random() - 0.5) * a;
@@ -1170,6 +1184,12 @@ export const sfx = {
   rivalCup: (pan) => play('rivalCup', { vol: 0.5, pan }),
   /** Un tentáculo del kraken contra la cubierta. near: 0 (lejos, no suena) .. 1 (al lado de la bola). */
   tentacle: (near, pan = 0) => { if (near > 0.03) play('tentaculo', { vol: 0.95 * near, rate: vary(0.1) * (0.92 + 0.08 * near), pan }); },
+  /** Efecto de un obstáculo de La Fortaleza (audio/fortalezaObstaculos.js), con su volumen ya calculado por distancia. */
+  obstacle: playObstacle,
+  /** Choque contra algo que no es muro ('hierro', 'nada'); si el conjunto no lo tiene, suena el muro. */
+  clash: (name, strength) => (sfxSource(name) === 'global' ? sfx.wall(strength) : play(name, { vol: Math.min(1, 0.15 + strength / 9), rate: vary(0.1) })),
+  /** Caída al agua: 'mar' o 'chapuzon' si el conjunto los tiene; si no, la caída de siempre. */
+  splash: (name) => (sfxSource(name) === 'global' ? sfx.fall() : play(name, { vol: 0.85, rate: vary(0.08) })),
   rivalHit: (dist, pan) => play('putt', { vol: Math.max(0.05, 0.25 - dist * 0.02), rate: vary(0.1), pan }),
   skin: playSkin,
   roulette,
@@ -1283,6 +1303,11 @@ function duckAmbient(secs) {
   p.cancelScheduledValues(t);
   p.setTargetAtTime(0.6, t, 0.1);
   p.setTargetAtTime(1, t + Math.max(0.2, secs), 0.4);
+}
+
+/** Dónde está la bola para el ambiente del hoyo: { interior, agua }, 0..1. Se llama en cada fotograma; en los demás ambientes no hace nada. */
+export function setAmbientPlace(place) {
+  if (ctx) ambient?.place?.(place);
 }
 
 /** Sonido ambiente según el hoyo: pájaros, olas, viento, grillos, grada de estadio, sala de casino, bosque rúnico o sala recreativa. */
@@ -1663,6 +1688,8 @@ function synthAmbient(kind, g, amb) {
       groan(t, 62, 38, 0.16, 0.7, 3.2, 'sine');
       groan(t + 0.1, 93, 55, 0.06, 0.8, 2.8, 'triangle');
     });
+  } else if (kind === 'fortaleza') {
+    Object.assign(amb, createFortalezaAmbient(ctx, g, timers)); // place (setAmbientPlace) y stop
   } else if (kind === 'waves') {
     // playa: gaviotas sueltas
     const loop = () => {
@@ -1757,6 +1784,7 @@ export function stopAmbient() {
       o.stop();
     } catch {}
   }
+  ambient.stop?.();
   ambient.g.disconnect();
   ambient.duck?.disconnect();
   ambient = null;

@@ -121,7 +121,7 @@ def almenas(P, a, b, y, g=.34, bajo=.42, alto=.5, an=.78, hueco=.55, col=PIEDRA,
         if saetera and an > .6:
             c = (u + u1) / 2
             for f, q in ((pl, c), (trasero, pl.L - c)):
-                f.rect(P['hierro'], q - .035, y + bajo - .02, q + .035, t - .1, h + .006, NEGRO)
+                f.rect(P['hierro'], q - .035, y + bajo - .02, q + .035, t - .1, h + .018, NEGRO)
         if i < n - 1:
             pl.perfil(l, u1, u1 + hueco, [(h + v, y + bajo), (0, y + bajo + .08), (-h - v, y + bajo)], C.vario(CLARA, .08), tapas=False, cerrado=False)
         u = u1 + hueco
@@ -154,21 +154,22 @@ def contrafuerte(P, pl, u, an, v0, v1, fondo, tramos=3, col=PIEDRA, base=True):
     """Contrafuerte escalonado con vierteaguas en cada retallo."""
     s, l = P['sillar'], P['labra']
     a, b = u - an / 2, u + an / 2
+    fr, lat = C.color(col) * 1.22, C.color(col) * .62         # frente claro y costados en sombra: con el tono del muro no se distinguía y lo que lleva parecía flotar
     hs = [v0 + (v1 - v0) * q for q in ([0, .4, .74, 1] if tramos == 3 else [0, .58, 1])]
     ds = [fondo * q for q in ([1, .7, .42] if tramos == 3 else [1, .6])]
     for i, d in enumerate(ds):
         sig = ds[i + 1] if i + 1 < len(ds) else 0
         c = (d - sig) * 1.35
         lo, hi = hs[i], hs[i + 1] - c
-        pl.rect(s, a, lo, b, hi, d, col, 1.6)
+        pl.rect(s, a, lo, b, hi, d, fr, 1.6)
         for q, sg in ((a, -1), (b, 1)):
             f = [pl.P(q, lo, 0), pl.P(q, lo, d), pl.P(q, hi, d), pl.P(q, hi, 0)]
-            s.cara(f if sg < 0 else f[::-1], col)
+            s.cara(f if sg < 0 else f[::-1], lat)
             f = [pl.P(q, hi, sig), pl.P(q, hi, d), pl.P(q, hi + c, sig)]
-            s.cara(f if sg < 0 else f[::-1], col)
+            s.cara(f if sg < 0 else f[::-1], lat)
             if sig:
                 f = [pl.P(q, hi, 0), pl.P(q, hi, sig), pl.P(q, hi + c, sig), pl.P(q, hi + c, 0)]
-                s.cara(f if sg < 0 else f[::-1], col)
+                s.cara(f if sg < 0 else f[::-1], lat)
         k = .05
         pl.perfil(l, a - k, b + k, [(d + k, hi - .06), (d + k, hi + .03), (sig, hi + c + .05), (sig, hi + c - .02)], C.vario(CLARA, .08))
 
@@ -185,8 +186,8 @@ def pinaculo(P, x, y, z, s=.4, h=2.4, col=PIEDRA, garras=True, aguja=.62):
         Q = lambda u, v, w: np.array([x, y, z]) + R @ np.array([u, v, w])
         q = [Q(-a * 1.12, f - g * .35, a * 1.1), Q(a * 1.12, f - g * .35, a * 1.1), Q(0, f + g, a * 1.1)]
         m.tri([q], C.vario(CLARA, .1)); m.tri([[q[1], Q(0, f + g, 0), q[2]], [q[0], q[2], Q(0, f + g, 0)]], col)
-        m.tri([[Q(-a * .45, f * .3, a + .006), Q(a * .45, f * .3, a + .006), Q(a * .45, f * .8, a + .006)], [Q(-a * .45, f * .3, a + .006), Q(a * .45, f * .8, a + .006), Q(-a * .45, f * .8, a + .006)],
-               [Q(-a * .45, f * .8, a + .006), Q(a * .45, f * .8, a + .006), Q(0, f * .98, a + .006)]], OSCURA)
+        m.tri([[Q(-a * .45, f * .3, a + .018), Q(a * .45, f * .3, a + .018), Q(a * .45, f * .8, a + .018)], [Q(-a * .45, f * .3, a + .018), Q(a * .45, f * .8, a + .018), Q(-a * .45, f * .8, a + .018)],
+               [Q(-a * .45, f * .8, a + .018), Q(a * .45, f * .8, a + .018), Q(0, f * .98, a + .018)]], OSCURA)
     b, t = a * .86, h - s * .5
     for k in range(4):
         R = C.giro(k * math.pi / 2)
@@ -232,7 +233,7 @@ def gargola(P, x, y, z, ry, e=1.0):
     P.pon(_garg, (x, y, z), ry, e)
 
 
-def ventana(P, pl, u, v, an, al, w=0.0, fondo=.34, luz=None, barrotes=True, derrame=True, marco=.13, oxido=True, manchas=None):
+def ventana(P, pl, u, v, an, al, w=0.0, fondo=.3, luz=None, barrotes=True, derrame=True, marco=.13, oxido=True, manchas=None):
     """Lo que rodea un hueco ya recortado en la pared: jambas, fondo, marco, barrotes. Devuelve el hueco (para recortarlo)."""
     k = 4 if an > .5 else 2
     g = ojiva(u, v, an, v + al, an * .85, k)

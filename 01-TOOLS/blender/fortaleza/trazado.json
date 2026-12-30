@@ -4,7 +4,6 @@
  "par": 15,
  "maxStrokes": 26,
  "theme": "fortaleza",
- "mapsOnly": true,
  "model": {
   "url": "/models/fortaleza-blender.glb",
   "hide": [
@@ -644,13 +643,6 @@
    "z": 12,
    "top": 0.5,
    "base": 1.5,
-   "accel": -1.8
-  },
-  {
-   "x": 0,
-   "z": 4.4,
-   "top": 1.3,
-   "base": 2.5,
    "accel": -1.8
   }
  ],
