@@ -7,12 +7,12 @@ timestamp: 2026-12-30T12:00:00Z
 topic: sdd
 slug: plaza-de-las-ventas
 status: draft
-branch: por confirmar
+branch: la-chaqueta-bionica
 ---
 
 # Spec — La Plaza de Las Ventas
 
-> Slug: `plaza-de-las-ventas` · Status: draft, sin empezar · Created: 2026-12-30
+> Slug: `plaza-de-las-ventas` · Status: draft, fases 0-2 hechas; falta aprobar el plano · Created: 2026-12-30
 > Inherits: [constitution](../constitution.md)
 > Modelo a seguir: [La Fortaleza](fortaleza-espectros.md) y su [contrato modelo-juego](../../../../01-TOOLS/blender/fortaleza/CONTRATO.md)
 
@@ -138,14 +138,15 @@ El hoyo se añade **al final** de `COURSE_SLOTS`, después de `ROULETTE_SLOT` (�
 - [ ] AC13 Miniatura y minimapa correctos; el mapa sale en Mapas y no en las mesas.
 
 ## Riesgos
-- **Blender no está instalado** en el contenedor del 2026-12-30 y no se ha comprobado si la red deja descargarlo. Es lo primero que hay que probar; sin él no hay modelo.
+- ~~Blender no está instalado~~: resuelto. Blender 5.2.2 arranca en el equipo del compañero (2026-12-30).
 - **Cámara en el túnel y junto a las gradas.** Probar con cajas grises antes de detallar.
 - **Peso del modelo.** La Fortaleza ya gastó 4,94 MB. Repetir módulos: un arco y un tramo de tendido, instanciados.
 - **Ruedo demasiado abierto.** Si se cruza de un tiro, sobran los toros. Cerrar líneas con barreras interiores y barro, y medir.
 
 ## Preguntas abiertas
-1. ¿En qué rama va? `CLAUDE.md` asigna `la-yuinta-mangante` a Gonzalo y `la-chaqueta-bionica` a su compañero, y falta saber quién lo pide. Esta spec está en `claude/zen-volta-2b7c7y`.
-2. ¿Se construye el harness (`pnpm dlx @ericrisco/rsc@<catalogVersion> sync`)? No está en esta máquina; en la rama de Gonzalo es obligatorio.
+1. ~~Rama~~: lo pide el compañero; va en `la-chaqueta-bionica`.
+2. ~~Harness~~: ya está construido en su equipo, en la versión declarada (5.1.6).
+3. **¿Se aprueba el plano?** Sin eso no empieza la fase 3.
 
 ## Para retomarlo
 > Ejecuta la spec `02-DOCS/wiki/sdd/specs/plaza-de-las-ventas.md` (rama `claude/zen-volta-2b7c7y`). Soy [Gonzalo / su compañero]. Harness: [sí / no]. Empieza por las fases 0, 1 y 2, y enséñame el plano antes de modelar.
