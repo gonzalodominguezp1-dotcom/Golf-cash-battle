@@ -194,8 +194,53 @@ def separa(pasadas=4, paso=.004):
             q = NODOS[nom]; v = np.unique(q['t'].reshape(-1, 3)[sorted(ts)]); q['p'] = q['p'].copy(); q['p'][v] += q['n'][v] * paso / (q['en'] or [(0, 0, 0, 0, 1)])[0][4]
 
 
+def invisibles(paso=.25):
+    """Tira una bola de prueba contra cada muro de la física, por cada lado donde se juega y contra cada extremo suelto. Devuelve
+    los sitios donde no choca con una cara dibujada, de frente y en su sitio: muros invisibles o huecos."""
+    from shapely.geometry import Point
+    A = []
+    for nom, q in NODOS.items():
+        if any(k in nom for k in (*LEJOS, 'floor')):
+            continue
+        t = q['t'].reshape(-1, 3)
+        for x, y, z, g, s in (q['en'] or [(0, 0, 0, 0, 1)]):
+            c, d = math.cos(g), math.sin(g); p = q['p'] * s; v = np.stack([p[:, 0] * c + p[:, 2] * d + x, p[:, 1] + y, -p[:, 0] * d + p[:, 2] * c + z], 1)[t]
+            A.append(v[(v[..., 1].min(1) < .4)])
+    V = np.concatenate(A); e1, e2 = V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]; n = np.cross(e1, e2)
+
+    def choca(o, d, cerca, lejos):
+        h = np.cross(d, e2); a = (e1 * h).sum(1); ok = np.abs(a) > 1e-12; f = np.where(ok, 1 / np.where(ok, a, 1), 0); s = o - V[:, 0]; u = f * (s * h).sum(1); q = np.cross(s, e1); v = f * (q @ d); t = f * (e2 * q).sum(1)
+        k = ok & (u >= -1e-4) & (v >= -1e-4) & (u + v <= 1.0001) & (t > .01)
+        if not k.any():
+            return False
+        i = np.flatnonzero(k)[t[k].argmin()]; return cerca <= t[i] <= lejos and n[i] @ d < 0
+    cont = T.contorno; todos = [*zip(cont, [*cont[1:], cont[0]]), *T.muros]; mal = []; libre = T.suelo.buffer(-.16).difference(unary([w for w in todos]))
+    for a, b in todos:
+        a, b = np.array(a, float), np.array(b, float); L = np.hypot(*(b - a)); u = (b - a) / L; m = np.array([-u[1], u[0]])
+        for s in np.linspace(min(.2, L / 2), max(L - .2, L / 2), max(1, int(L / paso))):
+            for k in (-1, 1):
+                p = a + u * s + m * k * .45
+                if libre.contains(Point(p)):
+                    d = np.array([-m[0] * k, 0, -m[1] * k])
+                    for y in (.08, .13, .24):
+                        if not choca(np.array([p[0], y, p[1]]), d, .2, .5):
+                            mal.append((*np.round(a + u * s, 2), 'lado', int(k), y))
+        for p, d in ((a, u), (b, -u)):
+            if sum(math.dist(p, q) < .2 for w in todos for q in w) == 1:        # extremo suelto
+                o = p - d * .5
+                if libre.contains(Point(o)):
+                    mal += [(*np.round(p, 2), 'extremo', 0, y) for y in (.08, .24) if not choca(np.array([o[0], y, o[1]]), np.array([d[0], 0, d[1]]), .3, .56)]
+    return mal
+
+
+def unary(ws):
+    from shapely.geometry import MultiLineString
+    return MultiLineString([[tuple(p) for p in w] for w in ws]).buffer(.16)
+
+
 def guarda(tmp, raiz):
-    separa()
+    separa(); mal = invisibles()
+    assert not mal, f'{len(mal)} puntos de muro sin dibujar: {mal[:12]}'
     np.savez(Path(tmp) / 'nodos.npz', **{f'{k}/{q}': v[q] for k, v in NODOS.items() for q in ('p', 'n', 'uv', 'c', 't')})
     meta = dict(raiz=raiz, nodos=[dict(nombre=k, tipo=v['tipo'], extras=v['extras'], ao=v['ao'], en=v['en'], gpu=v['gpu'], sueltos=v['sueltos']) for k, v in NODOS.items()])
     (Path(tmp) / 'nodos.json').write_text(json.dumps(meta), encoding='utf8')

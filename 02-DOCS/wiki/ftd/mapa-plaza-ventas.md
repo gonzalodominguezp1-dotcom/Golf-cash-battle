@@ -43,6 +43,10 @@ Hoyo 33 (índice 32 de `COURSE_SLOTS`), solo en Mapas. Par 9, máximo 22. [Spec]
 ## Cambios tras la primera prueba (2026-12-30)
 Pedidos por Chakets: toros de una cabeza con patas articuladas, banderillas más grandes (3,3 y 2,9 m; grueso 0,26 m), muros de la explanada unidos a la fachada y revisión de uniones y transparencias.
 
+Segunda ronda, el mismo día, con tres capturas suyas: muro de la salida sin cara por dentro, burladero hueco por los extremos y salto sin muros laterales. Los tres, rellenos.
+
+`invisibles()` (en `comun.py`) lanza una bola de prueba contra cada muro, por cada lado donde se juega y contra cada extremo suelto; si alguna no da con una cara dibujada, el modelo no se construye. Con el generador anterior daba 128 fallos; ahora, 0. Los datos `seg` del glb no bastan: dicen que hay un muro, no que tenga cara por los dos lados.
+
 ## Medidas
 | | Resultado |
 |---|---|

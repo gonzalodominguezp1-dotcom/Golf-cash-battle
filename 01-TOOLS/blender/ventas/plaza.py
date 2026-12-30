@@ -344,7 +344,7 @@ def puerta_grande():
         pl.caja(L, c + u - .2, v, -.45, c + u + .2, v + .3, .1, LADRILLO); pl.caja(L, c + u - .25, v + .3, -.5, c + u + .25, v + .38, .15, LADRILLO2); bola(P, *pl.P(c + u, v + .38, -.18), 1.05)
     pl.caja(L, c - .42, 12.45, -.45, c + .42, 12.55, .12, LADRILLO2)
     for u in (c - 3, c + 3):                                    # pilastras de la calle central
-        pl.caja(L, u - .11, 0, 0, u + .11, 10.0, .1, LADRILLO)
+        pl.caja(L, u - .11, .5, 0, u + .11, 10.0, .1, LADRILLO)
     # calles laterales
     for s in (-1, 1):
         u = c + s * 3.72; H += [vano(P, pl, u, 3.72, .52, 4.6, .31, tile=True), vano(P, pl, u, 5.75, .5, 6.45, .3, lob=5), vano(P, pl, u, 7.62, .52, 8.3, .265)]

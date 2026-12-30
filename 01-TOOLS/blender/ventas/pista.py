@@ -34,15 +34,24 @@ DENTRO = T.fuera.union(T.suelo)
 
 
 def tendido(a, b):
-    """Muro del callejón: zócalo rojo y remate de granito, solo por su cara de dentro (la que da a la pista)."""
-    P = C.Pieza(); pl = C.Plano(a, b)
-    if not DENTRO.contains(Point((a[0] + b[0]) / 2 + pl.n[0] * .3, (a[1] + b[1]) / 2 + pl.n[2] * .3)):
-        pl = C.Plano(b, a)
-    L = pl.L
-    C.rect(P['madera'], pl, 0, 0, L, .56, .15, C.color(ROJO, .92)); pl.caja(P['granito'], 0, .56, -.15, L, .74, .17, GRANITO); C.pintura(P, pl, 0, .5, .15, L, .53, .16, col=C.color(BLANCO, 1.2), sin='id')
-    for u in np.arange(.5, L, 1.0):
-        C.pintura(P, pl, u - .1, .3, .15, u + .1, .44, .16, col=0xe8e2d2)
+    """Muro del callejón: zócalo rojo y remate de granito, por cada cara que da a la pista (el de la salida tiene pista a los dos lados)."""
+    P = C.Pieza(); m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    caras = [pl for pl in (C.Plano(a, b), C.Plano(b, a)) if DENTRO.contains(Point(m[0] + pl.n[0] * .3, m[1] + pl.n[2] * .3))]
+    for k, pl in enumerate(caras):
+        L = pl.L
+        C.rect(P['madera'], pl, 0, 0, L, .56, .15, C.color(ROJO, .92)); C.pintura(P, pl, 0, .5, .15, L, .53, .16, col=C.color(BLANCO, 1.2), sin='id')
+        pl.caja(P['granito'], 0, .56, 0 if len(caras) > 1 else -.15, L, .74, .17, GRANITO)
+        for u in np.arange(.5, L, 1.0):
+            C.pintura(P, pl, u - .1, .3, .15, u + .1, .44, .16, col=0xe8e2d2)
     return P
+
+
+def tapa(P, clase, p, q):
+    """Cierra el extremo suelto p del muro p -> q: sin ella se ve hueco."""
+    ancho, alto = dict(barrera=(.115, .6), burladero=(.115, .66), tendido=(.15, .56)).get(clase, (0, 0))
+    if ancho:
+        d = np.subtract(q, p) / math.dist(p, q); n = np.array([-d[1], d[0]]) * ancho; e = np.array(p) + d * .001
+        C.rect(P['madera'], C.Plano(e - n, e + n), 0, 0, 2 * ancho, alto, 0, C.color(ROJO, .85))
 
 
 def bordillo(a, b, alto=.38):
@@ -76,9 +85,8 @@ def muros():
             # los costados del túnel los pone plaza.py; aquí, el tramo entre el callejón y la boca
             z, zb = max(a[1], b[1]), T.CENTRO[1] - math.sqrt(fila(11)[0] ** 2 - 1.65 ** 2)
             lista.append(('tendido', (a[0], z), (a[0], zb)))
-        elif m[1] < T.Z_FACHADA - .05:                          # explanada (los lados de la rampa los pone el juego con ella)
-            if not (abs(a[1] - b[1]) < .01 and abs(m[0] - T.SALTO['x']) < .1):
-                lista.append(('bordillo', a, b))
+        elif m[1] < T.Z_FACHADA - .05:                          # explanada, también los dos lados de la rampa
+            lista.append(('bordillo', a, b))
         elif borde and d > 12.4 or (borde and m[1] > 18):      # muro del tendido y chiquero de salida
             lista.append(('tendido', a, b))
         elif d < 9.8:
@@ -100,7 +108,11 @@ def muros():
         o = b if igual(a, p) else a; e, f = np.subtract(p, o), np.subtract(v[0], p)
         return np.array(v[0], float) if e @ f > -.35 * np.hypot(*e) * np.hypot(*f) else None
     for k, (clase, a, b) in enumerate(lista):
-        f, h = hace[clase]; C.nodo(f'vis_wall_{k:02d}', C.inglete(f(a, b), a, b, vecino(k, a), vecino(k, b)), dict(seg=C.r2(*a, *b), h=h, g=.3))
+        f, h = hace[clase]; va, vb = vecino(k, a), vecino(k, b); P = C.inglete(f(a, b), a, b, va, vb)
+        for v, p, q in ((va, a, b), (vb, b, a)):
+            if v is None:
+                tapa(P, clase, p, q)
+        C.nodo(f'vis_wall_{k:02d}', P, dict(seg=C.r2(*a, *b), h=h, g=.3))
     for x, z in ((-1.45, 16.9), (1.45, 16.9), (-1.45, -4.9), (1.45, -4.9)):
         poste(postes, x, z)
     C.nodo('vis_postes', postes)

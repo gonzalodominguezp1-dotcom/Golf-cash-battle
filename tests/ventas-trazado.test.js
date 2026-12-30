@@ -79,14 +79,13 @@ test('nada en el camino deja a la bola encajada', () => {
 
 test('no hay muros invisibles: todo el contorno, cada 25 cm, tiene bordillo, muro, fachada o túnel', () => {
   const f = readFileSync(new URL('../public/models/ventas-blender.glb', import.meta.url)), j = JSON.parse(f.subarray(20, 20 + f.readUInt32LE(12)).toString());
-  const vistos = j.nodes.filter((n) => /^vis_wall/.test(n.name) && n.extras?.seg).map((n) => n.extras.seg), [r] = c.ramps;
+  const vistos = j.nodes.filter((n) => /^vis_wall/.test(n.name) && n.extras?.seg).map((n) => n.extras.seg);
   const cerca = (x, z, [x0, z0, x1, z1]) => { const L = (x1 - x0) ** 2 + (z1 - z0) ** 2, t = Math.max(0, Math.min(1, ((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / L)); return Math.hypot(x - x0 - t * (x1 - x0), z - z0 - t * (z1 - z0)) < 0.2; };
   for (const [[ax, az], [bx, bz]] of [...c.outline.map((p, i) => [p, c.outline[(i + 1) % c.outline.length]]), ...c.walls]) {
     const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.25);
     for (let k = 0; k <= n; k++) {
       const x = ax + ((bx - ax) * k) / n, z = az + ((bz - az) * k) / n;
       if (Math.abs(z + 18.6) < 0.1 && Math.abs(x) <= 5.95) continue; // la fachada
-      if (Math.abs(x - r.x) <= r.w / 2 + 0.1 && Math.abs(z - r.z) <= r.d / 2 + 0.1) continue; // los costados de la rampa los pone el juego
       assert.ok(vistos.some((s) => cerca(x, z, s)), `muro invisible en (${x.toFixed(2)}, ${z.toFixed(2)})`);
     }
   }
