@@ -140,7 +140,7 @@ function makeRods(course, top) {
 const NEAR_CUP = 9; // m
 /** ¿Mira la cámara hacia ese punto desde arriba (más de unos 35°)? */
 const steep = (eye, p) => eye.y - p.y > 0.7 * Math.hypot(eye.x - p.x, eye.z - p.z);
-function makeHeights(root, course) {
+export function makeHeights(root, course, { onFade = null, reach = Infinity } = {}) { // reach: más lejos de la bola, nada se aclara por ella (la presentación por fuera)
   const list = [], own = [], taken = new Set();
   root.updateMatrixWorld(true);
   root.traverse((node) => {
@@ -175,10 +175,11 @@ function makeHeights(root, course) {
       const cupCounts = cam && (overview ? steep(eye, cup) : ball && Math.hypot(ball.x - cup.x, ball.z - cup.z) < NEAR_CUP);
       for (const s of list) {
         const goal = !cam ? ALTO.solid
-          : s.box.containsPoint(eye) || (cupCounts && covers(s.box, cup)) || (ball && covers(s.box, at)) ? ALTO.clear
+          : s.box.containsPoint(eye) || (cupCounts && covers(s.box, cup)) || (ball && eye.distanceTo(at) < reach && covers(s.box, at)) ? ALTO.clear
           : overview && route.some((p) => steep(eye, p) && covers(s.box, p)) ? ALTO.map : ALTO.solid;
         if (s.opacity === goal) continue;
         s.opacity = s.opacity === null || Math.abs(goal - s.opacity) < 0.01 ? goal : s.opacity + (goal - s.opacity) * 0.16;
+        onFade?.(s);
         const solid = s.opacity > 0.95;
         for (const { mat, base, write } of s.mats) { mat.opacity = base * s.opacity; mat.depthWrite = write && solid; }
         for (const o of s.meshes) o.renderOrder = solid ? -1 : 6; // enteras, antes que luces y brumas (como los muros gruesos, course.js)

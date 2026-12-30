@@ -21,7 +21,9 @@ await import('../src/lab/assets/aceleradoresEjemplos.js');
 
 const LEVELS = ['low', 'medium', 'high'];
 const SEEDS = Array.from({ length: 30 }, (_, i) => 1 + i * 7919);
-const ALL = COURSES;
+// La Plaza de Las Ventas: sus piezas las cubre tests/ventas-piezas.test.js
+const VENTAS = 'ventas';
+const ALL = COURSES.filter((c) => c.theme !== VENTAS);
 /** Cada acelerador real con su hoyo y su tema. */
 const BOOSTS = ALL.flatMap((c) => (c.boosts ?? []).map((b, i) => ({ c, b, i, theme: THEMES[c.theme] })));
 const FICHA_KEYS = ['kind', 'base', 'baseAlt', 'arrow', 'arrowEdge', 'frame', 'frameAlt', 'accent', 'speed', 'glow', 'pulse'];
@@ -283,7 +285,7 @@ test('laboratorio: antes y después solo en los temas con acelerador y sin luces
   const asset = getAsset('track-boost');
   assert.ok(asset);
   const withBoost = new Set(JUEGO.filter((c) => c.boosts?.length).map((c) => c.theme));
-  for (const [id, sceneTheme] of Object.entries(THEMES)) for (const level of LEVELS) {
+  for (const [id, sceneTheme] of Object.entries(THEMES).filter(([k]) => k !== VENTAS)) for (const level of LEVELS) {
     const preset = { level, ...qualityPreset(level), sceneTheme };
     const before = asset.makeOld(seededRng(1), preset), after = asset.makeNew(seededRng(1), preset);
     assert.equal(!!before, withBoost.has(id), `${id} antes`);

@@ -831,6 +831,46 @@ export const THEMES = {
     floaters: { color: 0xc4def0, count: 60, size: 0.07, speed: 0.05, glow: true },
     grassMix: 'meadow', attractions: 'night',
   },
+  // La Plaza de Las Ventas: tarde despejada de Madrid. El sol entra bajo por el este del juego (el suroeste real), a 32°: detrás del
+  // graderío del este, que deja en sombra su tendido y su lado del ruedo. Luz cálida y sombras de cielo azul, con contraste:
+  // por eso la luz ambiente es baja. La calima (niebla) empieza pasada la plaza y deja ver los edificios de alrededor hasta
+  // unos 150 m. El polvo, el público, las banderas y los pájaros los pone assets/ventasAire.js; todo el suelo es del modelo
+  ventas: {
+    sound: 'ventas',
+    sfxSet: 'ventas',
+    music: 'ventas',
+    skyTop: 0x5590cc,
+    skyHorizon: 0xd6e2e8, // el azul se lava hacia el horizonte
+    skyAway: 0xb4cde2,
+    skyEven: true,
+    skyFirst: true, // los edificios lejanos rozan la cúpula del cielo (180 m)
+    sunColor: 0xffe2b4,
+    sunIntensity: 3,
+    sunGlow: 1.3,
+    sunDir: [0.775, 0.53, -0.345], // 32° de alto y girado hacia la Puerta Grande (-z), que mira al sureste: le da de lado y saca su relieve
+    ambient: 1.05, // el resto de la luz de sombra la pone el reflejo del cielo (skyEnv)
+    skyEnv: { ground: 0xb39a74, intensity: 0.5 },
+    ao: true, // oclusión ambiental, solo en Alto
+    hemiSky: 0xd6dbdf,
+    hemiGround: 0xb39a74, // rebote del albero
+    fill: { color: 0xa9c4e6, intensity: 0.3, dir: [-11, 8, -4] },
+    // asfalto y acera: solo se ve donde no llega el modelo
+    groundLow: 0x837c72,
+    groundMid: 0x938b7f,
+    groundHigh: 0xa39a8c,
+    grass: ['#d0b48a', '#c8ab80'], // albero: solo se ve si el modelo no carga
+    terrainOffset: -0.4,
+    waterLevel: -30,
+    trees: ['round'],
+    leaves: [0x5f7a3e, 0x6d8547, 0x536c38],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    fogColor: 0xcdd6da,
+    fogNear: 50,
+    fogFar: 330,
+    exposure: 1.08,
+    grassMix: 'meadow', attractions: 'day',
+  },
 };
 
 /** Tema de un hoyo: el modo carrera (course.race) usa siempre la hora dorada, sea cual sea su course.theme. */

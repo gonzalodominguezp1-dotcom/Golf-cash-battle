@@ -2,10 +2,17 @@
 
 Quién pone cada cosa en La Plaza de Las Ventas. Coordenadas del juego: x este, y arriba, z sur; metros. Medidas: `trazado.py` (única fuente; aquí no se copian números que puedan cambiar).
 
+## Medidas reales
+- Escala `ESCALA` = 0,361 (11 / 30,5): el ruedo real tiene 61 m de diámetro. 1 m real son 0,361 del juego.
+- Del catastro (INSPIRE, 2026-12-30), en metros reales desde el centro: muro del tendido 32,5; muro exterior 62,3; galería baja 66,7; frente de la Puerta Grande 76, de 33 m de ancho. Torres laterales a 108° y 107° a los lados de la Puerta Grande (las grandes) y a 55° y 53° (las pequeñas).
+- Alturas, estimadas sobre `04-fachada-entrada.jpg` con las personas como escala (no oficiales): remate central 32 m, torres 30, cornisa lateral 25, clave de la puerta 10,7, anillo de cuatro plantas 20, galería baja 7,5.
+- Orientación (plano de localidades aportado por la persona): toriles enfrente de la Puerta Grande, o sea, donde sale la bola; el Palco Real y la sombra, al este del juego; el reloj, enfrente, al oeste. El sol viene del este del juego, que es el oeste real por la tarde.
+- `barrio.json`: edificios de alrededor, ya en coordenadas del juego, con sus plantas. Cada planta, 3,1 m reales.
+
 ## Alturas y masas
 - Todo el suelo de juego es llano, a y 0. Bola de radio 0,13; un muro bajo se salta a partir de y 0,36.
 - El edificio es un anillo de `R_CALLEJON` a `R_EDIFICIO` alrededor de `CENTRO`. Tendidos y andanadas quedan fuera de la pista; nada del edificio pisa el suelo de juego, salvo el túnel.
-- El callejón del este no se juega: va en el modelo, detrás de la barrera, con su hueco cerrado en x 1,6 al norte y al sur.
+- El callejón del este no se juega: va en el modelo, detrás de la barrera, cerrado en x 1,6 al norte y al sur.
 - Túnel (`TUNEL`): bóveda en nodos `nocast_ceil_*`, por debajo de `ceilingY`. El valor se fija al integrar, con la cámara delante.
 - Fachada en z `Z_FACHADA`, mirando al norte del juego (-z). El hoyo está a unos 3 m de ella, así que el último tiro la tiene de frente.
 
@@ -38,3 +45,12 @@ Toros, banderillas, muleta, capotes que lanzan, barro, bolardos y rampa; públic
 
 ## Peso
 glb de 5 MB como mucho: un arco y un tramo de tendido, repetidos por instancias.
+
+## Reparto de ficheros en la fase 3
+| Quién | Ficheros |
+|---|---|
+| Principal | `01-TOOLS/blender/ventas/*`, `src/game/courses.js`, `src/game/render/course.js`, `courseModel*.js`, `GolfGame.js`, `quality.js`, `environment.js`, `coursePreviewStatic.js`, listas de los tests que ya existen |
+| Piezas | `src/game/render/assets/ventasPiezas.js` (nuevo), `obstaculos.js`, `molinos.js`, `aceleradores.js`, `bunkeres.js`, `src/lab/assets/*`, `tests/ventas-piezas.test.js` |
+| Tema y sonido | `themes.js`, `themeDecor.js`, `src/game/render/assets/ventasAire.js` (nuevo), `src/game/audio.js`, `src/game/audio/ventas*.js`, `tests/ventas-tema.test.js` |
+
+Nombres que comparten: tema `ventas`; estilo de toros `toro`, de banderillas `banderilla`, de muleta `muleta`, de capotes `capote`, de búnker `barro`.

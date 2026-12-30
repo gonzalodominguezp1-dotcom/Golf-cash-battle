@@ -26,7 +26,7 @@ await vite.listen();
 const base = vite.resolvedUrls.local[0].replace(/\/$/, '');
 const profile = await mkdtemp(join(tmpdir(), 'hole-shots-'));
 const browser = spawn(chrome, [
-  '--headless=new', '--no-sandbox', '--disable-gpu-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+  '--headless=new', '--no-sandbox', '--disable-gpu-sandbox', `--use-angle=${process.env.ANGLE ?? 'swiftshader'}`, '--enable-unsafe-swiftshader', // ANGLE=d3d11: con la gráfica de verdad, mucho más rápido
   `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, `--window-size=${W},${H}`, 'about:blank',
 ], { stdio: 'ignore' });
 const debugUrl = `http://127.0.0.1:${port}`;
@@ -55,18 +55,22 @@ try {
     await sleep(200);
   }
   await mkdir(out, { recursive: true });
-  const url = `${base}/scripts/estadio-lab.html?course=${encodeURIComponent(name)}`;
+  const url = `${base}/scripts/estadio-lab.html?course=${encodeURIComponent(name)}${process.env.QUALITY ? `&quality=${process.env.QUALITY}` : ''}`; // QUALITY=low|medium|high
   const target = await fetch(`${debugUrl}/json/new?${encodeURIComponent(url)}`, { method: 'PUT' }).then((r) => r.json());
   ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((ok) => (ws.onopen = ok));
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
+    // avisos y errores de la página (sombreadores que no compilan, texturas que faltan)
+    if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) console.log(m.params.type, m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 1500));
+    if (m.method === 'Runtime.exceptionThrown') console.log('excepción', (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 1500));
     const p = pending.get(m.id);
     if (!p) return;
     pending.delete(m.id);
     if (m.error) p.fail(new Error(JSON.stringify(m.error)));
     else p.ok(m.result);
   };
+  await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: Number(W), height: Number(H), deviceScaleFactor: 1, mobile: false });
   for (let i = 0; i < 300; i++) {
     const t = await evaluate('document.title').catch(() => '');

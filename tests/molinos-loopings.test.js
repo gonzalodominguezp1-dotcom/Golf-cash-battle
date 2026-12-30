@@ -25,7 +25,9 @@ const LEVELS = ['low', 'medium', 'high'];
 const SEEDS = Array.from({ length: 30 }, (_, i) => 1 + i * 7919);
 const ALL = COURSES;
 // los «molinos» de El Barco del Kraken son tentáculos (kraken.js, barco-kraken.test.js)
-const WITH_MILLS = ALL.filter((c) => c.windmills?.length && !['barco', 'fortaleza'].includes(c.theme)); // ni el rastrillo de la fortaleza (rastrillo.js)
+// ni las muletas de Las Ventas: sus piezas las cubre tests/ventas-piezas.test.js
+const VENTAS = 'ventas';
+const WITH_MILLS = ALL.filter((c) => c.windmills?.length && !['barco', 'fortaleza', VENTAS].includes(c.theme)); // ni el rastrillo de la fortaleza (rastrillo.js)
 const WITH_LOOPS = ALL.filter((c) => c.loops?.length);
 // opciones del looping del hoyo 15, como en course.js
 const loopOpts = (theme) => (theme.cyberCity ? { outReach: 0.15, plainPlate: true } : {});

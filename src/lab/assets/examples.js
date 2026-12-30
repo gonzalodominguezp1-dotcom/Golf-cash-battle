@@ -9,6 +9,7 @@ import './rampasEjemplos.js'; // detalles de pista: rampas por tema
 import './aceleradoresEjemplos.js'; // detalles de pista: aceleradores por tema
 import './huecosEjemplos.js'; // detalles de pista: huecos por tema
 import './bunkeresEjemplos.js'; // detalles de pista: búnkeres por tema
+import './ventasEjemplos.js'; // La Plaza de Las Ventas: toros, banderillas, muleta, capotes, barro y bolardo
 import { makeStoneWall } from '../../game/render/assets/stoneWall.js';
 import { makeFenceWall } from '../../game/render/assets/fenceWall.js';
 import { makeVolcanicWall } from '../../game/render/assets/volcanicWall.js';

@@ -25,6 +25,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [Los seis mapas en las mesas](ftd/mesas-seis-mapas.md): Galaxia, Gran Cañón, Umbral, Estanque, Arcade y Mansión entran en el sorteo; con [El Gran Cañón](ftd/mapa-gran-canon.md).
 - [El Estanque de las Luciérnagas](ftd/mapa-estanque-luciernagas.md): hoyo 27, jardín de noche con un estanque koi en medio (tema `gardenNight`), modelo de Blender; en Mapas y en mesas.
 - [El Barco del Kraken](ftd/mapa-barco-kraken.md): hoyo 30, barco pirata atacado por un kraken, con tentáculos que golpean por turnos y una brecha que se salta (tema `barco`), modelo de Blender; en Mapas y en mesas.
+- [La Plaza de Las Ventas](ftd/mapa-plaza-ventas.md): hoyo 33, la plaza de toros de Madrid a escala con datos del catastro, solo en Mapas. [Verificación](sdd/verifications/plaza-de-las-ventas-2026-12-30.md).
 - [La Fortaleza de los Espectros](ftd/mapa-fortaleza.md): hoyo 31, prisión gótica en un océano helado, con dos rutas, péndulos y un hoyo que se traga almas (tema `fortaleza`), modelo de Blender; en Mapas y en mesas.
 - [Nürburgring corto](ftd/mapa-nurburgring-corto.md): segundo circuito del modo carrera, 9 turbos, entorno de Blender y ventana para elegir mapa en la sala.
 - [Circuito Ángel Burgueño, entorno nuevo](ftd/mapa-burgueno-entorno.md): karting español rehecho en Blender, misma pista.
@@ -55,6 +56,6 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 
 - `../raw/`: documentos sin procesar. Se añaden ahí y después se convierten en páginas de esta wiki.
 - [Spec: seis mapas en las mesas](sdd/specs/mesas-seis-mapas.md): Galaxia, Gran Cañón, Umbral, Estanque, Arcade y Mansión en el sorteo (aprobada).
-- [Spec: La Plaza de Las Ventas](sdd/specs/plaza-de-las-ventas.md): mapa en la plaza de toros de Madrid, del burladero a la Puerta Grande, con el hoyo fuera (fases 0-2 hechas; plano pendiente de aprobar).
+- [Spec: La Plaza de Las Ventas](sdd/specs/plaza-de-las-ventas.md): mapa en la plaza de toros de Madrid, del burladero a la Puerta Grande, con el hoyo fuera (construido; falta el visto bueno jugando).
 - [Spec: La Fortaleza de los Espectros](sdd/specs/fortaleza-espectros.md): mapa de fortaleza prisión gótica en un océano helado, siete zonas y dos rutas (hecha). [Plan](sdd/plans/fortaleza-espectros.md) y [diario](sdd/progress/fortaleza-espectros.md).
 - [Spec: La Plaza de Las Ventas](sdd/specs/plaza-de-las-ventas.md): mapa de la plaza de toros, del burladero al hoyo tras la Puerta Grande (borrador, sin empezar).

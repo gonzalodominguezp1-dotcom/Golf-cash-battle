@@ -6,13 +6,13 @@ tags: [sdd, spec, mapas]
 timestamp: 2026-12-30T12:00:00Z
 topic: sdd
 slug: plaza-de-las-ventas
-status: draft
+status: implemented
 branch: la-chaqueta-bionica
 ---
 
 # Spec — La Plaza de Las Ventas
 
-> Slug: `plaza-de-las-ventas` · Status: draft, fases 0-2 hechas; falta aprobar el plano · Created: 2026-12-30
+> Slug: `plaza-de-las-ventas` · Status: construido (fases 0-5); falta el visto bueno de la persona jugándolo · Created: 2026-12-30
 > Inherits: [constitution](../constitution.md)
 > Modelo a seguir: [La Fortaleza](fortaleza-espectros.md) y su [contrato modelo-juego](../../../../01-TOOLS/blender/fortaleza/CONTRATO.md)
 
@@ -63,21 +63,22 @@ Coordenadas del juego: x este, z sur; se avanza hacia -z. Es un borrador: manda 
 - Las dos rutas del ruedo deben quedar a un golpe de diferencia como mucho.
 - Par orientativo 11 y máximo 24. Se fijan con la medida, no antes.
 
-### Trazado medido (2026-12-30), pendiente de aprobar
+### Trazado medido (2026-12-30)
 [Plano](../../../attachments/ventas/plano.png) · fuente: `01-TOOLS/blender/ventas/trazado.py`. Manda sobre la tabla de arriba.
 
 | Medida (600 partidas, `difficulty-lab --cell 1.1`) | Resultado |
 |---|---|
-| Libre | media 8,7; sin terminar 0 % |
-| Solo por los medios | media 8,8; sin terminar 0 % |
-| Solo por el callejón | media 8,8; sin terminar 0 % |
+| Libre | media 9,2; sin terminar 0 % |
+| Solo por los medios | media 9,5; sin terminar 0 % |
+| Solo por el callejón | media 9,0; sin terminar 0 % |
 | Rivales con habilidad 0,5, 0,75, 0,85 y 0,9 | 400 de 400 embocan |
 
 - Par 9 y máximo 22, según la media; el 11 y el 24 eran orientativos.
 - Los capotes rosas van uno ante la Puerta Grande y otro en el callejón. Son 3 toros, 3 banderillas y 6 barros.
+- El túnel se alargó 7,6 m para respetar la proporción real del edificio (catastro); las cifras son ya con ese cambio.
 - El callejón solo se juega por el oeste; el del este va en el modelo.
 - El labio de la rampa es el propio bordillo: con un hueco entre los dos, la bola se encajaba.
-- Falta comprobar en la fase 4, ya en el juego: la cámara (AC12) y los tests (AC11).
+- Falta jugarlo entero (AC12). Pruebas: [verificación](../verifications/plaza-de-las-ventas-2026-12-30.md).
 
 ## Obstáculos [pedido, con diseño propuesto]
 
@@ -139,17 +140,17 @@ El hoyo se añade **al final** de `COURSE_SLOTS`, después de `ROULETTE_SLOT` (�
 - Commit y push al acabar cada fase: el contenedor es temporal y así se puede retomar.
 
 ## Criterios de aceptación
-- [ ] AC1 La salida está tras el burladero, y la bola pasa por la Puerta Grande para llegar al hoyo: no hay otro camino.
-- [ ] AC2 El hoyo está fuera del muro exterior de la plaza.
-- [ ] AC3 Todos los `movers` llevan cuernos, con las variantes A y B presentes; nada visible a la altura de la bola sale de su caja de choque.
-- [ ] AC4 Todos los `spinners` son banderillas con papel rizado y arpón reconocibles en una captura de cerca.
-- [ ] AC5 Hay una muleta roja y al menos dos capotes rosas, y los tres cambian la jugada.
-- [ ] AC6 Todos los búnkeres son de barro y se distinguen del albero.
+- [x] AC1 La salida está tras el burladero, y la bola pasa por la Puerta Grande para llegar al hoyo: no hay otro camino.
+- [x] AC2 El hoyo está fuera del muro exterior de la plaza.
+- [x] AC3 Todos los `movers` llevan cuernos, con las variantes A y B presentes; nada visible a la altura de la bola sale de su caja de choque.
+- [x] AC4 Todos los `spinners` son banderillas con papel rizado y arpón reconocibles en una captura de cerca.
+- [x] AC5 Hay una muleta roja y al menos dos capotes rosas, y los tres cambian la jugada.
+- [x] AC6 Todos los búnkeres son de barro y se distinguen del albero.
 - [ ] AC7 Fachada, Puerta Grande y ruedo se reconocen al ponerlos junto a sus referencias; la persona da el visto bueno.
-- [ ] AC8 `node scripts/difficulty-lab.mjs "La Plaza de Las Ventas"`: como mucho un 1 % de partidas sin terminar, y rutas a un golpe de diferencia como mucho.
-- [ ] AC9 Los rivales embocan con habilidad 0,5, 0,75 y 0,9.
-- [ ] AC10 El glb pesa 5 MB o menos.
-- [ ] AC11 `pnpm test` y `pnpm build` pasan.
+- [x] AC8 `node scripts/difficulty-lab.mjs "La Plaza de Las Ventas"`: como mucho un 1 % de partidas sin terminar, y rutas a un golpe de diferencia como mucho.
+- [x] AC9 Los rivales embocan con habilidad 0,5, 0,75 y 0,9.
+- [x] AC10 El glb pesa 5 MB o menos.
+- [x] AC11 `pnpm test` y `pnpm build` pasan.
 - [ ] AC12 Jugado entero en el navegador, en vertical y horizontal: ni gradas, ni túnel, ni fachada tapan la bola.
 - [ ] AC13 Miniatura y minimapa correctos; el mapa sale en Mapas y no en las mesas.
 
@@ -162,7 +163,7 @@ El hoyo se añade **al final** de `COURSE_SLOTS`, después de `ROULETTE_SLOT` (�
 ## Preguntas abiertas
 1. ~~Rama~~: lo pide el compañero; va en `la-chaqueta-bionica`.
 2. ~~Harness~~: ya está construido en su equipo, en la versión declarada (5.1.6).
-3. **¿Se aprueba el plano?** Sin eso no empieza la fase 3.
+3. ~~Plano~~: aprobado el 2026-12-30, con referencias nuevas y el encargo de máximo realismo (plaza y barrio).
 
 ## Para retomarlo
 > Ejecuta la spec `02-DOCS/wiki/sdd/specs/plaza-de-las-ventas.md` (rama `claude/zen-volta-2b7c7y`). Soy [Gonzalo / su compañero]. Harness: [sí / no]. Empieza por las fases 0, 1 y 2, y enséñame el plano antes de modelar.

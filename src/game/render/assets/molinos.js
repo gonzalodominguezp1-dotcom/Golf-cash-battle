@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DecorBuilder, decorLevel, glowLambert } from './decorKit.js';
+import { makeMuleta } from './ventasPiezas.js';
 import { TAU, beam, cuboid, fader, flatQuad, gem, mirrorZ, paint, revolve, shade } from './atraccionesKit.js';
 
 // Molino de minigolf por tema (laboratorio, 2026-12-01). SOLO ASPECTO: la física y las paredes no leen nada de aquí.
@@ -265,7 +266,9 @@ function meshOf(b, name) {
  * Molino nuevo. wm = el de courses.js; style = attractionStyle(theme) (da la luz, como antes); decor = ficha del tema
  * (millStyleOf). Devuelve { group, body, hub, light, update(t, ball, cameraPos) }. El grupo va en (wm.x, lift, wm.z).
  */
-export function makeWindmill(wm, style, { level = 'medium', decor = null, lift = 0 } = {}) {
+export function makeWindmill(wm, style, { level = 'medium', decor = null, lift = 0, still = false, onHit = null } = {}) {
+  // La Plaza de Las Ventas: en vez de molino, la muleta que cierra la Puerta Grande (misma firma de update)
+  if (decor?.kind === 'muleta') return makeMuleta(wm, { level, lift, still, onHit, style: decor });
   const L = decorLevel(level), s = decor ?? FALLBACK.tower;
   const face = wm.face < 0 ? -1 : 1;
   const g = new THREE.Group();

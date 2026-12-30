@@ -1,155 +1,163 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2068" height="1768" font-family="Segoe UI, Arial, sans-serif"><rect width="1428" height="1768" fill="#b9b3a6"/>
-<circle cx="714" cy="1105" r="578" fill="#a9502f" stroke="#7a3520" stroke-width="8"/>
-<circle cx="714" cy="1105" r="550.8" fill="#c98a5f"/>
-<circle cx="714" cy="1105" r="506.6" fill="#cfc8ba"/>
-<circle cx="714" cy="1105" r="462.4" fill="none" stroke="#a59d8d" stroke-width="2"/>
-<circle cx="714" cy="1105" r="476" fill="none" stroke="#a59d8d" stroke-width="2"/>
-<circle cx="714" cy="1105" r="489.6" fill="none" stroke="#a59d8d" stroke-width="2"/>
-<circle cx="714" cy="1105" r="503.20000000000005" fill="none" stroke="#a59d8d" stroke-width="2"/>
-<circle cx="714" cy="1105" r="448.79999999999995" fill="#dcb98a"/>
-<rect x="527" y="527" width="374" height="102" fill="#b4532f" stroke="#7a3520" stroke-width="5"/>
-<rect x="527" y="516.8" width="54.400000000000006" height="54.400000000000006" fill="#8f3f25" stroke="#5e2715" stroke-width="4"/>
-<rect x="846.6" y="516.8" width="54.400000000000006" height="54.400000000000006" fill="#8f3f25" stroke="#5e2715" stroke-width="4"/>
-<clipPath id="s"><polygon points="768.4,735.8 768.4,659.9 765,659.9 765,527 1020,527 1020,153 952,85 408,85 340,153 340,527 663,527 663,659.9 655.5,659.9 542.3,690.2 440.6,749 358,831.6 299.2,933.3 268.9,1046.5 268.9,1163.5 299.2,1276.7 358,1378.4 440.6,1461 542.3,1519.8 655.5,1550.1 659.6,1550.1 659.6,1594.6 768.4,1594.6 768.4,1474.2 857.1,1450.4 941.8,1401.8 1010.8,1332.8 1059.4,1248.1 1084.9,1154 1084.9,1056 1059.4,961.9 1010.8,877.2 941.8,808.2 857.1,759.6" /></clipPath>
-<polygon points="768.4,735.8 768.4,659.9 765,659.9 765,527 1020,527 1020,153 952,85 408,85 340,153 340,527 663,527 663,659.9 655.5,659.9 542.3,690.2 440.6,749 358,831.6 299.2,933.3 268.9,1046.5 268.9,1163.5 299.2,1276.7 358,1378.4 440.6,1461 542.3,1519.8 655.5,1550.1 659.6,1550.1 659.6,1594.6 768.4,1594.6 768.4,1474.2 857.1,1450.4 941.8,1401.8 1010.8,1332.8 1059.4,1248.1 1084.9,1154 1084.9,1056 1059.4,961.9 1010.8,877.2 941.8,808.2 857.1,759.6" fill="#e3bd83"/>
-<g clip-path="url(#s)"><rect x="0" y="0" width="1428" height="527" fill="#8f9aa0"/><rect x="0" y="527" width="1428" height="170" fill="#b7745a"/><circle cx="714" cy="1105" r="374" fill="#e8c486"/><circle cx="714" cy="1105" r="319.6" fill="none" stroke="#fff" stroke-width="4"/><circle cx="714" cy="1105" r="251.60000000000002" fill="none" stroke="#fff" stroke-width="4"/></g>
-<ellipse cx="720.8" cy="1132.2" rx="57.8" ry="34" fill="#5a3820" stroke="#3a2212" stroke-width="3"/>
-<ellipse cx="931.6" cy="955.4" rx="40.8" ry="30.6" fill="#5a3820" stroke="#3a2212" stroke-width="3"/>
-<ellipse cx="455.6" cy="1227.4" rx="37.400000000000006" ry="30.6" fill="#5a3820" stroke="#3a2212" stroke-width="3"/>
-<ellipse cx="421.6" cy="819.4" rx="27.200000000000003" ry="23.799999999999997" fill="#5a3820" stroke="#3a2212" stroke-width="3"/>
-<ellipse cx="761.6" cy="282.2" rx="51" ry="30.6" fill="#5a3820" stroke="#3a2212" stroke-width="3"/>
-<ellipse cx="394.4" cy="173.4" rx="34" ry="30.6" fill="#5a3820" stroke="#3a2212" stroke-width="3"/>
-<rect x="686.8" y="795.6" width="54.400000000000006" height="47.599999999999994" fill="#ff4fa3" stroke="#ffd34d" stroke-width="5" rx="10"/>
-<path d="M0 -16l14 24h-28z" fill="#fff" transform="translate(714,819.4) rotate(0)"/>
-<rect x="280.8" y="1077.8" width="51" height="54.400000000000006" fill="#ff4fa3" stroke="#ffd34d" stroke-width="5" rx="10"/>
-<path d="M0 -16l14 24h-28z" fill="#fff" transform="translate(306.3,1105) rotate(0)"/>
-<rect x="632.4" y="389.3" width="51" height="57.8" fill="#8a5a2f" stroke="#4a2c14" stroke-width="3"/>
-<path d="M0 -16l14 24h-28z" fill="#ffd34d" transform="translate(657.9,418.2) rotate(-90.00662952534756)"/>
-<line x1="768.4" y1="735.8" x2="768.4" y2="659.9" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="768.4" y1="659.9" x2="765" y2="659.9" stroke="#f3efe6" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="765" y1="659.9" x2="765" y2="527" stroke="#f3efe6" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="765" y1="527" x2="1020" y2="527" stroke="#f3efe6" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="1020" y1="527" x2="1020" y2="153" stroke="#f3efe6" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="1020" y1="153" x2="952" y2="85" stroke="#f3efe6" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="952" y1="85" x2="408" y2="85" stroke="#f3efe6" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="408" y1="85" x2="340" y2="153" stroke="#f3efe6" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="340" y1="153" x2="340" y2="527" stroke="#f3efe6" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="340" y1="527" x2="663" y2="527" stroke="#f3efe6" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="663" y1="527" x2="663" y2="659.9" stroke="#f3efe6" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="663" y1="659.9" x2="655.5" y2="659.9" stroke="#f3efe6" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="655.5" y1="659.9" x2="542.3" y2="690.2" stroke="#f3efe6" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="542.3" y1="690.2" x2="440.6" y2="749" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="440.6" y1="749" x2="358" y2="831.6" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="358" y1="831.6" x2="299.2" y2="933.3" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="299.2" y1="933.3" x2="268.9" y2="1046.5" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="268.9" y1="1046.5" x2="268.9" y2="1163.5" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="268.9" y1="1163.5" x2="299.2" y2="1276.7" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="299.2" y1="1276.7" x2="358" y2="1378.4" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="358" y1="1378.4" x2="440.6" y2="1461" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="440.6" y1="1461" x2="542.3" y2="1519.8" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="542.3" y1="1519.8" x2="655.5" y2="1550.1" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="655.5" y1="1550.1" x2="659.6" y2="1550.1" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="659.6" y1="1550.1" x2="659.6" y2="1594.6" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="659.6" y1="1594.6" x2="768.4" y2="1594.6" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="768.4" y1="1594.6" x2="768.4" y2="1474.2" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="768.4" y1="1474.2" x2="857.1" y2="1450.4" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="857.1" y1="1450.4" x2="941.8" y2="1401.8" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="941.8" y1="1401.8" x2="1010.8" y2="1332.8" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="1010.8" y1="1332.8" x2="1059.4" y2="1248.1" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="1059.4" y1="1248.1" x2="1084.9" y2="1154" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="1084.9" y1="1154" x2="1084.9" y2="1056" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="1084.9" y1="1056" x2="1059.4" y2="961.9" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="1059.4" y1="961.9" x2="1010.8" y2="877.2" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="1010.8" y1="877.2" x2="941.8" y2="808.2" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="941.8" y1="808.2" x2="857.1" y2="759.6" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="857.1" y1="759.6" x2="768.4" y2="735.8" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="763.3" y1="734.4" x2="768.4" y2="735.8" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="768.4" y1="1474.2" x2="763.3" y2="1475.6" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="664.7" y1="1475.6" x2="570.9" y2="1450.4" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="570.9" y1="1450.4" x2="486.2" y2="1401.8" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="486.2" y1="1401.8" x2="417.2" y2="1332.8" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="417.2" y1="1332.8" x2="368.6" y2="1248.1" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="368.6" y1="1248.1" x2="343.1" y2="1154" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="343.1" y1="1154" x2="343.1" y2="1056" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="343.1" y1="1056" x2="368.6" y2="961.9" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="368.6" y1="961.9" x2="417.2" y2="877.2" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="417.2" y1="877.2" x2="486.2" y2="808.2" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="486.2" y1="808.2" x2="570.9" y2="759.6" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="570.9" y1="759.6" x2="664.7" y2="734.4" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="674.9" y1="1429.7" x2="753.1" y2="1429.7" stroke="#a3241c" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="632.4" y1="527" x2="632.4" y2="447.1" stroke="#f3efe6" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="632.4" y1="389.3" x2="632.4" y2="241.4" stroke="#f3efe6" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="632.4" y1="389.3" x2="683.4" y2="389.3" stroke="#f3efe6" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="632.4" y1="447.1" x2="683.4" y2="447.1" stroke="#f3efe6" stroke-width="10.2" stroke-linecap="round"/>
-<line x1="663" y1="595" x2="765" y2="595" stroke="#e0182d" stroke-width="15"/>
-<line x1="538.9" y1="1281.8" x2="889.1" y2="1281.8" stroke="#111" stroke-width="4" stroke-dasharray="9 6"/>
-<g transform="translate(714,1281.8) rotate(0)"><rect x="-18.02" y="-12.24" width="36.04" height="24.48" rx="9" fill="#15120f" stroke="#000" stroke-width="2"/><path d="M16.999999999999996 -8.5q13.600000000000001 -3.4000000000000004 14.62 3.4000000000000004M16.999999999999996 8.5q13.600000000000001 3.4000000000000004 14.62 -3.4000000000000004" fill="none" stroke="#fff3d6" stroke-width="5" stroke-linecap="round"/><path d="M-16.999999999999996 -8.5q-13.600000000000001 -3.4000000000000004 -14.62 3.4000000000000004M-16.999999999999996 8.5q-13.600000000000001 3.4000000000000004 -14.62 -3.4000000000000004" fill="none" stroke="#fff3d6" stroke-width="5" stroke-linecap="round"/></g>
-<line x1="537.2" y1="970.7" x2="537.2" y2="1198.5" stroke="#111" stroke-width="4" stroke-dasharray="9 6"/>
-<g transform="translate(537.2,1084.6) rotate(90)"><rect x="-18.02" y="-12.24" width="36.04" height="24.48" rx="9" fill="#15120f" stroke="#000" stroke-width="2"/><path d="M16.999999999999996 -8.5q13.600000000000001 -3.4000000000000004 14.62 3.4000000000000004M16.999999999999996 8.5q13.600000000000001 3.4000000000000004 14.62 -3.4000000000000004" fill="none" stroke="#fff3d6" stroke-width="5" stroke-linecap="round"/><path d="M-15.299999999999999 0q-8.5 10.2 -15.3 0" fill="none" stroke="#111" stroke-width="5"/></g>
-<line x1="579.7" y1="975.8" x2="889.1" y2="975.8" stroke="#111" stroke-width="4" stroke-dasharray="9 6"/>
-<g transform="translate(734.4,975.8) rotate(0)"><rect x="-18.02" y="-12.24" width="36.04" height="24.48" rx="9" fill="#15120f" stroke="#000" stroke-width="2"/><path d="M16.999999999999996 -8.5q13.600000000000001 -3.4000000000000004 14.62 3.4000000000000004M16.999999999999996 8.5q13.600000000000001 3.4000000000000004 14.62 -3.4000000000000004" fill="none" stroke="#fff3d6" stroke-width="5" stroke-linecap="round"/><path d="M-16.999999999999996 -8.5q-13.600000000000001 -3.4000000000000004 -14.62 3.4000000000000004M-16.999999999999996 8.5q-13.600000000000001 3.4000000000000004 -14.62 -3.4000000000000004" fill="none" stroke="#fff3d6" stroke-width="5" stroke-linecap="round"/></g>
-<circle cx="877.2" cy="1145.8" r="47.599999999999994" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 6"/>
-<line x1="829.6" y1="1156" x2="924.8" y2="1135.6" stroke="#f7d117" stroke-width="9"/>
-<line x1="829.6" y1="1156" x2="924.8" y2="1135.6" stroke="#c8102e" stroke-width="9" stroke-dasharray="9 9"/>
-<circle cx="877.2" cy="1145.8" r="4.42" fill="#444"/>
-<circle cx="564.4" cy="880.6" r="40.8" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 6"/>
-<line x1="523.6" y1="890.8" x2="605.2" y2="870.4" stroke="#f7d117" stroke-width="9"/>
-<line x1="523.6" y1="890.8" x2="605.2" y2="870.4" stroke="#c8102e" stroke-width="9" stroke-dasharray="9 9"/>
-<circle cx="564.4" cy="880.6" r="4.42" fill="#444"/>
-<circle cx="523.6" cy="200.6" r="40.8" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 6"/>
-<line x1="482.8" y1="210.8" x2="564.4" y2="190.4" stroke="#f7d117" stroke-width="9"/>
-<line x1="482.8" y1="210.8" x2="564.4" y2="190.4" stroke="#c8102e" stroke-width="9" stroke-dasharray="9 9"/>
-<circle cx="523.6" cy="200.6" r="4.42" fill="#444"/>
-<circle cx="822.8" cy="374" r="10.2" fill="#4b5157" stroke="#fff" stroke-width="3"/>
-<circle cx="904.4" cy="255" r="10.2" fill="#4b5157" stroke="#fff" stroke-width="3"/>
-<circle cx="421.6" cy="268.6" r="10.2" fill="#4b5157" stroke="#fff" stroke-width="3"/>
-<circle cx="537.2" cy="350.2" r="10.2" fill="#4b5157" stroke="#fff" stroke-width="3"/>
-<polyline points="714,1547 748,1465.4 795.6,1390.6 822.8,1220.6 809.2,1050.6 714,867 714,479.4" fill="none" stroke="#000" stroke-width="9" stroke-linejoin="round" opacity=".35"/><polyline points="714,1547 748,1465.4 795.6,1390.6 822.8,1220.6 809.2,1050.6 714,867 714,479.4" fill="none" stroke="#ffffff" stroke-width="5" stroke-dasharray="13 9" stroke-linejoin="round"/>
-<polyline points="714,1533.4 557.6,1485.8 418.2,1390.6 326.4,1254.6 304.3,1105 326.4,955.4 418.2,819.4 557.6,724.2 697,697 703.8,479.4" fill="none" stroke="#000" stroke-width="9" stroke-linejoin="round" opacity=".35"/><polyline points="714,1533.4 557.6,1485.8 418.2,1390.6 326.4,1254.6 304.3,1105 326.4,955.4 418.2,819.4 557.6,724.2 697,697 703.8,479.4" fill="none" stroke="#5ad1ff" stroke-width="5" stroke-dasharray="13 9" stroke-linejoin="round"/>
-<polyline points="714,479.4 703.8,418.2 530.4,418.2 442,425" fill="none" stroke="#000" stroke-width="9" stroke-linejoin="round" opacity=".35"/><polyline points="714,479.4 703.8,418.2 530.4,418.2 442,425" fill="none" stroke="#ffd34d" stroke-width="5" stroke-dasharray="13 9" stroke-linejoin="round"/>
-<polyline points="714,479.4 673.2,306 669.8,197.2 584.8,139.4 476,309.4 442,425" fill="none" stroke="#000" stroke-width="9" stroke-linejoin="round" opacity=".35"/><polyline points="714,479.4 673.2,306 669.8,197.2 584.8,139.4 476,309.4 442,425" fill="none" stroke="#7dff8a" stroke-width="5" stroke-dasharray="13 9" stroke-linejoin="round"/>
-<circle cx="714" cy="1547" r="13.600000000000001" fill="#fff" stroke="#111" stroke-width="4"/>
-<circle cx="442" cy="425" r="12.24" fill="#111" stroke="#fff" stroke-width="4"/>
-<path d="M442 425v-64l38 15l-38 15" fill="#e8402a" stroke="#fff" stroke-width="4"/>
-<rect x="665.6" y="1616.4" width="96.8" height="27" rx="6" fill="#111" opacity=".92"/><text x="714" y="1635.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">1 SALIDA</text>
-<rect x="810.4" y="1426" width="106.39999999999999" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="863.6" y="1445" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">Burladero</text>
-<rect x="646.4" y="1324" width="135.2" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="714" y="1343" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">2 LOS MEDIOS</text>
-<rect x="148" y="1208.4" width="125.6" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="210.8" y="1227.4" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">EL CALLEJÓN</text>
-<rect x="144.60000000000002" y="1086" width="125.6" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="207.4" y="1105" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">Capote rosa</text>
-<rect x="680" y="1052" width="68" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="714" y="1071" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">Barro</text>
-<rect x="778.4" y="793.6" width="116" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="836.4" y="812.6" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">3 EL QUITE</text>
-<rect x="784" y="603.2" width="240.79999999999998" height="27" rx="6" fill="#b3121f" opacity=".92"/><text x="904.4" y="622.2" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">4 PUERTA GRANDE: muleta</text>
-<rect x="773.6" y="161.2" width="125.6" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="836.4" y="180.2" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">5 EXPLANADA</text>
-<rect x="734.4" y="433.2" width="68" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="768.4" y="452.2" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">Rampa</text>
-<rect x="403.2" y="467.2" width="77.6" height="27" rx="6" fill="#b3121f" opacity=".92"/><text x="442" y="486.2" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">6 HOYO</text>
-<rect x="1121.1999999999998" y="1545" width="96.8" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="1169.6" y="1564" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">Tendidos</text>
-<rect x="378" y="552.2" width="87.2" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="421.6" y="571.2" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">Fachada</text>
-<g stroke="#222" stroke-width="5"><path d="M1190 1727.2h170m0 -9v18m-170 0v-18"/></g><text x="1275" y="1713.6" font-size="20" text-anchor="middle" fill="#222" font-weight="700">5 m</text>
-<path d="M1353.2 132.6l13 36l-13 -8l-13 8z" fill="#222"/><text x="1353.2" y="119" font-size="17" text-anchor="middle" fill="#222" font-weight="700">N del juego</text><rect x="1428" width="640" height="1768" fill="#2b1a12"/><text x="1458" y="66" font-size="40" fill="#fff" font-weight="800">La Plaza de Las Ventas</text>
-<text x="1458" y="104" font-size="20" fill="#e9b48f">Plano desde arriba · escala real</text>
-<text x="1458" y="154" font-size="31" fill="#ffd34d" font-weight="700">Par 9  ·  Máximo 22</text>
-<text x="1458" y="196" font-size="21" fill="#f6e7d6">Media simulada: 8,7 golpes</text>
-<text x="1458" y="227" font-size="21" fill="#f6e7d6">Mínimo visto: 4 golpes</text>
-<text x="1458" y="258" font-size="21" fill="#f6e7d6">Sin terminar: 0 de 600 partidas</text>
-<text x="1458" y="289" font-size="21" fill="#f6e7d6">Tamaño: 24 × 44 m</text>
-<text x="1458" y="336" font-size="27" fill="#fff" font-weight="700">Rutas</text>
-<g transform="translate(1458,358)"><path d="M0 12h48" stroke="#ffffff" stroke-width="6" stroke-dasharray="13 8"/></g><text x="1520" y="376" font-size="20" fill="#f6e7d6">Los medios</text>
-<text x="1458" y="414" font-size="18" fill="#e9b48f">    media 8,8 · corta, entre toros</text>
-<g transform="translate(1458,430)"><path d="M0 12h48" stroke="#5ad1ff" stroke-width="6" stroke-dasharray="13 8"/></g><text x="1520" y="448" font-size="20" fill="#f6e7d6">El callejón</text>
-<text x="1458" y="486" font-size="18" fill="#e9b48f">    media 8,8 · larga, con capote y barro</text>
-<g transform="translate(1458,502)"><path d="M0 12h48" stroke="#ffd34d" stroke-width="6" stroke-dasharray="13 8"/></g><text x="1520" y="520" font-size="20" fill="#f6e7d6">Atajo: salto del bordillo</text>
-<text x="1458" y="558" font-size="18" fill="#e9b48f">    lo usan 7 de cada 10 partidas</text>
-<g transform="translate(1458,574)"><path d="M0 12h48" stroke="#7dff8a" stroke-width="6" stroke-dasharray="13 8"/></g><text x="1520" y="592" font-size="20" fill="#f6e7d6">Rodeo del bordillo</text>
-<text x="1458" y="630" font-size="18" fill="#e9b48f">    más largo, sin rampa</text>
-<text x="1458" y="680" font-size="27" fill="#fff" font-weight="700">Leyenda</text>
-<g transform="translate(1458,702)"><rect x="4" y="2" width="40" height="20" rx="6" fill="#000" stroke="#fff3d6"/></g><text x="1520" y="720" font-size="20" fill="#f6e7d6">Toro: se mueve por la línea negra</text>
-<g transform="translate(1458,740)"><path d="M0 12h48" stroke="#f7d117" stroke-width="9"/><path d="M0 12h48" stroke="#c8102e" stroke-width="9" stroke-dasharray="9 9"/></g><text x="1520" y="758" font-size="20" fill="#f6e7d6">Banderilla: gira en su círculo</text>
-<g transform="translate(1458,778)"><path d="M0 12h48" stroke="#e0182d" stroke-width="14"/></g><text x="1520" y="796" font-size="20" fill="#f6e7d6">Muleta: 3 s abierta, 1,2 s cerrada</text>
-<g transform="translate(1458,816)"><rect width="48" height="24" rx="6" fill="#ff4fa3" stroke="#ffd34d" stroke-width="4"/></g><text x="1520" y="834" font-size="20" fill="#f6e7d6">Capote rosa: lanza la bola</text>
-<g transform="translate(1458,854)"><ellipse cx="24" cy="12" rx="24" ry="12" fill="#5a3820"/></g><text x="1520" y="872" font-size="20" fill="#f6e7d6">Barro: frena</text>
-<g transform="translate(1458,892)"><path d="M0 12h48" stroke="#a3241c" stroke-width="11"/></g><text x="1520" y="910" font-size="20" fill="#f6e7d6">Barrera y burladero</text>
-<g transform="translate(1458,930)"><path d="M0 12h48" stroke="#f3efe6" stroke-width="11"/></g><text x="1520" y="948" font-size="20" fill="#f6e7d6">Muro o bordillo de piedra</text>
-<g transform="translate(1458,968)"><rect width="48" height="24" fill="#8a5a2f"/><path d="M24 3l-11 18h22z" fill="#ffd34d"/></g><text x="1520" y="986" font-size="20" fill="#f6e7d6">Rampa: salta el bordillo</text>
-<g transform="translate(1458,1006)"><circle cx="24" cy="12" r="11" fill="#4b5157" stroke="#fff" stroke-width="3"/></g><text x="1520" y="1024" font-size="20" fill="#f6e7d6">Bolardo: rebota</text>
-<text x="1458" y="1072" font-size="18" fill="#e9b48f">El edificio (ladrillo y tendidos) es</text>
-<text x="1458" y="1097" font-size="18" fill="#e9b48f">orientativo: se modela en Blender.</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="2020" height="1890" font-family="Segoe UI, Arial, sans-serif"><rect width="1380" height="1890" fill="#b9b3a6"/>
+<circle cx="690" cy="1200" r="660" fill="#a9502f" stroke="#7a3520" stroke-width="8"/>
+<circle cx="690" cy="1200" r="615" fill="#c98a5f"/>
+<circle cx="690" cy="1200" r="540" fill="#cfc8ba"/>
+<circle cx="690" cy="1200" r="408" fill="none" stroke="#a59d8d" stroke-width="2"/>
+<circle cx="690" cy="1200" r="420" fill="none" stroke="#a59d8d" stroke-width="2"/>
+<circle cx="690" cy="1200" r="432" fill="none" stroke="#a59d8d" stroke-width="2"/>
+<circle cx="690" cy="1200" r="444" fill="none" stroke="#a59d8d" stroke-width="2"/>
+<circle cx="690" cy="1200" r="456.00000000000006" fill="none" stroke="#a59d8d" stroke-width="2"/>
+<circle cx="690" cy="1200" r="468.00000000000006" fill="none" stroke="#a59d8d" stroke-width="2"/>
+<circle cx="690" cy="1200" r="480" fill="none" stroke="#a59d8d" stroke-width="2"/>
+<circle cx="690" cy="1200" r="491.99999999999994" fill="none" stroke="#a59d8d" stroke-width="2"/>
+<circle cx="690" cy="1200" r="503.9999999999999" fill="none" stroke="#a59d8d" stroke-width="2"/>
+<circle cx="690" cy="1200" r="515.9999999999999" fill="none" stroke="#a59d8d" stroke-width="2"/>
+<circle cx="690" cy="1200" r="527.9999999999998" fill="none" stroke="#a59d8d" stroke-width="2"/>
+<circle cx="690" cy="1200" r="539.9999999999998" fill="none" stroke="#a59d8d" stroke-width="2"/>
+<circle cx="690" cy="1200" r="396" fill="#dcb98a"/>
+<rect x="510" y="462" width="360" height="171" fill="#b4532f" stroke="#7a3520" stroke-width="5"/>
+<rect x="510" y="459" width="48" height="48" fill="#8f3f25" stroke="#5e2715" stroke-width="4"/>
+<rect x="822" y="459" width="48" height="48" fill="#8f3f25" stroke="#5e2715" stroke-width="4"/>
+<clipPath id="s"><polygon points="738,874.2 738,807.3 735,807.3 735,462 960,462 960,132 900,72 420,72 360,132 360,462 645,462 645,807.3 638.4,807.3 538.5,834 448.8,885.9 375.9,958.8 324,1048.5 297.3,1148.4 297.3,1251.6 324,1351.5 375.9,1441.2 448.8,1514.1 538.5,1566 638.4,1592.7 642,1592.7 642,1632 738,1632 738,1525.8 816.3,1504.8 891,1461.9 951.9,1401 994.8,1326.3 1017.3,1243.2 1017.3,1156.8 994.8,1073.7 951.9,999 891,938.1 816.3,895.2" /></clipPath>
+<polygon points="738,874.2 738,807.3 735,807.3 735,462 960,462 960,132 900,72 420,72 360,132 360,462 645,462 645,807.3 638.4,807.3 538.5,834 448.8,885.9 375.9,958.8 324,1048.5 297.3,1148.4 297.3,1251.6 324,1351.5 375.9,1441.2 448.8,1514.1 538.5,1566 638.4,1592.7 642,1592.7 642,1632 738,1632 738,1525.8 816.3,1504.8 891,1461.9 951.9,1401 994.8,1326.3 1017.3,1243.2 1017.3,1156.8 994.8,1073.7 951.9,999 891,938.1 816.3,895.2" fill="#e3bd83"/>
+<g clip-path="url(#s)"><rect x="0" y="0" width="1380" height="462" fill="#8f9aa0"/><rect x="0" y="462" width="1380" height="378" fill="#b7745a"/><circle cx="690" cy="1200" r="330" fill="#e8c486"/><circle cx="690" cy="1200" r="282" fill="none" stroke="#fff" stroke-width="4"/><circle cx="690" cy="1200" r="222" fill="none" stroke="#fff" stroke-width="4"/></g>
+<ellipse cx="696" cy="1224" rx="51" ry="30" fill="#5a3820" stroke="#3a2212" stroke-width="3"/>
+<ellipse cx="882" cy="1068" rx="36" ry="27" fill="#5a3820" stroke="#3a2212" stroke-width="3"/>
+<ellipse cx="462" cy="1308" rx="33" ry="27" fill="#5a3820" stroke="#3a2212" stroke-width="3"/>
+<ellipse cx="432" cy="948" rx="24" ry="21" fill="#5a3820" stroke="#3a2212" stroke-width="3"/>
+<ellipse cx="732" cy="246" rx="45" ry="27" fill="#5a3820" stroke="#3a2212" stroke-width="3"/>
+<ellipse cx="408" cy="150" rx="30" ry="27" fill="#5a3820" stroke="#3a2212" stroke-width="3"/>
+<rect x="666" y="927" width="48" height="42" fill="#ff4fa3" stroke="#ffd34d" stroke-width="5" rx="10"/>
+<path d="M0 -16l14 24h-28z" fill="#fff" transform="translate(690,948) rotate(0)"/>
+<rect x="307.8" y="1176" width="45" height="48" fill="#ff4fa3" stroke="#ffd34d" stroke-width="5" rx="10"/>
+<path d="M0 -16l14 24h-28z" fill="#fff" transform="translate(330.3,1200) rotate(0)"/>
+<rect x="618" y="340.5" width="45" height="51" fill="#8a5a2f" stroke="#4a2c14" stroke-width="3"/>
+<path d="M0 -16l14 24h-28z" fill="#ffd34d" transform="translate(640.5,366) rotate(-90.00662952534756)"/>
+<line x1="738" y1="874.2" x2="738" y2="807.3" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="738" y1="807.3" x2="735" y2="807.3" stroke="#f3efe6" stroke-width="9" stroke-linecap="round"/>
+<line x1="735" y1="807.3" x2="735" y2="462" stroke="#f3efe6" stroke-width="9" stroke-linecap="round"/>
+<line x1="735" y1="462" x2="960" y2="462" stroke="#f3efe6" stroke-width="9" stroke-linecap="round"/>
+<line x1="960" y1="462" x2="960" y2="132" stroke="#f3efe6" stroke-width="9" stroke-linecap="round"/>
+<line x1="960" y1="132" x2="900" y2="72" stroke="#f3efe6" stroke-width="9" stroke-linecap="round"/>
+<line x1="900" y1="72" x2="420" y2="72" stroke="#f3efe6" stroke-width="9" stroke-linecap="round"/>
+<line x1="420" y1="72" x2="360" y2="132" stroke="#f3efe6" stroke-width="9" stroke-linecap="round"/>
+<line x1="360" y1="132" x2="360" y2="462" stroke="#f3efe6" stroke-width="9" stroke-linecap="round"/>
+<line x1="360" y1="462" x2="645" y2="462" stroke="#f3efe6" stroke-width="9" stroke-linecap="round"/>
+<line x1="645" y1="462" x2="645" y2="807.3" stroke="#f3efe6" stroke-width="9" stroke-linecap="round"/>
+<line x1="645" y1="807.3" x2="638.4" y2="807.3" stroke="#f3efe6" stroke-width="9" stroke-linecap="round"/>
+<line x1="638.4" y1="807.3" x2="538.5" y2="834" stroke="#f3efe6" stroke-width="9" stroke-linecap="round"/>
+<line x1="538.5" y1="834" x2="448.8" y2="885.9" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="448.8" y1="885.9" x2="375.9" y2="958.8" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="375.9" y1="958.8" x2="324" y2="1048.5" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="324" y1="1048.5" x2="297.3" y2="1148.4" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="297.3" y1="1148.4" x2="297.3" y2="1251.6" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="297.3" y1="1251.6" x2="324" y2="1351.5" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="324" y1="1351.5" x2="375.9" y2="1441.2" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="375.9" y1="1441.2" x2="448.8" y2="1514.1" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="448.8" y1="1514.1" x2="538.5" y2="1566" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="538.5" y1="1566" x2="638.4" y2="1592.7" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="638.4" y1="1592.7" x2="642" y2="1592.7" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="642" y1="1592.7" x2="642" y2="1632" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="642" y1="1632" x2="738" y2="1632" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="738" y1="1632" x2="738" y2="1525.8" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="738" y1="1525.8" x2="816.3" y2="1504.8" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="816.3" y1="1504.8" x2="891" y2="1461.9" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="891" y1="1461.9" x2="951.9" y2="1401" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="951.9" y1="1401" x2="994.8" y2="1326.3" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="994.8" y1="1326.3" x2="1017.3" y2="1243.2" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="1017.3" y1="1243.2" x2="1017.3" y2="1156.8" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="1017.3" y1="1156.8" x2="994.8" y2="1073.7" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="994.8" y1="1073.7" x2="951.9" y2="999" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="951.9" y1="999" x2="891" y2="938.1" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="891" y1="938.1" x2="816.3" y2="895.2" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="816.3" y1="895.2" x2="738" y2="874.2" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="733.5" y1="873" x2="738" y2="874.2" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="738" y1="1525.8" x2="733.5" y2="1527" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="646.5" y1="1527" x2="563.7" y2="1504.8" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="563.7" y1="1504.8" x2="489" y2="1461.9" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="489" y1="1461.9" x2="428.1" y2="1401" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="428.1" y1="1401" x2="385.2" y2="1326.3" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="385.2" y1="1326.3" x2="362.7" y2="1243.2" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="362.7" y1="1243.2" x2="362.7" y2="1156.8" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="362.7" y1="1156.8" x2="385.2" y2="1073.7" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="385.2" y1="1073.7" x2="428.1" y2="999" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="428.1" y1="999" x2="489" y2="938.1" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="489" y1="938.1" x2="563.7" y2="895.2" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="563.7" y1="895.2" x2="646.5" y2="873" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="655.5" y1="1486.5" x2="724.5" y2="1486.5" stroke="#a3241c" stroke-width="9" stroke-linecap="round"/>
+<line x1="618" y1="462" x2="618" y2="391.5" stroke="#f3efe6" stroke-width="9" stroke-linecap="round"/>
+<line x1="618" y1="340.5" x2="618" y2="210" stroke="#f3efe6" stroke-width="9" stroke-linecap="round"/>
+<line x1="618" y1="340.5" x2="663" y2="340.5" stroke="#f3efe6" stroke-width="9" stroke-linecap="round"/>
+<line x1="618" y1="391.5" x2="663" y2="391.5" stroke="#f3efe6" stroke-width="9" stroke-linecap="round"/>
+<line x1="645" y1="750" x2="735" y2="750" stroke="#e0182d" stroke-width="15"/>
+<line x1="535.5" y1="1356" x2="844.5" y2="1356" stroke="#111" stroke-width="4" stroke-dasharray="9 6"/>
+<g transform="translate(690,1356) rotate(0)"><rect x="-15.9" y="-10.799999999999999" width="31.8" height="21.599999999999998" rx="9" fill="#15120f" stroke="#000" stroke-width="2"/><path d="M14.999999999999998 -7.5q12 -3 12.9 3M14.999999999999998 7.5q12 3 12.9 -3" fill="none" stroke="#fff3d6" stroke-width="5" stroke-linecap="round"/><path d="M-14.999999999999998 -7.5q-12 -3 -12.9 3M-14.999999999999998 7.5q-12 3 -12.9 -3" fill="none" stroke="#fff3d6" stroke-width="5" stroke-linecap="round"/></g>
+<line x1="534" y1="1081.5" x2="534" y2="1282.5" stroke="#111" stroke-width="4" stroke-dasharray="9 6"/>
+<g transform="translate(534,1182) rotate(90)"><rect x="-15.9" y="-10.799999999999999" width="31.8" height="21.599999999999998" rx="9" fill="#15120f" stroke="#000" stroke-width="2"/><path d="M14.999999999999998 -7.5q12 -3 12.9 3M14.999999999999998 7.5q12 3 12.9 -3" fill="none" stroke="#fff3d6" stroke-width="5" stroke-linecap="round"/><path d="M-13.499999999999998 0q-7.5 9 -13.5 0" fill="none" stroke="#111" stroke-width="5"/></g>
+<line x1="571.5" y1="1086" x2="844.5" y2="1086" stroke="#111" stroke-width="4" stroke-dasharray="9 6"/>
+<g transform="translate(708,1086) rotate(0)"><rect x="-15.9" y="-10.799999999999999" width="31.8" height="21.599999999999998" rx="9" fill="#15120f" stroke="#000" stroke-width="2"/><path d="M14.999999999999998 -7.5q12 -3 12.9 3M14.999999999999998 7.5q12 3 12.9 -3" fill="none" stroke="#fff3d6" stroke-width="5" stroke-linecap="round"/><path d="M-14.999999999999998 -7.5q-12 -3 -12.9 3M-14.999999999999998 7.5q-12 3 -12.9 -3" fill="none" stroke="#fff3d6" stroke-width="5" stroke-linecap="round"/></g>
+<circle cx="834" cy="1236" r="42" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 6"/>
+<line x1="792" y1="1245" x2="876" y2="1227" stroke="#f7d117" stroke-width="9"/>
+<line x1="792" y1="1245" x2="876" y2="1227" stroke="#c8102e" stroke-width="9" stroke-dasharray="9 9"/>
+<circle cx="834" cy="1236" r="3.9000000000000004" fill="#444"/>
+<circle cx="558" cy="1002" r="36" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 6"/>
+<line x1="522" y1="1011" x2="594" y2="993" stroke="#f7d117" stroke-width="9"/>
+<line x1="522" y1="1011" x2="594" y2="993" stroke="#c8102e" stroke-width="9" stroke-dasharray="9 9"/>
+<circle cx="558" cy="1002" r="3.9000000000000004" fill="#444"/>
+<circle cx="522" cy="174" r="36" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 6"/>
+<line x1="486" y1="183" x2="558" y2="165" stroke="#f7d117" stroke-width="9"/>
+<line x1="486" y1="183" x2="558" y2="165" stroke="#c8102e" stroke-width="9" stroke-dasharray="9 9"/>
+<circle cx="522" cy="174" r="3.9000000000000004" fill="#444"/>
+<circle cx="786" cy="327" r="9" fill="#4b5157" stroke="#fff" stroke-width="3"/>
+<circle cx="858" cy="222" r="9" fill="#4b5157" stroke="#fff" stroke-width="3"/>
+<circle cx="432" cy="234" r="9" fill="#4b5157" stroke="#fff" stroke-width="3"/>
+<circle cx="534" cy="306" r="9" fill="#4b5157" stroke="#fff" stroke-width="3"/>
+<polyline points="690,1590 720,1518 762,1452 786,1302 774,1152 690,990 690,420" fill="none" stroke="#000" stroke-width="9" stroke-linejoin="round" opacity=".35"/><polyline points="690,1590 720,1518 762,1452 786,1302 774,1152 690,990 690,420" fill="none" stroke="#ffffff" stroke-width="5" stroke-dasharray="13 9" stroke-linejoin="round"/>
+<polyline points="690,1578 552,1536 429,1452 348,1332 328.5,1200 348,1068 429,948 552,864 675,840 681,420" fill="none" stroke="#000" stroke-width="9" stroke-linejoin="round" opacity=".35"/><polyline points="690,1578 552,1536 429,1452 348,1332 328.5,1200 348,1068 429,948 552,864 675,840 681,420" fill="none" stroke="#5ad1ff" stroke-width="5" stroke-dasharray="13 9" stroke-linejoin="round"/>
+<polyline points="690,420 681,366 528,366 450,372" fill="none" stroke="#000" stroke-width="9" stroke-linejoin="round" opacity=".35"/><polyline points="690,420 681,366 528,366 450,372" fill="none" stroke="#ffd34d" stroke-width="5" stroke-dasharray="13 9" stroke-linejoin="round"/>
+<polyline points="690,420 654,267 651,171 576,120 480,270 450,372" fill="none" stroke="#000" stroke-width="9" stroke-linejoin="round" opacity=".35"/><polyline points="690,420 654,267 651,171 576,120 480,270 450,372" fill="none" stroke="#7dff8a" stroke-width="5" stroke-dasharray="13 9" stroke-linejoin="round"/>
+<circle cx="690" cy="1590" r="12" fill="#fff" stroke="#111" stroke-width="4"/>
+<circle cx="450" cy="372" r="10.799999999999999" fill="#111" stroke="#fff" stroke-width="4"/>
+<path d="M450 372v-64l38 15l-38 15" fill="#e8402a" stroke="#fff" stroke-width="4"/>
+<rect x="641.6" y="1649" width="96.8" height="27" rx="6" fill="#111" opacity=".92"/><text x="690" y="1668" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">1 SALIDA</text>
+<rect x="768.8" y="1481" width="106.39999999999999" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="822" y="1500" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">Burladero</text>
+<rect x="622.4" y="1391" width="135.2" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="690" y="1410" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">2 LOS MEDIOS</text>
+<rect x="183.2" y="1289" width="125.6" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="246" y="1308" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">EL CALLEJÓN</text>
+<rect x="180.2" y="1181" width="125.6" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="243" y="1200" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">Capote rosa</text>
+<rect x="656" y="1151" width="68" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="690" y="1170" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">Barro</text>
+<rect x="740" y="923" width="116" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="798" y="942" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">3 EL QUITE</text>
+<rect x="737.6" y="755" width="240.79999999999998" height="27" rx="6" fill="#b3121f" opacity=".92"/><text x="858" y="774" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">4 PUERTA GRANDE: muleta</text>
+<rect x="735.2" y="137" width="125.6" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="798" y="156" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">5 EXPLANADA</text>
+<rect x="704" y="377" width="68" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="738" y="396" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">Rampa</text>
+<rect x="411.2" y="407" width="77.6" height="27" rx="6" fill="#b3121f" opacity=".92"/><text x="450" y="426" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">6 HOYO</text>
+<rect x="1043.6" y="1586" width="96.8" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="1092" y="1605" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">Tendidos</text>
+<rect x="388.4" y="482" width="87.2" height="27" rx="6" fill="#2b1a12" opacity=".92"/><text x="432" y="501" font-size="17" text-anchor="middle" fill="#fff" font-weight="600">Fachada</text>
+<g stroke="#222" stroke-width="5"><path d="M1155 1860h150m0 -9v18m-150 0v-18"/></g><text x="1230" y="1845" font-size="20" text-anchor="middle" fill="#222" font-weight="700">5 m</text>
+<path d="M1254 120l13 36l-13 -8l-13 8z" fill="#222"/><text x="1254" y="105" font-size="17" text-anchor="middle" fill="#222" font-weight="700">N del juego</text><rect x="1380" width="640" height="1890" fill="#2b1a12"/><text x="1410" y="66" font-size="40" fill="#fff" font-weight="800">La Plaza de Las Ventas</text>
+<text x="1410" y="104" font-size="20" fill="#e9b48f">Plano desde arriba · escala real</text>
+<text x="1410" y="154" font-size="31" fill="#ffd34d" font-weight="700">Par 9  ·  Máximo 22</text>
+<text x="1410" y="196" font-size="21" fill="#f6e7d6">Media simulada: 9,2 golpes</text>
+<text x="1410" y="227" font-size="21" fill="#f6e7d6">Mínimo visto: 5 golpes</text>
+<text x="1410" y="258" font-size="21" fill="#f6e7d6">Sin terminar: 0 de 600 partidas</text>
+<text x="1410" y="289" font-size="21" fill="#f6e7d6">Tamaño: 24 × 52 m</text>
+<text x="1410" y="336" font-size="27" fill="#fff" font-weight="700">Rutas</text>
+<g transform="translate(1410,358)"><path d="M0 12h48" stroke="#ffffff" stroke-width="6" stroke-dasharray="13 8"/></g><text x="1472" y="376" font-size="20" fill="#f6e7d6">Los medios</text>
+<text x="1410" y="414" font-size="18" fill="#e9b48f">    media 9,5 · corta, entre toros</text>
+<g transform="translate(1410,430)"><path d="M0 12h48" stroke="#5ad1ff" stroke-width="6" stroke-dasharray="13 8"/></g><text x="1472" y="448" font-size="20" fill="#f6e7d6">El callejón</text>
+<text x="1410" y="486" font-size="18" fill="#e9b48f">    media 9,0 · larga, con capote y barro</text>
+<g transform="translate(1410,502)"><path d="M0 12h48" stroke="#ffd34d" stroke-width="6" stroke-dasharray="13 8"/></g><text x="1472" y="520" font-size="20" fill="#f6e7d6">Atajo: salto del bordillo</text>
+<text x="1410" y="558" font-size="18" fill="#e9b48f">    lo usan 7 de cada 10 partidas</text>
+<g transform="translate(1410,574)"><path d="M0 12h48" stroke="#7dff8a" stroke-width="6" stroke-dasharray="13 8"/></g><text x="1472" y="592" font-size="20" fill="#f6e7d6">Rodeo del bordillo</text>
+<text x="1410" y="630" font-size="18" fill="#e9b48f">    más largo, sin rampa</text>
+<text x="1410" y="680" font-size="27" fill="#fff" font-weight="700">Leyenda</text>
+<g transform="translate(1410,702)"><rect x="4" y="2" width="40" height="20" rx="6" fill="#000" stroke="#fff3d6"/></g><text x="1472" y="720" font-size="20" fill="#f6e7d6">Toro: se mueve por la línea negra</text>
+<g transform="translate(1410,740)"><path d="M0 12h48" stroke="#f7d117" stroke-width="9"/><path d="M0 12h48" stroke="#c8102e" stroke-width="9" stroke-dasharray="9 9"/></g><text x="1472" y="758" font-size="20" fill="#f6e7d6">Banderilla: gira en su círculo</text>
+<g transform="translate(1410,778)"><path d="M0 12h48" stroke="#e0182d" stroke-width="14"/></g><text x="1472" y="796" font-size="20" fill="#f6e7d6">Muleta: 3 s abierta, 1,2 s cerrada</text>
+<g transform="translate(1410,816)"><rect width="48" height="24" rx="6" fill="#ff4fa3" stroke="#ffd34d" stroke-width="4"/></g><text x="1472" y="834" font-size="20" fill="#f6e7d6">Capote rosa: lanza la bola</text>
+<g transform="translate(1410,854)"><ellipse cx="24" cy="12" rx="24" ry="12" fill="#5a3820"/></g><text x="1472" y="872" font-size="20" fill="#f6e7d6">Barro: frena</text>
+<g transform="translate(1410,892)"><path d="M0 12h48" stroke="#a3241c" stroke-width="11"/></g><text x="1472" y="910" font-size="20" fill="#f6e7d6">Barrera y burladero</text>
+<g transform="translate(1410,930)"><path d="M0 12h48" stroke="#f3efe6" stroke-width="11"/></g><text x="1472" y="948" font-size="20" fill="#f6e7d6">Muro o bordillo de piedra</text>
+<g transform="translate(1410,968)"><rect width="48" height="24" fill="#8a5a2f"/><path d="M24 3l-11 18h22z" fill="#ffd34d"/></g><text x="1472" y="986" font-size="20" fill="#f6e7d6">Rampa: salta el bordillo</text>
+<g transform="translate(1410,1006)"><circle cx="24" cy="12" r="11" fill="#4b5157" stroke="#fff" stroke-width="3"/></g><text x="1472" y="1024" font-size="20" fill="#f6e7d6">Bolardo: rebota</text>
+<text x="1410" y="1072" font-size="18" fill="#e9b48f">El edificio (ladrillo y tendidos) es</text>
+<text x="1410" y="1097" font-size="18" fill="#e9b48f">orientativo: se modela en Blender.</text></svg>

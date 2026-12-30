@@ -20,7 +20,9 @@ await import('../src/lab/assets/bunkeresEjemplos.js');
 
 const LEVELS = ['low', 'medium', 'high'];
 const SEEDS = Array.from({ length: 30 }, (_, i) => 1 + i * 7919);
-const ALL = COURSES;
+// La Plaza de Las Ventas: sus piezas las cubre tests/ventas-piezas.test.js
+const VENTAS = 'ventas';
+const ALL = COURSES.filter((c) => c.theme !== VENTAS);
 const SAND = ALL.flatMap((c) => c.sand.map((s, i) => ({ c, s, i })));
 const SAND_THEMES = [...new Set(ALL.filter((c) => c.sand.length).map((c) => c.theme))];
 // presupuesto de triángulos frente al búnker de antes, por calidad (Bajo: Nothing Phone 2a; Medio: gráficos integrados)
@@ -41,14 +43,14 @@ test('catálogo de pruebas: hay 50 búnkeres en 21 temas, y todos tienen ficha',
   // + el terciopelo del casino: La Ruleta (rouletteCourse) tiene arena pero no está en COURSES
   assert.equal(ROULETTE_THEME, 'casino');
   assert.ok(ROULETTE_BASE.sand.length > 0);
-  assert.deepEqual(Object.keys(BUNKER_FICHAS).sort(), [...SAND_THEMES, ROULETTE_THEME, ...NO_HOLE].sort());
+  assert.deepEqual(Object.keys(BUNKER_FICHAS).sort(), [...SAND_THEMES, ROULETTE_THEME, VENTAS, ...NO_HOLE].sort());
 });
 
 test('fichas completas, con las mismas claves y sin objetos compartidos', () => {
   const keys = (o) => Object.keys(o).sort().join(',');
   const ref = BUNKER_FICHAS.meadow;
   const seen = new Set();
-  for (const [id, f] of Object.entries(BUNKER_FICHAS)) {
+  for (const [id, f] of Object.entries(BUNKER_FICHAS).filter(([k]) => k !== VENTAS)) {
     assert.equal(keys(f), keys(ref), id);
     assert.equal(keys(f.deco), keys(ref.deco), `${id}.deco`);
     assert.equal(keys(f.glitch), keys(ref.glitch), `${id}.glitch`);
@@ -161,7 +163,7 @@ test('determinista, sin rng: 30 semillas dan la misma malla y la semilla solo mu
 test('laboratorio: 0 tiradas de rng en los dos lados, 1 llamada, sale solo en los temas con arena', () => {
   const asset = getAsset('track-bunker');
   assert.ok(asset);
-  for (const [id, theme] of Object.entries(THEMES)) for (const level of LEVELS) for (const seed of SEEDS.slice(0, 3)) {
+  for (const [id, theme] of Object.entries(THEMES).filter(([k]) => k !== VENTAS)) for (const level of LEVELS) for (const seed of SEEDS.slice(0, 3)) {
     let draws = 0;
     const base = seededRng(seed);
     const rng = () => (draws++, base());
