@@ -835,7 +835,7 @@ export function buildCourse(scene, course, theme) {
         movers[i].position.x = p.x;
         movers[i].position.z = p.z;
         swing(movers[i], m, movers[i].userData.floor, t);
-        movers[i].userData.update?.(t); // el trote y la cola de los toros
+        movers[i].userData.update?.(t, m); // el trote y la cola de los toros
       });
       // ondeo del hub (sin viento con calidad baja o reduced-motion: la tela queda quieta); la carrera no tiene bandera
       if (windSpec && !course.race) {

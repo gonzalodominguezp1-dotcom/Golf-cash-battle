@@ -28,7 +28,7 @@ function stage(content, { update = null, extra = [labBall()], dist = 5, target =
 }
 const register = (id, label, makeNew) => registerAsset({ id, label: `Las Ventas · ${label}`, makeOld: () => null, makeNew });
 
-[['a', 'toro A (cuernos a los dos lados)', { w: 1.9, d: 0.8, axis: 'x', index: 0 }], ['b', 'toro B (cuernos y cola)', { w: 0.8, d: 1.9, axis: 'z', index: 1 }]].forEach(([id, label, m]) => {
+[['a', 'toro que cruza', { w: 1.6, d: 0.7, axis: 'x', index: 0 }], ['b', 'toro que viene de frente', { w: 0.7, d: 1.6, axis: 'z', index: 1 }]].forEach(([id, label, m]) => {
   register(`ventas-toro-${id}`, label, (rng, { level }) => {
     const toro = makeToro({ ...m, level, style: ficha('obstacles') }), content = new THREE.Group();
     content.add(toro);
@@ -36,15 +36,15 @@ const register = (id, label, makeNew) => registerAsset({ id, label: `Las Ventas 
       extra: [labBall(m.axis === 'x' ? 0 : 0.9, m.axis === 'x' ? 0.9 : 0)],
       update: (t) => {
         toro.position[m.axis] = Math.sin(t * 0.8) * 0.6;
-        toro.userData.update(t);
+        toro.userData.update(t, { range: 0.6, speed: 0.8, phase: 0 });
       },
     });
   });
 });
 
 register('ventas-banderillas', 'banderillas (rojigualda, blanca y roja, verde y blanca)', (rng, { level }) => {
-  const content = new THREE.Group(), all = [2.8, 2.4, 2.4].map((len, index) => {
-    const g = makeBanderilla({ len, level, index, half: 0.09, style: ficha('obstacles') });
+  const content = new THREE.Group(), all = [3.3, 2.9, 2.9].map((len, index) => {
+    const g = makeBanderilla({ len, level, index, half: 0.13, style: ficha('obstacles') });
     g.position.z = (index - 1) * 0.7;
     content.add(g);
     return g;

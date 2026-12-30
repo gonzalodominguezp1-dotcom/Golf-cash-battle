@@ -33,12 +33,12 @@ const muro = (a, b) => line(a, b, `stroke="${(a[1] + b[1]) / 2 < -6 ? '#f3efe6' 
 c.outline.forEach((a, i) => add(muro(a, c.outline[(i + 1) % c.outline.length]))); c.walls.forEach(([a, b]) => add(muro(a, b)));
 // muleta, toros, banderillas y bolardos
 for (const w of c.windmills) add(line([w.x - w.w / 2, w.gateZ], [w.x + w.w / 2, w.gateZ], 'stroke="#e0182d" stroke-width="15"'));
-c.movers.forEach((m, i) => {
-  const ex = m.axis === 'x', k = m.range + (ex ? m.w : m.d) / 2, l = (ex ? m.w : m.d) / 2, B = i % 2;
+c.movers.forEach((m) => {
+  const ex = m.axis === 'x', k = m.range + (ex ? m.w : m.d) / 2, l = (ex ? m.w : m.d) / 2;
   add(line(ex ? [m.x - k, m.z] : [m.x, m.z - k], ex ? [m.x + k, m.z] : [m.x, m.z + k], 'stroke="#111" stroke-width="4" stroke-dasharray="9 6"'));
   const cuernos = (s) => `<path d="M${s * (l - .45) * K} ${-.25 * K}q${s * .4 * K} ${-.1 * K} ${s * .43 * K} ${.1 * K}M${s * (l - .45) * K} ${.25 * K}q${s * .4 * K} ${.1 * K} ${s * .43 * K} ${-.1 * K}" fill="none" stroke="#fff3d6" stroke-width="5" stroke-linecap="round"/>`;
   const cola = `<path d="M${-(l - .5) * K} 0q${-.25 * K} ${.3 * K} ${-.45 * K} 0" fill="none" stroke="#111" stroke-width="5"/>`;
-  add(`<g transform="translate(${X(m.x)},${Y(m.z)}) rotate(${ex ? 0 : 90})"><rect x="${-(l - .42) * K}" y="${-.36 * K}" width="${(2 * l - .84) * K}" height="${.72 * K}" rx="9" fill="#15120f" stroke="#000" stroke-width="2"/>${cuernos(1)}${B ? cola : cuernos(-1)}</g>`);
+  add(`<g transform="translate(${X(m.x)},${Y(m.z)}) rotate(${ex ? 0 : 90})"><rect x="${-(l - .42) * K}" y="${-.36 * K}" width="${(2 * l - .84) * K}" height="${.72 * K}" rx="9" fill="#15120f" stroke="#000" stroke-width="2"/>${cuernos(1)}${cola}</g>`);
 });
 for (const s of c.spinners) { const l = s.len / 2; add(circ(s.x, s.z, l, 'fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 6"'), line([s.x - l, s.z + .3], [s.x + l, s.z - .3], 'stroke="#f7d117" stroke-width="9"'), line([s.x - l, s.z + .3], [s.x + l, s.z - .3], 'stroke="#c8102e" stroke-width="9" stroke-dasharray="9 9"'), circ(s.x, s.z, .13, 'fill="#444"')); }
 for (const b of c.bumpers) add(circ(b.x, b.z, b.r, 'fill="#4b5157" stroke="#fff" stroke-width="3"'));

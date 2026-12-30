@@ -28,7 +28,8 @@ Quién pone cada cosa en La Plaza de Las Ventas. Coordenadas del juego: x este, 
 | Bolardos, `bumpers` | Círculo de radio `r` | Base de ese radio |
 | Rampa, `ramps` | Cuña; por detrás, pared de altura `h` | El labio ES el bordillo en ese tramo: no dejar hueco entre los dos, la bola se encaja |
 
-Toros: 0 y 2 son la variante A (cuernos a los dos lados); el 1, la B (cuernos y cola).
+Toros: los tres con una cabeza y una cola. La caja es la de las pezuñas; se dan la vuelta en los extremos.
+Muros: todo tramo de la física lleva su pieza. Entre la fachada y las esquinas de la explanada va bordillo, porque la plaza es redonda y se aleja.
 
 ## Nodos del modelo (glb)
 Los mismos nombres y reglas que [la Fortaleza](../fortaleza/CONTRATO.md):

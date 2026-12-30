@@ -37,7 +37,7 @@ export const VENTAS = {
 };
 /** Por debajo de esta altura, nada del toro sale de su caja. */
 export const TORO_LOW = 0.3;
-export const TORO_TOP = 1.12;
+export const TORO_TOP = 1.32;
 /** Topes de triángulos por pieza y calidad (los fija el test). */
 export const VENTAS_BUDGET = {
   toro: { low: 3000, medium: 8000, high: 14000 },
@@ -259,7 +259,10 @@ function pack(name, parts, extra = {}) {
 
 // ---------- toro ----------
 // Medidas para una caja de 1,9 x 0,8 (cabeza hacia +x); con otra caja se escala. Cada músculo es un elipsoide o un cono
-// redondeado y todos se funden con un mínimo suave.
+// redondeado y todos se funden con un mínimo suave. El cuerpo se mide desde RISE: las patas lo levantan del suelo.
+const RISE = 0.27;
+/** Caja de choque que le toca: la de las pezuñas. La cabeza y la grupa vuelan por encima de la bola. */
+export const TORO_BOX = [1.6, 0.7];
 
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 const ball = (c, r, k = 0.1) => ({ k, d: (x, y, z) => {
@@ -279,19 +282,13 @@ const slab = (c, h, r, k) => ({ k, d: (x, y, z) => {
   const X = Math.abs(x - c[0]) - h[0] + r, Y = Math.abs(y - c[1]) - h[1] + r, Z = Math.abs(z - c[2]) - h[2] + r, a = Math.max(X, 0), b = Math.max(Y, 0), e = Math.max(Z, 0);
   return Math.sqrt(a * a + b * b + e * e) + Math.min(Math.max(X, Y, Z), 0) - r;
 } });
-// el vientre va bajo y ancho: es lo que toca la bola por los costados
-const BELLY = slab([0, 0.195, 0], [0.69, 0.1, 0.387], 0.085, 0.05);
-const TRUNK = [BELLY, ball([0, 0.47, 0], [0.62, 0.3, 0.335]), ball([0, 0.25, 0], [0.66, 0.18, 0.36], 0.1)];
-// la variante A tiene cintura: lomo hundido y estrecho en el centro, para que se lean dos toros y no una masa
-const WAIST = [BELLY, ball([0, 0.43, 0], [0.72, 0.27, 0.3], 0.16)];
+const TRUNK = [ball([0, 0.47, 0], [0.62, 0.3, 0.32]), ball([-0.12, 0.6, 0], [0.6, 0.16, 0.25], 0.12)];
 const FRONT = [
   ball([0.48, 0.42, 0], [0.31, 0.35, 0.33], 0.12), // pecho
   ball([0.4, 0.78, 0], [0.31, 0.21, 0.185], 0.11), // morrillo
   limb([0.45, 0.68, 0], [0.7, 0.57, 0], 0.24, 0.17, 0.1), // cuello
   ball([0.47, 0.52, 0.25], [0.17, 0.27, 0.115], 0.045), // paletilla
-  limb([0.6, 0.45, 0.24], [0.815, 0.26, 0.25], 0.12, 0.09, 0.07), // brazo
-  limb([0.36, 0.25, 0.24], [0.8, 0.18, 0.275], 0.125, 0.11, 0.06), // codo y bajo del pecho: llena el hueco tras la mano
-  ball([0.72, 0.155, 0], [0.15, 0.095, 0.29], 0.04), // pecho bajo: cierra el hueco entre las manos y el hocico
+  limb([0.46, 0.45, 0.21], [0.43, 0.33, 0.235], 0.125, 0.09, 0.07), // brazo, hasta el codo
   ball([0.64, 0.5, 0.2], [0.1, 0.17, 0.1], 0.05), // punta del hombro
   ball([0.63, 0.3, 0], [0.17, 0.2, 0.055], 0.06), // papada
   limb([0.71, 0.57, 0], [0.785, 0.42, 0], 0.138, 0.1, 0.03), // frente
@@ -306,20 +303,15 @@ const REAR = [
   ball([-0.53, 0.55, 0], [0.37, 0.29, 0.32], 0.12), // grupa
   ball([-0.6, 0.5, 0.21], [0.21, 0.27, 0.15], 0.05), // anca
   ball([-0.68, 0.78, 0], [0.17, 0.075, 0.08], 0.09), // nacimiento de la cola
-  limb([-0.66, 0.42, 0.24], [-0.81, 0.25, 0.26], 0.145, 0.085, 0.07), // muslo
-  limb([-0.38, 0.25, 0.24], [-0.8, 0.18, 0.275], 0.12, 0.11, 0.06), // babilla
-  ball([-0.74, 0.24, 0], [0.165, 0.17, 0.28], 0.07), // nalgas: cierran el hueco entre las patas
+  limb([-0.57, 0.46, 0.2], [-0.5, 0.31, 0.225], 0.155, 0.105, 0.08), // muslo, hasta la babilla
 ];
-function bullField(two) {
-  const parts = two ? [...WAIST, ...FRONT] : [...TRUNK, ...FRONT, ...REAR];
-  return (x, y, z) => {
-    z = Math.abs(z);
-    if (two) x = Math.abs(x);
-    let d = 9;
-    for (const q of parts) d = smin(d, q.d(x, y, z), q.k);
-    return d;
-  };
-}
+const BULL = [...TRUNK, ...FRONT, ...REAR];
+const bullField = (x, y, z) => {
+  z = Math.abs(z);
+  let d = 9;
+  for (const q of BULL) d = smin(d, q.d(x, y, z), q.k);
+  return d;
+};
 const grad = (f, x, y, z, e = 0.004) => {
   const g = [f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)], l = Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]) || 1;
   return [g[0] / l, g[1] / l, g[2] / l];
@@ -366,13 +358,12 @@ function skin(f, min, max, h) {
   }
   return { P, I };
 }
-const CELL = { low: 0.082, medium: 0.054, high: 0.04 };
-const bullCache = new Map(); // la piel cuesta unos milisegundos: una vez por variante y calidad
+const CELL = { low: 0.087, medium: 0.054, high: 0.04 };
+const bullCache = new Map(); // la piel cuesta unos milisegundos: una vez por calidad
 
-function bullSkin(two, level) {
-  const key = `${two}|${level}`;
-  if (bullCache.has(key)) return bullCache.get(key);
-  const f = bullField(two), h = CELL[level], raw = skin(f, [-1.02, 0, -0.45], [1.02, 1.08, 0.45], h);
+function bullSkin(level) {
+  if (bullCache.has(level)) return bullCache.get(level);
+  const f = bullField, h = CELL[level], raw = skin(f, [-1.1, -0.1, -0.58], [1.1, 1.12, 0.58], h);
   const P = [], N = [];
   for (const p of raw.P) {
     const [q, n] = settle(f, p, 2);
@@ -380,20 +371,20 @@ function bullSkin(two, level) {
     N.push(n);
   }
   const out = { f, P, N, I: raw.I };
-  bullCache.set(key, out);
+  bullCache.set(level, out);
   return out;
 }
 
-function bullHide(two, level, s) {
-  const { P, N, I } = bullSkin(two, level), b = new Build(), tint = new THREE.Color();
+function bullHide(level, s) {
+  const { P, N, I } = bullSkin(level), b = new Build(), tint = new THREE.Color();
   const pelo = col(s.pelo), lomo = col(s.lomo), hocico = col(s.hocico, 1.8), polvo = col(s.polvo);
   P.forEach((p, i) => {
-    const x = two ? Math.abs(p[0]) : p[0], n = N[i], y = p[1], spot = fbm(p[0] * 5 + 9, (y + p[2]) * 5 + 9, 1e6, 3);
+    const x = p[0], n = N[i], y = p[1], spot = fbm(p[0] * 5 + 9, (y + p[2]) * 5 + 9, 1e6, 3);
     tint.copy(pelo).lerp(lomo, clamp(0.1 + 0.55 * n[1] * smooth(0.45, 0.95, y) + 0.5 * (spot - 0.5)));
     // rizos del testuz y del morrillo, algo más pardos; hocico de piel desnuda
     tint.lerp(lomo, 0.45 * smooth(0.6, 0.72, x) * smooth(0.52, 0.66, y));
     tint.lerp(hocico, smooth(0.8, 0.88, x) * smooth(0.3, 0.2, y));
-    tint.lerp(polvo, 0.2 * smooth(0.4, 0.05, y) * (0.35 + spot)); // polvo del albero en los bajos
+    tint.lerp(polvo, 0.2 * smooth(0.32, 0.05, y) * (0.35 + spot)); // polvo del albero en los bajos
     tint.multiplyScalar(0.72 + 0.28 * smooth(-0.9, 0.2, n[1])); // hueco del vientre
     b.v([clamp(p[0], -0.94, 0.94), y, clamp(p[2], -0.39, 0.39)], n, tint, p[0] / SIZE.pelo, (Math.abs(p[2]) + 1 - y) / SIZE.pelo);
   });
@@ -401,11 +392,11 @@ function bullHide(two, level, s) {
   return b.geometry();
 }
 
-function bullTrim(two, level, s, index) {
-  const b = new Build(), f = bullField(two), rough = level === 'low', sides = pick(level, 6, 9, 14), seg = pick(level, 5, 9, 14);
+function bullTrim(level, s, index) {
+  const b = new Build(), f = bullField, rough = level === 'low', sides = pick(level, 6, 9, 14), seg = pick(level, 5, 9, 14);
   const bone = col(s.cuerno), tip = col(s.punta), root = col(s.cuerno, 0.5), pelo = col(s.pelo, 1.3), pink = col(s.hocico, 1.25), eye = col(0x0b0705), dark = col(0x080606);
-  for (const e of two ? [1, -1] : [1]) for (const g of [1, -1]) {
-    const at = (x, y, z) => [e * x, y, g * z];
+  for (const g of [1, -1]) {
+    const at = (x, y, z) => [x, y, g * z];
     // cuerno: sale a un lado, baja un poco y vuelve arriba y adelante
     const line = new THREE.CatmullRomCurve3([[0.7, 0.655, 0.07], [0.715, 0.665, 0.19], [0.76, 0.69, 0.3], [0.86, 0.765, 0.365], [0.965, 0.875, 0.345]].map((p) => new THREE.Vector3(...at(...p))));
     const c = new THREE.Color();
@@ -415,7 +406,7 @@ function bullTrim(two, level, s, index) {
     }, { tile: 0.2 });
     // oreja: hoja aplastada, por debajo del cuerno
     const [o] = settle(f, at(0.69, 0.585, 0.24)), room = 0.385 - Math.abs(o[2]);
-    const ears = rough ? 3 : 7, ear = Array.from({ length: ears + 1 }, (_, k) => k / ears * 1.3 - 0.3).map((u) => [o[0] - e * 0.11 * u, o[1] + 0.03 * Math.sin(u * 3) - 0.01 * u, o[2] + g * Math.max(0.09, room) * u]);
+    const ears = rough ? 3 : 7, ear = Array.from({ length: ears + 1 }, (_, k) => k / ears * 1.3 - 0.3).map((u) => [o[0] - 0.11 * u, o[1] + 0.03 * Math.sin(u * 3) - 0.01 * u, o[2] + g * Math.max(0.09, room) * u]);
     b.tube(ear, (k) => (k === ears ? 0 : 0.026 + 0.034 * Math.sin(Math.PI * (k / ears) ** 0.8)), rough ? 5 : 10, (k, a) => (Math.sin(a) > 0.5 && k > 1 ? pink : pelo), { flat: 0.35, ref: [0, 0.4, 1] });
     if (!rough) {
       // ojo y ollar, apoyados en la piel
@@ -428,8 +419,8 @@ function bullTrim(two, level, s, index) {
   }
   // divisa: roseta y cintas pegadas al morrillo, caídas a los dos lados
   const [c0, c1] = s.divisas[index % s.divisas.length].map((h) => col(h)), n = pick(level, 3, 6, 9);
-  for (const e of two ? [1, -1] : [1]) {
-    const x0 = e * 0.36;
+  {
+    const x0 = 0.36;
     b.tube([[x0, 0.955, 0], [x0, 1.005, 0], [x0, 1.02, 0], [x0, 1.022, 0]], (k) => [0.05, 0.052, 0.03, 0][k], rough ? 6 : 12, (k, a) => (Math.floor((a / TAU) * 6 + 0.01) % 2 ? c0 : c1), { ref: [1, 0, 0] });
     for (const g of [1, -1]) for (let r = 0; r < (rough ? 2 : 3); r++) {
       const from = b.count, spread = (r - 1) * 0.085, long = 0.3 + 0.07 * hash(r + index * 3, g + 2), paint = r % 2 ? c1 : c0;
@@ -446,17 +437,27 @@ function bullTrim(two, level, s, index) {
   }
   return b.geometry();
 }
-const KNEE = 0.29, STRIDE = 1.05;
+// ---------- patas: brazo, caña y pezuña ----------
+/** Zancada completa (m), parte del ciclo con la pezuña en el suelo y altura de la cuartilla. */
+const STRIDE = 1.6, DUTY = 0.3, ANKLE = 0.075;
+/** Mano y pata: de dónde cuelgan, largo de los dos huesos, hacia dónde dobla la articulación y grueso. */
+const LIMBS = [
+  { x: 0.43, y: 0.62, z: 0.24, a: 0.33, b: 0.275, bend: 1, fat: 1 }, // la rodilla dobla hacia delante
+  { x: -0.49, y: 0.63, z: 0.24, a: 0.355, b: 0.32, bend: -1, fat: 1.18 }, // el corvejón, hacia atrás
+];
+const UPPER = 0.33, CANNON = 0.275;
 function bullLeg(level, s) {
-  const b = new Build(), pelo = col(s.pelo), polvo = col(s.pelo).lerp(col(s.polvo), 0.11), hoof = col(s.pezuna), rim = col(s.pezuna, 1.8);
-  b.lathe([[0.078, 0, hoof], [0.076, 0.012, hoof], [0.06, 0.058, hoof], [0.057, 0.064, rim], [0.064, 0.09, polvo], [0.05, 0.13, polvo], [0.05, 0.19, polvo], [0.058, 0.235, pelo], [0.06, 0.28, pelo], [0, 0.31, pelo]], pick(level, 7, 10, 16), [0, 0, 0], SIZE.pelo);
-  // pezuña hendida por delante
-  for (let i = 0; i < b.count; i++) {
-    const y = b.p[i * 3 + 1], x = b.p[i * 3], z = b.p[i * 3 + 2];
-    if (y < 0.06 && x > 0 && Math.abs(z) < 0.022) b.p[i * 3] = x * 0.74;
-    b.p[i * 3 + 1] -= KNEE; // el origen, en la rodilla
+  const pelo = col(s.pelo), polvo = col(s.pelo).lerp(col(s.polvo), 0.14), hoof = col(s.pezuna), rim = col(s.pezuna, 1.8), sides = pick(level, 7, 10, 14);
+  const turned = (pts) => { const b = new Build(); b.lathe(pts, sides, [0, 0, 0], SIZE.pelo); return b; };
+  // cada hueso cuelga de su articulación (origen) y lleva una bola en la punta: al doblar no se abre hueco
+  const upper = turned([[0, -UPPER - 0.05, pelo], [0.044, -UPPER - 0.03, pelo], [0.055, -UPPER, pelo], [0.05, -UPPER + 0.045, pelo], [0.066, -UPPER * 0.55, pelo], [0.088, -UPPER * 0.2, pelo], [0.092, 0, pelo], [0.06, 0.06, pelo], [0, 0.085, pelo]]);
+  const cannon = turned([[0, -CANNON - 0.04, polvo], [0.036, -CANNON - 0.022, polvo], [0.043, -CANNON, polvo], [0.033, -CANNON + 0.05, polvo], [0.032, -CANNON * 0.5, polvo], [0.041, -0.05, pelo], [0.05, 0, pelo], [0.038, 0.034, pelo], [0, 0.046, pelo]]);
+  const foot = turned([[0, -ANKLE, hoof], [0.064, -ANKLE + 0.001, hoof], [0.062, -ANKLE + 0.012, hoof], [0.05, -0.024, hoof], [0.052, -0.017, rim], [0.044, 0, polvo], [0.036, 0.028, polvo], [0, 0.042, polvo]]);
+  for (let i = 0; i < foot.count; i++) {
+    const x = foot.p[i * 3], y = foot.p[i * 3 + 1], z = foot.p[i * 3 + 2];
+    foot.p[i * 3] = (x > 0 && y < -0.02 && Math.abs(z) < 0.02 ? x * 0.74 : x) - y * 0.4; // hendida por delante, y la cuartilla cae hacia delante
   }
-  return b.geometry();
+  return [upper, cannon, foot].map((b) => b.geometry());
 }
 const TAIL_ROOT = [-0.86, 0.79, 0];
 function bullTail(level, s) {
@@ -467,69 +468,89 @@ function bullTail(level, s) {
   b.tube(line.getPoints(n).map((p) => p.toArray()), r, sides, (k, a) => (k / n > 0.6 && Math.round((a / TAU) * sides) % 2 ? light : pelo));
   return b.geometry();
 }
-/** Paso del toro: cada pata (fase por diagonales) y el cabeceo del cuerpo, según lo recorrido a lo largo de su eje. */
+/**
+ * Dónde está una pata (0 y 1, manos; 2 y 3, patas) tras recorrer `run` metros: ángulos de los dos huesos y de la pezuña, y
+ * los puntos de la articulación y la cuartilla. Trota por diagonales; mientras pisa, la pezuña no resbala.
+ */
 export function toroPose(run, leg) {
-  const a = (run / STRIDE) * TAU + (leg === 1 || leg === 2 ? Math.PI : 0);
-  const swing = 0.12 * Math.sin(a);
-  // al inclinarse, la pezuña no se clava en el suelo
-  return { swing, lift: 0.03 * Math.max(0, Math.cos(a)) + 0.079 * Math.abs(Math.sin(swing)) - KNEE * (1 - Math.cos(swing)), bob: 0.008 * (1 + Math.cos(a * 2)), pitch: 0.008 * Math.sin(a * 2) };
+  const l = LIMBS[leg >> 1], reach = (STRIDE * DUTY) / 2, turn = run / STRIDE + (leg === 1 || leg === 2 ? 0.5 : 0) + (leg > 1 ? 0.04 : 0), p = turn - Math.floor(turn);
+  const down = p < DUTY, u = down ? p / DUTY : (p - DUTY) / (1 - DUTY), up = down ? 0 : Math.sin(Math.PI * u);
+  const foot = [l.x + reach * (down ? 1 - 2 * u : 2 * smooth(0, 1, u) - 1), ANKLE + 0.15 * up];
+  const dx = foot[0] - l.x, dy = l.y - foot[1], far = Math.min(l.a + l.b - 1e-4, Math.hypot(dx, dy));
+  const a = Math.atan2(dx, dy) + l.bend * Math.acos(clamp((l.a ** 2 + far ** 2 - l.b ** 2) / (2 * l.a * far), -1, 1));
+  const knee = [l.x + l.a * Math.sin(a), l.y - l.a * Math.cos(a)];
+  return { down, foot, knee, upper: a, cannon: Math.atan2(foot[0] - knee[0], knee[1] - foot[1]), hoof: -0.85 * up * (1 - 0.6 * u) };
+}
+/** Tiempo (s) que tarda en darse la vuelta, a cada lado del final de la carrera. */
+const TURN = 0.42;
+/** Medias vueltas dadas y metros trotados hacia delante en el instante t, para un bloque { range, speed, phase }. */
+export function toroRun(m, t) {
+  const ph = t * m.speed + (m.phase ?? 0), end = Math.round((ph - Math.PI / 2) / Math.PI), k = smooth(-1, 1, (ph - Math.PI / 2 - end * Math.PI) / Math.min(1.2, TURN * Math.abs(m.speed)));
+  const lap = Math.floor(ph / Math.PI + 0.5), turns = end + k;
+  return { turns, run: m.range * (2 * lap + (lap % 2 ? -1 : 1) * Math.sin(ph)) + 0.8 * turns }; // al girar también da pasos
 }
 
 /**
- * Toro con los pies en el origen, para la caja w x d que se mueve por `axis`. index par: cabeza en los dos extremos (A);
- * impar: cabeza en uno y cola en el otro (B). userData.update(t) mueve patas y cola; sin llamarlo, se queda quieto.
+ * Toro con los pies en el origen, para la caja w x d (TORO_BOX a tamaño natural) que se mueve por `axis`: una cabeza y una cola. userData.update(t, bloque)
+ * mueve patas y cola, y le da la vuelta al final de cada carrera para que siempre vaya de frente; sin llamarlo, se queda quieto.
  */
 export function makeToro({ w, d, style, index = 0, level: q = 'low', axis = 'x' }) {
-  const s = { ...VENTAS.obstacles, ...style }, level = decorLevel(q), two = index % 2 === 0;
-  const long = axis === 'x' ? w : d, wide = axis === 'x' ? d : w, scale = [long / 1.9, Math.min(1.05, Math.cbrt((long / 1.9) * (wide / 0.8) ** 2)), wide / 0.8];
+  const s = { ...VENTAS.obstacles, ...style }, level = decorLevel(q);
+  const long = axis === 'x' ? w : d, wide = axis === 'x' ? d : w, kx = long / TORO_BOX[0], kz = wide / TORO_BOX[1], scale = [kx, Math.min(1.05, Math.cbrt(kx * kz * kz)), kz];
   const piel = material(level, { ...maps('pelo', level), roughness: 1 }, { sheen: 0.22, sheenRoughness: 0.4, sheenColor: col(0x5a4638) });
   const dura = material(level, { roughness: 0.42, side: THREE.DoubleSide }, { clearcoat: 0.25, clearcoatRoughness: 0.35 });
-  const body = new THREE.Group(), hide = mesh(bullHide(two, level, s), piel, 'toro-piel'), trim = mesh(bullTrim(two, level, s, index), dura, 'toro-cuernos');
-  const tail = two ? null : mesh(bullTail(level, s), piel, 'toro-cola');
-  body.add(hide, trim);
-  if (tail) body.add(tail);
-  const legs = new THREE.InstancedMesh(bullLeg(level, s), piel, 4);
-  legs.name = 'toro-patas';
-  legs.castShadow = legs.receiveShadow = true;
-  legs.raycast = () => {};
-  legs.frustumCulled = false;
+  const body = new THREE.Group(), hide = mesh(bullHide(level, s), piel, 'toro-piel'), trim = mesh(bullTrim(level, s, index), dura, 'toro-cuernos'), tail = mesh(bullTail(level, s), piel, 'toro-cola');
+  body.add(hide, trim, tail);
+  const bones = bullLeg(level, s).map((geo, i) => {
+    const m = new THREE.InstancedMesh(geo, piel, 4);
+    m.name = ['toro-brazos', 'toro-canas', 'toro-pezunas'][i];
+    m.castShadow = m.receiveShadow = true;
+    m.raycast = () => {};
+    m.frustumCulled = false;
+    return m;
+  });
   const pose = new THREE.Group();
   pose.scale.set(...scale);
-  if (axis !== 'x') pose.rotation.y = -Math.PI / 2; // la cabeza de la variante B mira al sur, de donde viene la bola
-  pose.add(body, legs);
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
-  const rest = tail ? Float32Array.from(tail.geometry.attributes.position.array) : null;
-  const group = pack('obstacle-mover', [pose]);
+  const spin = new THREE.Group(); // gira fuera de la escala, para no deformarlo a media vuelta
+  spin.add(pose);
+  pose.add(body, ...bones);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), P = new THREE.Vector3(), S = new THREE.Vector3();
+  const rest = Float32Array.from(tail.geometry.attributes.position.array), group = pack('obstacle-mover', [spin]);
   const move = (run, t) => {
     for (let k = 0; k < 4; k++) {
-      const { swing, lift } = toroPose(run, k), front = k < 2, back = !front && two;
-      Q.setFromAxisAngle(Z, back ? -swing : swing);
-      if (back) Q.premultiply(turn);
-      legs.setMatrixAt(k, M.compose(P.set(front ? 0.832 : -0.832, KNEE + lift, k % 2 ? (front ? 0.245 : 0.26) : front ? -0.245 : -0.26), Q, S));
+      const l = LIMBS[k >> 1], at = toroPose(run, k), z = k % 2 ? l.z : -l.z;
+      const put = (i, [x, y], a, sy) => bones[i].setMatrixAt(k, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Z, a), S.set(l.fat, sy, l.fat)));
+      put(0, [l.x, l.y], at.upper, l.a / UPPER);
+      put(1, at.knee, at.cannon, l.b / CANNON);
+      put(2, at.foot, at.hoof, 1);
     }
-    legs.instanceMatrix.needsUpdate = true;
-    const { bob, pitch } = toroPose(run, 0);
-    body.position.y = bob;
-    body.rotation.z = pitch;
-    if (!tail) return;
+    for (const m of bones) m.instanceMatrix.needsUpdate = true;
+    const a = (run / STRIDE) * TAU * 2;
+    body.position.y = RISE - 0.012 * Math.cos(a);
+    body.rotation.z = 0.012 * Math.sin(a);
     const p = tail.geometry.attributes.position;
     for (let i = 0; i < p.count; i++) {
-      const u = clamp((TAIL_ROOT[1] - rest[i * 3 + 1]) / 0.7), a = Math.sin(t * 3.1 - u * 1.9) * 0.75 + Math.sin(t * 7.3 - u * 3) * 0.25;
-      p.setZ(i, rest[i * 3 + 2] + 0.2 * u ** 1.6 * a);
-      p.setY(i, rest[i * 3 + 1] + 0.035 * u * a * a);
+      const u = clamp((TAIL_ROOT[1] - rest[i * 3 + 1]) / 0.7), w1 = Math.sin(t * 3.1 - u * 1.9) * 0.75 + Math.sin(t * 7.3 - u * 3) * 0.25;
+      p.setZ(i, rest[i * 3 + 2] + 0.2 * u ** 1.6 * w1);
+      p.setY(i, rest[i * 3 + 1] + 0.035 * u * w1 * w1);
     }
     p.needsUpdate = true;
   };
-  move(0, 0);
-  group.userData.variante = two ? 'A' : 'B';
-  group.userData.update = (t) => move((axis === 'x' ? group.position.x : group.position.z) / scale[0], t);
+  const face = (turns) => { spin.rotation.y = (axis === 'x' ? 0 : -Math.PI / 2) + Math.PI * turns; };
+  face(0);
+  move(0.3, 0);
+  group.userData.update = (t, m = { range: 0, speed: 1, phase: 0 }) => {
+    const { turns, run } = m.range ? toroRun(m, t) : { turns: 0, run: 0.3 };
+    face(turns);
+    move(run / scale[0], t);
+  };
   return group;
 }
 
 // ---------- banderilla ----------
 
 /** Banderilla tumbada a lo largo de x, con el eje en el origen. half = medio grueso de choque. */
-export function makeBanderilla({ len, level: q, style, index = 0, half = 0.09 }) {
+export function makeBanderilla({ len, level: q, style, index = 0, half = 0.12 }) {
   const s = { ...VENTAS.obstacles, ...style }, level = decorLevel(q), L = len / 2, H = half, y = 0.045 + H, sides = pick(level, 7, 10, 16);
   const paper = new Build(), wood = new Build(), steel = new Build(), rings = s.papel[index % s.papel.length].map((h) => col(h));
   const x0 = -L + 0.09, x1 = L - 0.17, band = 0.17, color = (x) => rings[Math.floor((x - x0) / band) % rings.length];
@@ -541,10 +562,10 @@ export function makeBanderilla({ len, level: q, style, index = 0, half = 0.09 })
     paper.tube([[x, y, 0], [x + 0.012, y, 0], [e - 0.012, y, 0], [e, y, 0]], (j) => r * (j % 3 ? 1 : 0.86), sides, () => c, { tile: SIZE.papel, caps: k === 0 || e === x1 });
   });
   // flecos: cada tira nace en el alma, sale, y se riza hacia un lado
-  const pitch = pick(level, 0.085, 0.045, 0.036), around = pick(level, 9, 12, 14), seg = pick(level, 2, 3, 4), rows = Math.floor((x1 - x0) / pitch), c = new THREE.Color();
+  const big = H / 0.09, pitch = big * pick(level, 0.085, 0.045, 0.036), around = pick(level, 9, 12, 14), seg = pick(level, 2, 3, 4), rows = Math.floor((x1 - x0) / pitch), c = new THREE.Color();
   for (let r = 0; r < rows; r++) for (let k = 0; k < around; k++) {
     const id = r * 41 + k, x = x0 + (r + 0.5) * pitch, a0 = ((k + (r % 2) * 0.5 + 0.5 * (hash(id, 1) - 0.5)) / around) * TAU, dir = hash(id, 2) < 0.5 ? -1 : 1;
-    const reach = 0.036 + 0.034 * hash(id, 3), wide = ((TAU * H) / around) * (0.3 + 0.16 * hash(id, 4)), twist = (hash(id, 5) - 0.5) * 1.7, top = H * (0.9 + 0.09 * hash(id, 6));
+    const reach = big * (0.036 + 0.034 * hash(id, 3)), wide = ((TAU * H) / around) * (0.3 + 0.16 * hash(id, 4)), twist = (hash(id, 5) - 0.5) * 1.7, top = H * (0.94 + 0.05 * hash(id, 6));
     // de vez en cuando asoma la vuelta de la tira, del color de la banda vecina
     const base = hash(id, 7) < 0.16 ? rings[(Math.floor((x - x0) / band) + 1) % rings.length] : color(x), from = paper.count;
     for (let j = 0; j <= seg; j++) {

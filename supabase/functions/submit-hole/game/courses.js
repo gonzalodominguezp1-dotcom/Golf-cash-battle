@@ -1410,13 +1410,13 @@ export const COURSE_SLOTS = [
     ramps: [{ x: -1.65, z: -21.8, w: 1.5, d: 1.7, dir: [-1, 0], h: 0.36, lift: 0.5, maxV: 6.5 }],
     windmills: [{ x: 0, z: -9, w: 3, depth: 0.6, gateZ: -9, face: 1, blades: 3, speed: 0.5, phase: 0, half: 0.12 }],
     movers: [
-      { x: 0, z: 11.2, w: 1.9, d: 0.8, axis: 'x', range: 4.2, speed: 0.9, phase: 0 },
-      { x: -5.2, z: 5.4, w: 0.8, d: 1.9, axis: 'z', range: 2.4, speed: 0.8, phase: 1.5 },
-      { x: 0.6, z: 2.2, w: 1.9, d: 0.8, axis: 'x', range: 3.6, speed: 1, phase: 2.4 },
+      { x: 0, z: 11.2, w: 1.6, d: 0.7, axis: 'x', range: 4.2, speed: 0.9, phase: 0 },
+      { x: -5.2, z: 5.4, w: 0.7, d: 1.6, axis: 'z', range: 2.4, speed: 0.8, phase: 1.5 },
+      { x: 0.6, z: 2.2, w: 1.6, d: 0.7, axis: 'x', range: 3.6, speed: 1, phase: 2.4 },
     ],
     spinners: [
-      { x: 4.8, z: 7.2, len: 2.8, speed: 0.9, half: 0.09 }, { x: -4.4, z: -0.6, len: 2.4, speed: -1, half: 0.09 },
-      { x: -5.6, z: -28.2, len: 2.4, speed: 0.8, half: 0.09 },
+      { x: 4.8, z: 7.2, len: 3.3, speed: 0.9, half: 0.13 }, { x: -4.4, z: -0.6, len: 2.9, speed: -1, half: 0.13 },
+      { x: -5.6, z: -28.2, len: 2.9, speed: 0.8, half: 0.13 },
     ],
     bumpers: [
       { x: 3.2, z: -23.1, r: 0.3 }, { x: 5.6, z: -26.6, r: 0.3 }, { x: -8.6, z: -26.2, r: 0.3 },

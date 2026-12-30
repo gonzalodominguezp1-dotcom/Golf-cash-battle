@@ -409,8 +409,13 @@ export function darVidaVentas(root, { level = 'high', still = false, course = nu
   group.traverse((o) => { o.raycast = () => {}; }); // la cámara y el puntero no chocan con nada de esto
   root.add(group);
   // graderío, Puerta Grande y torres: se aclaran si tapan la bola, y el público de cada sector se va con él
-  const mitad = new THREE.Vector3();
-  const alturas = course ? makeHeights(root, course, { reach: 16, onFade: (s) => {
+  const mitad = new THREE.Vector3(), vistos = new Set();
+  // casi todo son láminas de una cara: por las dos, para que nada se vea hueco desde dentro o por detrás. La sombra, como antes
+  root.traverse((o) => {
+    if (!o.isMesh || group.getObjectById(o.id)) return;
+    for (const m of [o.material].flat()) if (!vistos.has(m) && m.side === THREE.FrontSide) { vistos.add(m); m.side = THREE.DoubleSide; m.shadowSide = THREE.BackSide; m.forceSinglePass = true; }
+  });
+  const alturas = course ? makeHeights(root, course, { reach: 16, exact: true, onFade: (s) => {
     if (!/vis_alto_grada/i.test(s.name)) return;
     s.box.getCenter(mitad);
     u.uSector.value[sectorDe(mitad.x, mitad.z)] = s.opacity;

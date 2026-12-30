@@ -25,7 +25,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [Los seis mapas en las mesas](ftd/mesas-seis-mapas.md): Galaxia, Gran Cañón, Umbral, Estanque, Arcade y Mansión entran en el sorteo; con [El Gran Cañón](ftd/mapa-gran-canon.md).
 - [El Estanque de las Luciérnagas](ftd/mapa-estanque-luciernagas.md): hoyo 27, jardín de noche con un estanque koi en medio (tema `gardenNight`), modelo de Blender; en Mapas y en mesas.
 - [El Barco del Kraken](ftd/mapa-barco-kraken.md): hoyo 30, barco pirata atacado por un kraken, con tentáculos que golpean por turnos y una brecha que se salta (tema `barco`), modelo de Blender; en Mapas y en mesas.
-- [La Plaza de Las Ventas](ftd/mapa-plaza-ventas.md): hoyo 33, la plaza de toros de Madrid a escala con datos del catastro, solo en Mapas. [Verificación](sdd/verifications/plaza-de-las-ventas-2026-12-30.md).
+- [La Plaza de Las Ventas](ftd/mapa-plaza-ventas.md): hoyo 33, la plaza de toros de Madrid a escala con datos del catastro, solo en Mapas. [Verificación](sdd/verifications/plaza-de-las-ventas-2026-12-30-r2.md).
 - [La Fortaleza de los Espectros](ftd/mapa-fortaleza.md): hoyo 31, prisión gótica en un océano helado, con dos rutas, péndulos y un hoyo que se traga almas (tema `fortaleza`), modelo de Blender; en Mapas y en mesas.
 - [Nürburgring corto](ftd/mapa-nurburgring-corto.md): segundo circuito del modo carrera, 9 turbos, entorno de Blender y ventana para elegir mapa en la sala.
 - [Circuito Ángel Burgueño, entorno nuevo](ftd/mapa-burgueno-entorno.md): karting español rehecho en Blender, misma pista.

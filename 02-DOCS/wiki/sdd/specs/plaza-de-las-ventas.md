@@ -21,7 +21,7 @@ Marcas: **[pedido]** lo pidió la persona; **[propuesta]** lo decide esta spec y
 ## Qué se pide
 - Un mapa de temática única: la plaza de Las Ventas (Madrid), lo más parecida posible por fuera y por dentro, con referencias descargadas de internet y modelo de Blender. **[pedido]**
 - Se empieza en el burladero y se sale por la Puerta Grande. El hoyo está fuera del terreno de la plaza. **[pedido]**
-- Las cajas de movimiento lateral son toros: cuernos a ambos lados, o cuernos en un lado y cola en el otro. **[pedido]**
+- Las cajas de movimiento lateral son toros, todos con una cabeza y una cola (cambiado el 2026-12-30: antes había uno con cuernos a los dos lados). **[pedido]**
 - Los molinos anclados al suelo son banderillas, con su textura real en detalle. **[pedido]**
 - Hay capotes, el rojo y los rosas, con una función inventada para ellos. **[pedido]**
 - Los búnkeres son de barro. **[pedido]**
@@ -83,8 +83,8 @@ Coordenadas del juego: x este, z sur; se avanza hacia -z. Es un borrador: manda 
 ## Obstáculos [pedido, con diseño propuesto]
 
 **Toros (`movers`), 3 o 4.** Caja negra zaina con lomo algo redondeado, pezuñas y divisa de colores en el morrillo.
-- A: cuernos en los dos extremos del eje de movimiento. Embiste igual en los dos sentidos; se usa en los toros rápidos.
-- B: cuernos en un extremo y cola con borlón en el otro; la cola se balancea al moverse.
+- Todos llevan cabeza en un extremo y cola con borlón en el otro. Trotan con patas articuladas y se dan la vuelta al final de cada carrera, para ir siempre de frente.
+- La caja de choque es la de las pezuñas (1,6 x 0,7). Durante la media vuelta, menos de un segundo, el cuerpo se sale de ella.
 - Cuernos de color hueso con punta oscura. **Cuerpo, cuernos y cola caben en la caja de choque** (`w` × `d`): la bola no atraviesa un cuerno ni rebota en el aire. Lo que pase por encima de la bola puede volar un poco.
 
 **Banderillas (`spinners`), 2 o 3.** Un palo tumbado que gira sobre un perno clavado en el suelo.
@@ -142,7 +142,7 @@ El hoyo se añade **al final** de `COURSE_SLOTS`, después de `ROULETTE_SLOT` (�
 ## Criterios de aceptación
 - [x] AC1 La salida está tras el burladero, y la bola pasa por la Puerta Grande para llegar al hoyo: no hay otro camino.
 - [x] AC2 El hoyo está fuera del muro exterior de la plaza.
-- [x] AC3 Todos los `movers` llevan cuernos, con las variantes A y B presentes; nada visible a la altura de la bola sale de su caja de choque.
+- [x] AC3 Todos los `movers` llevan cuernos, con una cabeza y una cola; mientras corren, nada visible a la altura de la bola sale de su caja de choque.
 - [x] AC4 Todos los `spinners` son banderillas con papel rizado y arpón reconocibles en una captura de cerca.
 - [x] AC5 Hay una muleta roja y al menos dos capotes rosas, y los tres cambian la jugada.
 - [x] AC6 Todos los búnkeres son de barro y se distinguen del albero.

@@ -30,6 +30,16 @@ const browser = spawn(chrome, [
   `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, `--window-size=${W},${H}`, 'about:blank',
 ], { stdio: 'ignore' });
 const debugUrl = `http://127.0.0.1:${port}`;
+// En Windows, kill() solo para el lanzador y el navegador oculto sigue gastando procesador: se le pide que se cierre él
+const closeBrowser = async () => {
+  await fetch(`${debugUrl}/json/version`).then((r) => r.json()).then(({ webSocketDebuggerUrl }) => new Promise((ok) => {
+    const all = new WebSocket(webSocketDebuggerUrl);
+    all.onopen = () => all.send(JSON.stringify({ id: 1, method: 'Browser.close' }));
+    all.onclose = all.onerror = ok;
+    setTimeout(ok, 5000).unref();
+  })).catch(() => {});
+  browser.kill();
+};
 
 let ws, nextId = 1;
 const pending = new Map();
@@ -98,6 +108,7 @@ try {
   await evaluate('lab.overview(false)');
   const pts = [...(course.waypoints ?? []), course.cup];
   for (let i = 0; i < pts.length - 1; i++) {
+    if (process.env.STOPS && !process.env.STOPS.split(',').includes(String(i))) continue; // STOPS=0,5: solo esas paradas
     const [x, z] = pts[i], [nx, nz] = pts[i + 1];
     await evaluate(`(() => { const g = lab.game; Object.assign(g.ball, { x: ${x}, z: ${z}, vx: 0, vz: 0 }); g.yaw = Math.atan2(${nx - x}, -(${nz - z})); return 1; })()`);
     await sleep(2500);
@@ -105,6 +116,6 @@ try {
   }
 } finally {
   ws?.close();
-  browser.kill();
+  await closeBrowser();
   await vite.close();
 }

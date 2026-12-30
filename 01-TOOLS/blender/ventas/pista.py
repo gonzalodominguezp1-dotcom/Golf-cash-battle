@@ -49,7 +49,7 @@ def bordillo(a, b, alto=.38):
     """Murete de granito con albardilla."""
     P = C.Pieza(); L = math.dist(a, b); g = P['granito']
     for A, B in ((a, b), (b, a)):
-        pl = C.Plano(A, B); C.rect(g, pl, -.1, 0, L + .1, alto - .07, .125, PIEDRA); pl.caja(g, -.14, alto - .07, 0, L + .14, alto, .15, C.color(PIEDRA, 1.12)); pl.caja(g, L, 0, -.125, L + .1, alto - .07, .125, PIEDRA, 'aib')
+        pl = C.Plano(A, B); C.rect(g, pl, 0, 0, L, alto - .07, .125, PIEDRA); pl.caja(g, 0, alto - .07, 0, L, alto, .15, C.color(PIEDRA, 1.12)); pl.caja(g, L - .01, 0, -.125, L, alto - .07, .125, PIEDRA, 'aib')
     return P
 
 
@@ -57,38 +57,52 @@ def poste(P, x, z, alto=.78):
     P['liso'].torno([(.11, 0), (.11, .05), (.09, .07), (.09, alto - .1), (.12, alto - .08), (.12, alto - .02), (.05, alto + .04), (0, alto + .05)], 10, (x, 0, z), 0xece7da)
 
 
-def muros():
-    n = [0]; postes = C.Pieza()
+MEDIA_FACHADA = 5.9                              # la fachada de la Puerta Grande tapa la física hasta aquí; más allá, bordillo
 
-    def pon(P, a, b, h, **k):
-        C.nodo(f'vis_wall_{n[0]:02d}', P, dict(seg=C.r2(*a, *b), h=h, g=.3, **k)); n[0] += 1
+
+def muros():
+    postes = C.Pieza(); lista = []                               # (clase, a, b): primero todos, para saber qué muro sigue a cuál
     cont = T.contorno; seg = [(a, b, True) for a, b in zip(cont, [*cont[1:], cont[0]])] + [(a, b, False) for a, b in T.muros]
     for a, b, borde in seg:
         m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); d = dist(m)
         if abs(m[1] - T.Z_FACHADA) < .05 and borde:
-            continue                                             # la fachada ya está
+            # la plaza es redonda y se aleja: de la fachada a la esquina de la explanada, el bordillo sigue
+            for s in (-1, 1):
+                x0, x1 = sorted((a[0], b[0])); x0, x1 = (x0, min(x1, -MEDIA_FACHADA)) if s < 0 else (max(x0, MEDIA_FACHADA), x1)
+                if x1 - x0 > .1:
+                    lista.append(('bordillo', (x0, a[1]), (x1, a[1])))
+            continue
         if abs(abs(a[0]) - 1.5) < .02 and abs(abs(b[0]) - 1.5) < .02 and a[0] == b[0] and m[1] < -8:
             # los costados del túnel los pone plaza.py; aquí, el tramo entre el callejón y la boca
-            z, zb = max(a[1], b[1]), T.CENTRO[1] - math.sqrt(fila(11)[0] ** 2 - 1.65 ** 2); p, q = (a[0], z), (a[0], zb)
-            pon(tendido(p, q), p, q, .74)
-            continue
-        if m[1] < T.Z_FACHADA - .05:                            # explanada (los lados de la rampa los pone el juego con ella)
-            if abs(a[1] - b[1]) < .01 and abs(m[0] - T.SALTO['x']) < .1:
-                continue
-            pon(bordillo(a, b), a, b, .38)
+            z, zb = max(a[1], b[1]), T.CENTRO[1] - math.sqrt(fila(11)[0] ** 2 - 1.65 ** 2)
+            lista.append(('tendido', (a[0], z), (a[0], zb)))
+        elif m[1] < T.Z_FACHADA - .05:                          # explanada (los lados de la rampa los pone el juego con ella)
+            if not (abs(a[1] - b[1]) < .01 and abs(m[0] - T.SALTO['x']) < .1):
+                lista.append(('bordillo', a, b))
         elif borde and d > 12.4 or (borde and m[1] > 18):      # muro del tendido y chiquero de salida
-            pon(tendido(a, b), a, b, .74)
-        elif d < 9.8:                                            # el burladero
-            pon(barrera(a, b, True, .66), a, b, .7)
+            lista.append(('tendido', a, b))
+        elif d < 9.8:
+            lista.append(('burladero', a, b))
         else:
             dentro = (T.CENTRO[0] - a[0]) * -(b[1] - a[1]) + (T.CENTRO[1] - a[1]) * (b[0] - a[0]) > 0      # el estribo, hacia el ruedo
-            A, B = (a, b) if dentro else (b, a); pon(barrera(A, B), a, b, .64)
+            lista.append(('barrera', a, b) if dentro else ('barrera', b, a))
+    # la barrera del este sigue hasta el callejón que no se juega: su muro del tendido
+    este = list(T.fuera.exterior.coords)
+    lista += [('tendido', a, b) for a, b in zip(este, este[1:]) if min(a[0], b[0]) > 1.4]
+    hace = dict(tendido=(tendido, .74), bordillo=(bordillo, .38), barrera=(barrera, .64), burladero=(lambda a, b: barrera(a, b, True, .66), .7))
+    igual = lambda p, q: math.dist(p, q) < .02
+
+    def vecino(k, p):
+        """El otro extremo del único muro de la misma clase que toca p, si la esquina no es de vuelta entera."""
+        clase, a, b = lista[k]; v = [y if igual(x, p) else x for j, (c, x, y) in enumerate(lista) if j != k and c == clase and (igual(x, p) or igual(y, p))]
+        if len(v) != 1:
+            return None
+        o = b if igual(a, p) else a; e, f = np.subtract(p, o), np.subtract(v[0], p)
+        return np.array(v[0], float) if e @ f > -.35 * np.hypot(*e) * np.hypot(*f) else None
+    for k, (clase, a, b) in enumerate(lista):
+        f, h = hace[clase]; C.nodo(f'vis_wall_{k:02d}', C.inglete(f(a, b), a, b, vecino(k, a), vecino(k, b)), dict(seg=C.r2(*a, *b), h=h, g=.3))
     for x, z in ((-1.45, 16.9), (1.45, 16.9), (-1.45, -4.9), (1.45, -4.9)):
         poste(postes, x, z)
-    # la barrera del este sigue hasta el callejón que no se juega: su muro del tendido
-    for a, b in zip(*(lambda q: (q, q[1:]))([p for p in list(T.fuera.exterior.coords)])):
-        if min(a[0], b[0]) > 1.4:
-            pon(tendido(a, b), a, b, .74)
     C.nodo('vis_postes', postes)
     for b in (158, 203, 232, 96, 128, 318):                      # capotes de adorno en la barrera, a caballo del borde
         k = math.radians((b + 7.5) % 15 - 7.5); x, z = C.polar(T.R_BARRERA * math.cos(math.radians(7.5)) / math.cos(k), b); C.DATOS['capotes'].append([*C.r2(x, .635, z), round(math.atan2(C.CX - x, C.CZ - z) , 3)])

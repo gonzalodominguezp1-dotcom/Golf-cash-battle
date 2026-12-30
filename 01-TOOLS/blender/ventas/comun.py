@@ -61,6 +61,8 @@ def nodo(nombre, que, extras=None, ao=1.0, en=None, gpu=False, sueltos=()):
         if not m.p:
             continue
         p, n, uv, c = (np.concatenate(v) for v in (m.p, m.n, m.uv, m.c))
+        if nombre.startswith('vis_wall'):                         # los muros entran un poco en el suelo: sin hilo de luz al pie
+            p = p.copy(); p[..., 1] = np.where(p[..., 1] < .003, -.05, p[..., 1])
         c = np.clip(tinte(tipo, p, n, c), 0, 1)
         p, n, uv, c = p.reshape(-1, 3), n.reshape(-1, 3), uv.reshape(-1, 2), c.reshape(-1, 3)
         _, i, inv = np.unique(np.round(np.c_[p * 2e3, n * 40, uv * 1e3, c * 60]).astype(np.int64), axis=0, return_index=True, return_inverse=True)
@@ -84,6 +86,24 @@ def herradura(c, v0, an, imp, r=None, n=14, lob=0, k=.07):
 def pintura(P, pl, *caja, col, sin=''):
     """Caja lisa dentro del material de madera: toda la cara cae en un punto limpio de una tabla. Ahorra una llamada de dibujo."""
     m = Malla('madera'); pl.caja(m, *caja, col, sin); m.uv = [np.zeros_like(u) + (.3, .085) for u in m.uv]; P['madera'].mete(m)
+
+
+def inglete(P, a, b, antes=None, luego=None):
+    """Corta los dos extremos del muro a -> b por la bisectriz con el muro de al lado (que viene de `antes` o sigue a `luego`):
+    en la esquina no queda ni una cuña abierta ni dos remates montados uno en otro."""
+    a, b = np.array(a, float), np.array(b, float); L = np.hypot(*(b - a)); d = (b - a) / L; n = np.array([-d[1], d[0]])
+
+    def pend(e):
+        e = e / np.hypot(*e); m = np.array([-e[1], e[0]]); return float(m @ d / (m @ n))
+    k0 = pend(d + (a - antes) / np.hypot(*(a - antes))) if antes is not None else None
+    k1 = pend(d + (luego - b) / np.hypot(*(luego - b))) if luego is not None else None
+    for m in P.values():
+        for i, p in enumerate(m.p):
+            q = p[..., [0, 2]] - a; u, w = q @ d, q @ n; v = u.copy()
+            if k0 is not None: v = np.where(u < .012, w * k0, v)
+            if k1 is not None: v = np.where(u > L - .012, L + w * k1, v)
+            p = np.array(p); p[..., 0] += (v - u) * d[0]; p[..., 2] += (v - u) * d[1]; m.p[i] = p
+    return P
 
 
 def rect(m, pl, u0, v0, u1, v1, w, col, uv=None):
@@ -121,7 +141,61 @@ def hueco(P, pl, g, fondo, col=LADRILLO2, negro=NEGRO, w=0.0):
     canto(P['ladrillo'], pl, g, w - fondo, w, col, hueco=True); plana(P['negro'], pl, g, w - fondo, negro)
 
 
+LEJOS = ('barrio', 'arboles', 'coches', 'farolas', 'calles')
+
+
+def montadas():
+    """Parejas de triángulos cercanos a la pista que comparten plano (a menos de 2,5 mm) y se pisan: ahí la imagen parpadea.
+    Devuelve [(nodo, triángulo) pequeño, (nodo, triángulo) grande, m²]."""
+    import collections
+    from shapely.geometry import Polygon
+    from shapely.strtree import STRtree
+    V, N = [], []
+    for nom, q in NODOS.items():
+        if any(k in nom for k in LEJOS):
+            continue
+        t = q['t'].reshape(-1, 3); x, y, z, g, s = (q['en'] or [(0, 0, 0, 0, 1)])[0]; c, d = math.cos(g), math.sin(g); p = q['p'] * s
+        V.append(np.stack([p[:, 0] * c + p[:, 2] * d + x, p[:, 1] + y, -p[:, 0] * d + p[:, 2] * c + z], 1)[t]); N += [(nom, k) for k in range(len(t))]
+    V = np.concatenate(V); n = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); area = np.linalg.norm(n, axis=1) / 2; ok = np.flatnonzero(area > .001); n = n[ok] / (2 * area[ok, None]); V = V[ok]
+    m = n * np.sign(n[np.arange(len(n)), np.abs(n).argmax(1)])[:, None]; plano = (m * V[:, 0]).sum(1); caja = collections.defaultdict(list); hechas, R = set(), []
+    for i, (a, b) in enumerate(zip(np.round(m * 60).astype(int), plano)):
+        for o in (0, .5):
+            caja[(*a, int(math.floor(b / .005 + o)), o)].append(i)
+    for I in caja.values():
+        if len(I) < 2:
+            continue
+        M = m[I[0]]; u = np.cross(M, [0, 1, 0] if abs(M[1]) < .8 else [1, 0, 0]); u /= np.linalg.norm(u); v = np.cross(M, u)
+        P = [Polygon(np.c_[V[i] @ u, V[i] @ v]).buffer(-.002) for i in I]
+        for a, b in STRtree(P).query(P, predicate='intersects').T:
+            i, j = I[a], I[b]
+            if a >= b or (i, j) in hechas or abs(plano[i] - plano[j]) > .0025:
+                continue
+            hechas.add((i, j)); pisa = P[a].intersection(P[b]).area
+            if pisa > .001:
+                i, j = (i, j) if area[ok[i]] <= area[ok[j]] else (j, i); R.append((N[ok[i]], N[ok[j]], pisa))
+    return R
+
+
+def separa(pasadas=4, paso=.004):
+    """Saca 4 mm hacia fuera, por su propia normal, la cara más pequeña de cada pareja montada."""
+    for k in range(pasadas):
+        R = montadas(); print(f'caras montadas: {sum(r[2] for r in R):.1f} m2 en {len(R)} parejas')
+        if not R:
+            return
+        toca, base = {}, {}
+        for (nom, t), (otro, u), _ in R:
+            # la base de un edificio apoyada en el suelo se hunde: el suelo de la pista nunca se mueve ni queda debajo
+            if 'nocast_floor' in nom and 'nocast_floor' not in otro:
+                nom, t, otro = otro, u, nom
+            (base if 'nocast_floor' in otro and 'nocast_floor' not in nom else toca).setdefault(nom, set()).add(t)
+        for nom, ts in base.items():
+            q = NODOS[nom]; v = np.unique(q['t'].reshape(-1, 3)[sorted(ts)]); q['p'] = q['p'].copy(); q['p'][v, 1] -= 3 * paso / (q['en'] or [(0, 0, 0, 0, 1)])[0][4]
+        for nom, ts in toca.items():
+            q = NODOS[nom]; v = np.unique(q['t'].reshape(-1, 3)[sorted(ts)]); q['p'] = q['p'].copy(); q['p'][v] += q['n'][v] * paso / (q['en'] or [(0, 0, 0, 0, 1)])[0][4]
+
+
 def guarda(tmp, raiz):
+    separa()
     np.savez(Path(tmp) / 'nodos.npz', **{f'{k}/{q}': v[q] for k, v in NODOS.items() for q in ('p', 'n', 'uv', 'c', 't')})
     meta = dict(raiz=raiz, nodos=[dict(nombre=k, tipo=v['tipo'], extras=v['extras'], ao=v['ao'], en=v['en'], gpu=v['gpu'], sueltos=v['sueltos']) for k, v in NODOS.items()])
     (Path(tmp) / 'nodos.json').write_text(json.dumps(meta), encoding='utf8')

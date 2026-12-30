@@ -106,6 +106,8 @@ for q in meta['nodos']:
         ob = bpy.data.objects.new(nom if e is None else f"{'gpu_' if q['gpu'] and k not in q['sueltos'] else ''}{nom}_{k:03d}", me); kit.COLL.objects.link(ob); ob.parent = kit.ROOT_OB
         for a, v in q['extras'].items():
             ob[a] = v
+        if '_alto_' in nom:                          # todos los materiales de un sector (o de la fachada) se aclaran a la vez
+            ob['pieza'] = f"{nom.removesuffix('_' + q['tipo'])}_{k}"
         if e is not None:
             ob.matrix_local = matriz(e)
 for k, v in meta['raiz'].items():

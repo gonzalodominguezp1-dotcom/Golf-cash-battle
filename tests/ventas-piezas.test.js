@@ -90,48 +90,78 @@ const finite = (root, what) => root.traverse((o) => {
 });
 
 // ---------- AC3: toros ----------
-test('AC3 toros: A con cuatro cuernos y sin cola; B con dos y cola; index par = A, impar = B', () => {
+test('AC3 toros: todos con una cabeza (dos cuernos) y una cola en el otro extremo', () => {
   assert.equal(PLAN.movers.length, 3);
   for (const level of LEVELS) PLAN.movers.forEach((m, index) => {
-    const g = O.makeMover({ ...m, style, index, level });
-    assert.equal(g.userData.variante, index % 2 ? 'B' : 'A');
-    assert.equal(names(g).includes('toro-cola'), index % 2 === 1);
-    // cuernos: por encima de la bola, en los dos extremos (A) o solo en uno (B)
-    const long = m.axis === 'x' ? 0 : 2, tips = below(triangles(g, (o) => o.name === 'toro-cuernos'), 9).filter((p) => p[1] > 0.84 && Math.abs(p[long]) > 0.88);
-    assert.equal(new Set(tips.map((p) => Math.sign(p[long]))).size, index % 2 ? 1 : 2, `${level} #${index}: extremos con cuernos`);
+    const g = O.makeMover({ ...m, style, index, level }), long = m.axis === 'x' ? 0 : 2;
+    assert.equal(names(g).filter((n) => n === 'toro-cola').length, 1);
+    const tips = below(triangles(g, (o) => o.name === 'toro-cuernos'), 9).filter((p) => p[1] > 1.1 && Math.abs(p[long]) > 0.88), tail = below(triangles(g, (o) => o.name === 'toro-cola'), 9);
+    assert.equal(new Set(tips.map((p) => Math.sign(p[long]))).size, 1, `${level} #${index}: cuernos en un solo extremo`);
     assert.equal(new Set(tips.map((p) => Math.sign(p[2 - long]))).size, 2, 'un cuerno a cada lado');
+    assert.ok(tail.every((p) => Math.sign(p[long]) === -Math.sign(tips[0][long])), 'la cola, detrás');
   });
 });
 
-test('AC3 toros: a la altura de la bola nada sale de la caja, en todo el paso, y sin huecos donde rebotaría en el aire', () => {
+test('AC3 toros: a la altura de la bola nada sale de la caja mientras corre, y la caja no pasa de 14 cm de sus pezuñas', () => {
   for (const level of LEVELS) PLAN.movers.forEach((m, index) => {
-    const g = O.makeMover({ ...m, style, index, level }), what = `${level} #${index}`;
-    for (let k = 0; k < 12; k++) {
-      const t = k * 0.43;
-      g.position[m.axis] = -m.range + (2 * m.range * k) / 11;
-      g.userData.update(t);
-      const list = triangles(g);
-      for (const [x, y, z] of below(list, V.TORO_LOW)) assert.ok(Math.abs(x) <= m.w / 2 + 1e-4 && Math.abs(z) <= m.d / 2 + 1e-4 && y >= -0.004, `${what} t=${t}: (${x.toFixed(3)}, ${y.toFixed(3)}, ${z.toFixed(3)})`);
-      const box = new THREE.Box3().setFromPoints(list.flat().map((p) => new THREE.Vector3(...p)));
-      assert.ok(box.max.y <= O.moverTop(style) && box.max.y > 0.9, `${what}: alto ${box.max.y}`);
-      assert.ok(box.max.x <= m.w / 2 + 0.06 && box.max.z <= m.d / 2 + 0.06, `${what}: los cuernos vuelan poco`);
-      if (k % 4 === 0) { const [worst, flank] = airGap(list, m.w, m.d); assert.ok(worst <= 0.1 && flank <= 0.06, `${what} t=${t}: hueco de ${(worst * 100).toFixed(1)} cm; en los costados, ${(flank * 100).toFixed(1)}`); }
+    const g = O.makeMover({ ...m, style, index, level }), what = `${level} #${index}`, feet = new THREE.Box3();
+    for (let k = 0; k < 24; k++) {
+      const t = k * 0.31, { turns } = V.toroRun(m, t);
+      g.position[m.axis] = m.range * Math.sin(t * m.speed + m.phase);
+      g.userData.update(t, m);
+      const list = triangles(g), box = new THREE.Box3().setFromPoints(list.flat().map((p) => new THREE.Vector3(...p)));
+      assert.ok(box.min.y > -0.03 && box.max.y <= O.moverTop(style) && box.max.y > 1.1, `${what}: de ${box.min.y} a ${box.max.y}`);
+      if (Math.abs(turns - Math.round(turns)) > 1e-6) continue; // dándose la vuelta
+      const low = below(list, V.TORO_LOW);
+      for (const [x, y, z] of low) assert.ok(Math.abs(x) <= m.w / 2 + 1e-4 && Math.abs(z) <= m.d / 2 + 1e-4, `${what} t=${t}: (${x.toFixed(3)}, ${y.toFixed(3)}, ${z.toFixed(3)})`);
+      feet.expandByPoint(new THREE.Vector3(...[0, 1, 2].map((q) => Math.max(...low.map((p) => p[q])))));
+      feet.expandByPoint(new THREE.Vector3(...[0, 1, 2].map((q) => Math.min(...low.map((p) => p[q])))));
     }
+    for (const [ax, half] of [['x', m.w / 2], ['z', m.d / 2]]) assert.ok(half - feet.max[ax] < 0.14 && half + feet.min[ax] < 0.14, `${what}: aire en ${ax}`);
   });
 });
 
-test('toros: patas y cola se mueven, y el paso depende de lo recorrido', () => {
-  const g = V.makeToro({ w: 1.9, d: 0.8, index: 1, level: 'medium' }), legs = g.getObjectByName('toro-patas'), tail = g.getObjectByName('toro-cola').geometry.attributes.position;
-  const shot = () => [Array.from(legs.instanceMatrix.array).join(), Array.from(tail.array).join()];
+test('toros: van siempre de frente y se dan la vuelta en los extremos, sin saltos', () => {
+  for (const m of PLAN.movers) {
+    let was = V.toroRun(m, 0);
+    for (let t = 1 / 60; t < 20; t += 1 / 60) {
+      const now = V.toroRun(m, t), v = Math.cos(t * m.speed + m.phase);
+      assert.ok(now.run >= was.run - 1e-9 && now.run - was.run < 0.12, `t=${t}: ${was.run} a ${now.run}`);
+      assert.ok(now.turns - was.turns < 0.08);
+      if (Math.abs(now.turns - Math.round(now.turns)) < 1e-9) assert.equal(Math.sign(v), Math.round(now.turns) % 2 ? -1 : 1, 'mira hacia donde va');
+      was = now;
+    }
+  }
+});
+
+test('patas: la pezuña no resbala mientras pisa, los huesos no se estiran y nunca se hunde', () => {
+  for (let leg = 0; leg < 4; leg++) {
+    let was = null, bones = null;
+    for (let run = 0; run < 3.2; run += 0.01) {
+      const p = V.toroPose(run, leg), long = [Math.hypot(p.foot[0] - p.knee[0], p.foot[1] - p.knee[1])];
+      assert.ok(p.foot[1] >= 0.075 - 1e-9 && p.knee[1] > p.foot[1] + 0.1);
+      if (was?.down && p.down) assert.ok(Math.abs(p.foot[0] - was.foot[0] + 0.01) < 1e-6, `pata ${leg}: resbala`);
+      if (bones) assert.ok(Math.abs(long[0] - bones[0]) < 0.02, `pata ${leg}: la caña cambia de largo`);
+      bones ??= long;
+      was = p;
+    }
+  }
+});
+
+test('toros: la piel no tiene agujeros en ninguna calidad', () => {
+  for (const level of LEVELS) {
+    const { array } = V.makeToro({ w: 1.6, d: 0.7, level }).getObjectByName('toro-piel').geometry.index, edges = new Map();
+    for (let i = 0; i < array.length; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const k = [array[i + a], array[i + b]].sort((x, y) => x - y).join(); edges.set(k, (edges.get(k) ?? 0) + 1); }
+    assert.equal([...edges.values()].filter((n) => n === 1).length, 0, level);
+  }
+});
+
+test('toros: la cola se balancea aunque esté quieto', () => {
+  const g = V.makeToro({ w: 1.6, d: 0.7, index: 1, level: 'medium' }), tail = g.getObjectByName('toro-cola').geometry.attributes.position;
   g.userData.update(0);
-  const a = shot();
+  const a = Array.from(tail.array).join();
   g.userData.update(0.8);
-  const b = shot();
-  assert.equal(a[0], b[0], 'quieto no da pasos');
-  assert.notEqual(a[1], b[1], 'la cola se balancea con el tiempo');
-  g.position.x = 0.3;
-  g.userData.update(0.8);
-  assert.notEqual(shot()[0], b[0]);
+  assert.notEqual(Array.from(tail.array).join(), a);
 });
 
 // ---------- AC4: banderillas ----------
@@ -147,7 +177,7 @@ test('AC4 banderillas: papel, palo y arpón; todo dentro de len y half, y el pap
     const paper = below(triangles(g, (o) => o.name === 'banderilla-papel'), 9);
     for (let x = -sp.len / 2 + 0.12; x < sp.len / 2 - 0.4; x += 0.2) for (const e of [1, -1]) {
       const reach = Math.max(...paper.filter((p) => p[0] >= x && p[0] < x + 0.2).map((p) => e * p[2]));
-      assert.ok(sp.half - reach <= 0.015, `${what}: papel corto en x=${x.toFixed(2)} (${reach.toFixed(3)})`);
+      assert.ok(sp.half - reach <= sp.half * 0.17, `${what}: papel corto en x=${x.toFixed(2)} (${reach.toFixed(3)})`);
     }
     // el arpón: la lengüeta llega al grueso de choque por los dos lados
     const barb = below(triangles(g, (o) => o.name === 'banderilla-arpon'), 9).filter((p) => p[0] > sp.len / 2 - 0.11);
@@ -296,8 +326,8 @@ test('barro: salpica una vez al entrar rodando, no al estar parada, y las gotas 
 
 // ---------- calidad, recursos y laboratorio ----------
 const PIECES = {
-  toro: (level) => V.makeToro({ w: 1.9, d: 0.8, index: 0, level }),
-  banderilla: (level) => V.makeBanderilla({ len: 2.8, level }),
+  toro: (level) => V.makeToro({ w: 1.6, d: 0.7, index: 0, level }),
+  banderilla: (level) => V.makeBanderilla({ len: 3.3, level }),
   bolardo: (level) => O.makeBumper({ r: 0.3, level, style }),
   muleta: (level) => V.makeMuleta(PLAN.windmills[0], { level }).group,
   capote: (level) => V.makeCapote(PLAN.boosts[0], { level }).group,

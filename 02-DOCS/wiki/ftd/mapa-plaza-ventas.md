@@ -35,12 +35,20 @@ Hoyo 33 (índice 32 de `COURSE_SLOTS`), solo en Mapas. Par 9, máximo 22. [Spec]
 - Lo que va en instancias de GPU no puede llamarse `vis_alto_*`: se desvanecería todo a la vez.
 - Blender se cae con triángulos degenerados al fijar normales: `nodo()` los quita.
 
+- Dos caras en el mismo plano parpadean: había 291 m². `separa()` las aparta 4 mm; las bases de los edificios se hunden y el suelo no se toca.
+- Cada sector es un nodo por material. Se aclaran juntos por el extra `pieza`; por separado quedaban medio transparentes.
+- Aclarar por cajas borraba la fachada desde el túnel: ahora se mira si hay un paño de verdad entre la cámara y la bola (`exact`).
+- El modelo son láminas de una cara: el juego las pinta por las dos, con `forceSinglePass` para no duplicar llamadas.
+
+## Cambios tras la primera prueba (2026-12-30)
+Pedidos por Chakets: toros de una cabeza con patas articuladas, banderillas más grandes (3,3 y 2,9 m; grueso 0,26 m), muros de la explanada unidos a la fachada y revisión de uniones y transparencias.
+
 ## Medidas
 | | Resultado |
 |---|---|
 | Dificultad (600 partidas) | media 9,2; medios 9,5; callejón 9,0; sin terminar 0 % |
 | Modelo | 4,95 MB, 99.000 triángulos propios |
-| Vista general, por fotograma | Alto 949 llamadas y 1,86 M triángulos; Medio 470 y 0,90 M; Bajo 333 y 0,53 M |
+| Vista general, por fotograma | Alto 974 llamadas y 1,84 M triángulos; Medio 470 y 0,90 M; Bajo 343 y 0,53 M |
 
 ## Pendiente
 - [ ] La persona lo juega entero, en móvil y en ordenador, y escucha la música y los efectos (AC7 y AC12).
