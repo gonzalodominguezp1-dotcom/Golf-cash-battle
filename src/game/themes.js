@@ -831,6 +831,40 @@ export const THEMES = {
     floaters: { color: 0xc4def0, count: 60, size: 0.07, speed: 0.05, glow: true },
     grassMix: 'meadow', attractions: 'night',
   },
+  // La Gran Operación (índice 32): quirófano a oscuras con la lámpara encima. El paciente y la sala son del modelo
+  operacion: {
+    sound: 'operacion',
+    sfxSet: 'operacion', // pitidos del monitor: muro y foso
+    music: 'operacion',
+    skyTop: 0x4b8790,
+    skyHorizon: 0xa5cdd0,
+    skyAway: 0x7fb0b6,
+    skyEven: true,
+    skyFirst: true,
+    sunColor: 0xfff4e2,
+    sunIntensity: 2.3,
+    sunGlow: 0,
+    sunDir: [-0.34, 0.86, 0.38],
+    ambient: 1.15,
+    hemiSky: 0xd6f0f2,
+    hemiGround: 0x7a5a58,
+    fill: { color: 0xa9dcec, intensity: 0.7, dir: [9, 7, -8] },
+    groundLow: 0x1f434c,
+    groundMid: 0x28535d,
+    groundHigh: 0x32626c,
+    grass: ['#e08a80', '#d67d74'], // tejido: solo se ve si el modelo no carga
+    terrainOffset: -7.4,
+    waterLevel: -9,
+    trees: ['round'],
+    leaves: [0x4f8f86, 0x5a9a90, 0x447a72],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    fogColor: 0x93bfc3,
+    fogNear: 60,
+    fogFar: 220,
+    exposure: 1.08,
+    grassMix: 'meadow', attractions: 'day',
+  },
 };
 
 /** Tema de un hoyo: el modo carrera (course.race) usa siempre la hora dorada, sea cual sea su course.theme. */

@@ -32,6 +32,7 @@
 //   clouds   { top, belly, rim, y: [min, max] (altura), r: [min, max] (distancia al hoyo), puff: [min, max] (tamaño),
 //              stretch, height, haze (0..1, cuánto las tapa la niebla como mucho) }
 //            La cámara solo ve una franja baja del cielo: con más altura o menos distancia, las nubes no se ven.
+//   mill     con kind 'asterisk', un asterisco de piel en un paño: { skin, dark, deep, stain, cloth, clothDark, hem } (asterisco.js)
 //   mill     con kind 'portcullis', un rastrillo que cae: { iron, rust, frost, glow } (rastrillo.js)
 //   mill     { kind ('wood' | 'tower' | 'neon'), base (zócalo), body, bodyAlt (tablas, banda o paneles), trim (esquinas y
 //              marcos), roof, roofAlt (hiladas), window, windowGlow, door (paso), arm, sail, sailAlt (lona a rayas), cap
@@ -58,7 +59,9 @@
 //              borde), arm y armB (brazos), hot (hebras claras), deep (núcleo), spark (chispas) }, y el paso de la bola usa in y out
 //            con kind: 'mirror', espejo de pie con marco dorado (portalEspejo.js): a y b son { rim (borde y luz), arm y armB (remolino),
 //              hot (plata clara), deep (fondo), gold y goldDark (marco), wood (trasera), gem (piedra), wax y flame (velas) }
+//            con kind: 'drip', solo en tubos: vía de suero (viaSuero.js), con el líquido del color in
 //            con kind: 'cage', jaula montacargas (portalJaula.js): a y b son { iron, rust, frost, glow } (glow: la luz que sube)
+//   cupPulse { r (radio, m), beat (s por latido), color, hot, vein, shade, strength (0..1) } (ondas que salen del hoyo: pulsoHoyo.js)
 //   cupSouls { r (radio, m), color, hot, frost, shade, strength (0..1), speed (vidas/s) } (almas que se traga el hoyo)
 //   cupSwirl { r (radio, m), color, hot, strength (0..1), speed (vueltas/s), light, lightPower } (espiral de luz tenue
 //              alrededor del hoyo, espiralHoyo.js; sin ficha no hay)
@@ -457,6 +460,25 @@ export const THEME_DECOR = {
       a: { iron: 0x68727c, rust: 0x8f5c42, frost: 0xb9e4fb, glow: 0x7fd0ff },
       b: { iron: 0x68727c, rust: 0x8f5c42, frost: 0xbfe2f4, glow: 0x86bcd8 },
     },
+  },
+  // La Gran Operación: juguete de plástico y látex. Verde claro = empuja; amarillo y negro = foso
+  operacion: {
+    // colors: glóbulos rojos; body: hueso; trim: acero; wood: la otra mitad de las píldoras; warn: tonos de hueso, sin rayas de aviso
+    obstacles: { kind: 'surgery', colors: [0xd3202a, 0xc21a26, 0xdf2f33], body: 0xf3e8cf, trim: 0xb9c3c9, wood: 0xf39a1f, warn: [0xfff6e0, 0xc39a62], glow: 0.08, warnGlow: 0.15 },
+    // el hoyo va limpio: el corazón ya es la diana
+    cupRim: { plain: true, kind: 'petals', ring: 0xffffff, ringGlow: 0.3, a: 0xe0342c, b: 0xb3121b, c: 0xff8a80, tip: 0xffe0dc, glow: 0.2, pulse: 0.4 },
+    // latido: con cada pico del monitor sale del hoyo una onda en forma de corazón que enciende las venas del suelo
+    cupPulse: { r: 1.85, beat: 1, color: 0xff6f63, hot: 0xffe2d6, vein: 0x8c0a1c, shade: 0x3a0208, strength: 0.9 },
+    // el molino de este tema es el asterisco de piel (assets/asterisco.js)
+    mill: { kind: 'asterisk', skin: 0xb97a5c, dark: 0x5a2c22, deep: 0x1c0b09, stain: 0x4a2a10, cloth: 0x4f9ccb, clothDark: 0x2f6f9c, hem: 0xe8f4f8 },
+    // depresor de madera
+    ramp: { kind: 'wood', slab: 0.06, inset: 0.05, speed: 0.8, deck: 0xdcb277, edge: 0xc4965c, under: 0x6b4a2c, support: 0xb98a54, arrow: 0xffffff, arrowGlow: 0.35, accent: 0xffc52e, accentGlow: 0.15, stripeA: 0xffc52e, stripeB: 0x23262a, seam: 0xa87a48 },
+    // el colon empuja: flechas verdes sobre tejido oscuro
+    boost: { kind: 'racing', base: 0x8f2f3e, baseAlt: 0xb0444f, arrow: 0xb9ffb0, arrowEdge: 0x4fe06a, frame: 0xc9525c, frameAlt: 0x7a2432, accent: 0xb9ffb0, speed: 1.6, glow: 0.7, pulse: false },
+    pit: { wall: [[0, 0x7a1f2a, 0.04], [0.2, 0x5a1520, 0.03], [0.8, 0x3a0c16, 0.03], [2, 0x16040a, 0.02]], shadeJitter: 0.12, floor: { color: 0x120308, glow: 0 }, veins: { count: { low: 0, medium: 2, high: 4 }, len: 0.5, width: 0.03, color: 0xb0444f, glow: 0.1 }, icicles: { count: { low: 0, medium: 0, high: 0 }, len: [0.1, 0.2], radius: 0.02, color: 0x8f2f3e, tip: 0xc9525c, glow: 0 }, rim: { width: 0.16, edgeW: 0.03, stripe: 0.3, slant: 0.1, jag: 0, a: 0xffc52e, aGlow: 0.1, b: 0x23262a, bGlow: 0, edge: 0xc9d2d8, edgeGlow: 0.1 }, pulse: { speed: 0.8, amount: 0.1 } },
+    // algodones
+    bunker: { snow: true, tint: 0xffffff, glow: 0.1, glowColor: 0xffffff, height: 0.05, rim: 0.7, damp: [0, 1], grain: [0.08, 40], deco: { shape: 'none', density: 0, size: 0.03, scale: 3, a: 0xffffff, b: 0xf0f4f6 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+    portal: { in: 0x7fd8ff, out: 0xbdeeff, kind: 'drip' },
   },
 };
 

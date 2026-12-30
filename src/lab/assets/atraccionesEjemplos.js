@@ -15,7 +15,7 @@ import { oldLoop, oldWindmill } from './atraccionesPatch.js';
 const ALL = COURSES;
 const themeIdOf = (theme) => Object.keys(THEMES).find((k) => THEMES[k] === theme) ?? null;
 /** Primer hoyo del tema que tiene la atracción (key = 'windmills' | 'loops'). */
-const courseOf = (theme, key) => ALL.find((c) => c.theme === themeIdOf(theme) && c[key]?.length && !['tentacle', 'portcullis'].includes(theme.decor?.mill?.kind)) ?? null; // ni el tentáculo del barco (kraken.js) ni el rastrillo de la fortaleza (rastrillo.js) son molinos
+const courseOf = (theme, key) => ALL.find((c) => c.theme === themeIdOf(theme) && c[key]?.length && !['tentacle', 'portcullis', 'asterisk'].includes(theme.decor?.mill?.kind)) ?? null; // ni el tentáculo del barco (kraken.js) ni el rastrillo de la fortaleza (rastrillo.js) son molinos
 const FAR_BALL = { x: 1e3, z: 1e3 };
 /** Molino para la maqueta: el del hoyo del tema; en los temas neón sin molino (neon), el de Cyberpunk2078 (misma forma, paleta del tema). */
 const millOf = (theme) => courseOf(theme, 'windmills') ?? (theme.neon ? ALL.find((c) => c.theme === 'cyber2078' && c.windmills?.length) ?? null : null);

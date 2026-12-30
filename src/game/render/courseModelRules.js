@@ -228,6 +228,8 @@ const PREVIEW_SCENERY = Object.freeze({
   'El Barco del Kraken': Object.freeze(['nocast_cabos', 'nocast_velas', 'nocast_arboladura', 'bandera', 'kraken', 'vida-barco']),
   // La Fortaleza de los Espectros: fuera bóvedas, torres altas, mar, niebla y espectros; se queda la fortaleza abierta por arriba
   'La Fortaleza de los Espectros': Object.freeze(['nocast_ceil', 'vis_alto', 'nocast_lod1_manchas_fuera', 'nocast_luz_fuera', 'vis_roca_farallones', 'vida-fortaleza']),
+  // La Gran Operación: fuera el quirófano; se queda el paciente en su camilla
+  'La Gran Operación': Object.freeze(['vis_sala', 'nocast_floor_sala', 'nocast_luz_sala', 'nocast_luz_pulso', 'gotero']),
   // La Mansión Encantada: fuera techos y todo lo de alrededor; se queda el campo entero, con la casa abierta por arriba
   'La Mansión Encantada': Object.freeze(['nocast_ceil', 'terreno', 'riscos', 'arboles', 'hierba', 'setos', 'hierro', 'teja_ext', 'detalle',
     'lapidas', 'piedra_ext', 'tierra_ext', 'madera_ext', 'calabazas', 'vida-mansion']),

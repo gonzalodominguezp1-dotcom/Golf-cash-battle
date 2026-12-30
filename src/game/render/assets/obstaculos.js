@@ -27,6 +27,8 @@ import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
 //   prison    basa de pilar gótico / barra con dos bolas de hierro encadenadas a un poste / según la planta del bloque: reja
 //             de barrotes (más ancho que hondo), hoja de péndulo en media luna (más hondo que ancho; su vara la cuelga
 //             fortaleza.js) o espectro preso (casi cuadrado). Más altos que los demás. El filo de escarcha marca el golpe
+//   surgery   glóbulo rojo con otro inclinado encima / fémur sobre una férula de aviso, con un tornillo de cirugía en el
+//             eje / cápsula de medicina de dos colores, tumbada a lo largo del lado mayor
 // - Lo que se ve es lo que choca: a la altura de la bola la seta mide su radio (como mucho, 4 cm de hueco); el aspa, su
 //   largo y 2 · WALL_HALF de grueso (como mucho, 1,2 cm de hueco a cada lado); y el bloque, su planta (la barca lleva
 //   las esquinas achaflanadas 4,5 cm). Lo que sobresale va por encima de la bola.
@@ -37,7 +39,7 @@ import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
 // - El aspa lleva siempre dos colores de aviso (`warn`) a tramos simétricos, para leer el giro en todos los temas.
 // - Sin rng: las irregularidades salen del índice. La calidad solo cambia las caras.
 
-export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine', 'rune', 'arcade', 'mansion', 'ship', 'prison'];
+export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine', 'rune', 'arcade', 'mansion', 'ship', 'prison', 'surgery'];
 export const OBSTACLE_CALLS = 1;
 /**
  * Tope de triángulos por pieza. Antes, en todas las calidades: seta 2.740 (2.540 con lava), aspa 364 y bloque 24, en
@@ -59,6 +61,8 @@ export const MOVER_TOP = 0.52;
 const MANSION_BUDGET = { bumper: BUMPER_BUDGET, spinner: { low: 1900, medium: 2900, high: 3300 }, mover: { low: 1200, medium: 1200, high: 1200 } };
 const MANSION_GHOST_H = 1.05;
 const PRISON_BUDGET = { bumper: BUMPER_BUDGET, spinner: { low: 900, medium: 1100, high: 1400 }, mover: { low: 900, medium: 900, high: 900 } };
+// superficies lisas (glóbulos, hueso y cápsula): más caras que las piezas de caras planas
+const SURGERY_BUDGET = { bumper: BUMPER_BUDGET, spinner: { low: 1000, medium: 1400, high: 1900 }, mover: { low: 520, medium: 520, high: 520 } };
 /** Bloques de la familia prison: hasta dónde llegan (la vara del péndulo sigue desde ahí). */
 export const PRISON_TOP = 1.2;
 /** Basa del pilar: de aquí para arriba, el fuste es del modelo. */
@@ -67,7 +71,7 @@ export const PILLAR_BASE_H = 0.8;
 export const bumperTop = (style, r) => (style?.kind === 'mansion' ? BUMPER_BASE_H + r * 1.2 : style?.kind === 'prison' ? PILLAR_BASE_H : bumperHeight(r));
 export const moverTop = (style) => (style?.kind === 'mansion' ? MANSION_GHOST_H : style?.kind === 'prison' ? PRISON_TOP : MOVER_TOP);
 /** Tope de triángulos de una pieza ('bumper' | 'spinner' | 'mover') de una familia. */
-export const obstacleBudget = (style, piece) => (style?.kind === 'mansion' ? MANSION_BUDGET : style?.kind === 'prison' ? PRISON_BUDGET : { bumper: BUMPER_BUDGET, spinner: SPINNER_BUDGET, mover: MOVER_BUDGET })[piece];
+export const obstacleBudget = (style, piece) => (style?.kind === 'mansion' ? MANSION_BUDGET : style?.kind === 'prison' ? PRISON_BUDGET : style?.kind === 'surgery' ? SURGERY_BUDGET : { bumper: BUMPER_BUDGET, spinner: SPINNER_BUDGET, mover: MOVER_BUDGET })[piece];
 
 const TAU = Math.PI * 2;
 const SIDES = { low: 16, medium: 20, high: 28 };
@@ -955,7 +959,78 @@ function prisonWraith(b, w, d, s, main, axis) {
 // ---------- setas (una función por familia) ----------
 // r = radio de choque; H = alto total. Por debajo de BUMPER_BASE_H nada pasa de 1,06 r; por encima, de 1,26 r.
 
+// ---------- quirófano: glóbulos, hueso y cápsula (familia surgery) ----------
+
+/**
+ * Piel lisa entre anillos cerrados con el mismo número de puntos. Se orienta sola (volumen positivo), las normales salen
+ * de las caras vecinas y se saltan las caras sin área (anillos encogidos a un punto o a una línea).
+ * color(anillo, punto, tramo, lado) = color de un vértice dentro de una cara. caps = tapas [primera, última].
+ */
+function skin(b, rings, color, { caps = [false, false] } = {}) {
+  const n = rings[0].length, faces = [], sums = new Map(), key = (p) => p.map((v) => Math.round(v * 1e5)).join();
+  const push = (...f) => {
+    const [p, q, r] = f.map((v) => v[0]), area = cross(sub(q, p), sub(r, p));
+    if (Math.hypot(...area) > 1e-7) faces.push([f, area]);
+  };
+  for (let i = 0; i + 1 < rings.length; i++) {
+    for (let j = 0; j < n; j++) {
+      const k = (j + 1) % n, v = (a, c) => [rings[a][c], color(a, c, i, j)];
+      push(v(i, j), v(i + 1, j), v(i, k));
+      push(v(i, k), v(i + 1, j), v(i + 1, k));
+    }
+  }
+  caps.forEach((on, end) => {
+    if (!on) return;
+    const i = end ? rings.length - 1 : 0, mid = rings[i].reduce((a, p) => add(a, p, 1 / n), [0, 0, 0]);
+    for (let j = 0; j < n; j++) {
+      const p = [rings[i][j], color(i, j, i, j)], q = [rings[i][(j + 1) % n], color(i, (j + 1) % n, i, j)], c = [mid, p[1]];
+      if (end) push(p, c, q);
+      else push(q, c, p);
+    }
+  });
+  const o = rings.flat().reduce((a, p, i, all) => add(a, p, 1 / all.length), [0, 0, 0]);
+  const volume = faces.reduce((t, [[[p]], a]) => t + a.reduce((u, v, k) => u + v * (p[k] - o[k]), 0), 0), g = volume < 0 ? -1 : 1;
+  for (const [f, area] of faces) for (const [p] of f) sums.set(key(p), add(sums.get(key(p)) ?? [0, 0, 0], area, g));
+  for (const [f] of faces) for (const [p, c] of g > 0 ? f : [f[0], f[2], f[1]]) b.vertex(p, unit(sums.get(key(p))), c.color, c.glow);
+}
+
+/** Medio grosor de un glóbulo rojo (disco bicóncavo de Evans y Fung) a la fracción k del radio: 1 en el borde gordo. */
+const cellShape = (k) => Math.sqrt(Math.max(0, 1 - k * k)) * (0.2072 + 2.0026 * k * k - 1.1228 * k ** 4);
+const cellHalf = (k) => cellShape(k) / cellShape(0.72);
+/**
+ * Glóbulo rojo de radio R y medio grosor T; `at` lo coloca (parte del centro del disco). La cara de arriba lleva el
+ * hoyuelo oscuro y un filo claro en el borde gordo. low = puntos de la cara de abajo, de dentro afuera.
+ */
+function bloodCell(b, R, T, sides, low, up, main, glow, at) {
+  const pts = [...low.map((k) => [k, -1]), [1, 0], ...up.map((k) => [k, 1])];
+  const tone = pts.map(([k, g]) => {
+    if (g <= 0) return shade(main, 0.5 + 0.4 * (g ? k * k * 0.6 : 1), glow);
+    if (k > 0.8 && k < 0.95) return blend(main, 0xffcfc4, 0.36, glow * 2);
+    return shade(main, k >= 0.7 ? 1 : 0.36 + 0.75 * k ** 1.3, k >= 0.7 ? glow : glow * 0.4);
+  });
+  skin(b, pts.map(([k, g]) => Array.from({ length: sides }, (_, j) => at(polar(R * k, (j / sides) * TAU, g * T * cellHalf(k))))), (i) => tone[i]);
+}
+
+/** Cabeza del fémur: centro (cx, cz), medio largo a y medio ancho c. Cuadrada a la altura de la bola y redonda arriba. */
+function boneKnob(b, cx, cz, a, c, sides, rows, tone) {
+  const rings = rows.map(([y, k, n]) => Array.from({ length: sides }, (_, j) => {
+    const t = (j / sides) * TAU, e = (v) => (Math.abs(v) < 1e-9 ? 0 : Math.sign(v) * Math.abs(v) ** (2 / n));
+    return [cx + a * k * e(Math.cos(t)), y, cz + c * k * e(Math.sin(t))];
+  }));
+  skin(b, rings, (i) => tone(rows[i][0]));
+}
+
 const BUMPERS = {
+  // glóbulo rojo tumbado (su canto, justo a la altura de la bola, es el radio de choque) y otro menor apoyado encima,
+  // inclinado hacia un lado que cambia con el índice
+  surgery(b, r, H, s, main, L, index) {
+    const n = { low: 16, medium: 18, high: 24 }[L], T = 0.13, glow = s.glow;
+    bloodCell(b, r, T, n, [0.72, 0.93], [0.97, 0.88, 0.72, 0.45, 0], main, glow, (p) => add(p, [0, T, 0]));
+    const R = r * 0.82, t = R * 0.31, tilt = 0.3, turn = index * 2.4 + 0.6, y = 0.2 + R * 0.85 * Math.sin(tilt) + t;
+    const other = s.colors[(index + 1) % s.colors.length], ct = Math.cos(tilt), st = Math.sin(tilt);
+    bloodCell(b, R, t, n, L === 'low' ? [0, 0.72, 0.93] : [0, 0.45, 0.72, 0.93], L === 'low' ? [0.97, 0.88, 0.72, 0.45, 0] : [0.97, 0.88, 0.72, 0.5, 0.25, 0], other, glow,
+      ([x, h, z]) => add(spun([x * ct - h * st, x * st + h * ct, z], turn), polar(r * 0.06, -turn, y)));
+  },
   // roca de arenisca: anillos de vértices irregulares y caras planas. A la altura de la bola no se aparta del radio de
   // choque (como mucho 4 cm por dentro y un 5 % por fuera); por arriba se tumba hacia un lado
   mine(b, r, H, s, main, L, index) {
@@ -1376,6 +1451,45 @@ function hub(b, L, top, segs, flat = false) {
 }
 
 const SPINNERS = {
+  // fémur: a la altura de la bola, las dos cabezas de cada punta y, entre ellas, una férula con los colores de aviso que
+  // llena el grueso de choque; la caña del hueso va encima, más estrecha en medio, clavada con un tornillo de acero
+  surgery(b, len, s, main, L, half) {
+    const a = Math.min(0.125, len * 0.09), end = len / 2 - a, bone = (k) => shade(s.body, k, 0.06), dark = shade(s.body, 0.6);
+    const count = Math.max(7, Math.min(9, 2 * Math.round(len / 0.7) + 1)), e = end - 0.01;
+    for (let i = 0; i < count; i++) {
+      const g = i % 2 ? 0 : s.warnGlow, c = s.warn[i % 2];
+      log(b, -e + (2 * e * i) / count, -e + (2 * e * (i + 1)) / count, { half: half - 0.003, y1: 0.16, ch: 0.02, caps: [i === 0, i === count - 1] }, shade(c, 0.85, g), paint(c, g));
+    }
+    // caña: punto de la superficie en x, con el ángulo q desde arriba
+    const at = (x, q, out = 0) => {
+      const k = Math.abs(x / end) ** 4, ry = 0.115 + 0.03 * k + out, rz = half * (0.5 + 0.44 * k) + out;
+      return [x, 0.2 + ry * Math.cos(q), rz * Math.sin(q)];
+    };
+    const steps = { low: 8, medium: 12, high: 16 }[L], sides = { low: 8, medium: 10, high: 14 }[L];
+    skin(b, Array.from({ length: steps + 1 }, (_, i) => {
+      const u = (2 * i) / steps - 1; // más anillos hacia las puntas, donde se ensancha
+      return Array.from({ length: sides }, (_, j) => at(end * Math.sign(u) * Math.abs(u) ** 0.7, (j / sides) * TAU));
+    }), (i, j) => bone(0.8 + 0.2 * Math.cos((j / sides) * TAU)), { caps: [true, true] });
+    // cabezas: [altura, tamaño, lo cuadradas que son]
+    const rows = { low: [[0.02, 1, 7], [0.19, 1, 7], [0.31, 0.9, 2.6], [0.38, 0.58, 2], [0.405, 0, 2]], medium: [[0.02, 0.96, 7], [0.05, 1, 7], [0.18, 1, 7], [0.27, 0.96, 3], [0.34, 0.8, 2.2], [0.385, 0.5, 2], [0.405, 0, 2]] };
+    rows.high = rows.medium;
+    for (const g of [-1, 1]) {
+      for (const f of [-1, 1]) boneKnob(b, g * end, f * half * 0.5, a, half * 0.5 + 0.003, { low: 12, medium: 12, high: 16 }[L], rows[L], (y) => bone(y < 0.1 ? 0.72 : y < 0.25 ? 0.9 : 1.02));
+      // surcos y poros cerca de las cabezas
+      const x = end - a - 0.03, run = Math.min(0.2, (x - 0.16) * 0.6);
+      for (const q of [-0.62, 0.62]) strip(b, at(g * x, q, 0.004), at(g * (x - run), q * 0.95, 0.004), [0, Math.cos(q), Math.sin(q)], 0.006, dark, bone(0.85));
+      for (const [k, q, w] of [[0, 0.1, 0.013], [0.3, -0.22, 0.009], [0.55, 0.16, 0.008]]) dot(b, at(g * (x - run * k), q), [0, Math.cos(q), Math.sin(q)], w, 6, dark, 0.004, 0.05);
+    }
+    // tornillo: arandela, cuello con rosca y cabeza con su cruz
+    const steel = paint(s.trim), shadow = shade(s.trim, 0.45), top = 0.46;
+    lathe(b, HUB_SIDES[L], [
+      [0.13, 0.28, 0.13, 0.33, shadow, steel], [0.13, 0.33, 0.07, 0.338, steel],
+      [0.055, 0.338, 0.066, 0.353, shadow, steel], [0.066, 0.353, 0.055, 0.368, steel, shadow],
+      [0.085, 0.37, 0.11, 0.395, shadow, steel], [0.11, 0.395, 0.1, 0.43, steel], [0.1, 0.43, 0.075, top, steel, shade(s.trim, 1.2)], [0.075, top, 0, top, shade(s.trim, 1.2)],
+    ]);
+    strip(b, [-0.055, top + 0.002, 0], [0.055, top + 0.002, 0], [0, 1, 0], 0.013, shade(s.trim, 0.22));
+    strip(b, [0, top + 0.003, -0.055], [0, top + 0.003, 0.055], [0, 1, 0], 0.013, shade(s.trim, 0.22));
+  },
   // bola de preso: un poste con argolla y, a cada lado, la cadena tirante hasta su bola de hierro. La barra de aviso es lo
   // que choca, de punta a punta
   prison(b, len, s, main, L, half) {
@@ -1835,6 +1949,41 @@ const SPINNERS = {
 // Planta w x d (la de choque), con los adornos pegados a cada cara. Hasta MOVER_TOP de alto.
 
 const MOVERS = {
+  // cápsula tumbada a lo largo del lado mayor: media naranja y media blanca. A la altura de la bola llena la planta (las
+  // esquinas, apenas redondeadas); de ahí para arriba se cierra en media caña con las puntas redondas
+  surgery(b, w, d, s, main) {
+    const alongX = w >= d, a = Math.max(w, d) / 2, m = Math.min(w, d) / 2, y1 = 0.2, H = MOVER_H + 0.04, R = Math.min(0.065, m * 0.5), e = 0.009, arc = 4;
+    const to = ([x, y, z]) => (alongX ? [x, y, z] : [z, y, -x]);
+    // anillo a la altura y, metido i metros: rectángulo redondeado con dos puntos de junta en cada lado largo
+    const ring = (y, i) => {
+      const q = Math.min(m - i, R + 1.6 * i), x = a - i - q, z = m - i - q, j = Math.min(e, x), out = [];
+      for (const [gx, gz, from] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) {
+        for (let k = 0; k <= arc; k++) {
+          const t = ((from + k / arc) * Math.PI) / 2;
+          out.push([gx * x + q * Math.cos(t), y, gz * z + q * Math.sin(t)]);
+        }
+        if (from % 2 === 0) out.push([gx * j, y, gz * m - gz * i], [-gx * j, y, gz * m - gz * i]);
+      }
+      return out.map(to);
+    };
+    const bend = [18, 38, 58, 76, 90].map((g) => (g * Math.PI) / 180);
+    const rows = [[0, 0.015], [0.045, 0], [y1, 0], ...bend.map((t) => [y1 + (H - y1) * Math.sin(t), m * (1 - Math.cos(t))])];
+    // lado del anillo -> mitad: 0-4 y 19-23 a la derecha; 5 y 17 son la junta
+    const half = (j) => (j === 5 || j === 17 ? 0x4a3a30 : j > 5 && j < 17 ? 0xffffff : s.wood);
+    skin(b, rows.map(([y, i]) => ring(y, i)), (i, j, seg, side) => shade(half(side), i === 0 ? 0.62 : i < 3 ? 0.84 : 0.94, s.glow));
+    // brillo: una raya clara en el hombro de cada mitad, a los dos lados
+    const on = (x, z, out = 0.003) => to([x, y1 + (H - y1) * Math.sqrt(Math.max(0, 1 - (z / m) ** 2)) + out, z]), flat = a - m;
+    if (flat < 0.05) return;
+    const line = (x0, x1, z0, z1, c) => quadOut(b, on(x0, z0), on(x1, z0), on(x1, z1), on(x0, z1), [0, 1, 0], c);
+    const z0 = m * Math.cos(bend[1]), z1 = m * Math.cos(bend[2]), mix = (k) => z1 + (z0 - z1) * k;
+    for (const g of [-1, 1]) for (const f of [-1, 1]) line(g * 0.035, g * (flat - 0.005), f * mix(0.35), f * mix(0.72), blend(g > 0 ? s.wood : 0xffffff, 0xffffff, 0.75, 0.3));
+    // cruz roja impresa en la mitad blanca
+    const c = -(flat + 0.03) / 2, k = Math.min(0.055, flat / 2 - 0.02, m * 0.34), t = k * 0.34, red = paint(main, 0.1);
+    if (k < 0.03) return;
+    line(c - k, c + k, 0, t, red);
+    line(c - k, c + k, -t, 0, red);
+    for (const f of [-1, 1]) line(c - t, c + t, f * t, f * k, red);
+  },
   // la planta dice qué es: ancha, una reja; honda, la hoja de un péndulo; casi cuadrada, un espectro
   prison(b, w, d, s, main, L, index, axis = 'x') {
     if (Math.max(w, d) / Math.min(w, d) < 1.6) prisonWraith(b, w, d, s, main, axis);

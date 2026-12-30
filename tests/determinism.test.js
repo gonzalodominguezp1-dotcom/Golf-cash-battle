@@ -7,7 +7,7 @@ import { replayHole as serverReplay } from '../supabase/functions/submit-hole/ga
 import { COURSE_SLOTS as SERVER_SLOTS } from '../supabase/functions/submit-hole/game/courses.js';
 
 const ALL = COURSES;
-const SERVER_ALL = SERVER_SLOTS.filter(Boolean);
+const SERVER_ALL = SERVER_SLOTS.filter((c) => c && !c.rouletteTable); // los mismos que COURSES
 
 // golpes al azar (ya redondeados) bien separados para que la bola se pare
 function randomShots(seed, n) {

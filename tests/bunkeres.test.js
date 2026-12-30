@@ -32,9 +32,9 @@ const roundedSd = (x, y, hw, hd, r) => {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 };
 
-test('catálogo de pruebas: hay 50 búnkeres en 21 temas, y todos tienen ficha', () => {
-  assert.equal(SAND.length, 50);
-  assert.equal(SAND_THEMES.length, 21);
+test('catálogo de pruebas: hay 53 búnkeres en 22 temas, y todos tienen ficha', () => {
+  assert.equal(SAND.length, 53);
+  assert.equal(SAND_THEMES.length, 22);
   for (const id of SAND_THEMES) assert.ok(BUNKER_FICHAS[id], `ficha de ${id}`);
   // temas que siguen en el juego sin ningún hoyo que los use (hoyos retirados y desempate antiguo)
   const NO_HOLE = ['autumn', 'meadow', 'snow'];
@@ -61,8 +61,9 @@ test('fichas completas, con las mismas claves y sin objetos compartidos', () => 
     assert.ok(['none', 'pebble', 'shell', 'leaf', 'turf'].includes(f.deco.shape), `${id}: forma`);
   }
   // nieve polvo solo donde el juego la tiene hoy (theme.snowSand: glacier); el tema snow lleva arena
+  // operacion: los algodones también usan la textura de polvo
   // heaven: las nubes que frenan usan la textura de polvo (ficha snow), pero el tema no es nevado (sin snowSand)
-  for (const id of SAND_THEMES) assert.equal(BUNKER_FICHAS[id].snow, id === 'heaven' ? true : !!THEMES[id].snowSand, `${id}: nieve`);
+  for (const id of SAND_THEMES) assert.equal(BUNKER_FICHAS[id].snow, ['heaven', 'operacion'].includes(id) ? true : !!THEMES[id].snowSand, `${id}: nieve`);
   assert.equal(BUNKER_FICHAS.glacier.snow, true);
   assert.equal(BUNKER_FICHAS.snow.snow, false);
   // la ficha del decorado manda; un tema sin ficha usa la de la pradera

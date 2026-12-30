@@ -93,11 +93,11 @@ function boostPrint(id, level) {
   return createHash('sha256').update(txt).digest('hex').slice(0, 16);
 }
 
-test('catálogo de pruebas: hay 28 aceleradores, en los temas del inventario', () => {
+test('catálogo de pruebas: hay 34 aceleradores, en los temas del inventario', () => {
   // los 3 de La Herradura, El Molino del Prado y Cyberpunk2078 + los 4 de El Santuario Celestial (heaven) + los 4 de El Gran Estadio (stadium) + los 2 de La Estación Orbital (space)
-  // + los 7 de La Galaxia Arcoíris (galaxia) + los 2 de El Gran Cañón (granCanon) + la runa de El Umbral Rúnico (runas) + la placa de Salón Arcade (neon) + los 3 de La Mansión Encantada (mansion) + el de El Barco del Kraken (barco)
-  assert.equal(BOOSTS.length, 28);
-  assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'heaven', 'meadowDay', 'stadium', 'space', 'galaxia', 'granCanon', 'runas', 'neon', 'mansion', 'barco'].sort());
+  // + los 7 de La Galaxia Arcoíris (galaxia) + los 2 de El Gran Cañón (granCanon) + la runa de El Umbral Rúnico (runas) + la placa de Salón Arcade (neon) + los 3 de La Mansión Encantada (mansion) + el de El Barco del Kraken (barco) + los 6 de La Gran Operación (operacion)
+  assert.equal(BOOSTS.length, 34);
+  assert.deepEqual([...new Set(BOOSTS.map((x) => x.c.theme))].sort(), ['cyber2078', 'beachNight', 'heaven', 'meadowDay', 'stadium', 'space', 'galaxia', 'granCanon', 'runas', 'neon', 'mansion', 'barco', 'operacion'].sort());
 });
 
 test('fichas completas, una por tema, sin objetos compartidos', () => {
@@ -254,8 +254,8 @@ test('sombreador: un programa por tipo y calidad, con #if cerrados', () => {
   assert.equal(depth, 0);
   const keys = new Set();
   for (const y of BOOSTS) for (const level of LEVELS) keys.add(JSON.stringify(build(y, level).mesh.material.defines));
-  // 8 tipos en los hoyos en juego, por 3 calidades
-  assert.equal(keys.size, 24);
+  // 9 tipos en los hoyos en juego, por 3 calidades
+  assert.equal(keys.size, 27);
 });
 
 test('determinismo y rng: el mismo acelerador sale igual y no gasta tiradas (30 semillas)', () => {

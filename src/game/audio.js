@@ -5,6 +5,8 @@ import { ARCADE_SFX, SFX_RATE, createBumperRun } from './audio/arcadeSfx.js';
 import { BARCO_SFX } from './audio/krakenSfx.js';
 import { createFortalezaAmbient } from './audio/fortalezaAmbiente.js';
 import { FORTALEZA_SFX } from './audio/fortalezaSfx.js';
+import { createOperacionAmbient } from './audio/operacionAmbiente.js';
+import { OPERACION_SFX } from './audio/operacionSfx.js';
 
 let ctx = null;
 let master = null;
@@ -273,7 +275,7 @@ export function previewFile(path) {
 }
 // ---- efectos por tema: un conjunto sustituye los efectos globales que tenga; el resto suena como siempre ----
 // Va en una capa aparte de `buffers`, para que los samples que llegan tarde no lo pisen.
-const SFX_SETS = { arcade: ARCADE_SFX, barco: BARCO_SFX, fortaleza: FORTALEZA_SFX };
+const SFX_SETS = { arcade: ARCADE_SFX, barco: BARCO_SFX, fortaleza: FORTALEZA_SFX, operacion: OPERACION_SFX };
 let sfxSet = null;
 const setBuffers = {}; // conjunto -> { efecto -> AudioBuffer }
 const bumperRun = createBumperRun();
@@ -402,6 +404,7 @@ const COMPOSED = {
   arcade: () => import('./audio/arcadeMusic.js').then((m) => m.renderArcadeMusic(ctx)),
   kraken: () => import('./audio/krakenMusic.js').then((m) => m.renderKrakenMusic(ctx)),
   fortaleza: () => import('./audio/fortalezaMusic.js').then((m) => m.renderFortalezaMusic(ctx)),
+  operacion: () => import('./audio/operacionMusic.js').then((m) => m.renderOperacionMusic(ctx)),
 };
 // pistas de dos capas en un solo búfer: el canal 0 suena siempre y el 1 sube con setMusicTension
 const LAYERED = new Set(['kraken', 'fortaleza']);
@@ -523,6 +526,7 @@ function play(name, { vol = 1, rate = 1, wet = true, pan = 0 } = {}) {
   node.connect(sfxBus);
   if (wet) node.connect(reverb);
   src.start();
+  return { src, g };
 }
 
 // Obstáculos de La Fortaleza: como mucho OBSTACLE_VOICES a la vez, para que varios juntos no tapen el golpe ni la música
@@ -534,6 +538,21 @@ function playObstacle(name, vol, pan = 0) {
   if (slot < 0) return;
   obstacleEnds[slot] = now + setBuffer(name).duration * 0.7; // la cola no cuenta
   play(name, { vol, rate: vary(0.12), pan });
+}
+
+// La Gran Operación: los pitidos del monitor van siempre a su tono y sin eco
+let flatline = null; // el pitido largo que suena
+function playFlatline() {
+  cutFlatline();
+  flatline = play('fall', { vol: 0.8, wet: false }) ?? null;
+}
+/** Corta el pitido largo con un fundido corto (golpe u hoyo nuevo). Si no suena, no hace nada. */
+function cutFlatline() {
+  if (!flatline || !ctx) return;
+  const { src, g } = flatline, t = ctx.currentTime;
+  flatline = null;
+  g.gain.setTargetAtTime(0, t, 0.02);
+  src.stop(t + 0.15);
 }
 
 const vary = (a = 0.06) => 1 + (Math.random() - 0.5) * a;
@@ -1163,7 +1182,9 @@ const roulette = {
 
 export const sfx = {
   hit: (power) => play('putt', { vol: 0.35 + power * 0.65, rate: vary() * (0.94 + power * 0.12) }),
-  wall: (strength) => play('wall', { vol: Math.min(1, 0.15 + strength / 9), rate: vary(0.1) }),
+  wall: (strength) => (sfxSource('wall') === 'operacion'
+    ? play('wall', { vol: Math.min(0.9, 0.45 + strength / 16), wet: false }) // «pi»: tono fijo y audible hasta en un roce
+    : play('wall', { vol: Math.min(1, 0.15 + strength / 9), rate: vary(0.1) })),
   bumper: () => {
     if (sfxSource('bumperCoil') === 'global') return play('bumper', { vol: 0.7, rate: vary(0.08) });
     // recreativa: solenoide fijo y campana que sube por la escala en los golpes seguidos
@@ -1174,7 +1195,8 @@ export const sfx = {
   sand: () => play('sand', { vol: 0.8, rate: vary(0.1) }),
   boost: () => play('boost', { vol: 0.7 }),
   lava: () => play('lava', { vol: 0.8, rate: vary(0.08) }),
-  fall: () => play('fall', { vol: 0.8 }),
+  fall: () => (sfxSource('fall') === 'operacion' ? playFlatline() : play('fall', { vol: 0.8 })),
+  cutFlatline,
   tick: () => play('tick', { vol: 0.5, rate: vary(0.1), wet: false }),
   portal: () => play('portal', { vol: 0.8 }),
   lip: () => play('lip', { vol: 0.8, rate: vary(0.08) }),
@@ -1184,9 +1206,9 @@ export const sfx = {
   rivalCup: (pan) => play('rivalCup', { vol: 0.5, pan }),
   /** Un tentáculo del kraken contra la cubierta. near: 0 (lejos, no suena) .. 1 (al lado de la bola). */
   tentacle: (near, pan = 0) => { if (near > 0.03) play('tentaculo', { vol: 0.95 * near, rate: vary(0.1) * (0.92 + 0.08 * near), pan }); },
-  /** Efecto de un obstáculo de La Fortaleza (audio/fortalezaObstaculos.js), con su volumen ya calculado por distancia. */
+  /** Efecto de un obstáculo (La Fortaleza: audio/fortalezaObstaculos.js; el asterisco de La Gran Operación), con su volumen ya calculado por distancia. */
   obstacle: playObstacle,
-  /** Choque contra algo que no es muro ('hierro', 'nada'); si el conjunto no lo tiene, suena el muro. */
+  /** Choque contra algo que no es muro ('hierro', 'nada', 'aterriza'); si el conjunto no lo tiene, suena el muro. */
   clash: (name, strength) => (sfxSource(name) === 'global' ? sfx.wall(strength) : play(name, { vol: Math.min(1, 0.15 + strength / 9), rate: vary(0.1) })),
   /** Caída al agua: 'mar' o 'chapuzon' si el conjunto los tiene; si no, la caída de siempre. */
   splash: (name) => (sfxSource(name) === 'global' ? sfx.fall() : play(name, { vol: 0.85, rate: vary(0.08) })),
@@ -1690,6 +1712,8 @@ function synthAmbient(kind, g, amb) {
     });
   } else if (kind === 'fortaleza') {
     Object.assign(amb, createFortalezaAmbient(ctx, g, timers)); // place (setAmbientPlace) y stop
+  } else if (kind === 'operacion') {
+    Object.assign(amb, createOperacionAmbient(ctx, g, timers)); // stop
   } else if (kind === 'waves') {
     // playa: gaviotas sueltas
     const loop = () => {
@@ -1809,6 +1833,7 @@ export function endHoleAudio() {
 /** Fin de partida: corta lo que sigue sonando y no deja entrar nada más salvo endJingle. */
 export function enterFinale() {
   holdCharge(null);
+  cutFlatline();
   stopAmbient();
   stopRolling();
   if (charge && ctx) {

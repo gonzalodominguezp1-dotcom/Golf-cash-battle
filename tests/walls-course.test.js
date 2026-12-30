@@ -37,6 +37,7 @@ const EXPECTED = {
   barco: 'fence-autumn',
   // 2026-12-29: La Fortaleza de los Espectros, solo si no carga su modelo
   fortaleza: 'stone',
+  operacion: 'space',
   // 2026-12-09: el estadio pasa de los muros de neón a sus vallas LED propias
   stadium: 'stadium',
   // 2026-12-09: el casino (La Ruleta) estrena su barandilla de caoba, latón y cuero

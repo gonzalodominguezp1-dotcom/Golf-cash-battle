@@ -49,6 +49,7 @@ import { recoverEnvironment } from './render/contextRecovery.js';
 import { cineTimes, createRouletteCine } from './render/rouletteCine.js';
 import { setWindField } from './render/assets/wind.js';
 import { createFortalezaSound } from './audio/fortalezaObstaculos.js';
+import { createMonitor } from './audio/operacionMonitor.js';
 import { crowdCheer, setAmbient, setAmbientPlace, setCharge, setMusicTension, setRolling, setSfxSet, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
 
 // Interruptor de rollback: false devuelve la carga anterior (compileAsync sin esperar y bucle directo).
@@ -229,6 +230,9 @@ export class GolfGame {
     setSfxSet(themeOf(course).sfxSet ?? null); // efectos propios del tema del hoyo
     // La Fortaleza de los Espectros: oído de sus obstáculos y de sus interiores (null en los demás hoyos)
     this.fortSound = themeOf(course).sfxSet === 'fortaleza' ? createFortalezaSound(course, (name, vol, x, z) => sfx.obstacle(name, vol, this.#panTo(x, z))) : null;
+    // La Gran Operación: cada toque de muro es un «pi» del monitor (null en los demás hoyos)
+    this.monitor = themeOf(course).sfxSet === 'operacion' ? createMonitor() : null;
+    sfx.cutFlatline();
     const fast = this.preparedKey != null && this.preparedKey === keyOf(course, skin, instance, getQuality());
     this.preparedKey = null; // una preparación vale para un solo arranque
     // F3: hoyo siguiente preparado con la misma clave (hoyo, skin, acabado y calidad) → intercambio de escenas
@@ -1835,6 +1839,10 @@ export class GolfGame {
       return;
     }
     const near = 1 - THREE.MathUtils.smoothstep(Math.hypot(x - this.ball.x, z - this.ball.z), 2.5, 21);
+    if (this.monitor) { // el asterisco se cierra: flojito y sin temblor
+      sfx.obstacle('esfinter', 0.45 * near ** 1.5, this.#panTo(x, z));
+      return;
+    }
     sfx.tentacle(near ** 1.5, this.#panTo(x, z));
     if (near > 0.6 && !reducedMotion()) this.#addShake(0.45 * near); // tiembla poco: se puede apuntar mientras golpea
   }
@@ -1910,6 +1918,10 @@ export class GolfGame {
     this.aim.push({ d: Math.max(8, dragTicks), t: Math.max(1, turns + this.camTurns) });
     this.camTurns = 0;
     this.strokes++;
+    if (this.monitor) { // golpe nuevo: se corta el pitido largo y el muro vuelve a pitar
+      this.monitor.reset();
+      sfx.cutFlatline();
+    }
     sfx.hit(power);
     sfx.skin(this.skin.sfx.set, 'hit', { power });
     if (this.genericFx.hit) {
@@ -2540,11 +2552,15 @@ export class GolfGame {
       }
       if (r.landed && !r.lava) {
         this.skinFx.onLand(pos, Math.min(1, r.impact / 6));
-        sfx.wall(Math.min(9, r.impact * 1.6));
+        if (this.monitor) sfx.clash('aterriza', Math.min(9, r.impact * 1.6));
+        else sfx.wall(Math.min(9, r.impact * 1.6));
         this.particles.puff(new THREE.Vector3(pose.x, pose.ground + 0.03, pose.z), 0x8a7470, 8, 1, 0.16);
         this.squash = Math.max(this.squash, Math.min(0.3, r.impact * 0.08));
         this.#addShake(Math.min(0.3, r.impact * 0.06));
       }
+      // monitor: pita con cualquier toque, también flojo; las setas y las caídas tienen su sonido
+      if (r.lava) this.monitor?.fall(this.t);
+      else if (this.monitor?.wall(r.bumper >= 0 ? 0 : r.hit, this.t)) sfx.wall(r.hit);
       // r.lava: dónde ha caído (agujero, fuera, agua o lava); la bola ya está de vuelta en su sitio
       if (r.lava) this.skinFx.onHazard(r.pit ? 'pit' : r.outside ? 'outside' : r.water ? 'water' : 'lava', this.#fxPos.set(r.lava[0], surfaceHeight(this.course, r.lava[0], r.lava[1]) + BALL_R, r.lava[1]));
       if (r.pit) {
@@ -2590,7 +2606,7 @@ export class GolfGame {
       if (r.tree >= 0) {
         // la bola da en el tronco del roble: golpe seco y caen hojas de la copa
         const tr = this.course.trees[r.tree];
-        sfx.wall(Math.max(4, r.hit));
+        if (!this.monitor) sfx.wall(Math.max(4, r.hit));
         this.particles.puff(pos, 0xc8a070, 8, 1.4, 0.12);
         this.particles.puff(new THREE.Vector3(tr.x, tr.h + 1.4, tr.z), this.theme.decor?.deadTree ? 0xb48cff : 0x6fbf45, 22, 2.2, 0.2);
         this.squash = Math.max(this.squash, 0.2);
@@ -2610,7 +2626,7 @@ export class GolfGame {
         this.#addShake(Math.min(0.3, r.hit * 0.04));
       } else if (r.hit > 2) {
         if (this.fortSound) sfx.clash(this.fortSound.choque(this.t, this.ball), r.hit);
-        else sfx.wall(r.hit);
+        else if (!this.monitor) sfx.wall(r.hit);
         const wallPower = Math.min(1, r.hit / 8);
         sfx.skin(this.skin.sfx.set, 'wall', { power: wallPower });
         this.skinFx.onWall(wallPower, pos, this.#bounceNormal(vx0, vz0, this.ball) ?? this.#fxNormal.set(0, 1, 0));

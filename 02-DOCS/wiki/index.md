@@ -26,6 +26,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [El Estanque de las Luciérnagas](ftd/mapa-estanque-luciernagas.md): hoyo 27, jardín de noche con un estanque koi en medio (tema `gardenNight`), modelo de Blender; en Mapas y en mesas.
 - [El Barco del Kraken](ftd/mapa-barco-kraken.md): hoyo 30, barco pirata atacado por un kraken, con tentáculos que golpean por turnos y una brecha que se salta (tema `barco`), modelo de Blender; en Mapas y en mesas.
 - [La Fortaleza de los Espectros](ftd/mapa-fortaleza.md): hoyo 31, prisión gótica en un océano helado, con dos rutas, péndulos y un hoyo que se traga almas (tema `fortaleza`), modelo de Blender; en Mapas y en mesas.
+- [La Gran Operación](ftd/mapa-gran-operacion.md): hoyo 33, dentro de un paciente de quirófano, del asterisco al corazón, con tres rutas y pitidos de monitor (tema `operacion`), modelo de Blender; solo en Mapas.
 - [Nürburgring corto](ftd/mapa-nurburgring-corto.md): segundo circuito del modo carrera, 9 turbos, entorno de Blender y ventana para elegir mapa en la sala.
 - [Circuito Ángel Burgueño, entorno nuevo](ftd/mapa-burgueno-entorno.md): karting español rehecho en Blender, misma pista.
 - [Conducción en el modo carrera](ftd/carrera-conduccion.md): mantener pulsado para avanzar, volante, rebote suave y cámara cercana (en curso).

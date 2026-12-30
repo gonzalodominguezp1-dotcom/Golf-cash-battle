@@ -326,10 +326,10 @@ test('cada muro de la física tiene un muro del modelo que se aclara, con su seg
   assert.deepEqual(bare, []);
 });
 
-test('el foso lo pone el modelo: el del motor va en su propia capa y este hoyo la oculta', () => {
+test('el foso lo pone el modelo: el del motor va en su propia capa y solo la ocultan este hoyo y La Gran Operación', () => {
   assert.ok(course.model.hide.includes('pits'));
   assert.ok(MODEL_LAYERS.includes('pits'));
-  for (const c of COURSE_SLOTS) if (c?.pits?.length && c !== course) assert.ok(!c.model?.hide?.includes('pits'), c.name);
+  for (const c of COURSE_SLOTS) if (c?.pits?.length && c !== course && c.theme !== 'operacion') assert.ok(!c.model?.hide?.includes('pits'), c.name);
 });
 
 test('los rivales acaban el hoyo por sus puntos de paso', () => {

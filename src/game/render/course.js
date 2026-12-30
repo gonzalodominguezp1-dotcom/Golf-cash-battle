@@ -7,6 +7,8 @@ import { grassMixOf } from './assets/grass.js';
 import { buildPortal } from './portal.js';
 import { groundHeight, hasRelief, tierHeight } from './terrain.js';
 import { lavaMaterial, waterMaterial } from './lava.js';
+import { makeAsterisk } from './assets/asterisco.js';
+import { makeDrip } from './assets/viaSuero.js';
 import { attractionStyle, buildTube, buildTunnel, neonGridTexture } from './attractions.js';
 import { loopStyleOf, makeLoop } from './assets/loopings.js';
 import { BARREL_HALF } from './assets/tonel.js';
@@ -30,6 +32,7 @@ import { makeMossTufts } from './assets/matasMusgo.js';
 import { archOf, buildArchPortal } from './assets/portalArco.js';
 import { buildMirrorPortal } from './assets/portalEspejo.js';
 import { makeCupSouls } from './assets/almasHoyo.js';
+import { makeCupPulse } from './assets/pulsoHoyo.js';
 import { makeCupSwirl } from './assets/espiralHoyo.js';
 import { cornerFit, makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
@@ -47,6 +50,7 @@ import { vestirCiudad } from './assets/ciudadArcade.js';
 import { darVidaMansion } from './assets/vidaMansion.js';
 import { darVidaBarco, makeStrikeTentacle } from './assets/kraken.js';
 import { balanceo, darVidaFortaleza, pendulos } from './assets/fortaleza.js';
+import { darVidaOperacion } from './assets/vidaOperacion.js';
 import { makePortcullis } from './assets/rastrillo.js';
 import { buildCagePortal } from './assets/portalJaula.js';
 import { useLightPcf } from './lightPcf.js';
@@ -74,6 +78,7 @@ export const WALL_FAMILY = Object.freeze({
   mansion: 'stone', // la misma sillería, más oscura y con una pletina de latón (decor.walls.inlay)
   barco: 'fence-autumn', // solo si el modelo, que trae los bordillos, no carga
   fortaleza: 'stone', // igual: con el modelo, los muros son suyos
+  operacion: 'space', // solo si el modelo, que trae los bordes de acero, no carga
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
@@ -264,11 +269,11 @@ export function buildCourse(scene, course, theme) {
     scene.add(cupInside, cupBottom);
     if (!decor.cupRim.plain) scene.add(cupRim.group); // `plain`: el suelo llega hasta el filo del hoyo, sin aro ni dibujo
   }
-  // espiral de luz del tema (assets/espiralHoyo.js) o almas que se traga el hoyo (assets/almasHoyo.js): siguen, como el
+  // espiral de luz del tema (assets/espiralHoyo.js) almas que se traga el hoyo (assets/almasHoyo.js) o latido que sale de él (assets/pulsoHoyo.js): siguen, como el
   // dibujo del aro, el embudo que haya en el hoyo
-  const cupFx = decor.cupSwirl ?? decor.cupSouls;
+  const cupFx = decor.cupSwirl ?? decor.cupSouls ?? decor.cupPulse;
   const cupSwirl = cupFx && !cupless
-    ? (decor.cupSwirl ? makeCupSwirl : makeCupSouls)({ level: getQuality(), style: cupFx, drape: (x, z) => lift(hx + x, hz + z) - hc, still: reducedMotion() })
+    ? (decor.cupSwirl ? makeCupSwirl : decor.cupSouls ? makeCupSouls : makeCupPulse)({ level: getQuality(), style: cupFx, drape: (x, z) => lift(hx + x, hz + z) - hc, still: reducedMotion() })
     : null;
   if (cupSwirl) {
     cupSwirl.group.position.set(hx, hc, hz);
@@ -571,7 +576,7 @@ export function buildCourse(scene, course, theme) {
   // atracciones: molinos y loopings de assets/ (mismo sitio, misma firma update(t, ball, cam)); cada uno añade su malla
   const attach = (a) => (scene.add(a.group), a);
   let strikeHook = null; // golpe de un tentáculo contra la cubierta, o del rastrillo contra el suelo (onStrike)
-  const strikers = { tentacle: makeStrikeTentacle, portcullis: makePortcullis }; // El Barco del Kraken y La Fortaleza de los Espectros
+  const strikers = { tentacle: makeStrikeTentacle, portcullis: makePortcullis, asterisk: makeAsterisk }; // El Barco del Kraken, La Fortaleza de los Espectros y La Gran Operación
   const attractions = [
     // solo el hoyo 15 (tema cyber2078) y el tonel transparentan el looping cuando tapa la bola
     ...(course.loops ?? []).map((l, i) =>
@@ -593,7 +598,7 @@ export function buildCourse(scene, course, theme) {
     ...(course.tunnels ?? []).map((tn, i) => buildTunnel(scene, tn, style, lift(tn.x, tn.z), i)),
   ];
   if (course.liftTracks) (course.loops ?? []).forEach((l, i) => (attractions[i].group.position.y += lift(l.x, l.z)));
-  const tubes = (course.portals ?? []).map((p, i) => (p.drop ? buildChute(scene, p, lift(...p.a)) : p.tube ? buildTube(scene, p, style, i, lift(...p.a)) : null));
+  const tubes = (course.portals ?? []).map((p, i) => (p.drop ? buildChute(scene, p, lift(...p.a)) : p.tube && decor.portal?.kind === 'drip' ? makeDrip(scene, p, { liftA: lift(...p.a), liftB: lift(...p.b), level: getQuality(), style: decor.portal, still: reducedMotion() }) : p.tube ? buildTube(scene, p, style, i, lift(...p.a)) : null));
 
   // portales: entrada morada y salida naranja, con espiral de plasma y luz que tiembla (o los colores del tema:
   // decor.portal, p. ej. el gol del estadio en azul y oro)
@@ -723,7 +728,9 @@ export function buildCourse(scene, course, theme) {
           // El Barco del Kraken: el mar, el kraken y sus tentáculos de fuera (null en los demás modelos)
           ?? darVidaBarco(model.root, course, theme, { level: wallLevel, still: reducedMotion() })
           // La Fortaleza de los Espectros: mar, tormenta, niebla, llamas y espectros (null en los demás modelos)
-          ?? darVidaFortaleza(model.root, course, theme, { level: wallLevel, still: reducedMotion() });
+          ?? darVidaFortaleza(model.root, course, theme, { level: wallLevel, still: reducedMotion() })
+          // La Gran Operación: la bilis que hierve, el pulso, la respiración, el monitor y el suero (null en los demás modelos)
+          ?? darVidaOperacion(model.root, course, { level: wallLevel, still: reducedMotion() });
         // carrera: el suelo del glb (casi toda la pantalla) con el PCF de 5 lecturas en vez de 17 (lightPcf.js)
         if (course.race) model?.root.traverse((o) => o.isMesh && [].concat(o.material).forEach(useLightPcf));
       } catch (err) {
