@@ -1,8 +1,8 @@
 {
  "name": "La Plaza de Las Ventas",
  "tip": "Sal del burladero por la izquierda o por la derecha. Cruza los medios entre toros y banderillas, o rodea por el callejón: más largo, pero sin toros. El capote rosa lanza la bola. Pasa la Puerta Grande con la muleta levantada y busca el hoyo fuera, junto a la fachada",
- "par": 11,
- "maxStrokes": 24,
+ "par": 8,
+ "maxStrokes": 22,
  "theme": "ventas",
  "mapsOnly": true,
  "minimap": true,
@@ -478,6 +478,12 @@
    "d": 1.8
   },
   {
+   "x": -8.6,
+   "z": -2.4,
+   "w": 1.6,
+   "d": 1.4
+  },
+  {
    "x": 1.4,
    "z": -18.2,
    "w": 3,
@@ -511,7 +517,7 @@
     0,
     -1
    ],
-   "speed": 10
+   "speed": 6.5
   }
  ],
  "waypoints": [

@@ -74,7 +74,7 @@ toro = lambda x, z, eje, rango, vel, fase: dict(x=x, z=z, w=1.9 if eje == 'x' el
 hoyo = dict(
     name='La Plaza de Las Ventas',
     tip='Sal del burladero por la izquierda o por la derecha. Cruza los medios entre toros y banderillas, o rodea por el callejón: más largo, pero sin toros. El capote rosa lanza la bola. Pasa la Puerta Grande con la muleta levantada y busca el hoyo fuera, junto a la fachada',
-    par=11, maxStrokes=24, theme='ventas', mapsOnly=True, minimap=True, roundWalls=True, aimYaw=0,
+    par=8, maxStrokes=22, theme='ventas', mapsOnly=True, minimap=True, roundWalls=True, aimYaw=0,
     tee=list(SALIDA), cup=list(HOYO),
     outline=contorno, walls=muros,
     ramps=[SALTO],
@@ -83,8 +83,8 @@ hoyo = dict(
     movers=[toro(0, 11.2, 'x', 4.2, 0.9, 0), toro(-5.2, 5.4, 'z', 2.4, 0.8, 1.5), toro(0.6, 2.2, 'x', 3.6, 1.0, 2.4)],
     spinners=[dict(x=4.8, z=7.2, len=2.8, speed=0.9, half=0.09), dict(x=-4.4, z=-0.6, len=2.4, speed=-1.0, half=0.09), dict(x=-5.6, z=-20.6, len=2.4, speed=0.8, half=0.09)],
     bumpers=[dict(x=x, z=z, r=0.3) for x, z in ((3.2, -15.5), (5.6, -19), (-8.6, -18.6), (-5.2, -16.2))],
-    sand=[dict(x=x, z=z, w=w, d=d) for x, z, w, d in ((0.2, 6.8, 3.4, 2), (6.4, 1.6, 2.4, 1.8), (-7.6, 9.6, 2.2, 1.8), (1.4, -18.2, 3, 1.8), (-9.4, -21.4, 2, 1.8))],
-    boosts=[dict(x=0, z=-2.4, w=1.6, d=1.4, dir=[0, -1], speed=9), dict(x=-11.99, z=6, w=1.5, d=1.6, dir=[0, -1], speed=10)],
+    sand=[dict(x=x, z=z, w=w, d=d) for x, z, w, d in ((0.2, 6.8, 3.4, 2), (6.4, 1.6, 2.4, 1.8), (-7.6, 9.6, 2.2, 1.8), (-8.6, -2.4, 1.6, 1.4), (1.4, -18.2, 3, 1.8), (-9.4, -21.4, 2, 1.8))],
+    boosts=[dict(x=0, z=-2.4, w=1.6, d=1.4, dir=[0, -1], speed=9), dict(x=-11.99, z=6, w=1.5, d=1.6, dir=[0, -1], speed=6.5)],
     # los siguen los rivales: por los medios
     waypoints=[[1, 16.6], [2.4, 14.4], [3.2, 9.4], [2.8, 4.4], [0, -1], [0, -7], [0, -12.4], [-1.2, -17.5], [-1.3, -20.7], [-3.8, -22.4], [-7, -17.4]],
 )
