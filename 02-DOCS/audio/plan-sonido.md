@@ -84,6 +84,132 @@ Length: about 90 seconds. Mix: punchy, clear mids so impacts and crowd cheers cu
 vocals, lyrics, choir, dark or ominous tones, sirens, long silences, abrupt ending, off-key notes
 ```
 
+## Música de los mapas: prompts Lyria para sustituir una pista
+
+Desde 2026-12-31 siete mapas llevan una pista grabada: canon, runas, estanque, santuario, selva, roble y volcan. Los otros
+cinco siguen por código (`src/game/audio/pieces/`). Estos prompts sirven para cambiar alguna. Cada uno se pega entero y va en inglés, que es como mejor responde el modelo.
+
+- **Modelo:** Lyria 3 Pro, el de pistas largas. El modelo Clip solo da 30 segundos.
+- **Entrega:** añadir la canción a `SONGS` en `scripts/make-music-loop.mjs` (primer golpe y punto de vuelta) y ejecutarlo:
+  recorta, iguala el volumen y escribe `public/audio/music/<id>.mp3`. Después, poner sus segundos en `RECORDED`
+  (`src/game/audio.js`) y quitar el id de las pistas por código.
+- **Bucle:** no hace falta que la canción sea un bucle perfecto; el script pone la cola del final debajo del principio.
+- **Voces:** los prompts con coro piden vocales sin letra. Por eso dicen «wordless» y no «no vocals».
+
+### canon · El Gran Cañón
+```
+Create an 80-second instrumental. Original spaghetti-western desert theme, 108 BPM, D minor, galloping rhythm.
+Lead: a lonely human whistle with natural vibrato, answered by a twangy baritone electric guitar with spring reverb and tremolo.
+Support: strummed nylon guitar, muted banjo, upright bass, dry hand claps, woodblock hooves, one distant church bell.
+Mood: golden late afternoon, wide open canyon, patient duel tension with a smile.
+[00:00] whistle over sparse guitar. [00:18] gallop enters, main theme. [00:40] electric guitar takes a contrasting theme with distant wordless choir. [01:00] whistle and guitar together. [01:14] thins out to the opening texture so it loops.
+Dry, uncluttered mix with room for sound effects. No lyrics.
+```
+
+### mansion · La Mansión Encantada
+```
+Create a 75-second instrumental. Original mischievous haunted-house waltz in 3/4, 150 BPM, C minor.
+Lead: harpsichord with playful chromatic turns, doubled by celesta. Support: pizzicato strings, bouncing double bass, small pipe organ, xylophone bone rattles, bassoon.
+Mood: spooky but funny, moonlit graveyard, creaking doors, sneaky footsteps, never horror.
+[00:00] tiptoe pizzicato and celesta. [00:14] harpsichord theme. [00:36] pipe organ takes a grander contrasting theme. [00:56] theme returns with everyone, comic pauses. [01:10] tiptoes back to the opening so it loops.
+Tight, dry chamber mix. No vocals.
+```
+
+### volcan · Dentro del Volcán
+```
+Create an 80-second instrumental. Original dark adventure march inside a volcano, 92 BPM, C minor with Phrygian colour.
+Lead: low brass (trombones, tuba, French horns). Support: taiko and bass drums, struck anvil, low string ostinato, deep wordless male choir at the climax.
+Mood: heat, danger, forward motion, heroic rather than frightening.
+[00:00] drums and low strings. [00:16] brass theme. [00:40] quieter lava-tube section, strings and distant metal. [00:56] full theme with choir. [01:12] falls back to drums so it loops.
+Powerful but controlled, no sudden volume jumps. No lyrics.
+```
+
+### selva · El Templo de la Selva
+```
+Create an 80-second instrumental. Original jungle exploration theme, 112 BPM, G Dorian moving to major.
+Lead: wooden flutes and marimba, then a warm French horn. Support: congas, log drums, shakers, kalimba, plucked bass, light strings.
+Mood: bright midday, curiosity, discovering a sandstone temple by a lagoon.
+[00:00] hand percussion and kalimba. [00:14] flute and marimba theme. [00:36] horn opens a broad heroic theme over strings. [00:58] flute theme returns with counter-melody. [01:12] back to percussion so it loops.
+Organic, airy mix, percussion not too loud. No vocals.
+```
+
+### santuario · El Santuario Celestial
+```
+Create a 90-second instrumental. Original solemn celestial theme, 66 BPM, D major with modal touches, one long crescendo.
+Lead: solo cello, later violins an octave higher. Support: harp arpeggios, warm string pad, wordless mixed choir, soft timpani.
+Mood: golden sunrise over a sea of clouds, serene, noble, hopeful.
+[00:00] harp and distant choir. [00:18] cello theme. [00:42] violins take the theme, choir grows. [01:04] radiant peak. [01:18] recedes to harp so it loops.
+Spacious cathedral reverb, smooth dynamics. No lyrics.
+```
+
+### orbital · La Estación Orbital
+```
+Create a 90-second instrumental. Original weightless space ambient theme, 72 BPM, A minor to C major.
+Lead: expressive vintage analog synth with slow vibrato. Support: soft pipe organ, ticking clock pulse, delayed synth arpeggio, deep sub bass, airy pads.
+Mood: calm awe, Earth turning below, hard sunlight, silence.
+[00:00] ticking pulse and pad. [00:20] synth lead. [00:46] organ crescendo. [01:06] lead returns, higher. [01:20] fades to the pulse so it loops.
+Wide, clean, gentle highs. No vocals, no heavy drums.
+```
+
+### glaciar · El Glaciar
+```
+Create a 75-second instrumental. Original crystalline winter theme, 76 BPM, E minor to G major.
+Lead: celesta with music-box clarity. Support: glockenspiel, harp, muted strings, soft wordless children's choir, sparse sleigh bells.
+Mood: cold clear morning, snow light, delicate wonder.
+[00:00] celesta alone. [00:14] theme with harp. [00:36] strings and choir open a warmer second theme. [00:56] celesta theme returns. [01:08] dissolves so it loops.
+Delicate, no piercing highs. No lyrics.
+```
+
+### roble · El Viejo Roble
+```
+Create a 75-second instrumental. Original cheerful countryside folk tune, 116 BPM, D major, lilting dance feel.
+Lead: tin whistle, then fiddle. Support: fingerpicked acoustic guitar, mandolin, accordion drone, light bodhran, upright bass.
+Mood: sunny meadow, old oak, picnic, friendly and unhurried.
+[00:00] guitar intro. [00:10] whistle tune. [00:32] fiddle answers with a second tune. [00:52] both together. [01:08] guitar alone so it loops.
+Warm, intimate acoustic recording. No vocals.
+```
+
+### nubes · Islas en las Nubes
+```
+Create a 75-second instrumental. Original airy waltz in 3/4, 138 BPM, F major.
+Lead: felt piano, then accordion. Support: pizzicato and light legato strings, double bass, glockenspiel touches, clarinet counter-melody.
+Mood: floating islands, breeze, nostalgic smile, gentle flight.
+[00:00] piano alone. [00:12] waltz theme. [00:34] accordion and strings swirl in a brighter second theme. [00:54] theme returns full. [01:08] piano alone so it loops.
+Light and dancing, soft dynamics. No vocals.
+```
+
+### galaxia · La Galaxia Arcoíris
+```
+Create an 80-second instrumental. Original cosmic disco-funk, 112 BPM, E Dorian.
+Lead: bright retro analog synth hook. Support: slap-tinged electric bass, clean wah rhythm guitar, clavinet, tight drums with claps, sparkling arpeggios, string-machine pads.
+Mood: rainbow road through deep space, colourful, confident, fun.
+[00:00] bass and drums groove. [00:16] synth hook. [00:36] spacey breakdown with pads and arpeggio. [00:52] hook returns with harmony. [01:12] groove only so it loops.
+Punchy, clear mids for sound effects. No vocals.
+```
+
+### runas · El Umbral Rúnico
+```
+Create an 85-second instrumental. Original mysterious lullaby in 3/4, 84 BPM, B minor.
+Lead: a soft wordless female hum, close and fragile. Support: low strings, solo viola, distant frame drum, hammered dulcimer, bowed metal shimmer.
+Mood: ruined stones in a night forest, cold moon, glowing runes, ancient but not hostile.
+[00:00] low strings and drum. [00:14] hummed lullaby. [00:38] viola and dulcimer darker second theme. [01:00] hum returns over full strings. [01:16] fades to drum so it loops.
+Intimate, dark, soft highs. No lyrics.
+```
+
+### estanque · El Estanque de las Luciérnagas
+```
+Create an 85-second instrumental. Original tranquil Japanese garden night piece, 69 BPM, D pentatonic with gentle major-seventh harmony.
+Lead: koto, then shakuhachi with breathy bends. Support: soft felt piano, light strings, small bells, very sparse low drum.
+Mood: summer night, paper lanterns, koi pond, fireflies, stillness.
+[00:00] koto and bells. [00:16] koto theme with piano. [00:40] shakuhachi sings a second theme. [01:02] both together. [01:16] single koto notes so it loops.
+Lots of silence and space, natural reverb. No vocals.
+```
+
+### Negative prompt para todos
+```
+lyrics, spoken words, quotations of existing film themes, abrupt ending, long silences, harsh highs, heavy distortion, sudden volume jumps
+```
+
 ## Estado de las fases 2 y 3
 Pendientes: necesitan oír los sonidos reales (no se pueden valorar a ciegas) y los samples siguen
 sin poder descargarse desde el entorno.
