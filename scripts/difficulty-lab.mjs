@@ -10,12 +10,27 @@
 //   --no-portal i    prohíbe el portal i (repetible)
 //   --no-loop i      prohíbe el looping i (repetible)
 //   --zones "nombre:x0,z0,x1,z1;..."   zonas para el reparto de golpes (si no, por punto de paso más cercano)
+//   --tag "nombre:x0,z0,x1,z1"   anota (sin prohibir nada) que la bola pasa por ese rectángulo. Repetible; varios
+//                    rectángulos con el mismo nombre son un solo sitio. No cambia las partidas. Si está dentro de dos
+//                    rectángulos cuenta el primero de la línea de órdenes. En un tubo, un looping o en el aire no anota.
+//   --fork "nombre:arriesgada,segura[@x0,z0,x1,z1]"   compara dos rutas (nombres de --tag); tras @, el rectángulo del
+//                    tramo. Repetible. Ver «Rutas» más abajo.
 //   --cell m         tamaño de la celda de posiciones (según el área, 0.8 a 1.3). 1.5 = tanteo rápido
 //   --yaws N / --powers N   direcciones (64) y potencias (12) que prueba desde cada celda
 //   --workers N      hilos (nº de núcleos)
 //   --json fichero   hoyo suelto en JSON (prototipo) en vez de buscarlo en COURSES
 //   --no-cache       no usar la caché de tiros
 // Para FORZAR un atajo o una ruta, prohíbe las otras (como en scripts/route-planner.mjs).
+//
+// Rutas (--fork). Se marca con --tag el medio de cada ruta, con sus fosos, sin que se pisen y sin llegar a la salida
+// común (una bola que rebota después y vuelve a entrar en la marca cambiaría la cuenta):
+//   ruta de una partida = el último sitio de los dos por el que pasa en un golpe que no se pierde (la última que
+//     completa: es la que la lleva a la salida).
+//   caída en una ruta = golpe perdido cuyo último sitio marcado, antes de caer, es de esa ruta (la haya elegido o no).
+//   total = golpes de toda la partida. «Limpia» = partidas de esa ruta sin ninguna caída en ella.
+//   tramo = golpes que se dan desde dentro del rectángulo de después de @, caídas incluidas.
+//   ahorro = media de TODAS las de la segura menos media de las limpias de la arriesgada (total y tramo), con su error
+//     típico (e.t.): con pocas partidas por ruta, una diferencia menor que 2 e.t. no dice nada.
 //
 // Cómo juega:
 // 1) Tabla de tiros: desde cada celda alcanzable prueba yaws x powers golpes. Se guarda en caché (carpeta temporal,
@@ -72,11 +87,19 @@ const gauss = (rng) => Math.sqrt(-2 * Math.log(rng() || 1e-12)) * Math.cos(TWO_P
 // ---------- un golpe ----------
 function makeSim(course, rules) {
   const segs = segmentsOf(course);
-  const { avoid, noRamp, noPortal, noLoop } = rules;
-  const stats = { lost: false, used: [] };
+  const { avoid, noRamp, noPortal, noLoop, tags = [] } = rules;
+  const stats = { lost: false, used: [], tags: [] };
   const inAvoid = (x, z) => {
     for (const [x0, z0, x1, z1] of avoid) if (x > x0 && x < x1 && z > z0 && z < z1) return true;
     return false;
+  };
+  /** Apunta el sitio (--tag) por el que pasa la bola, si cambia. Solo mira: no toca la bola ni el azar. */
+  const mark = (x, z) => {
+    for (const { name, rect: [x0, z0, x1, z1] } of tags) {
+      if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+      if (stats.tags[stats.tags.length - 1] !== name) stats.tags.push(name);
+      return;
+    }
   };
   /** Tira desde (x, z) en el momento t. Devuelve la bola parada; .sunk, y en stats si se ha perdido y por dónde pasó. */
   const shoot = (x, z, yaw, power, t) => {
@@ -84,11 +107,14 @@ function makeSim(course, rules) {
     const ball = { x, z, vx: v.vx, vz: v.vz };
     stats.lost = false;
     stats.used.length = 0;
+    stats.tags.length = 0;
     let banned = false;
     for (let i = 0; i < 120 * 25 && isMoving(ball); i++) {
       const r = step(course, segs, ball, t + i * DT, DT);
       if (r.sunk) return { x: ball.x, z: ball.z, sunk: true };
       if (r.lava) stats.lost = true;
+      // al caer, r.lava es el sitio de la caída (la bola ya ha vuelto al del golpe)
+      if (tags.length && !ball.track && !ball.air) r.lava ? mark(r.lava[0], r.lava[1]) : mark(ball.x, ball.z);
       if (r.launch) {
         stats.used.push(`rampa ${r.ramp}`);
         if (noRamp.includes(r.ramp)) banned = true;
@@ -304,7 +330,7 @@ function playGame(course, sim, table, game, opt) {
     const power = Math.min(1, Math.max(MIN_POWER, shot.power * (1 + gauss(rng) * sp * k)));
     const r = sim.shoot(x, z, yaw, power, rng() * 120);
     strokes++;
-    path.push([x, z, sim.stats.lost ? 1 : 0]);
+    path.push([x, z, sim.stats.lost ? 1 : 0, [...sim.stats.tags]]);
     if (sim.stats.lost) lost++;
     else for (const u of sim.stats.used) used.add(u);
     sunk = r.sunk;
@@ -318,14 +344,24 @@ function playGame(course, sim, table, game, opt) {
 
 // ---------- hilo principal ----------
 function parseArgs(argv) {
-  const o = { games: 600, seed: 1, noise: 1, avoid: [], noRamp: [], noPortal: [], noLoop: [], zones: null, cell: 0, yaws: 64, powers: 12, workers: os.availableParallelism?.() ?? os.cpus().length, json: null, cache: true, name: null };
+  const o = { games: 600, seed: 1, noise: 1, avoid: [], noRamp: [], noPortal: [], noLoop: [], tags: [], forks: [], zones: null, cell: 0, yaws: 64, powers: 12, workers: os.availableParallelism?.() ?? os.cpus().length, json: null, cache: true, name: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--avoid') o.avoid.push(argv[++i].split(',').map(Number));
     else if (a === '--no-ramp') o.noRamp.push(Number(argv[++i]));
     else if (a === '--no-portal') o.noPortal.push(Number(argv[++i]));
     else if (a === '--no-loop') o.noLoop.push(Number(argv[++i]));
-    else if (a === '--no-cache') o.cache = false;
+    else if (a === '--tag') {
+      const [name, rect] = argv[++i].split(':');
+      const [x0, z0, x1, z1] = (rect ?? '').split(',').map(Number);
+      if (![x0, z0, x1, z1].every(Number.isFinite)) throw new Error(`--tag mal escrito: ${argv[i]}`);
+      o.tags.push({ name, rect: [Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)] });
+    } else if (a === '--fork') {
+      const [name, routes] = argv[++i].split(':');
+      const [pair, leg] = (routes ?? '').split('@'), [risky, safe] = pair.split(',');
+      if (!risky || !safe) throw new Error(`--fork mal escrito: ${argv[i]}`);
+      o.forks.push({ name, risky, safe, leg: leg?.split(',').map(Number) ?? null });
+    } else if (a === '--no-cache') o.cache = false;
     else if (a === '--zones') {
       o.zones = argv[++i].split(';').filter(Boolean).map((s) => {
         const [name, rect] = s.split(':');
@@ -336,6 +372,7 @@ function parseArgs(argv) {
     else if (a.startsWith('--')) throw new Error(`opción desconocida: ${a}`);
     else o.name = a;
   }
+  for (const f of o.forks) for (const k of [f.risky, f.safe]) if (!o.tags.some((t) => t.name === k)) throw new Error(`--fork ${f.name}: falta --tag "${k}:..."`);
   return o;
 }
 
@@ -502,7 +539,7 @@ async function main() {
   }
   const rules = { avoid: o.avoid, noRamp: o.noRamp, noPortal: o.noPortal, noLoop: o.noLoop };
   const segs = segmentsOf(course);
-  const pool = new Pool(Math.max(1, o.workers), { course, rules, seed: o.seed, yaws: o.yaws, powers: o.powers });
+  const pool = new Pool(Math.max(1, o.workers), { course, rules: { ...rules, tags: o.tags }, seed: o.seed, yaws: o.yaws, powers: o.powers });
 
   const dir = path.join(os.tmpdir(), 'difficulty-lab');
   // solo lo que mueve la bola: cambiar el decorado, el tema o los waypoints no invalida la caché
@@ -559,6 +596,43 @@ function zoneOf(course, o, x, z) {
   return best;
 }
 
+/** Una partida en una bifurcación: ruta que la lleva a la salida, caídas por ruta y golpes del tramo. */
+function forkOf(f, g) {
+  const falls = { [f.risky]: 0, [f.safe]: 0 };
+  let route = null, leg = 0;
+  g.path.forEach(([x, z, lost, tags]) => {
+    if (f.leg && x >= f.leg[0] && x <= f.leg[2] && z >= f.leg[1] && z <= f.leg[3]) leg++;
+    const mine = tags.filter((t) => t === f.risky || t === f.safe);
+    if (!mine.length) return;
+    if (lost) falls[mine[mine.length - 1]]++;
+    else route = mine[mine.length - 1];
+  });
+  return { route, falls, leg, strokes: g.strokes };
+}
+
+function reportFork(f, games) {
+  const all = games.map((g) => forkOf(f, g)), done = all.filter((g) => g.route);
+  const stat = (list, k) => {
+    const m = list.reduce((a, g) => a + g[k], 0) / list.length;
+    return { m, se2: list.reduce((a, g) => a + (g[k] - m) ** 2, 0) / Math.max(1, list.length - 1) / list.length };
+  };
+  const line = (label, list) => (list.length ? `${label.padEnd(20)} total ${stat(list, 'strokes').m.toFixed(2)}${f.leg ? `  tramo ${stat(list, 'leg').m.toFixed(2)}` : ''}  (${list.length} partidas)` : `${label.padEnd(20)} (0 partidas)`);
+  console.log(`  bifurcación «${f.name}»: ${done.length} de ${games.length} partidas la superan`);
+  for (const k of [f.risky, f.safe]) {
+    const mine = done.filter((g) => g.route === k), clean = mine.filter((g) => !g.falls[k]);
+    console.log(`    ${k}: ${((100 * mine.length) / Math.max(1, done.length)).toFixed(1)} %   caídas por partida ${(all.reduce((a, g) => a + g.falls[k], 0) / games.length).toFixed(2)}   partidas con alguna caída aquí ${((100 * all.filter((g) => g.falls[k]).length) / games.length).toFixed(1)} %`);
+    console.log(`      ${line('todas', mine)}`);
+    console.log(`      ${line('limpias (sin caer)', clean)}`);
+  }
+  const safe = done.filter((g) => g.route === f.safe), clean = done.filter((g) => g.route === f.risky && !g.falls[f.risky]);
+  if (!safe.length || !clean.length) return;
+  const save = (k) => {
+    const a = stat(safe, k), b = stat(clean, k);
+    return `${(a.m - b.m).toFixed(2)} (e.t. ${Math.sqrt(a.se2 + b.se2).toFixed(2)})`;
+  };
+  console.log(`    ahorro de «${f.risky}» limpia frente a «${f.safe}»: ${save('strokes')} golpes en total${f.leg ? `, ${save('leg')} en el tramo` : ''}`);
+}
+
 function report(course, o, games, expected, secs) {
   const n = games.length, max = maxStrokesOf(course);
   const s = games.map((g) => g.strokes).sort((a, b) => a - b);
@@ -579,6 +653,7 @@ function report(course, o, games, expected, secs) {
     console.log('  partidas que pasan por (sin caída) y su media:');
     for (const [u, list] of [...used].sort()) console.log(`    ${u.padEnd(10)} ${pct(list.length).padStart(7)}  media ${(list.reduce((a, b) => a + b, 0) / list.length).toFixed(2)}`);
   }
+  for (const f of o.forks) reportFork(f, games);
   const zones = new Map();
   for (const g of games) {
     for (const [x, z, lost] of g.path) {

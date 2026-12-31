@@ -1,0 +1,522 @@
+LA TUMBA DEL FARAÓN: medidas de dificultad
+Fecha: 2026-12-31
+Trazado: 01-TOOLS/blender/tumba/trazado.json (sha256 d0d9fc97c9f4be66, con finales de línea LF; 392f5452f54e8733 en disco, con CRLF)
+Las partidas las juega un simulador (scripts/difficulty-lab.mjs), no personas. Los puntos separan los decimales.
+«e.t.» es el error típico de la diferencia: cuánto puede cambiar por azar.
+
+RESUMEN 6000 PARTIDAS
+Semilla 11, mismo trazado y mismas marcas (--games 6000 --seed 11). La lanzó la sesión principal; aquí solo está su resumen.
+media = 11.34
+sin = 1.3
+recto = 54.9
+rodeo = 45.1
+cobra = 47.9
+puente = 52.1
+a_recto = 0.50   (e.t. 0.10)
+a_cobra = 0.81   (e.t. 0.09)
+
+AVISO: con 400 partidas y semilla 2, el paso recto ahorra 0.16 golpes: fuera de lo pedido (0.3 a 1.5). El error típico de esa
+cifra es 0.38, y la medida de 6000 partidas da 0.50. El trazado se eligió con partidas de otras semillas y varias pruebas previas.
+
+====================================================================================================
+Medida, semilla 1
+$ node scripts/difficulty-lab.mjs --json 01-TOOLS/blender/tumba/trazado.json --no-cache --tag recto:6,-5,12.2,2 --tag rodeo:12.4,-5.5,19.5,2.5 --tag cobra:-10.8,4.6,-2.4,8.4 --tag puente:-10.8,0.3,-2.4,4.6 --fork arenas:recto,rodeo@5.9,-8.6,19.5,5.7 --fork abismo:cobra,puente@-10.8,0.3,0.9,8.4 --games 400 --seed 1
+«La Tumba del Faraón» — 400 partidas, semilla 1, ruido x1 (33 s)
+  mínimo 5 (el de estas partidas)  media 11.65  mediana 11  p95 18  máximo 22
+  sin embocar en 22 golpes: 1.0 %   llegan a 22 golpes: 1.3 %   bolas perdidas por partida: 1.24
+  reparto: 5:1 6:7 7:24 8:42 9:43 10:54 11:49 12:36 13:45 14:24 15:25 16:13 17:10 18:7 19:4 20:7 21:4 22:5
+  partidas que pasan por (sin caída) y su media:
+    portal 0    45.8 %  media 11.51
+  bifurcación «arenas»: 400 de 400 partidas la superan
+    recto: 53.3 %   caídas por partida 0.45   partidas con alguna caída aquí 26.3 %
+      todas                total 11.70  tramo 5.96  (213 partidas)
+      limpias (sin caer)   total 10.82  tramo 5.30  (128 partidas)
+    rodeo: 46.8 %   caídas por partida 0.00   partidas con alguna caída aquí 0.0 %
+      todas                total 11.59  tramo 6.02  (187 partidas)
+      limpias (sin caer)   total 11.59  tramo 6.02  (187 partidas)
+    ahorro de «recto» limpia frente a «rodeo»: 0.77 (e.t. 0.39) golpes en total, 0.72 (e.t. 0.31) en el tramo
+  bifurcación «abismo»: 399 de 400 partidas la superan
+    cobra: 45.6 %   caídas por partida 0.40   partidas con alguna caída aquí 27.0 %
+      todas                total 11.49  tramo 0.95  (182 partidas)
+      limpias (sin caer)   total 10.45  tramo 0.63  (114 partidas)
+    puente: 54.4 %   caídas por partida 0.36   partidas con alguna caída aquí 25.0 %
+      todas                total 11.73  tramo 1.25  (217 partidas)
+      limpias (sin caer)   total 10.77  tramo 0.91  (150 partidas)
+    ahorro de «cobra» limpia frente a «puente»: 1.28 (e.t. 0.33) golpes en total, 0.62 (e.t. 0.10) en el tramo
+  golpes por partida según dónde se dan (y caídas):
+    salida                   1.08  (caídas 0.00)
+    punto 0 (-11.8, -7.1)    0.22  (caídas 0.00)
+    punto 1 (-8.7, -7.1)     0.11  (caídas 0.00)
+    punto 2 (-4.6, -6.35)    0.25  (caídas 0.00)
+    punto 3 (-0.6, -7.85)    0.33  (caídas 0.00)
+    punto 5 (8.8, -7.1)      1.99  (caídas 0.45)
+    punto 6 (16.5, -6.9)     0.10  (caídas 0.00)
+    punto 7 (16.3, -4.3)     0.13  (caídas 0.00)
+    punto 8 (15.7, -1.9)     0.55  (caídas 0.00)
+    punto 9 (16.7, 0.9)      0.26  (caídas 0.00)
+    punto 10 (16.4, 3.9)     0.91  (caídas 0.04)
+    punto 11 (8.6, 4.3)      2.40  (caídas 0.28)
+    punto 12 (-0.6, 3.4)     1.50  (caídas 0.47)
+    punto 13 (-10.9, 3.4)    0.29  (caídas 0.00)
+    hoyo                     1.51  (caídas 0.01)
+
+====================================================================================================
+Medida, semilla 2
+$ node scripts/difficulty-lab.mjs --json 01-TOOLS/blender/tumba/trazado.json --no-cache --tag recto:6,-5,12.2,2 --tag rodeo:12.4,-5.5,19.5,2.5 --tag cobra:-10.8,4.6,-2.4,8.4 --tag puente:-10.8,0.3,-2.4,4.6 --fork arenas:recto,rodeo@5.9,-8.6,19.5,5.7 --fork abismo:cobra,puente@-10.8,0.3,0.9,8.4 --games 400 --seed 2
+«La Tumba del Faraón» — 400 partidas, semilla 2, ruido x1 (31 s)
+  mínimo 5 (el de estas partidas)  media 11.57  mediana 11  p95 19  máximo 22
+  sin embocar en 22 golpes: 2.0 %   llegan a 22 golpes: 3.0 %   bolas perdidas por partida: 1.34
+  reparto: 5:1 6:7 7:21 8:44 9:58 10:59 11:43 12:29 13:41 14:23 15:19 16:18 17:9 18:6 19:4 20:6 22:12
+  partidas que pasan por (sin caída) y su media:
+    portal 0    39.8 %  media 11.38
+  bifurcación «arenas»: 400 de 400 partidas la superan
+    recto: 56.8 %   caídas por partida 0.46   partidas con alguna caída aquí 29.0 %
+      todas                total 11.93  tramo 6.21  (227 partidas)
+      limpias (sin caer)   total 10.93  tramo 5.15  (136 partidas)
+    rodeo: 43.3 %   caídas por partida 0.00   partidas con alguna caída aquí 0.0 %
+      todas                total 11.10  tramo 5.65  (173 partidas)
+      limpias (sin caer)   total 11.10  tramo 5.65  (173 partidas)
+    ahorro de «recto» limpia frente a «rodeo»: 0.16 (e.t. 0.38) golpes en total, 0.49 (e.t. 0.29) en el tramo
+  bifurcación «abismo»: 398 de 400 partidas la superan
+    cobra: 39.7 %   caídas por partida 0.41   partidas con alguna caída aquí 27.0 %
+      todas                total 11.34  tramo 0.93  (158 partidas)
+      limpias (sin caer)   total 10.45  tramo 0.50  (106 partidas)
+    puente: 60.3 %   caídas por partida 0.45   partidas con alguna caída aquí 31.0 %
+      todas                total 11.63  tramo 1.30  (240 partidas)
+      limpias (sin caer)   total 10.60  tramo 0.99  (151 partidas)
+    ahorro de «cobra» limpia frente a «puente»: 1.18 (e.t. 0.36) golpes en total, 0.80 (e.t. 0.09) en el tramo
+  golpes por partida según dónde se dan (y caídas):
+    salida                   1.09  (caídas 0.00)
+    punto 0 (-11.8, -7.1)    0.24  (caídas 0.00)
+    punto 1 (-8.7, -7.1)     0.10  (caídas 0.00)
+    punto 2 (-4.6, -6.35)    0.26  (caídas 0.00)
+    punto 3 (-0.6, -7.85)    0.29  (caídas 0.00)
+    punto 4 (3.4, -7.1)      0.01  (caídas 0.00)
+    punto 5 (8.8, -7.1)      2.04  (caídas 0.44)
+    punto 6 (16.5, -6.9)     0.08  (caídas 0.00)
+    punto 7 (16.3, -4.3)     0.10  (caídas 0.00)
+    punto 8 (15.7, -1.9)     0.53  (caídas 0.00)
+    punto 9 (16.7, 0.9)      0.19  (caídas 0.00)
+    punto 10 (16.4, 3.9)     0.73  (caídas 0.04)
+    punto 11 (8.6, 4.3)      2.60  (caídas 0.32)
+    punto 12 (-0.6, 3.4)     1.51  (caídas 0.52)
+    punto 13 (-10.9, 3.4)    0.34  (caídas 0.01)
+    hoyo                     1.47  (caídas 0.01)
+
+====================================================================================================
+Contraste sin el paso recto, semilla 1
+$ node scripts/difficulty-lab.mjs --json 01-TOOLS/blender/tumba/trazado.json --no-cache --tag recto:6,-5,12.2,2 --tag rodeo:12.4,-5.5,19.5,2.5 --tag cobra:-10.8,4.6,-2.4,8.4 --tag puente:-10.8,0.3,-2.4,4.6 --fork arenas:recto,rodeo@5.9,-8.6,19.5,5.7 --fork abismo:cobra,puente@-10.8,0.3,0.9,8.4 --games 400 --seed 1 --avoid 7.6,-3,9.7,-1
+«La Tumba del Faraón» — 400 partidas, semilla 1, ruido x1, --avoid 7.6,-3,9.7,-1 (34 s)
+  mínimo 6 (el de estas partidas)  media 11.59  mediana 11  p95 18  máximo 22
+  sin embocar en 22 golpes: 2.5 %   llegan a 22 golpes: 3.0 %   bolas perdidas por partida: 0.79
+  reparto: 6:3 7:23 8:34 9:55 10:67 11:52 12:46 13:33 14:16 15:20 16:13 17:10 18:8 19:4 20:3 21:1 22:12
+  partidas que pasan por (sin caída) y su media:
+    portal 0    51.8 %  media 11.37
+  bifurcación «arenas»: 400 de 400 partidas la superan
+    recto: 4.8 %   caídas por partida 0.03   partidas con alguna caída aquí 3.0 %
+      todas                total 16.63  tramo 10.95  (19 partidas)
+      limpias (sin caer)   total 16.33  tramo 10.50  (18 partidas)
+    rodeo: 95.3 %   caídas por partida 0.00   partidas con alguna caída aquí 0.0 %
+      todas                total 11.34  tramo 5.68  (381 partidas)
+      limpias (sin caer)   total 11.34  tramo 5.68  (381 partidas)
+    ahorro de «recto» limpia frente a «rodeo»: -4.99 (e.t. 0.89) golpes en total, -4.82 (e.t. 0.92) en el tramo
+  bifurcación «abismo»: 394 de 400 partidas la superan
+    cobra: 52.8 %   caídas por partida 0.35   partidas con alguna caída aquí 23.3 %
+      todas                total 11.42  tramo 0.68  (208 partidas)
+      limpias (sin caer)   total 10.74  tramo 0.52  (147 partidas)
+    puente: 47.2 %   caídas por partida 0.39   partidas con alguna caída aquí 27.3 %
+      todas                total 11.45  tramo 1.15  (186 partidas)
+      limpias (sin caer)   total 10.47  tramo 0.86  (119 partidas)
+    ahorro de «cobra» limpia frente a «puente»: 0.70 (e.t. 0.34) golpes en total, 0.62 (e.t. 0.09) en el tramo
+  golpes por partida según dónde se dan (y caídas):
+    salida                   1.11  (caídas 0.00)
+    punto 0 (-11.8, -7.1)    0.20  (caídas 0.00)
+    punto 1 (-8.7, -7.1)     0.12  (caídas 0.00)
+    punto 2 (-4.6, -6.35)    0.28  (caídas 0.00)
+    punto 3 (-0.6, -7.85)    0.32  (caídas 0.00)
+    punto 5 (8.8, -7.1)      0.93  (caídas 0.01)
+    punto 6 (16.5, -6.9)     0.29  (caídas 0.00)
+    punto 7 (16.3, -4.3)     0.26  (caídas 0.00)
+    punto 8 (15.7, -1.9)     1.12  (caídas 0.00)
+    punto 9 (16.7, 0.9)      0.49  (caídas 0.00)
+    punto 10 (16.4, 3.9)     1.17  (caídas 0.06)
+    punto 11 (8.6, 4.3)      2.12  (caídas 0.33)
+    punto 12 (-0.6, 3.4)     1.35  (caídas 0.37)
+    punto 13 (-10.9, 3.4)    0.27  (caídas 0.01)
+    hoyo                     1.56  (caídas 0.00)
+
+====================================================================================================
+Contraste sin el paso recto, semilla 2
+$ node scripts/difficulty-lab.mjs --json 01-TOOLS/blender/tumba/trazado.json --no-cache --tag recto:6,-5,12.2,2 --tag rodeo:12.4,-5.5,19.5,2.5 --tag cobra:-10.8,4.6,-2.4,8.4 --tag puente:-10.8,0.3,-2.4,4.6 --fork arenas:recto,rodeo@5.9,-8.6,19.5,5.7 --fork abismo:cobra,puente@-10.8,0.3,0.9,8.4 --games 400 --seed 2 --avoid 7.6,-3,9.7,-1
+«La Tumba del Faraón» — 400 partidas, semilla 2, ruido x1, --avoid 7.6,-3,9.7,-1 (34 s)
+  mínimo 6 (el de estas partidas)  media 11.29  mediana 11  p95 18  máximo 22
+  sin embocar en 22 golpes: 1.0 %   llegan a 22 golpes: 1.5 %   bolas perdidas por partida: 0.84
+  reparto: 6:6 7:19 8:42 9:57 10:73 11:43 12:38 13:38 14:30 15:16 16:15 17:2 18:9 19:3 20:1 21:2 22:6
+  partidas que pasan por (sin caída) y su media:
+    portal 0    48.3 %  media 11.10
+  bifurcación «arenas»: 400 de 400 partidas la superan
+    recto: 3.0 %   caídas por partida 0.03   partidas con alguna caída aquí 2.8 %
+      todas                total 15.17  tramo 10.00  (12 partidas)
+      limpias (sin caer)   total 15.18  tramo 9.91  (11 partidas)
+    rodeo: 97.0 %   caídas por partida 0.00   partidas con alguna caída aquí 0.0 %
+      todas                total 11.18  tramo 5.60  (388 partidas)
+      limpias (sin caer)   total 11.18  tramo 5.60  (388 partidas)
+    ahorro de «recto» limpia frente a «rodeo»: -4.01 (e.t. 0.73) golpes en total, -4.31 (e.t. 0.73) en el tramo
+  bifurcación «abismo»: 398 de 400 partidas la superan
+    cobra: 47.5 %   caídas por partida 0.43   partidas con alguna caída aquí 28.5 %
+      todas                total 10.99  tramo 0.90  (189 partidas)
+      limpias (sin caer)   total 10.35  tramo 0.66  (129 partidas)
+    puente: 52.5 %   caídas por partida 0.38   partidas con alguna caída aquí 29.8 %
+      todas                total 11.47  tramo 1.20  (209 partidas)
+      limpias (sin caer)   total 10.32  tramo 0.93  (130 partidas)
+    ahorro de «cobra» limpia frente a «puente»: 1.12 (e.t. 0.31) golpes en total, 0.54 (e.t. 0.09) en el tramo
+  golpes por partida según dónde se dan (y caídas):
+    salida                   1.07  (caídas 0.00)
+    punto 0 (-11.8, -7.1)    0.26  (caídas 0.00)
+    punto 1 (-8.7, -7.1)     0.10  (caídas 0.00)
+    punto 2 (-4.6, -6.35)    0.25  (caídas 0.00)
+    punto 3 (-0.6, -7.85)    0.28  (caídas 0.01)
+    punto 5 (8.8, -7.1)      0.94  (caídas 0.01)
+    punto 6 (16.5, -6.9)     0.31  (caídas 0.00)
+    punto 7 (16.3, -4.3)     0.23  (caídas 0.00)
+    punto 8 (15.7, -1.9)     1.15  (caídas 0.00)
+    punto 9 (16.7, 0.9)      0.45  (caídas 0.00)
+    punto 10 (16.4, 3.9)     1.07  (caídas 0.04)
+    punto 11 (8.6, 4.3)      1.95  (caídas 0.28)
+    punto 12 (-0.6, 3.4)     1.46  (caídas 0.49)
+    punto 13 (-10.9, 3.4)    0.29  (caídas 0.01)
+    hoyo                     1.49  (caídas 0.01)
+
+====================================================================================================
+Contraste sin el rodeo, semilla 1
+$ node scripts/difficulty-lab.mjs --json 01-TOOLS/blender/tumba/trazado.json --no-cache --tag recto:6,-5,12.2,2 --tag rodeo:12.4,-5.5,19.5,2.5 --tag cobra:-10.8,4.6,-2.4,8.4 --tag puente:-10.8,0.3,-2.4,4.6 --fork arenas:recto,rodeo@5.9,-8.6,19.5,5.7 --fork abismo:cobra,puente@-10.8,0.3,0.9,8.4 --games 400 --seed 1 --avoid 12.9,-3,17,-0.5
+«La Tumba del Faraón» — 400 partidas, semilla 1, ruido x1, --avoid 12.9,-3,17,-0.5 (29 s)
+  mínimo 6 (el de estas partidas)  media 11.76  mediana 11  p95 19  máximo 22
+  sin embocar en 22 golpes: 1.0 %   llegan a 22 golpes: 1.8 %   bolas perdidas por partida: 1.50
+  reparto: 6:9 7:33 8:27 9:46 10:47 11:60 12:39 13:35 14:21 15:21 16:18 17:9 18:12 19:8 20:4 21:4 22:7
+  partidas que pasan por (sin caída) y su media:
+    portal 0    48.0 %  media 11.41
+  bifurcación «arenas»: 400 de 400 partidas la superan
+    recto: 100.0 %   caídas por partida 0.72   partidas con alguna caída aquí 41.8 %
+      todas                total 11.76  tramo 6.25  (400 partidas)
+      limpias (sin caer)   total 10.69  tramo 5.23  (233 partidas)
+    rodeo: 0.0 %   caídas por partida 0.00   partidas con alguna caída aquí 0.0 %
+      todas                (0 partidas)
+      limpias (sin caer)   (0 partidas)
+  bifurcación «abismo»: 398 de 400 partidas la superan
+    cobra: 48.2 %   caídas por partida 0.35   partidas con alguna caída aquí 27.3 %
+      todas                total 11.41  tramo 0.81  (192 partidas)
+      limpias (sin caer)   total 10.29  tramo 0.56  (133 partidas)
+    puente: 51.8 %   caídas por partida 0.36   partidas con alguna caída aquí 26.8 %
+      todas                total 11.99  tramo 1.19  (206 partidas)
+      limpias (sin caer)   total 11.14  tramo 1.06  (143 partidas)
+    ahorro de «cobra» limpia frente a «puente»: 1.69 (e.t. 0.35) golpes en total, 0.63 (e.t. 0.08) en el tramo
+  golpes por partida según dónde se dan (y caídas):
+    salida                   1.09  (caídas 0.00)
+    punto 0 (-11.8, -7.1)    0.25  (caídas 0.00)
+    punto 1 (-8.7, -7.1)     0.13  (caídas 0.00)
+    punto 2 (-4.6, -6.35)    0.25  (caídas 0.00)
+    punto 3 (-0.6, -7.85)    0.31  (caídas 0.00)
+    punto 4 (3.4, -7.1)      0.01  (caídas 0.00)
+    punto 5 (8.8, -7.1)      3.00  (caídas 0.74)
+    punto 6 (16.5, -6.9)     0.01  (caídas 0.00)
+    punto 7 (16.3, -4.3)     0.00  (caídas 0.00)
+    punto 9 (16.7, 0.9)      0.00  (caídas 0.00)
+    punto 10 (16.4, 3.9)     0.55  (caídas 0.03)
+    punto 11 (8.6, 4.3)      2.98  (caídas 0.37)
+    punto 12 (-0.6, 3.4)     1.28  (caídas 0.35)
+    punto 13 (-10.9, 3.4)    0.35  (caídas 0.01)
+    hoyo                     1.55  (caídas 0.00)
+
+====================================================================================================
+Contraste sin el rodeo, semilla 2
+$ node scripts/difficulty-lab.mjs --json 01-TOOLS/blender/tumba/trazado.json --no-cache --tag recto:6,-5,12.2,2 --tag rodeo:12.4,-5.5,19.5,2.5 --tag cobra:-10.8,4.6,-2.4,8.4 --tag puente:-10.8,0.3,-2.4,4.6 --fork arenas:recto,rodeo@5.9,-8.6,19.5,5.7 --fork abismo:cobra,puente@-10.8,0.3,0.9,8.4 --games 400 --seed 2 --avoid 12.9,-3,17,-0.5
+«La Tumba del Faraón» — 400 partidas, semilla 2, ruido x1, --avoid 12.9,-3,17,-0.5 (30 s)
+  mínimo 6 (el de estas partidas)  media 11.76  mediana 11  p95 18  máximo 22
+  sin embocar en 22 golpes: 0.8 %   llegan a 22 golpes: 1.3 %   bolas perdidas por partida: 1.65
+  reparto: 6:10 7:16 8:41 9:47 10:56 11:43 12:41 13:40 14:20 15:29 16:18 17:16 18:5 19:5 20:3 21:5 22:5
+  partidas que pasan por (sin caída) y su media:
+    portal 0    50.3 %  media 11.43
+  bifurcación «arenas»: 400 de 400 partidas la superan
+    recto: 99.8 %   caídas por partida 0.85   partidas con alguna caída aquí 48.3 %
+      todas                total 11.75  tramo 6.23  (399 partidas)
+      limpias (sin caer)   total 10.58  tramo 5.03  (207 partidas)
+    rodeo: 0.3 %   caídas por partida 0.00   partidas con alguna caída aquí 0.0 %
+      todas                total 14.00  tramo 8.00  (1 partidas)
+      limpias (sin caer)   total 14.00  tramo 8.00  (1 partidas)
+    ahorro de «recto» limpia frente a «rodeo»: 3.42 (e.t. 0.22) golpes en total, 2.97 (e.t. 0.15) en el tramo
+  bifurcación «abismo»: 398 de 400 partidas la superan
+    cobra: 50.3 %   caídas por partida 0.34   partidas con alguna caída aquí 22.8 %
+      todas                total 11.43  tramo 0.89  (200 partidas)
+      limpias (sin caer)   total 10.93  tramo 0.63  (145 partidas)
+    puente: 49.7 %   caídas por partida 0.39   partidas con alguna caída aquí 28.5 %
+      todas                total 11.99  tramo 1.23  (198 partidas)
+      limpias (sin caer)   total 10.88  tramo 0.92  (121 partidas)
+    ahorro de «cobra» limpia frente a «puente»: 1.06 (e.t. 0.35) golpes en total, 0.60 (e.t. 0.08) en el tramo
+  golpes por partida según dónde se dan (y caídas):
+    salida                   1.09  (caídas 0.00)
+    punto 0 (-11.8, -7.1)    0.24  (caídas 0.00)
+    punto 1 (-8.7, -7.1)     0.14  (caídas 0.00)
+    punto 2 (-4.6, -6.35)    0.30  (caídas 0.00)
+    punto 3 (-0.6, -7.85)    0.24  (caídas 0.00)
+    punto 4 (3.4, -7.1)      0.01  (caídas 0.00)
+    punto 5 (8.8, -7.1)      3.14  (caídas 0.82)
+    punto 6 (16.5, -6.9)     0.01  (caídas 0.00)
+    punto 7 (16.3, -4.3)     0.00  (caídas 0.00)
+    punto 9 (16.7, 0.9)      0.00  (caídas 0.00)
+    punto 10 (16.4, 3.9)     0.58  (caídas 0.02)
+    punto 11 (8.6, 4.3)      2.79  (caídas 0.34)
+    punto 12 (-0.6, 3.4)     1.44  (caídas 0.45)
+    punto 13 (-10.9, 3.4)    0.28  (caídas 0.01)
+    hoyo                     1.52  (caídas 0.00)
+
+====================================================================================================
+Contraste sin la cobra, semilla 1
+$ node scripts/difficulty-lab.mjs --json 01-TOOLS/blender/tumba/trazado.json --no-cache --tag recto:6,-5,12.2,2 --tag rodeo:12.4,-5.5,19.5,2.5 --tag cobra:-10.8,4.6,-2.4,8.4 --tag puente:-10.8,0.3,-2.4,4.6 --fork arenas:recto,rodeo@5.9,-8.6,19.5,5.7 --fork abismo:cobra,puente@-10.8,0.3,0.9,8.4 --games 400 --seed 1 --no-portal 0
+«La Tumba del Faraón» — 400 partidas, semilla 1, ruido x1, --no-portal 0 (55 s)
+  mínimo 5 (el de estas partidas)  media 11.66  mediana 11  p95 19  máximo 22
+  sin embocar en 22 golpes: 1.5 %   llegan a 22 golpes: 2.0 %   bolas perdidas por partida: 1.16
+  reparto: 5:1 6:6 7:23 8:45 9:43 10:55 11:55 12:35 13:35 14:28 15:17 16:14 17:13 18:9 19:8 20:1 21:4 22:8
+  bifurcación «arenas»: 400 de 400 partidas la superan
+    recto: 54.8 %   caídas por partida 0.47   partidas con alguna caída aquí 24.5 %
+      todas                total 11.69  tramo 5.75  (219 partidas)
+      limpias (sin caer)   total 10.29  tramo 4.69  (136 partidas)
+    rodeo: 45.3 %   caídas por partida 0.00   partidas con alguna caída aquí 0.0 %
+      todas                total 11.62  tramo 5.51  (181 partidas)
+      limpias (sin caer)   total 11.62  tramo 5.51  (181 partidas)
+    ahorro de «recto» limpia frente a «rodeo»: 1.33 (e.t. 0.34) golpes en total, 0.82 (e.t. 0.26) en el tramo
+  bifurcación «abismo»: 396 de 400 partidas la superan
+    cobra: 0.0 %   caídas por partida 0.12   partidas con alguna caída aquí 11.0 %
+      todas                (0 partidas)
+      limpias (sin caer)   (0 partidas)
+    puente: 100.0 %   caídas por partida 0.54   partidas con alguna caída aquí 38.3 %
+      todas                total 11.56  tramo 1.13  (396 partidas)
+      limpias (sin caer)   total 10.66  tramo 0.95  (247 partidas)
+  golpes por partida según dónde se dan (y caídas):
+    salida                   1.09  (caídas 0.00)
+    punto 0 (-11.8, -7.1)    0.23  (caídas 0.00)
+    punto 1 (-8.7, -7.1)     0.14  (caídas 0.00)
+    punto 2 (-4.6, -6.35)    0.24  (caídas 0.00)
+    punto 3 (-0.6, -7.85)    0.33  (caídas 0.00)
+    punto 4 (3.4, -7.1)      0.00  (caídas 0.00)
+    punto 5 (8.8, -7.1)      1.97  (caídas 0.48)
+    punto 6 (16.5, -6.9)     0.10  (caídas 0.00)
+    punto 7 (16.3, -4.3)     0.08  (caídas 0.00)
+    punto 8 (15.7, -1.9)     0.54  (caídas 0.00)
+    punto 9 (16.7, 0.9)      0.25  (caídas 0.00)
+    punto 10 (16.4, 3.9)     0.72  (caídas 0.02)
+    punto 11 (8.6, 4.3)      2.47  (caídas 0.30)
+    punto 12 (-0.6, 3.4)     1.75  (caídas 0.35)
+    punto 13 (-10.9, 3.4)    0.44  (caídas 0.01)
+    hoyo                     1.31  (caídas 0.01)
+
+====================================================================================================
+Contraste sin la cobra, semilla 2
+$ node scripts/difficulty-lab.mjs --json 01-TOOLS/blender/tumba/trazado.json --no-cache --tag recto:6,-5,12.2,2 --tag rodeo:12.4,-5.5,19.5,2.5 --tag cobra:-10.8,4.6,-2.4,8.4 --tag puente:-10.8,0.3,-2.4,4.6 --fork arenas:recto,rodeo@5.9,-8.6,19.5,5.7 --fork abismo:cobra,puente@-10.8,0.3,0.9,8.4 --games 400 --seed 2 --no-portal 0
+«La Tumba del Faraón» — 400 partidas, semilla 2, ruido x1, --no-portal 0 (71 s)
+  mínimo 6 (el de estas partidas)  media 11.42  mediana 11  p95 17  máximo 22
+  sin embocar en 22 golpes: 0.8 %   llegan a 22 golpes: 1.0 %   bolas perdidas por partida: 1.16
+  reparto: 6:9 7:29 8:33 9:53 10:52 11:51 12:41 13:39 14:28 15:23 16:13 17:10 18:4 19:6 20:4 21:1 22:4
+  bifurcación «arenas»: 400 de 400 partidas la superan
+    recto: 49.3 %   caídas por partida 0.36   partidas con alguna caída aquí 25.0 %
+      todas                total 11.77  tramo 5.89  (197 partidas)
+      limpias (sin caer)   total 10.76  tramo 4.87  (119 partidas)
+    rodeo: 50.8 %   caídas por partida 0.00   partidas con alguna caída aquí 0.0 %
+      todas                total 11.08  tramo 5.47  (203 partidas)
+      limpias (sin caer)   total 11.08  tramo 5.47  (203 partidas)
+    ahorro de «recto» limpia frente a «rodeo»: 0.33 (e.t. 0.36) golpes en total, 0.59 (e.t. 0.26) en el tramo
+  bifurcación «abismo»: 399 de 400 partidas la superan
+    cobra: 0.0 %   caídas por partida 0.18   partidas con alguna caída aquí 16.5 %
+      todas                (0 partidas)
+      limpias (sin caer)   (0 partidas)
+    puente: 100.0 %   caídas por partida 0.57   partidas con alguna caída aquí 39.0 %
+      todas                total 11.39  tramo 1.36  (399 partidas)
+      limpias (sin caer)   total 10.62  tramo 1.09  (244 partidas)
+  golpes por partida según dónde se dan (y caídas):
+    salida                   1.08  (caídas 0.00)
+    punto 0 (-11.8, -7.1)    0.26  (caídas 0.00)
+    punto 1 (-8.7, -7.1)     0.10  (caídas 0.00)
+    punto 2 (-4.6, -6.35)    0.28  (caídas 0.00)
+    punto 3 (-0.6, -7.85)    0.28  (caídas 0.00)
+    punto 5 (8.8, -7.1)      1.85  (caídas 0.37)
+    punto 6 (16.5, -6.9)     0.09  (caídas 0.00)
+    punto 7 (16.3, -4.3)     0.12  (caídas 0.00)
+    punto 8 (15.7, -1.9)     0.58  (caídas 0.00)
+    punto 9 (16.7, 0.9)      0.25  (caídas 0.00)
+    punto 10 (16.4, 3.9)     0.85  (caídas 0.06)
+    punto 11 (8.6, 4.3)      2.32  (caídas 0.26)
+    punto 12 (-0.6, 3.4)     1.65  (caídas 0.46)
+    punto 13 (-10.9, 3.4)    0.43  (caídas 0.01)
+    hoyo                     1.26  (caídas 0.00)
+
+====================================================================================================
+Contraste sin el puente, semilla 1
+$ node scripts/difficulty-lab.mjs --json 01-TOOLS/blender/tumba/trazado.json --no-cache --tag recto:6,-5,12.2,2 --tag rodeo:12.4,-5.5,19.5,2.5 --tag cobra:-10.8,4.6,-2.4,8.4 --tag puente:-10.8,0.3,-2.4,4.6 --fork arenas:recto,rodeo@5.9,-8.6,19.5,5.7 --fork abismo:cobra,puente@-10.8,0.3,0.9,8.4 --games 400 --seed 1 --avoid -8,2,-5,4.6
+«La Tumba del Faraón» — 400 partidas, semilla 1, ruido x1, --avoid -8,2,-5,4.6 (67 s)
+  mínimo 5 (el de estas partidas)  media 12.28  mediana 12  p95 20  máximo 22
+  sin embocar en 22 golpes: 2.5 %   llegan a 22 golpes: 3.0 %   bolas perdidas por partida: 1.38
+  reparto: 5:2 6:4 7:32 8:29 9:34 10:44 11:53 12:41 13:34 14:23 15:22 16:20 17:18 18:10 19:8 20:9 21:5 22:12
+  partidas que pasan por (sin caída) y su media:
+    portal 0    98.5 %  media 12.13
+  bifurcación «arenas»: 400 de 400 partidas la superan
+    recto: 60.5 %   caídas por partida 0.44   partidas con alguna caída aquí 24.8 %
+      todas                total 12.33  tramo 6.36  (242 partidas)
+      limpias (sin caer)   total 11.79  tramo 5.85  (155 partidas)
+    rodeo: 39.5 %   caídas por partida 0.00   partidas con alguna caída aquí 0.0 %
+      todas                total 12.21  tramo 6.07  (158 partidas)
+      limpias (sin caer)   total 12.21  tramo 6.07  (158 partidas)
+    ahorro de «recto» limpia frente a «rodeo»: 0.42 (e.t. 0.44) golpes en total, 0.22 (e.t. 0.34) en el tramo
+  bifurcación «abismo»: 394 de 400 partidas la superan
+    cobra: 99.7 %   caídas por partida 0.68   partidas con alguna caída aquí 39.3 %
+      todas                total 12.13  tramo 1.22  (393 partidas)
+      limpias (sin caer)   total 10.89  tramo 0.80  (240 partidas)
+    puente: 0.3 %   caídas por partida 0.22   partidas con alguna caída aquí 18.3 %
+      todas                total 12.00  tramo 2.00  (1 partidas)
+      limpias (sin caer)   total 12.00  tramo 2.00  (1 partidas)
+    ahorro de «cobra» limpia frente a «puente»: 1.11 (e.t. 0.21) golpes en total, 1.20 (e.t. 0.05) en el tramo
+  golpes por partida según dónde se dan (y caídas):
+    salida                   1.08  (caídas 0.00)
+    punto 0 (-11.8, -7.1)    0.23  (caídas 0.00)
+    punto 1 (-8.7, -7.1)     0.12  (caídas 0.00)
+    punto 2 (-4.6, -6.35)    0.27  (caídas 0.00)
+    punto 3 (-0.6, -7.85)    0.31  (caídas 0.00)
+    punto 4 (3.4, -7.1)      0.01  (caídas 0.00)
+    punto 5 (8.8, -7.1)      2.03  (caídas 0.45)
+    punto 6 (16.5, -6.9)     0.10  (caídas 0.00)
+    punto 7 (16.3, -4.3)     0.06  (caídas 0.00)
+    punto 8 (15.7, -1.9)     0.49  (caídas 0.00)
+    punto 9 (16.7, 0.9)      0.19  (caídas 0.00)
+    punto 10 (16.4, 3.9)     0.69  (caídas 0.02)
+    punto 11 (8.6, 4.3)      3.04  (caídas 0.30)
+    punto 12 (-0.6, 3.4)     1.98  (caídas 0.61)
+    punto 13 (-10.9, 3.4)    0.04  (caídas 0.00)
+    hoyo                     1.64  (caídas 0.00)
+
+====================================================================================================
+Contraste sin el puente, semilla 2
+$ node scripts/difficulty-lab.mjs --json 01-TOOLS/blender/tumba/trazado.json --no-cache --tag recto:6,-5,12.2,2 --tag rodeo:12.4,-5.5,19.5,2.5 --tag cobra:-10.8,4.6,-2.4,8.4 --tag puente:-10.8,0.3,-2.4,4.6 --fork arenas:recto,rodeo@5.9,-8.6,19.5,5.7 --fork abismo:cobra,puente@-10.8,0.3,0.9,8.4 --games 400 --seed 2 --avoid -8,2,-5,4.6
+«La Tumba del Faraón» — 400 partidas, semilla 2, ruido x1, --avoid -8,2,-5,4.6 (74 s)
+  mínimo 5 (el de estas partidas)  media 12.15  mediana 12  p95 19  máximo 22
+  sin embocar en 22 golpes: 1.3 %   llegan a 22 golpes: 2.5 %   bolas perdidas por partida: 1.36
+  reparto: 5:2 6:3 7:20 8:31 9:46 10:51 11:41 12:42 13:42 14:32 15:22 16:22 17:6 18:14 19:8 20:6 21:2 22:10
+  partidas que pasan por (sin caída) y su media:
+    portal 0    99.3 %  media 12.07
+  bifurcación «arenas»: 400 de 400 partidas la superan
+    recto: 55.5 %   caídas por partida 0.37   partidas con alguna caída aquí 25.0 %
+      todas                total 12.38  tramo 5.97  (222 partidas)
+      limpias (sin caer)   total 12.01  tramo 5.54  (145 partidas)
+    rodeo: 44.5 %   caídas por partida 0.00   partidas con alguna caída aquí 0.0 %
+      todas                total 11.86  tramo 5.76  (178 partidas)
+      limpias (sin caer)   total 11.86  tramo 5.76  (178 partidas)
+    ahorro de «recto» limpia frente a «rodeo»: -0.15 (e.t. 0.42) golpes en total, 0.23 (e.t. 0.31) en el tramo
+  bifurcación «abismo»: 399 de 400 partidas la superan
+    cobra: 99.0 %   caídas por partida 0.72   partidas con alguna caída aquí 41.3 %
+      todas                total 12.05  tramo 1.25  (395 partidas)
+      limpias (sin caer)   total 10.95  tramo 0.81  (234 partidas)
+    puente: 1.0 %   caídas por partida 0.27   partidas con alguna caída aquí 21.0 %
+      todas                total 19.00  tramo 4.25  (4 partidas)
+      limpias (sin caer)   total 18.00  tramo 5.00  (3 partidas)
+    ahorro de «cobra» limpia frente a «puente»: 8.05 (e.t. 2.39) golpes en total, 3.44 (e.t. 1.93) en el tramo
+  golpes por partida según dónde se dan (y caídas):
+    salida                   1.09  (caídas 0.00)
+    punto 0 (-11.8, -7.1)    0.27  (caídas 0.00)
+    punto 1 (-8.7, -7.1)     0.10  (caídas 0.00)
+    punto 2 (-4.6, -6.35)    0.26  (caídas 0.00)
+    punto 3 (-0.6, -7.85)    0.27  (caídas 0.00)
+    punto 5 (8.8, -7.1)      1.90  (caídas 0.36)
+    punto 6 (16.5, -6.9)     0.10  (caídas 0.00)
+    punto 7 (16.3, -4.3)     0.11  (caídas 0.00)
+    punto 8 (15.7, -1.9)     0.51  (caídas 0.00)
+    punto 9 (16.7, 0.9)      0.18  (caídas 0.00)
+    punto 10 (16.4, 3.9)     0.59  (caídas 0.03)
+    punto 11 (8.6, 4.3)      2.89  (caídas 0.35)
+    punto 12 (-0.6, 3.4)     2.04  (caídas 0.62)
+    punto 13 (-10.9, 3.4)    0.09  (caídas 0.00)
+    hoyo                     1.74  (caídas 0.01)
+
+====================================================================================================
+Apoyo: muchas partidas, para ver el valor sin tanto azar
+$ node scripts/difficulty-lab.mjs --json 01-TOOLS/blender/tumba/trazado.json --no-cache --tag recto:6,-5,12.2,2 --tag rodeo:12.4,-5.5,19.5,2.5 --tag cobra:-10.8,4.6,-2.4,8.4 --tag puente:-10.8,0.3,-2.4,4.6 --fork arenas:recto,rodeo@5.9,-8.6,19.5,5.7 --fork abismo:cobra,puente@-10.8,0.3,0.9,8.4 --games 2000 --seed 11
+«La Tumba del Faraón» — 2000 partidas, semilla 11, ruido x1 (254 s)
+  mínimo 5 (el de estas partidas)  media 11.32  mediana 11  p95 18  máximo 22
+  sin embocar en 22 golpes: 0.9 %   llegan a 22 golpes: 1.6 %   bolas perdidas por partida: 1.22
+  reparto: 5:8 6:35 7:136 8:204 9:277 10:290 11:236 12:206 13:158 14:146 15:78 16:68 17:44 18:39 19:28 20:11 21:4 22:32
+  partidas que pasan por (sin caída) y su media:
+    portal 0    49.0 %  media 11.22
+  bifurcación «arenas»: 2000 de 2000 partidas la superan
+    recto: 61.4 %   caídas por partida 0.43   partidas con alguna caída aquí 27.8 %
+      todas                total 11.38  tramo 5.99  (1228 partidas)
+      limpias (sin caer)   total 10.48  tramo 5.07  (742 partidas)
+    rodeo: 38.6 %   caídas por partida 0.00   partidas con alguna caída aquí 0.0 %
+      todas                total 11.22  tramo 5.70  (772 partidas)
+      limpias (sin caer)   total 11.22  tramo 5.70  (772 partidas)
+    ahorro de «recto» limpia frente a «rodeo»: 0.74 (e.t. 0.16) golpes en total, 0.63 (e.t. 0.12) en el tramo
+  bifurcación «abismo»: 1993 de 2000 partidas la superan
+    cobra: 48.9 %   caídas por partida 0.41   partidas con alguna caída aquí 26.6 %
+      todas                total 11.21  tramo 0.71  (974 partidas)
+      limpias (sin caer)   total 10.25  tramo 0.48  (670 partidas)
+    puente: 51.1 %   caídas por partida 0.34   partidas con alguna caída aquí 25.6 %
+      todas                total 11.35  tramo 1.22  (1019 partidas)
+      limpias (sin caer)   total 10.69  tramo 0.99  (687 partidas)
+    ahorro de «cobra» limpia frente a «puente»: 1.10 (e.t. 0.15) golpes en total, 0.75 (e.t. 0.04) en el tramo
+  golpes por partida según dónde se dan (y caídas):
+    salida                   1.07  (caídas 0.00)
+    punto 0 (-11.8, -7.1)    0.24  (caídas 0.00)
+    punto 1 (-8.7, -7.1)     0.13  (caídas 0.00)
+    punto 2 (-4.6, -6.35)    0.30  (caídas 0.00)
+    punto 3 (-0.6, -7.85)    0.26  (caídas 0.00)
+    punto 4 (3.4, -7.1)      0.00  (caídas 0.00)
+    punto 5 (8.8, -7.1)      2.09  (caídas 0.43)
+    punto 6 (16.5, -6.9)     0.08  (caídas 0.00)
+    punto 7 (16.3, -4.3)     0.09  (caídas 0.00)
+    punto 8 (15.7, -1.9)     0.44  (caídas 0.00)
+    punto 9 (16.7, 0.9)      0.18  (caídas 0.00)
+    punto 10 (16.4, 3.9)     0.72  (caídas 0.03)
+    punto 11 (8.6, 4.3)      2.60  (caídas 0.34)
+    punto 12 (-0.6, 3.4)     1.31  (caídas 0.40)
+    punto 13 (-10.9, 3.4)    0.28  (caídas 0.00)
+    hoyo                     1.52  (caídas 0.01)
+
+
+====================================================================================================
+Comprobación independiente, semilla 777 (no se usó para elegir el trazado)
+$ el mismo comando con --games 1600 --seed 777, sin --no-cache
+«La Tumba del Faraón» — 1600 partidas, semilla 777, ruido x1 (65 s)
+  mínimo 5 (el de estas partidas)  media 11.38  mediana 11  p95 18  máximo 22
+  sin embocar en 22 golpes: 1.1 %   llegan a 22 golpes: 1.4 %   bolas perdidas por partida: 1.24
+  reparto: 5:6 6:40 7:104 8:169 9:206 10:202 11:202 12:181 13:130 14:88 15:83 16:56 17:28 18:38 19:20 20:16 21:9 22:22
+  partidas que pasan por (sin caída) y su media:
+    portal 0    50.0 %  media 11.23
+  bifurcación «arenas»: 1600 de 1600 partidas la superan
+    recto: 63.1 %   caídas por partida 0.49   partidas con alguna caída aquí 30.4 %
+      todas                total 11.47  tramo 6.14  (1010 partidas)
+      limpias (sin caer)   total 10.66  tramo 5.32  (593 partidas)
+    rodeo: 36.9 %   caídas por partida 0.00   partidas con alguna caída aquí 0.0 %
+      todas                total 11.24  tramo 5.85  (590 partidas)
+      limpias (sin caer)   total 11.24  tramo 5.85  (590 partidas)
+    ahorro de «recto» limpia frente a «rodeo»: 0.57 (e.t. 0.19) golpes en total, 0.53 (e.t. 0.15) en el tramo
+  bifurcación «abismo»: 1592 de 1600 partidas la superan
+    cobra: 50.0 %   caídas por partida 0.38   partidas con alguna caída aquí 25.3 %
+      todas                total 11.22  tramo 0.73  (796 partidas)
+      limpias (sin caer)   total 10.45  tramo 0.52  (561 partidas)
+    puente: 50.0 %   caídas por partida 0.35   partidas con alguna caída aquí 24.9 %
+      todas                total 11.44  tramo 1.24  (796 partidas)
+      limpias (sin caer)   total 10.58  tramo 0.96  (544 partidas)
+    ahorro de «cobra» limpia frente a «puente»: 1.00 (e.t. 0.17) golpes en total, 0.73 (e.t. 0.05) en el tramo
+  golpes por partida según dónde se dan (y caídas):
+    salida                   1.08  (caídas 0.00)
+    punto 0 (-11.8, -7.1)    0.25  (caídas 0.00)
+    punto 1 (-8.7, -7.1)     0.12  (caídas 0.00)
+    punto 2 (-4.6, -6.35)    0.26  (caídas 0.00)
+    punto 3 (-0.6, -7.85)    0.29  (caídas 0.00)
+    punto 4 (3.4, -7.1)      0.00  (caídas 0.00)
+    punto 5 (8.8, -7.1)      2.16  (caídas 0.48)
+    punto 6 (16.5, -6.9)     0.07  (caídas 0.00)
+    punto 7 (16.3, -4.3)     0.11  (caídas 0.00)
+    punto 8 (15.7, -1.9)     0.43  (caídas 0.00)
+    punto 9 (16.7, 0.9)      0.19  (caídas 0.00)
+    punto 10 (16.4, 3.9)     0.70  (caídas 0.04)
+    punto 11 (8.6, 4.3)      2.71  (caídas 0.33)
+    punto 12 (-0.6, 3.4)     1.28  (caídas 0.38)
+    punto 13 (-10.9, 3.4)    0.28  (caídas 0.01)
+    hoyo                     1.45  (caídas 0.00)
