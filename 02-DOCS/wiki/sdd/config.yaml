@@ -6,7 +6,7 @@ project:
   package_managers: [pnpm]
   monorepo: false
   signals:
-    - package.json (pnpm@12.31.0, Vite 5, Three.js 0.169, @supabase/supabase-js)
+    - package.json (pnpm@12.31.0, Vite 8, Three.js 0.169, @supabase/supabase-js)
     - pnpm-lock.yaml
     - .github/workflows/ci.yml (Node 22, pnpm test, pnpm run build, deno check)
     - supabase/functions (Deno, deno.json)

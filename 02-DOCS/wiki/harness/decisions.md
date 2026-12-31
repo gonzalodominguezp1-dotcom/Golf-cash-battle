@@ -43,3 +43,11 @@
   (`src/backend/photoCache.js`). Lo vigila `tests/avatar-egress.test.js`. Única excepción: `my_profile`.
 - Vale igual para cualquier dato grande nuevo: etiqueta por contenido y descarga única, nunca en una consulta en bucle.
 - **Por qué:** las fotos en la lista de amigos (192 KB cada 5 s) agotaron los 5 GB de tráfico del plan.
+
+## Dependencias al día, salvo Three.js (2026-12-31)
+
+- A petición del usuario: Vite 5.4.21 → **8.4.6**, `@supabase/supabase-js` 2.118.0 → **2.121.0** y sharp 0.35.5 → **0.35.6**.
+- Motivo: `pnpm audit` daba 10 avisos en Vite y esbuild, uno crítico (GHSA-p4f5-76q4-ffq7: ejecución de código con el servidor de desarrollo abierto a la red, como hace `pnpm dev`). Con la subida queda a cero.
+- `build.target` queda fijado en `vite.config.js` con los navegadores de Vite 5. Sin eso, Vite 8 deja fuera los iPhone anteriores a iOS 16.4.
+- Vite 8 no compila ficheros que no sean UTF-8 válido: se corrigió un comentario de `src/ui/tiebreakRoulette.css`.
+- **Three.js se queda en 0.169.0.** Con la 0.188.0 no compila (falta `GTAOPass.js`), fallan 2 tests y 45 ficheros modifican sus materiales por dentro. Subirlo es una tarea aparte, con revisión visual.
