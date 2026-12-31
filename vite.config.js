@@ -40,6 +40,8 @@ export default defineConfig({
     __APP_BUILD__: JSON.stringify(buildId),
   },
   build: {
+    // Navegadores que ya soportaba Vite 5: Vite 8 sube el mínimo a Safari 16.4 si no se fija.
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),

@@ -132,7 +132,7 @@
   /* ni destello, ni sacudida, ni zoom: el elegido se marca y el tel√≥n solo se funde */
   .tb-boom, .tb-flash, .tb-streaks, .tb-ring { display: none; }
   .tb-roulette.is-done .tb-window, .tb-roulette.is-done .tb-window::after, .tb-card.is-winner, .tb-roulette.is-done .tb-title { animation: none; }
-  /* style.css deja toda animaciÛn en 0.01 ms: el fundido del telÛn es suave y se mantiene */
+  /* style.css deja toda animaci√≥n en 0.01 ms: el fundido del tel√≥n es suave y se mantiene */
   .tb-curtain { animation: tb-shade 0.4s both; animation-duration: 0.4s !important; }
   .tb-photo, .tb-photo::after, .tb-name, .is-open .tb-photo { animation: none; }
 }
