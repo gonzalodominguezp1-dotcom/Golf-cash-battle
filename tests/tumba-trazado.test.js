@@ -1,26 +1,16 @@
 // La Tumba del Faraón: el recorrido (spec 02-DOCS/wiki/sdd/specs/tumba-faraon.md, AC6 a AC9, y que se pueda jugar).
-// Lee trazado.json, que es de donde sale el hoyo de courses.js. Varias pruebas llevan su contraejemplo: el mismo
+// AC8 (el corredor), que es lo lento, va en tests/tumba-corredor-*.test.js. Lee trazado.json, que es de donde sale el
+// hoyo de courses.js. Varias pruebas llevan su contraejemplo: el mismo
 // examen sobre un trazado estropeado tiene que suspender.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { Bot } from '../src/game/bots.js';
+import { EJE, TAU, aMuro, c, lado, libre, segs } from './helpers/tumba-corredor.js';
 import { BALL_R, DT, MIN_SLOPE_ACCEL, WALL_HALF, inPit, inSand, insidePoly, isMoving, moverPos, onSlope, portalAt, quantizeShot, segmentsOf, shotVelocity, step } from '../src/game/physics.js';
 
-const c = JSON.parse(readFileSync(new URL('../01-TOOLS/blender/tumba/trazado.json', import.meta.url), 'utf8'));
-const segs = segmentsOf(c);
-const TAU = Math.PI * 2;
-const EJE = 4.3; // el del corredor (ZC en trazado.py); el puente va en la vertical del hoyo
 const [cobra] = c.portals;
 const lejos = (x, z, [px, pz]) => Math.hypot(x - px, z - pz);
 const azar = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
-const aMuro = (x, z, lista = segs) => Math.min(...lista.map(([[ax, az], [bx, bz]]) => {
-  const dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-  return Math.hypot(ax + dx * u - x, az + dz * u - z);
-}));
-/** Un sitio donde la bola cabe parada: dentro, sin tocar muros y con suelo. */
-const libre = (x, z) => insidePoly(c.outline, x, z) && aMuro(x, z) >= BALL_R + WALL_HALF && !inPit(c, x, z);
-
 /** Rueda hasta pararse (o `max` segundos) y cuenta qué le pasa. */
 function rueda(curso, x, z, vx, vz, { t0 = 0, max = 40, s = segmentsOf(curso) } = {}) {
   const b = { x, z, vx, vz }, v = { fosos: [], portal: -1, sunk: false, xMin: x };
@@ -114,7 +104,6 @@ test('los remolinos rodean el paso recto y el puente no tiene bordillo', () => {
 });
 
 // ---------- AC7 y AC8: los bloques ----------
-const lado = (m) => Math.sign(EJE - m.z); // hacia dónde sale: +1 hacia +z
 /** Hueco entre la cara del bloque y el muro de enfrente (su cara, sin contar la casilla). */
 const hueco = (m, t) => {
   const cara = moverPos(m, t).z + (lado(m) * m.d) / 2;
@@ -157,56 +146,6 @@ test('los bloques no dejan ver su cola: por detrás siguen metidos en el muro', 
     const cola = moverPos(m, t).z - (lado(m) * m.d) / 2;
     assert.ok(-lado(m) * (cola - EJE) >= 1.25, `x ${m.x}, t ${t.toFixed(2)}`);
   }
-});
-
-/** Bolas paradas por todo el corredor, 30 s: qué va mal (vacío si nada). */
-function corredor(curso, instantes) {
-  const s = segmentsOf(curso), males = [];
-  // los bloques repiten su ciclo: si pasa uno entero sin que toquen la bola, ya no la tocarán
-  const ciclo = Math.max(...curso.movers.map((m) => TAU / m.speed)) * 120 + 2;
-  let n = 0, empujadas = 0;
-  for (let x = 0.5; x <= 10; x += 0.25) for (let z = EJE - 1.6; z <= EJE + 1.6; z += 0.15) {
-    if (!libre(x, z)) continue;
-    for (const t0 of instantes) {
-      if (curso.movers.some((m) => { const p = moverPos(m, t0); return Math.abs(p.x - x) < m.w / 2 + BALL_R && Math.abs(p.z - z) < m.d / 2 + BALL_R; })) continue;
-      n++;
-      const b = { x, z, vx: 0, vz: 0 }, donde = `(${x.toFixed(2)}, ${z.toFixed(2)}) t0 ${t0.toFixed(2)}`;
-      let mal = null, i = 0;
-      const paso = () => {
-        const r = step(curso, s, b, t0 + i++ * DT, DT);
-        if (r.pit) mal ??= `${donde}: cae al foso`;
-        if (!insidePoly(curso.outline, b.x, b.z)) mal ??= `${donde}: sale en (${b.x.toFixed(2)}, ${b.z.toFixed(2)})`;
-      };
-      for (let quieta = 0; i < 30 * 120 && !mal && quieta < ciclo;) {
-        paso();
-        quieta = isMoving(b) ? 0 : quieta + 1;
-      }
-      if (Math.hypot(b.x - x, b.z - z) > 0.05) empujadas++;
-      // se puede golpear: en menos de un ciclo está quieta, y un golpe la mueve
-      for (let k = 0; k < 6 * 120 && isMoving(b) && !mal; k++) paso();
-      if (!mal && isMoving(b)) mal = `${donde}: no se queda quieta`;
-      if (!mal) {
-        // en algún momento del ciclo, un golpe la saca de ahí
-        const lejosDe = [0, 1, 2, 3, 4, 5].flatMap((w) => [0, 1, 2, 3].map((q) => {
-          const g = { ...b, from: null, ...shotVelocity((q * Math.PI) / 2, 0.4) }, [gx, gz] = [b.x, b.z];
-          for (let k = 0; k < 360 && isMoving(g); k++) step(curso, s, g, t0 + (i + k + w * 109) * DT, DT);
-          return Math.hypot(g.x - gx, g.z - gz);
-        }));
-        if (Math.max(...lejosDe) < 0.5) mal = `${donde}: no se puede sacar de ahí`;
-      }
-      if (mal) males.push(mal);
-    }
-  }
-  return { males, n, empujadas };
-}
-
-test('AC8: una bola parada en el corredor sigue dentro a los 30 s, sin caer al foso, y se puede golpear', () => {
-  const T = TAU / c.movers[0].speed, r = corredor(c, Array.from({ length: 4 }, (_, i) => (i * T) / 4 + 0.13));
-  assert.deepEqual(r.males.slice(0, 5), [], `${r.males.length} de ${r.n}`);
-  assert.ok(r.n > 1000 && r.empujadas > 100, `${r.n} bolas, ${r.empujadas} empujadas`);
-  // contraejemplo: con un bloque que llega 0,6 m más allá, el examen lo ve
-  const largo = { ...c, movers: c.movers.map((m) => ({ ...m, z: m.z + lado(m) * 0.6 })) };
-  assert.ok(corredor(largo, [0.13, 2.8]).males.length > 0, 'el examen distingue un bloque que saca la bola');
 });
 
 // ---------- AC9: la cobra ----------

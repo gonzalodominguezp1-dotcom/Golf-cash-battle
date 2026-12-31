@@ -71,8 +71,15 @@ test('cada hoyo monta una malla por rampa, acelerador, hueco y búnker, en x/z d
 
         // huecos: un grupo 'pit' por hueco, sobre el origen de altura (la caja baja desde el suelo)
         const pits = named(scene, 'pit', 'isGroup');
-        // los huecos `open` (vacío a la vista) no llevan pozo
-        assert.equal(pits.length, (course.pits ?? []).filter((p) => !p.open && !p.hidden).length, `${what}: huecos`);
+        // los huecos `open` (vacío a la vista) no llevan pozo; las arenas movedizas (decor.quicksand), su embudo en vez de pozo
+        const sunk = THEMES[course.theme].decor.quicksand ? (course.pits ?? []).filter((p) => p.kind === 'quicksand' && !p.hidden) : [];
+        assert.equal(pits.length, (course.pits ?? []).filter((p) => !p.open && !p.hidden && !sunk.includes(p)).length, `${what}: huecos`);
+        const funnels = named(scene, 'quicksand', 'isGroup');
+        assert.equal(funnels.length, sunk.length, `${what}: remolinos`);
+        sunk.forEach((p, i) => {
+          near(funnels[i].position.x, p.x, `${what} remolino ${i} x`);
+          near(funnels[i].position.z, p.z, `${what} remolino ${i} z`);
+        });
         pits.forEach((p, i) => near(p.position.y, 0, `${what} hueco ${i} y`));
 
         // búnkeres: una malla 'bunker' por arena, en su x/z y encima del suelo

@@ -51,6 +51,8 @@ import { cineTimes, createRouletteCine } from './render/rouletteCine.js';
 import { setWindField } from './render/assets/wind.js';
 import { createVentasSound } from './audio/ventasObstaculos.js';
 import { createFortalezaSound } from './audio/fortalezaObstaculos.js';
+import { createTumbaSound } from './audio/tumbaObstaculos.js';
+import { isCobra } from './render/assets/portalCobra.js';
 import { createMonitor } from './audio/operacionMonitor.js';
 import { crowdCheer, setAmbient, setAmbientPlace, setCharge, setMusicTension, setRolling, setSfxSet, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
 
@@ -234,7 +236,8 @@ export class GolfGame {
     setSfxSet(themeOf(course).sfxSet ?? null); // efectos propios del tema del hoyo
     // La Fortaleza de los Espectros: oído de sus obstáculos y de sus interiores (null en los demás hoyos)
     this.fortSound = themeOf(course).sfxSet === 'fortaleza' ? createFortalezaSound(course, (name, vol, x, z) => sfx.obstacle(name, vol, this.#panTo(x, z)))
-      : themeOf(course).sfxSet === 'ventas' ? createVentasSound(course, (name, vol, x, z) => sfx.obstacle(name, vol, this.#panTo(x, z))) : null;
+      : themeOf(course).sfxSet === 'ventas' ? createVentasSound(course, (name, vol, x, z) => sfx.obstacle(name, vol, this.#panTo(x, z)))
+      : themeOf(course).sfxSet === 'tumba' ? createTumbaSound(course, (name, vol, x, z) => sfx.obstacle(name, vol, this.#panTo(x, z))) : null;
     // La Gran Operación: cada toque de muro es un «pi» del monitor (null en los demás hoyos)
     this.monitor = themeOf(course).sfxSet === 'operacion' ? createMonitor() : null;
     sfx.cutFlatline();
@@ -1682,6 +1685,26 @@ export class GolfGame {
     };
   }
 
+  /** Portal de la cobra por el que va esta bola (La Tumba del Faraón), o null: mientras tanto no se dibuja. */
+  #inCobra(ball) {
+    return ball.track?.kind === 'tube' && isCobra(this.theme) ? this.course.portals[ball.track.i] : null;
+  }
+
+  /**
+   * Paso por la cobra: el tubo no se ve y la bola tampoco, así que la cámara no la sigue por el aire. Se queda en la boca
+   * y, a media travesía, corta a la calle del tesoro, ya colocada detrás de donde va a salir la bola.
+   */
+  #cobraTarget() {
+    const p = this.#inCobra(this.ball);
+    if (!p) return void (this.cobraCut = false);
+    if (this.ball.track.s < tubeTable(p).length * 0.45) return this.camPos && this.camLook ? { pos: this.camPos.clone(), look: this.camLook.clone() } : null;
+    if (!this.cobraCut) {
+      this.cobraCut = true;
+      this.#cutToFace(p.out);
+    }
+    return this.#followTarget({ x: p.b[0], z: p.b[1], ground: groundHeight(this.course, ...p.b) });
+  }
+
   /** Colores del paso por un portal: los del tema solo en los de arco y los de recreativa (los demás, morado y naranja, como siempre). */
   #portalFx() {
     const s = this.theme?.decor?.portal;
@@ -1712,7 +1735,7 @@ export class GolfGame {
     return { pos, look };
   }
 
-  #followTarget() {
+  #followTarget(at = null) {
     if (this.race) return this.#raceTarget();
     const fwd = forwardOf(this.camYaw);
     const isWidescreen = (this.container.clientWidth || 1) >= (this.container.clientHeight || 1);
@@ -1721,7 +1744,7 @@ export class GolfGame {
     const baseHeight = (isWidescreen ? 1.6 : FOLLOW_HEIGHT) * (0.85 + 0.15 * zoom);
     const dist = baseDist + this.power * 0.7;
     // con relieve la cámara sube con el césped; en un looping o un tubo, casi tanto como la bola
-    const pose = this.#renderPose();
+    const pose = at ?? this.#renderPose();
     const rise = pose.onTrack ? pose.ground + (pose.y - BALL_R - pose.ground) * 0.75 : pose.ground;
     // fuera de un looping o un tubo la bola está en (ball.x, ball.z): se sigue su posición dibujada
     const bx = pose.onTrack ? this.ball.x : pose.x, bz = pose.onTrack ? this.ball.z : pose.z;
@@ -1812,7 +1835,7 @@ export class GolfGame {
       // al entrar en la cueva la cámara salta dentro del volcán de golpe (sin cruzar la roca)
       if (drop && !this.inDrop) snap = true;
       this.inDrop = !!drop;
-      target = drop ?? this.#followTarget();
+      target = drop ?? this.#cobraTarget() ?? this.#followTarget();
       if (this.portalCut) snap = true; // salida de un arco (#cutToFace)
     }
     this.portalCut = false;
@@ -2563,7 +2586,7 @@ export class GolfGame {
       if (r.portal >= 0 && this.course.portals[r.portal].tube) {
         // entra en un tubo: la bola viaja por dentro y la cámara la sigue
         sfx.portal();
-        this.particles.puff(pos, 0x9be37f, 10, 1.2, 0.16);
+        this.particles.puff(pos, isCobra(this.theme) ? 0xffcf5a : 0x9be37f, 10, 1.2, 0.16);
       } else if (r.portal >= 0) {
         const p = this.course.portals[r.portal];
         sfx.portal();
@@ -2607,8 +2630,10 @@ export class GolfGame {
       if (r.pit) {
         // cae a un agujero: polvo en el borde y vuelve a su sitio
         const [lx, lz] = r.lava;
-        sfx.fall();
-        this.particles.puff(new THREE.Vector3(lx, 0, lz), 0x6b5a4a, 14, 1.6, 0.2);
+        const foso = this.fortSound?.foso?.(lx, lz); // La Tumba del Faraón: arena que traga o abismo
+        if (foso) sfx.splash(foso);
+        else sfx.fall();
+        this.particles.puff(new THREE.Vector3(lx, 0, lz), foso === 'traga' ? 0xd9b074 : 0x6b5a4a, 14, 1.6, 0.2);
         this.waves.emit(this.ball.x, this.ball.z, 0xffffff, 1.2, 2);
         this.#addShake(0.25);
         this.#vibrate([20, 30, 20]);
@@ -2724,7 +2749,8 @@ export class GolfGame {
         const cupPos = raceDone ? this.#fxCup.set(this.ball.x, BALL_R, this.ball.z) : this.#fxCup.set(this.course.cup[0], groundHeight(this.course, ...this.course.cup), this.course.cup[1]);
         this.skinFx.onSink(cupPos);
         this.onCup?.(this.strokes);
-        if (this.genericFx.sink) this.particles.confetti(new THREE.Vector3().copy(cupPos));
+        const ownFx = !raceDone && this.courseView.onSink?.(); // efecto propio del tema
+        if (this.genericFx.sink && !ownFx) this.particles.confetti(new THREE.Vector3().copy(cupPos));
         const cupY = surfaceHeight(this.course, cupPos.x, cupPos.z);
         this.waves.emit(cupPos.x, cupPos.z, 0xffe066, 2.4, 1.4, cupY);
         this.waves.emit(cupPos.x, cupPos.z, 0xffffff, 1.4, 2, cupY);
@@ -2781,6 +2807,9 @@ export class GolfGame {
     const sinkT = this.sunk && !this.race ? Math.min(1, (this.t - this.sunkAt) * 4) : 0;
     const pose = this.#renderPose();
     this.ballRoot.position.set(pose.x, pose.y - sinkT * 0.3, pose.z);
+    // por la cobra la bola no se ve: espera en la boca (también su estela) y salta a la salida, como en un portal
+    const cobra = this.#inCobra(this.ball);
+    if (cobra) this.ballRoot.position.set(cobra.a[0], groundHeight(this.course, ...cobra.a) + BALL_R, cobra.a[1]);
     if (speed > 0) {
       this.ballMesh.rotateOnWorldAxis(this.#axis.set(-this.ball.vz, 0, this.ball.vx).normalize(), (speed * dt) / BALL_R);
     }
@@ -2791,7 +2820,7 @@ export class GolfGame {
     this.ballPop = Math.min(1, (this.ballPop ?? 1) + realDt / 0.5);
     const pop = this.ballPop >= 1 ? 1 : Math.max(0.001, 1 + 2.4 * (this.ballPop - 1) ** 3 + 1.4 * (this.ballPop - 1) ** 2);
     this.ballRoot.scale.set((1 + wob * 0.5) * pop, (1 - wob) * pop, (1 + wob * 0.5) * pop);
-    this.ballRoot.visible = !this.cine;
+    this.ballRoot.visible = !this.cine && !cobra;
     this.ballShadow.position.set(pose.x, pose.ground + 0.004, pose.z);
     this.ballShadow.visible = !this.sunk && !pose.onTrack && !this.cine;
     this.trauma = Math.max(0, this.trauma - realDt * 2.2);
@@ -2815,8 +2844,9 @@ export class GolfGame {
       const v = Math.hypot(b.ball.vx, b.ball.vz);
       if (v > 0) b.mesh.rotateOnWorldAxis(this.#axis.set(-b.ball.vz, 0, b.ball.vx).normalize(), (v * dt) / BALL_R);
       b.label.position.set(bp.x, bp.y + 0.37, bp.z);
-      b.label.visible = !b.done;
-      b.mesh.visible = b.sinkT < 1;
+      const hidden = !!this.#inCobra(b.ball);
+      b.label.visible = !b.done && !hidden;
+      b.mesh.visible = b.sinkT < 1 && !hidden;
       // las etiquetas pegadas a la cámara estorban: se desvanecen de cerca
       const camD = this.camera.position.distanceTo(b.mesh.position);
       b.label.material.opacity = THREE.MathUtils.clamp((camD - 3.7) / 2, 0, 1);
@@ -2854,8 +2884,8 @@ export class GolfGame {
       setAmbientPlace(this.fortSound.lugar(this.ball));
     }
     this.cyberFx?.update(this.t, this.ball);
-    this.fxCtx.speed = speed;
-    this.fxCtx.moving = speed > 0.5;
+    this.fxCtx.speed = cobra ? 0 : speed;
+    this.fxCtx.moving = !cobra && speed > 0.5;
     this.fxCtx.cup = this.race ? null : this.course.cup;
     this.skinFx.onCharge(isMoving(this.ball) || this.sunk ? 0 : this.power, this.yaw);
     this.skinFx.update(this.t, dt, this.fxCtx);

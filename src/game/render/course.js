@@ -54,6 +54,10 @@ import { darVidaVentas } from './assets/ventasAire.js';
 import { balanceo, darVidaFortaleza, pendulos } from './assets/fortaleza.js';
 import { darVidaOperacion } from './assets/vidaOperacion.js';
 import { makePortcullis } from './assets/rastrillo.js';
+import { clearOfQuicksand, makeQuicksand } from './assets/arenasMovedizas.js';
+import { scarabFlagTextures } from './assets/banderinTumba.js';
+import { makeCupScarab } from './assets/escarabajoHoyo.js';
+import { isCobra, makeCobraPortal } from './assets/portalCobra.js';
 import { buildCagePortal } from './assets/portalJaula.js';
 import { useLightPcf } from './lightPcf.js';
 import { DECK_LAYER, deckAt, decksOf, indoorAt, tagLayer } from './courseModelRules.js';
@@ -82,6 +86,7 @@ export const WALL_FAMILY = Object.freeze({
   barco: 'fence-autumn', // solo si el modelo, que trae los bordillos, no carga
   fortaleza: 'stone', // igual: con el modelo, los muros son suyos
   operacion: 'space', // solo si el modelo, que trae los bordes de acero, no carga
+  tumba: 'stone', // igual: sillares de arenisca, solo si no carga el modelo
 });
 
 // constructor de cada familia: (largo, tema, índice del segmento, calidad) -> Group con userData.wall.
@@ -175,9 +180,11 @@ export function buildCourse(scene, course, theme) {
   // recorte no toque el contorno (la malla no lo admitiría)
   // los huecos `hidden` son solo de la física y los `open` dan al vacío del decorado (cualquier forma): ninguno lleva pozo
   const shownPits = (course.pits ?? []).filter((p) => !p.hidden);
-  const shutPits = shownPits.filter((p) => !p.open);
+  // arenas movedizas (theme.decor.quicksand): su embudo rellena el recorte exacto del foso, sin pozo
+  const quicksands = decor.quicksand ? shownPits.filter((p) => p.kind === 'quicksand') : [];
+  const shutPits = shownPits.filter((p) => !p.open && !quicksands.includes(p));
   const pitRects = shutPits.map((p) => pitRect(course, p));
-  for (const p of course.pits ?? []) if (p.open) shape.holes.push(new THREE.Path(p.poly.map(([x, z]) => new THREE.Vector2(x, -z))));
+  for (const p of course.pits ?? []) if (p.open || quicksands.includes(p)) shape.holes.push(new THREE.Path(p.poly.map(([x, z]) => new THREE.Vector2(x, -z))));
   for (const r of pitRects) shape.holes.push(new THREE.Path([[r.x0, r.z0], [r.x0, r.z1], [r.x1, r.z1], [r.x1, r.z0]].map(([x, z]) => new THREE.Vector2(x, -z))));
   // a ras del terreno el green es una lámina (sin losa ni laterales de tierra)
   const grounded = !!course.grounded;
@@ -282,6 +289,12 @@ export function buildCourse(scene, course, theme) {
     cupSwirl.group.position.set(hx, hc, hz);
     scene.add(cupSwirl.group);
   }
+  // rayo de sol y escarabajo que sube al embocar (La Tumba del Faraón, assets/escarabajoHoyo.js)
+  const cupScarab = decor.cupScarab && !cupless ? makeCupScarab({ level: getQuality(), style: decor.cupScarab, drape: (x, z) => lift(hx + x, hz + z) - hc, still: reducedMotion() }) : null;
+  if (cupScarab) {
+    cupScarab.group.position.set(hx, hc, hz);
+    scene.add(cupScarab.group);
+  }
   if (cupRim && decor.cupSwirl) {
     const p = cupRim.group.children[0].geometry.attributes.position;
     for (let k = 0; k < p.count; k++) p.setY(k, lift(hx + p.getX(k), hz + p.getZ(k)) - hc);
@@ -298,12 +311,19 @@ export function buildCourse(scene, course, theme) {
   // recuadro (puentes sin barandilla)
   const pits = pitRects.map((r, i) => makePit(r, { level: getQuality(), style: pitStyleOf(theme) ?? pitStyleOf(THEMES.volcano), depth: PLATFORM_DEPTH - 0.2, edges: { ...pitEdges(course.outline, r), ...shutPits[i].edges } }));
   pits.forEach((p) => { p.group.userData.gcbLayer = 'pits'; scene.add(p.group); }); // un modelo con su propio hueco lo oculta (hide: 'pits')
+  // los remolinos no llevan capa: el modelo deja su hueco y siempre los pone el motor
+  quicksands.forEach((p, i) => {
+    const qs = makeQuicksand(p, { level: getQuality(), style: decor.quicksand, still: reducedMotion(), seed: i });
+    qs.group.position.set(p.x, lift(p.x, p.z), p.z);
+    scene.add(qs.group);
+    pits.push(qs);
+  });
 
   // arena: un montoncito con volumen que se deshace en granos sobre el césped,
   // sin borde dibujado. La zona de juego (física) es el rectángulo; el fundido
   // queda repartido a ambos lados de su borde
   // la arena va a 2 mm del green: en el hoyo 15 a 6 mm, para no parpadear con el césped a distancia
-  const bunkers = course.sand.map((s, i) => { const bk = makeBunker(s, { level: getQuality(), style: decor.bunker ?? bunkerStyleOf(theme), seed: i }); if (theme.sandMoss) asMoss(bk.mesh.material); bk.mesh.position.set(s.x, lift(s.x, s.z) + (theme.cyberCity ? 0.006 : 0.002), s.z); bk.mesh.userData.gcbLayer = 'sand'; scene.add(bk.mesh); return bk; });
+  const bunkers = course.sand.map((s, i) => { const bk = makeBunker(s, { level: getQuality(), style: decor.bunker ?? bunkerStyleOf(theme), seed: i }); if (theme.sandMoss) asMoss(bk.mesh.material); clearOfQuicksand(bk.mesh.material, quicksands); bk.mesh.position.set(s.x, lift(s.x, s.z) + (theme.cyberCity ? 0.006 : 0.002), s.z); bk.mesh.userData.gcbLayer = 'sand'; scene.add(bk.mesh); return bk; });
   const tufts = theme.sandMoss && course.sand.length ? makeMossTufts(course.sand, { level: getQuality(), lift, color: 0x55783a, tip: 0x86a856 }) : null;
   if (tufts) scene.add(tufts.group);
 
@@ -601,7 +621,7 @@ export function buildCourse(scene, course, theme) {
     ...(course.tunnels ?? []).map((tn, i) => buildTunnel(scene, tn, style, lift(tn.x, tn.z), i)),
   ];
   if (course.liftTracks) (course.loops ?? []).forEach((l, i) => (attractions[i].group.position.y += lift(l.x, l.z)));
-  const tubes = (course.portals ?? []).map((p, i) => (p.drop ? buildChute(scene, p, lift(...p.a)) : p.tube && decor.portal?.kind === 'drip' ? makeDrip(scene, p, { liftA: lift(...p.a), liftB: lift(...p.b), level: getQuality(), style: decor.portal, still: reducedMotion() }) : p.tube ? buildTube(scene, p, style, i, lift(...p.a)) : null));
+  const tubes = (course.portals ?? []).map((p, i) => (p.drop ? buildChute(scene, p, lift(...p.a)) : p.tube && isCobra(theme) ? attach(makeCobraPortal(p, { liftA: lift(...p.a), liftB: lift(...p.b), style: decor.portal, still: reducedMotion() })) : p.tube && decor.portal?.kind === 'drip' ? makeDrip(scene, p, { liftA: lift(...p.a), liftB: lift(...p.b), level: getQuality(), style: decor.portal, still: reducedMotion() }) : p.tube ? buildTube(scene, p, style, i, lift(...p.a)) : null));
 
   // portales: entrada morada y salida naranja, con espiral de plasma y luz que tiembla (o los colores del tema:
   // decor.portal, p. ej. el gol del estadio en azul y oro)
@@ -669,14 +689,16 @@ export function buildCourse(scene, course, theme) {
   if (course.race) pole.visible = cloth.visible = false;
   // logo del hub: textura cargada en segundo plano; mientras tanto, tela roja lisa (sin error visible)
   const putLogo = (tex) => {
-    if (!tex) return; // todos los temas llevan el logo, sin excepciones
+    if (!tex) return; // sin textura, la tela roja lisa
     const tint = new THREE.Color(theme.flagTint ?? 0xffffff);
     Object.assign(frontMat, { map: tex.front, color: tint });
     Object.assign(backMat, { map: tex.back, color: tint });
     clothBack.visible = true;
     for (const m of [frontMat, backMat]) m.needsUpdate = true;
   };
-  if (flagLoaded) putLogo(flagLoaded);
+  const ownFlag = decor.flag?.kind === 'scarab' ? scarabFlagTextures(decor.flag) : null; // banderín propio del tema
+  if (ownFlag) putLogo(ownFlag);
+  else if (flagLoaded) putLogo(flagLoaded);
   else loadFlagTextures().then(putLogo);
 
   // salida: la misma alfombrilla circular en todos los temas (mismo tamaño, forma y color)
@@ -759,6 +781,8 @@ export function buildCourse(scene, course, theme) {
     spinners,
     bumpers,
     flag: { pole, cloth },
+    /** La bola del jugador ha entrado en el hoyo. true si el tema tiene su propio efecto (La Tumba del Faraón) y sobra el confeti. */
+    onSink() { cupScarab?.sink(); return !!cupScarab; },
     /**
      * Enseña el hoyo «naciendo» (entrada de La Ruleta): k 0 = sin aro ni bandera, 1 = como siempre; entre medias el aro
      * crece (con sobreimpulso, k puede pasar de 1) y la bandera aparece a partir de k 0,45. Solo visual.
@@ -825,9 +849,10 @@ export function buildCourse(scene, course, theme) {
       } : null;
 
       attractions.forEach((a) => a.update(t, ball, cam));
-      tubes.forEach((tb) => tb?.update(t));
+      tubes.forEach((tb) => tb?.update(t, ballPos));
       cupRim?.update(t);
       cupSwirl?.update(t);
+      cupScarab?.update(t, cam);
       lavaCup?.update(t);
       boosts.forEach((m) => m.update(t, ball));
       ramps.forEach((rp) => rp.update(t));
@@ -858,7 +883,7 @@ export function buildCourse(scene, course, theme) {
       }
       // la bandera se levanta cuando la bola se acerca, como en el golf real
       const nearFlag = Math.hypot(ballPos.x - hx, ballPos.z - hz) < 1.2;
-      const targetY = nearFlag ? 1.25 : 0;
+      const targetY = cupScarab?.active ? 3.2 : nearFlag ? 1.25 : 0; // el escarabajo sube por donde estaba el mástil
       pole.position.y += (hc + 0.85 + targetY - pole.position.y) * 0.1;
       cloth.position.y = pole.position.y + 0.66; // tela con su borde superior en la punta del palo
 
@@ -1465,11 +1490,13 @@ function reliefSurface(course, material) {
   const near = (k) => Math.hypot(pos[k * 3] - hx, pos[k * 3 + 2] - hz) < CUP_R + 0.01;
   // terreno a niveles: el agua lleva su canal recortado en el césped (debajo va el agua, a la altura de su terraza)
   const cut = course.levels ? [...(course.lava ?? []), ...(course.pits ?? []).filter((p) => p.open)].map((l) => l.poly) : [];
+  const sunk = (course.pits ?? []).filter((p) => p.kind === 'quicksand'); // el dibujo de debajo ya lleva su recorte exacto
   const tri = (a, b, c) => {
     const cx = (pos[a * 3] + pos[b * 3] + pos[c * 3]) / 3, cz = (pos[a * 3 + 2] + pos[b * 3 + 2] + pos[c * 3 + 2]) / 3;
     if (!insidePoly(cx, cz, course.outline)) return;
     if (cut.some((p) => insidePoly(cx, cz, p))) return;
     if (near(a) || near(b) || near(c)) return;
+    if (sunk.some((p) => [a, b, c].some((k) => Math.hypot(pos[k * 3] - p.x, pos[k * 3 + 2] - p.z) < p.r))) return;
     idx.push(a, b, c);
   };
   for (let j = 0; j < nz - 1; j++) {

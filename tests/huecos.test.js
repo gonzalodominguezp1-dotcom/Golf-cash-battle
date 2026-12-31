@@ -20,8 +20,9 @@ const SEEDS = Array.from({ length: 30 }, (_, i) => 1 + i * 7919);
 const DEPTH = PLATFORM_DEPTH - 0.2;
 const ALL = COURSES;
 // (los `open` de Islas en las Nubes dan al vacío del modelo: el motor no les dibuja pozo)
+// (las arenas movedizas de los temas con `decor.quicksand` tampoco: las rellena su embudo, assets/arenasMovedizas.js)
 /** Los huecos reales: hoyo, polígono físico, rectángulo del recorte, bordes con remate y ficha. */
-const PITS = ALL.flatMap((c) => (c.pits ?? []).filter((p) => !p.hidden && !p.open).map((p, i) => {
+const PITS = ALL.flatMap((c) => (c.pits ?? []).filter((p) => !p.hidden && !p.open && !(p.kind === 'quicksand' && THEMES[c.theme].decor.quicksand)).map((p, i) => {
   const rect = pitRect(c, p);
   return { course: c, poly: p.poly, rect, edges: { ...pitEdges(c.outline, rect), ...p.edges }, style: pitStyleOf(THEMES[c.theme]), name: `${c.name} #${i}` };
 }));
@@ -69,8 +70,8 @@ test('catálogo de pruebas: hay 6 huecos reales (El Abismo ×2, El Glaciar ×1, 
   for (const p of PITS) assert.ok(p.style, p.name);
 });
 
-test('ficha: solo volcano, glacier, heaven, space, runas, mansion, fortaleza y operacion, completas y sin objetos compartidos', () => {
-  assert.deepEqual(Object.keys(PIT_FICHAS).sort(), ['fortaleza', 'glacier', 'heaven', 'mansion', 'operacion', 'runas', 'space', 'volcano']);
+test('ficha: solo volcano, glacier, heaven, space, runas, mansion, fortaleza, operacion y tumba, completas y sin objetos compartidos', () => {
+  assert.deepEqual(Object.keys(PIT_FICHAS).sort(), ['fortaleza', 'glacier', 'heaven', 'mansion', 'operacion', 'runas', 'space', 'tumba', 'volcano']);
   const keys = (o) => Object.keys(o).sort().join(',');
   assert.equal(keys(PIT_FICHAS.volcano), keys(PIT_FICHAS.glacier));
   const seen = new Set();

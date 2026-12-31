@@ -16,7 +16,7 @@ const con = COURSES.filter((c) => c.minimap);
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg ?? ''} ${a} ≠ ${b}`);
 
 test('hay minimapa solo donde el hoyo lo pide', () => {
-  assert.deepEqual(con.map((c) => c.name), ['El Templo de la Selva', 'El Santuario Celestial', 'El Gran Estadio', 'La Estación Orbital', 'Islas en las Nubes', 'La Galaxia Arcoíris', 'El Gran Cañón', 'El Umbral Rúnico', 'Salón Arcade', 'La Mansión Encantada', 'El Barco del Kraken', 'La Fortaleza de los Espectros', 'La Plaza de Las Ventas', 'La Gran Operación']);
+  assert.deepEqual(con.map((c) => c.name), ['El Templo de la Selva', 'El Santuario Celestial', 'El Gran Estadio', 'La Estación Orbital', 'Islas en las Nubes', 'La Galaxia Arcoíris', 'El Gran Cañón', 'El Umbral Rúnico', 'Salón Arcade', 'La Mansión Encantada', 'El Barco del Kraken', 'La Fortaleza de los Espectros', 'La Plaza de Las Ventas', 'La Gran Operación', 'La Tumba del Faraón']);
 });
 
 test('norte (-z) arriba, este (+x) a la derecha y el centro del encuadre en medio', () => {

@@ -19,7 +19,7 @@
 //   snow     { kind: 'snow' y lo mismo que motes } (nieve que cae)
 //   backVolcano { rock, ash, burnt, lava, lavaHot, glow, glowSize (m) } (volcán de fondo)
 //   cupHalo  { base, top, spark, height (m), flare (radio de arriba, en radios del hoyo), strength (0..0,6) }
-//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon' | 'stadium' | 'casino' | 'mine' | 'rune' | 'arcade' | 'mansion' | 'ship' | 'prison'), colors[] (uno por
+//   obstacles { kind ('mushroom' | 'totem' | 'buoy' | 'ice' | 'cactus' | 'basalt' | 'neon' | 'stadium' | 'casino' | 'mine' | 'rune' | 'arcade' | 'mansion' | 'ship' | 'prison' | 'scarab'), colors[] (uno por
 //              obstáculo, en orden; en casino, los colores de las fichas), body, trim, wood (mushroom, totem, buoy, cactus y
 //              casino), lamp (buoy), die (casino: el dado), warn[2] (colores de aviso), glow, warnGlow }
 //   cupRim   { kind ('petals' | 'shells' | 'glyphs' | 'frost' | 'sunburst' | 'leaves' | 'stars' | 'magma' | 'tech' | 'stadium' | 'casino' | 'vortex' | 'arcade'), ring y
@@ -60,6 +60,10 @@
 //            con kind: 'mirror', espejo de pie con marco dorado (portalEspejo.js): a y b son { rim (borde y luz), arm y armB (remolino),
 //              hot (plata clara), deep (fondo), gold y goldDark (marco), wood (trasera), gem (piedra), wax y flame (velas) }
 //            con kind: 'drip', solo en tubos: vía de suero (viaSuero.js), con el líquido del color in
+//            con kind: 'cobra', solo en tubos: el tubo no se dibuja, la bola desaparece y sale con un destello (portalCobra.js)
+//   quicksand { sand, pale, dark, deep, depth (m), spin (rad/s), arms } (remolino de cada pit con kind 'quicksand': arenasMovedizas.js)
+//   cupScarab { gold, pale, lapis, turquoise, ray, rayH, rayR (m), strength } (rayo de sol y escarabajo al embocar: escarabajoHoyo.js)
+//   flag     { kind: 'scarab', cloth, gold, lapis, turquoise } (banderín propio en vez del logo: banderinTumba.js)
 //            con kind: 'cage', jaula montacargas (portalJaula.js): a y b son { iron, rust, frost, glow } (glow: la luz que sube)
 //   cupPulse { r (radio, m), beat (s por latido), color, hot, vein, shade, strength (0..1) } (ondas que salen del hoyo: pulsoHoyo.js)
 //   cupSouls { r (radio, m), color, hot, frost, shade, strength (0..1), speed (vidas/s) } (almas que se traga el hoyo)
@@ -500,6 +504,28 @@ export const THEME_DECOR = {
     // algodones
     bunker: { snow: true, tint: 0xffffff, glow: 0.1, glowColor: 0xffffff, height: 0.05, rim: 0.7, damp: [0, 1], grain: [0.08, 40], deco: { shape: 'none', density: 0, size: 0.03, scale: 3, a: 0xffffff, b: 0xf0f4f6 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
     portal: { in: 0x7fd8ff, out: 0xbdeeff, kind: 'drip' },
+  },
+  // La Tumba del Faraón: arenisca, lapislázuli, turquesa y oro. El escarabajo alado es su emblema: bloques, banderín y hoyo
+  tumba: {
+    // body: arenisca; trim: arenisca tallada; wood: hueco de la talla; colors: oro, lapislázuli y turquesa
+    obstacles: { kind: 'scarab', colors: [0xd9a52e, 0x2a4fa0, 0x2fa79b], body: 0xc79c66, trim: 0xdcb984, wood: 0x6e4a2c, warn: [0xd9a52e, 0x6e4a2c], glow: 0, warnGlow: 0 },
+    // solo un filete de oro: el césped llega hasta el filo del hoyo
+    cupRim: { plain: true, kind: 'sunburst', ring: 0xfff2c4, ringGlow: 0.25, a: 0xd9a52e, b: 0x2a4fa0, c: 0x2fa79b, tip: 0xfff0c0, glow: 0.2, pulse: 0 },
+    // rayo de sol sobre el hoyo y escarabajo que sube al embocar (assets/escarabajoHoyo.js). Exclusivo de este tema
+    cupScarab: { gold: 0xe9b43a, pale: 0xfff0b8, lapis: 0x2a4fa0, turquoise: 0x2fb0a2, ray: 0xffe2a0, rayH: 5.2, rayR: 0.62, strength: 0.44 },
+    // banderín propio, con el escarabajo alado (assets/banderinTumba.js)
+    flag: { kind: 'scarab', cloth: 0xc62828, gold: 0xf0c04a, lapis: 0x2a4fa0, turquoise: 0x2fb0a2 },
+    // arenas movedizas: embudo que gira en cada pit con kind 'quicksand' (assets/arenasMovedizas.js)
+    quicksand: { sand: 0xb8895e, pale: 0xe6c18a, dark: 0x4a2e1c, deep: 0x1c100a, depth: 0.5, spin: 0.55, arms: 3 },
+    motes: { kind: 'firefly', count: 40, color: 0xffd890, accent: 0xfff4d0, size: 0.08, rise: 0.03, sway: 0.5 },
+    // pozo de sillares: hoy no se ve (los fosos de la tumba son abismo abierto o remolino)
+    pit: { wall: [[0, 0x9a744a, 0.04], [0.3, 0x6e5038, 0.03], [0.9, 0x3a2a30, 0.03], [2, 0x15101c, 0.02]], shadeJitter: 0.14, floor: { color: 0x100c16, glow: 0 }, veins: { count: { low: 0, medium: 1, high: 2 }, len: 0.4, width: 0.02, color: 0x6e5038, glow: 0 }, icicles: { count: { low: 0, medium: 0, high: 0 }, len: [0.1, 0.2], radius: 0.02, color: 0x6e5038, tip: 0x9a744a, glow: 0 }, rim: { width: 0.16, edgeW: 0.03, stripe: 0.34, slant: 0, jag: 0.02, a: 0xc79c66, aGlow: 0, b: 0x7d5a34, bGlow: 0, edge: 0xd9a52e, edgeGlow: 0.1 }, pulse: { speed: 0.5, amount: 0 } },
+    // arena del desierto con ondas del viento
+    bunker: { snow: false, tint: 0xe2ba7c, glow: 0, glowColor: 0xffe2b4, height: 0.04, rim: 0.7, damp: [0.05, 1.4], grain: [0.14, 80], deco: { shape: 'pebble', density: 0.03, size: 0.03, scale: 3, a: 0xb89058, b: 0xf0d6a0 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
+    // solo si el modelo, que trae los muros, no carga
+    walls: { kind: 'ashlar', stones: [0xc79c66, 0xb98d58, 0xd3aa74, 0xad8250, 0xc09560], cap: [0xd9b47e, 0xcfa870, 0xe0be8a], mortar: 0x6e4a2c },
+    // la cobra: el tubo no se ve; destello de oro en la boca y en el tesoro (assets/portalCobra.js)
+    portal: { in: 0xffcf5a, out: 0xffe08a, kind: 'cobra' },
   },
 };
 

@@ -917,6 +917,43 @@ export const THEMES = {
     exposure: 1.08,
     grassMix: 'meadow', attractions: 'day',
   },
+  // La Tumba del Faraón (índice 34): atardecer cálido y bajo sobre el desierto; el relleno azulado enfría las sombras de
+  // dentro de la pirámide. El suelo del motor queda muy abajo: es el fondo del abismo, el terreno es del modelo.
+  // El rayo de sol, las llamas y los remolinos los pone assets/tumba.js
+  tumba: {
+    sound: 'tumba',
+    sfxSet: 'tumba',
+    music: 'tumba',
+    skyTop: 0xa596c8,
+    skyHorizon: 0xffc98a,
+    skyAway: 0xeab8b0,
+    skyEven: true, // el mismo cielo en las tres calidades
+    skyFirst: true,
+    sunColor: 0xffb163,
+    sunIntensity: 2.6,
+    sunGlow: 1.2,
+    sunDir: [-0.78, 0.5, 0.38], // por el lado del patio y de la cámara: los muros altos quedan detrás
+    ambient: 0.85,
+    hemiSky: 0x9a98dc,
+    hemiGround: 0x8a6048, // rebote de la arena
+    fill: { color: 0x7f86ee, intensity: 0.75, dir: [10, 7, -6] },
+    groundLow: 0x8a6a50,
+    groundMid: 0xb8925f,
+    groundHigh: 0xdcb57c,
+    grass: ['#3f9a45', '#378d3e'],
+    terrainOffset: -9,
+    waterLevel: -30,
+    trees: ['round'],
+    leaves: [0x6d8547, 0x5f7a3e, 0x7a9150],
+    flowers: false,
+    flora: { ground: null, grass: 0, river: false },
+    fogColor: 0xdc9468,
+    fogNear: 45,
+    fogFar: 260,
+    exposure: 1.0,
+    floaters: { color: 0xffe0a0, count: 40, size: 0.05, speed: 0.03, glow: true },
+    grassMix: 'meadow', attractions: 'day',
+  },
 };
 
 /** Tema de un hoyo: el modo carrera (course.race) usa siempre la hora dorada, sea cual sea su course.theme. */

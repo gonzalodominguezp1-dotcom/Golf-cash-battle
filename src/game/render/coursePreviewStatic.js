@@ -23,6 +23,7 @@ export const STATIC_COURSE_PREVIEWS = {
   'El Barco del Kraken': '/courses/course-30.webp',
   'La Fortaleza de los Espectros': '/courses/course-31.webp',
   'La Gran Operación': '/courses/course-34.webp',
+  'La Tumba del Faraón': '/courses/course-35.webp',
   'La Ruleta': '/courses/ruleta-casino.webp',
   'La Plaza de Las Ventas': '/courses/course-33.webp',
 };

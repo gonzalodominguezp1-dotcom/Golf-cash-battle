@@ -32,10 +32,12 @@ const LENS = [...new Set(ALL.flatMap((c) => c.spinners.map((s) => s.len)))];
 const sizesOf = (courses) => [...new Set(courses.flatMap((c) => (c.movers ?? []).map((m) => `${m.w},${m.d}`)))].map((s) => s.split(',').map(Number));
 // las filas de jugadores del estadio (3 o 4 en hilera, hasta 0,3 de fondo) solo las dibuja la familia stadium
 // las hojas de péndulo de La Fortaleza de los Espectros (0,3 x 1) solo las dibuja la familia prison
-const SIZES = sizesOf(ALL.filter((c) => !['stadium', 'fortaleza'].includes(c.theme)));
+// los bloques de La Tumba del Faraón (0,8 x 2,6, que salen del muro) solo los dibuja la familia scarab
+const SIZES = sizesOf(ALL.filter((c) => !['stadium', 'fortaleza', 'tumba'].includes(c.theme)));
 const PRISON_SIZES = [...SIZES, ...sizesOf(ALL.filter((c) => c.theme === 'fortaleza'))];
-const STADIUM_SIZES = sizesOf(ALL);
-const sizesFor = (kind) => (kind === 'stadium' ? STADIUM_SIZES : kind === 'prison' ? PRISON_SIZES : SIZES);
+const STADIUM_SIZES = sizesOf(ALL.filter((c) => c.theme !== 'tumba'));
+const SCARAB_SIZES = [...SIZES, ...sizesOf(ALL.filter((c) => c.theme === 'tumba'))];
+const sizesFor = (kind) => (kind === 'stadium' ? STADIUM_SIZES : kind === 'prison' ? PRISON_SIZES : kind === 'scarab' ? SCARAB_SIZES : SIZES);
 // medio grueso de las barras: el de las paredes y el propio de las barras de futbolín del estadio
 const HALVES = [...new Set(ALL.flatMap((c) => c.spinners.map((s) => s.half ?? WALL_HALF)))];
 const styles = Object.entries(THEMES).map(([id, t]) => [id, t.decor?.obstacles]);
@@ -393,7 +395,7 @@ test('cada hoyo, con sus obstáculos y su borde, gasta menos triángulos y llama
         ...course.bumpers.map((b, index) => makeBumper({ r: b.r, level, style, index })),
         ...course.spinners.map((s, index) => makeSpinner({ len: s.len, level, style, index })),
         ...(course.movers ?? []).map((m, index) => makeMover({ w: m.w, d: m.d, style, index })),
-        makeCupRim({ level, style: cupRim }).group,
+        ...(cupRim.plain ? [] : [makeCupRim({ level, style: cupRim }).group]), // con `plain`, course.js no lo dibuja
       ]);
       assert.ok(after.tris < before.tris && after.calls < before.calls, `${course.name} ${level}: ${JSON.stringify({ before, after })}`);
     }

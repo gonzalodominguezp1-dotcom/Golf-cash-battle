@@ -39,6 +39,8 @@ const EXPECTED = {
   ventas: 'fence-autumn',
   fortaleza: 'stone',
   operacion: 'space',
+  // 2026-12-31: La Tumba del Faraón, solo si no carga su modelo
+  tumba: 'stone',
   // 2026-12-09: el estadio pasa de los muros de neón a sus vallas LED propias
   stadium: 'stadium',
   // 2026-12-09: el casino (La Ruleta) estrena su barandilla de caoba, latón y cuero

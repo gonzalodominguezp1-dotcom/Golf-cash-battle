@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BLOQUE_TOP, makeBloque } from './bloqueEscarabajo.js';
 import { WALL_HALF } from '../../physics.js';
 import { DecorBuilder, decorLevel, glowLambert } from './decorKit.js';
 import { SURF, rusticGeometry, rusticMaterial, rusticSurf } from './rustico.js';
@@ -30,6 +31,7 @@ import { TORO_TOP, VENTAS_BUDGET, makeBanderilla, makeBolardo, makeToro } from '
 //             fortaleza.js) o espectro preso (casi cuadrado). Más altos que los demás. El filo de escarcha marca el golpe
 //   toro      (La Plaza de Las Ventas) bolardo de granito / banderilla de papel rizado / toro. Son de ventasPiezas.js: varias
 //             mallas con luz física, y el toro se anima con userData.update(t). La ficha también vale con kind 'banderilla'
+//   scarab    (La Tumba del Faraón) sillar de arenisca con el escarabajo alado tallado: solo el bloque (bloqueEscarabajo.js)
 //   surgery   glóbulo rojo con otro inclinado encima / fémur sobre una férula de aviso, con un tornillo de cirugía en el
 //             eje / cápsula de medicina de dos colores, tumbada a lo largo del lado mayor
 // - Lo que se ve es lo que choca: a la altura de la bola la seta mide su radio (como mucho, 4 cm de hueco); el aspa, su
@@ -42,7 +44,7 @@ import { TORO_TOP, VENTAS_BUDGET, makeBanderilla, makeBolardo, makeToro } from '
 // - El aspa lleva siempre dos colores de aviso (`warn`) a tramos simétricos, para leer el giro en todos los temas.
 // - Sin rng: las irregularidades salen del índice. La calidad solo cambia las caras.
 
-export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine', 'rune', 'arcade', 'mansion', 'ship', 'prison', 'toro', 'surgery'];
+export const OBSTACLE_KINDS = ['mushroom', 'totem', 'buoy', 'ice', 'cactus', 'basalt', 'neon', 'stadium', 'casino', 'mine', 'rune', 'arcade', 'mansion', 'ship', 'prison', 'toro', 'surgery', 'scarab'];
 export const OBSTACLE_CALLS = 1;
 /**
  * Tope de triángulos por pieza. Antes, en todas las calidades: seta 2.740 (2.540 con lava), aspa 364 y bloque 24, en
@@ -74,7 +76,7 @@ export const PRISON_TOP = 1.2;
 export const PILLAR_BASE_H = 0.8;
 /** Alto de la seta y del bloque de una familia (style = theme.decor.obstacles): también, hasta dónde tapan la bola. */
 export const bumperTop = (style, r) => (style?.kind === 'mansion' ? BUMPER_BASE_H + r * 1.2 : style?.kind === 'prison' ? PILLAR_BASE_H : bumperHeight(r));
-export const moverTop = (style) => (style?.kind === 'mansion' ? MANSION_GHOST_H : style?.kind === 'prison' ? PRISON_TOP : isVentas(style) ? TORO_TOP : MOVER_TOP);
+export const moverTop = (style) => (style?.kind === 'mansion' ? MANSION_GHOST_H : style?.kind === 'prison' ? PRISON_TOP : isVentas(style) ? TORO_TOP : style?.kind === 'scarab' ? BLOQUE_TOP : MOVER_TOP);
 /** Tope de triángulos de una pieza ('bumper' | 'spinner' | 'mover') de una familia. */
 export const obstacleBudget = (style, piece) => (style?.kind === 'mansion' ? MANSION_BUDGET : style?.kind === 'prison' ? PRISON_BUDGET : isVentas(style) ? VENTAS_PIECES : style?.kind === 'surgery' ? SURGERY_BUDGET : { bumper: BUMPER_BUDGET, spinner: SPINNER_BUDGET, mover: MOVER_BUDGET })[piece];
 
@@ -2439,6 +2441,9 @@ function finish(b, name, level = 'low') {
   if (b.parts) wireHit(group, mesh, b);
   return group;
 }
+// la familia scarab (La Tumba del Faraón) solo tiene bloque propio (bloqueEscarabajo.js): seta y aspa, las de basalto
+BUMPERS.scarab = BUMPERS.basalt;
+SPINNERS.scarab = SPINNERS.basalt;
 const familyOf = (style) => (OBSTACLE_KINDS.includes(style.kind) ? style.kind : 'mushroom');
 const mainOf = (style, index) => style.colors[index % style.colors.length];
 
@@ -2466,6 +2471,7 @@ export function makeSpinner({ len, level, style: ficha, index = 0, half = WALL_H
  * axis (por dónde se mueve) solo los usa la vagoneta: su dibujo y las caras que llevan ruedas.
  */
 export function makeMover({ w, d, style: ficha, index = 0, level = 'low', axis = 'x' }) {
+  if (ficha.kind === 'scarab') return makeBloque({ w, d, style: ficha });
   if (isVentas(ficha)) return makeToro({ w, d, style: ficha, index, level, axis });
   const b = new DecorBuilder(), style = styleOf(ficha);
   MOVERS[familyOf(style)](b, w, d, style, mainOf(style, index), 'low', index, axis);
