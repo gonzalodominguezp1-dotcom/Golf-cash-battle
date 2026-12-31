@@ -22,7 +22,7 @@ Reglas numeradas y comprobables. Cada fase del flujo SDD (`specify`, `plan`, `ta
 
 ## 1. Stack canon
 
-- **C1.1** Node 22 en CI (`engines` exige Node 20 o superior). pnpm 11.24.0 fijado en `packageManager`.
+- **C1.1** Node 22 en CI (`engines` exige Node 20 o superior). pnpm 12.31.0 fijado en `packageManager`.
 - **C1.2** Vite 5 para el cliente, Three.js 0.169 para el render, `@supabase/supabase-js` 2.x para el backend. JavaScript ES modules en el cliente.
 - **C1.3** Edge Functions en Deno (`supabase/functions/`), comprobadas con `deno check` en CI.
 - **C1.4** `src/game/physics.js`, `src/game/replay.js` y `src/game/courses.js` no importan Three.js ni el DOM. Así la misma física corre en el navegador y en el servidor.
@@ -110,7 +110,7 @@ Estas reglas son el objetivo. Hoy no todas se cumplen. Cada brecha tiene que cer
 - **Funciones `SECURITY DEFINER`:** 7 migraciones las definen. Falta revisar que cada una cumpla S5.5.
 - **Rendimiento:** no hay medición de FPS ni de tiempos de carga en CI. Falta un procedimiento de medida.
 - **Auditoría de dependencias de Deno (S5.2):** ni CI ni `verify.sh` auditan las dependencias de las Edge Functions. Hay que añadir la herramienta equivalente.
-- **Sincronización de la física:** la DoD #3 exige `sync:functions`, pero no hay modo de comprobación que falle si la copia no está al día.
+- **Sincronización de la física:** `tests/sim-sync.test.js` falla si la copia del servidor o el sello `SIM_VERSION` no coinciden con `src/`. Falta, aún, comprobar en producción que la función desplegada tiene ese sello (ver `sim_version` en `operacion/flujo-y-despliegue.md`).
 - **Autoría (K3.5):** `verify.sh` la comprueba solo en los commits nuevos frente a `origin/main`, y no se ejecuta en CI. La regla no es retroactiva.
 - **Anticheat y antibots:** existen, pero no están revisados para producción (S5.10).
 - **Registro anónimo:** falta una protección contra abuso (S5.9) antes de cualquier salida pública.

@@ -4,7 +4,7 @@
 
 - **Front:** JavaScript con módulos ES, Vite 5 y Three.js 0.169. Sin framework de interfaz.
 - **Backend:** Supabase (Postgres con RLS, autenticación, Edge Functions en Deno).
-- **Gestor de paquetes:** pnpm 11.24.0. Node 22 en CI (`engines` pide 20 o superior).
+- **Gestor de paquetes:** pnpm 12.31.0. Node 22 en CI (`engines` pide 20 o superior).
 - **Despliegue:** Vercel para la web, Supabase para la base de datos y las funciones.
 
 ## Carpetas de `src/`

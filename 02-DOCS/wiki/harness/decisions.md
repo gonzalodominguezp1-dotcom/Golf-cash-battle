@@ -10,6 +10,7 @@
 - Instalar: `pnpm install`. Tests: `pnpm test`. Binarios (Supabase CLI, vite): `pnpm exec <bin>` o `pnpm dlx <paquete>`.
 - El único lockfile válido es `pnpm-lock.yaml`. No se crea ni se commitea `package-lock.json`.
 - Motivo: `npm install` generó un `package-lock.json` redundante junto al `pnpm-lock.yaml` ya versionado.
+- Versión (2026-12-31, a petición del usuario): pnpm pasa de 11.24.0 a **12.31.0** en `packageManager` y en `vercel.json`; las dos deben ir iguales. pnpm 12 añade a `pnpm-lock.yaml` un primer bloque con sus propias huellas: es normal y se commitea. Probado en una copia limpia: instalación con `--frozen-lockfile`, 2978 tests, compilación y `pnpm audit --prod`. `deno check` no se ejecutó en local (no hay Deno); lo pasa el CI.
 
 ## Decorado: obstáculos y bordes del hoyo, en el juego
 
