@@ -1,4 +1,4 @@
-// La Tumba del Faraón: su tema y lo que pone el motor (bloques, remolinos, cobra, hoyo, banderín y sonido).
+// La Tumba del Faraón: su tema y lo que pone el motor (bloques, remolinos, cobra, hoyo y sonido).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -29,8 +29,8 @@ test('tema: lo que lee el motor, atardecer cálido con relleno azul y sonido pro
   assert.ok(theme.terrainOffset < -5, 'el fondo del abismo queda lejos');
 });
 
-test('exclusivo: ningún otro tema lleva el efecto del hoyo, los remolinos, el banderín, los bloques ni la cobra', () => {
-  assert.ok(decor.cupScarab && decor.quicksand && decor.flag && decor.obstacles.kind === 'scarab' && isCobra(theme));
+test('exclusivo: ningún otro tema lleva el efecto del hoyo, los remolinos, los bloques ni la cobra', () => {
+  assert.ok(decor.cupScarab && decor.quicksand && !decor.flag && decor.obstacles.kind === 'scarab' && isCobra(theme));
   for (const [id, t] of otros) assert.ok(!t.decor?.cupScarab && !t.decor?.quicksand && !t.decor?.flag && t.decor?.obstacles?.kind !== 'scarab' && !isCobra(t), id);
 });
 

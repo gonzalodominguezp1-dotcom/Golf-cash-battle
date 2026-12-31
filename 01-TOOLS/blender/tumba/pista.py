@@ -40,9 +40,11 @@ GUIAS = unary_union([box(b['x'] - .8, 5.6, b['x'] + .8, 10.75) if b['lado'] > 0 
 _int = box(-8.9, -9.55, 20.3, 7.2)
 _fuera = T.suelo.buffer(.1, join_style=2)
 LOSA = unary_union([_int.intersection(unary_union([box(-9, -10, 5.95, -5), box(-2.45, .4, 9.8, 7.2)])), box(-2.4, 7, 1.3, 8.0), box(1.2, 5.6, 8, 7.85), GUIAS, CAMARA, TESORO]).difference(unary_union([_fuera, VACIO]))
-LOSA = LOSA.union(box(-10.95, .4, -10.6, 8.1).difference(CESPED.buffer(.001)))      # bajo los bordillos del borde oeste del foso
+LOSA = LOSA.union(box(-10.88, .4, -10.6, 8.1).difference(CESPED.buffer(.001)))      # bajo los bordillos del borde oeste del foso
 SALA = box(5.7, -9.55, 20.3, 7.2).difference(unary_union([_fuera, VACIO, LOSA]))
 HUECO = unary_union([VACIO, LOSA, SALA, CAMARA, TESORO, box(-8.9, -21, 20.4, 7.1).difference(box(-9, -5.2, -8.3, -1.4)), Point(HX, HZ).buffer(5.3, 12).intersection(box(-20, -3, -10, 7.7)), box(-2.6, .4, 1.4, 7.9), T.suelo.intersection(box(-20, -4, 20, 12)), box(-10.9, .3, -2.2, 8.1)]).buffer(.02).buffer(-.02)
+HONDO = -.25                                    # losas de la cámara: el césped del hoyo queda en alto, sobre una tarima
+SUELO_CAMARA = LOSA.intersection(CAMARA).difference(box(-10.89, .4, -10, 8.1))
 alto_deco = lambda x, z: np.where(np.asarray(z) < -5, hx(x), 0.0)      # suelo de los lados
 
 
@@ -64,7 +66,7 @@ def suelos():
     m = C.Malla('oro')
     for g, px in ((h.intersection(cu), .15), (h.difference(cu), 2)): C.suelo(m, g, lambda x, z: altura(x, z) + .011, px, 2 if px > 1 else .75, tuple(Z.ORO * 1.15))
     C.nodo('nocast_floor_hilo', m, dict(capa=3), ao=0, tal=True)
-    m = C.Malla('losa'); C.suelo(m, LOSA, lambda x, z: alto_deco(x, z) - .03, .5, .75, tuple(gris(1.0))); C.nodo('nocast_floor_losa', m, dict(capa=1))
+    m = C.Malla('losa'); C.suelo(m, LOSA.difference(SUELO_CAMARA), lambda x, z: alto_deco(x, z) - .03, .5, .75, tuple(gris(1.0))); C.suelo(m, SUELO_CAMARA, HONDO, .75, .75, tuple(gris(1.0))); C.nodo('nocast_floor_losa', m, dict(capa=1))
     m = C.Malla('arena'); C.suelo(m, SALA, -.03, .75, .75, lambda x, z: tono_arena(x, z) * .92); C.nodo('nocast_floor_sala', m, dict(capa=1))
     # cantos de las plataformas que no dan al abismo
     m = C.Malla('sillar')
@@ -74,8 +76,20 @@ def suelos():
             for a, b in zip(e, e[1:]):
                 c = Point((a + b) / 2)
                 if np.hypot(*(b - a)) > .02 and VACIO.distance(c) > .05 and T.suelo.distance(c) > .12:
-                    ya, yb = (float(alto_deco(*p)) - .03 for p in (a, b)); m.cara([(b[0], -1.2, b[1]), (a[0], -1.2, a[1]), (a[0], ya, a[1]), (b[0], yb, b[1])], gris(.8))
+                    ya, yb = (HONDO if SUELO_CAMARA.distance(c) < .01 else float(alto_deco(*p)) - .03 for p in (a, b)); m.cara([(b[0], -1.2, b[1]), (a[0], -1.2, a[1]), (a[0], ya, a[1]), (b[0], yb, b[1])], gris(.8))
     C.nodo('vis_zocalo', m)
+
+
+def tarima():
+    """Escalón de piedra alrededor del círculo del hoyo; encima asoma la cara de los bordillos."""
+    m = C.Malla('labra'); g = Point(HX, HZ).buffer(T.R_CAMARA + .5, 24).difference(T.suelo.buffer(.12, join_style=2)).intersection(SUELO_CAMARA.buffer(.05)); n = 24
+    for q in C.partes(g):
+        m.prisma(q.buffer(-.015), HONDO - .1, -.135, gris(.5))      # alma: tapa las juntas
+    for i in range(n):
+        a, b = (i + .035) * math.tau / n, (i + .965) * math.tau / n; k = gris(azar.uniform(.86, 1.06))
+        for q in C.partes(g.intersection(Polygon([(HX, HZ), (HX + 5 * math.cos(a), HZ + 5 * math.sin(a)), (HX + 5 * math.cos(b), HZ + 5 * math.sin(b))]))):
+            if q.area > .02: m.prisma(q, HONDO - .1, -.115 + azar.uniform(-.006, .006), k)
+    C.nodo('vis_camara_tarima', m)
 
 
 def bordillos():
@@ -171,7 +185,7 @@ def abismo():
                     continue                      # los que llevan arcos van aparte
                 if abs(c[1] + 5.15) < .02 and L > 5:
                     galeria(m, r, a, b); continue
-                y = [H0 - .1 if c[0] < -8.2 and c[1] < -1.4 else float(alto_deco(*(p + n * .1))) - (.004 if CESPED.distance(Point(p + n * .05 + (c - p) * .1)) < .05 else .03) for p in (a, b)]
+                y = [HONDO if SUELO_CAMARA.distance(Point(c)) < .05 else H0 - .1 if c[0] < -8.2 and c[1] < -1.4 else float(alto_deco(*(p + n * .1))) - (.004 if CESPED.distance(Point(p + n * .05 + (c - p) * .1)) < .05 else .03) for p in (a, b)]
                 acantilado(m, r, a, b, y[0], y[1])
     C.nodo('vis_pozo', m); C.nodo('vis_roca_abismo', r)
     P = C.Pieza(); ej = [1.4, 4.1, 6.8]           # acueducto que cierra el foso por el norte

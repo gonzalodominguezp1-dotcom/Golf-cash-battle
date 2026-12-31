@@ -25,23 +25,28 @@ PC de prueba: Windows 11, RTX 5070 Ti. Las partidas de dificultad son simuladas,
 | 7 | **Cumplido** | `tumba-trazado`: cada bloque cierra y abre, ciclo de 5,71 s, nunca dos cerrados a la vez |
 | 8 | **Cumplido** | `tumba-corredor-*`: bolas paradas por todo el corredor y cuatro instantes, con contraejemplo |
 | 9 | **Cumplido** | `tumba-trazado`: de 0,1 a 13 m/s, para siempre a 1,3 m del hoyo, sin embocar |
-| 10 | **Cumplido en horizontal. No cumplido en móvil vertical** | 560 miradas al azar: 4 con la bola tapada (2 por la cobra, apuntando fuera de la pista; 2 por un bordillo con la bola pegada). En vertical, desde la entrada de la cámara el sarcófago no cabe en pantalla |
+| 10 | **Cumplido en horizontal. No cumplido en móvil vertical** | 560 miradas al azar, medidas antes de los últimos fundidos de cámara y del cambio de rocas: 4 con la bola tapada (2 por la cobra, apuntando fuera de la pista; 2 por un bordillo con la bola pegada). En vertical, desde la entrada de la cámara el sarcófago no cabe en pantalla |
 | 11 | **Cumplido, con restos lejanos** | Sin parpadeo: cámara movida 2 mm, cambia el 0,22 % de los píxeles o menos, en bordes. Defectos encontrados y corregidos, abajo. Quedan 16 rayos que ven caras por detrás en el borde de la pirámide, sin que se noten en las capturas |
 | 12 | **Cumplido** | Capturas junto a su imagen. Está cada elemento de la tabla y ninguno de los descartados |
 | 13 | **Cumplido** | `tumba-modelo`: menos de 5.000.000 bytes y de 250.000 triángulos |
 | 14 | **Cumplido en PC. Móvil: no comprobado** | 132 imágenes por segundo a 1920x1080. Carga de 2,8 s desde Mapas, servido en local |
 | 15 | **Cumplido** | `course-35.webp`, 1600x900, solo la pista |
 | 16 | **Cumplido en la señal. De oído: no comprobado** | `tumba-audio`: cinco sonidos distintos, bucle sin silencio, nada suena con el sonido apagado |
-| 17 | **Cumplido** | 3037 tests de 3037 y compilación en verde; `physics.js` sin cambios |
+| 17 | **Cumplido** | 3038 tests de 3038 y compilación en verde; `physics.js` sin cambios |
 | 18 | **Cumplido** | [Captura](../../../attachments/tumba-faraon/capturas/hoyo-efecto.webp). `tumba-tema`: ningún otro mapa lo usa |
 
 ## Defectos encontrados y corregidos
-Luz de mediodía dentro · abismo poco hondo · hilo dorado con quiebros · losas de la pirámide sin apoyo ni textura · placa suelta junto al tesoro · franjas de color enormes · bloque que tapaba la bola en la explanada · columna que tapaba la vista en la cámara · pirámide que tapaba la vista aérea desde el norte · rocas de la cobra lisas · una roca dentro de su boca · llamas y mancha negra en la miniatura.
+Luz de mediodía dentro · abismo poco hondo · hilo dorado con quiebros · losas de la pirámide sin apoyo ni textura · placa suelta junto al tesoro · franjas de color enormes · bloque que tapaba la bola en la explanada · columna que tapaba la vista en la cámara · pirámide que tapaba la vista aérea desde el norte · rocas de la cobra lisas · una roca dentro de su boca · llamas y mancha negra en la miniatura · hoyo sin tarima. El banderín lleva el logo del juego, a petición de Chakets.
 
 ## No comprobado
 - Móvil real: fluidez, carga y tacto.
 - El sonido de oído y su equilibrio dentro del juego.
 - Una partida entera jugada por una persona, y si las rutas se reparten como en la simulación.
+
+## Notas
+- `obstaculos-borde.test.js`: en los mapas con `cupRim.plain` ya no se suma el aro del hoyo al coste de ahora, porque el juego no lo dibuja. Afecta también a La Gran Operación, que ya pasaba antes.
+- `obstaculos-juego.test.js`: en la tumba, la cámara de la prueba mira desde más arriba, porque sus bloques también se funden si tapan el aro o el césped de delante.
+- `pnpm audit --prod`: sin avisos. `deno check` no se ha ejecutado aquí (no está instalado): lo pasa la integración continua al subir.
 
 ## Vuelta atrás
 Revertir sus commits. Es la última entrada de la lista y solo sale en Mapas: no toca datos ni partidas. `submit-hole` no se ha publicado; su sello ya no coincide con el de la web y la consola lo avisa, sin efecto en las partidas.

@@ -148,6 +148,21 @@ test('el túnel de la cobra está libre: ni la peña de detrás ni nada ajeno en
   }
 });
 
+test('el hoyo está en una tarima: las losas que rodean el círculo quedan 15 cm o más por debajo del césped', () => {
+  const slabs = triangles((n) => /^nocast_floor_losa/.test(n)), step = triangles((n) => /^vis_camara_tarima/.test(n)), [cx, cz] = course.cup;
+  let n = 0, stones = 0;
+  for (let a = 0; a < 360; a += 6) {
+    const at = (r) => [cx + Math.cos((a * Math.PI) / 180) * r, cz + Math.sin((a * Math.PI) / 180) * r], [x, z] = at(3.2);
+    if (x > -10.95 || insidePoly(course.outline, x, z) || wallDist(x, z) < 0.3) continue; // la calle del tesoro y el puente
+    const h = slabs.map((t) => heightOn(t, x, z)).filter((v) => v !== null);
+    assert.ok(h.length && h.every((v) => v <= groundHeight(course, cx, cz) - 0.15), `losa a ${h} en ${a} grados`);
+    n++;
+    const s = step.map((t) => heightOn(t, ...at(2.72))).filter((v) => v !== null);
+    if (s.some((v) => v > Math.max(...h) + 0.05 && v < -0.05)) stones++;
+  }
+  assert.ok(n >= 30 && stones >= n * 0.8, `${n} losas, ${stones} con escalón`);
+});
+
 test('lo alto junto a la pista se aclara: columnas, cobra, torres y muros llevan su segmento', () => {
   const walls = json.nodes.filter((n) => nodeFlags(n.name).kind === 'wall');
   for (const n of walls) assert.ok(n.extras?.seg?.length === 4 && n.extras.h > 0, n.name);

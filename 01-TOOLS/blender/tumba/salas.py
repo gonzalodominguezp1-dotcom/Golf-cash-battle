@@ -9,7 +9,7 @@ import comun as C
 import piezas as Z
 import trazado as T
 from comun import H0, azar, brasero, faja, gris, hx, pon, tapa
-from pista import HUECO, HX, HZ, ZG, ZP, penasco
+from pista import HONDO, HUECO, HX, HZ, ZG, ZP, penasco
 
 LAPIS, TURQ, ROJO = Z.LAPIS, Z.TURQUESA, Z.ROJO
 PI = math.pi
@@ -256,22 +256,22 @@ def camara():
     for i, (a, b, t) in enumerate(zip(A, A[1:], tops)):
         # visto desde dentro, a queda a la izquierda
         P = C.Pieza(); p, q, po, qo = E(R, a), E(R, b), E(R + .55, a), E(R + .55, b); pl, ex, m = C.Plano(p, q), C.Plano(qo, po), P['sillar']
-        pl.rect(m, 0, -.3, pl.L, t, 0, gris(1.0), .95); ex.rect(m, 0, -.8, ex.L, t, 0, gris(.95), 1.1)
-        if i == 0 or tops[i - 1] < t: m.cara([(po[0], -.3, po[1]), (p[0], -.3, p[1]), (p[0], t, p[1]), (po[0], t, po[1])], gris(.9))
-        if i == 7 or tops[i + 1] < t: m.cara([(q[0], -.3, q[1]), (qo[0], -.3, qo[1]), (qo[0], t, qo[1]), (q[0], t, q[1])], gris(.9))
+        pl.rect(m, 0, -.5, pl.L, t, 0, gris(1.0), .95); ex.rect(m, 0, -.8, ex.L, t, 0, gris(.95), 1.1)
+        if i == 0 or tops[i - 1] < t: m.cara([(po[0], -.5, po[1]), (p[0], -.5, p[1]), (p[0], t, p[1]), (po[0], t, po[1])], gris(.9))
+        if i == 7 or tops[i + 1] < t: m.cara([(q[0], -.5, q[1]), (qo[0], -.5, qo[1]), (qo[0], t, qo[1]), (q[0], t, q[1])], gris(.9))
         for k in range(2):                       # remate de piedras desiguales
             u, v = a + (b - a) * (k / 2 + .006), a + (b - a) * ((k + 1) / 2 - .006); g = Polygon([E(R - .07, u), E(R + .62, u), E(R + .62, v), E(R - .07, v)]); c = gris(azar.uniform(.9, 1.08))
             P['sillar'].prisma(g, t - .03, t + azar.uniform(.12, .42), c); P['sillar'].poligono(g, t - .03, c * .7, abajo=True)
-        pl.caja(P['rojo'], 0, -.2, 0, pl.L, .34, .03, ROJO * .5, sin='id'); banda(P, pl, 0, pl.L, .4, .34, .04)
+        pl.caja(P['rojo'], 0, -.4, 0, pl.L, .34, .03, ROJO * .5, sin='id'); banda(P, pl, 0, pl.L, .4, .34, .04)
         if t > 2: pon(P, Z.friso(pl.L - .55, min(1.35, t - 1.35), i), pl.P(pl.L / 2, .98, 0), math.atan2(pl.n[0], pl.n[2]))
-        if i > 1: c = E(R - .52, a); Q = C.Pieza(); pon(Q, Z.columna(min(t, tops[i - 1]) + .02, .24), (c[0], -.05, c[1])); d = (.28 * math.sin(a), -.28 * math.cos(a)); tapa('camara', Q, (c[0] - d[0], c[1] - d[1]), (c[0] + d[0], c[1] + d[1]), min(t, tops[i - 1]), .75)      # aparte: se aclara con la cámara pegada
+        if i > 1: c = E(R - .52, a); Q = C.Pieza(); pon(Q, Z.columna(min(t, tops[i - 1]) - HONDO, .24), (c[0], HONDO - .02, c[1])); d = (.28 * math.sin(a), -.28 * math.cos(a)); tapa('camara', Q, (c[0] - d[0], c[1] - d[1]), (c[0] + d[0], c[1] + d[1]), min(t, tops[i - 1]), .75)      # aparte: se aclara con la cámara pegada
         if i == 7: P['sillar'].caja(-11.2, -.5, -1.95, -10.45, 3.2, -1.3, gris(.95))      # machón: cierra contra el corte del abismo
         tapa('camara', P, E(R + .27, a), E(R + .27, b), t + .3, .3)
-    P = C.Pieza(); s = T.SARCOFAGO; x, z = (s[0] + s[2]) / 2, (s[1] + s[3]) / 2; pon(P, Z.sarcofago(), (x, -.04, z + .1)); tapa('camara', P, (x - 1.1, z), (x + 1.1, z), 1.3, .6)
+    P = C.Pieza(); s = T.SARCOFAGO; x, z = (s[0] + s[2]) / 2, (s[1] + s[3]) / 2; pon(P, Z.sarcofago(), (x, HONDO - .01, z + .1)); tapa('camara', P, (x - 1.1, z), (x + 1.1, z), 1.3, .6)
     P = C.Pieza()
-    for x, z, e in ((-15.75, .55, .8), (-16.7, 5.0, .85), (-11.25, -.25, .7), (-11.33, 6.45, .62)): brasero(P, x, -.05, z, e, True)
+    for x, z, e in ((-15.75, .55, .8), (-16.7, 5.0, .85), (-11.25, -.25, .7), (-11.33, 6.45, .62)): brasero(P, x, HONDO - .02, z, e, True)
     C.nodo('vis_camara_braseros', P); C.luz(HX, 3.0, HZ - 1.2, 3.8, 1.9, (1, .86, .62)); P = C.Pieza()
-    for x0, x1, h in ((-16.05, -15.1, .55), (-15.1, -14.24, .4), (-11.78, -10.95, .42)): P['sillar'].caja(x0, -.3, 7.45, x1 - .01, h, 7.8, gris(azar.uniform(.9, 1.05)))      # bajo: por ahí mira la cámara
+    for x0, x1, h in ((-16.05, -15.1, .55), (-15.1, -14.1, .4), (-11.9, -10.95, .42)): P['sillar'].caja(x0, -.5, 7.45, x1 - .01, h, 7.8, gris(azar.uniform(.9, 1.05)))      # bajo: por ahí mira la cámara
     C.nodo('vis_camara_murete', P)
 
 

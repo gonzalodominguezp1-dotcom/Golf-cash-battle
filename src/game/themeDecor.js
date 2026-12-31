@@ -63,7 +63,6 @@
 //            con kind: 'cobra', solo en tubos: el tubo no se dibuja, la bola desaparece y sale con un destello (portalCobra.js)
 //   quicksand { sand, pale, dark, deep, depth (m), spin (rad/s), arms } (remolino de cada pit con kind 'quicksand': arenasMovedizas.js)
 //   cupScarab { gold, pale, lapis, turquoise, ray, rayH, rayR (m), strength } (rayo de sol y escarabajo al embocar: escarabajoHoyo.js)
-//   flag     { kind: 'scarab', cloth, gold, lapis, turquoise } (banderín propio en vez del logo: banderinTumba.js)
 //            con kind: 'cage', jaula montacargas (portalJaula.js): a y b son { iron, rust, frost, glow } (glow: la luz que sube)
 //   cupPulse { r (radio, m), beat (s por latido), color, hot, vein, shade, strength (0..1) } (ondas que salen del hoyo: pulsoHoyo.js)
 //   cupSouls { r (radio, m), color, hot, frost, shade, strength (0..1), speed (vidas/s) } (almas que se traga el hoyo)
@@ -513,8 +512,6 @@ export const THEME_DECOR = {
     cupRim: { plain: true, kind: 'sunburst', ring: 0xfff2c4, ringGlow: 0.25, a: 0xd9a52e, b: 0x2a4fa0, c: 0x2fa79b, tip: 0xfff0c0, glow: 0.2, pulse: 0 },
     // rayo de sol sobre el hoyo y escarabajo que sube al embocar (assets/escarabajoHoyo.js). Exclusivo de este tema
     cupScarab: { gold: 0xe9b43a, pale: 0xfff0b8, lapis: 0x2a4fa0, turquoise: 0x2fb0a2, ray: 0xffe2a0, rayH: 5.2, rayR: 0.62, strength: 0.44 },
-    // banderín propio, con el escarabajo alado (assets/banderinTumba.js)
-    flag: { kind: 'scarab', cloth: 0xc62828, gold: 0xf0c04a, lapis: 0x2a4fa0, turquoise: 0x2fb0a2 },
     // arenas movedizas: embudo que gira en cada pit con kind 'quicksand' (assets/arenasMovedizas.js)
     quicksand: { sand: 0xb8895e, pale: 0xe6c18a, dark: 0x4a2e1c, deep: 0x1c100a, depth: 0.5, spin: 0.55, arms: 3 },
     motes: { kind: 'firefly', count: 40, color: 0xffd890, accent: 0xfff4d0, size: 0.08, rise: 0.03, sway: 0.5 },

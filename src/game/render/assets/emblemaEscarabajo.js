@@ -1,5 +1,5 @@
-// El escarabajo alado, emblema de La Tumba del Faraón: el mismo dibujo tallado en los bloques (bloqueEscarabajo.js), bordado
-// en el banderín (banderinTumba.js) y en relieve de oro al embocar (escarabajoHoyo.js). Unidad: medio cuerpo; y hacia abajo.
+// El escarabajo alado, emblema de La Tumba del Faraón: el mismo dibujo tallado en los bloques (bloqueEscarabajo.js)
+// y en relieve de oro al embocar (escarabajoHoyo.js). Unidad: medio cuerpo; y hacia abajo.
 
 /** Plumas de un ala: por fila, [cuántas, largo, medio ancho]; de la fila de fuera a la de dentro. El ala nace en SHOULDER. */
 export const WING_ROWS = [[7, 2.1, 0.19], [6, 1.45, 0.16], [5, 0.9, 0.13]];

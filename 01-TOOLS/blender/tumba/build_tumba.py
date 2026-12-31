@@ -1,6 +1,6 @@
 """Construye public/models/tumba-blender.glb: mallas con numpy y shapely; Blender monta, hornea la oclusión y exporta.
 
-    python 01-TOOLS/blender/tumba/build_tumba.py [--glb fichero] [--tmp carpeta] [--fotos carpeta] [--vistas a,b] [--sin-ao] [--calidad 45] [--fuerza]
+    python 01-TOOLS/blender/tumba/build_tumba.py [--glb fichero] [--tmp carpeta] [--fotos carpeta] [--vistas a,b] [--sin-ao] [--calidad 41] [--fuerza]
 
 Falla (y no sustituye el glb bueno) si algo invade la pista, si falta un muro, si la altura no es la del juego o si pasa del
 presupuesto. Blender: variable BLENDER, o el que haya en Archivos de programa.
@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE)); sys.dont_write_bytecode = True
 ap = argparse.ArgumentParser()
 ap.add_argument('--glb', default=str(HERE.parents[2] / 'public/models/tumba-blender.glb')); ap.add_argument('--tmp', default=os.path.join(tempfile.gettempdir(), 'tumba'))
-ap.add_argument('--fotos'); ap.add_argument('--vistas'); ap.add_argument('--sin-ao', action='store_true'); ap.add_argument('--calidad', default='45'); ap.add_argument('--fuerza', action='store_true')
+ap.add_argument('--fotos'); ap.add_argument('--vistas'); ap.add_argument('--sin-ao', action='store_true'); ap.add_argument('--calidad', default='41'); ap.add_argument('--fuerza', action='store_true')
 a = ap.parse_args(); os.makedirs(a.tmp, exist_ok=True)
 tex = Path(a.tmp, 'tex', 'friso_n.png')
 if not tex.exists() or tex.stat().st_mtime < max((HERE / q).stat().st_mtime for q in ('texturas.py', 'piezas.py')):
@@ -29,7 +29,7 @@ import pista  # noqa: E402
 import salas  # noqa: E402
 
 con_luz = [salas.patio, salas.muro_norte, salas.muro_este, salas.corredor, salas.cobra, salas.camara, salas.tesoro]
-PARTES = [*con_luz, salas.puerta, salas.columnas, pista.guias, pista.suelos, pista.bordillos, pista.abismo, salas.piramide, salas.desierto]
+PARTES = [*con_luz, salas.puerta, salas.columnas, pista.guias, pista.suelos, pista.bordillos, pista.tarima, pista.abismo, salas.piramide, salas.desierto]
 # ensayo sin guardar nodos: así están todas las luces antes de hornear la primera pieza
 nodo, C.nodo = C.nodo, lambda *k, **q: None
 for f in con_luz:

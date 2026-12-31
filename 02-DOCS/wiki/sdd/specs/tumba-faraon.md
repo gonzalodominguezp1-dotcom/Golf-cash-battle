@@ -83,7 +83,7 @@ Lo que hace único al mapa:
 
 - **Luz:** patio cálido de atardecer; dentro, penumbra azulada con antorchas de bronce, y un rayo de sol en la cámara final.
 - **Materiales:** arenisca, lapislázuli, turquesa y oro. La pista es verde, con bordillo de arenisca e hilo dorado, y es lo que mejor se lee en todo momento.
-- **Emblema:** el escarabajo alado, igual en la puerta, los bloques y el banderín.
+- **Emblema:** el escarabajo alado, igual en la puerta y los bloques. El banderín del hoyo es el del logo del juego, como en los demás mapas.
 - **Hoyo:** al embocar, un efecto propio con el escarabajo y la luz del sol, distinto del de cualquier otro mapa.
 - **Sonido:** música y ambiente propios, y un sonido reconocible para los bloques, la arena que traga, la caída al foso y la cobra.
 
@@ -154,3 +154,4 @@ La referencia que se aprueba antes de construir el escenario es un **plano medid
 - Sigue aplazado: entrar en partidas y mesas. Sin medir: móvil de gama media.
 - 2026-12-31 · Plano medido → Aprobado por Chakets, con par 10, máximo 22 y la salida de la cobra por el tesoro. El ahorro de AC5 se mide con 1600 partidas o más: con 400 varía unos 0,4 golpes por azar.
 - 2026-12-31 · Entrega → Chakets pide subirlo a su rama y a `main`, en la pantalla Mapas, para verlo con Gonzalo. Sigue sin publicarse `submit-hole`.
+- 2026-12-31 · Banderín del hoyo → el del logo del juego, como en el resto de mapas (Chakets). Sustituye al del escarabajo.

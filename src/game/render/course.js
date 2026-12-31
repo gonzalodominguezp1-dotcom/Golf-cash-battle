@@ -56,7 +56,6 @@ import { darVidaOperacion } from './assets/vidaOperacion.js';
 import { blockHides, darVidaTumba } from './assets/vidaTumba.js';
 import { makePortcullis } from './assets/rastrillo.js';
 import { clearOfQuicksand, makeQuicksand } from './assets/arenasMovedizas.js';
-import { scarabFlagTextures } from './assets/banderinTumba.js';
 import { makeCupScarab } from './assets/escarabajoHoyo.js';
 import { isCobra, makeCobraPortal } from './assets/portalCobra.js';
 import { buildCagePortal } from './assets/portalJaula.js';
@@ -697,9 +696,7 @@ export function buildCourse(scene, course, theme) {
     clothBack.visible = true;
     for (const m of [frontMat, backMat]) m.needsUpdate = true;
   };
-  const ownFlag = decor.flag?.kind === 'scarab' ? scarabFlagTextures(decor.flag) : null; // banderín propio del tema
-  if (ownFlag) putLogo(ownFlag);
-  else if (flagLoaded) putLogo(flagLoaded);
+  if (flagLoaded) putLogo(flagLoaded);
   else loadFlagTextures().then(putLogo);
 
   // salida: la misma alfombrilla circular en todos los temas (mismo tamaño, forma y color)
