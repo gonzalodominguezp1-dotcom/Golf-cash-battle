@@ -25,5 +25,6 @@ Las imágenes no coinciden en todo. Vale lo que dice la [spec](../../wiki/sdd/sp
 - **Bloques trampa:** se ven dos, tres o cuatro según la imagen. Son tres.
 - **Banderas:** el plano dibuja una en la salida y la imagen 05 otra al fondo de las arenas. Sobran: solo hay un hoyo, en la cámara funeraria.
 - **Puente:** las imágenes 07 y 09 le ponen pretil. No lleva: la bola puede caer.
+- **Tesoro:** cada imagen lo pone en un sitio. Está en una sala propia, por debajo de la cámara en el plano, y la calle de la cobra la cruza.
 - **Bloques sobre el puente (07):** no van ahí. Van antes, en el corredor de las trampas.
 - **Descenso de la galería:** la imagen 04 parece llana. La galería baja.
