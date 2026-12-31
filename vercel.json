@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "installCommand": "npx -y pnpm@11.24.0 install --frozen-lockfile",
-  "buildCommand": "npx -y pnpm@11.24.0 run build",
+  "installCommand": "npx -y pnpm@12.31.0 install --frozen-lockfile",
+  "buildCommand": "npx -y pnpm@12.31.0 run build",
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/((?!assets/|admin\\.html|assets-lab\\.html).*)", "destination": "/index.html" }

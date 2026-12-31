@@ -20,7 +20,7 @@ Las reglas económicas están en `src/config.js`.
 
 ## Empezar
 
-Requisitos: Node 22 (CI usa 22; `engines` pide 20 o superior) y pnpm 11.24.0.
+Requisitos: Node 22 (CI usa 22; `engines` pide 20 o superior) y pnpm 12.31.0.
 
 ```bash
 git clone https://github.com/gonzalodominguezp1-dotcom/Golf-cash-battle.git
