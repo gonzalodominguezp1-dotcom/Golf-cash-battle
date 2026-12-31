@@ -121,7 +121,7 @@ La referencia que se aprueba antes de construir el escenario es un **plano medid
 - **AC2.** Given una partida, una mesa o un desempate, When se sortea mapa, Then este no sale nunca, y el resto conserva su posición.
 - **AC3.** Given 400 partidas simuladas, When se miden, Then la media queda entre 9 y 12 golpes, con par 10 y máximo de 22, y como mucho el 2 % se queda sin terminar.
 - **AC4.** Given esas partidas, When se cuentan las rutas, Then en las arenas y en el abismo cada opción se usa entre el 25 % y el 75 % de las veces.
-- **AC5.** Given las dos rutas de cada decisión, When se comparan sus medias, Then la arriesgada ahorra entre 0,3 y 1,5 golpes a quien la completa sin caer.
+- **AC5.** Given las dos rutas de cada decisión, When se comparan sus medias en 1600 partidas o más, Then la arriesgada ahorra entre 0,3 y 1,5 golpes a quien la completa sin caer.
 - **AC6.** Given una bola en arenas movedizas o en el foso, When cae, Then vuelve parada al sitio del golpe, y ese golpe cuenta una sola vez.
 - **AC7.** Given cada bloque trampa, When completa un ciclo, Then hay un momento en que una bola no puede pasar y otro en que sí, el ciclo dura 6 s como mucho, y los tres bloques no cierran en el mismo instante.
 - **AC8.** Given una bola parada en cualquier punto del corredor de las trampas, When pasan 30 s, Then sigue dentro de la pista y se puede golpear.
@@ -152,3 +152,5 @@ La referencia que se aprueba antes de construir el escenario es un **plano medid
 - 2026-12-31 · ¿Las columnas pueden ser `trees`? → No: en el juego solo frenan bolas en vuelo. Serán muro. No cambia lo que ve el jugador.
 - Suposiciones validadas al aprobar la spec: solo en Mapas, arenas que tragan, música y sonidos propios. Pendientes del plano medido: par 10, máximo 22 y salida de la cobra.
 - Sigue aplazado: entrar en partidas y mesas. Sin medir: móvil de gama media.
+- 2026-12-31 · Plano medido → Aprobado por Chakets, con par 10, máximo 22 y la salida de la cobra por el tesoro. El ahorro de AC5 se mide con 1600 partidas o más: con 400 varía unos 0,4 golpes por azar.
+- 2026-12-31 · Entrega → Chakets pide subirlo a su rama y a `main`, en la pantalla Mapas, para verlo con Gonzalo. Sigue sin publicarse `submit-hole`.
