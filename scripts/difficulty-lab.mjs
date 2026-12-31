@@ -359,8 +359,10 @@ function parseArgs(argv) {
     } else if (a === '--fork') {
       const [name, routes] = argv[++i].split(':');
       const [pair, leg] = (routes ?? '').split('@'), [risky, safe] = pair.split(',');
-      if (!risky || !safe) throw new Error(`--fork mal escrito: ${argv[i]}`);
-      o.forks.push({ name, risky, safe, leg: leg?.split(',').map(Number) ?? null });
+      if (!risky || !safe || risky === safe) throw new Error(`--fork mal escrito: ${argv[i]}`);
+      const rect = leg?.split(',').map(Number) ?? null;
+      if (rect && !(rect.length === 4 && rect.every(Number.isFinite))) throw new Error(`--fork mal escrito: ${argv[i]}`);
+      o.forks.push({ name, risky, safe, leg: rect });
     } else if (a === '--no-cache') o.cache = false;
     else if (a === '--zones') {
       o.zones = argv[++i].split(';').filter(Boolean).map((s) => {

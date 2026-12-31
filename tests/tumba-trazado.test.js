@@ -162,8 +162,10 @@ test('los bloques no dejan ver su cola: por detrás siguen metidos en el muro', 
 /** Bolas paradas por todo el corredor, 30 s: qué va mal (vacío si nada). */
 function corredor(curso, instantes) {
   const s = segmentsOf(curso), males = [];
+  // los bloques repiten su ciclo: si pasa uno entero sin que toquen la bola, ya no la tocarán
+  const ciclo = Math.max(...curso.movers.map((m) => TAU / m.speed)) * 120 + 2;
   let n = 0, empujadas = 0;
-  for (let x = 1; x <= 8; x += 0.25) for (let z = EJE - 1.6; z <= EJE + 1.6; z += 0.15) {
+  for (let x = 0.5; x <= 10; x += 0.25) for (let z = EJE - 1.6; z <= EJE + 1.6; z += 0.15) {
     if (!libre(x, z)) continue;
     for (const t0 of instantes) {
       if (curso.movers.some((m) => { const p = moverPos(m, t0); return Math.abs(p.x - x) < m.w / 2 + BALL_R && Math.abs(p.z - z) < m.d / 2 + BALL_R; })) continue;
@@ -175,7 +177,10 @@ function corredor(curso, instantes) {
         if (r.pit) mal ??= `${donde}: cae al foso`;
         if (!insidePoly(curso.outline, b.x, b.z)) mal ??= `${donde}: sale en (${b.x.toFixed(2)}, ${b.z.toFixed(2)})`;
       };
-      while (i < 30 * 120 && !mal) paso();
+      for (let quieta = 0; i < 30 * 120 && !mal && quieta < ciclo;) {
+        paso();
+        quieta = isMoving(b) ? 0 : quieta + 1;
+      }
       if (Math.hypot(b.x - x, b.z - z) > 0.05) empujadas++;
       // se puede golpear: en menos de un ciclo está quieta, y un golpe la mueve
       for (let k = 0; k < 6 * 120 && isMoving(b) && !mal; k++) paso();
@@ -223,7 +228,11 @@ test('AC9: entre como entre en la cobra, sale por el tesoro, para dentro de la c
       assert.ok(!r.sunk, `v ${v}: emboca sola`);
       assert.ok(!(r.pit && dentro), `v ${v}, dz ${dz}: cae al foso`);
     }
-    if (!dentro) continue; // sale de través: roza la boca sin entrar
+    // sale de través: roza la boca sin entrar. Fuera de ella, donde sea, tiene que quedar quieta y sin tocar la boca
+    if (!dentro) {
+      assert.ok(!isMoving(b) && lejos(b.x, b.z, cobra.a) >= cobra.r, `v ${v}: atascada en la boca`);
+      continue;
+    }
     n++;
     assert.ok(salida && lejos(...salida, cobra.b) < 0.05, 'sale por el tesoro');
     assert.ok(!isMoving(b) && lejos(b.x, b.z, c.cup) < 2.1, `v ${v}: para en (${b.x.toFixed(2)}, ${b.z.toFixed(2)})`);
@@ -248,6 +257,22 @@ test('AC9: nada tapa la boca, y quien la falla cae al foso o rebota, sin quedars
     }
   }
   assert.ok(cuenta.entra > 200 && cuenta.cae > 200, JSON.stringify(cuenta));
+});
+
+test('AC9: desde cualquier sitio junto a la boca donde quepa la bola, un golpe la mete o la saca a la explanada', () => {
+  const [ax, az] = cobra.a, presas = [];
+  let n = 0;
+  for (let x = ax - 0.9; x <= ax + 1.6; x += 0.05) for (let z = az - 0.9; z <= az + 0.9; z += 0.05) {
+    if (!libre(x, z) || portalAt(c, x, z) >= 0) continue;
+    n++;
+    const sale = Array.from({ length: 24 }, (_, k) => shotVelocity((k * TAU) / 24, 0.4)).some((v) => {
+      const r = rueda(c, x, z, v.vx, v.vz, { s: segs });
+      return r.portal === 0 || (!r.fosos.length && r.b.x > ax + 1.6);
+    });
+    if (!sale) presas.push(`(${x.toFixed(2)}, ${z.toFixed(2)})`);
+  }
+  assert.ok(n > 100, `${n} sitios`);
+  assert.deepEqual(presas, []);
 });
 
 // ---------- se puede jugar ----------
