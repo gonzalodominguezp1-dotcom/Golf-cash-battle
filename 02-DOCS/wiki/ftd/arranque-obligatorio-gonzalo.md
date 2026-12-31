@@ -64,3 +64,8 @@ que no baje su rama no recibe este arranque. En la nube, el entorno necesita red
 
 A petición del usuario, `catalogVersion` pasa de 5.1.1 a 5.1.6 (`upgrade` y `sync`). Las menciones a 5.1.1 de arriba son el
 historial. `.rsc/.version` queda en 5.1.6 y el único archivo versionado que cambia es `.rsc.json`.
+
+## Actualización a rsc 5.1.8 (2026-12-31)
+
+A petición del usuario, `catalogVersion` pasa de 5.1.6 a 5.1.8, la última publicada, también en `main`. `.rsc/.version` queda
+en 5.1.8, `rsc doctor` da el harness por sano y pasan los 2978 tests. El único archivo de configuración que cambia es `.rsc.json`.
