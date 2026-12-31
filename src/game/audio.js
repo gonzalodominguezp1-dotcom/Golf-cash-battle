@@ -9,6 +9,8 @@ import { createVentasAmbient } from './audio/ventasAmbiente.js';
 import { VENTAS_SFX } from './audio/ventasSfx.js';
 import { createOperacionAmbient } from './audio/operacionAmbiente.js';
 import { OPERACION_SFX } from './audio/operacionSfx.js';
+import { createTumbaAmbient } from './audio/tumbaAmbiente.js';
+import { TUMBA_SFX } from './audio/tumbaSfx.js';
 
 let ctx = null;
 let master = null;
@@ -278,7 +280,7 @@ export function previewFile(path) {
 }
 // ---- efectos por tema: un conjunto sustituye los efectos globales que tenga; el resto suena como siempre ----
 // Va en una capa aparte de `buffers`, para que los samples que llegan tarde no lo pisen.
-const SFX_SETS = { arcade: ARCADE_SFX, barco: BARCO_SFX, fortaleza: FORTALEZA_SFX, ventas: VENTAS_SFX, operacion: OPERACION_SFX };
+const SFX_SETS = { arcade: ARCADE_SFX, barco: BARCO_SFX, fortaleza: FORTALEZA_SFX, ventas: VENTAS_SFX, operacion: OPERACION_SFX, tumba: TUMBA_SFX };
 let sfxSet = null;
 const setBuffers = {}; // conjunto -> { efecto -> AudioBuffer }
 const bumperRun = createBumperRun();
@@ -411,7 +413,7 @@ const COMPOSED = {
   operacion: () => import('./audio/operacionMusic.js').then((m) => m.renderOperacionMusic(ctx)),
 };
 // música de los mapas por código: una partitura por archivo en audio/pieces/ y un motor común (audio/pieceSynth.js)
-for (const id of ['glaciar', 'orbital', 'nubes', 'galaxia', 'mansion']) {
+for (const id of ['glaciar', 'orbital', 'nubes', 'galaxia', 'mansion', 'tumba']) {
   COMPOSED[id] = () => import('./audio/pieceMusic.js').then((m) => m.renderPieceMusic(ctx, id));
 }
 // música de los mapas grabada: /audio/music/<id>.mp3 y los segundos exactos de su bucle (scripts/make-music-loop.mjs).
@@ -1743,6 +1745,8 @@ function synthAmbient(kind, g, amb) {
     Object.assign(amb, createVentasAmbient(ctx, g, timers)); // igual
   } else if (kind === 'operacion') {
     Object.assign(amb, createOperacionAmbient(ctx, g, timers)); // stop
+  } else if (kind === 'tumba') {
+    Object.assign(amb, createTumbaAmbient(ctx, g, timers)); // stop
   } else if (kind === 'waves') {
     // playa: gaviotas sueltas
     const loop = () => {

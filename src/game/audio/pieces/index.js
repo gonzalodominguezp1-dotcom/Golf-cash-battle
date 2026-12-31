@@ -4,5 +4,6 @@ import glaciar from './glaciar.js';
 import mansion from './mansion.js';
 import nubes from './nubes.js';
 import orbital from './orbital.js';
+import tumba from './tumba.js';
 
-export const PIECES = { galaxia, glaciar, mansion, nubes, orbital };
+export const PIECES = { galaxia, glaciar, mansion, nubes, orbital, tumba };
