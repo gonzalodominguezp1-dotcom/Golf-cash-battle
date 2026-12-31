@@ -9,7 +9,7 @@ import comun as C
 import piezas as Z
 import trazado as T
 from comun import H0, azar, brasero, faja, gris, hx, pon, tapa
-from pista import HUECO, HX, HZ, ZG, ZP
+from pista import HUECO, HX, HZ, ZG, ZP, penasco
 
 LAPIS, TURQ, ROJO = Z.LAPIS, Z.TURQUESA, Z.ROJO
 PI = math.pi
@@ -102,17 +102,19 @@ def piramide():
                 if queda(i_, u, (y0 + y1) / 2, azar.uniform(-.5, .5)) and (k == 0 or abajo > .52 * (b - a) * h0): q[(k, a, b)] = (y0, y1, h0, h1)
         for (k, a, b), (y0, y1, h0, h1) in q.items():
             f = azar.uniform(0, .09) if i_ != 'n' else 0; pt = lambda s, y, h, e: np.array([cx + ox * h + tx * s * h, y, cz + oz * h + tz * s * h]) + nr * e
-            A = [pt(a, y0, h0, f), pt(b, y0, h0, f), pt(b, y1, h1, f), pt(a, y1, h1, f)]; m0 = sum(A) / 4; A = [p + (m0 - p) * .012 for p in A]
-            vec = lambda kk, s: any(K == kk and p - 1e-6 <= s <= r + 1e-6 for K, p, r in q); med = (a + b) / 2; c = gris(azar.uniform(.84, 1.08), (1, azar.uniform(.95, 1), azar.uniform(.88, 1)))
+            A = [pt(a, y0, h0, f), pt(b, y0, h0, f), pt(b, y1, h1, f), pt(a, y1, h1, f)]; m0 = sum(A) / 4; A = [p + (m0 - p) * (.012 if i_ != 'n' else 0) for p in A]
+            vec = lambda kk, s: any(K == kk and p - 1e-6 <= s <= r + 1e-6 for K, p, r in q); tapado = lambda kk: all(vec(kk, a + (b - a) * t) for t in (.03, .25, .5, .75, .97)); c = gris(azar.uniform(.84, 1.08), (1, azar.uniform(.95, 1), azar.uniform(.88, 1)))
             if (k == 3 and i_ == 'o') or (k == 1 and i_ in 'se'):     # zócalo pintado: 30 cm al pie de la hilada
                 M = [A[0] + (A[3] - A[0]) * .25, A[1] + (A[2] - A[1]) * .25]; faja(P, [A[0], A[1], M[1], M[0]], .3); A_ = [M[0], M[1], A[2], A[3]]
             else: A_ = A
             P['sillar'].cara(A_, c)
-            libres = (k == 0 or not vec(k - 1, med), not any(K == k and abs(p - b) < 1e-6 for K, p, r in q), k == nK or not vec(k + 1, med), not any(K == k and abs(r - a) < 1e-6 for K, p, r in q))
+            libres = (k == 0 or not tapado(k - 1), not any(K == k and abs(p - b) < 1e-6 for K, p, r in q), k == nK or not tapado(k + 1), not any(K == k and abs(r - a) < 1e-6 for K, p, r in q))
+            dc = [pt(a, y0, h0, -G), pt(b, y0, h0, -G), pt(b, y1, h1, -G), pt(a, y1, h1, -G)]
+            if i_ != 'n': P['sillar'].cara([pt(a, y0, h0, -.1), pt(b, y0, h0, -.1), pt(b, y1, h1, -.1), pt(a, y1, h1, -.1)], c * .45)      # tapa las juntas por detrás
             for i, libre in enumerate(libres):
                 if i_ == 'n' and not libre: continue      # la cara norte solo se ve por dentro
-                p0, p1 = A[i], A[(i + 1) % 4]; e = nr * ((-G if libre else -.12) - f); P['sillar'].cara([p1, p0, p0 + e, p1 + e], c * (.85 if libre else .5))
-            D.cara([pt(a, y1, h1, -G), pt(b, y1, h1, -G), pt(b, y0, h0, -G), pt(a, y0, h0, -G)], np.array([.5, .44, .46]) * azar.uniform(.85, 1.1))
+                p0, p1 = A[i], A[(i + 1) % 4]; e = nr * (-.12 - f); P['sillar'].cara([p1, p0, dc[i], dc[(i + 1) % 4]] if libre else [p1, p0, p0 + e, p1 + e], c * (.85 if libre else .5))
+            D.cara(dc[::-1], np.array([.5, .44, .46]) * azar.uniform(.85, 1.1))
         C.nodo(f'nocast_vis_alto_piramide_{cara}', P, dict(pieza=f'piramide_{cara}'), ao=.6)
 
 
@@ -243,7 +245,7 @@ def cobra():
     P = C.Pieza(); x, z = T.BOCA[0] - .1, T.BOCA[1]; pon(P, Z.cobra(), (x, -.02, z), PI / 2)
     for m in P.values():                          # el cuerpo no pisa el puente
         for p in m.p: p[..., 2] = np.where(p[..., 1] < 1.0, np.maximum(p[..., 2], ZP + T.HW_PUENTE + .03), p[..., 2])
-    for i, (dx, dz, r, y) in enumerate(((-1.75, -.35, .75, -.3), (-1.75, .65, .85, -.3), (-1.65, .1, .75, .6), (-1.9, .1, .8, .2))): pon(P, Z.roca(r, 20 + i), (x + dx, y, z + dz), 1.3 * i)      # la espalda, contra la roca
+    for dx, dz, r, h in ((-1.55, -.45, .68, 1.35), (-1.7, .55, .8, 1.6), (-1.5, .05, .72, 2.2)): penasco(P['arena'], x + dx, z + dz, r, r, -1.5, h, 1.15)      # la espalda, contra la roca
     C.luz(x - .5, .9, z, 1.4, 1.2, (1, .6, .15)); tapa('cobra', P, (x - 1.5, z - 1.2), (x + 1.2, z + 1.2), 3.2, .9)
 
 
@@ -262,7 +264,7 @@ def camara():
             P['sillar'].prisma(g, t - .03, t + azar.uniform(.12, .42), c); P['sillar'].poligono(g, t - .03, c * .7, abajo=True)
         pl.caja(P['rojo'], 0, -.2, 0, pl.L, .34, .03, ROJO * .5, sin='id'); banda(P, pl, 0, pl.L, .4, .34, .04)
         if t > 2: pon(P, Z.friso(pl.L - .55, min(1.35, t - 1.35), i), pl.P(pl.L / 2, .98, 0), math.atan2(pl.n[0], pl.n[2]))
-        if i > 1: c = E(R - .52, a); pon(P, Z.columna(min(t, tops[i - 1]) + .02, .24), (c[0], -.05, c[1]))
+        if i > 1: c = E(R - .52, a); Q = C.Pieza(); pon(Q, Z.columna(min(t, tops[i - 1]) + .02, .24), (c[0], -.05, c[1])); d = (.28 * math.sin(a), -.28 * math.cos(a)); tapa('camara', Q, (c[0] - d[0], c[1] - d[1]), (c[0] + d[0], c[1] + d[1]), min(t, tops[i - 1]), .75)      # aparte: se aclara con la cámara pegada
         if i == 7: P['sillar'].caja(-11.2, -.5, -1.95, -10.45, 3.2, -1.3, gris(.95))      # machón: cierra contra el corte del abismo
         tapa('camara', P, E(R + .27, a), E(R + .27, b), t + .3, .3)
     P = C.Pieza(); s = T.SARCOFAGO; x, z = (s[0] + s[2]) / 2, (s[1] + s[3]) / 2; pon(P, Z.sarcofago(), (x, -.04, z + .1)); tapa('camara', P, (x - 1.1, z), (x + 1.1, z), 1.3, .6)

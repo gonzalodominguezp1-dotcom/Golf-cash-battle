@@ -149,7 +149,8 @@ test('setas, aspas y bloques: solo se transparenta la pieza que tapa la bola, y 
       const [mat] = g.userData.mats, what = `${course.name} ${kind}`;
       assert.ok(mat.transparent && mat.opacity < 0.11 && !mat.depthWrite, `${what}: no se transparenta (${mat.opacity})`);
       // por encima de la pieza no la tapa
-      const high = new THREE.Vector3(x, 2 * (g.userData.h + 0.1) - ballY, z + gap);
+      // (los bloques de La Tumba del Faraón también se funden si tapan el aro o el césped de delante: ahí, desde bien arriba)
+      const high = new THREE.Vector3(x, course.theme === 'tumba' ? 60 : 2 * (g.userData.h + 0.1) - ballY, z + gap);
       for (let i = 0; i < 60; i++) frame(view, 0, high, ball);
       assert.ok(mat.opacity > 0.99 && mat.depthWrite, `${what}: no vuelve`);
       done[kind]++;

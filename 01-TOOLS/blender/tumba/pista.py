@@ -2,6 +2,8 @@
 
 Todo sale de trazado.py. Los polígonos compartidos (LIBRE, VACIO, LOSA...) los usan salas.py y las comprobaciones.
 """
+import math
+
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
@@ -60,7 +62,7 @@ def suelos():
     borde = PISTA.difference(unary_union([MUROS, CUENCA, box(T.RECTO[1], 2.9, 10.1, 3.15), *[k.buffer(.17, join_style=2) for k in T.CASILLAS]])); borde = borde.buffer(-.28).buffer(.28)
     h = borde.buffer(-.15).difference(borde.buffer(-.19)).difference(unary_union([DERRAME, REMOLINOS]))
     m = C.Malla('oro')
-    for g, px in ((h.intersection(cu), .15), (h.difference(cu), 2)): C.suelo(m, g, lambda x, z: altura(x, z) + .008, px, 2 if px > 1 else .75, tuple(Z.ORO * 1.15))
+    for g, px in ((h.intersection(cu), .15), (h.difference(cu), 2)): C.suelo(m, g, lambda x, z: altura(x, z) + .011, px, 2 if px > 1 else .75, tuple(Z.ORO * 1.15))
     C.nodo('nocast_floor_hilo', m, dict(capa=3), ao=0, tal=True)
     m = C.Malla('losa'); C.suelo(m, LOSA, lambda x, z: alto_deco(x, z) - .03, .5, .75, tuple(gris(1.0))); C.nodo('nocast_floor_losa', m, dict(capa=1))
     m = C.Malla('arena'); C.suelo(m, SALA, -.03, .75, .75, lambda x, z: tono_arena(x, z) * .92); C.nodo('nocast_floor_sala', m, dict(capa=1))
@@ -95,6 +97,7 @@ def bordillos():
 
 # ---------- abismo ----------
 FONDO = -17.0
+ROCA = np.array([.4, .43, .56])                  # tinte frío de la roca, sobre la textura de arena: sale estratificada
 def hondo(p, c):
     """De la luz de arriba al azul violeta casi negro del fondo."""
     k = (1 - C.ss(-.2, -8, p[..., 1]))[..., None] ** 1.4; return c * k + np.array([.055, .034, .16]) * (1 - k) * np.clip(1.15 + p[..., 1:2] / 16, .12, 1)
@@ -116,7 +119,7 @@ def acantilado(m, r, a, b, y0, y1, sil=1.4):
     for i in range(k):
         for j in range(len(rows) - 1):
             q = [G[i][j + 1], G[i + 1][j + 1], G[i + 1][j], G[i][j]]; o += [(q[0], q[1], q[2]), (q[0], q[2], q[3])] if (i + j) % 2 else [(q[0], q[1], q[3]), (q[1], q[2], q[3])]
-    o = np.array(o); t = np.repeat([azar.uniform(.6, 1.05) for _ in range(len(o))], 3).reshape(-1, 3, 1); r.tri(o, hondo(o, t * np.array([.62, .5, .47])))
+    o = np.array(o); t = np.repeat([azar.uniform(.6, 1.05) for _ in range(len(o))], 3).reshape(-1, 3, 1); r.tri(o, hondo(o, t * ROCA)); r.uv[-1] = r.uv[-1] * 1.7
 
 
 def pantalla(m, a, b, y0, y1, ejes, an, imp, g, col=1.0, fondo=None, dovela=.22):
@@ -143,8 +146,21 @@ def galeria(m, r, a, b):
     acantilado(C.Malla('sillar'), r, a, b, 0, 0)
 
 
+def penasco(m, x, z, rx, rz, y0, y1, pie=1.0, llano=False):
+    """Peña de caras quebradas de y0 a y1, más ancha abajo (pie). llano: cima plana; si no, acaba en punta roma."""
+    n = 11; filas = max(6, round((y1 - y0) / 1.5) + 2); A = []
+    for j in range(filas + 1):
+        t = j / filas; y = y1 - (y1 - y0) * (1 - t) ** (1.6 if y1 - y0 > 6 else 1); k = pie + (1 - pie) * t; k *= 1 if llano else math.sqrt(max(.1, 1 - (t * .97) ** 3.2))
+        A.append([(x + rx * k * w * math.cos(a), y + (0 if j in (0, filas) else azar.uniform(-.12, .12)), z + rz * k * w * math.sin(a)) for a, w in ((i * math.tau / n + azar.uniform(-.16, .16), azar.uniform(.84, 1.0) if not (llano and j == filas) else 1) for i in range(n))])
+    A.append([(x, y1 + (0 if llano else .06), z)] * n); o = []
+    for a, b in zip(A, A[1:]):
+        for i in range(n):
+            k = (i + 1) % n; o += [(a[i], b[k], a[k]), (a[i], b[i], b[k])]
+    o = np.array(o); c = np.repeat([azar.uniform(.68, 1.08) for _ in range(len(o))], 3).reshape(-1, 3, 1); m.tri(o, hondo(o, c * ROCA)); m.uv[-1] = m.uv[-1] * 1.7
+
+
 def abismo():
-    m, r = C.Malla('sillar'), C.Malla('labra')
+    m, r = C.Malla('sillar'), C.Malla('arena')
     for g in C.partes(VACIO):
         g = C.F.shapely.geometry.polygon.orient(g, 1.0)
         for an in [g.exterior, *g.interiors]:
@@ -164,15 +180,16 @@ def abismo():
     P = C.Pieza(); an = 6.4                       # puente: un arco grande, sin pretil
     pantalla(P, (-10.6, ZP + 1), (-2.4, ZP + 1), FONDO, -.004, [4.1], an, -3.75, 2, dovela=.36); pantalla(P, (-2.4, ZP - 1), (-10.6, ZP - 1), FONDO, -.004, [4.1], an, -3.75, .02, dovela=.36)
     C.nodo('vis_puente', P)
-    m = C.Malla('labra'); q = T.LENGUA           # pilares de la lengua y de la cobra
+    m = C.Malla('arena'); q = T.LENGUA           # pilares de la lengua y de la cobra
     def pilar(x0, z0, x1, z1, y, e=.35):
         B = [(x0 - e, z0 - e), (x1 + e, z0 - e), (x1 + e, z1 + e), (x0 - e, z1 + e)]; A = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
         an = [[(b[0] + (a[0] - b[0]) * t, FONDO + (y - FONDO) * t, b[1] + (a[1] - b[1]) * t) for a, b in zip(A, B)] for t in np.linspace(0, 1, 7)]
         for u, v in zip(an, an[1:]):
             for i in range(4):
-                k = (i + 1) % 4; t = np.array([[u[k], u[i], v[i]], [u[k], v[i], v[k]]]); m.tri(t, hondo(t, np.full((2, 3, 1), azar.uniform(.6, .95)) * np.array([.8, .66, .6])))
+                k = (i + 1) % 4; t = np.array([[u[k], u[i], v[i]], [u[k], v[i], v[k]]]); m.tri(t, hondo(t, np.full((2, 3, 1), azar.uniform(.6, .95)) * ROCA))
         m.cara([an[-1][i] for i in (3, 2, 1, 0)], gris(.8))
-    pilar(-3.4, q['z'] - q['hw'], -2.38, q['z'] + q['hw'], -.006, .0); pilar(-6.0, 4.75, -3.35, 7.1, -.02)
+    pilar(-3.4, q['z'] - q['hw'], -2.38, q['z'] + q['hw'], -.006, .0)
+    penasco(m, -4.72, 5.95, 1.42, 1.27, FONDO, -.02, 1.35, True)      # el que sostiene la cobra, de roca hasta el fondo
     C.nodo('vis_pilares', m)
     m = C.Malla('arena'); b = VACIO.bounds; m.cara([(b[0], FONDO + .02, b[3]), (b[2], FONDO + .02, b[3]), (b[2], FONDO + .02, b[1]), (b[0], FONDO + .02, b[1])], np.array([.012, .008, .035])); C.nodo('nocast_fondo_abismo', m, ao=0, tal=True)
 

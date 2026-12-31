@@ -53,6 +53,7 @@ import { makeMuleta } from './assets/ventasPiezas.js';
 import { darVidaVentas } from './assets/ventasAire.js';
 import { balanceo, darVidaFortaleza, pendulos } from './assets/fortaleza.js';
 import { darVidaOperacion } from './assets/vidaOperacion.js';
+import { blockHides, darVidaTumba } from './assets/vidaTumba.js';
 import { makePortcullis } from './assets/rastrillo.js';
 import { clearOfQuicksand, makeQuicksand } from './assets/arenasMovedizas.js';
 import { scarabFlagTextures } from './assets/banderinTumba.js';
@@ -757,7 +758,9 @@ export function buildCourse(scene, course, theme) {
           // La Plaza de Las Ventas: público, banderas, polvo y vencejos (null en los demás modelos)
           ?? darVidaVentas(model.root, { course, theme, level: wallLevel, still: reducedMotion() })
           // La Gran Operación: la bilis que hierve, el pulso, la respiración, el monitor y el suero (null en los demás modelos)
-          ?? darVidaOperacion(model.root, course, { level: wallLevel, still: reducedMotion() });
+          ?? darVidaOperacion(model.root, course, { level: wallLevel, still: reducedMotion() })
+          // La Tumba del Faraón: pirámide y muros que se apartan de la cámara (null en los demás modelos)
+          ?? darVidaTumba(model.root, course);
         // carrera: el suelo del glb (casi toda la pantalla) con el PCF de 5 lecturas en vez de 17 (lightPcf.js)
         if (course.race) model?.root.traverse((o) => o.isMesh && [].concat(o.material).forEach(useLightPcf));
       } catch (err) {
@@ -896,7 +899,7 @@ export function buildCourse(scene, course, theme) {
       for (const w of fadeWalls) {
         const blocks = ball && !(isOverview && w.solid) ? wallBlocksBall(cam, ball, w.a, w.b, lift, w.h) || (w.thick > 0 && camInWall(cam, w, lift)) : false;
         // de una sola cara y con la cámara detrás: fuera entero (solo enseñaría el revés de sus rejas y arcos)
-        const goal = ball && !isOverview && w.front && behindWall(cam, w) ? 0 : blocks ? 0.1 : 1;
+        const goal = ciudad?.wallGoal?.(w) ?? (ball && !isOverview && w.front && behindWall(cam, w) ? 0 : blocks ? 0.1 : 1);
         w.opacity += (goal - w.opacity) * 0.2;
         // muro grueso del modelo: entero, se pinta antes que luces y brumas; si no, al girar la cámara cambiaría cuál tapa a cuál
         if (w.thick > 0) w.mesh.renderOrder = w.opacity > 0.95 ? -1 : 0;
@@ -942,7 +945,9 @@ export function buildCourse(scene, course, theme) {
       // bloques móviles: se transparentan al 90% ÚNICA Y EXCLUSIVAMENTE si tapan la pelota
       movers.forEach((m) => {
         if (m.userData.mats) {
-          const blocks = ball ? moverBlocksBall(cam, ball, m) : false;
+          const blocks = !ball ? false : decor.obstacles.kind === 'scarab'
+            ? blockHides(cam, ball, { x: m.position.x, z: m.position.z, w: m.userData.w, d: m.userData.d, y: m.userData.floor, h: m.userData.h })
+            : moverBlocksBall(cam, ball, m);
           m.userData.opacity += ((blocks ? 0.1 : 1) - m.userData.opacity) * 0.2;
           for (const mat of m.userData.mats) {
             mat.opacity = m.userData.opacity;

@@ -132,3 +132,37 @@ test('sonido, bola escondida y cámara: conectados en GolfGame', () => {
   assert.match(golf, /#cobraTarget\(\) \?\? this\.#followTarget\(\)/);
   assert.match(golf, /genericFx\.sink && !ownFx/);
 });
+
+test('cámara: el bloque se funde si tapa la bola, su aro o lo de delante, y no cuando es la trampa que viene', async () => {
+  const { blockHides } = await import('../src/game/render/assets/vidaTumba.js');
+  const [m] = course.movers.filter((v) => v.x === 1.8), h = moverTop(decor.obstacles), at = (x, z = 5.7) => ({ x, z, w: m.w, d: m.d, y: 0, h });
+  const ball = { x: -0.5, y: BALL_R, z: 5.7 }, cam = { x: 3, y: 1.6, z: 5.7 };
+  assert.equal(blockHides(cam, ball, at(1.8, 5.4)), true, 'E2: el bloque cerrado entre cámara y bola');
+  assert.equal(blockHides(cam, ball, at(1.8, 9.1)), false, 'metido en su nicho no estorba');
+  assert.equal(blockHides(cam, ball, at(-2)), false, 'más allá de la bola se ve entero');
+  assert.equal(blockHides(cam, ball, at(5)), false, 'detrás de la cámara');
+});
+
+test('cámara: la cara de la pirámide y el muro que tapan se van; de lado o jugando, se quedan', async () => {
+  const { darVidaTumba } = await import('../src/game/render/assets/vidaTumba.js');
+  assert.equal(darVidaTumba(new THREE.Group(), course), null, 'los demás modelos, ni tocarlos');
+  const root = new THREE.Group(), mat = new THREE.MeshStandardMaterial();
+  const malla = (name, [w, hh, d], [x, y, z], extra) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d).translate(x, y, z), mat); o.name = name; Object.assign(o.userData, extra); root.add(o); return o; };
+  malla('nocast_vis_alto_piramide_norte', [36, 20, 1], [7, 10, -14], { pieza: 'piramide_norte' });
+  malla('nocast_vis_alto_piramide_este_sillar', [1, 10, 30], [27, 5, -8], { pieza: 'piramide_este' });
+  malla('vis_wall_28_camara_sillar', [2, 3.6, 1.4], [-13.7, 1.4, -1.4], { seg: [-14.65, -1.605, -12.736, -1.863] });
+  const v = darVidaTumba(root, course), op = (n) => v.list.find((s) => s.name === n).opacity, bola = { x: -13, y: BALL_R, z: 2 };
+  const quieta = (cam, over) => { for (let i = 0; i < 60; i++) v.update(i / 60, bola, cam, over); };
+  quieta({ x: 0, y: 25, z: -45 }, true);
+  assert.deepEqual([op('piramide_norte'), op('piramide_este')], [0, 1]);
+  quieta({ x: 0, y: 30, z: 35 }, true);
+  assert.deepEqual([op('piramide_norte'), op('piramide_este')], [1, 1]);
+  const norte = { model: true, a: [0, -9.5], b: [2.95, -9.5], front: [0, 1], thick: 0.12 }, camara = { model: true, a: [-14.65, -1.605], b: [-12.736, -1.863], front: null, thick: 0.3 };
+  assert.equal(v.wallGoal(norte), null);
+  quieta({ x: 0, y: 25, z: -45 }, true);
+  assert.equal(v.wallGoal(norte), 0);
+  quieta({ x: -13, y: 1.6, z: -1.5 }, false);
+  assert.deepEqual([op('piramide_norte'), v.wallGoal(camara), v.wallGoal(norte)], [1, 0, null], 'Fs: la columna pegada a la cámara');
+  quieta({ x: -31, y: 7, z: -1 }, true);
+  assert.equal(op('piramide_norte'), 1, 'en la presentación la pirámide se ve entera');
+});
