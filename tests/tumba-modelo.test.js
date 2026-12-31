@@ -133,6 +133,21 @@ test('cada bloque corre por un canal vacío y se esconde del todo', () => {
   }
 });
 
+test('el túnel de la cobra está libre: ni la peña de detrás ni nada ajeno entra en su boca', () => {
+  // el cuerpo de la cobra forma el túnel y el bordillo del fondo es muro de la física: lo demás, fuera
+  const mine = (n) => /^nocast_floor|^vis_bordillo/.test(n) || /_cobra(?!_arena)/.test(n);
+  assert.ok(json.nodes.some((n) => /_cobra_arena$/.test(n.name)), 'la peña va en su propio nodo');
+  const box = [[-5.2, -2], [0.02, 1.8], [5.1, 6.3]]; // x, y, z
+  for (const t of triangles((n) => !mine(n))) {
+    if (box.some(([lo, hi], i) => Math.max(...t.map((p) => p[i])) < lo || Math.min(...t.map((p) => p[i])) > hi)) continue;
+    const k = Math.min(60, Math.ceil(Math.max(...t.map((p, i) => Math.hypot(...p.map((v, j) => v - t[(i + 1) % 3][j])))) / 0.04));
+    for (let i = 0; i <= k; i++) for (let j = 0; j <= k - i; j++) {
+      const p = [0, 1, 2].map((a) => (t[0][a] * i + t[1][a] * j + t[2][a] * (k - i - j)) / k);
+      assert.ok(box.some(([lo, hi], a) => p[a] <= lo || p[a] >= hi), `algo dentro del túnel en ${p.map((v) => v.toFixed(2))}`);
+    }
+  }
+});
+
 test('lo alto junto a la pista se aclara: columnas, cobra, torres y muros llevan su segmento', () => {
   const walls = json.nodes.filter((n) => nodeFlags(n.name).kind === 'wall');
   for (const n of walls) assert.ok(n.extras?.seg?.length === 4 && n.extras.h > 0, n.name);

@@ -189,7 +189,7 @@ def abismo():
                 k = (i + 1) % 4; t = np.array([[u[k], u[i], v[i]], [u[k], v[i], v[k]]]); m.tri(t, hondo(t, np.full((2, 3, 1), azar.uniform(.6, .95)) * ROCA))
         m.cara([an[-1][i] for i in (3, 2, 1, 0)], gris(.8))
     pilar(-3.4, q['z'] - q['hw'], -2.38, q['z'] + q['hw'], -.006, .0)
-    penasco(m, -4.72, 5.95, 1.42, 1.27, FONDO, -.02, 1.35, True)      # el que sostiene la cobra, de roca hasta el fondo
+    penasco(m, -5.12, 5.85, 1.85, 1.3, FONDO, -.02, 1.35, True)      # el que sostiene la cobra, de roca hasta el fondo
     C.nodo('vis_pilares', m)
     m = C.Malla('arena'); b = VACIO.bounds; m.cara([(b[0], FONDO + .02, b[3]), (b[2], FONDO + .02, b[3]), (b[2], FONDO + .02, b[1]), (b[0], FONDO + .02, b[1])], np.array([.012, .008, .035])); C.nodo('nocast_fondo_abismo', m, ao=0, tal=True)
 

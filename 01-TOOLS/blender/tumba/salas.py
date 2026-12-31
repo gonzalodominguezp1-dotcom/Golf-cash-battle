@@ -245,7 +245,7 @@ def cobra():
     P = C.Pieza(); x, z = T.BOCA[0] - .1, T.BOCA[1]; pon(P, Z.cobra(), (x, -.02, z), PI / 2)
     for m in P.values():                          # el cuerpo no pisa el puente
         for p in m.p: p[..., 2] = np.where(p[..., 1] < 1.0, np.maximum(p[..., 2], ZP + T.HW_PUENTE + .03), p[..., 2])
-    for dx, dz, r, h in ((-1.55, -.45, .68, 1.35), (-1.7, .55, .8, 1.6), (-1.5, .05, .72, 2.2)): penasco(P['arena'], x + dx, z + dz, r, r, -1.5, h, 1.15)      # la espalda, contra la roca
+    for dx, dz, r, h in ((-2.4, -.42, .7, 1.35), (-2.5, .45, .78, 1.6), (-2.36, .02, .68, 2.2)): penasco(P['arena'], x + dx, z + dz, r, r, -1.5, h, 1.15)      # la espalda, contra la roca, sin entrar en el túnel (x > -5,2)
     C.luz(x - .5, .9, z, 1.4, 1.2, (1, .6, .15)); tapa('cobra', P, (x - 1.5, z - 1.2), (x + 1.2, z + 1.2), 3.2, .9)
 
 

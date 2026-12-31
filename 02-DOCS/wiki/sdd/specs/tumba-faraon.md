@@ -6,13 +6,13 @@ tags: [sdd, spec, mapas]
 timestamp: 2026-12-31T14:40:00Z
 topic: sdd
 slug: tumba-faraon
-status: approved
+status: implemented
 branch: la-chaqueta-bionica-tumba
 ---
 
 # Spec — La Tumba del Faraón
 
-> Slug: `tumba-faraon` · Status: approved (Chakets, 2026-12-31) · Created: 2026-12-31
+> Slug: `tumba-faraon` · Status: implemented (aprobada por Chakets y construida en la rama `la-chaqueta-bionica-tumba`, commits `bf3eafc5` a `4d88b36c` y siguientes, 2026-12-31) · Created: 2026-12-31
 > Inherits: [constitution](../constitution.md)
 > Referencias: [README y 12 imágenes](../../../attachments/tumba-faraon/README.md)
 
