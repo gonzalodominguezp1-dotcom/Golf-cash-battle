@@ -38,7 +38,29 @@ function heightOn([a, b, c], x, z) {
 }
 const isFloor = (n) => /^nocast_floor_(cesped|arena)/.test(n);
 const floor = triangles(isFloor), solid = triangles((n) => !/^nocast_floor/.test(n));
-const near = (list, x, z, r) => list.filter((t) => Math.min(...t.map((p) => p[0])) < x + r && Math.max(...t.map((p) => p[0])) > x - r && Math.min(...t.map((p) => p[2])) < z + r && Math.max(...t.map((p) => p[2])) > z - r);
+/** Los triángulos, repartidos en casillas de 1 m del plano: buscar uno por uno tardaba 20 s. */
+function grid(list) {
+  const cells = new Map();
+  for (const t of list) {
+    const xs = t.map((p) => p[0]), zs = t.map((p) => p[2]), box = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+    if (box[1] < -22 || box[0] > 20 || box[3] < -10 || box[2] > 12) continue;
+    for (let i = Math.floor(box[0]); i <= box[1]; i++) for (let j = Math.floor(box[2]); j <= box[3]; j++) {
+      const k = `${i},${j}`;
+      if (!cells.has(k)) cells.set(k, []);
+      cells.get(k).push({ t, box });
+    }
+  }
+  return cells;
+}
+const cells = new Map([[floor, grid(floor)], [solid, grid(solid)]]);
+/** Triángulos cuya caja en planta queda a menos de r (< 1 m) de (x, z). */
+function near(list, x, z, r) {
+  const out = new Set();
+  for (let i = Math.floor(x - r); i <= x + r; i++) for (let j = Math.floor(z - r); j <= z + r; j++) {
+    for (const { t, box } of cells.get(list).get(`${i},${j}`) ?? []) if (box[0] <= x + r && box[1] >= x - r && box[2] <= z + r && box[3] >= z - r) out.add(t);
+  }
+  return [...out];
+}
 const ring = course.outline.map((p, i) => [p, course.outline[(i + 1) % course.outline.length]]), segs = [...course.walls, ...ring];
 const wallDist = (x, z) => Math.min(...segs.map(([[ax, az], [bx, bz]]) => {
   const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
@@ -90,7 +112,8 @@ test('ningún muro invisible: cada tramo de la física tiene su piedra', () => {
     const len = Math.hypot(bx - ax, bz - az);
     for (let d = Math.min(0.1, len / 2); d <= len; d += 0.4) {
       const x = ax + ((bx - ax) * d) / len, z = az + ((bz - az) * d) / len, y = groundHeight(course, x, z);
-      const tops = near(solid, x, z, 0.16).flat().filter((p) => Math.hypot(p[0] - x, p[2] - z) < 0.75).map((p) => p[1]);
+      // caras de pie a menos de 22 cm del eje (la piedra tiene 15 de medio grueso)
+      const tops = near(solid, x, z, 0.22).filter(([a, b, c]) => Math.abs((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])) < 0.02).map((t) => Math.max(...t.map((p) => p[1])));
       assert.ok(tops.some((v) => v > y + 0.13), `muro sin dibujar en ${x.toFixed(2)}, ${z.toFixed(2)}`);
     }
   }

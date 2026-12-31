@@ -1541,6 +1541,7 @@ export const COURSE_SLOTS = [
     maxStrokes: 22,
     theme: 'tumba',
     mapsOnly: true,
+    model: { url: '/models/tumba-blender.glb', hide: ['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes', 'walls', 'sand', 'pits'], far: 600, intro: { from: [-31, 7, -1], to: [-24.5, 4.6, -6], look: [-11, 4.6, -7.1] } },
     minimap: true,
     roundWalls: true,
     liftTracks: true,

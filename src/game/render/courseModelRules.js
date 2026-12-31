@@ -234,7 +234,7 @@ const PREVIEW_SCENERY = Object.freeze({
   'La Mansión Encantada': Object.freeze(['nocast_ceil', 'terreno', 'riscos', 'arboles', 'hierba', 'setos', 'hierro', 'teja_ext', 'detalle',
     'lapidas', 'piedra_ext', 'tierra_ext', 'madera_ext', 'calabazas', 'vida-mansion']),
   // La Tumba del Faraón: la pista con sus columnas, los bloques y la cobra; fuera pirámide, salas, abismo, desierto y llamas
-  'La Tumba del Faraón': Object.freeze(['fondo_', 'piramide', 'patio', 'torre', 'puerta', 'macizo', '_norte', '_este', '_nichos', '_guia', '_camara', '_tesoro',
+  'La Tumba del Faraón': Object.freeze(['fondo_', 'piramide', 'patio', 'torre', 'puerta', 'macizo', '_norte', '_este', '_nichos', '_camara', '_tesoro',
     'vis_sala', 'explanada', 'corredor', 'zocalo', 'floor_losa', 'floor_sala', 'pozo', 'abismo', 'galeria_arcos', 'acueducto', 'vis_puente', 'pilares', 'model-fire']),
 });
 

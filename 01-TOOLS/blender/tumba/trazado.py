@@ -196,6 +196,8 @@ hoyo = dict(
     name='La Tumba del Faraón',
     tip='Entra con buen pulso por la puerta y baja la galería. En las arenas, elige: recto entre los remolinos, que se tragan la bola, o el rodeo de la derecha. Espera a que los bloques se abran y cruza el puente sin caerte, o cuélate por la boca de la cobra: sale por el tesoro, junto al sarcófago',
     par=10, maxStrokes=22, theme='tumba', mapsOnly=True,
+    model=dict(url='/models/tumba-blender.glb', hide=['floor', 'terrain', 'decor', 'backdrop', 'banks', 'slopes', 'walls', 'sand', 'pits'], far=600,
+               intro={'from': [-31, 7, -1], 'to': [-24.5, 4.6, -6], 'look': [-11, 4.6, ZG]}),
     minimap=True, roundWalls=True, liftTracks=True, aimYaw=1.5708,
     tee=list(SALIDA), cup=list(HOYO),
     outline=contorno, walls=muros,
