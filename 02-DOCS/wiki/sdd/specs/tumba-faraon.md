@@ -145,3 +145,10 @@ La referencia que se aprueba antes de construir el escenario es un **plano medid
 - **suposición tomada** — Música y sonidos propios. *Base:* La Plaza de Las Ventas y La Gran Operación los llevan. *Riesgo:* alarga el trabajo; se puede separar.
 - **decisión diferida** — Entrar en partidas y mesas.
 - **área no formulable** — Cómo se portará en un móvil de gama media: no se ha medido en ningún mapa reciente.
+
+## Clarifications
+- 2026-12-31 · ¿Vale el recorrido de seis zonas? → Sí. Chakets aprueba la spec entera.
+- 2026-12-31 · ¿Qué ruta cuenta si una partida pisa los dos caminos? → La última que completa sin caer. Es la que lleva a la salida; medir de otro modo contaría dos veces la misma partida.
+- 2026-12-31 · ¿Las columnas pueden ser `trees`? → No: en el juego solo frenan bolas en vuelo. Serán muro. No cambia lo que ve el jugador.
+- Suposiciones validadas al aprobar la spec: solo en Mapas, arenas que tragan, música y sonidos propios. Pendientes del plano medido: par 10, máximo 22 y salida de la cobra.
+- Sigue aplazado: entrar en partidas y mesas. Sin medir: móvil de gama media.
