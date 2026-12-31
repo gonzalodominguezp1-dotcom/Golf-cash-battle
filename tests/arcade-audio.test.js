@@ -329,13 +329,11 @@ test('la música del hoyo es la de su tema o la de partida', () => {
   assert.equal(audio.themeMusic(undefined), 'game');
 });
 
-test('ningún otro tema cambia de sonido', () => {
+test('ningún otro tema usa los sonidos de la recreativa', () => {
   for (const [id, t] of Object.entries(THEMES)) {
     if (id === 'neon') continue;
-    if (!['barco', 'fortaleza', 'ventas', 'operacion'].includes(id)) { // tienen los suyos (tests/barco-audio, fortaleza-audio, ventas-tema y operacion-audio)
-      assert.equal(t.music, undefined, id);
-      assert.equal(t.sfxSet, undefined, id);
-    }
+    if (!['barco', 'fortaleza', 'ventas', 'operacion'].includes(id)) assert.equal(t.sfxSet, undefined, id); // tienen los suyos (tests/barco-audio, fortaleza-audio, ventas-tema y operacion-audio)
+    assert.notEqual(t.music, 'arcade', id); // la música de cada mapa: tests/map-music.test.js
     assert.notEqual(t.sound, 'arcade', id);
   }
 });

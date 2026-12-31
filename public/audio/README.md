@@ -11,6 +11,7 @@ Todo es opcional: si un archivo no existe, el juego usa la síntesis actual en e
 |---|---|---|
 | `music/lobby.mp3` | Menús, lobby, ranking, tienda | Bucle de 60-90 s, menos de 1 MB |
 | `music/game.mp3` | Dentro de la partida | Bucle de 60-90 s, menos de 1 MB |
+| `music/<id>.mp3` | Un mapa concreto (canon, runas, estanque, santuario, selva, roble, volcan) | Lo genera `scripts/make-music-loop.mjs`, alrededor de 1 MB; sus segundos van en `RECORDED` (`src/game/audio.js`) |
 
 ### Ambiente (`ambient/`)
 
@@ -32,7 +33,7 @@ Bucles de 20-30 s, entre 40 y 150 KB cada uno, en formato `.ogg`:
 Un tema de `src/game/themes.js` puede llevar, además de `sound` (ambiente):
 
 - `sfxSet`: conjunto que sustituye efectos globales. Hoy solo existe `'arcade'`. Lo que el conjunto no tenga suena con el global.
-- `music`: pista del hoyo. `'arcade'` se compone por código; otro nombre busca `music/<nombre>.mp3`. Sin `music`, suena `game`.
+- `music`: pista del hoyo. Las de `COMPOSED` (`src/game/audio.js`) se componen por código; otro nombre busca `music/<nombre>.mp3`. Sin `music`, suena `game`.
 
 Todo se escucha en `/audio-lab.html`.
 

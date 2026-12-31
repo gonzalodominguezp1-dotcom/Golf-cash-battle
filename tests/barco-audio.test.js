@@ -109,6 +109,33 @@ test('audio.js: la música del barco suena en bucle y la tensión mueve solo la 
   audio.stopMusic();
 });
 
+test('audio.js: la música compuesta de un mapa suena en bucle, en una sola capa', async () => {
+  const { PIECES } = await import('../src/game/audio/pieces/index.js');
+  const { pieceFrames } = await import('../src/game/audio/pieceSynth.js');
+  audio.setMusic(audio.themeMusic(THEMES.mansion));
+  const loop = () => started.find((s) => s.loop && s.buffer.length === pieceFrames(PIECES.mansion));
+  await until(loop);
+  assert.equal(loop().buffer.numberOfChannels, 1);
+  assert.equal(loop().to[0].to.kind, 'Gain');
+  assert.ok(loop().buffer.getChannelData(0).some((v) => Math.abs(v) > 0.5), 'no llega muda');
+  audio.stopMusic();
+});
+
+test('audio.js: una pista grabada repite su bucle exacto, sin el margen del archivo', async () => {
+  const asked = [], real = globalThis.fetch;
+  globalThis.fetch = (url) => { asked.push(url); return Promise.resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }); };
+  Ctx.prototype.decodeAudioData = async function decode() { return this.createBuffer(2, 1234, 44100); };
+  try {
+    audio.setMusic(audio.themeMusic(THEMES.granCanon));
+    const loop = () => started.find((s) => s.loop && s.buffer.length === 1234);
+    await until(loop);
+    assert.deepEqual(asked, ['/audio/music/canon.mp3']);
+    assert.equal(loop().loopStart, 0.25);
+    assert.ok(Math.abs(loop().loopEnd - loop().loopStart - audio.RECORDED.canon) < 1e-9);
+    audio.stopMusic();
+  } finally { globalThis.fetch = real; delete Ctx.prototype.decodeAudioData; }
+});
+
 test('audio.js: el golpe suena más cuanto más cerca, nada de lejos y nada en el final de partida', async () => {
   audio.setSfxSet('barco');
   const hits = () => started.filter((s) => s.buffer?.length === BARCO_SFX.tentaculo().length);

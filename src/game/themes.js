@@ -32,6 +32,7 @@ export const THEMES = {
   meadowDay: {
     rim: [0x00f076, 0x38bdf8], // esmeralda y cian: el color de las paredes que brillan
     sound: 'birds',
+    music: 'roble',
     skyTop: 0x2f8fe3,
     skyHorizon: 0xcdeedd,
     sunColor: 0xfff0c2,
@@ -95,6 +96,7 @@ export const THEMES = {
   // selva: cielo verdoso de mediodía, césped a cuadros y muros de piedra arenisca
   jungle: {
     sound: 'birds',
+    music: 'selva',
     skyTop: 0x37b5c2,
     skyHorizon: 0xbfe6cf,
     sunColor: 0xfff1cc,
@@ -186,6 +188,7 @@ export const THEMES = {
   // azul, muros de hielo con remate de nieve, pinos nevados y montañas blancas
   glacier: {
     sound: 'wind',
+    music: 'glaciar',
     skyTop: 0x5d9fd6,
     skyHorizon: 0xe4f1fa,
     sunColor: 0xfff6ea,
@@ -304,6 +307,7 @@ export const THEMES = {
   caldera: {
     rim: [0xff6a1a, 0xffa040],
     sound: 'wind',
+    music: 'volcan',
     skyTop: 0x0c0610,
     skyHorizon: 0x5a1a10,
     sunColor: 0xff9a5a,
@@ -362,6 +366,7 @@ export const THEMES = {
   gardenNight: {
     rim: [0xff4fd8, 0x3dd8ff],
     sound: 'crickets',
+    music: 'estanque',
     skyTop: 0x030517,
     skyHorizon: 0x1c1240,
     sunColor: 0xa3b8ff,
@@ -413,6 +418,7 @@ export const THEMES = {
   // decorado y el fondo del motor. Muros de mármol (piedra clara), nubes que frenan en lugar de arena y motas de luz.
   heaven: {
     sound: 'wind',
+    music: 'santuario',
     skyTop: 0x6fa8ec,
     skyHorizon: 0xffe9cf,
     sunColor: 0xfff0c8,
@@ -530,6 +536,7 @@ export const THEMES = {
   // cian (familia de muro 'space', spaceWalls.js; colores en decor.walls). Todo lo de fuera de la pista es del modelo
   space: {
     sound: 'space',
+    music: 'orbital',
     skyTop: 0x010208,
     skyHorizon: 0x070d22,
     skyAway: 0x03060f,
@@ -572,6 +579,7 @@ export const THEMES = {
   // iluminada) y relleno azul del cielo. Las islas y su vegetación son del modelo; el mar de nubes, de marNubes.js
   skyIsles: {
     sound: 'wind',
+    music: 'nubes',
     skyTop: 0x2580e6,
     skyHorizon: 0xc0e2ff,
     skyEven: true, // mismo cielo con y sin resplandor (Alto y Medio)
@@ -606,6 +614,7 @@ export const THEMES = {
   // a unos 150 m). La roca, los puentes y el atrezo son del modelo (01-TOOLS/blender/canon)
   granCanon: {
     sound: 'wind',
+    music: 'canon',
     skyTop: 0xe6cdb4,
     skyHorizon: 0xffc88c,
     skyAway: 0xffb988,
@@ -639,6 +648,7 @@ export const THEMES = {
   // modelo (01-TOOLS/blender/galaxia)
   galaxia: {
     sound: 'space',
+    music: 'galaxia',
     skyTop: 0x060818,
     skyHorizon: 0x101738,
     skyAway: 0x0a0e26,
@@ -670,6 +680,7 @@ export const THEMES = {
   // color vivo solo en lo mágico: runas cian y magenta, llamas azul y violeta y los vórtices de los arcos.
   runas: {
     sound: 'runas',
+    music: 'runas',
     // cielo casi del color de la bruma: si es más oscuro, los troncos lejanos salen claros sobre negro
     // (el cielo se ve más oscuro que su número: 0x7d9da4 sale como 0x34565e)
     skyTop: 0x69858d,
@@ -717,6 +728,7 @@ export const THEMES = {
   // desde la derecha, como el de unas ventanas encendidas: ese calor se ve también en Bajo, que no tiene luces puntuales
   mansion: {
     sound: 'mansion',
+    music: 'mansion',
     // el cielo se ve bastante más oscuro que su número
     skyTop: 0x5a4588,
     skyHorizon: 0x7a88ac,

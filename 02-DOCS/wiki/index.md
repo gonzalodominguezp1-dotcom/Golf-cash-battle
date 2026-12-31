@@ -37,6 +37,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [Efectos de la bola que desaparecen](ftd/efectos-bola-desaparecen.md): sustituida; el control de rendimiento se retiró.
 - [Pantalla de carga de Mapas](ftd/pantalla-carga-mapas.md): todas las tarjetas de Mapas se cargan enteras con progreso real y los efectos de la bola van siempre al máximo (en curso).
 - [Retirar los mapas más sencillos](ftd/retirar-mapas-simples.md): fuera ocho hoyos; quedan 11, 8 en el sorteo.
+- [Música de los mapas](ftd/musica-mapas.md): siete pistas grabadas, cinco por código y grada más alta en El Gran Estadio (en curso).
 - [Banderín con el logo en todos los mapas](ftd/banderin-logo-todos-los-mapas.md): sin telas lisas ni a cuadros; fotos de Mapas regeneradas.
 
 ## Gobierno y normas

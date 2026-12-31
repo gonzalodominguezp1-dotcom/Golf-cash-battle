@@ -23,6 +23,7 @@ let musicVolume = 0.7; // volumen de la música 0..1 (ajustes)
 const MUSIC = 0.5; // ganancia de la música con su volumen al 100 %
 const MASTER = 0.9;
 const AMBIENT = 0.2; // ganancia del ambiente con su volumen al 100 %
+const CHANTS = 3; // los cánticos grabados de la grada, sobre el ambiente: quedaban 11 dB por debajo de la música
 // Grada (ambiente de estadio). Ajustar a oído: sintetizado a ciegas, sin escuchar.
 //  level: volumen del murmullo · color: 0..1, más alto = más agudo · formants: [frecuencia Hz, Q, ganancia]
 //  swell: amplitud de las oleadas (0..1) · swellRate: Hz de las oleadas · wobble*: desplazamiento de la "vocal"
@@ -409,6 +410,14 @@ const COMPOSED = {
   ventas: () => import('./audio/ventasMusic.js').then((m) => m.renderVentasMusic(ctx)),
   operacion: () => import('./audio/operacionMusic.js').then((m) => m.renderOperacionMusic(ctx)),
 };
+// música de los mapas por código: una partitura por archivo en audio/pieces/ y un motor común (audio/pieceSynth.js)
+for (const id of ['glaciar', 'orbital', 'nubes', 'galaxia', 'mansion']) {
+  COMPOSED[id] = () => import('./audio/pieceMusic.js').then((m) => m.renderPieceMusic(ctx, id));
+}
+// música de los mapas grabada: /audio/music/<id>.mp3 y los segundos exactos de su bucle (scripts/make-music-loop.mjs).
+// El archivo repite RECORDED_PAD segundos del bucle a cada lado, para que no se oiga el silencio que añade el códec.
+export const RECORDED = { canon: 77.89, runas: 83.98, estanque: 79, santuario: 80.15, selva: 69.06, roble: 76.74, volcan: 77.31 };
+const RECORDED_PAD = 0.25;
 // pistas de dos capas en un solo búfer: el canal 0 suena siempre y el 1 sube con setMusicTension
 const LAYERED = new Set(['kraken', 'fortaleza']);
 let tension = 0;
@@ -440,8 +449,8 @@ export const themeMusic = (theme) => theme?.music ?? 'game';
 export async function setMusic(name) {
   const seq = ++musicSeq;
   musicWant = name || null;
-  // fuera de la partida no hace falta guardar las compuestas (unos 10 MB cada una)
-  if (name === 'lobby') for (const k of Object.keys(COMPOSED)) delete musicCache[k];
+  // solo se guarda la pista que suena (5-10 MB por código, casi 30 las grabadas): en una partida de varios mapas se sumarían
+  if (name) for (const k of Object.keys(musicCache)) if (k !== name && (COMPOSED[k] || RECORDED[k])) delete musicCache[k];
   if (music && music.name === name) return;
   stopMusicNow(1.2);
   if (!ctx || !name || finale) return;
@@ -456,13 +465,17 @@ export async function setMusic(name) {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
+    if (RECORDED[name]) {
+      src.loopStart = RECORDED_PAD;
+      src.loopEnd = RECORDED_PAD + RECORDED[name];
+    }
     const g = ctx.createGain();
     g.gain.value = 0;
     g.gain.setTargetAtTime(1, ctx.currentTime, 0.6);
     const storm = LAYERED.has(name) ? splitLayers(src, g) : null;
     if (!storm) src.connect(g);
     (COMPOSED[name] ? widen(g) : g).connect(musicBus);
-    src.start();
+    src.start(0, RECORDED[name] ? RECORDED_PAD : 0);
     music = { name, src, g, storm };
   } catch {
     delete musicCache[name];
@@ -1403,13 +1416,16 @@ function playChants(amb, g, seq) {
     if (seq !== ambientSeq || ambient !== amb || !ctx || finale) return;
     if (!bufs) return synthAmbient('stadium', g, amb); // sin archivos: síntesis de siempre
     if (!chantOrder) chantOrder = shuffledOrder(bufs.length);
+    const loud = ctx.createGain();
+    loud.gain.value = CHANTS;
+    loud.connect(g);
     let pos = 0;
     const next = () => {
       if (ambient !== amb || !ctx) return; // parado o cambiado de sitio
       const s = ctx.createBufferSource();
       s.buffer = bufs[chantOrder[pos]];
       pos = (pos + 1) % chantOrder.length; // al acabar el último vuelve al primero, mismo orden
-      s.connect(g);
+      s.connect(loud);
       s.onended = next;
       s.start();
       amb.file = s;
