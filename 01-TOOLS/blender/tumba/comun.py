@@ -207,7 +207,9 @@ def bordillo(m, linea, alto=.24, semi=.15, bajo=-.3, largo=.72, alt=None, tono=1
             for a, inv in ((A[0], True), (A[-1], False)):
                 m.cara(list(a[::-1] if inv else a), col)
     sec = [(-1, bajo), (-1, alto - .04), (-.76, alto), (.76, alto), (1, alto - .04), (1, bajo)]
-    tira([(v, 1, 0) for v in sorted({*np.round(s, 5), 0.0, round(tot, 5)}) if v <= tot + 1e-6], [(-.86, bajo), (-.86, alto - .06), (.86, alto - .06), (.86, bajo)], gris(.5 * tono), not cerr)
+    # el alma se corta donde el suelo cambia de pendiente: en la galería, una recta de punta a punta asomaba sobre las piedras
+    fino = np.linspace(0, tot, max(2, round(tot / .1) + 1)); fino = [v for v, _ in LineString([(v, float(alt(*est(v)[0]))) for v in fino]).simplify(.02).coords]
+    tira([(v, 1, 0) for v in sorted({*np.round(s, 5), *np.round(fino, 5), 0.0, round(tot, 5)}) if v <= tot + 1e-6], [(-.86, bajo), (-.86, alto - .06), (.86, alto - .06), (.86, bajo)], gris(.5 * tono), not cerr)
     for a, b in zip(cor, cor[1:]):
         e = min(.045, (b - a) / 4); vs = [v for v in s if a + e + .01 < v < b - e - .01]; dy = azar.uniform(-.012, .012); g = .008
         c = gris(azar.uniform(.84, 1.06) * tono, (1, azar.uniform(.96, 1.0), azar.uniform(.9, 1.0)))

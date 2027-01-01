@@ -56,7 +56,6 @@ import { darVidaOperacion } from './assets/vidaOperacion.js';
 import { blockHides, darVidaTumba } from './assets/vidaTumba.js';
 import { makePortcullis } from './assets/rastrillo.js';
 import { clearOfQuicksand, makeQuicksand } from './assets/arenasMovedizas.js';
-import { makeCupScarab } from './assets/escarabajoHoyo.js';
 import { isCobra, makeCobraPortal } from './assets/portalCobra.js';
 import { buildCagePortal } from './assets/portalJaula.js';
 import { useLightPcf } from './lightPcf.js';
@@ -289,12 +288,6 @@ export function buildCourse(scene, course, theme) {
     cupSwirl.group.position.set(hx, hc, hz);
     scene.add(cupSwirl.group);
   }
-  // rayo de sol y escarabajo que sube al embocar (La Tumba del Faraón, assets/escarabajoHoyo.js)
-  const cupScarab = decor.cupScarab && !cupless ? makeCupScarab({ level: getQuality(), style: decor.cupScarab, drape: (x, z) => lift(hx + x, hz + z) - hc, still: reducedMotion() }) : null;
-  if (cupScarab) {
-    cupScarab.group.position.set(hx, hc, hz);
-    scene.add(cupScarab.group);
-  }
   if (cupRim && decor.cupSwirl) {
     const p = cupRim.group.children[0].geometry.attributes.position;
     for (let k = 0; k < p.count; k++) p.setY(k, lift(hx + p.getX(k), hz + p.getZ(k)) - hc);
@@ -312,11 +305,13 @@ export function buildCourse(scene, course, theme) {
   const pits = pitRects.map((r, i) => makePit(r, { level: getQuality(), style: pitStyleOf(theme) ?? pitStyleOf(THEMES.volcano), depth: PLATFORM_DEPTH - 0.2, edges: { ...pitEdges(course.outline, r), ...shutPits[i].edges } }));
   pits.forEach((p) => { p.group.userData.gcbLayer = 'pits'; scene.add(p.group); }); // un modelo con su propio hueco lo oculta (hide: 'pits')
   // los remolinos no llevan capa: el modelo deja su hueco y siempre los pone el motor
+  const sandPits = new Map(); // pit de course.pits -> su remolino
   quicksands.forEach((p, i) => {
     const qs = makeQuicksand(p, { level: getQuality(), style: decor.quicksand, still: reducedMotion(), seed: i });
     qs.group.position.set(p.x, lift(p.x, p.z), p.z);
     scene.add(qs.group);
     pits.push(qs);
+    sandPits.set(p, qs);
   });
 
   // arena: un montoncito con volumen que se deshace en granos sobre el césped,
@@ -578,7 +573,7 @@ export function buildCourse(scene, course, theme) {
 
   // aceleradores con flechas animadas; en el hoyo 15 son amarillas y un pulso recorre cada una
   // hacia la dirección del impulso (solo en cyber2078: los demás hoyos no cambian)
-  const boosts = (course.boosts ?? []).map((b) => { const m = makeBoost(b, { level: getQuality(), style: boostStyleOf(theme, THEMES), cyber: !!theme.cyberCity, bias: !!course.race }); m.group.position.set(b.x, lift(b.x, b.z) + BOOST_LIFT + (course.race ? RACE_BOOST_LIFT : 0), b.z); scene.add(m.group); return m; });
+  const boosts = (course.boosts ?? []).map((b) => { const m = makeBoost(b, { level: getQuality(), style: boostStyleOf(theme, THEMES), cyber: !!theme.cyberCity, bias: !!course.race || decor.boost?.layer }); m.group.position.set(b.x, lift(b.x, b.z) + BOOST_LIFT + (course.race ? RACE_BOOST_LIFT : 0), b.z); scene.add(m.group); return m; });
 
   // pendientes: sombreado de cuesta pegado al relieve (el relieve ya muestra la inclinación, sin flechas)
   (course.slopes ?? []).forEach((sl) => {
@@ -781,8 +776,8 @@ export function buildCourse(scene, course, theme) {
     spinners,
     bumpers,
     flag: { pole, cloth },
-    /** La bola del jugador ha entrado en el hoyo. true si el tema tiene su propio efecto (La Tumba del Faraón) y sobra el confeti. */
-    onSink() { cupScarab?.sink(); return !!cupScarab; },
+    /** Un remolino de arena se traga una bola: gira más deprisa un momento (La Tumba del Faraón). */
+    swallow(pit) { sandPits.get(pit)?.gulp(); },
     /**
      * Enseña el hoyo «naciendo» (entrada de La Ruleta): k 0 = sin aro ni bandera, 1 = como siempre; entre medias el aro
      * crece (con sobreimpulso, k puede pasar de 1) y la bandera aparece a partir de k 0,45. Solo visual.
@@ -852,7 +847,6 @@ export function buildCourse(scene, course, theme) {
       tubes.forEach((tb) => tb?.update(t, ballPos));
       cupRim?.update(t);
       cupSwirl?.update(t);
-      cupScarab?.update(t, cam);
       lavaCup?.update(t);
       boosts.forEach((m) => m.update(t, ball));
       ramps.forEach((rp) => rp.update(t));
@@ -883,7 +877,7 @@ export function buildCourse(scene, course, theme) {
       }
       // la bandera se levanta cuando la bola se acerca, como en el golf real
       const nearFlag = Math.hypot(ballPos.x - hx, ballPos.z - hz) < 1.2;
-      const targetY = cupScarab?.active ? 3.2 : nearFlag ? 1.25 : 0; // el escarabajo sube por donde estaba el mástil
+      const targetY = nearFlag ? 1.25 : 0;
       pole.position.y += (hc + 0.85 + targetY - pole.position.y) * 0.1;
       cloth.position.y = pole.position.y + 0.66; // tela con su borde superior en la punta del palo
 

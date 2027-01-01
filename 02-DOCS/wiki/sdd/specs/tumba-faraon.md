@@ -155,3 +155,4 @@ La referencia que se aprueba antes de construir el escenario es un **plano medid
 - 2026-12-31 · Plano medido → Aprobado por Chakets, con par 10, máximo 22 y la salida de la cobra por el tesoro. El ahorro de AC5 se mide con 1600 partidas o más: con 400 varía unos 0,4 golpes por azar.
 - 2026-12-31 · Entrega → Chakets pide subirlo a su rama y a `main`, en la pantalla Mapas, para verlo con Gonzalo. Sigue sin publicarse `submit-hole`.
 - 2026-12-31 · Banderín del hoyo → el del logo del juego, como en el resto de mapas (Chakets). Sustituye al del escarabajo.
+- 2027-01-01 · Chakets retira el efecto del hoyo (escarabajo y rayo de sol): AC18 queda sin efecto. Cambia los dos búnkeres del rodeo por aceleradores. [Ajustes](../../ftd/mapa-tumba-faraon-ajustes.md).

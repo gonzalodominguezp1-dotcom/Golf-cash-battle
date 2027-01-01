@@ -12,7 +12,27 @@ export const LIP = { over: 0.05, drop: 0.012 };
 /** Hondura (m, negativa) a k = distancia al centro / radio: suave en el borde y a pico en el sumidero. */
 export const funnelY = (k, depth) => -LIP.drop - depth * Math.max(0, 1 - k) ** 1.45;
 
-/** pit: { x, z, r }. Devuelve { group, update(t), dispose() } con el centro en (0, 0) y y = 0 a la altura de la pista. */
+/** Al tragarse la bola, el remolino se acelera: vueltas de más (rad) y cuánto dura (s). Sin pasar de 3 estrías por segundo. */
+export const GULP = { turn: 0.7, s: 1.1 };
+const smooth = (v) => { const k = Math.min(1, Math.max(0, v)); return k * k * (3 - 2 * k); };
+
+/** La bola que se hunde: segundos, vueltas en espiral y cuánto baja bajo el fondo (m). Casa con los dos «glup» de tumbaSfx.js. */
+export const SWALLOW = { s: 0.95, turns: 1.25, sink: 0.36 };
+
+/**
+ * Dónde se dibuja una bola de radio `ballR` a los `age` segundos de caer en (x, z) del remolino `pit`: gira con la arena
+ * hacia el centro y se hunde. y va sobre la altura de la pista. null cuando ya se la ha tragado. Con movimiento reducido
+ * (still) baja al centro sin dar vueltas. Solo dibujo: para la física, la bola ya ha vuelto al sitio del golpe.
+ */
+export function swallowPose(pit, x, z, age, { depth, ballR, still = false }) {
+  if (!(age >= 0) || age >= SWALLOW.s) return null;
+  const p = age / SWALLOW.s, dx = x - pit.x, dz = z - pit.z;
+  const k = Math.min(1, Math.hypot(dx, dz) / pit.r) * (1 - smooth(p / 0.85));
+  const a = Math.atan2(dz, dx) - (still ? 0 : SWALLOW.turns * Math.PI * 2 * p ** 1.5);
+  return { x: pit.x + Math.cos(a) * k * pit.r, y: funnelY(k, depth) + ballR - SWALLOW.sink * smooth((p - 0.55) / 0.45), z: pit.z + Math.sin(a) * k * pit.r };
+}
+
+/** pit: { x, z, r }. Devuelve { group, update(t), gulp(), dispose() } con el centro en (0, 0) y y = 0 a la altura de la pista. */
 export function makeQuicksand(pit, { level = 'high', style, still = false, seed = 0 } = {}) {
   const q = decorLevel(level), [rings, sides] = GRID[q], R = pit.r + LIP.over, pos = [], idx = [];
   for (let i = 0; i <= rings; i++) for (let j = 0; j < sides; j++) {
@@ -74,9 +94,16 @@ export function makeQuicksand(pit, { level = 'high', style, still = false, seed 
   group.name = 'quicksand';
   group.add(mesh);
   // gira despacio; con movimiento reducido se queda en su dibujo
-  const update = (t) => { if (!still) u.uSpin.value = (t * style.spin) % (Math.PI * 2); };
+  let extra = 0, start = null, asked = false;
+  const update = (t) => {
+    if (still) return;
+    if (start !== null && (t < start || t - start >= GULP.s)) { extra += GULP.turn; start = null; }
+    if (asked) { if (start !== null) extra += GULP.turn * smooth((t - start) / GULP.s); start = t; asked = false; }
+    const more = start === null ? 0 : GULP.turn * smooth((t - start) / GULP.s);
+    u.uSpin.value = (t * style.spin + extra + more) % (Math.PI * 2);
+  };
   update(0);
-  return { group, update, dispose: () => { geo.dispose(); mat.dispose(); } };
+  return { group, update, gulp() { asked = true; }, dispose: () => { geo.dispose(); mat.dispose(); } };
 }
 
 /** La arena normal (makeBunker) deja libres los remolinos: solo hace falta con la pista del motor, sin el modelo. */

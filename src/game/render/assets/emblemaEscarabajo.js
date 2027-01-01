@@ -1,13 +1,13 @@
-// El escarabajo alado, emblema de La Tumba del Faraón: el mismo dibujo tallado en los bloques (bloqueEscarabajo.js)
-// y en relieve de oro al embocar (escarabajoHoyo.js). Unidad: medio cuerpo; y hacia abajo.
+// El escarabajo alado, emblema de La Tumba del Faraón: el mismo dibujo tallado en los bloques (bloqueEscarabajo.js).
+// Unidad: medio cuerpo; y hacia abajo.
 
 /** Plumas de un ala: por fila, [cuántas, largo, medio ancho]; de la fila de fuera a la de dentro. El ala nace en SHOULDER. */
-export const WING_ROWS = [[7, 2.1, 0.19], [6, 1.45, 0.16], [5, 0.9, 0.13]];
-export const SHOULDER = [0.3, -0.12];
+const WING_ROWS = [[7, 2.1, 0.19], [6, 1.45, 0.16], [5, 0.9, 0.13]];
+const SHOULDER = [0.3, -0.12];
 /** Giro (rad) de la pluma i de n: la primera mira arriba y afuera, la última un poco hacia abajo. */
-export const featherAngle = (i, n) => -1.02 + (1.32 * i) / (n - 1);
+const featherAngle = (i, n) => -1.02 + (1.32 * i) / (n - 1);
 /** Largo de cada pluma respecto al de su fila: las del centro, las más largas. */
-export const featherLength = (i, n) => 0.8 + 0.2 * Math.sin((Math.PI * (i + 0.6)) / n);
+const featherLength = (i, n) => 0.8 + 0.2 * Math.sin((Math.PI * (i + 0.6)) / n);
 
 const LEGS = [
   [[0.36, -0.3], [0.78, -0.52], [0.7, -0.98], [0.84, -1.12]],
@@ -16,7 +16,7 @@ const LEGS = [
 ];
 
 /** Contorno de una pluma de largo l y medio ancho w, a lo largo de +x desde el origen. */
-export function featherPath(ctx, l, w) {
+function featherPath(ctx, l, w) {
   ctx.moveTo(l * 0.12, 0);
   ctx.quadraticCurveTo(l * 0.4, -w, l - w, -w);
   ctx.quadraticCurveTo(l + w * 0.15, -w, l, 0);

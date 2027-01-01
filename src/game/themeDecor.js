@@ -62,7 +62,6 @@
 //            con kind: 'drip', solo en tubos: vía de suero (viaSuero.js), con el líquido del color in
 //            con kind: 'cobra', solo en tubos: el tubo no se dibuja, la bola desaparece y sale con un destello (portalCobra.js)
 //   quicksand { sand, pale, dark, deep, depth (m), spin (rad/s), arms } (remolino de cada pit con kind 'quicksand': arenasMovedizas.js)
-//   cupScarab { gold, pale, lapis, turquoise, ray, rayH, rayR (m), strength } (rayo de sol y escarabajo al embocar: escarabajoHoyo.js)
 //            con kind: 'cage', jaula montacargas (portalJaula.js): a y b son { iron, rust, frost, glow } (glow: la luz que sube)
 //   cupPulse { r (radio, m), beat (s por latido), color, hot, vein, shade, strength (0..1) } (ondas que salen del hoyo: pulsoHoyo.js)
 //   cupSouls { r (radio, m), color, hot, frost, shade, strength (0..1), speed (vidas/s) } (almas que se traga el hoyo)
@@ -504,14 +503,15 @@ export const THEME_DECOR = {
     bunker: { snow: true, tint: 0xffffff, glow: 0.1, glowColor: 0xffffff, height: 0.05, rim: 0.7, damp: [0, 1], grain: [0.08, 40], deco: { shape: 'none', density: 0, size: 0.03, scale: 3, a: 0xffffff, b: 0xf0f4f6 }, glitch: { amount: 0, band: 8, shift: 0, speed: 1, a: 0xffffff, b: 0xffffff } },
     portal: { in: 0x7fd8ff, out: 0xbdeeff, kind: 'drip' },
   },
-  // La Tumba del Faraón: arenisca, lapislázuli, turquesa y oro. El escarabajo alado es su emblema: bloques, banderín y hoyo
+  // La Tumba del Faraón: arenisca, lapislázuli, turquesa y oro. El escarabajo alado es su emblema: puerta y bloques
   tumba: {
     // body: arenisca; trim: arenisca tallada; wood: hueco de la talla; colors: oro, lapislázuli y turquesa
     obstacles: { kind: 'scarab', colors: [0xd9a52e, 0x2a4fa0, 0x2fa79b], body: 0xc79c66, trim: 0xdcb984, wood: 0x6e4a2c, warn: [0xd9a52e, 0x6e4a2c], glow: 0, warnGlow: 0 },
     // solo un filete de oro: el césped llega hasta el filo del hoyo
     cupRim: { plain: true, kind: 'sunburst', ring: 0xfff2c4, ringGlow: 0.25, a: 0xd9a52e, b: 0x2a4fa0, c: 0x2fa79b, tip: 0xfff0c0, glow: 0.2, pulse: 0 },
-    // rayo de sol sobre el hoyo y escarabajo que sube al embocar (assets/escarabajoHoyo.js). Exclusivo de este tema
-    cupScarab: { gold: 0xe9b43a, pale: 0xfff0b8, lapis: 0x2a4fa0, turquoise: 0x2fb0a2, ray: 0xffe2a0, rayH: 5.2, rayR: 0.62, strength: 0.44 },
+    // aceleradores del rodeo: lapislázuli con flechas de oro. layer: por encima de las capas del suelo del modelo (césped 2,
+    // hilo 3); sin él, en la vista general los tapaba el césped
+    boost: { kind: 'racing', base: 0x1c3a80, baseAlt: 0x2a4fa0, arrow: 0xffd76a, arrowEdge: 0xfff0c0, frame: 0xd9a52e, frameAlt: 0x8a6420, accent: 0x2fa79b, speed: 1.6, glow: 0.4, pulse: false, layer: 4 },
     // arenas movedizas: embudo que gira en cada pit con kind 'quicksand' (assets/arenasMovedizas.js)
     quicksand: { sand: 0xb8895e, pale: 0xe6c18a, dark: 0x4a2e1c, deep: 0x1c100a, depth: 0.5, spin: 0.55, arms: 3 },
     motes: { kind: 'firefly', count: 40, color: 0xffd890, accent: 0xfff4d0, size: 0.08, rise: 0.03, sway: 0.5 },
