@@ -37,9 +37,9 @@ Que `pnpm test` entero baje de 30 s en el equipo del compañero (Ryzen 5 9600X, 
 - [x] `pnpm run build` correcto.
 - [x] Primera pasada sin tiempos guardados: 29,1-30,0 s (31,1 antes de añadir la lista de ficheros largos).
 - [x] Revisión independiente (riesgo 1, un revisor): 0 defectos. Comparó física y repetición con el código original: 80.000 pasos y 3.840 golpes, 0 diferencias.
-- [ ] CI con Node 22: aquí solo hay Node 26. La API usada está en la documentación de Node 22.
+- [x] CI con Node 22: 3053 tests, 0 fallos. Las pruebas tardan 129 s y el flujo entero 2 min 47 s (antes, 10 min 32 s).
 - [x] Ya fusionada con Montmeló (sello f4e5cd9c2bd3): 3053 tests, 0 fallos, 27,8 s; build y `pnpm audit` correctos.
-- [ ] Redesplegar `submit-hole` al subir el cambio (constitución Q2.2).
+- [x] `submit-hole` desplegada en producción (versión 27, sello f4e5cd9c2bd3, antes 2290d383eee2). Descargada después: igual que el repositorio. Sin sesión responde 401.
 
 ## Cambios en lo que se prueba
 - Las pruebas de rocas, flores, peces, agua, hierba y decorado ya no montan árboles; algunas, tampoco rocas o suelo. Lo cubre la guardia.
