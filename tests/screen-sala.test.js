@@ -603,7 +603,7 @@ test('sala: «Empezar carrera» abre la ventana y no empieza nada hasta elegir',
 });
 
 test('sala: elegir un mapa lo manda a la sala y arranca la carrera con ese circuito', async () => {
-  for (const id of ['nurburgring-corto', 'angel-burgueno']) {
+  for (const id of ['montmelo', 'nurburgring-corto', 'angel-burgueno']) {
     const s = await raceRoomSala();
     s.go();
     s.dialogs[0].opts.onPick(id);
@@ -673,8 +673,8 @@ test('sala: la ventana de mapa (real) es un diálogo accesible: orden, foco, ele
   let h = open(null);
   assert.equal(card().getAttribute('aria-modal'), 'true');
   assert.ok(card().getAttribute('aria-labelledby'));
-  assert.deepEqual(tracks().map((b) => b.dataset.raceTrack), ['nurburgring-corto', 'angel-burgueno']);
-  assert.match(card().innerHTML, /carrera-nurburgring\.webp[\s\S]*Nürburgring corto[\s\S]*9 turbos/);
+  assert.deepEqual(tracks().map((b) => b.dataset.raceTrack), ['montmelo', 'nurburgring-corto', 'angel-burgueno']);
+  assert.match(card().innerHTML, /carrera-montmelo\.webp[\s\S]*Circuito de Montmeló[\s\S]*11 turbos[\s\S]*carrera-nurburgring\.webp[\s\S]*Nürburgring corto[\s\S]*9 turbos/);
   assert.equal(dom.doc.activeElement, tracks()[0]);
   fire(tracks()[0], 'keydown', { key: 'Escape' });
   assert.equal(h.closed, true);
@@ -683,13 +683,13 @@ test('sala: la ventana de mapa (real) es un diálogo accesible: orden, foco, ele
   assert.deepEqual(picks, []);
 
   h = open('angel-burgueno');
-  assert.equal(dom.doc.activeElement, tracks()[1]);
+  assert.equal(dom.doc.activeElement, tracks()[2]);
   fire(card().querySelector('[data-race-cancel]'), 'click');
   assert.equal(h.closed, true);
   assert.deepEqual(picks, []);
 
   h = open(null);
-  const second = tracks()[1];
+  const second = tracks()[2];
   fire(second, 'click');
   fire(second, 'click');
   assert.equal(h.closed, true);

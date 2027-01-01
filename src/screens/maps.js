@@ -3,7 +3,7 @@
 // El botón flotante «Lobby» (components.js) vuelve al hub. El resultado de la partida sigue en main.js y vuelve a esta ruta.
 import { COURSES } from '../game/courses.js';
 import { staticCoursePreview } from '../game/render/coursePreviewStatic.js';
-import { NURBURGRING_ID, preselectRaceTrack, RACE_TRACKS } from '../game/race/raceTracks.js';
+import { MONTMELO_ID, preselectRaceTrack, RACE_TRACKS } from '../game/race/raceTracks.js';
 import { bindLobby, header, listState, lobbyButton } from './components.js';
 import { esc } from './shared.js';
 import { t } from './texts/index.js';
@@ -51,7 +51,7 @@ export function mount(root, ctx) {
   }
 
   function raceCard({ id, name, preview }) {
-    const badge = id === NURBURGRING_ID ? `<span class="map-new">${esc(t('maps.raceNew'))}</span> ` : '';
+    const badge = id === MONTMELO_ID ? `<span class="map-new">${esc(t('maps.raceNew'))}</span> ` : '';
     return `<article class="map-card map-card--race">
         <h2 class="map-name">${badge}${esc(name)}</h2>
         <div class="map-preview"><img class="map-img" src="${esc(BASE + preview)}" alt="${esc(t(`maps.raceAlt_${id}`))}" loading="lazy" /></div>
