@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { BALL_R, CUP_R, GRAVITY, LOOP_LANE, LOOP_LANE_HALF, WALL_HALF, inPit, moverPos, tubeTable, wallSegmentsOf } from '../physics.js';
+import { BALL_R, CUP_R, GRAVITY, LOOP_LANE, LOOP_LANE_HALF, WALL_HALF, inPit, moverPos, tubeTable, wallSegmentsOf, insidePoly as inPoly } from '../physics.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { weldVertices } from './batch.js';
 import { dirtMaps, feltMaps, grassMaps, iceTexture, rockFloorMaps, roughTone, slopeShadeTexture, softDotTexture, woodMaps } from './textures.js';
 import { grassMixOf } from './assets/grass.js';
 import { buildPortal } from './portal.js';
@@ -1004,7 +1005,7 @@ function familyWall(scene, family, theme, i, level, { a, b, len, base, sink, rel
       const src = o.geometry;
       let g = sliceAlongX(src, 0.2);
       if (src.index) {
-        const m = mergeVertices(g);
+        const m = weldVertices(g);
         g.dispose();
         g = m;
       }
@@ -1067,17 +1068,37 @@ function sliceAlongX(geo, step) {
   const src = geo.index ? geo.toNonIndexed() : geo;
   const names = Object.keys(src.attributes);
   const attrs = names.map((n) => src.attributes[n]);
-  const out = names.map(() => []);
-  const vert = (i) => attrs.map((at) => Array.from(at.array.subarray(i * at.itemSize, (i + 1) * at.itemSize)));
-  const lerpV = (p, q, t) => p.map((a, ai) => a.map((v, c) => v + (q[ai][c] - v) * t));
-  const xOf = (v) => v[names.indexOf('position')][0];
-  const emit = (v) => v.forEach((a, ai) => out[ai].push(...a));
+  // cada vértice es una lista con todos sus atributos seguidos; px, dónde cae la x de su posición
+  const starts = [];
+  let size = 0, px = 0;
+  attrs.forEach((at, ai) => {
+    if (names[ai] === 'position') px = size;
+    starts.push(size);
+    size += at.itemSize;
+  });
+  const out = [];
+  const vert = (i) => {
+    const v = new Array(size);
+    for (let ai = 0; ai < attrs.length; ai++) {
+      const { array, itemSize } = attrs[ai];
+      for (let k = 0; k < itemSize; k++) v[starts[ai] + k] = array[i * itemSize + k];
+    }
+    return v;
+  };
+  const lerpV = (p, q, t) => {
+    const v = new Array(size);
+    for (let k = 0; k < size; k++) v[k] = p[k] + (q[k] - p[k]) * t;
+    return v;
+  };
+  const emit = (v) => {
+    for (let k = 0; k < size; k++) out.push(v[k]);
+  };
   // recorta un polígono al semiespacio s·(x - x0) >= 0
   const clip = (poly, x0, s) => {
     const res = [];
     for (let j = 0; j < poly.length; j++) {
       const p = poly[j], q = poly[(j + 1) % poly.length];
-      const dp = s * (xOf(p) - x0), dq = s * (xOf(q) - x0);
+      const dp = s * (p[px] - x0), dq = s * (q[px] - x0);
       if (dp >= 0) res.push(p);
       if ((dp >= 0) !== (dq >= 0)) res.push(lerpV(p, q, dp / (dp - dq)));
     }
@@ -1086,8 +1107,7 @@ function sliceAlongX(geo, step) {
   const n = src.attributes.position.count;
   for (let i = 0; i + 2 < n; i += 3) {
     const tri = [vert(i), vert(i + 1), vert(i + 2)];
-    const xs = tri.map(xOf);
-    const lo = Math.min(...xs), hi = Math.max(...xs);
+    const lo = Math.min(tri[0][px], tri[1][px], tri[2][px]), hi = Math.max(tri[0][px], tri[1][px], tri[2][px]);
     const cuts = [];
     for (let c = Math.floor(lo / step) + 1; c * step < hi - 1e-6; c++) if (c * step > lo + 1e-6) cuts.push(c * step);
     if (!cuts.length) {
@@ -1099,11 +1119,19 @@ function sliceAlongX(geo, step) {
       let poly = tri;
       if (s > 0) poly = clip(poly, bounds[s], 1);
       if (s + 2 < bounds.length) poly = clip(poly, bounds[s + 1], -1);
-      for (let j = 1; j + 1 < poly.length; j++) [poly[0], poly[j], poly[j + 1]].forEach(emit);
+      for (let j = 1; j + 1 < poly.length; j++) {
+        emit(poly[0]);
+        emit(poly[j]);
+        emit(poly[j + 1]);
+      }
     }
   }
-  const g = new THREE.BufferGeometry();
-  names.forEach((nm, ai) => g.setAttribute(nm, new THREE.Float32BufferAttribute(out[ai], attrs[ai].itemSize)));
+  const g = new THREE.BufferGeometry(), total = out.length / size;
+  names.forEach((nm, ai) => {
+    const { itemSize } = attrs[ai], arr = new Float32Array(total * itemSize);
+    for (let v = 0; v < total; v++) for (let k = 0; k < itemSize; k++) arr[v * itemSize + k] = out[v * size + starts[ai] + k];
+    g.setAttribute(nm, new THREE.BufferAttribute(arr, itemSize));
+  });
   if (src !== geo) src.dispose();
   return g;
 }
@@ -1456,14 +1484,28 @@ export function loopBlocksBall(cam, ball, geo) {
   return minR2 <= rMax * rMax && maxR2 >= rMin * rMin;
 }
 
-const insidePoly = (x, z, poly) => {
-  let ok = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i], [xj, zj] = poly[j];
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) ok = !ok;
-  }
-  return ok;
-};
+const insidePoly = (x, z, poly) => inPoly(poly, x, z);
+
+/**
+ * insidePoly para muchos puntos seguidos con la misma z (las filas de una rejilla): dónde cruza el polígono esa fila se
+ * calcula una vez, con las mismas cuentas, y cada punto solo mira cuántos cruces le quedan a la derecha.
+ */
+function rowInside(poly) {
+  let row = NaN, cross = [];
+  return (x, z) => {
+    if (z !== row) {
+      row = z;
+      cross = [];
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, zi] = poly[i], [xj, zj] = poly[j];
+        if (zi > z !== zj > z) cross.push(((xj - xi) * (z - zi)) / (zj - zi) + xi);
+      }
+    }
+    let ok = false;
+    for (let i = 0; i < cross.length; i++) if (x < cross[i]) ok = !ok;
+    return ok;
+  };
+}
 
 /**
  * Césped con relieve: rejilla fina recortada por el contorno (las paredes
@@ -1483,14 +1525,16 @@ function reliefSurface(course, material) {
       uv.push(x, -z);
     }
   }
-  const near = (k) => Math.hypot(pos[k * 3] - hx, pos[k * 3 + 2] - hz) < CUP_R + 0.01;
+  const near = (k) => Math.abs(pos[k * 3] - hx) < 1 && Math.hypot(pos[k * 3] - hx, pos[k * 3 + 2] - hz) < CUP_R + 0.01;
   // terreno a niveles: el agua lleva su canal recortado en el césped (debajo va el agua, a la altura de su terraza)
   const cut = course.levels ? [...(course.lava ?? []), ...(course.pits ?? []).filter((p) => p.open)].map((l) => l.poly) : [];
+  // las dos mitades de cada celda tienen el centro a distinta z: cada una lleva sus filas
+  const rows = () => ({ field: rowInside(course.outline), cut: cut.map(rowInside) }), upper = rows(), lower = rows();
   const sunk = (course.pits ?? []).filter((p) => p.kind === 'quicksand'); // el dibujo de debajo ya lleva su recorte exacto
-  const tri = (a, b, c) => {
+  const tri = (a, b, c, half) => {
     const cx = (pos[a * 3] + pos[b * 3] + pos[c * 3]) / 3, cz = (pos[a * 3 + 2] + pos[b * 3 + 2] + pos[c * 3 + 2]) / 3;
-    if (!insidePoly(cx, cz, course.outline)) return;
-    if (cut.some((p) => insidePoly(cx, cz, p))) return;
+    if (!half.field(cx, cz)) return;
+    if (half.cut.some((inside) => inside(cx, cz))) return;
     if (near(a) || near(b) || near(c)) return;
     if (sunk.some((p) => [a, b, c].some((k) => Math.hypot(pos[k * 3] - p.x, pos[k * 3 + 2] - p.z) < p.r))) return;
     idx.push(a, b, c);
@@ -1498,8 +1542,8 @@ function reliefSurface(course, material) {
   for (let j = 0; j < nz - 1; j++) {
     for (let i = 0; i < nx - 1; i++) {
       const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
-      tri(a, c, b);
-      tri(b, c, d);
+      tri(a, c, b, upper);
+      tri(b, c, d, lower);
     }
   }
   const geo = new THREE.BufferGeometry();

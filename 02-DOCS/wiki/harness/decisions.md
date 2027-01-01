@@ -51,3 +51,9 @@
 - `build.target` queda fijado en `vite.config.js` con los navegadores de Vite 5. Sin eso, Vite 8 deja fuera los iPhone anteriores a iOS 16.4.
 - Vite 8 no compila ficheros que no sean UTF-8 válido: se corrigió un comentario de `src/ui/tiebreakRoulette.css`.
 - **Three.js se queda en 0.169.0.** Con la 0.188.0 no compila (falta `GTAOPass.js`), fallan 2 tests y 45 ficheros modifican sus materiales por dentro. Subirlo es una tarea aparte, con revisión visual.
+
+## Suite de tests con lanzador propio (2027-01-01)
+
+- `pnpm test` usa `scripts/run-tests.mjs`: un proceso por fichero, primero los que más tardaron la última vez.
+- Una prueba del decorado que no mire árboles, rocas o suelo los quita con `{ plants, rocks, ground }`. La guardia es `tests/entorno-sin-plantas.test.js`.
+- **Por qué:** la suite tardaba 188 s; ahora, unos 29. Detalle en [suite-rapida](../ftd/suite-rapida.md).

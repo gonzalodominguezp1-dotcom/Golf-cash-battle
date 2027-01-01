@@ -25,8 +25,8 @@
 
 - `supabase/functions/`: Edge Functions `submit-hole`, `kyc`, `crypto-deposit` y `nowpayments-ipn`.
 - `supabase/migrations/`: cambios de base de datos en orden cronológico. Nunca se editan migraciones ya aplicadas; se añade una nueva.
-- `tests/`: pruebas con `node --test` (economía, hoyos, física, antibots, progreso, skins, temporizador).
-- `scripts/`: `sync-functions.mjs`, que copia la física a las Edge Functions.
+- `tests/`: pruebas con `node:test`, lanzadas por `scripts/run-tests.mjs` (economía, hoyos, física, antibots, progreso, skins, temporizador).
+- `scripts/`: `sync-functions.mjs`, que copia la física a las Edge Functions, y `run-tests.mjs`, que pasa la suite (`pnpm test`).
 - `01-TOOLS/`: plantillas de herramientas del harness. No forma parte del juego.
 - `02-DOCS/`: esta wiki.
 

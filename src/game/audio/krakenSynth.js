@@ -57,7 +57,7 @@ const add = ({ dry, wet }, i, v, send) => {
 function sustained(o, { gain, detune, attack, release, cut, bright = 0, bite = 0.12, vibrato = 0, vibRate = 5.3, send = 0.3, formants = null }) {
   const { rate, from, dur, f, vel, seed } = o;
   const total = dur + release, n = Math.round(total * rate), voices = detune.map((c, i) => ({ r: 2 ** (c / 1200), p: ((seed * 0.37 + i * 0.29) % 1) }));
-  let lo = 0, band = 0;
+  let lo = 0, band = 0, c0 = NaN, k = 0;
   const F = formants?.map(([fc, q, g]) => ({ k: 2 * Math.sin((Math.PI * fc) / rate), q: 1 / q, g, lo: 0, band: 0 }));
   for (let i = 0; i < n; i++) {
     const t = i / rate, env = (t < attack ? (t / attack) ** 1.3 : 1) * (t > dur ? Math.max(0, 1 - (t - dur) / release) ** 2 : 1);
@@ -79,7 +79,8 @@ function sustained(o, { gain, detune, attack, release, cut, bright = 0, bite = 0
         y += s.band * s.g;
       }
     } else {
-      const c = Math.min(rate * 0.2, cut * (0.35 + 0.65 * env) + bright * vel * Math.exp(-t / bite)), k = 2 * Math.sin((Math.PI * c) / rate);
+      const c = Math.min(rate * 0.2, cut * (0.35 + 0.65 * env) + (bright && bright * vel * Math.exp(-t / bite)));
+      if (c !== c0) (c0 = c), (k = 2 * Math.sin((Math.PI * c) / rate)); // en el sostén el corte no se mueve
       lo += k * band;
       band += k * (x - lo - 1.15 * band);
       y = lo;

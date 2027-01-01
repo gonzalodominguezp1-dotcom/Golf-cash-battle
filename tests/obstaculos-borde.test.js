@@ -57,15 +57,15 @@ function cost(root) {
 /** Finita, sin caras degeneradas y con las normales del lado de cada cara. */
 function checkSurface(mesh, what) {
   const { position: p, normal } = mesh.geometry.attributes;
-  for (const [k, at] of Object.entries(mesh.geometry.attributes)) assert.ok(at.array.every(Number.isFinite), `${what}: ${k}`);
+  for (const [k, at] of Object.entries(mesh.geometry.attributes)) for (const v of at.array) if (!Number.isFinite(v)) assert.fail(`${what}: ${k}`);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
   for (let i = 0; i < p.count; i += 3) {
-    const v = (k) => [p.getX(i + k), p.getY(i + k), p.getZ(i + k)];
-    const [a, b, c] = [v(0), v(1), v(2)];
-    const u = b.map((x, k) => x - a[k]), w = c.map((x, k) => x - a[k]);
-    const f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
-    assert.ok(Math.hypot(...f) > 1e-9, `${what}: cara degenerada ${i / 3}`);
-    const s = [0, 1, 2].reduce((t, k) => t + f[0] * normal.getX(i + k) + f[1] * normal.getY(i + k) + f[2] * normal.getZ(i + k), 0);
-    assert.ok(s > 0, `${what}: normal del revés ${i / 3}`);
+    a.fromBufferAttribute(p, i);
+    const face = b.fromBufferAttribute(p, i + 1).sub(a).cross(c.fromBufferAttribute(p, i + 2).sub(a));
+    if (!(face.length() > 1e-9)) assert.fail(`${what}: cara degenerada ${i / 3}`);
+    let s = 0;
+    for (let k = 0; k < 3; k++) s += face.dot(n.fromBufferAttribute(normal, i + k));
+    if (!(s > 0)) assert.fail(`${what}: normal del revés ${i / 3}`);
   }
 }
 const bounds = (mesh) => (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox);
@@ -107,31 +107,53 @@ function reach(cuts, a) {
  * por fuera; por dentro de un tubo abierto no la hay. Devuelve los rayos malos y los que dieron en algo.
  */
 function gapsOf(mesh, size) {
-  const side = mesh.material.side, rays = new THREE.Raycaster(), under = new THREE.Raycaster();
-  under.far = 0.03;
-  mesh.material.side = THREE.DoubleSide;
   mesh.updateMatrixWorld(true);
+  const pos = mesh.geometry.attributes.position, idx = mesh.geometry.index, n = idx ? idx.count : pos.count;
+  const corners = Array.from({ length: n }, (_, i) => new THREE.Vector3().fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(mesh.matrixWorld));
+  const tris = [];
+  for (let i = 0; i + 2 < n; i += 3) tris.push(new THREE.Triangle(corners[i], corners[i + 1], corners[i + 2]));
+  const normals = tris.map((t) => t.getNormal(new THREE.Vector3()));
+  const boxes = tris.map((t) => new THREE.Box3().setFromPoints([t.a, t.b, t.c]).expandByScalar(0.031));
+  const point = new THREE.Vector3(), rel = new THREE.Vector3(), center = new THREE.Vector3(0, 0.3, 0);
   let bad = 0, hit = 0;
   for (let a = 0; a < 8; a++) {
     for (const el of [8, 30, 50, 75]) {
       const an = (a / 8) * Math.PI * 2 + 0.13, e = (el * Math.PI) / 180;
       const dir = new THREE.Vector3(-Math.cos(an) * Math.cos(e), -Math.sin(e), -Math.sin(an) * Math.cos(e));
       const u = new THREE.Vector3(-Math.sin(an), 0, Math.cos(an)), v = new THREE.Vector3().crossVectors(u, dir);
-      for (let x = -12; x <= 12; x++) {
-        for (let y = -7; y <= 7; y++) {
-          rays.set(new THREE.Vector3(0, 0.3, 0).addScaledVector(dir, -4).addScaledVector(u, (x / 12) * size).addScaledVector(v, (y / 7) * 0.55), dir);
-          const hits = rays.intersectObject(mesh, false);
-          if (!hits.length) continue;
-          hit++;
-          if (hits[0].face.normal.dot(dir) <= 0) continue;
-          const inward = hits[0].face.normal.clone().negate();
-          under.set(hits[0].point.clone().addScaledVector(inward, 1e-4), inward);
-          if (!under.intersectObject(mesh, false).some((h) => h.face.normal.dot(inward) < 0)) bad++;
+      const rays = Array.from({ length: 25 * 15 }, (_, k) => {
+        const x = Math.floor(k / 15) - 12, y = (k % 15) - 7;
+        return { ray: new THREE.Ray(new THREE.Vector3(0, 0.3, 0).addScaledVector(dir, -4).addScaledVector(u, (x / 12) * size).addScaledVector(v, (y / 7) * 0.55), dir), dist: Infinity, tri: -1 };
+      });
+      // los rayos van en paralelo y en rejilla: cada triángulo solo se prueba con los que caen en su sombra sobre ella
+      tris.forEach((t, i) => {
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (const p of [t.a, t.b, t.c]) {
+          rel.subVectors(p, center);
+          const x = (rel.dot(u) / size) * 12, y = (rel.dot(v) / 0.55) * 7;
+          x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
         }
+        for (let x = Math.max(-12, Math.ceil(x0 - 1e-6)); x <= Math.min(12, x1 + 1e-6); x++) {
+          for (let y = Math.max(-7, Math.ceil(y0 - 1e-6)); y <= Math.min(7, y1 + 1e-6); y++) {
+            const r = rays[(x + 12) * 15 + y + 7];
+            if (!r.ray.intersectTriangle(t.a, t.b, t.c, false, point)) continue;
+            const dist = point.distanceTo(r.ray.origin);
+            if (dist < r.dist) (r.dist = dist), (r.tri = i);
+          }
+        }
+      });
+      for (const r of rays) {
+        if (r.tri < 0) continue;
+        hit++;
+        if (normals[r.tri].dot(dir) <= 0) continue;
+        const inward = normals[r.tri].clone().negate();
+        const under = new THREE.Ray(r.ray.at(r.dist, new THREE.Vector3()).addScaledVector(inward, 1e-4), inward);
+        const backed = tris.some((t, i) => normals[i].dot(inward) < 0 && boxes[i].containsPoint(under.origin)
+          && under.intersectTriangle(t.a, t.b, t.c, false, point) && point.distanceTo(under.origin) <= 0.03);
+        if (!backed) bad++;
       }
     }
   }
-  mesh.material.side = side;
   return { bad, hit };
 }
 
@@ -190,12 +212,19 @@ test('fichas: cada tema tiene sus obstáculos y su borde de hoyo, y se usan toda
 });
 
 // ---------- setas ----------
+// la seta que miden los dos tests, hecha una vez
+const medidas = new Map();
+const seta = (id, level, style, r, index) => {
+  const key = `${id}|${level}|${r}|${index}`;
+  if (!medidas.has(key)) medidas.set(key, makeBumper({ r, level, style, index }));
+  return medidas.get(key);
+};
 test('setas: presupuesto, 1 malla con su propio material, superficie correcta e iguales cada vez', () => {
   for (const [id, style] of piezas) {
     for (const level of LEVELS) {
       for (const r of radiiFor(style.kind)) {
         for (const index of [0, 1, 2]) {
-          const g = makeBumper({ r, level, style, index }), what = `${id} ${level} r=${r} #${index}`;
+          const g = seta(id, level, style, r, index), what = `${id} ${level} r=${r} #${index}`;
           const c = cost(g);
           assert.equal(c.calls, OBSTACLE_CALLS);
           assert.ok(c.tris <= obstacleBudget(style, 'bumper')[level], `${what}: ${c.tris}`);
@@ -214,11 +243,11 @@ test('setas: lo que se ve es lo que choca (radio a la altura de la bola) y el so
   for (const [id, style] of piezas) {
     for (const level of LEVELS) {
       for (const r of radiiFor(style.kind)) {
-        const mesh = makeBumper({ r, level, style, index: 1 }).children[0], what = `${id} ${level} r=${r}`;
+        const mesh = seta(id, level, style, r, 1).children[0], what = `${id} ${level} r=${r}`;
         const p = mesh.geometry.attributes.position;
         for (let i = 0; i < p.count; i++) {
           const d = Math.hypot(p.getX(i), p.getZ(i)), y = p.getY(i);
-          assert.ok(d <= r * (y <= BUMPER_BASE_H + 1e-6 ? 1.06 : 1.26) + 1e-6, `${what}: ${(d / r).toFixed(3)} r a ${y.toFixed(2)} m`);
+          if (!(d <= r * (y <= BUMPER_BASE_H + 1e-6 ? 1.06 : 1.26) + 1e-6)) assert.fail(`${what}: ${(d / r).toFixed(3)} r a ${y.toFixed(2)} m`);
         }
         const box = bounds(mesh);
         assert.ok(Math.abs(box.min.y) < 1e-6 && box.max.y <= bumperTop(style, r) + 0.02, `${what}: alto ${box.max.y.toFixed(3)}`);

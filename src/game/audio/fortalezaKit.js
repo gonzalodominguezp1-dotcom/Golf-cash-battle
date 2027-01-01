@@ -45,10 +45,11 @@ export function canvas(sec, rate, seed = 1) {
     },
     /** Ruido por un filtro de dos polos cuyo centro se mueve: freq(t), env(t). mode 'band' o 'low'. */
     hiss(at, dur, freq, env, { q = 1, mode = 'band' } = {}) {
-      let lo = 0, band = 0;
+      let lo = 0, band = 0, f0 = NaN, k = 0;
       const damp = 1 / q;
       add(at, dur, (t) => {
-        const k = 2 * Math.sin((Math.PI * Math.min(freq(t), rate / 7)) / rate);
+        const f = freq(t);
+        if (f !== f0) (f0 = f), (k = 2 * Math.sin((Math.PI * Math.min(f, rate / 7)) / rate));
         lo += k * band;
         band += k * (rnd() * 2 - 1 - lo - damp * band);
         return (mode === 'low' ? lo : band * damp) * env(t);

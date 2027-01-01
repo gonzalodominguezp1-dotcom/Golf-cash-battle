@@ -34,6 +34,8 @@ export function bakeStatic(root, parent, { center = null, split = 20000 } = {}) 
     // cuánto se mece cada vértice (altura sobre la base del árbol) y con qué fase: ver wind.js
     const tree = windRootOf(o);
     if (wind) writeWindAttributes(g, o, tree);
+    // la esfera y la caja de la pieza no se usan (la malla junta calcula las suyas): sin ellas no se recalculan al moverla
+    g.boundingSphere = g.boundingBox = null;
     g.applyMatrix4(o.matrixWorld);
     const key = mat.uuid + (o.castShadow ? 's' : '') + (o.receiveShadow ? 'r' : '');
     if (!buckets.has(key)) buckets.set(key, { mat, cast: o.castShadow, receive: o.receiveShadow, geos: [], at: [], tris: 0 });
@@ -76,6 +78,51 @@ export function bakeStatic(root, parent, { center = null, split = 20000 } = {}) 
     parent.add(o);
   }
   return out;
+}
+
+/**
+ * mergeVertices de three (misma tolerancia, mismos vértices y mismo orden) para una malla sin índice de atributos
+ * Float32: compara números en una tabla en vez de montar un texto por vértice. Con relieve se sueldan así todos los muros, y las nubes.
+ */
+export function weldVertices(geo) {
+  const names = Object.keys(geo.attributes), attrs = names.map((n) => geo.attributes[n]);
+  const size = attrs.reduce((s, at) => s + at.itemSize, 0), n = geo.attributes.position.count;
+  const scale = Math.pow(10, Math.log10(1 / 1e-4)), half = 1e-4 * 0.5 * scale;
+  const grid = new Int32Array(n * size); // atributos del vértice redondeados a la tolerancia
+  let at0 = 0;
+  for (const { array, itemSize } of attrs) {
+    for (let v = 0; v < n; v++) for (let k = 0; k < itemSize; k++) grid[v * size + at0 + k] = ~~(array[v * itemSize + k] * scale + half);
+    at0 += itemSize;
+  }
+  const mask = (1 << Math.ceil(Math.log2(n * 2 + 1))) - 1;
+  const table = new Int32Array(mask + 1).fill(-1); // hueco -> primer vértice con esos valores
+  const first = [], place = new Uint32Array(n), index = new Array(n);
+  const same = (a, b) => {
+    for (let k = 0; k < size; k++) if (grid[a * size + k] !== grid[b * size + k]) return false;
+    return true;
+  };
+  for (let v = 0; v < n; v++) {
+    let h = 0;
+    for (let k = 0; k < size; k++) h = (Math.imul(h, 31) + grid[v * size + k]) | 0;
+    let slot = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) & mask;
+    while (table[slot] >= 0 && !same(table[slot], v)) slot = (slot + 1) & mask;
+    if (table[slot] < 0) {
+      table[slot] = v;
+      place[v] = first.length;
+      first.push(v);
+    }
+    index[v] = place[table[slot]];
+  }
+  const g = new THREE.BufferGeometry();
+  names.forEach((name, ai) => {
+    const { array, itemSize } = attrs[ai], arr = new Float32Array(first.length * itemSize);
+    first.forEach((v, i) => {
+      for (let k = 0; k < itemSize; k++) arr[i * itemSize + k] = array[v * itemSize + k];
+    });
+    g.setAttribute(name, new THREE.BufferAttribute(arr, itemSize));
+  });
+  g.setIndex(index);
+  return g;
 }
 
 /**

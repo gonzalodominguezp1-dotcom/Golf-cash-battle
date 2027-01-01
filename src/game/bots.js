@@ -1,4 +1,4 @@
-import { BALL_R, LOOP_CAPTURE, LOOP_LANE, LOOP_PAD, MAX_SHOT_SPEED, WALL_HALF, insidePoly, isMoving, loopWalls, step } from './physics.js';
+import { BALL_R, LOOP_CAPTURE, LOOP_LANE, LOOP_PAD, MAX_SHOT_SPEED, WALL_HALF, insidePoly, isMoving, loopWalls, newBall, step } from './physics.js';
 import { maxStrokesOf } from '../config.js';
 
 // Rivales simulados que juegan el mismo hoyo con la misma física que tú.
@@ -150,10 +150,12 @@ function chooseTarget(ball, course, allSegs, from = 0) {
   return { x: best[0], z: best[1], isCup: false };
 }
 
-/** Distancia recorrida por un tiro (sin aspas, bloques ni molinos, para que sea estable). */
-function travel(course, segs, from, dirX, dirZ, power) {
-  const sim = { x: from.x, z: from.z, vx: dirX * power * MAX_SHOT_SPEED, vz: dirZ * power * MAX_SHOT_SPEED };
-  const c = { ...course, spinners: [], movers: [], windmills: [] };
+/** El hoyo sin aspas, bloques ni molinos. Se prepara una vez por tiro planeado: cada ensayo de potencia lo reutiliza. */
+const stillCourse = (course) => ({ ...course, spinners: [], movers: [], windmills: [] });
+
+/** Distancia recorrida por un tiro en `c`, el hoyo de `stillCourse` (sin nada que se mueva, para que sea estable). */
+function travel(c, segs, from, dirX, dirZ, power) {
+  const sim = newBall(from.x, from.z, dirX * power * MAX_SHOT_SPEED, dirZ * power * MAX_SHOT_SPEED);
   let d = 0;
   for (let i = 0; i < 2400 && isMoving(sim); i++) {
     const px = sim.x, pz = sim.z;
@@ -166,19 +168,19 @@ function travel(course, segs, from, dirX, dirZ, power) {
 }
 
 function powerFor(course, segs, from, dirX, dirZ, dist) {
+  const c = stillCourse(course);
   let lo = 0.05, hi = 1;
   for (let i = 0; i < 11; i++) {
     const mid = (lo + hi) / 2;
-    if (travel(course, segs, from, dirX, dirZ, mid) < dist) lo = mid;
+    if (travel(c, segs, from, dirX, dirZ, mid) < dist) lo = mid;
     else hi = mid;
   }
   return (lo + hi) / 2;
 }
 
-/** Dónde para un tiro (o null si entra en el hoyo o, si se apunta a uno, en ese portal). */
-function landing(course, segs, from, dirX, dirZ, power, portal = -1) {
-  const sim = { x: from.x, z: from.z, vx: dirX * power * MAX_SHOT_SPEED, vz: dirZ * power * MAX_SHOT_SPEED };
-  const c = { ...course, spinners: [], movers: [], windmills: [] };
+/** Dónde para un tiro en `c`, el hoyo de `stillCourse` (o null si entra en el hoyo o, si se apunta a uno, en ese portal). */
+function landing(c, segs, from, dirX, dirZ, power, portal = -1) {
+  const sim = newBall(from.x, from.z, dirX * power * MAX_SHOT_SPEED, dirZ * power * MAX_SHOT_SPEED);
   for (let i = 0; i < 3600 && isMoving(sim); i++) {
     const r = step(c, segs, sim, 0, DT);
     if (r.sunk || (portal >= 0 && r.portal === portal)) return null;
@@ -197,7 +199,7 @@ const SEARCH_POWERS = Array.from({ length: 32 }, (_, i) => 0.06 + i * 0.03);
  */
 class PowerSearch {
   constructor(course, segs, from, dirX, dirZ, target) {
-    Object.assign(this, { course, segs, from: { ...from }, dirX, dirZ, target, i: 0, scored: [] });
+    Object.assign(this, { course: stillCourse(course), segs, from: { ...from }, dirX, dirZ, target, i: 0, scored: [] });
     // si el objetivo es la boca de un portal, meterse en él es acertar
     this.portal = (course.portals ?? []).findIndex((p) => p.a[0] === target.x && p.a[1] === target.z);
   }
@@ -227,7 +229,7 @@ export class Bot {
   constructor(player, course, segs, rng) {
     Object.assign(this, { player, course, segs, rng });
     const tee = player.tee ?? course.tee; // La Ruleta: cada jugador sale de su franja
-    this.ball = { x: tee[0], z: tee[1], vx: 0, vz: 0 };
+    this.ball = newBall(tee[0], tee[1]);
     this.strokes = 0;
     this.progress = 0;
     this.done = false;

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BARS, HARMONY, LOOP_SECONDS, LOOP_STEPS, SCALE, STEP_SECONDS, buildScore, loopFrames } from '../src/game/audio/krakenScore.js';
-import { MUSIC_RATE, renderKrakenLayers } from '../src/game/audio/krakenSynth.js';
+import { MUSIC_RATE } from '../src/game/audio/krakenSynth.js';
 import { BARCO_SFX } from '../src/game/audio/krakenSfx.js';
 import { THEMES } from '../src/game/themes.js';
 
@@ -25,31 +25,6 @@ test('partitura: 32 compases de 12/8, todo dentro del bucle y en la escala', () 
   for (let bar = 0; bar < BARS; bar++) {
     const ins = bar < 8 || (bar >= 16 && bar < 24) ? 'violin' : 'trompa', line = score.calma.filter((n) => n.ins === ins && Math.floor(n.step / 12) === bar);
     assert.equal(line.reduce((s, n) => s + n.len, 0), 12, `compás ${bar + 1}`);
-  }
-});
-
-const layers = await renderKrakenLayers();
-
-test('música: dos capas del mismo largo, sin saturar, y la tormenta la hace crecer', () => {
-  const { calma, tormenta } = layers, full = calma.map((v, i) => v + tormenta[i]);
-  assert.equal(calma.length, loopFrames(MUSIC_RATE));
-  assert.equal(tormenta.length, calma.length);
-  assert.ok([calma, tormenta].every((d) => d.every(Number.isFinite)));
-  assert.ok(peak(full) <= 0.901 && peak(calma) <= 0.901);
-  assert.ok(Math.abs(rms(full) - 0.14) < 0.01);
-  assert.ok(rms(calma) > 0.06, 'la calma se oye sola');
-  assert.ok(rms(full) > rms(calma) * 1.35, 'la tormenta sube la intensidad');
-  // ningún hueco: en ninguna ventana de medio segundo se queda muda
-  for (let i = 0; i + 11025 <= calma.length; i += 11025) assert.ok(rms(calma, i, i + 11025) > 0.015, `muda en ${(i / MUSIC_RATE).toFixed(1)} s`);
-});
-
-test('música: el bucle no tiene costura (ni salto de muestra ni caída de volumen)', () => {
-  for (const [name, d] of Object.entries(layers)) {
-    const jumps = d.map((v, i) => Math.abs(v - d[(i + d.length - 1) % d.length]));
-    const beats = Array.from({ length: LOOP_STEPS }, (_, k) => { let m = 0; const at = Math.round(k * STEP_SECONDS * MUSIC_RATE); for (let i = 0; i < 40; i++) m = Math.max(m, jumps[(at + i) % d.length]); return m; });
-    assert.ok(beats[0] <= Math.max(...beats.slice(1)), `${name}: el salto de la costura no es mayor que el de otro tiempo`);
-    const w = 4410, tail = rms(d, d.length - w), head = rms(d, 0, w);
-    assert.ok(tail > 0.25 * head && head > 0.25 * tail, `${name}: ${tail.toFixed(3)} ${head.toFixed(3)}`);
   }
 });
 
@@ -86,6 +61,39 @@ globalThis.AudioContext = Ctx;
 globalThis.fetch = () => Promise.resolve({ ok: false });
 const audio = await import('../src/game/audio.js');
 const until = async (ok) => { for (let i = 0; i < 1500 && !ok(); i++) await new Promise((r) => { setTimeout(r, 20); }); assert.ok(ok(), 'no llegó'); };
+
+// la música que se mide es la que suena: la calcula audio.js una vez y de ahí salen las dos capas
+audio.unlockAudio();
+audio.setMusic('kraken');
+const song = () => started.find((s) => s.loop && s.buffer.length === loopFrames(MUSIC_RATE));
+await until(song);
+const { buffer } = song();
+const layers = { calma: buffer.getChannelData(0), tormenta: buffer.getChannelData(1) };
+audio.stopMusic();
+started.length = 0;
+
+test('música: dos capas del mismo largo, sin saturar, y la tormenta la hace crecer', () => {
+  const { calma, tormenta } = layers, full = calma.map((v, i) => v + tormenta[i]);
+  assert.equal(calma.length, loopFrames(MUSIC_RATE));
+  assert.equal(tormenta.length, calma.length);
+  assert.ok([calma, tormenta].every((d) => d.every(Number.isFinite)));
+  assert.ok(peak(full) <= 0.901 && peak(calma) <= 0.901);
+  assert.ok(Math.abs(rms(full) - 0.14) < 0.01);
+  assert.ok(rms(calma) > 0.06, 'la calma se oye sola');
+  assert.ok(rms(full) > rms(calma) * 1.35, 'la tormenta sube la intensidad');
+  // ningún hueco: en ninguna ventana de medio segundo se queda muda
+  for (let i = 0; i + 11025 <= calma.length; i += 11025) assert.ok(rms(calma, i, i + 11025) > 0.015, `muda en ${(i / MUSIC_RATE).toFixed(1)} s`);
+});
+
+test('música: el bucle no tiene costura (ni salto de muestra ni caída de volumen)', () => {
+  for (const [name, d] of Object.entries(layers)) {
+    const jumps = d.map((v, i) => Math.abs(v - d[(i + d.length - 1) % d.length]));
+    const beats = Array.from({ length: LOOP_STEPS }, (_, k) => { let m = 0; const at = Math.round(k * STEP_SECONDS * MUSIC_RATE); for (let i = 0; i < 40; i++) m = Math.max(m, jumps[(at + i) % d.length]); return m; });
+    assert.ok(beats[0] <= Math.max(...beats.slice(1)), `${name}: el salto de la costura no es mayor que el de otro tiempo`);
+    const w = 4410, tail = rms(d, d.length - w), head = rms(d, 0, w);
+    assert.ok(tail > 0.25 * head && head > 0.25 * tail, `${name}: ${tail.toFixed(3)} ${head.toFixed(3)}`);
+  }
+});
 
 test('audio.js: la música del barco suena en bucle y la tensión mueve solo la segunda capa', async () => {
   assert.equal(audio.themeMusic(THEMES.barco), 'kraken');

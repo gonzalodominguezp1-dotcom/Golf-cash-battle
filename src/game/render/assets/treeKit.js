@@ -60,6 +60,20 @@ export function withRim(material, strength, unflip = false) {
 /** Lambert liso con el color en el vértice (la paleta va en la geometría: un material para todos). */
 export const vertexLambert = (extra = {}) => new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, ...extra });
 
+/** Vértices distintos ({ verts: [x, y, z...], index }) de una malla de triángulos sueltos. */
+export function shareVertices(unit) {
+  const seen = new Map(), verts = [], index = new Uint32Array(unit.length / 3);
+  for (let i = 0; i < index.length; i++) {
+    const x = unit[i * 3], y = unit[i * 3 + 1], z = unit[i * 3 + 2], key = `${x},${y},${z}`;
+    if (!seen.has(key)) {
+      seen.set(key, verts.length / 3);
+      verts.push(x, y, z);
+    }
+    index[i] = seen.get(key);
+  }
+  return { verts, index };
+}
+
 const _ab = new THREE.Vector3(), _ac = new THREE.Vector3(), _fn = new THREE.Vector3();
 
 /**

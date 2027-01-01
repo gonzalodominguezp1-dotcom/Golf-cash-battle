@@ -63,11 +63,22 @@ function hash(x, z) {
   const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
   return s - Math.floor(s);
 }
+const cells = new Float64Array(1024 * 6).fill(NaN); // [x, z, sus 4 esquinas] de la última celda de cada hueco
 function noise(x, z) {
   const xi = Math.floor(x), zi = Math.floor(z);
   const xf = x - xi, zf = z - zi;
   const u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
-  const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1);
+  // las muestras seguidas caen casi siempre en celdas ya vistas: sus cuatro esquinas se guardan
+  const slot = ((Math.imul(xi, 73) + Math.imul(zi, 151)) & 1023) * 6;
+  if (cells[slot] !== xi || cells[slot + 1] !== zi) {
+    cells[slot] = xi;
+    cells[slot + 1] = zi;
+    cells[slot + 2] = hash(xi, zi);
+    cells[slot + 3] = hash(xi + 1, zi);
+    cells[slot + 4] = hash(xi, zi + 1);
+    cells[slot + 5] = hash(xi + 1, zi + 1);
+  }
+  const a = cells[slot + 2], b = cells[slot + 3], c = cells[slot + 4], d = cells[slot + 5];
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 const fbm = (x, z) => noise(x, z) * 0.6 + noise(x * 2.1, z * 2.1) * 0.28 + noise(x * 4.3, z * 4.3) * 0.12;
@@ -98,10 +109,21 @@ function volcanoShape(course) {
 
 function distToBounds(b, x, z) {
   const dx = Math.max(b.minX - x, 0, x - b.maxX), dz = Math.max(b.minZ - z, 0, z - b.maxZ);
-  return Math.hypot(dx, dz);
+  return dx === 0 ? dz : dz === 0 ? dx : Math.hypot(dx, dz);
 }
 
-export function buildEnvironment(scene, course, theme, rng) {
+/**
+ * plants: false deja los árboles y arbustos en grupos vacíos (gastan las mismas tiradas): todo lo demás sale idéntico y se
+ * monta mucho antes. rocks: false, lo mismo con las rocas. ground: false, con el suelo: terreno y lago de rejilla gruesa y sin
+ * matas de hierba (las alturas de heightAt no cambian). Los usan las pruebas que no miran eso; el juego no los pasa nunca.
+ */
+export function buildEnvironment(scene, course, theme, rng, { plants = true, rocks = true, ground = true } = {}) {
+  const plantTree = (kind, ...at) => {
+    if (kind === 'rockpile' && !rocks) return theme.lava ? barePlant(...at) : bareRock(...at);
+    return plants || kind === 'rockpile' ? natureTree(kind, ...at) : barePlant(...at);
+  };
+  const placeRock = rocks ? makeNatureRock : bareRock;
+  const plantShrub = plants ? makeNatureShrub : barePlant;
   const bounds = courseBounds(course);
   // viento compartido: avanza una vez por fotograma; las ráfagas cruzan el hoyo y su decorado
   const animated = [(t, dt) => ((windUniforms.uTime.value = t), updateWind(dt))];
@@ -222,7 +244,7 @@ export function buildEnvironment(scene, course, theme, rng) {
   let mark = scene.children.length;
   // --- terreno: colinas suaves con color por altura ---
   const flora = floraOf(theme);
-  const size = 220, seg = Math.round((lush ? 180 : 130) * q.terrainSeg);
+  const size = 220, seg = ground ? Math.round((lush ? 180 : 130) * q.terrainSeg) : 12;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
@@ -302,16 +324,17 @@ export function buildEnvironment(scene, course, theme, rng) {
   const low = new THREE.Color(theme.groundLow), mid = new THREE.Color(theme.groundMid), high = new THREE.Color(theme.groundHigh);
   // prado junto a la pista: enlaza con el antegreen
   const lawn = grounded ? roughTone(theme).multiplyScalar(0.6) : null;
-  const c = new THREE.Color();
+  const c = new THREE.Color(), scree = new THREE.Color(0x8a8f86);
+  const neonMid = isNeon ? new THREE.Color(theme.groundMid ?? 0x141828) : null, neonTop = isNeon ? new THREE.Color(theme.neon[0]) : null;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     if (isNeon) {
       // Gradiente oscuro de aleación metálica con aristas de neón en los picos altos
       const peakH = THREE.MathUtils.clamp((y + 0.5) / 12, 0, 1);
       c.setHex(theme.groundLow ?? 0x090b16);
-      c.lerp(new THREE.Color(theme.groundMid ?? 0x141828), peakH * 0.8);
+      c.lerp(neonMid, peakH * 0.8);
       if (peakH > 0.6) {
-        c.lerp(new THREE.Color(theme.neon[0]), (peakH - 0.6) * 0.7);
+        c.lerp(neonTop, (peakH - 0.6) * 0.7);
       }
       c.toArray(colors, i * 3);
       continue;
@@ -319,7 +342,7 @@ export function buildEnvironment(scene, course, theme, rng) {
     // la orilla pasa a arena con un degradado, no de golpe
     const shore = THREE.MathUtils.smoothstep(y, waterY + 0.2, waterY + 0.7);
     if (y < 2.5) c.copy(mid).lerp(high, THREE.MathUtils.clamp((y - 0.5) / 3, 0, 1));
-    else c.copy(high).lerp(new THREE.Color(0x8a8f86), THREE.MathUtils.clamp((y - 4) / 4, 0, 0.7));
+    else c.copy(high).lerp(scree, THREE.MathUtils.clamp((y - 4) / 4, 0, 0.7));
     c.lerp(low, 1 - shore);
     // bajo el césped nuevo el suelo lleva su mismo tono (más oscuro): sin franjas claras entre matas
     if (newGrass) {
@@ -462,18 +485,18 @@ export function buildEnvironment(scene, course, theme, rng) {
       if (!clear(x, z)) return;
       const kind = theme.trees[Math.floor(rng() * theme.trees.length)];
       if (kind === 'rockpile' && d < ROCK_PILE_MIN_D) return; // el montón es ancho (radio hasta ~2,7 m): más lejos de la pista
-      const tree = natureTree(kind, rng, x, y, z, theme, detail(d));
+      const tree = plantTree(kind, rng, x, y, z, theme, detail(d));
       if (course.race) tree.scale.multiplyScalar(RACE_TREE_SCALE * (0.85 + rng() * 0.35));
       tree.userData.swayRoot = true;
       decor.add(tree);
     });
     place(course.race ? 6 : grounded ? 3.2 : 2, 22, 60, (x, y, z, d) => {
       if (!clear(x, z)) return;
-      const shrub = makeNatureShrub(rng, x, y, z, theme, detail(d));
+      const shrub = plantShrub(rng, x, y, z, theme, detail(d));
       if (course.race) shrub.scale.multiplyScalar(RACE_SHRUB_SCALE);
       decor.add(shrub);
     });
-    place(grounded ? 2.8 : 1.8, 30, 34, (x, y, z, d) => clear(x, z) && decor.add(makeNatureRock(rng, x, y, z, theme, detail(d))));
+    place(grounded ? 2.8 : 1.8, 30, 34, (x, y, z, d) => clear(x, z) && decor.add(placeRock(rng, x, y, z, theme, detail(d))));
     // las flores (assets/flower.js) se añaden con el césped, más abajo
     // matas sueltas de hoy: solo si el césped nuevo no las sustituye (addGrass ya lleva matas altas)
     if (!newGrass) place(grounded ? 1.6 : 1, 16, 220, (x, y, z) => decor.add(makeGrassClump(rng, x, y, z, grass)));
@@ -485,15 +508,15 @@ export function buildEnvironment(scene, course, theme, rng) {
       if (!clear(x, z)) return;
       const kind = theme.trees[Math.floor(rng() * theme.trees.length)];
       if (kind === 'rockpile' && d < ROCK_PILE_MIN_D) return; // el montón es ancho (radio hasta ~2,7 m): más lejos de la pista
-      const tree = natureTree(kind, rng, x, y, z, theme, detail(d));
+      const tree = plantTree(kind, rng, x, y, z, theme, detail(d));
       // los árboles se mecen con el viento (en el sombreador, ver assets/wind.js)
       tree.userData.swayRoot = true;
       decor.add(tree);
     });
-    place(grounded ? 2.8 : 1.8, 30, 40, (x, y, z, d) => clear(x, z) && decor.add(makeNatureRock(rng, x, y, z, theme, detail(d))));
+    place(grounded ? 2.8 : 1.8, 30, 40, (x, y, z, d) => clear(x, z) && decor.add(placeRock(rng, x, y, z, theme, detail(d))));
     // arbustos y grupitos de piedras junto a la pista: el paisaje no queda pelado
-    if (flora.ground === 'grass') place(grounded ? 2.2 : 1.4, 14, 55, (x, y, z, d) => clear(x, z) && decor.add(makeNatureShrub(rng, x, y, z, theme, detail(d))));
-    place(grounded ? 2.2 : 1.9, 10, 16, (x, y, z, d) => clear(x, z) && decor.add(makeNatureRock(rng, x, y, z, theme, detail(d), 'group')));
+    if (flora.ground === 'grass') place(grounded ? 2.2 : 1.4, 14, 55, (x, y, z, d) => clear(x, z) && decor.add(plantShrub(rng, x, y, z, theme, detail(d))));
+    place(grounded ? 2.2 : 1.9, 10, 16, (x, y, z, d) => clear(x, z) && decor.add(placeRock(rng, x, y, z, theme, detail(d), 'group')));
     // matas sueltas de hoy: solo en los temas sin césped nuevo (lava y caldera siguen como estaban)
     // lava y caldera: sus matas son de ceniza (addAsh, más abajo); las de hoy ya no se usan allí
     if (!newGrass && !theme.lava && !theme.caldera) place(grounded ? 1.6 : 1, 14, 90, (x, y, z) => decor.add(makeTuft(rng, x, y, z, theme)));
@@ -551,7 +574,7 @@ export function buildEnvironment(scene, course, theme, rng) {
   // --- orillas del río: piedras, juncos y nenúfares (solo cerca: de lejos no se ven) ---
   if (river) {
     const greenBank = flora.ground === 'grass';
-    const rockAt = (x, y, z) => makeNatureRock(rng, x, y, z, theme, 0, 'rock', ROCK_RIVER_FACTOR);
+    const rockAt = (x, y, z) => placeRock(rng, x, y, z, theme, 0, 'rock', ROCK_RIVER_FACTOR);
     const reach = 46 * Math.max(0.6, q.decor);
     for (let t = -reach; t < reach; t += 1.6) {
       for (const sideK of [-1, 1]) {
@@ -584,7 +607,7 @@ export function buildEnvironment(scene, course, theme, rng) {
         heightAt,
         rng,
         // el presupuesto de matas lo da la calidad (level); la densidad es la del tema
-        density: flora.grass,
+        density: ground ? flora.grass : 0,
         level: q.lod,
         theme,
         reach: GRASS_REACH,
@@ -1067,6 +1090,20 @@ export const makeNatureDeadTree = makeNatureSpecial(makeDeadTree, DEAD_TREE_SCAL
 /** Árbol calcinado y roca volcánica (V2, assets/volcanic.js): en lava y caldera sustituyen al árbol seco y al montón. */
 export const makeNatureVolcanicTree = makeNatureSpecial(makeVolcanicTree, 1, () => ({}));
 export const makeNatureVolcanicRock = makeNatureSpecial(makeVolcanicRock, 2.2, () => ({}));
+
+/** Sitio de una planta sin su malla: las tres tiradas del rng del hoyo (escala, giro y semilla) y nada que dibujar. */
+function barePlant(rng) {
+  rng();
+  rng();
+  rng();
+  return new THREE.Group();
+}
+
+/** Lo mismo con una roca: su tirada (ROCK_RNG_DRAWS). */
+function bareRock(rng) {
+  rng();
+  return new THREE.Group();
+}
 
 /** Árbol nuevo para el tipo pedido ('round', 'pine', 'palm', 'snowpine', 'cactus', 'deadtree' o el montón 'rockpile'); null si el tipo sigue siendo el viejo. */
 export function natureTree(kind, rng, x, y, z, theme, level) {

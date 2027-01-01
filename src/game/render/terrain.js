@@ -79,7 +79,7 @@ export const slopeRise = (accel, len) => (accel / GRAVITY) * easedRise(len, len)
 export function groundHeight(course, x, z) {
   let h = course.tiers ? tierHeight(course, x, z) : 0;
   let local = null;
-  for (const s of course.slopes ?? []) {
+  if (course.slopes) for (const s of course.slopes) {
     if (s.base !== undefined) {
       if (local === null) local = localSlopeHeight(s, x, z);
       continue;
@@ -95,7 +95,7 @@ export function groundHeight(course, x, z) {
   }
   if (local !== null) h += local;
   else if (course.levels) h += levelHeight(course, x, z);
-  for (const m of course.mounds ?? []) {
+  if (course.mounds) for (const m of course.mounds) {
     const d = Math.hypot(x - m.x, z - m.z);
     h += (m.accel / GRAVITY) * easedRise(m.base - d, m.base - m.top);
   }

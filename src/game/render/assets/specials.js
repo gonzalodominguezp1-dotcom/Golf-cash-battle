@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { applyWind } from './wind.js';
 import { TAU, lerp, range, smooth, treeLevel, withRim, vertexLambert, TriBuilder, tube } from './treeKit.js';
-import { makePine, pineMaterials, planPine, topPoint, topSurfaceNormal, hiddenIn, PINE_VARIANTS } from './pine.js';
+import { makePine, measurePine, pineMaterials, planPine, topPoint, topSurfaceNormal, hiddenIn, PINE_VARIANTS } from './pine.js';
 
 // Especiales del estilo liso (paso 9 de 02-DOCS/wiki/ftd/assets-entorno-1a1.md):
 // pino nevado, cactus y árbol seco. Mismos criterios que pine.js / palm.js: Lambert compartido
@@ -302,15 +302,15 @@ function recorder(rng) {
  * Reparte el presupuesto entre las agujas y la nieve. La nieve se posa sobre la malla FINAL de las agujas, que
  * depende del presupuesto que se le da al pino (pb): el total (pino + nieve) crece con pb a saltos. Se parte
  * del pino a todo el presupuesto (la nieve más grande) y se busca por bisección el mayor pb cuyo total cabe.
- * Devuelve { g, grid, snowTris, total, fits }: el que cabe y más aprovecha, o el más pequeño si ninguno cabe.
+ * Devuelve { pb, grid, snowTris, total, fits }: el que cabe y más aprovecha, o el más pequeño si ninguno cabe. Solo
+ * cuenta triángulos (la malla se monta al final, una vez); `counts` guarda las cuentas del mismo árbol entre pruebas.
  */
-function fitSnowPine(planRng, plan, cfg, quality, pineOpts, budget, level) {
+function fitSnowPine(planRng, plan, cfg, quality, pineOpts, budget, level, counts) {
   const make = (pb) => {
-const g = makePine(planRng(), quality, { ...pineOpts, budget: pb });
-    const grid = g.userData.pine.grid;
+    const { grid, triangles } = measurePine(planRng(), quality, { ...pineOpts, budget: pb }, counts);
     const snowTris = buildSnow(plan, cfg, grid, true).tris;
-    const total = g.userData.pine.triangles + snowTris;
-    return { g, grid, snowTris, total, fits: total <= budget };
+    const total = triangles + snowTris;
+    return { pb, grid, snowTris, total, fits: total <= budget };
   };
   const slack = Math.ceil(budget * SNOW_FIT_SLACK); // con tan poco sin usar se da por buena
   // la nieve repite los triángulos de las agujas: el total es casi proporcional al del pino. Se parte de un reparto
@@ -318,25 +318,19 @@ const g = makePine(planRng(), quality, { ...pineOpts, budget: pb });
   let best = null, small = null, lo = 0, hi = budget, pb = Math.round(budget * (cfg.match ? SNOW_FIT_START[level] : 0.75));
   for (let pass = 0; pass < 9 && pb > lo && pb < hi; pass++) {
     const cand = make(pb);
-    let drop = cand;
     if (cand.fits) {
       lo = pb;
-      if (!best || cand.total > best.total) [drop, best] = [best, cand];
+      if (!best || cand.total > best.total) best = cand;
       if (budget - best.total <= slack) break;
     } else {
       hi = pb;
-      if (!small || cand.total < small.total) [drop, small] = [small, cand];
+      if (!small || cand.total < small.total) small = cand;
     }
-    if (drop) disposeGroup(drop.g);
     const next = Math.round((pb * budget) / cand.total);
     if (best && hi - lo <= slack * 0.4) break; // la búsqueda ya no afina: los pasos del ajuste del pino son más gordos
     pb = next > lo && next < hi ? next : (lo + hi) >> 1;
   }
-  if (best) {
-    if (small) disposeGroup(small.g);
-    return best;
-  }
-  return small ?? make(Math.max(1, hi - 1));
+  return best ?? small ?? make(Math.max(1, hi - 1));
 }
 
 /**
@@ -355,22 +349,20 @@ export function makeSnowPine(rng, quality = 'medium', opts = {}) {
   // el plan del pino (para colocar la nieve) sale de las mismas tiradas que gastará makePine
   planPine(rec, pineOpts); // graba las tiradas del plan; makePine y el plan de la nieve las reproducen
   const planRng = rec.replay;
-  const ladder = SNOW_LADDER[level];
+  const ladder = SNOW_LADDER[level], counts = new Map();
   let best = null, plan = null, cfg = null;
   for (let q = 0; q < ladder.length; q++) {
     // makePine y el plan gastan las mismas tiradas: se rebobina la lista grabada
     plan = planPine(planRng(), pineOpts);
-    const cand = fitSnowPine(planRng, plan, ladder[q], quality, pineOpts, budget, level);
+    const cand = fitSnowPine(planRng, plan, ladder[q], quality, pineOpts, budget, level, counts);
     // la última pasada de la escalera se queda con lo más pequeño que haya salido (overBudget si aun así no cabe)
-    if (best && (cand.fits ? false : cand.total >= best.total)) disposeGroup(cand.g);
-    else {
-      if (best) disposeGroup(best.g);
+    if (!best || cand.fits || cand.total < best.total) {
       best = cand;
       cfg = ladder[q];
     }
     if (best.fits) break;
   }
-  const g = best.g;
+  const g = makePine(planRng(), quality, { ...pineOpts, budget: best.pb });
   plan = planPine(planRng(), pineOpts);
   const sb = buildSnow(plan, cfg, best.grid, false);
   const snowTris = sb.tris;
@@ -394,10 +386,6 @@ export function makeSnowPine(rng, quality = 'medium', opts = {}) {
     tiers: g.userData.pine.tiers,
   };
   return g;
-}
-
-function disposeGroup(g) {
-  g.traverse((o) => o.geometry?.dispose());
 }
 
 // =====================================================================================

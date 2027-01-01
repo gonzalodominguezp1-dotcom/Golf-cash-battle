@@ -6,17 +6,18 @@ import * as THREE from 'three';
 const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
-const { buildEnvironment, courseBounds } = await import('../src/game/render/environment.js');
-const { addFish, fishSupported, FISH_CLEAR, FISH_FAR, FISH_RNG_DRAWS, FISH_MAX_CALLS, FISH_SPLASH_CALLS, FISH_SPLASH, splashLift } = await import('../src/game/render/assets/fish.js');
-const { waterMaterial, waterSupported, WATER_RIPPLES } = await import('../src/game/render/assets/water.js');
-const { windUniforms } = await import('../src/game/render/assets/wind.js');
-const { ANTES: COURSES } = await import('./helpers/catalog.js');
-const { THEMES } = await import('../src/game/themes.js');
+const { courseBounds } = await import('../../src/game/render/environment.js');
+const { addFish, fishSupported, FISH_CLEAR, FISH_FAR, FISH_RNG_DRAWS, FISH_MAX_CALLS, FISH_SPLASH_CALLS, FISH_SPLASH, splashLift } = await import('../../src/game/render/assets/fish.js');
+const { waterMaterial, waterSupported, WATER_RIPPLES } = await import('../../src/game/render/assets/water.js');
+const { windUniforms } = await import('../../src/game/render/assets/wind.js');
+const { ANTES: COURSES } = await import('../helpers/catalog.js');
+const { THEMES } = await import('../../src/game/themes.js');
+const { sueloDe, sueloQuieto } = await import('../helpers/entorno.js');
 
 // Peces en los entornos naturales (entre los pasos 8 y 9, integrados): ver environment.js y assets/fish.js.
 
 // calidad del juego: sale del almacén de ajustes (settings); se fija y se restaura
-const { setQuality, isAutoQuality, getQuality } = await import('../src/game/render/quality.js');
+const { setQuality, isAutoQuality, getQuality } = await import('../../src/game/render/quality.js');
 function withQuality(level, fn) {
   const prev = isAutoQuality() ? null : getQuality();
   setQuality(level);
@@ -39,10 +40,8 @@ function lcg(seed) {
   f.state = () => s;
   return f;
 }
-function build(course, theme = THEMES[course.theme], seed = 7) {
-  const scene = new THREE.Scene();
-  const rng = lcg(seed);
-  const env = buildEnvironment(scene, course, theme, rng);
+const build = (...args) => look(sueloDe(...args));
+function look({ scene, rng, env }) {
   const water = [];
   let fish = null, terrain = null;
   scene.traverse((o) => {
@@ -53,12 +52,7 @@ function build(course, theme = THEMES[course.theme], seed = 7) {
   return { scene, rng, env, water, fish, terrain, fishMesh: fish?.children.find((o) => o.name === 'fish'), splashMesh: fish?.children.find((o) => o.name === 'fish-splash') };
 }
 // los tests que solo leen comparten la construcción (hoyo, calidad); los que mueven el tiempo o liberan construyen la suya
-const shared = new Map();
-function cached(course, make = build) {
-  const key = `${course.name}|${getQuality()}|${make.name}`;
-  if (!shared.has(key)) shared.set(key, make(course));
-  return shared.get(key);
-}
+const cached = (course) => look(sueloQuieto(course));
 const levelOf = { low: 0, medium: 1, high: 2 };
 const natural = COURSES.filter((c) => waterSupported(THEMES[c.theme]));
 // hoyos que dibujan agua y admiten peces

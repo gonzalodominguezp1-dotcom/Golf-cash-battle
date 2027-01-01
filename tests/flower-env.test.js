@@ -36,10 +36,10 @@ function lcg(seed) {
   f.state = () => s;
   return f;
 }
-function build(course, theme = THEMES[course.theme], seed = 7) {
+function build(course, theme = THEMES[course.theme], seed = 7, ground = false) {
   const scene = new THREE.Scene();
   const rng = lcg(seed);
-  const env = buildEnvironment(scene, course, theme, rng);
+  const env = buildEnvironment(scene, course, theme, rng, { plants: false, rocks: false, ground }); // aquí no se miran (ver entorno-sin-plantas)
   const flowers = [];
   scene.traverse((o) => o.isInstancedMesh && o.name.startsWith('flowers-') && flowers.push(o));
   return { scene, rng, env, flowers };
@@ -63,7 +63,7 @@ test('entorno: neón, ciudad, lava, caldera y los temas sin flores no las llevan
   assert.ok(COURSES.some((c) => THEMES[c.theme]?.neon));
   assert.ok(without.some((c) => THEMES[c.theme]?.caldera));
   for (const c of without) {
-    const { flowers, env } = build(c);
+    const { flowers, env } = build(c, undefined, undefined, true);
     assert.equal(flowers.length, 0, `${c.name} (${c.theme})`);
     assert.doesNotThrow(() => env.lod(new THREE.Vector3()));
     assert.doesNotThrow(() => env.dispose());

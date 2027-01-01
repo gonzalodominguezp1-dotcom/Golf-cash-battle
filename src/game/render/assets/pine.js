@@ -182,8 +182,10 @@ export function topPoint(T, t, a, out = new THREE.Vector3()) {
 
 /** ¿Está p dentro del piso T (encogido)? Cota prudente: tiene en cuenta ondas y caída del borde. */
 export function insideTier(p, T) {
-  const d = Math.hypot(p.x - T.x, p.z - T.z);
-  if (d > CULL * T.R * (1 - T.wa)) return false;
+  const dx = p.x - T.x, dz = p.z - T.z, reach = CULL * T.R * (1 - T.wa);
+  if (dx > reach || dx < -reach || dz > reach || dz < -reach) return false; // lo normal: lejos
+  const d = Math.hypot(dx, dz);
+  if (d > reach) return false;
   const tt = d / T.R;
   const yTop = T.top - T.Hs * (tt * (1 - T.dr) + T.dr * tt * tt + T.dv * tt * tt) - 0.02;
   const rimHigh = T.rim + 0.5 * T.dv * T.Hs;
@@ -267,8 +269,16 @@ function buildTier(lb, plan, T, i, m, rings, palette, count) {
   // los ángulos arrancan en la cresta de un lóbulo: con pocos vértices (Bajo) las
   // puntas de rama siguen ahí y la silueta mide lo mismo en las tres calidades
   const grid = ts.map((t, j) => (j === 0 ? [vTop(0, T.ph)] : Array.from({ length: N }, (_, k) => vTop(t, T.ph + (k / N) * TAU))));
+  // cada vértice está en unas seis caras: en qué otras faldas cae (un bit por falda) se mira una vez
+  const within = (v) => {
+    if (v.within === undefined) {
+      v.within = 0;
+      for (let k = 0; k < tiers.length; k++) if (tiers[k] !== T && insideTier(v.p, tiers[k])) v.within |= 1 << k;
+    }
+    return v.within;
+  };
   const emit = (a, b, c, facing) => {
-    if (hiddenIn([a, b, c], tiers, T)) return;
+    if (within(a) & within(b) & within(c)) return; // lo mismo que hiddenIn([a, b, c], tiers, T)
     lb.tri(a, b, c, T.phase, facing);
   };
   // cara de arriba: abanico en el cuello y tiras hasta el borde
@@ -289,10 +299,21 @@ function buildTier(lb, plan, T, i, m, rings, palette, count) {
   for (let k = 0; k < N; k++) emit(hub, under[k], under[(k + 1) % N], DOWN);
 }
 
-function build(plan, level, palette, state, count = false) {
+/** cache (solo al contar): triángulos de cada pieza por su nivel de detalle; no dependen de las demás. */
+function build(plan, level, palette, state, count = false, cache = null) {
   const mats = pineMaterials();
   const { tiers, trunk } = plan;
   const pal = count ? palette : { ...palette, leaf: palette.leaves[Math.floor(plan.leafPick * palette.leaves.length) % palette.leaves.length] };
+
+  const part = (b, key, emit) => {
+    if (count && cache?.has(key)) {
+      b.n += cache.get(key);
+      return;
+    }
+    const n0 = b.n;
+    emit();
+    if (count && cache) cache.set(key, b.n - n0);
+  };
 
   // ---- tronco ----
   const tb = new TriBuilder(plan.p0, count);
@@ -305,11 +326,11 @@ function build(plan, level, palette, state, count = false) {
         for (const T of tiers) under = Math.max(under, smooth(T.rim - 0.12, T.rim + 0.06, p.y) * (1 - smooth(T.hub, T.top, p.y)));
         return bark.clone().multiplyScalar((0.6 + 0.4 * smooth(0, 0.4, p.y)) * (1 - 0.32 * under));
       };
-  tube(tb, trunk.curve, trunk.radius, state.trunk[0], state.trunk[1], shadeTrunk, (tri) => hiddenIn(tri, tiers, null));
+  part(tb, `t:${state.trunk}`, () => tube(tb, trunk.curve, trunk.radius, state.trunk[0], state.trunk[1], shadeTrunk, (tri) => hiddenIn(tri, tiers, null)));
 
   // ---- pisos ----
   const lb = new TriBuilder(plan.p0, count);
-  tiers.forEach((T, i) => buildTier(lb, plan, T, i, state.m[i], state.rings[i], pal, count));
+  tiers.forEach((T, i) => part(lb, `${i}:${state.m[i]}:${state.rings[i]}`, () => buildTier(lb, plan, T, i, state.m[i], state.rings[i], pal, count)));
 
   return {
     tris: tb.tris + lb.tris,
@@ -331,7 +352,7 @@ function build(plan, level, palette, state, count = false) {
  * anillos de las faldas (de la más pequeña a la más grande), luego vértices del
  * borde por lóbulo y, al final, detalle del tronco. Los pisos nunca se quitan.
  */
-function fit(plan, level, palette, budgetOverride) {
+function fit(plan, level, palette, budgetOverride, cache = new Map()) {
   const D = DETAIL[level];
   const budget = budgetOverride ?? PINE_BUDGET[level];
   const state = { m: plan.tiers.map(() => D.m), rings: plan.tiers.map(() => D.rings), trunk: [...D.trunk] };
@@ -343,13 +364,25 @@ function fit(plan, level, palette, budgetOverride) {
     return true;
   };
   for (let guard = 0; guard < 96; guard++) {
-    if (build(plan, level, palette, state, true).tris <= budget) break;
+    if (build(plan, level, palette, state, true, cache).tris <= budget) break;
     if (lower('rings', D.minRings) || lower('m', D.minM)) continue;
     if (state.trunk[1] > 2) state.trunk[1]--;
     else if (state.trunk[0] > 4) state.trunk[0]--;
     else if (!lower('rings', 1) && !lower('m', 2)) break;
   }
-  return { built: build(plan, level, palette, state), state };
+  return state;
+}
+
+const gridOf = (plan, state) => plan.tiers.map((_, i) => ({ m: state.m[i], rings: state.rings[i] }));
+
+/**
+ * Lo que mediría makePine con esas mismas tiradas y opciones ({ triangles, grid }), sin montar la malla: para probar
+ * presupuestos. `cache` (un Map) se comparte entre pruebas del MISMO árbol.
+ */
+export function measurePine(rng, quality, opts, cache) {
+  const level = treeLevel(quality), palette = pinePalette(quality, opts), plan = planPine(rng, opts);
+  const state = fit(plan, level, palette, Number.isFinite(opts.budget) ? opts.budget : undefined, cache);
+  return { triangles: build(plan, level, palette, state, true, cache).tris, grid: gridOf(plan, state) };
 }
 
 /**
@@ -366,7 +399,8 @@ export function makePine(rng, quality = 'medium', opts = {}) {
   const level = treeLevel(quality);
   const palette = pinePalette(quality, opts);
   const plan = planPine(rng, opts);
-  const { built, state } = fit(plan, level, palette, Number.isFinite(opts.budget) ? opts.budget : undefined);
+  const state = fit(plan, level, palette, Number.isFinite(opts.budget) ? opts.budget : undefined);
+  const built = build(plan, level, palette, state);
   const g = built.make();
   g.userData.swayRoot = true;
   g.userData.pine = {
@@ -377,7 +411,7 @@ export function makePine(rng, quality = 'medium', opts = {}) {
     snow: palette.snow,
     triangles: built.tris,
     // malla de cada falda tras ajustar al presupuesto (vértices por lóbulo y anillos): la nieve se posa sobre ella
-    grid: plan.tiers.map((_, i) => ({ m: state.m[i], rings: state.rings[i] })),
+    grid: gridOf(plan, state),
     tiers: plan.tiers.map((T) => ({ x: T.x, z: T.z, r: T.R, rim: T.rim, top: T.top, hub: T.hub, lobes: T.lobes })),
   };
   return g;

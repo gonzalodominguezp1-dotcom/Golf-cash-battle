@@ -96,26 +96,6 @@ test('cada hoyo coloca sus setas, aspas y bloques en su sitio, a la altura del s
   }
 });
 
-test('los bloques siguen a la física, sin cambiar de altura (salvo las hojas de péndulo, que se balancean)', () => {
-  let seen = 0;
-  for (const course of ALL.filter((c) => c.movers?.length)) {
-    const { scene, view } = build(course);
-    const movers = moversIn(scene);
-    for (const t of [0, 0.7, 3.1, 9.4]) {
-      frame(view, t, FAR, { x: course.tee[0], z: course.tee[1] });
-      course.movers.forEach((m, i) => {
-        const p = moverPos(m, t);
-        near(movers[i].position.x, p.x, `${course.name} x`);
-        near(movers[i].position.z, p.z, `${course.name} z`);
-        near(movers[i].position.y, liftOf(course)(m.x, m.z) + rise(course, m, t), `${course.name} y`);
-        near(movers[i].rotation.x, rise(course, m, t) ? balanceo(m, t).angle : 0, `${course.name} giro`);
-        seen++;
-      });
-    }
-  }
-  assert.ok(seen > 0, 'hay hoyos con bloques');
-});
-
 test('el rebote hincha la seta y vuelve a su tamaño', () => {
   const course = ALL.find((c) => c.bumpers.length);
   const { view } = build(course);
@@ -125,41 +105,6 @@ test('el rebote hincha la seta y vuelve a su tamaño', () => {
   near(view.bumpers[0].scale.x, 1.18, 'hinchada');
   for (let i = 1; i < 80; i++) frame(view, i / 60, FAR, ball);
   assert.ok(Math.abs(view.bumpers[0].scale.x - 1) < 1e-3, 'vuelve a su tamaño');
-});
-
-test('setas, aspas y bloques: solo se transparenta la pieza que tapa la bola, y luego vuelve', () => {
-  const done = { seta: 0, aspa: 0, bloque: 0 };
-  for (const course of ALL) {
-    const { scene, view } = build(course);
-    const movers = moversIn(scene), lift = liftOf(course);
-    frame(view, 0, FAR, { x: course.tee[0], z: course.tee[1] }); // coloca los bloques
-    const pieces = [
-      ...view.bumpers.map((g) => ['seta', g, g.userData.r]),
-      ...view.spinners.map((g) => ['aspa', g, g.userData.r]),
-      ...movers.map((g) => ['bloque', g, Math.hypot(g.userData.w, g.userData.d) / 2 + 0.1]),
-    ];
-    const all = pieces.map((p) => p[1]);
-    for (const [kind, g, r] of pieces) {
-      const { x, z } = g.position, gap = r + 0.3;
-      const ball = { x, z: z - gap };
-      // cámara baja al otro lado: la línea hasta la bola pasa por el centro de la pieza, a media altura
-      const ballY = lift(ball.x, ball.z) + BALL_R, mid = (g.position.y + g.userData.h) / 2;
-      const cam = new THREE.Vector3(x, 2 * mid - ballY, z + gap);
-      for (let i = 0; i < 60; i++) frame(view, 0, cam, ball);
-      const [mat] = g.userData.mats, what = `${course.name} ${kind}`;
-      assert.ok(mat.transparent && mat.opacity < 0.11 && !mat.depthWrite, `${what}: no se transparenta (${mat.opacity})`);
-      // por encima de la pieza no la tapa
-      // (los bloques de La Tumba del Faraón también se funden si tapan el aro o el césped de delante: ahí, desde bien arriba)
-      const high = new THREE.Vector3(x, course.theme === 'tumba' ? 60 : 2 * (g.userData.h + 0.1) - ballY, z + gap);
-      for (let i = 0; i < 60; i++) frame(view, 0, high, ball);
-      assert.ok(mat.opacity > 0.99 && mat.depthWrite, `${what}: no vuelve`);
-      done[kind]++;
-    }
-    // la bola lejos de todo, vista desde arriba: todas opacas
-    for (let i = 0; i < 60; i++) frame(view, 0, new THREE.Vector3(course.tee[0], 60, course.tee[1]), { x: course.tee[0], z: course.tee[1] });
-    for (const g of all) assert.ok(g.userData.mats[0].opacity > 0.99, course.name);
-  }
-  for (const [kind, n] of Object.entries(done)) assert.ok(n > 0, `probado: ${kind}`);
 });
 
 test('transparencia: con dos setas separadas, la que no tapa sigue opaca', () => {
@@ -190,6 +135,29 @@ test('borde del hoyo: uno por hoyo con copa, en su sitio y por debajo de la somb
   }
 });
 
+/** Copia de las mallas con solo los triángulos a menos de `r` de (x, z): los rayos verticales de ahí dan en los mismos sitios. */
+function closeTo(scene, x, z, r) {
+  const out = [], box = new THREE.Box3(), [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
+  scene.traverse((o) => {
+    const pos = o.geometry?.attributes.position;
+    // lo que no es una malla suelta y corriente se prueba entero
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.geometry.drawRange.count !== Infinity) return void (o.raycast !== THREE.Object3D.prototype.raycast && out.push(o));
+    const { index } = o.geometry, n = index ? index.count : pos.count, keep = [];
+    for (let i = 0; i + 2 < n; i += 3) {
+      const t = [0, 1, 2].map((k) => (index ? index.getX(i + k) : i + k));
+      [a, b, c].forEach((v, k) => v.fromBufferAttribute(pos, t[k]).applyMatrix4(o.matrixWorld));
+      box.makeEmpty().expandByPoint(a).expandByPoint(b).expandByPoint(c);
+      if (box.min.x < x + r && box.max.x > x - r && box.min.z < z + r && box.max.z > z - r) keep.push(...t);
+    }
+    if (!keep.length) return;
+    const near = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', pos).setIndex(keep), o.material);
+    near.matrixWorld.copy(o.matrixWorld);
+    near.userData.of = o;
+    out.push(near);
+  });
+  return out;
+}
+
 test('borde del hoyo: nada opaco lo tapa en ningún hoyo, y lo que se pinta encima no escribe profundidad', () => {
   for (const course of COURSES.filter((c) => !plain(c))) {
     const { scene } = still(course);
@@ -200,13 +168,14 @@ test('borde del hoyo: nada opaco lo tapa en ningún hoyo, y lo que se pinta enci
     // hoyo a ras del césped (El Viejo Roble, El Santuario): el césped sube alrededor del borde, eso no lo tapa
     const lift = liftOf(course);
     let ground = 0;
+    const targets = closeTo(scene, ...course.cup, CUP_R + 0.7);
     for (let r = CUP_R + 0.01; r < CUP_R + 0.62; r += 0.1) {
       for (let a = 0; a < 16; a++) {
         const ang = (a / 16) * Math.PI * 2 + 0.05;
         // 2,5 cm por encima del borde: lo más alto es el césped, la arena u otra lámina
         ray.ray.origin.set(course.cup[0] + Math.cos(ang) * r, y + 0.025, course.cup[1] + Math.sin(ang) * r);
-        for (const hit of ray.intersectObjects(scene.children, true)) {
-          if (hit.object === rim) continue;
+        for (const hit of ray.intersectObjects(targets, false)) {
+          if ((hit.object.userData.of ?? hit.object) === rim) continue;
           if (hit.point.y < y - 1e-4 || Math.abs(hit.point.y - lift(hit.point.x, hit.point.z)) < 0.01) {
             ground++;
             continue;
@@ -259,4 +228,60 @@ test('un tema suelto sin ficha de decorado usa la de la pradera', () => {
   assert.ok(decor);
   const { scene } = build(course, loose);
   assert.ok(scene.getObjectByName('cup-rim'));
+});
+
+// estas dos mueven la pista compartida: van las últimas, cuando ya nadie más la mira, y empiezan poniéndola en su instante
+test('los bloques siguen a la física, sin cambiar de altura (salvo las hojas de péndulo, que se balancean)', () => {
+  let seen = 0;
+  for (const course of ALL.filter((c) => c.movers?.length)) {
+    const { scene, view } = still(course);
+    const movers = moversIn(scene);
+    for (const t of [0, 0.7, 3.1, 9.4]) {
+      frame(view, t, FAR, { x: course.tee[0], z: course.tee[1] });
+      course.movers.forEach((m, i) => {
+        const p = moverPos(m, t);
+        near(movers[i].position.x, p.x, `${course.name} x`);
+        near(movers[i].position.z, p.z, `${course.name} z`);
+        near(movers[i].position.y, liftOf(course)(m.x, m.z) + rise(course, m, t), `${course.name} y`);
+        near(movers[i].rotation.x, rise(course, m, t) ? balanceo(m, t).angle : 0, `${course.name} giro`);
+        seen++;
+      });
+    }
+  }
+  assert.ok(seen > 0, 'hay hoyos con bloques');
+});
+
+test('setas, aspas y bloques: solo se transparenta la pieza que tapa la bola, y luego vuelve', () => {
+  const done = { seta: 0, aspa: 0, bloque: 0 };
+  for (const course of ALL) {
+    const { scene, view } = still(course);
+    const movers = moversIn(scene), lift = liftOf(course);
+    frame(view, 0, FAR, { x: course.tee[0], z: course.tee[1] }); // coloca los bloques
+    const pieces = [
+      ...view.bumpers.map((g) => ['seta', g, g.userData.r]),
+      ...view.spinners.map((g) => ['aspa', g, g.userData.r]),
+      ...movers.map((g) => ['bloque', g, Math.hypot(g.userData.w, g.userData.d) / 2 + 0.1]),
+    ];
+    const all = pieces.map((p) => p[1]);
+    for (const [kind, g, r] of pieces) {
+      const { x, z } = g.position, gap = r + 0.3;
+      const ball = { x, z: z - gap };
+      // cámara baja al otro lado: la línea hasta la bola pasa por el centro de la pieza, a media altura
+      const ballY = lift(ball.x, ball.z) + BALL_R, mid = (g.position.y + g.userData.h) / 2;
+      const cam = new THREE.Vector3(x, 2 * mid - ballY, z + gap);
+      for (let i = 0; i < 60; i++) frame(view, 0, cam, ball);
+      const [mat] = g.userData.mats, what = `${course.name} ${kind}`;
+      assert.ok(mat.transparent && mat.opacity < 0.11 && !mat.depthWrite, `${what}: no se transparenta (${mat.opacity})`);
+      // por encima de la pieza no la tapa
+      // (los bloques de La Tumba del Faraón también se funden si tapan el aro o el césped de delante: ahí, desde bien arriba)
+      const high = new THREE.Vector3(x, course.theme === 'tumba' ? 60 : 2 * (g.userData.h + 0.1) - ballY, z + gap);
+      for (let i = 0; i < 60; i++) frame(view, 0, high, ball);
+      assert.ok(mat.opacity > 0.99 && mat.depthWrite, `${what}: no vuelve`);
+      done[kind]++;
+    }
+    // la bola lejos de todo, vista desde arriba: todas opacas
+    for (let i = 0; i < 60; i++) frame(view, 0, new THREE.Vector3(course.tee[0], 60, course.tee[1]), { x: course.tee[0], z: course.tee[1] });
+    for (const g of all) assert.ok(g.userData.mats[0].opacity > 0.99, course.name);
+  }
+  for (const [kind, n] of Object.entries(done)) assert.ok(n > 0, `probado: ${kind}`);
 });

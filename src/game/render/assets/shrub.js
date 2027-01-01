@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { applyWind } from './wind.js';
-import { TAU, lerp, smooth, treeLevel, withRim, vertexLambert, TriBuilder, tube } from './treeKit.js';
+import { TAU, lerp, shareVertices, smooth, treeLevel, withRim, vertexLambert, TriBuilder, tube } from './treeKit.js';
 
 // Arbusto mediterráneo del estilo liso (paso 4 de 02-DOCS/wiki/ftd/assets-entorno-1a1.md,
 // rediseño con más detalle: hoja pequeña y puntiaguda, como la referencia del usuario).
@@ -268,6 +268,13 @@ function unitIco(detail) {
   return ICO.get(detail);
 }
 
+// El icosaedro viene sin índice: cada vértice sale repetido en unas seis caras. Aquí, los distintos y cuál usa cada esquina.
+const ICO_SHARED = new Map();
+function sharedIco(detail) {
+  if (!ICO_SHARED.has(detail)) ICO_SHARED.set(detail, shareVertices(unitIco(detail)));
+  return ICO_SHARED.get(detail);
+}
+
 /** ¿Está p dentro de la masa v (encogida a `shrink`)? */
 function inside(p, v, shrink) {
   const x = (p.x - v.c.x) / v.r, y = (p.y - v.c.y) / (v.r * v.sy), z = (p.z - v.c.z) / v.r;
@@ -336,13 +343,13 @@ function build(plan, level, palette, state, count = false, cache = null) {
   const leafBase = new THREE.Color(leaves[Math.floor(plan.leafPick * leaves.length) % leaves.length]);
   const bark = new THREE.Color(palette.bark).offsetHSL(0, 0, plan.barkTint);
   const tipTint = (base) => base.clone().offsetHSL(-0.03, 0.05, 0.1);
-  const shadeLeaf = (p, n, base) => {
+  const shadeLeaf = (p, n, { base, tint }) => {
     const h = Math.max(0, Math.min(1, p.y / Math.max(1e-6, yMax)));
     const dc = Math.min(1.2, p.distanceTo(cc) / Math.max(1e-6, R));
     // oclusión: abajo y dentro, más oscuro; la cara de abajo un poco más
     let ao = 0.34 + 0.4 * smooth(0, 1, h) + 0.26 * smooth(0.3, 0.95, dc);
     if (n.y < 0) ao *= 1 + 0.25 * n.y;
-    const c = base.clone().lerp(tipTint(base), 0.55 * smooth(0.5, 1, h));
+    const c = base.clone().lerp(tint, 0.55 * smooth(0.5, 1, h));
     return c.multiplyScalar(Math.max(0.22, Math.min(1, ao)));
   };
   const spherize = (p, v, out = new THREE.Vector3()) => {
@@ -386,26 +393,34 @@ function build(plan, level, palette, state, count = false, cache = null) {
   vols.forEach((v, i) => {
     if (!state.include[i]) return;
     const cl = v.cl;
-    const base = count ? null : leafBase.clone().offsetHSL(cl.tint.h, 0, cl.tint.l);
+    // el color del penacho y el de sus puntas: se calculan una vez, no por vértice
+    const own = count ? null : leafBase.clone().offsetHSL(cl.tint.h, 0, cl.tint.l), base = count ? null : { base: own, tint: tipTint(own) };
     part(fb, `v${i}:${state.ico[i]}:${mask}`, () => {
-      const unit = unitIco(state.ico[i]);
-      for (let f = 0; f < unit.length; f += 9) {
-        const tri = [];
-        for (let k = 0; k < 3; k++) {
-          d.fromArray(unit, f + k * 3);
-          let bump = 0;
-          for (const w of cl.waves) bump += Math.sin(d.dot(w.d) * w.f + w.ph);
-          let s = 1 + (bump / cl.waves.length) * BUMP;
-          // Bajo: algunos vértices (no los de abajo) salen en punta y la masa deja de ser una bola
-          if (D.tufts && d.y > -0.3) s += D.tufts * Math.max(0, Math.sin(d.dot(cl.waves[0].d) * 9 + cl.waves[1].ph) - 0.2) / 0.8;
-          tri.push({ p: new THREE.Vector3(v.c.x + d.x * v.r * s, v.c.y + d.y * v.r * v.sy * s, v.c.z + d.z * v.r * s), uv: UV_SOLID });
-        }
-        if (tri.every((q) => q.p.y < GROUND) || live.some((o) => o !== v && tri.every((q) => inside(q.p, o, CULL)))) continue;
+      const { verts, index } = sharedIco(state.ico[i]);
+      // cada vértice se comparte entre unas seis caras: su sitio, las masas que lo tapan (un bit por masa; el primero,
+      // bajo el suelo) y su color se calculan una vez
+      const points = [];
+      for (let k = 0; k < verts.length; k += 3) {
+        d.fromArray(verts, k);
+        let bump = 0;
+        for (const w of cl.waves) bump += Math.sin(d.dot(w.d) * w.f + w.ph);
+        let s = 1 + (bump / cl.waves.length) * BUMP;
+        // Bajo: algunos vértices (no los de abajo) salen en punta y la masa deja de ser una bola
+        if (D.tufts && d.y > -0.3) s += D.tufts * Math.max(0, Math.sin(d.dot(cl.waves[0].d) * 9 + cl.waves[1].ph) - 0.2) / 0.8;
+        const p = new THREE.Vector3(v.c.x + d.x * v.r * s, v.c.y + d.y * v.r * v.sy * s, v.c.z + d.z * v.r * s);
+        let within = p.y < GROUND ? 1 : 0;
+        for (let o = 0; o < live.length; o++) if (live[o] !== v && inside(p, live[o], CULL)) within |= 2 << o;
+        points.push({ p, uv: UV_SOLID, within });
+      }
+      for (let f = 0; f < index.length; f += 3) {
+        const tri = [points[index[f]], points[index[f + 1]], points[index[f + 2]]];
+        if (tri[0].within & tri[1].within & tri[2].within) continue;
         if (count) {
           fb.n += 3;
           continue;
         }
         for (const q of tri) {
+          if (q.n) continue;
           q.n = spherize(q.p, v);
           q.c = shadeLeaf(q.p, q.n, base);
           // la masa casi no aletea; algo más arriba

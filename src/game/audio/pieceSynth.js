@@ -104,7 +104,7 @@ export const saw = ({ detune = [-6, 6], attack = 0.05, release = 0.2, cut = 1500
         y += s.band * s.g;
       }
     } else {
-      if (i % 16 === 0) k = 2 * Math.sin((Math.PI * Math.min(rate * 0.18, cut * (0.35 + 0.65 * env) + bright * vel * Math.exp(-t / bite))) / rate);
+      if (i % 16 === 0) k = 2 * Math.sin((Math.PI * Math.min(rate * 0.18, cut * (0.35 + 0.65 * env) + (bright && bright * vel * Math.exp(-t / bite)))) / rate);
       lo += k * band;
       band += k * (x - lo - 1.15 * band);
       y = lo;
@@ -159,6 +159,8 @@ export const pipe = ({ harmonics = [1], attack = 0.05, release = 0.12, vibrato =
 export const strike = ({ modes, attack = 0.002, tail = null, hold = null, bend = 0, bendTime = 0.05, tremolo = 0, tremRate = 6, noise = 0, noiseDecay = 0.008 }) => ({ f, dur, vel, rate, seed }) => {
   const long = tail ?? Math.min(4, Math.max(...modes.map((m) => m[2])) * 5), secs = hold === null ? long : Math.min(long, dur + hold);
   const out = new Float32Array(Math.ceil(secs * rate)), hit = rng(seed * 7 + 3), fade = Math.min(0.05, secs * 0.2);
+  // cuánto sube el tono en cada muestra: igual para todos los modos
+  const slide = bend ? Float64Array.from(out, (_, i) => 2 ** ((bend * Math.exp(-(i / rate) / bendTime)) / 12)) : null;
   modes.forEach(([ratio, amp, decay], m) => {
     if (f * ratio > rate * 0.45) return;
     const a = m ? amp * (0.55 + 0.45 * vel) : amp; // más fuerte, más brillante
@@ -166,7 +168,7 @@ export const strike = ({ modes, attack = 0.002, tail = null, hold = null, bend =
       let p = 0;
       for (let i = 0; i < out.length; i++) {
         const t = i / rate;
-        p += (TAU * f * ratio * 2 ** ((bend * Math.exp(-t / bendTime)) / 12)) / rate;
+        p += (TAU * f * ratio * slide[i]) / rate;
         out[i] += a * Math.sin(p) * Math.exp(-t / decay);
       }
       return;

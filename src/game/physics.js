@@ -42,7 +42,7 @@ function cosPoly(r) {
 export function dsin(x) {
   const k = Math.round(x / HALF_PI);
   const r = x - k * HALF_PI;
-  const q = ((k % 4) + 4) % 4;
+  const q = k & 3; // el resto de dividir entre 4, también con k negativo
   return q === 0 ? sinPoly(r) : q === 1 ? cosPoly(r) : q === 2 ? -sinPoly(r) : -cosPoly(r);
 }
 export const dcos = (x) => dsin(x + HALF_PI);
@@ -79,14 +79,14 @@ export function segmentsOf(course) {
 }
 
 // Con muchas paredes (el circuito de carrera tiene ~480) probar la bola contra todas en cada paso era lo que más CPU
-// gastaba (8 bolas x 120 pasos/s x 480 paredes: un móvil Android medio no llegaba y se veían tirones). Con 64 o más
+// gastaba (8 bolas x 120 pasos/s x 480 paredes: un móvil Android medio no llegaba y se veían tirones). Con 12 o más
 // paredes se indexan en una rejilla de celdas de 4 m (cada pared en las celdas que toca su caja ampliada 1,2 m, de sobra
 // para el grosor de la pared más el empuje de un paso) y solo se prueban las de la celda de la bola, en su orden de
 // siempre: el resultado es el mismo que con todas, porque las lejanas no tocan. Con menos paredes no cambia nada.
-export const WALL_GRID_MIN = 64;
+export const WALL_GRID_MIN = 12;
 const WALL_GRID_CELL = 4;
 const WALL_GRID_PAD = 1.2;
-const NO_SEGS = [];
+const NO_SEGS = [], NO_MOVERS = [];
 const wallGrids = new WeakMap();
 const gridKey = (cx, cz) => cx * 65536 + cz;
 
@@ -117,17 +117,17 @@ export function nearWalls(segs, x, z) {
   return wallGridOf(segs).get(gridKey(Math.floor(x / WALL_GRID_CELL), Math.floor(z / WALL_GRID_CELL))) ?? NO_SEGS;
 }
 
+/**
+ * Una bola nueva con todos los campos que usa la física. Si van apareciendo sobre la marcha (from, air, track, cup), cada
+ * bola acaba con una forma interna distinta y el motor de JavaScript tarda un tercio más en cada paso.
+ */
+export const newBall = (x, z, vx = 0, vz = 0) => ({ x, z, vx, vz, from: null, air: null, track: null, cup: null });
+
 export function spinnerSegment(sp, t) {
   const a = sp.speed * t;
   const dx = (dcos(a) * sp.len) / 2;
   const dz = (dsin(a) * sp.len) / 2;
   return [[sp.x - dx, sp.z - dz], [sp.x + dx, sp.z + dz]];
-}
-
-function closestOnSegment(px, pz, [[ax, az], [bx, bz]]) {
-  const vx = bx - ax, vz = bz - az;
-  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz)));
-  return [ax + vx * t, az + vz * t];
 }
 
 function bounce(ball, nx, nz, overlap, surfVx = 0, surfVz = 0, rest = RESTITUTION) {
@@ -144,15 +144,18 @@ function bounce(ball, nx, nz, overlap, surfVx = 0, surfVz = 0, rest = RESTITUTIO
 }
 
 function collideSegment(ball, seg, surfVx, surfVz, rest, half = WALL_HALF) {
-  // el punto más cercano de closestOnSegment, con las mismas cuentas pero sin crear arrays (se llama miles de veces por
+  // el punto del segmento más cercano a la bola, sin crear arrays (se llama miles de veces por
   // segundo: el recolector de basura metía tirones en el móvil)
-  const a = seg[0], b = seg[1];
-  const ax = a[0], az = a[1], vx = b[0] - ax, vz = b[1] - az;
-  const u = Math.max(0, Math.min(1, ((ball.x - ax) * vx + (ball.z - az) * vz) / (vx * vx + vz * vz)));
+  const a = seg[0], b = seg[1], x = ball.x, z = ball.z;
+  const ax = a[0], az = a[1], bx = b[0], bz = b[1];
+  const minD = BALL_R + half, out = minD + 1e-6;
+  // lo normal: ni cerca de la caja del segmento
+  if ((x > ax + out && x > bx + out) || (x < ax - out && x < bx - out) || (z > az + out && z > bz + out) || (z < az - out && z < bz - out)) return 0;
+  const vx = bx - ax, vz = bz - az;
+  const u = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
   const cx = ax + vx * u, cz = az + vz * u;
-  const dx = ball.x - cx, dz = ball.z - cz;
+  const dx = x - cx, dz = z - cz;
   const d = hyp(dx, dz);
-  const minD = BALL_R + half;
   if (d < minD && d > 1e-6) return bounce(ball, dx / d, dz / d, minD - d, surfVx, surfVz, rest);
   return 0;
 }
@@ -255,7 +258,7 @@ export function slopeAccel(s, x, z) {
  * hacia fuera con accel. Dentro de top (la cima) y fuera de base es llano.
  */
 export function onMound(course, x, z) {
-  for (const m of course.mounds ?? []) {
+  if (course.mounds) for (const m of course.mounds) {
     const dx = x - m.x, dz = z - m.z;
     const d2 = dx * dx + dz * dz;
     if (d2 > m.top * m.top && d2 < m.base * m.base) return m;
@@ -361,21 +364,59 @@ function collideTrees(course, ball, y) {
 
 /** ¿Está (x, z) dentro del polígono? (regla par-impar, solo + - * /). */
 export function insidePoly(poly, x, z) {
+  // por índice y no desestructurando: se llama en cada paso de cada bola y los iteradores eran lo que más CPU gastaba
   let ok = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i], [xj, zj] = poly[j];
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) ok = !ok;
+  const n = poly.length;
+  for (let i = 0, b = poly[n - 1]; i < n; i++) {
+    const a = poly[i], zi = a[1], zj = b[1];
+    if (zi > z !== zj > z) {
+      const xi = a[0];
+      if (x < ((b[0] - xi) * (z - zi)) / (zj - zi) + xi) ok = !ok;
+    }
+    b = a;
   }
   return ok;
 }
 
+// Caja de los polígonos grandes (el foso de El Gran Cañón tiene 131 vértices): casi siempre la bola está fuera de ella. Se
+// guarda por polígono, así que un polígono no se cambia una vez en juego: se crea otro. Arriba y abajo el descarte es exacto
+// (ninguna arista cruza esa z); a los lados lleva 1 mm de margen, de sobra para el redondeo.
+const BOXED_MIN = 12;
+const boxes = new WeakMap();
+function outsideBox(poly, x, z) {
+  let b = boxes.get(poly);
+  if (!b) {
+    b = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+    for (const [px, pz] of poly) {
+      b.x0 = Math.min(b.x0, px - 1e-3);
+      b.x1 = Math.max(b.x1, px + 1e-3);
+      b.z0 = Math.min(b.z0, pz);
+      b.z1 = Math.max(b.z1, pz);
+    }
+    boxes.set(poly, b);
+  }
+  return z < b.z0 || z > b.z1 || x < b.x0 || x > b.x1;
+}
+
+/** La primera zona de `list` cuyo polígono contiene (x, z) (o undefined), sin crear cierres ni arrays. */
+function zoneAt(list, x, z) {
+  if (list) {
+    for (let i = 0; i < list.length; i++) {
+      const poly = list[i].poly;
+      if (poly.length >= BOXED_MIN && outsideBox(poly, x, z)) continue;
+      if (insidePoly(poly, x, z)) return list[i];
+    }
+  }
+  return undefined;
+}
+
 /** La lava en la que está el centro de la bola (o undefined). */
-export const inLava = (course, x, z) => (course.lava ?? []).find((l) => insidePoly(l.poly, x, z));
+export const inLava = (course, x, z) => zoneAt(course.lava, x, z);
 /**
  * Agujeros (pits): polígonos sin suelo. Para la física son como la lava (la
  * bola que cae vuelve parada al sitio del golpe); solo se dibujan distinto.
  */
-export const inPit = (course, x, z) => (course.pits ?? []).find((p) => insidePoly(p.poly, x, z));
+export const inPit = (course, x, z) => zoneAt(course.pits, x, z);
 const hasHazards = (course) => !!(course.lava || course.pits);
 
 export function onRamp(course, x, z) {
@@ -472,8 +513,9 @@ function airStep(course, segs, ball, dt) {
     const b = bs[i];
     if (y >= bumperTop(b)) continue;
     const dx = ball.x - b.x, dz = ball.z - b.z;
-    const d = hyp(dx, dz);
     const minD = BALL_R + b.r;
+    if (dx > minD || dx < -minD || dz > minD || dz < -minD) continue;
+    const d = hyp(dx, dz);
     if (d < minD && d > 1e-6) {
       const h = bounce(ball, dx / d, dz / d, minD - d);
       if (h > 0) bumper = i;
@@ -679,11 +721,11 @@ function enterLoop(course, ball, px, pz) {
     const before = (px - ex) * l.dir[0] + (pz - ez) * l.dir[1];
     const after = (ball.x - ex) * l.dir[0] + (ball.z - ez) * l.dir[1];
     const u = ball.vx * l.dir[0] + ball.vz * l.dir[1];
-    const len = loopTable(l).length, end = 2 * LOOP_PAD;
+    const end = 2 * LOOP_PAD;
     // por la entrada (a la derecha) hacia delante o por la salida (a la izquierda) marcha atrás
     const inLat = off - LOOP_LANE, outLat = off + LOOP_LANE;
     if (before < 0 && after >= 0 && u > 0 && Math.abs(inLat) <= LOOP_CAPTURE) return { kind: 'loop', i, s: after, u, lat: inLat, from: 1 };
-    if (before > end && after <= end && u < 0 && Math.abs(outLat) <= LOOP_CAPTURE) return { kind: 'loop', i, s: len - (end - after), u, lat: outLat, from: -1 };
+    if (before > end && after <= end && u < 0 && Math.abs(outLat) <= LOOP_CAPTURE) return { kind: 'loop', i, s: loopTable(l).length - (end - after), u, lat: outLat, from: -1 };
   }
   return null;
 }
@@ -844,8 +886,8 @@ export const PORTAL_MIN_EXIT = 1.5;
  * tubos (portales con out) llevan la bola por dentro hasta b y la sueltan hacia out.
  */
 export function portalAt(course, x, z) {
-  const ps = course.portals ?? [];
-  for (let i = 0; i < ps.length; i++) {
+  const ps = course.portals;
+  if (ps) for (let i = 0; i < ps.length; i++) {
     const dx = x - ps[i].a[0], dz = z - ps[i].a[1];
     if (dx * dx + dz * dz < ps[i].r * ps[i].r) return i;
   }
@@ -929,32 +971,46 @@ export function step(course, segs, ball, t, dt) {
     return { sunk: false, hit, bumper, portal, track: 'loop', trackExit: false };
   }
 
-  for (const seg of nearWalls(segs, ball.x, ball.z)) hit = Math.max(hit, collideSegment(ball, seg, 0, 0));
-  for (const sp of course.spinners) {
+  const near = nearWalls(segs, ball.x, ball.z);
+  for (let i = 0; i < near.length; i++) hit = Math.max(hit, collideSegment(ball, near[i], 0, 0));
+  for (let i = 0; i < course.spinners.length; i++) {
+    const sp = course.spinners[i];
+    // lejos de su círculo no toca: sin calcular su ángulo
+    const reach = sp.len / 2 + (sp.half ?? WALL_HALF) + BALL_R + 0.01;
+    if (Math.abs(ball.x - sp.x) > reach || Math.abs(ball.z - sp.z) > reach) continue;
     const seg = spinnerSegment(sp, t);
-    // velocidad de la superficie del aspa en el punto de contacto
-    const [cx, cz] = closestOnSegment(ball.x, ball.z, seg);
+    // velocidad de la superficie del aspa en el punto de contacto (el más cercano, sin crear arrays)
+    const ax = seg[0][0], az = seg[0][1], wx = seg[1][0] - ax, wz = seg[1][1] - az;
+    const u = Math.max(0, Math.min(1, ((ball.x - ax) * wx + (ball.z - az) * wz) / (wx * wx + wz * wz)));
+    const cx = ax + wx * u, cz = az + wz * u;
     const svx = -sp.speed * (cz - sp.z), svz = sp.speed * (cx - sp.x);
     // medio grueso de la barra: el de las paredes salvo que el aspa traiga el suyo (`half`: la barra de futbolín)
     hit = Math.max(hit, collideSegment(ball, seg, svx, svz, RESTITUTION, sp.half));
   }
-  for (const m of course.movers ?? []) {
+  const movers = course.movers ?? NO_MOVERS;
+  for (let i = 0; i < movers.length; i++) {
+    const m = movers[i];
+    // fuera de todo su recorrido no toca: sin calcular dónde está
+    const range = Math.abs(m.range) + BALL_R + 0.01, still = BALL_R + 0.01;
+    if (Math.abs(ball.x - m.x) > m.w / 2 + (m.axis === 'x' ? range : still) || Math.abs(ball.z - m.z) > m.d / 2 + (m.axis === 'x' ? still : range)) continue;
     const p = moverPos(m, t);
     hit = Math.max(hit, collideBox(ball, p.x, p.z, m.w / 2, m.d / 2, p.vx, p.vz));
   }
-  for (const wm of course.windmills ?? []) {
+  if (course.windmills) for (const wm of course.windmills) {
     if (windmillBlocks(wm, t)) hit = Math.max(hit, collideBox(ball, wm.x, wm.gateZ, wm.w / 2, wm.half ?? WINDMILL_GATE_HALF, 0, 0));
   }
-  course.bumpers.forEach((b, i) => {
+  for (let i = 0; i < course.bumpers.length; i++) {
+    const b = course.bumpers[i];
     const dx = ball.x - b.x, dz = ball.z - b.z;
-    const d = hyp(dx, dz);
     const minD = BALL_R + b.r;
+    if (dx > minD || dx < -minD || dz > minD || dz < -minD) continue;
+    const d = hyp(dx, dz);
     if (d < minD && d > 1e-6) {
       const h = bounce(ball, dx / d, dz / d, minD - d);
       if (h > 0) bumper = i;
       hit = Math.max(hit, h);
     }
-  });
+  }
 
   const pi = portalAt(course, ball.x, ball.z);
   if (pi >= 0) {
@@ -988,10 +1044,27 @@ export function step(course, segs, ball, t, dt) {
   }
   const v = hyp(ball.vx, ball.vz);
   // en cuesta (también la de un embudo, que tira hacia dentro: incline < 0) no se para
-  const rolls = Math.abs(incline) > ROLL_DECEL * grip(course, ball.x, ball.z);
-  if (v < STOP_SPEED && !rolls) ball.vx = ball.vz = 0;
+  if (v < STOP_SPEED && !(Math.abs(incline) > ROLL_DECEL * grip(course, ball.x, ball.z))) ball.vx = ball.vz = 0;
   if (ball.from && ball.vx === 0 && ball.vz === 0) ball.from = null;
   return { sunk: false, hit, bumper, portal };
+}
+
+/**
+ * ¿Puede algo que se mueve (aspa, bloque o puerta de molino) llegar a tocar una bola parada aquí? Son lo único de `step`
+ * que depende del tiempo: si no, y un paso ya la ha dejado igual, todos los siguientes también. Con 1 cm de margen.
+ */
+export function movingPartsReach(course, x, z) {
+  const near = (cx, cz, hw, hd) => Math.abs(x - cx) < hw + BALL_R + 0.01 && Math.abs(z - cz) < hd + BALL_R + 0.01;
+  for (const sp of course.spinners) {
+    const r = sp.len / 2 + (sp.half ?? WALL_HALF);
+    if (near(sp.x, sp.z, r, r)) return true;
+  }
+  for (const m of course.movers ?? []) {
+    const range = Math.abs(m.range);
+    if (near(m.x, m.z, m.w / 2 + (m.axis === 'x' ? range : 0), m.d / 2 + (m.axis === 'x' ? 0 : range))) return true;
+  }
+  for (const wm of course.windmills ?? []) if (near(wm.x, wm.gateZ, wm.w / 2, wm.half ?? WINDMILL_GATE_HALF)) return true;
+  return false;
 }
 
 export function isMoving(ball) {
@@ -1027,13 +1100,16 @@ const CUP_SUBSTEP = 0.01;
 
 /** ¿Pasa el centro de la bola por encima de la boca entre (ax, az) y (bx, bz)? */
 function crossesMouth(ax, az, bx, bz, hx, hz) {
-  const [cx, cz] = closestOnSegment(hx, hz, [[ax, az], [bx, bz]]);
+  // el punto del recorrido más cercano al hoyo, sin crear arrays: se llama en cada paso de una bola en marcha
+  const vx = bx - ax, vz = bz - az;
+  const t = Math.max(0, Math.min(1, ((hx - ax) * vx + (hz - az) * vz) / (vx * vx + vz * vz)));
+  const cx = ax + vx * t, cz = az + vz * t;
   return (cx - hx) * (cx - hx) + (cz - hz) * (cz - hz) < CUP_R * CUP_R;
 }
 
 /** Un paso de la bola sobre el hoyo, en sub-pasos; null si no ha pasado por la boca. */
 function cupStep(course, ball, dt) {
-  const [hx, hz] = course.cup;
+  const hx = course.cup[0], hz = course.cup[1];
   // de dónde viene en este paso (en línea recta hasta donde está ahora)
   const sx = ball.x - ball.vx * dt, sz = ball.z - ball.vz * dt;
   // una bola quieta fuera de la boca no tiene nada que ver con el hoyo

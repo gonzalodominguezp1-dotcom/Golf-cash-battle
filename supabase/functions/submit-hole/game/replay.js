@@ -1,4 +1,4 @@
-import { DT, isMoving, segmentsOf, shotVelocity, step, quantizeShot } from './physics.js';
+import { DT, isMoving, movingPartsReach, newBall, segmentsOf, shotVelocity, step, quantizeShot } from './physics.js';
 
 // Repite un hoyo a partir de los golpes del jugador. El servidor lo usa para
 // calcular los golpes de verdad: el cliente solo manda qué tiro hizo y cuándo.
@@ -41,7 +41,7 @@ export function replayHole(course, shots, { maxStrokes: base = 8, endTick = null
   }
 
   const segs = segmentsOf(course);
-  const ball = { x: course.tee[0], z: course.tee[1], vx: 0, vz: 0 };
+  const ball = newBall(course.tee[0], course.tee[1]);
   const dist = () => Math.sqrt((ball.x - course.cup[0]) * (ball.x - course.cup[0]) + (ball.z - course.cup[1]) * (ball.z - course.cup[1]));
   const end = timed ? endTick - 1 : shots[shots.length - 1].tick + SETTLE_TICKS;
   const timeout = () => ({ ok: true, strokes: maxStrokes, sunk: false, sunkTick: null, timedOut: true, distance: dist(), waits });
@@ -58,13 +58,18 @@ export function replayHole(course, shots, { maxStrokes: base = 8, endTick = null
       ball.vz = v.vz;
       next++;
     }
-    const wasMoving = isMoving(ball);
+    const wasMoving = isMoving(ball), x = ball.x, z = ball.z;
     const r = step(course, segs, ball, (tick + 1) * DT, DT);
     if (r.sunk) {
       if (next < shots.length) return fail('shots_after_sunk');
       return { ok: true, strokes: shots.length, sunk: true, sunkTick: tick + 1, timedOut: false, distance: 0, waits };
     }
     if (wasMoving && !isMoving(ball)) restSince = tick + 1;
+    // parada, sin que este paso la haya tocado y sin nada móvil a su alcance: seguirá igual hasta el próximo golpe. Se
+    // salta la espera (la mayor parte de los pasos de un hoyo) y el resultado es el mismo
+    if (!wasMoving && !isMoving(ball) && ball.x === x && ball.z === z && !movingPartsReach(course, x, z)) {
+      tick = Math.min(next < shots.length ? shots[next].tick : Infinity, end + 1) - 1;
+    }
     if (next === shots.length && wasMoving && !isMoving(ball)) {
       // la bola se ha parado tras el último golpe
       if (shots.length >= maxStrokes) return { ok: true, strokes: maxStrokes, sunk: false, sunkTick: null, timedOut: false, distance: dist(), waits };

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { weldVertices } from './batch.js';
 import { applyWind } from './assets/wind.js';
 
 // Decorado "suave" para los temas con lushEnv: copas redondas y abultadas con
@@ -19,7 +20,7 @@ import { applyWind } from './assets/wind.js';
 function smoothBlob(geo, rng, amount, freq = 2.2) {
   geo.deleteAttribute('normal');
   geo.deleteAttribute('uv');
-  geo = mergeVertices(geo);
+  geo = weldVertices(geo);
   const waves = Array.from({ length: 5 }, () => {
     const d = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).normalize();
     return { d, f: freq * (0.7 + rng() * 0.8), ph: rng() * 6.28 };

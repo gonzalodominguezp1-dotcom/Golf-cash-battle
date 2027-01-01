@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BARS, HARMONY, LOOP_SECONDS, LOOP_STEPS, MELODY, SCALE, STEP_SECONDS, STEPS_PER_BAR, buildScore, loopFrames } from '../src/game/audio/fortalezaScore.js';
-import { MUSIC_RATE, renderFortalezaLayers } from '../src/game/audio/fortalezaSynth.js';
+import { MUSIC_RATE } from '../src/game/audio/fortalezaSynth.js';
 import { FORTALEZA_SFX } from '../src/game/audio/fortalezaSfx.js';
 import { AMBIENTE, AMBIENT_RATE } from '../src/game/audio/fortalezaSonidos.js';
 import { cercaDeLaCima, lugar } from '../src/game/audio/fortalezaZonas.js';
@@ -37,31 +37,6 @@ test('partitura: 20 compases lentos, dentro del bucle, en do menor y con silenci
     bar.forEach(([s, l], k) => { sung += l; assert.ok(s + l <= (bar[k + 1]?.[0] ?? STEPS_PER_BAR), `compás ${i + 1}: el canto se pisa`); });
   });
   assert.ok(sung / LOOP_STEPS > 0.5 && sung / LOOP_STEPS < 0.9, `canto ${sung / LOOP_STEPS}`);
-});
-
-const layers = await renderFortalezaLayers();
-
-test('música: dos capas del mismo largo, sin saturar, al volumen del Barco, y la cima la hace crecer', () => {
-  const { vigilia, cima } = layers, full = vigilia.map((v, i) => v + cima[i]);
-  assert.equal(vigilia.length, loopFrames(MUSIC_RATE));
-  assert.equal(cima.length, vigilia.length);
-  assert.ok([vigilia, cima].every((d) => d.every(Number.isFinite)));
-  assert.ok(peak(full) <= 0.901 && peak(vigilia) <= 0.901);
-  assert.ok(Math.abs(rms(full) - 0.14) < 0.01);
-  assert.ok(rms(vigilia) > 0.06, 'la vigilia se oye sola');
-  assert.ok(rms(full) > rms(vigilia) * 1.35, 'la cima sube la intensidad');
-  assert.ok(rms(above(vigilia, MUSIC_RATE, 300)) > 0.03, 'se oye en el altavoz de un móvil');
-  for (let i = 0; i + 11025 <= vigilia.length; i += 11025) assert.ok(rms(vigilia, i, i + 11025) > 0.015, `muda en ${(i / MUSIC_RATE).toFixed(1)} s`);
-});
-
-test('música: el bucle no tiene costura', () => {
-  for (const [name, d] of Object.entries(layers)) {
-    const jumps = d.map((v, i) => Math.abs(v - d[(i + d.length - 1) % d.length]));
-    const beats = Array.from({ length: LOOP_STEPS }, (_, k) => { let m = 0; const at = Math.round(k * STEP_SECONDS * MUSIC_RATE); for (let i = 0; i < 40; i++) m = Math.max(m, jumps[(at + i) % d.length]); return m; });
-    assert.ok(beats[0] <= Math.max(...beats.slice(1)), `${name}: salto en la costura`);
-    const w = 4410, tail = rms(d, d.length - w), head = rms(d, 0, w);
-    assert.ok(tail > 0.25 * head && head > 0.25 * tail, `${name}: ${tail.toFixed(3)} ${head.toFixed(3)}`);
-  }
 });
 
 // ---------- efectos y ambiente ----------
@@ -213,6 +188,39 @@ const audio = await import('../src/game/audio.js');
 const realTimeout = globalThis.setTimeout;
 const wait = (ms) => new Promise((r) => { realTimeout(r, ms); });
 const until = async (ok) => { for (let i = 0; i < 1500 && !ok(); i++) await wait(20); assert.ok(ok(), 'no llegó'); };
+
+// la música que se mide es la que suena: la calcula audio.js una vez y de ahí salen las dos capas
+audio.unlockAudio();
+audio.setMusic('fortaleza');
+const song = () => started.find((s) => s.loop && s.buffer.length === loopFrames(MUSIC_RATE));
+await until(song);
+const { buffer } = song();
+const layers = { vigilia: buffer.getChannelData(0), cima: buffer.getChannelData(1) };
+audio.stopMusic();
+started.length = 0;
+
+test('música: dos capas del mismo largo, sin saturar, al volumen del Barco, y la cima la hace crecer', () => {
+  const { vigilia, cima } = layers, full = vigilia.map((v, i) => v + cima[i]);
+  assert.equal(vigilia.length, loopFrames(MUSIC_RATE));
+  assert.equal(cima.length, vigilia.length);
+  assert.ok([vigilia, cima].every((d) => d.every(Number.isFinite)));
+  assert.ok(peak(full) <= 0.901 && peak(vigilia) <= 0.901);
+  assert.ok(Math.abs(rms(full) - 0.14) < 0.01);
+  assert.ok(rms(vigilia) > 0.06, 'la vigilia se oye sola');
+  assert.ok(rms(full) > rms(vigilia) * 1.35, 'la cima sube la intensidad');
+  assert.ok(rms(above(vigilia, MUSIC_RATE, 300)) > 0.03, 'se oye en el altavoz de un móvil');
+  for (let i = 0; i + 11025 <= vigilia.length; i += 11025) assert.ok(rms(vigilia, i, i + 11025) > 0.015, `muda en ${(i / MUSIC_RATE).toFixed(1)} s`);
+});
+
+test('música: el bucle no tiene costura', () => {
+  for (const [name, d] of Object.entries(layers)) {
+    const jumps = d.map((v, i) => Math.abs(v - d[(i + d.length - 1) % d.length]));
+    const beats = Array.from({ length: LOOP_STEPS }, (_, k) => { let m = 0; const at = Math.round(k * STEP_SECONDS * MUSIC_RATE); for (let i = 0; i < 40; i++) m = Math.max(m, jumps[(at + i) % d.length]); return m; });
+    assert.ok(beats[0] <= Math.max(...beats.slice(1)), `${name}: salto en la costura`);
+    const w = 4410, tail = rms(d, d.length - w), head = rms(d, 0, w);
+    assert.ok(tail > 0.25 * head && head > 0.25 * tail, `${name}: ${tail.toFixed(3)} ${head.toFixed(3)}`);
+  }
+});
 
 test('audio.js: la música suena en bucle con sus dos capas', async () => {
   audio.unlockAudio();

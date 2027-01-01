@@ -79,26 +79,32 @@ const FRAGMENT = [
 const TAU = Math.PI * 2;
 const lerp = (a, b, k) => a + (b - a) * k;
 
-/** Un bulto: elipsoide (rx, ry, rz) con la mitad de abajo aplanada. `heights` guarda la altura para el degradado. */
-function addPuff(b, at, [rx, ry, rz], sides, rings) {
-  const start = b.pos.length;
-  const profile = [];
+// la esfera de la que salen todos los bultos, una por rejilla
+const balls = new Map();
+function unitBall(sides, rings) {
+  const key = sides * 1000 + rings;
+  if (balls.has(key)) return balls.get(key);
+  const b = new DecorBuilder(), profile = [];
   for (let k = 0; k <= rings + 1; k++) {
     const a = -Math.PI / 2 + (k / (rings + 1)) * Math.PI;
     profile.push([k === 0 || k === rings + 1 ? 0 : Math.cos(a), Math.sin(a)]);
   }
   b.revolve(profile, sides, [0, 0, 0], { color: new THREE.Color(1, 1, 1), glow: 0 });
-  for (let i = start; i < b.pos.length; i += 3) {
-    const [x, y, z] = [b.pos[i], b.pos[i + 1], b.pos[i + 2]];
+  balls.set(key, b.pos);
+  return b.pos;
+}
+
+/** Un bulto: elipsoide (rx, ry, rz) con la mitad de abajo aplanada. Sin color: los de las nubes son del tema. */
+function addPuff(b, at, [rx, ry, rz], sides, rings) {
+  const ball = unitBall(sides, rings), { pos, nor } = b;
+  const n = new THREE.Vector3();
+  for (let i = 0; i < ball.length; i += 3) {
+    const x = ball[i], y = ball[i + 1], z = ball[i + 2];
     const hy = y < 0 ? ry * FLAT : ry;
     // normal suave del elipsoide (la del perfil saldría a facetas)
-    const n = new THREE.Vector3(x / rx, y / hy, z / rz).normalize();
-    b.pos[i] = at[0] + x * rx;
-    b.pos[i + 1] = at[1] + y * hy;
-    b.pos[i + 2] = at[2] + z * rz;
-    b.nor[i] = n.x;
-    b.nor[i + 1] = n.y;
-    b.nor[i + 2] = n.z;
+    n.set(x / rx, y / hy, z / rz).normalize();
+    pos.push(at[0] + x * rx, at[1] + y * hy, at[2] + z * rz);
+    nor.push(n.x, n.y, n.z);
   }
 }
 
@@ -149,7 +155,7 @@ export function makeDecorClouds({ rng, level, style, sunDir = [0, 1, 0], center 
       addPuff(b, [x, ry * FLAT, (r() - 0.5) * size * 0.8], [size * style.stretch, ry, size], sides, rings);
     }
     const top = big * style.height * (1 + FLAT);
-    b.glow = b.glow.map((_, v) => Math.min(1, Math.max(0, b.pos[v * 3 + 1] / top)));
+    for (let v = 1; v < b.pos.length; v += 3) b.glow.push(Math.min(1, Math.max(0, b.pos[v] / top)));
     const geo = b.geometry();
     geo.deleteAttribute('color'); // los colores son uniformes del tema
     const mesh = new THREE.Mesh(geo, material);

@@ -122,7 +122,8 @@ function planRock(rng, opts) {
   const nr = rng();
   const stones = Array.from({ length: ROCK_MAX_STONES }, () => {
     const u = Array.from({ length: STONE_DRAWS }, () => rng());
-    return { u, waves: [0, 1, 2].map((k) => ({ d: new THREE.Vector3(u[8 + k * 4] - 0.5, u[9 + k * 4] - 0.5, u[10 + k * 4] - 0.5).normalize(), f: 2.2 * (0.7 + u[11 + k * 4] * 0.9), ph: u[20 + k] * TAU })) };
+    // las ondas, solo si la piedra entra en la roca
+    return { u, get waves() { return [0, 1, 2].map((k) => ({ d: new THREE.Vector3(u[8 + k * 4] - 0.5, u[9 + k * 4] - 0.5, u[10 + k * 4] - 0.5).normalize(), f: 2.2 * (0.7 + u[11 + k * 4] * 0.9), ph: u[20 + k] * TAU })); } };
   });
   return { variant, mossPick, nr, count: 3 + Math.min(2, Math.floor(nr * 3)), stones };
 }
@@ -262,7 +263,6 @@ function layoutPile(plan) {
 }
 
 const _d = new THREE.Vector3(), _p = new THREE.Vector3();
-const _mid = new THREE.Color(), _light = new THREE.Color();
 /** Punto de la piedra en la dirección unitaria d (en el espacio de la piedra, sin colocar). */
 function stonePoint(st, d, out) {
   let bump = 0;
@@ -283,6 +283,7 @@ const noise3 = (p, st) => {
   return s / 3; // -1..1
 };
 
+let sand = null; // los tres tonos de la arenisca
 /** Triángulos de la piedra en `detail`; devuelve { pos, nor, col } (sin índice) o solo la cuenta. */
 function buildStone(st, detail, palette, mossColor, out) {
   const { pos: unit, key, n } = unitIco(detail);
@@ -310,23 +311,23 @@ function buildStone(st, detail, palette, mossColor, out) {
   nrm.forEach((v) => v.normalize());
   const yMax = Math.max(...pts.map((p) => p.y));
   const yMin = st.q ? Math.min(...pts.map((p) => p.y)) : st.c.y - st.hb;
-  const stone = new THREE.Color(palette.stone);
+  const stone = new THREE.Color(palette.stone), c = new THREE.Color();
+  if (palette.strata && !sand) sand = { dark: new THREE.Color(SAND.dark), mid: new THREE.Color(SAND.mid), light: new THREE.Color(SAND.light) };
   const shade = (p, nn, out2) => {
     const q = _p.copy(p).sub(st.c);
-    const r = 1 + 0.07 * noise3(q, st) + st.tint;
-    let c;
+    const grain = noise3(q, st), r = 1 + 0.07 * grain + st.tint;
     if (palette.strata) {
       // estratos horizontales suaves: bandas por altura (en el espacio de la roca) con el borde ondulado por el ruido
-      const wave = Math.sin((p.y / STRATA_PERIOD + 0.25 * noise3(q, st)) * TAU);
+      const wave = Math.sin((p.y / STRATA_PERIOD + 0.25 * grain) * TAU);
       const wave2 = Math.sin((p.y / (STRATA_PERIOD * 0.37) + 0.5 * st.patch) * TAU);
       const band = Math.max(0, Math.min(1, 0.5 + 0.3 * wave + 0.1 * wave2));
-      c = new THREE.Color(SAND.dark).lerp(_mid.set(SAND.mid), Math.min(1, band * 2)).lerp(_light.set(SAND.light), Math.max(0, band * 2 - 1));
+      c.copy(sand.dark).lerp(sand.mid, Math.min(1, band * 2)).lerp(sand.light, Math.max(0, band * 2 - 1));
       c.multiplyScalar(r);
-      c.lerp(_light, 0.12 * smooth(0, 1.4, p.y)); // más claro arriba
-    } else c = stone.clone().multiplyScalar(r);
+      c.lerp(sand.light, 0.12 * smooth(0, 1.4, p.y)); // más claro arriba
+    } else c.copy(stone).multiplyScalar(r);
     if (mossColor) {
       // musgo arriba (normal hacia arriba) con manchas: algo de ruido mueve el borde
-      const w = smooth(0.4, 0.78, nn.y + 0.2 * noise3(q, st));
+      const w = smooth(0.4, 0.78, nn.y + 0.2 * grain);
       c.lerp(mossColor, 0.95 * w);
     }
     // base oscura donde toca el suelo
@@ -334,18 +335,20 @@ function buildStone(st, detail, palette, mossColor, out) {
     c.multiplyScalar(0.5 + 0.5 * smooth(0, 0.42, t));
     return out2.copy(c);
   };
-  const col = new THREE.Color();
-  for (let i = 0; i < count * 3; i++) {
-    const p = P[i];
-    let nn = nrm[key[i]];
-    out.pos.push(p.x, p.y, p.z);
+  // normal y color de cada vértice: los mismos en las seis caras que lo comparten
+  const look = pts.map((p, k) => {
+    let nn = nrm[k];
     // la base plana (bajo tierra) no mira hacia abajo: así la losa fina no tiene saltos de 180 grados en el borde
     if (p.y <= yMin + 1e-5 && nn.y < -0.25) {
       _p.set(p.x - st.c.x, 0, p.z - st.c.z);
       nn = _p.lengthSq() > 1e-8 ? _p.normalize().setY(-0.25).normalize().clone() : nn;
     }
+    return { nn, col: shade(p, nn, new THREE.Color()) };
+  });
+  for (let i = 0; i < count * 3; i++) {
+    const p = P[i], { nn, col } = look[key[i]];
+    out.pos.push(p.x, p.y, p.z);
     out.nor.push(nn.x, nn.y, nn.z);
-    shade(p, nn, col);
     out.col.push(col.r, col.g, col.b);
   }
   return count;

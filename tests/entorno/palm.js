@@ -5,25 +5,18 @@ import * as THREE from 'three';
 const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
-const { buildEnvironment, makeNaturePalm, makeTree, palmPaletteOpts, PALM_SCALE } = await import('../src/game/render/environment.js');
-const { makePalm, palmMaterials } = await import('../src/game/render/assets/palm.js');
-const { ANTES: COURSES } = await import('./helpers/catalog.js');
-const { THEMES } = await import('../src/game/themes.js');
-const { seededRng } = await import('../src/lab/assetRegistry.js');
+const { makeNaturePalm, makeTree, palmPaletteOpts, PALM_SCALE } = await import('../../src/game/render/environment.js');
+const { makePalm, palmMaterials } = await import('../../src/game/render/assets/palm.js');
+const { ANTES: COURSES } = await import('../helpers/catalog.js');
+const { THEMES } = await import('../../src/game/themes.js');
+const { still } = await import('../helpers/entorno.js');
+const { seededRng } = await import('../../src/lab/assetRegistry.js');
 
 function lcg(seed) {
   let s = seed;
   const f = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   f.state = () => s;
   return f;
-}
-function build(course) {
-  const scene = new THREE.Scene();
-  const rng = lcg(7);
-  buildEnvironment(scene, course, THEMES[course.theme], rng);
-  const meshes = [];
-  scene.traverse((o) => o.isMesh && meshes.push(o));
-  return { scene, rng, meshes };
 }
 const usesPalm = (meshes) => {
   const m = palmMaterials();
@@ -34,11 +27,11 @@ const natural = COURSES.filter((c) => THEMES[c.theme]?.trees?.includes('palm') &
 
 test('entorno natural: los temas con palmera la construyen con palm.js', () => {
   assert.ok(natural.length >= 1);
-  for (const c of natural) assert.ok(usesPalm(build(c).meshes), `${c.name} (${c.theme})`);
+  for (const c of natural) assert.ok(usesPalm(still(c).meshes), `${c.name} (${c.theme})`);
 });
 
 test('entorno: temas sin palmera y neón no llevan palmera nueva', () => {
-  for (const c of COURSES.filter((c) => !THEMES[c.theme]?.trees?.includes('palm') || THEMES[c.theme].neon)) assert.ok(!usesPalm(build(c).meshes), c.name);
+  for (const c of COURSES.filter((c) => !THEMES[c.theme]?.trees?.includes('palm') || THEMES[c.theme].neon)) assert.ok(!usesPalm(still(c).meshes), c.name);
 });
 
 test('palmera del decorado: gasta 3 tiradas siempre, sea cual sea la calidad', () => {

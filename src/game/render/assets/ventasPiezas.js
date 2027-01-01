@@ -54,9 +54,9 @@ export const VENTAS_BUDGET = {
 /** Ruido de valor que se repite cada `per` celdas. */
 function noise(x, y, per = 1e6, seed = 0) {
   const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
-  const at = (i, j) => hash((((ix + i) % per) + per) % per + seed * 13, (((iy + j) % per) + per) % per);
+  const x0 = ((ix % per) + per) % per + seed * 13, x1 = (((ix + 1) % per) + per) % per + seed * 13, y0 = ((iy % per) + per) % per, y1 = (((iy + 1) % per) + per) % per;
   const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-  return mix(mix(at(0, 0), at(1, 0), u), mix(at(0, 1), at(1, 1), u), v);
+  return mix(mix(hash(x0, y0), hash(x1, y0), u), mix(hash(x0, y1), hash(x1, y1), u), v);
 }
 const fbm = (x, y, per, oct = 3, seed = 0) => {
   let s = 0, a = 0.5, n = 0;

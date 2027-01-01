@@ -39,6 +39,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [Retirar los mapas más sencillos](ftd/retirar-mapas-simples.md): fuera ocho hoyos; quedan 11, 8 en el sorteo.
 - [Música de los mapas](ftd/musica-mapas.md): siete pistas grabadas, cinco por código y grada más alta en El Gran Estadio (en curso).
 - [Banderín con el logo en todos los mapas](ftd/banderin-logo-todos-los-mapas.md): sin telas lisas ni a cuadros; fotos de Mapas regeneradas.
+- [Suite de tests en menos de 30 s](ftd/suite-rapida.md): de 188 a unos 29 s sin quitar pruebas; lanzador propio.
 
 ## Gobierno y normas
 

@@ -19,6 +19,13 @@ const MAKERS = {
   cactus: (seed, level = 'medium', opts = {}) => makeCactus(seededRng(seed), level, opts),
   dead: (seed, level = 'medium', opts = {}) => makeDeadTree(seededRng(seed), level, opts),
 };
+// los tests que solo miden el pino nevado comparten el mismo (los que lo juntan, lo liberan o comparan dos lo hacen con MAKERS)
+const pines = new Map();
+const snowPine = (seed, level, opts) => {
+  const key = `${seed}|${level}|${JSON.stringify(opts)}`;
+  if (!pines.has(key)) pines.set(key, MAKERS.snow(seed, level, opts));
+  return pines.get(key);
+};
 const VARIANTS = { snow: SNOW_PINE_VARIANTS, cactus: CACTUS_VARIANTS, dead: DEAD_TREE_VARIANTS };
 const INFO = { snow: 'snowPine', cactus: 'cactus', dead: 'deadTree' };
 const DRAW_CALLS = { snow: 2, cactus: 1, dead: 1 };
@@ -37,7 +44,7 @@ test('presupuesto: 250 / 600 / 1200 triángulos por calidad en todas las variant
     for (const level of LEVELS) {
       for (let variant = 0; variant < VARIANTS[name]; variant++) {
         for (const seed of SEEDS) {
-          const g = mk(seed, level, { variant });
+          const g = name === 'snow' ? snowPine(seed, level, { variant }) : mk(seed, level, { variant });
           const n = tris(g);
           assert.ok(n <= SPECIAL_BUDGET[level], `${name} ${level} v${variant} s${seed}: ${n} tri`);
           assert.ok(n >= SPECIAL_BUDGET[level] * 0.4, `${name} ${level} v${variant} s${seed}: solo ${n} tri`);
@@ -103,28 +110,28 @@ test('sin NaN, normales unitarias, caras hacia fuera y atributos de viento compl
           assert.equal(g.userData.swayRoot, true);
           for (const m of meshesOf(g)) {
             const at = m.geometry.attributes;
-            for (const [k, a] of Object.entries(at)) for (const v of a.array) assert.ok(Number.isFinite(v), `${name} ${level} v${variant} s${seed} ${k} NaN`);
+            for (const [k, a] of Object.entries(at)) for (const v of a.array) if (!Number.isFinite(v)) assert.fail(`${name} ${level} v${variant} s${seed} ${k} NaN`);
             for (const k of WIND_ATTRS) assert.equal(at[k]?.itemSize, WIND_ATTR_SIZES[k], `falta ${k}`);
             assert.ok(at.color && at.normal);
             assert.equal(at.uv, undefined);
             for (let i = 0; i < at.normal.count; i++) {
               const l = Math.hypot(at.normal.getX(i), at.normal.getY(i), at.normal.getZ(i));
-              assert.ok(Math.abs(l - 1) < 1e-4, `${name} normal ${l}`);
+              if (!(Math.abs(l - 1) < 1e-4)) assert.fail(`${name} normal ${l}`);
             }
-            const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3();
+            const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(), M = new THREE.Vector3();
             let bad = 0;
             for (let i = 0; i < at.position.count; i += 3) {
               A.fromBufferAttribute(at.position, i);
               B.fromBufferAttribute(at.position, i + 1).sub(A);
               C.fromBufferAttribute(at.position, i + 2).sub(A);
               N.set(0, 0, 0);
-              for (let k = 0; k < 3; k++) N.add(new THREE.Vector3().fromBufferAttribute(at.normal, i + k));
+              for (let k = 0; k < 3; k++) N.add(M.fromBufferAttribute(at.normal, i + k));
               if (B.cross(C).dot(N) < -1e-9) bad++;
             }
             assert.equal(bad, 0, `${name} ${level} v${variant} s${seed}: ${bad} caras del revés`);
             // sway = altura del vértice; la nieve lleva la de la falda que cubre (hasta 12 cm de diferencia: gorra, grosor, borde que cae)
             const from = name === 'snow' && m.material === pineMaterials().canopy ? g.userData.snowPine.snowFrom : at.sway.count;
-            for (let i = 0; i < at.sway.count; i++) assert.ok(Math.abs(at.sway.getX(i) - Math.max(0, at.position.getY(i))) < (i < from ? 1e-5 : 0.12), `sway ${i}`);
+            for (let i = 0; i < at.sway.count; i++) if (!(Math.abs(at.sway.getX(i) - Math.max(0, at.position.getY(i))) < (i < from ? 1e-5 : 0.12))) assert.fail(`sway ${i}`);
           }
         }
       }
@@ -151,7 +158,7 @@ test('pino nevado: la nieve cubre solo caras que miran hacia arriba y es blanca 
   for (const level of LEVELS) {
     for (let variant = 0; variant < SNOW_PINE_VARIANTS; variant++) {
       for (const seed of SEEDS.slice(0, 8)) {
-        const g = MAKERS.snow(seed, level, { variant });
+        const g = snowPine(seed, level, { variant });
         const info = g.userData.snowPine;
         assert.ok(info.snowTriangles >= info.tiers.length * 6, `${level} v${variant}: ${info.snowTriangles} triángulos de nieve`);
         assert.equal(info.pineTriangles + info.snowTriangles, info.triangles);
@@ -296,7 +303,9 @@ function anchors({ V, from }) {
   for (let i = from; i < V.length; i++) {
     let best = -1, bd = Infinity;
     for (const j of byTier.get(V[i].p1) ?? []) {
-      const d = Math.hypot(V[i].x - V[j].x, V[i].y - V[j].y, V[i].z - V[j].z);
+      const dx = V[i].x - V[j].x, dy = V[i].y - V[j].y;
+      if (dx >= bd || dx <= -bd || dy >= bd || dy <= -bd) continue; // ya está más lejos que el mejor
+      const d = Math.hypot(dx, dy, V[i].z - V[j].z);
       if (d < bd) (bd = d), (best = j);
     }
     out.push({ i, j: best, d: bd });
@@ -357,7 +366,7 @@ test('pino nevado con el viento máximo: la nieve se mueve con las agujas que cu
   for (const level of LEVELS) {
     for (let variant = 0; variant < SNOW_PINE_VARIANTS; variant++) {
       for (const seed of SEEDS.slice(0, 6)) {
-        const rig = canopyRig(MAKERS.snow(seed, level, { variant }));
+        const rig = canopyRig(snowPine(seed, level, { variant }));
         const pairs = anchors(rig);
         assert.ok(pairs.length > 40, 'sin nieve');
         for (const { i, j, d } of pairs) {
@@ -386,7 +395,7 @@ test('pino nevado: ningún vértice de nieve queda hundido bajo las agujas y tod
     for (let variant = 0; variant < SNOW_PINE_VARIANTS; variant++) {
       let hits = 0, total = 0;
       for (const seed of seeds) {
-        const rig = canopyRig(MAKERS.snow(seed, level, { variant }));
+        const rig = canopyRig(snowPine(seed, level, { variant }));
         total += rig.V.length - rig.from;
         for (const { i, gap } of staticGaps(rig)) {
           hits++;
@@ -440,6 +449,8 @@ function interiorSink({ V, from }) {
       const x = u * S[0].x + v * S[1].x + w * S[2].x, z = u * S[0].z + v * S[1].z + w * S[2].z, y = u * S[0].y + v * S[1].y + w * S[2].y;
       let best = null;
       for (const [a, b, c] of tris.get(S[0].p1) ?? []) {
+        // fuera de su caja no cae en el triángulo
+        if (x < Math.min(a.x, b.x, c.x) - 1e-3 || x > Math.max(a.x, b.x, c.x) + 1e-3 || z < Math.min(a.z, b.z, c.z) - 1e-3 || z > Math.max(a.z, b.z, c.z) + 1e-3) continue;
         const den = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
         if (Math.abs(den) < 1e-9) continue;
         const l1 = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / den, l2 = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / den, l3 = 1 - l1 - l2;
@@ -466,7 +477,7 @@ test('pino nevado: el interior de cada triángulo de nieve no se hunde bajo las 
       let n = 0;
       for (let variant = 0; variant < SNOW_PINE_VARIANTS; variant++) {
         for (const seed of budget === undefined ? SINK_SEEDS : SINK_SEEDS.slice(0, 10)) {
-          const rig = canopyRig(MAKERS.snow(seed, level, { variant, budget }));
+          const rig = canopyRig(snowPine(seed, level, { variant, budget }));
           const r = interiorSink(rig);
           n += r.n;
           assert.ok(r.worst <= INTERIOR_SINK, `${level} v${variant} s${seed} presupuesto ${budget ?? 'normal'}: el interior de la nieve se hunde ${(r.worst * 1000).toFixed(1)} mm bajo las agujas`);
@@ -539,7 +550,7 @@ test('pino nevado con el viento máximo: el verde no asoma a través de la nieve
   for (const level of LEVELS) {
     for (let variant = 0; variant < SNOW_PINE_VARIANTS; variant++) {
       for (const seed of SEEDS.slice(0, 6)) {
-        const { V, from } = canopyRig(MAKERS.snow(seed, level, { variant }));
+        const { V, from } = canopyRig(snowPine(seed, level, { variant }));
         for (const [[dx, dz], az, t0] of WIND_VIEWS) {
           const [t, st] = stateOf(dx, dz, t0);
           const D = windy(V, t, st);
@@ -566,7 +577,7 @@ test('pino nevado: el reparto entre agujas y nieve aprovecha el presupuesto y la
     let used = 0, n = 0;
     for (let variant = 0; variant < SNOW_PINE_VARIANTS; variant++) {
       for (const seed of SEEDS.slice(0, 12)) {
-        const g = MAKERS.snow(seed, level, { variant });
+        const g = snowPine(seed, level, { variant });
         const info = g.userData.snowPine;
         assert.equal(info.overBudget, false);
         assert.equal(info.snowDetail.match, true, `${level} v${variant} s${seed}: la nieve no repite la malla de las agujas con el presupuesto normal`);
@@ -583,7 +594,7 @@ test('pino nevado: el reparto entre agujas y nieve aprovecha el presupuesto y la
     for (const budget of [60, 110, 130, 160, 250, 400]) {
       for (let variant = 0; variant < SNOW_PINE_VARIANTS; variant++) {
         for (const seed of SEEDS.slice(0, 4)) {
-          const info = MAKERS.snow(seed, level, { variant, budget }).userData.snowPine;
+          const info = snowPine(seed, level, { variant, budget }).userData.snowPine;
           if (info.overBudget) assert.ok(info.triangles > budget && info.snowDetail.R === 1 && info.snowDetail.m === 1, `${level} ${budget}: avisa sin haber llegado al último escalón`);
           else assert.ok(info.triangles <= budget, `${level} v${variant} s${seed}: ${info.triangles} triángulos con presupuesto ${budget}`);
           rungs.add(`${level}:${info.snowDetail.match ? 'match' : 'm1'}:R${info.snowDetail.R}${info.snowDetail.lip ? 'lip' : ''}`);

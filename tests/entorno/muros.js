@@ -6,14 +6,15 @@ import * as THREE from 'three';
 const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
-const { buildCourse, wallBlocksBall, wallFamilyOf, WALL_FAMILY } = await import('../src/game/render/course.js');
-const { COURSE_SLOTS } = await import('../src/game/courses.js');
-const { ANTES: COURSES } = await import('./helpers/catalog.js');
-const { THEMES } = await import('../src/game/themes.js');
-const { WALL_HALF, inPit, wallSegmentsOf } = await import('../src/game/physics.js');
-const { WALL_BODY_H_NEW, WALL_BODY_H_OLD } = await import('../src/game/render/assets/wallsCommon.js');
-const { setQuality, quality } = await import('../src/game/render/quality.js');
-const { treeLevel } = await import('../src/game/render/assets/treeKit.js');
+const { buildCourse, wallBlocksBall, wallFamilyOf, WALL_FAMILY } = await import('../../src/game/render/course.js');
+const { COURSE_SLOTS } = await import('../../src/game/courses.js');
+const { ANTES: COURSES } = await import('../helpers/catalog.js');
+const { THEMES } = await import('../../src/game/themes.js');
+const { WALL_HALF, inPit, wallSegmentsOf } = await import('../../src/game/physics.js');
+const { WALL_BODY_H_NEW, WALL_BODY_H_OLD } = await import('../../src/game/render/assets/wallsCommon.js');
+const { setQuality, quality } = await import('../../src/game/render/quality.js');
+const { still } = await import('../helpers/pista.js');
+const { treeLevel } = await import('../../src/game/render/assets/treeKit.js');
 
 const ALL = COURSES;
 
@@ -91,7 +92,7 @@ const drawnSegments = (c) => wallSegmentsOf(c).filter(([[ax, az], [bx, bz]]) => 
 
 test('muros: cada hoyo construye un muro de su familia por segmento, con el material del módulo', () => {
   for (const c of ALL) {
-    const { scene } = view(c);
+    const { scene } = still(c);
     const fam = EXPECTED[c.wallTheme ?? c.theme]; // el mapa puede pedir los muros de otro tema (Templo: beach)
     const groups = wallGroups(scene);
     assert.equal(groups.length, drawnSegments(c).length, `${c.name}: un muro por segmento`);
@@ -109,7 +110,7 @@ test('muros: cada hoyo construye un muro de su familia por segmento, con el mate
 
 test('muros: cada muro va de un extremo al otro de su segmento (WALL_HALF de más) y a la altura nueva', () => {
   for (const c of ALL) {
-    const { scene } = view(c);
+    const { scene } = still(c);
     const segs = drawnSegments(c);
     assert.equal(wallGroups(scene).length, segs.length, c.name);
     wallGroups(scene).forEach((g, i) => {
@@ -267,21 +268,21 @@ test('muros sin golpe (piedra, valla, volcán): hitWall no lanza', () => {
 
 test('determinismo: el mismo hoyo da los mismos muros', () => {
   for (const c of ALL) {
-    const a = wallGroups(view(c).scene), b = wallGroups(view(c).scene);
+    const a = wallGroups(still(c).scene), b = wallGroups(view(c).scene);
     assert.ok(a.length > 0 && a.length === b.length, c.name);
     a.forEach((g, i) => {
-      const pa = meshesOf(g).map((m) => Array.from(m.geometry.attributes.position.array));
-      const pb = meshesOf(b[i]).map((m) => Array.from(m.geometry.attributes.position.array));
+      const pa = meshesOf(g).map((m) => m.geometry.attributes.position.array);
+      const pb = meshesOf(b[i]).map((m) => m.geometry.attributes.position.array);
       assert.deepEqual(pa, pb, `${c.name} #${i}`);
     });
   }
 });
 
 test('relieve: los muros siguen el césped (la Herradura y el Molino del Prado)', async () => {
-  const { groundHeight } = await import('../src/game/render/terrain.js');
+  const { groundHeight } = await import('../../src/game/render/terrain.js');
   // (salvo los hoyos cuyo modelo trae sus propios muros: los del motor no se ven)
   for (const c of ALL.filter((c) => ((c.slopes ?? []).length || (c.mounds ?? []).length) && !c.model?.hide?.includes('walls'))) {
-    const { scene } = view(c);
+    const { scene } = still(c);
     assert.ok(wallGroups(scene).length > 0, c.name);
     for (const g of wallGroups(scene)) {
       g.updateMatrixWorld(true);

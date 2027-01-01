@@ -20,13 +20,13 @@ const LEVELS = ['low', 'medium', 'high'];
 const NAMES = /^(back-volcano|back-volcano-glow|lanterns|lantern-halos|torches|torch-fire|festoon|stars|decor-clouds|decor-mountains|motes-.+)$/;
 const courseOf = (id) => COURSES.find((c) => c.theme === id) ?? COURSES.find((c) => c.theme === 'sunset');
 
-function build(id, level, { theme = THEMES[id], seed = 4242, course = courseOf(id) } = {}) {
+function build(id, level, { theme = THEMES[id], seed = 4242, course = courseOf(id), ground = false } = {}) {
   const prev = isAutoQuality() ? null : getQuality();
   setQuality(level);
   try {
     let s = seed, draws = 0;
     const scene = new THREE.Scene();
-    const env = buildEnvironment(scene, course, theme, () => (draws++, (s = (s * 16807) % 2147483647) / 2147483647));
+    const env = buildEnvironment(scene, course, theme, () => (draws++, (s = (s * 16807) % 2147483647) / 2147483647), { plants: false, rocks: ground, ground }); // aquí no se miran (ver entorno-sin-plantas)
     const decor = {}, rest = [], lights = [];
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
@@ -46,7 +46,7 @@ function build(id, level, { theme = THEMES[id], seed = 4242, course = courseOf(i
 const full = new Map();
 const shared = (id, level) => {
   const key = `${id}|${level}`;
-  if (!full.has(key)) full.set(key, build(id, level));
+  if (!full.has(key)) full.set(key, build(id, level, { ground: true }));
   return full.get(key);
 };
 
@@ -255,7 +255,7 @@ test('rng: nubes, estrellas y motas no cambian el total de tiradas (guirnalda, a
     // el árbol muerto de la mansión tampoco: es el árbol de rebote del hoyo (sin él sale un roble en su sitio)
     if (theme.decor?.deadTree) decor.deadTree = theme.decor.deadTree;
     for (const level of LEVELS) {
-      const full = shared(id, level), bare = build(id, level, { theme: { ...theme, decor } });
+      const full = shared(id, level), bare = build(id, level, { theme: { ...theme, decor }, ground: true });
       // las montañas de jungle y glacier ocupan las 96 de antes (no cuentan); las de los temas sin fondo gastan una
       const mountainDraw = theme.decor?.mountains && !theme.mountains ? 1 : 0;
       assert.equal(full.draws - bare.draws, ['festoon', 'torches', 'backVolcano'].filter((k) => theme.decor?.[k]).length + mountainDraw, `${id} ${level}`);

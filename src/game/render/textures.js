@@ -293,6 +293,7 @@ function normalMapFromHeight(h, n, strength) {
   c.width = c.height = n;
   const g = c.getContext('2d');
   const out = g.createImageData(n, n);
+  const px = out.data;
   const at = (x, y) => h[((y + n) % n) * n + ((x + n) % n)];
   const k = strength * (n / 256);
   for (let y = 0; y < n; y++) {
@@ -300,10 +301,10 @@ function normalMapFromHeight(h, n, strength) {
       const dx = (at(x + 1, y) - at(x - 1, y)) * k, dy = (at(x, y + 1) - at(x, y - 1)) * k;
       const len = Math.hypot(dx, dy, 1);
       const o = (y * n + x) * 4;
-      out.data[o] = ((-dx / len) * 0.5 + 0.5) * 255;
-      out.data[o + 1] = ((dy / len) * 0.5 + 0.5) * 255;
-      out.data[o + 2] = ((1 / len) * 0.5 + 0.5) * 255;
-      out.data[o + 3] = 255;
+      px[o] = ((-dx / len) * 0.5 + 0.5) * 255;
+      px[o + 1] = ((dy / len) * 0.5 + 0.5) * 255;
+      px[o + 2] = ((1 / len) * 0.5 + 0.5) * 255;
+      px[o + 3] = 255;
     }
   }
   g.putImageData(out, 0, 0);

@@ -6,11 +6,12 @@ import * as THREE from 'three';
 const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
-const { buildEnvironment, courseBounds } = await import('../src/game/render/environment.js');
-const { grassMaterial, grassMixOf, GRASS_CLEAR, GRASS_MAX_CALLS } = await import('../src/game/render/assets/grass.js');
-const { ANTES: COURSES } = await import('./helpers/catalog.js');
-const { THEMES } = await import('../src/game/themes.js');
-const { floraOf } = await import('../src/game/render/flora.js');
+const { buildEnvironment, courseBounds } = await import('../../src/game/render/environment.js');
+const { grassMaterial, grassMixOf, GRASS_CLEAR, GRASS_MAX_CALLS } = await import('../../src/game/render/assets/grass.js');
+const { ANTES: COURSES } = await import('../helpers/catalog.js');
+const { THEMES } = await import('../../src/game/themes.js');
+const { sueloDe, sueloQuieto } = await import('../helpers/entorno.js');
+const { floraOf } = await import('../../src/game/render/flora.js');
 
 function lcg(seed) {
   let s = seed;
@@ -18,10 +19,8 @@ function lcg(seed) {
   f.state = () => s;
   return f;
 }
-function build(course) {
-  const scene = new THREE.Scene();
-  const rng = lcg(7);
-  const env = buildEnvironment(scene, course, THEMES[course.theme], rng);
+const build = (...args) => look(sueloDe(...args));
+function look({ scene, rng, env }) {
   const grass = [];
   scene.traverse((o) => o.isInstancedMesh && o.name.startsWith('grass-') && grass.push(o));
   return { scene, rng, env, grass };
@@ -34,7 +33,7 @@ const positions = (meshes) => meshes.flatMap((m) => Array.from({ length: m.count
 test('entorno natural: los temas con hierba construyen el césped nuevo (una malla por especie)', () => {
   assert.ok(natural.length >= 3);
   for (const c of natural) {
-    const { grass } = build(c);
+    const { grass } = look(sueloQuieto(c));
     assert.ok(grass.length >= 1 && grass.length <= GRASS_MAX_CALLS, `${c.name} (${c.theme}): ${grass.length} mallas`);
     assert.ok(grass.every((m) => m.material === grass[0].material), `${c.name}: un solo material`);
   }
@@ -55,7 +54,7 @@ test('césped: ninguna mata sobre la pista ni sobre el tee', () => {
   for (const c of natural) {
     const bounds = courseBounds(c);
     const [tx, tz] = c.tee;
-    const pts = positions(build(c).grass);
+    const pts = positions(look(sueloQuieto(c)).grass);
     assert.ok(pts.length > 100, `${c.name}: ${pts.length} matas`);
     for (const [, x, , z] of pts) {
       const d = Math.hypot(Math.max(bounds.minX - x, 0, x - bounds.maxX), Math.max(bounds.minZ - z, 0, z - bounds.maxZ));

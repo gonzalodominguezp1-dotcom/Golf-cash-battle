@@ -6,11 +6,12 @@ import * as THREE from 'three';
 const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
-const { buildEnvironment, makeNaturePine, makeTree, pinePaletteOpts, PINE_SCALE } = await import('../src/game/render/environment.js');
-const { makePine, pineMaterials } = await import('../src/game/render/assets/pine.js');
-const { ANTES: COURSES } = await import('./helpers/catalog.js');
-const { THEMES } = await import('../src/game/themes.js');
-const { seededRng } = await import('../src/lab/assetRegistry.js');
+const { makeNaturePine, makeTree, pinePaletteOpts, PINE_SCALE } = await import('../../src/game/render/environment.js');
+const { makePine, pineMaterials } = await import('../../src/game/render/assets/pine.js');
+const { ANTES: COURSES } = await import('../helpers/catalog.js');
+const { THEMES } = await import('../../src/game/themes.js');
+const { still } = await import('../helpers/entorno.js');
+const { seededRng } = await import('../../src/lab/assetRegistry.js');
 
 function lcg(seed) {
   let s = seed;
@@ -18,27 +19,19 @@ function lcg(seed) {
   f.state = () => s;
   return f;
 }
-function build(course) {
-  const scene = new THREE.Scene();
-  const rng = lcg(7);
-  buildEnvironment(scene, course, THEMES[course.theme], rng);
-  const meshes = [];
-  scene.traverse((o) => o.isMesh && meshes.push(o));
-  return { scene, rng, meshes };
-}
 const usesPine = (meshes) => meshes.some((o) => o.material === pineMaterials().canopy);
 const natural = COURSES.filter((c) => THEMES[c.theme]?.trees?.includes('pine') && !THEMES[c.theme].neon);
 const neon = COURSES.filter((c) => THEMES[c.theme]?.neon);
 
 test('entorno natural: los temas con pino lo construyen con pine.js', () => {
   assert.ok(natural.length >= 3);
-  for (const c of natural) assert.ok(usesPine(build(c).meshes), `${c.name} (${c.theme})`);
+  for (const c of natural) assert.ok(usesPine(still(c).meshes), `${c.name} (${c.theme})`);
 });
 
 test('entorno neón y temas sin pino: no llevan pino nuevo', () => {
   assert.ok(neon.length >= 1);
-  for (const c of neon) assert.ok(!usesPine(build(c).meshes), c.name);
-  for (const c of COURSES.filter((c) => !THEMES[c.theme]?.trees?.includes('pine'))) assert.ok(!usesPine(build(c).meshes), c.name);
+  for (const c of neon) assert.ok(!usesPine(still(c).meshes), c.name);
+  for (const c of COURSES.filter((c) => !THEMES[c.theme]?.trees?.includes('pine'))) assert.ok(!usesPine(still(c).meshes), c.name);
 });
 
 test('pino del decorado: gasta 3 tiradas siempre, sea cual sea la calidad', () => {

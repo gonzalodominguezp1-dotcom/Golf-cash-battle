@@ -7,26 +7,19 @@ import { isDeepStrictEqual } from 'node:util';
 const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
-const { buildEnvironment, courseBounds, makeNatureRoundTree, roundTreePalette, ROUND_TREE_SCALE } = await import('../src/game/render/environment.js');
-const { makeRoundTree, roundTreeMaterials } = await import('../src/game/render/assets/roundTree.js');
-const { windUniforms } = await import('../src/game/render/assets/wind.js');
-const { ANTES: COURSES } = await import('./helpers/catalog.js');
-const { THEMES } = await import('../src/game/themes.js');
-const { seededRng } = await import('../src/lab/assetRegistry.js');
+const { courseBounds, makeNatureRoundTree, roundTreePalette, ROUND_TREE_SCALE } = await import('../../src/game/render/environment.js');
+const { makeRoundTree, roundTreeMaterials } = await import('../../src/game/render/assets/roundTree.js');
+const { windUniforms } = await import('../../src/game/render/assets/wind.js');
+const { ANTES: COURSES } = await import('../helpers/catalog.js');
+const { THEMES } = await import('../../src/game/themes.js');
+const { build, still } = await import('../helpers/entorno.js');
+const { seededRng } = await import('../../src/lab/assetRegistry.js');
 
 function lcg(seed) {
   let s = seed;
   const f = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   f.state = () => s;
   return f;
-}
-function build(course) {
-  const scene = new THREE.Scene();
-  const rng = lcg(7);
-  const env = buildEnvironment(scene, course, THEMES[course.theme], rng);
-  const meshes = [];
-  scene.traverse((o) => o.isMesh && meshes.push(o));
-  return { scene, rng, env, meshes };
 }
 const usesRound = (meshes) => {
   const m = roundTreeMaterials();
@@ -37,13 +30,13 @@ const neon = COURSES.filter((c) => THEMES[c.theme]?.neon);
 
 test('entorno natural: los temas con árbol redondo lo construyen con roundTree', () => {
   assert.ok(natural.length >= 3);
-  for (const c of natural) assert.ok(usesRound(build(c).meshes), `${c.name} (${c.theme})`);
+  for (const c of natural) assert.ok(usesRound(still(c).meshes), `${c.name} (${c.theme})`);
 });
 
 test('entorno neón y temas sin árbol redondo: no llevan árbol nuevo', () => {
   assert.ok(neon.length >= 1);
-  for (const c of neon) assert.ok(!usesRound(build(c).meshes), c.name);
-  for (const c of COURSES.filter((c) => !THEMES[c.theme]?.trees?.includes('round'))) assert.ok(!usesRound(build(c).meshes), c.name);
+  for (const c of neon) assert.ok(!usesRound(still(c).meshes), c.name);
+  for (const c of COURSES.filter((c) => !THEMES[c.theme]?.trees?.includes('round'))) assert.ok(!usesRound(still(c).meshes), c.name);
 });
 
 // Un solo test para todo el decorado (antes, uno igual por pieza: árboles, arbustos, flores, césped, rocas, agua y peces).
@@ -59,7 +52,7 @@ test('entorno: mismo hoyo y misma semilla, mismo decorado en todos los hoyos en 
   };
   let fishSeen = 0;
   for (const c of COURSES) {
-    const a = build(c), b = build(c);
+    const a = still(c), b = build(c);
     assert.ok(isDeepStrictEqual(sig(a), sig(b)), c.name);
     // el salto del pez depende del tiempo: se compara a lo largo de dos minutos
     const [fa, fb] = [a, b].map((x) => x.meshes.find((o) => o.name === 'fish'));
@@ -82,7 +75,7 @@ test('entorno: mismo hoyo y misma semilla, mismo decorado en todos los hoyos en 
 
 test('luz: el sol es la primera luz direccional de la escena (roundTree lee directionalLights[0])', () => {
   for (const c of COURSES) {
-    const { scene } = build(c);
+    const { scene } = still(c);
     const dirs = [];
     scene.traverse((o) => o.isDirectionalLight && dirs.push(o));
     assert.ok(dirs.length >= 1, c.name);

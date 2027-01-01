@@ -11,8 +11,14 @@ import { BALL_R, DT, MIN_SLOPE_ACCEL, WALL_HALF, inPit, inSand, insidePoly, isMo
 const [cobra] = c.portals;
 const lejos = (x, z, [px, pz]) => Math.hypot(x - px, z - pz);
 const azar = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
+// los muros de cada trazado (y su rejilla) se preparan una vez, no en cada bola
+const muros = new WeakMap();
+const murosDe = (curso) => {
+  if (!muros.has(curso)) muros.set(curso, segmentsOf(curso));
+  return muros.get(curso);
+};
 /** Rueda hasta pararse (o `max` segundos) y cuenta qué le pasa. */
-function rueda(curso, x, z, vx, vz, { t0 = 0, max = 40, s = segmentsOf(curso) } = {}) {
+function rueda(curso, x, z, vx, vz, { t0 = 0, max = 40, s = murosDe(curso) } = {}) {
   const b = { x, z, vx, vz }, v = { fosos: [], portal: -1, sunk: false, xMin: x };
   let i = 0;
   for (; i < max * 120 && isMoving(b); i++) {

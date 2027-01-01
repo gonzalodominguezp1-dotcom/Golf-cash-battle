@@ -5,14 +5,15 @@ import * as THREE from 'three';
 const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
-const { buildEnvironment, makeNatureShrub, shrubPaletteOpts, SHRUB_SCALE } = await import('../src/game/render/environment.js');
-const { makeBush } = await import('../src/game/render/flora.js');
-const { makeLushBush } = await import('../src/game/render/lushEnvironment.js');
-const { makeShrub, shrubMaterial } = await import('../src/game/render/assets/shrub.js');
-const { ANTES: COURSES } = await import('./helpers/catalog.js');
-const { THEMES } = await import('../src/game/themes.js');
-const { floraOf } = await import('../src/game/render/flora.js');
-const { seededRng } = await import('../src/lab/assetRegistry.js');
+const { makeNatureShrub, shrubPaletteOpts, SHRUB_SCALE } = await import('../../src/game/render/environment.js');
+const { makeBush } = await import('../../src/game/render/flora.js');
+const { makeLushBush } = await import('../../src/game/render/lushEnvironment.js');
+const { makeShrub, shrubMaterial } = await import('../../src/game/render/assets/shrub.js');
+const { ANTES: COURSES } = await import('../helpers/catalog.js');
+const { THEMES } = await import('../../src/game/themes.js');
+const { still } = await import('../helpers/entorno.js');
+const { floraOf } = await import('../../src/game/render/flora.js');
+const { seededRng } = await import('../../src/lab/assetRegistry.js');
 
 function lcg(seed) {
   let s = seed;
@@ -20,27 +21,19 @@ function lcg(seed) {
   f.state = () => s;
   return f;
 }
-function build(course) {
-  const scene = new THREE.Scene();
-  const rng = lcg(7);
-  buildEnvironment(scene, course, THEMES[course.theme], rng);
-  const meshes = [];
-  scene.traverse((o) => o.isMesh && meshes.push(o));
-  return { scene, rng, meshes };
-}
 const usesShrub = (meshes) => meshes.some((o) => o.material === shrubMaterial());
 const hasShrubs = (t) => t && !t.neon && (t.lushEnv || floraOf(t).ground === 'grass');
 const withShrubs = COURSES.filter((c) => hasShrubs(THEMES[c.theme]));
 
 test('entorno natural: los temas con arbustos los construyen con shrub.js', () => {
   assert.ok(withShrubs.length >= 1);
-  for (const c of withShrubs) assert.ok(usesShrub(build(c).meshes), `${c.name} (${c.theme})`);
+  for (const c of withShrubs) assert.ok(usesShrub(still(c).meshes), `${c.name} (${c.theme})`);
 });
 
 test('entorno: neón y cyberpunk no llevan arbusto nuevo', () => {
   const neon = COURSES.filter((c) => THEMES[c.theme]?.neon);
   assert.ok(neon.length >= 1);
-  for (const c of neon) assert.ok(!usesShrub(build(c).meshes), c.name);
+  for (const c of neon) assert.ok(!usesShrub(still(c).meshes), c.name);
 });
 
 test('arbusto del decorado: gasta 3 tiradas siempre, sea cual sea la calidad', () => {

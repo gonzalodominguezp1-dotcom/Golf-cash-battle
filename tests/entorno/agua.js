@@ -6,17 +6,18 @@ import * as THREE from 'three';
 const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
-const { buildEnvironment } = await import('../src/game/render/environment.js');
-const { addWater, waterSupported, WATER_MAX_CALLS, SHORE_RNG_DRAWS, makeReeds, makeLilyPad } = await import('../src/game/render/assets/water.js');
-const { ANTES: COURSES } = await import('./helpers/catalog.js');
-const { THEMES } = await import('../src/game/themes.js');
-const { warpCoord, floraOf } = await import('../src/game/render/flora.js');
-const await_import_shore = await import('../src/game/render/assets/water.js');
+const { buildEnvironment } = await import('../../src/game/render/environment.js');
+const { addWater, waterSupported, WATER_MAX_CALLS, SHORE_RNG_DRAWS, makeReeds, makeLilyPad } = await import('../../src/game/render/assets/water.js');
+const { ANTES: COURSES } = await import('../helpers/catalog.js');
+const { THEMES } = await import('../../src/game/themes.js');
+const { sueloDe, sueloQuieto } = await import('../helpers/entorno.js');
+const { warpCoord, floraOf } = await import('../../src/game/render/flora.js');
+const await_import_shore = await import('../../src/game/render/assets/water.js');
 
 // Agua nueva en los entornos naturales (paso 8 integrado): ver environment.js y assets/water.js.
 
 // calidad del juego: sale del almacén de ajustes (settings); se fija y se restaura
-const { setQuality, isAutoQuality, getQuality } = await import('../src/game/render/quality.js');
+const { setQuality, isAutoQuality, getQuality } = await import('../../src/game/render/quality.js');
 function withQuality(level, fn) {
   const prev = isAutoQuality() ? null : getQuality();
   setQuality(level);
@@ -39,10 +40,8 @@ function lcg(seed) {
   f.state = () => s;
   return f;
 }
-function build(course, theme = THEMES[course.theme], seed = 7) {
-  const scene = new THREE.Scene();
-  const rng = lcg(seed);
-  const env = buildEnvironment(scene, course, theme, rng);
+const build = (...args) => look(sueloDe(...args));
+function look({ scene, rng, env }) {
   const lake = [], river = [], plane = [];
   scene.traverse((o) => {
     if (o.name === 'water-lake') lake.push(o);
@@ -52,12 +51,8 @@ function build(course, theme = THEMES[course.theme], seed = 7) {
   return { scene, rng, env, lake, river, plane, meshes: [...river, ...lake] };
 }
 // los tests que solo leen comparten la construcción (hoyo, calidad); los que mueven el tiempo o liberan construyen la suya
-const shared = new Map();
-function cached(course, make = build) {
-  const key = `${course.name}|${getQuality()}|${make.name}`;
-  if (!shared.has(key)) shared.set(key, make(course));
-  return shared.get(key);
-}
+const cached = (course) => look(sueloQuieto(course));
+const shores = new Map();
 // natural = agua nueva sin neón (el agua tóxica del neón, 2026-11-23, se prueba en tests/neon-water.test.js)
 const isNatural = (t) => waterSupported(t) && !t.neon;
 // hoyos con agua nueva: tema natural y (no a ras de suelo, o a ras con río)
@@ -315,7 +310,7 @@ test('juncos y nenúfares del río: usan el material de orilla de water.js (el v
 
 // ---------- orilla del río por calidad (nenúfares y juncos) ----------
 
-const { SHORE_BUDGET, padLift, swellMaxAmp, padTriangles, reedTriangles } = await import('../src/game/render/assets/water.js');
+const { SHORE_BUDGET, padLift, swellMaxAmp, padTriangles, reedTriangles } = await import('../../src/game/render/assets/water.js');
 const { readFileSync } = await import('node:fs');
 
 /** Construye el hoyo y devuelve los juncos y nenúfares tal como los añade el entorno (antes de bakeStatic). */
@@ -336,6 +331,11 @@ function shoreParts(course, seed = 7) {
     THREE.Object3D.prototype.add = orig;
   }
 }
+const shoreOf = (course) => {
+  const key = `${course.name}|${getQuality()}`;
+  if (!shores.has(key)) shores.set(key, shoreParts(course));
+  return shores.get(key);
+};
 const greenRiver = () => natural.filter((c) => floraOf(THEMES[c.theme]).ground === 'grass' && cached(c).env.river);
 
 test('orilla del entorno: juncos y nenúfares usan el nivel de calidad (Bajo < Medio < Alto en triángulos, dentro de su presupuesto)', () => {
@@ -345,7 +345,7 @@ test('orilla del entorno: juncos y nenúfares usan el nivel de calidad (Bajo < M
   for (const level of ['low', 'medium', 'high'])
     withQuality(level, () => {
       for (const c of list) {
-        const { pads, reeds } = cached(c, shoreParts);
+        const { pads, reeds } = shoreOf(c);
         for (const p of pads) maxPad[level] = Math.max(maxPad[level] ?? 0, padTriangles(p));
         for (const r of reeds) maxReed[level] = Math.max(maxReed[level] ?? 0, reedTriangles(r));
       }
@@ -364,7 +364,7 @@ test('nenúfares del entorno: flotan sobre la cresta máxima del oleaje de su ca
       assert.ok(padLift(level) >= swellMaxAmp(level) + 0.01 - 1e-12, `${level}: padLift ${padLift(level)}`);
       let n = 0;
       for (const c of greenRiver()) {
-        const { pads, env } = cached(c, shoreParts);
+        const { pads, env } = shoreOf(c);
         for (const p of pads) {
           assert.ok(Math.abs(p.position.y - env.river.y - padLift(level)) < 1e-6, `${c.name} (${level}): nenúfar a ${(p.position.y - env.river.y).toFixed(4)}`);
           assert.ok(p.position.y - env.river.y >= swellMaxAmp(level) + 0.01 - 1e-9);
@@ -376,7 +376,7 @@ test('nenúfares del entorno: flotan sobre la cresta máxima del oleaje de su ca
 });
 
 test('GolfGame.dispose libera el entorno (anillos del material de agua compartido) antes de soltar el renderer (contrato estático: GolfGame no se instancia en node)', () => {
-  const src = readFileSync(new URL('../src/game/GolfGame.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../../src/game/GolfGame.js', import.meta.url), 'utf8');
   const start = src.indexOf('\n  dispose() {');
   assert.ok(start > 0, 'dispose() existe');
   const body = src.slice(start, src.indexOf('\n  }\n', start));

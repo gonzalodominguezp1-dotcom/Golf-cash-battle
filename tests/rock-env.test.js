@@ -36,10 +36,10 @@ function lcg(seed) {
   f.state = () => s;
   return f;
 }
-function build(course, seed = 7) {
+function build(course, seed = 7, ground = true) {
   const scene = new THREE.Scene();
   const rng = lcg(seed);
-  const env = buildEnvironment(scene, course, THEMES[course.theme], rng);
+  const env = buildEnvironment(scene, course, THEMES[course.theme], rng, { plants: false, ground }); // aquí no se miran (ver entorno-sin-plantas)
   const rocks = [];
   scene.traverse((o) => o.isMesh && o.material === rockMaterial() && rocks.push(o));
   return { scene, rng, env, rocks };
@@ -97,18 +97,17 @@ test('rocas: pocas mallas por calidad, ninguna a menos de 0,5 m de la pista (por
         const b = courseBounds(c);
         const [tx, tz] = c.tee;
         for (const seed of SEEDS[level]) {
-          const { rocks } = build(c, seed * 7919);
+          const { rocks } = build(c, seed * 7919, false);
           // La Mansión Encantada es muy grande (más cuadrantes), pero su modelo oculta el decorado: esas rocas no se dibujan
           const hidden = ['La Mansión Encantada', 'El Barco del Kraken', 'La Fortaleza de los Espectros'].includes(c.name) && c.model.hide.includes('decor');
           assert.ok(rocks.length >= 1 && (hidden || rocks.length <= MAX_CALLS[level]), `${c.name} ${level} semilla ${seed}: ${rocks.length} mallas`);
-          const p = verts(rocks);
-          for (let i = 0; i < p.length; i += 3) {
+          for (const { geometry: { attributes: { position: { array: p } } } } of rocks) for (let i = 0; i < p.length; i += 3) {
             const x = p[i], z = p[i + 2];
-            const d = Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ));
+            const dx = Math.max(b.minX - x, 0, x - b.maxX), dz = Math.max(b.minZ - z, 0, z - b.maxZ), d = Math.sqrt(dx * dx + dz * dz);
             worst = Math.min(worst, d);
-            assert.ok(d >= MIN, `${c.name} ${level} semilla ${seed}: roca a ${d.toFixed(2)} m de la pista`);
+            if (!(d >= MIN)) assert.fail(`${c.name} ${level} semilla ${seed}: roca a ${d.toFixed(2)} m de la pista`);
             // el centro queda a más de 9 m del tee; el vértice, a más de 9 - 2,36 (radio máx. del montón) = 6,6 m
-            if (c.grounded) assert.ok(Math.hypot(x - tx, z - tz) > 6.5, `${c.name}: roca en el claro del tee`);
+            if (c.grounded && !(Math.hypot(x - tx, z - tz) > 6.5)) assert.fail(`${c.name}: roca en el claro del tee`);
           }
         }
       }

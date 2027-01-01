@@ -6,15 +6,16 @@ import * as THREE from 'three';
 const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 
-const { buildEnvironment, courseBounds, makeNatureSnowPine, makeNatureCactus, makeNatureVolcanicTree, natureTree, makeTree, SNOW_PINE_SCALE, CACTUS_SCALE } = await import('../src/game/render/environment.js');
-const { volcanicTreeMaterial } = await import('../src/game/render/assets/volcanic.js'); // el «árbol seco» de lava y caldera es el calcinado (V2)
-const { cactusMaterial, deadTreeMaterial } = await import('../src/game/render/assets/specials.js');
-const { pineMaterials } = await import('../src/game/render/assets/pine.js');
-const { COURSES } = await import('../src/game/courses.js');
-const { THEMES } = await import('../src/game/themes.js');
+const { buildEnvironment, courseBounds, makeNatureSnowPine, makeNatureCactus, makeNatureVolcanicTree, natureTree, makeTree, SNOW_PINE_SCALE, CACTUS_SCALE } = await import('../../src/game/render/environment.js');
+const { volcanicTreeMaterial } = await import('../../src/game/render/assets/volcanic.js'); // el «árbol seco» de lava y caldera es el calcinado (V2)
+const { cactusMaterial, deadTreeMaterial } = await import('../../src/game/render/assets/specials.js');
+const { pineMaterials } = await import('../../src/game/render/assets/pine.js');
+const { COURSES } = await import('../../src/game/courses.js');
+const { THEMES } = await import('../../src/game/themes.js');
+const { still } = await import('../helpers/entorno.js');
 
 // calidad del juego: sale del almacén de ajustes (settings); se fija y se restaura
-const { setQuality, isAutoQuality, getQuality } = await import('../src/game/render/quality.js');
+const { setQuality, isAutoQuality, getQuality } = await import('../../src/game/render/quality.js');
 function withQuality(level, fn) {
   const prev = isAutoQuality() ? null : getQuality();
   setQuality(level);
@@ -67,7 +68,7 @@ for (const kind of Object.keys(KINDS)) {
   test(`${kind}: los hoyos cuyo tema lo usa lo construyen con la malla nueva`, () => {
     const cs = coursesWith(kind);
     assert.ok(cs.length >= 1, kind);
-    for (const c of cs) assert.ok(mine(kind, build(c).meshes).length >= 1, `${c.name} (${c.theme})`);
+    for (const c of cs) assert.ok(mine(kind, still(c).meshes).length >= 1, `${c.name} (${c.theme})`);
   });
 
   test(`${kind}: natureTree devuelve el nuevo (con swayRoot) y gasta 3 tiradas con cualquier calidad`, () => {
@@ -113,7 +114,7 @@ test('temas sin esos árboles (y neón, ciudad, lava): no llevan las mallas nuev
   let untouched = 0;
   for (const c of COURSES) {
     const t = THEMES[c.theme];
-    const meshes = build(c).meshes;
+    const meshes = still(c).meshes;
     for (const k of Object.keys(KINDS)) {
       if (k === 'snowpine') continue; // su malla de copa es la del pino: se comprueba por tema abajo
       if (!t.trees?.includes(k) || t.neon) assert.equal(mine(k, meshes).length, 0, `${c.name} ${k}`);

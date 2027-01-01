@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { applyWind, WIND_LAYERS } from './wind.js';
-import { TAU, LEVELS, lerp, range, smooth, treeLevel, withRim } from './treeKit.js';
+import { TAU, LEVELS, lerp, range, shareVertices, smooth, treeLevel, withRim } from './treeKit.js';
 
 // Árbol redondo del estilo liso (paso 1 de 02-DOCS/wiki/ftd/assets-entorno-1a1.md).
 //
@@ -248,6 +248,30 @@ function unitIco(detail) {
   return ICO.get(detail);
 }
 
+// El icosaedro viene sin índice: cada vértice sale repetido en unas seis caras. Aquí, los distintos y cuál usa cada esquina.
+const ICO_SHARED = new Map();
+function sharedIco(detail) {
+  if (!ICO_SHARED.has(detail)) ICO_SHARED.set(detail, shareVertices(unitIco(detail)));
+  return ICO_SHARED.get(detail);
+}
+
+/** Vértices abollados del racimo con ese detalle. Solo dependen de él: se guardan, porque `fit` los pide en cada intento. */
+function clusterPoints(cl, detail) {
+  cl.points ??= [];
+  if (!cl.points[detail]) {
+    const { verts } = sharedIco(detail), out = [];
+    for (let i = 0; i < verts.length; i += 3) {
+      const x = verts[i], y = verts[i + 1], z = verts[i + 2];
+      let bump = 0;
+      for (const w of cl.waves) bump += Math.sin((x * w.d.x + y * w.d.y + z * w.d.z) * w.f + w.ph);
+      const s = 1 + (bump / cl.waves.length) * BUMP;
+      out.push(new THREE.Vector3(cl.c.x + x * cl.r * s, cl.c.y + y * cl.r * cl.sy * s, cl.c.z + z * cl.r * s));
+    }
+    cl.points[detail] = out;
+  }
+  return cl.points[detail];
+}
+
 // count: solo cuenta triángulos (el ajuste al presupuesto prueba varias veces sin calcular color ni normales)
 class Builder {
   constructor(p0, uv = false, count = false) {
@@ -337,7 +361,8 @@ function tube(b, curve, radius, radial, rings, shade, clusters) {
   }
 }
 
-function build(plan, level, palette, state, count = false) {
+/** cache (solo al contar): vértices de cada pieza según lo que la afecta (racimos incluidos y detalle). */
+function build(plan, level, palette, state, count = false, cache = null) {
   const D = DETAIL[level];
   const mats = roundTreeMaterials();
   const clusters = plan.clusters.filter((_, i) => state.include[i]);
@@ -354,6 +379,17 @@ function build(plan, level, palette, state, count = false) {
   const leafBase = new THREE.Color(leaves[Math.floor(plan.leafPick * leaves.length) % leaves.length]);
   const bark = new THREE.Color(palette.bark).offsetHSL(0, 0, plan.barkTint);
 
+  const mask = state.include.map((b) => (b ? 1 : 0)).join('');
+  const part = (b, key, emit) => {
+    if (count && cache?.has(key)) {
+      b.n += cache.get(key);
+      return;
+    }
+    const n0 = b.n;
+    emit();
+    if (count && cache) cache.set(key, b.n - n0);
+  };
+
   // ---- tronco y ramas ----
   const tb = new Builder(plan.p0, false, count);
   const { trunk } = plan;
@@ -364,7 +400,7 @@ function build(plan, level, palette, state, count = false) {
     return bark.clone().multiplyScalar(ao);
   };
   const [tr, trr] = D.trunk;
-  tube(
+  part(tb, `t:${mask}`, () => tube(
     tb,
     { at: (t) => bezier(trunk.p0, trunk.p1, trunk.p2, t), tangent: (t, o) => bezierTangent(trunk.p0, trunk.p1, trunk.p2, t, o) },
     (t) => trunk.r0 * (1 - 0.45 * t) * (1 + 0.75 * Math.max(0, 1 - t / 0.18) ** 2),
@@ -372,12 +408,12 @@ function build(plan, level, palette, state, count = false) {
     trr,
     trunkShade,
     clusters,
-  );
+  ));
   const [br, brr] = D.branch;
   plan.branches.forEach((bra, i) => {
     if (!state.include[plan.clusters.findIndex((cl) => cl.branch === i)]) return;
     const rs = trunk.r0 * (1 - 0.45 * bra.t0) * 0.62;
-    tube(
+    part(tb, `b${i}:${mask}`, () => tube(
       tb,
       { at: (t) => bezier(bra.s, bra.mid, bra.tip, t), tangent: (t, o) => bezierTangent(bra.s, bra.mid, bra.tip, t, o) },
       (t) => rs * (1 - 0.6 * t),
@@ -385,19 +421,19 @@ function build(plan, level, palette, state, count = false) {
       brr,
       count ? trunkShade : (p) => trunkShade(p).multiplyScalar(0.85),
       clusters,
-    );
+    ));
   });
 
   // ---- copa ----
   const leafColor = (cl) => leafBase.clone().offsetHSL(cl.tint.h, 0, cl.tint.l);
   const topTint = (base) => base.clone().offsetHSL(-0.025, 0.02, 0.09);
-  const shadeLeaf = (p, n, base) => {
+  const shadeLeaf = (p, n, base, tint) => {
     const h = (p.y - yMin) / Math.max(1e-6, yMax - yMin);
     const dc = Math.min(1.2, p.distanceTo(cc) / Math.max(1e-6, R));
     // oclusión: abajo y dentro, más oscuro; la cara de abajo un poco más
     let ao = 0.36 + 0.4 * smooth(0, 1, h) + 0.24 * smooth(0.35, 0.95, dc);
     if (n.y < 0) ao *= 1 + 0.25 * n.y;
-    const c = base.clone().lerp(topTint(base), 0.6 * smooth(0.55, 1, h));
+    const c = base.clone().lerp(tint, 0.6 * smooth(0.55, 1, h));
     return { c: c.multiplyScalar(Math.max(0.22, Math.min(1, ao))), w: 0.25 + 0.75 * smooth(0.45, 1, dc) };
   };
   const spherize = (p, cl, out = new THREE.Vector3()) => {
@@ -409,33 +445,34 @@ function build(plan, level, palette, state, count = false) {
   };
 
   const lb = new Builder(plan.p0, false, count);
-  plan.clusters.forEach((cl, i) => {
-    if (!state.include[i]) return;
-    const unit = unitIco(state.ico[i]);
-    const base = leafColor(cl);
-    const d = new THREE.Vector3();
-    for (let f = 0; f < unit.length; f += 9) {
-      const tri = [];
-      for (let k = 0; k < 3; k++) {
-        d.fromArray(unit, f + k * 3);
-        let bump = 0;
-        for (const w of cl.waves) bump += Math.sin(d.dot(w.d) * w.f + w.ph);
-        const s = 1 + (bump / cl.waves.length) * BUMP;
-        const p = new THREE.Vector3(cl.c.x + d.x * cl.r * s, cl.c.y + d.y * cl.r * cl.sy * s, cl.c.z + d.z * cl.r * s);
-        tri.push({ p });
-      }
-      if (hidden(tri, clusters, cl)) continue;
+  plan.clusters.forEach((cl, i) => state.include[i] && part(lb, `c${i}:${state.ico[i]}:${mask}`, () => {
+    const { index } = sharedIco(state.ico[i]);
+    const pts = clusterPoints(cl, state.ico[i]);
+    const base = count ? null : leafColor(cl), tint = count ? null : topTint(base);
+    // en qué otros racimos cae cada vértice (un bit por racimo): la cara se quita si los tres comparten alguno (ver `hidden`)
+    const within = pts.map((p) => {
+      let bits = 0;
+      for (let k = 0; k < clusters.length; k++) if (clusters[k] !== cl && inside(p, clusters[k], CULL)) bits |= 1 << k;
+      return bits;
+    });
+    const shaded = [];
+    for (let f = 0; f < index.length; f += 3) {
+      if (within[index[f]] & within[index[f + 1]] & within[index[f + 2]]) continue;
       if (count) {
         lb.n += 3;
         continue;
       }
-      for (const v of tri) {
-        const n = spherize(v.p, cl);
-        const { c, w } = shadeLeaf(v.p, n, base);
-        lb.vert(v.p, n, c, cl.phase, w);
+      for (let k = f; k < f + 3; k++) {
+        const p = pts[index[k]];
+        let v = shaded[index[k]];
+        if (!v) {
+          const n = spherize(p, cl);
+          v = shaded[index[k]] = { n, ...shadeLeaf(p, n, base, tint) };
+        }
+        lb.vert(p, v.n, v.c, cl.phase, v.w);
       }
     }
-  });
+  }));
 
   // ---- tarjetas de hojas (Alto) ----
   let cb = null;
@@ -445,7 +482,8 @@ function build(plan, level, palette, state, count = false) {
     plan.clusters.forEach((cl, i) => {
       if (!state.include[i]) return;
       const want = Math.min(CARD_POOL, Math.round(state.cards * (cl.r / 0.55) ** 2));
-      const base = leafColor(cl);
+      part(cb, `h${i}:${want}:${mask}`, () => {
+      const base = count ? null : leafColor(cl), tint = count ? null : topTint(base);
       let made = 0;
       for (const cand of cl.cards) {
         if (made >= want) break;
@@ -470,11 +508,12 @@ function build(plan, level, palette, state, count = false) {
         const v = corners.map(([sa, sb, u, vv]) => {
           const p = P.clone().addScaledVector(a, sa * half).addScaledVector(bdir, sb * half);
           const n = spherize(p, cl);
-          const { c } = shadeLeaf(p, n, base);
+          const { c } = shadeLeaf(p, n, base, tint);
           return { p, n, c: c.multiplyScalar(1.06), w: vv ? 1 : 0.5, uv: [u, vv] };
         });
         for (const k of [0, 1, 2, 0, 2, 3]) cb.vert(v[k].p, v[k].n, v[k].c, cl.phase, v[k].w, v[k].uv);
       }
+      });
     });
   }
 
@@ -517,8 +556,9 @@ function fit(plan, level, palette) {
     });
     return best;
   };
+  const cache = new Map();
   for (let guard = 0; guard < 64; guard++) {
-    if (build(plan, level, palette, state, true).tris <= budget) break;
+    if (build(plan, level, palette, state, true, cache).tris <= budget) break;
     const maxIco = Math.max(...state.ico.filter((_, i) => state.include[i]));
     const down = maxIco > D.minIco ? smallest((_, i) => state.ico[i] === maxIco) : -1;
     if (down >= 0) {

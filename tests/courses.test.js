@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BALL_R, DT, LOOP_LANE, LOOP_PAD, MIN_SLOPE_ACCEL, inLava, inPit, inSand, isMoving, onMound, onRamp, portalAt, quantizeShot, rampAccel, segmentsOf, shotVelocity, step, windmillBlocks } from '../src/game/physics.js';
+import { BALL_R, DT, LOOP_LANE, LOOP_PAD, MIN_SLOPE_ACCEL, inLava, inPit, inSand, isMoving, newBall, onMound, onRamp, portalAt, quantizeShot, rampAccel, segmentsOf, shotVelocity, step, windmillBlocks } from '../src/game/physics.js';
 import { ballPose } from '../src/game/render/terrain.js';
 import { groundHeight } from '../src/game/render/terrain.js';
 import { replayHole } from '../src/game/replay.js';
@@ -39,7 +39,7 @@ test('la bola siempre acaba parada (también en pendientes y portales)', () => {
   const rng = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (const c of COURSES) {
     const segs = segmentsOf(c);
-    const ball = { x: c.tee[0], z: c.tee[1], vx: 0, vz: 0 };
+    const ball = newBall(c.tee[0], c.tee[1]);
     let tick = 0;
     for (let shot = 0; shot < 60; shot++) {
       const q = quantizeShot(rng() * 6.28 - 3.14, 0.05 + rng() * 0.95);
@@ -55,22 +55,7 @@ test('la bola siempre acaba parada (también en pendientes y portales)', () => {
   }
 });
 
-test('los rivales pueden terminar cada hoyo', () => {
-  for (const c of COURSES) {
-    // azar propio de cada hoyo: añadir o retirar otro no cambia su resultado
-    let s = 777;
-    const rng = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    const segs = segmentsOf(c);
-    let total = 0, sunk = 0;
-    for (let i = 0; i < 12; i++) {
-      const bot = new Bot({ id: 'b', skill: 0.85 }, c, segs, rng);
-      total += bot.finishInstantly(0);
-      if (bot.strokes < (c.maxStrokes ?? 8)) sunk++;
-    }
-    assert.ok(total / 12 <= c.par + 2.5, `${c.name}: media ${(total / 12).toFixed(1)} golpes`);
-    assert.ok(sunk >= 9, `${c.name}: solo ${sunk}/12 terminan`);
-  }
-});
+// los rivales pueden terminar cada hoyo: tests/courses-rivales-a.test.js y -b
 
 test('el servidor repite bien un golpe que cruza el portal', () => {
   const c = COURSES.find((x) => x.name === 'Cyberpunk2078');
@@ -80,7 +65,7 @@ test('el servidor repite bien un golpe que cruza el portal', () => {
   for (let p = 0.3; p <= 1; p += 0.01) {
     const q = quantizeShot(yaw, p);
     const segs = segmentsOf(c);
-    const ball = { x: c.tee[0], z: c.tee[1], vx: 0, vz: 0 };
+    const ball = newBall(c.tee[0], c.tee[1]);
     let crossed = false;
     Object.assign(ball, shotVelocity(q.yaw, q.power));
     for (let t = 11; isMoving(ball) && t < 120 * 30; t++) if (step(c, segs, ball, t * DT, DT).portal >= 0) crossed = true;
@@ -96,7 +81,7 @@ test('el servidor repite bien un golpe que cruza el portal', () => {
 // tiro recto desde la salida: dónde para la bola (o null si entra)
 function straightShot(c, power, tick0 = 0) {
   const segs = segmentsOf(c);
-  const ball = { x: c.tee[0], z: c.tee[1], vx: 0, vz: 0 };
+  const ball = newBall(c.tee[0], c.tee[1]);
   Object.assign(ball, shotVelocity(c.aimYaw ?? 0, power));
   let crossed = -1;
   for (let t = tick0 + 1; isMoving(ball) && t < tick0 + 120 * 30; t++) {
@@ -308,7 +293,7 @@ test('dentro del volcán: la rampa hace saltar el río; flojo vuelve rodando', (
 // golpe desde (x, z) con la física completa del hoyo (aspas incluidas)
 function shotFrom(c, x, z, yaw, power) {
   const segs = segmentsOf(c);
-  const ball = { x, z, vx: 0, vz: 0 };
+  const ball = newBall(x, z);
   Object.assign(ball, shotVelocity(yaw, power));
   const ev = { portal: -1, lava: null, launch: false, sunk: false };
   let t = 0;
@@ -506,7 +491,7 @@ test('fuera del campo: si un salto cae fuera, vuelve al sitio del golpe', () => 
 // Un golpe desde (x, z): si cruza el portal, si entra al looping (desde la boca de entrada o la de salida),
 // si lo completa, y si embouca. La entrada desde la salida cuenta como entrada sin portal (conservador).
 function runShot(c, segs, x, z, yaw, power, maxT = 120 * 30) {
-  const ball = { x, z, vx: 0, vz: 0 };
+  const ball = newBall(x, z);
   Object.assign(ball, shotVelocity(yaw, power));
   const ev = { portal: false, entry: null, exitEntry: null, passed: false, sunk: false, end: null };
   let t = 0, exited = false;

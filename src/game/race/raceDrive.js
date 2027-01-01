@@ -46,10 +46,11 @@ export function trackDirection(course, ball) {
   const C = course.race.center, n = C.length;
   const from = ball.lane ?? nearestSample(C, ball.x, ball.z);
   let best = from, bd = Infinity;
-  for (let k = from - LANE_WINDOW; k <= from + LANE_WINDOW; k++) {
-    const c = C[((k % n) + n) % n];
-    const d = (c[0] - ball.x) ** 2 + (c[1] - ball.z) ** 2;
-    if (d < bd) [best, bd] = [k, d];
+  const x = ball.x, z = ball.z;
+  for (let k = from - LANE_WINDOW, i = ((k % n) + n) % n; k <= from + LANE_WINDOW; k++, i = i + 1 === n ? 0 : i + 1) {
+    const c = C[i], cx = c[0] - x, cz = c[1] - z;
+    const d = cx * cx + cz * cz;
+    if (d < bd) (best = k), (bd = d);
   }
   ball.lane = ((best % n) + n) % n;
   const a = C[(ball.lane + 1) % n], b = C[(ball.lane - 1 + n) % n];
@@ -70,10 +71,14 @@ function trackBend(course, lane) {
 /** El muro en el que más se ha metido la bola: { nx, nz, depth } o null. */
 function deepestWall(segs, ball) {
   let hit = null;
-  for (const [[ax, az], [bx, bz]] of nearWalls(segs, ball.x, ball.z)) {
+  const { x, z } = ball, near = nearWalls(segs, x, z), out = REACH + 1e-6;
+  for (let i = 0; i < near.length; i++) {
+    const a = near[i][0], b = near[i][1], ax = a[0], az = a[1], bx = b[0], bz = b[1];
+    // lo normal: ni cerca de la caja del muro
+    if ((x > ax + out && x > bx + out) || (x < ax - out && x < bx - out) || (z > az + out && z > bz + out) || (z < az - out && z < bz - out)) continue;
     const vx = bx - ax, vz = bz - az;
-    const u = clamp(((ball.x - ax) * vx + (ball.z - az) * vz) / (vx * vx + vz * vz || 1), 0, 1);
-    const dx = ball.x - ax - vx * u, dz = ball.z - az - vz * u, d = Math.hypot(dx, dz);
+    const u = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1), 0, 1);
+    const dx = x - ax - vx * u, dz = z - az - vz * u, d = Math.hypot(dx, dz);
     if (d < REACH && d > 1e-6 && (!hit || REACH - d > hit.depth)) hit = { nx: dx / d, nz: dz / d, depth: REACH - d };
   }
   return hit;

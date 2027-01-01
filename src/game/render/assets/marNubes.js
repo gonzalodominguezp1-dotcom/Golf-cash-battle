@@ -109,10 +109,18 @@ function textures() {
         const wob = fine((u * 0.5 + 0.5 + t * 0.27) % 1, v) * 0.6 + finer((u * 0.5 + 0.5 + t * 0.4) % 1, v) * 0.4;
         const px = u * 1.5, py = v * 1.02;
         let z = -9, nx = 0, ny = 1, nz = 0, near = 9;
-        for (const [bx, by, br, bz] of balls) {
-          const rr = br * (0.72 + 0.46 * wob), dx = px - bx, dy = (py - by) * (py < by ? 1.5 : 1), d2 = dx * dx + dy * dy;
+        const swell = 0.72 + 0.46 * wob;
+        for (let i = 0; i < n; i++) {
+          const ball = balls[i], bx = ball[0], by = ball[1], bz = ball[3];
+          const rr = ball[2] * swell, dx = px - bx, dy = (py - by) * (py < by ? 1.5 : 1), d2 = dx * dx + dy * dy;
+          if (d2 >= rr * rr) {
+            // fuera de él: solo cuenta si es el borde más cercano
+            const edge = near + rr;
+            if (edge <= 0 || d2 > edge * edge * 1.0001) continue;
+            near = Math.min(near, Math.sqrt(d2) - rr);
+            continue;
+          }
           near = Math.min(near, Math.sqrt(d2) - rr);
-          if (d2 >= rr * rr) continue;
           const dz = Math.sqrt(rr * rr - d2);
           if (bz + dz > z) (z = bz + dz), (nx = dx / rr + (wob - 0.6) * 0.5), (ny = dy / rr + (wob - 0.6) * 0.6), (nz = dz / rr);
         }
