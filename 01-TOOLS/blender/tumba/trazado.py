@@ -90,8 +90,9 @@ CUENCA_DER = (RECTO[0] - .15, Z_SALA[1] - .01, 17.3, 3.0)
 HW_RODEO = 1.3
 RODEO = suave([(9.8, ZG), (12, ZG - .1), (17.2, -7.2), (17.4, -4.2), (13.8, -1.9), (17.6, .8), (17.2, 4.3), (13, 4.3), (10.0, 4.3)])
 REMOLINOS = [(7.1, -2.9, .97), (10.35, -4.2, 1.2), (10.1, -1.85, .85), (10.35, .5, 1.2)]
-# aceleradores del rodeo, que va limpio de arena: la recta de entrada y la bajada tras la ese. x, z, w, d, dir, m/s
-TURBOS = [(13.1, -7.15, 1.8, 1.3, [1, 0], 6.5), (16.95, .75, 1.2, 1.7, [0, 1], 6.5)]
+# aceleradores del rodeo, que va limpio de arena: seguidos y casi en línea por el hueco de la ese, para pisar los dos de un
+# golpe. x, z, w, d, dir, m/s
+TURBOS = [(15.5, -3.2, 1.1, .9, [0, 1], 6.5), (15.75, -.4, 1.3, 1.0, [0, 1], 6.5)]
 # ---------- D. trampas ----------
 ZC = 4.3                                        # eje del corredor
 HW_CORREDOR = 1.25                              # 2,2 m libres
