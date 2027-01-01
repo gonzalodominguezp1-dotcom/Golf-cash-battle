@@ -6,13 +6,13 @@ tags: [sdd, spec, mapas, carrera]
 timestamp: 2027-01-01T16:00:00Z
 topic: sdd
 slug: circuito-montmelo
-status: approved
+status: implemented
 branch: la-chaqueta-bionica-montmelo
 ---
 
 # Spec — Circuito de Montmeló (tercer mapa de carreras)
 
-> Status: approved (Chakets, 2027-01-01; el resto de fases, en piloto automático) · Created: 2027-01-01
+> Status: implemented (aprobada por Chakets y construida el 2027-01-01; el resto de fases, en piloto automático) · Created: 2027-01-01
 > Inherits: [constitution](../constitution.md)
 > Referencias: las cinco imágenes que dio Chakets en el chat, numeradas 1 a 5. Son de terceros y no van en el repo. [Plano medido](../../../attachments/montmelo/capturas/plano-medido.webp)
 
