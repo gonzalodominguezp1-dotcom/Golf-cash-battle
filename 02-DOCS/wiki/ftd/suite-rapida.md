@@ -1,7 +1,7 @@
 ---
 author: compañero (rama la-chaqueta-bionica)
 branch: la-chaqueta-bionica-suite-rapida
-status: en revisión
+status: hecho
 ---
 
 # Suite de tests en menos de 30 segundos
@@ -38,6 +38,7 @@ Que `pnpm test` entero baje de 30 s en el equipo del compañero (Ryzen 5 9600X, 
 - [x] Primera pasada sin tiempos guardados: 29,1-30,0 s (31,1 antes de añadir la lista de ficheros largos).
 - [x] Revisión independiente (riesgo 1, un revisor): 0 defectos. Comparó física y repetición con el código original: 80.000 pasos y 3.840 golpes, 0 diferencias.
 - [ ] CI con Node 22: aquí solo hay Node 26. La API usada está en la documentación de Node 22.
+- [x] Ya fusionada con Montmeló (sello f4e5cd9c2bd3): 3053 tests, 0 fallos, 27,8 s; build y `pnpm audit` correctos.
 - [ ] Redesplegar `submit-hole` al subir el cambio (constitución Q2.2).
 
 ## Cambios en lo que se prueba
@@ -50,3 +51,6 @@ Que `pnpm test` entero baje de 30 s en el equipo del compañero (Ryzen 5 9600X, 
 
 ## Descartado (sin mejora medida)
 Opciones de memoria de V8, caché de compilación, más o menos procesos sin ordenar, agrupar los 154 ficheros ligeros en 8 procesos (ahorra 1,2 s, pero 15 pruebas fallan al compartir estado), todo en un proceso (se colgaba), igualar la forma de los objetos de los hoyos.
+
+## Vuelta atrás
+`git revert -m 1 <fusión>` y volver a desplegar `submit-hole` desde ese estado. Sin migraciones.

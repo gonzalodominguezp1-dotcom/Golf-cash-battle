@@ -30,6 +30,7 @@ Mapa de la documentación del proyecto. Cada página cubre un tema y enlaza con 
 - [La Gran Operación](ftd/mapa-gran-operacion.md): hoyo 34, dentro de un paciente de quirófano, del asterisco al corazón, con tres rutas y pitidos de monitor (tema `operacion`), modelo de Blender; solo en Mapas. [Verificación](sdd/verifications/gran-operacion-2026-12-30.md).
 - [Nürburgring corto](ftd/mapa-nurburgring-corto.md): segundo circuito del modo carrera, 9 turbos, entorno de Blender y ventana para elegir mapa en la sala.
 - [Circuito Ángel Burgueño, entorno nuevo](ftd/mapa-burgueno-entorno.md): karting español rehecho en Blender, misma pista.
+- [Spec: Circuito de Montmeló](sdd/specs/circuito-montmelo.md): tercer circuito del modo carrera, 406 m, 16 curvas y seis zonas (construido; falta probarlo en móvil y en sala). [Plan](sdd/plans/circuito-montmelo.md). [Verificación](sdd/verifications/circuito-montmelo-2027-01-01.md).
 - [Conducción en el modo carrera](ftd/carrera-conduccion.md): mantener pulsado para avanzar, volante, rebote suave y cámara cercana (en curso).
 - [Publicidad propia en los circuitos](ftd/carreras-publi-propia.md): carteles solo de Golf Cash Battle y sin pintadas en el asfalto.
 - [Efectos de las bolas míticas](ftd/bolas-miticas-efectos.md): las cinco, con choques que se doblan sobre el muro; falta el visto bueno (en curso).

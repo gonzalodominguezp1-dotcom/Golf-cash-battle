@@ -10,7 +10,7 @@ import { mergeSamples, RaceGhost, SAMPLE_BATCH, SAMPLE_TICKS } from '../src/game
 import { raceCourse } from '../src/game/race/raceCourse.js';
 import { createLapTracker } from '../src/game/race/raceRules.js';
 import { RACE_TRACKS } from '../src/game/race/raceTracks.js';
-import { DT, insidePoly, onBoost, segmentsOf } from '../src/game/physics.js';
+import { BALL_R, DT, insidePoly, onBoost, segmentsOf, WALL_HALF } from '../src/game/physics.js';
 
 const seeded = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const tracks = RACE_TRACKS.map(({ id }) => {
@@ -23,6 +23,11 @@ const tracks = RACE_TRACKS.map(({ id }) => {
     if (b[0] === ring[0][0] && b[1] === ring[0][1]) { islands.push(ring); ring = []; }
   }
   return { id, course, segs: segmentsOf(course), onTrack: (x, z) => insidePoly(course.outline, x, z) && !islands.some((i) => insidePoly(i, x, z)) };
+});
+// la bola cabe: su borde no toca ningún muro (radio de la bola + medio grosor del muro)
+const fits = (segs, x, z) => segs.every(([[ax, az], [bx, bz]]) => {
+  const vx = bx - ax, vz = bz - az, u = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
+  return Math.hypot(x - ax - vx * u, z - az - vz * u) >= BALL_R + WALL_HALF;
 });
 const speedOf = (b) => Math.hypot(b.vx, b.vz);
 const start = (course) => ({ x: course.tee[0], z: course.tee[1], vx: 0, vz: 0, yaw: course.aimYaw });
@@ -119,7 +124,7 @@ test('saliendo de cualquier turbo, ningún muro manda la bola hacia atrás ni la
     for (const boost of course.boosts) for (let lat = -1.1; lat <= 1.11; lat += 0.2) for (let a = -60; a <= 60; a += 15) {
       const [dx, dz] = boost.dir, yaw = Math.atan2(dx, -dz) + (a * Math.PI) / 180;
       const b = { x: boost.x - dz * lat, z: boost.z + dx * lat, vx: Math.sin(yaw) * 8, vz: -Math.cos(yaw) * 8, yaw };
-      if (!onTrack(b.x, b.z)) continue;
+      if (!onTrack(b.x, b.z) || !fits(segs, b.x, b.z)) continue; // los turbos de un carril quedan cerca del muro
       for (let i = 0; i < 200; i++) {
         const before = b.yaw;
         const along = alongTrack(course, b);

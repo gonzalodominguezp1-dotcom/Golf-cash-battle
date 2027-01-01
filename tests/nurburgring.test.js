@@ -16,8 +16,8 @@ const C = course.race.center;
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const onTrack = (x, z) => insidePoly(T.outline, x, z) && !T.islands.some((h) => insidePoly(h, x, z));
 
-test('nürburgring: es el primero del catálogo y sin circuito (versión vieja) sigue siendo el Burgueño', () => {
-  assert.deepEqual(RACE_TRACKS.map((t) => t.id), ['nurburgring-corto', 'angel-burgueno']);
+test('nürburgring: está en el catálogo y sin circuito (versión vieja) sigue siendo el Burgueño', () => {
+  assert.deepEqual(RACE_TRACKS.map((t) => t.id), ['montmelo', 'nurburgring-corto', 'angel-burgueno']);
   assert.equal(course.race.id, 'nurburgring-corto');
   assert.equal(course.name, 'Nürburgring corto');
   assert.equal(raceCourse().race.id, 'angel-burgueno');

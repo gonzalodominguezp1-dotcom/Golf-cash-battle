@@ -205,21 +205,22 @@ test('mapas: «desafíos» ya no aparece y los textos viven en texts/maps.js', (
   assert.doesNotMatch(main, /Elige cualquier hoyo/);
 });
 
-test('mapas: las dos primeras tarjetas son las de carrera (Nürburgring y luego el Burgueño), después La Ruleta y los hoyos', async () => {
+test('mapas: las tres primeras tarjetas son las de carrera (Montmeló, Nürburgring y el Burgueño), después La Ruleta y los hoyos', async () => {
   const env = fakeEnv();
   const root = fakeRoot(env);
   const { ctx } = makeCtx(env);
   mount(root, ctx, {});
   await flush();
   const cards = host(root).innerHTML.split('<article class="map-card').slice(1);
-  assert.match(cards[0], /map-card--race[\s\S]*Nürburgring corto[\s\S]*courses\/carrera-nurburgring\.webp[\s\S]*9 turbos/);
-  assert.match(cards[1], /map-card--race[\s\S]*Circuito Ángel Burgueño<\/h2>[\s\S]*courses\/carrera-karting\.webp[\s\S]*7 turbos/);
-  assert.match(cards[2], /map-card--roulette/);
+  assert.match(cards[0], /map-card--race[\s\S]*Circuito de Montmeló[\s\S]*courses\/carrera-montmelo\.webp[\s\S]*11 turbos/);
+  assert.match(cards[1], /map-card--race[\s\S]*Nürburgring corto[\s\S]*courses\/carrera-nurburgring\.webp[\s\S]*9 turbos/);
+  assert.match(cards[2], /map-card--race[\s\S]*Circuito Ángel Burgueño<\/h2>[\s\S]*courses\/carrera-karting\.webp[\s\S]*7 turbos/);
+  assert.match(cards[3], /map-card--roulette/);
   assert.equal(cards.length, COURSES.length + RACE_TRACKS.length + 1);
   assert.match(cards[0], /class="map-new">NUEVO/);
-  assert.doesNotMatch(cards[1], /map-new|NUEVO/);
-  const alts = cards.slice(0, 2).map((c) => c.match(/alt="([^"]+)"/)[1]);
-  assert.notEqual(alts[0], alts[1]);
+  for (const c of cards.slice(1, 3)) assert.doesNotMatch(c, /map-new|NUEVO/);
+  const alts = cards.slice(0, 3).map((c) => c.match(/alt="([^"]+)"/)[1]);
+  assert.equal(new Set(alts).size, 3);
 });
 
 test('mapas: «Correr» pasa el id de su circuito', async () => {
@@ -230,7 +231,7 @@ test('mapas: «Correr» pasa el id de su circuito', async () => {
   mount(root, ctx, {});
   await flush();
   for (const t of RACE_TRACKS) press(root, `race:${t.id}`);
-  assert.deepEqual(ran, ['nurburgring-corto', 'angel-burgueno']);
+  assert.deepEqual(ran, ['montmelo', 'nurburgring-corto', 'angel-burgueno']);
 });
 
 test('mapas: «Jugar con amigos» crea la sala, entra y deja ese circuito marcado para la ventana', async () => {
