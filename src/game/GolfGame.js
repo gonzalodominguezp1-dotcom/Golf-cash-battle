@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BALL_R, CUP_R, DT, MAX_SHOT_SPEED, inSand, isMoving, onBoost, onIce, quantizeShot, segmentsOf, shotVelocity, spinnerSegment, step, tubeTable } from './physics.js';
+import { BALL_R, CUP_R, DT, MAX_SHOT_SPEED, inPit, inSand, isMoving, onBoost, onIce, quantizeShot, segmentsOf, shotVelocity, spinnerSegment, step, tubeTable } from './physics.js';
 import { Bot } from './bots.js';
 import { RaceBot } from './race/raceBots.js';
 import { COAST, driveStep } from './race/raceDrive.js';
@@ -53,6 +53,7 @@ import { createVentasSound } from './audio/ventasObstaculos.js';
 import { createFortalezaSound } from './audio/fortalezaObstaculos.js';
 import { createTumbaSound } from './audio/tumbaObstaculos.js';
 import { isCobra } from './render/assets/portalCobra.js';
+import { swallowPose } from './render/assets/arenasMovedizas.js';
 import { createMonitor } from './audio/operacionMonitor.js';
 import { crowdCheer, setAmbient, setAmbientPlace, setCharge, setMusicTension, setRolling, setSfxSet, sfx, stopAmbient, stopRolling, unlockAudio } from './audio.js';
 
@@ -827,6 +828,7 @@ export class GolfGame {
     this.timerShown = undefined;
     this.camTurns = 0; // giros de cámara desde el último tiro, para el antibots
     this.sunkAt = 0;
+    this.swallow = null; // arena movediza que se está tragando la bola (#startSwallow)
     this.t = 0;
     this.tick = 0;
     this.shots = []; // { tick, yaw, power }: lo que se manda al servidor
@@ -1691,6 +1693,35 @@ export class GolfGame {
   }
 
   /**
+   * La bola de `who` (el juego o un rival) ha caído en (x, z): si es arena movediza, empieza a hundirse. Solo dibujo: en la
+   * física ya ha vuelto al sitio del golpe. Devuelve true si la arena se la traga.
+   */
+  #startSwallow(who, [x, z]) {
+    const pit = inPit(this.course, x, z);
+    if (pit?.kind !== 'quicksand') return false;
+    who.swallow = { pit, x, z, at: this.t, y: groundHeight(this.course, pit.x, pit.z) };
+    this.courseView.swallow?.(pit);
+    return true;
+  }
+
+  /** Dónde se dibuja la bola que se está tragando la arena, o null. Un tiro nuevo (o apuntar) corta la animación. */
+  #swallowPose(who, ball, cut = false) {
+    const s = who.swallow;
+    if (!s) return null;
+    const p = cut || isMoving(ball) ? null : swallowPose(s.pit, s.x, s.z, this.t - s.at, { depth: this.theme.decor.quicksand.depth, ballR: BALL_R, still: reducedMotion() });
+    if (p) return Object.assign(p, { y: s.y + p.y });
+    who.swallow = null;
+    if (!cut && !isMoving(ball)) this.particles.puff(new THREE.Vector3(s.pit.x, s.y, s.pit.z), 0xe6c18a, 10, 0.9, 0.16); // el último «glup»
+    return null;
+  }
+
+  /** Mientras la arena se traga la bola, la cámara se queda donde está y mira el remolino. */
+  #swallowTarget() {
+    const s = this.swallow;
+    return s && this.camPos ? { pos: this.camPos.clone(), look: new THREE.Vector3(s.pit.x, s.y, s.pit.z) } : null;
+  }
+
+  /**
    * Paso por la cobra: el tubo no se ve y la bola tampoco, así que la cámara no la sigue por el aire. Se queda en la boca
    * y, a media travesía, corta a la calle del tesoro, ya colocada detrás de donde va a salir la bola.
    */
@@ -1835,7 +1866,7 @@ export class GolfGame {
       // al entrar en la cueva la cámara salta dentro del volcán de golpe (sin cruzar la roca)
       if (drop && !this.inDrop) snap = true;
       this.inDrop = !!drop;
-      target = drop ?? this.#cobraTarget() ?? this.#followTarget();
+      target = drop ?? this.#cobraTarget() ?? this.#swallowTarget() ?? this.#followTarget();
       if (this.portalCut) snap = true; // salida de un arco (#cutToFace)
     }
     this.portalCut = false;
@@ -2511,7 +2542,8 @@ export class GolfGame {
         if (this.genericFx.hit) this.particles.puff(new THREE.Vector3(b.ball.x, 0.05, b.ball.z), 0x9be37f, 8 + Math.round(r.shot * 10), 1 + r.shot, 0.18);
       }
       if (r.portal >= 0) this.particles.puff(new THREE.Vector3(b.ball.x, this.#portalFx().arch ? b.mesh.position.y : 0.1, b.ball.z), this.#portalFx().out, 8, 1.2, 0.16);
-      if (r.lava) this.particles.puff(new THREE.Vector3(r.lava[0], 0, r.lava[1]), r.pit ? 0x2a2420 : r.water ? 0x9fe8ff : 0xffa030, 10, 1.6, 0.12);
+      const gulped = !!r.lava && this.#startSwallow(b, r.lava);
+      if (r.lava) this.particles.puff(new THREE.Vector3(r.lava[0], 0, r.lava[1]), gulped ? 0xd9b074 : r.pit ? 0x2a2420 : r.water ? 0x9fe8ff : 0xffa030, 10, 1.6, 0.12);
       if (r.bumper < 0 && r.hit > 2 && !r.shot) {
         if (this.genericFx.wall) this.particles.puff(new THREE.Vector3(b.ball.x, b.mesh.position.y, b.ball.z), 0xf3e3c3, 5, 0.8, 0.14);
       }
@@ -2634,7 +2666,8 @@ export class GolfGame {
         if (foso) sfx.splash(foso);
         else sfx.fall();
         this.particles.puff(new THREE.Vector3(lx, 0, lz), foso === 'traga' ? 0xd9b074 : 0x6b5a4a, 14, 1.6, 0.2);
-        this.waves.emit(this.ball.x, this.ball.z, 0xffffff, 1.2, 2);
+        // la arena movediza se la traga poco a poco; la onda del sitio del golpe sale cuando reaparece
+        if (!this.#startSwallow(this, r.lava)) this.waves.emit(this.ball.x, this.ball.z, 0xffffff, 1.2, 2);
         this.#addShake(0.25);
         this.#vibrate([20, 30, 20]);
         this.onFall?.();
@@ -2749,8 +2782,7 @@ export class GolfGame {
         const cupPos = raceDone ? this.#fxCup.set(this.ball.x, BALL_R, this.ball.z) : this.#fxCup.set(this.course.cup[0], groundHeight(this.course, ...this.course.cup), this.course.cup[1]);
         this.skinFx.onSink(cupPos);
         this.onCup?.(this.strokes);
-        const ownFx = !raceDone && this.courseView.onSink?.(); // efecto propio del tema
-        if (this.genericFx.sink && !ownFx) this.particles.confetti(new THREE.Vector3().copy(cupPos));
+        if (this.genericFx.sink) this.particles.confetti(new THREE.Vector3().copy(cupPos));
         const cupY = surfaceHeight(this.course, cupPos.x, cupPos.z);
         this.waves.emit(cupPos.x, cupPos.z, 0xffe066, 2.4, 1.4, cupY);
         this.waves.emit(cupPos.x, cupPos.z, 0xffffff, 1.4, 2, cupY);
@@ -2810,6 +2842,15 @@ export class GolfGame {
     // por la cobra la bola no se ve: espera en la boca (también su estela) y salta a la salida, como en un portal
     const cobra = this.#inCobra(this.ball);
     if (cobra) this.ballRoot.position.set(cobra.a[0], groundHeight(this.course, ...cobra.a) + BALL_R, cobra.a[1]);
+    // arena movediza: la bola gira hacia el centro y se hunde; luego reaparece en el sitio del golpe
+    const wasGulped = !!this.swallow, gulp = this.#swallowPose(this, this.ball, this.drag || this.charging);
+    if (gulp) {
+      this.ballRoot.position.copy(gulp);
+      if (!reducedMotion()) this.ballMesh.rotateOnWorldAxis(this.#axis.set(0.5, 1, 0).normalize(), -dt * 9);
+    } else if (wasGulped) {
+      this.ballPop = 0;
+      this.waves.emit(this.ball.x, this.ball.z, 0xffffff, 1.2, 2);
+    }
     if (speed > 0) {
       this.ballMesh.rotateOnWorldAxis(this.#axis.set(-this.ball.vz, 0, this.ball.vx).normalize(), (speed * dt) / BALL_R);
     }
@@ -2822,7 +2863,7 @@ export class GolfGame {
     this.ballRoot.scale.set((1 + wob * 0.5) * pop, (1 - wob) * pop, (1 + wob * 0.5) * pop);
     this.ballRoot.visible = !this.cine && !cobra;
     this.ballShadow.position.set(pose.x, pose.ground + 0.004, pose.z);
-    this.ballShadow.visible = !this.sunk && !pose.onTrack && !this.cine;
+    this.ballShadow.visible = !this.sunk && !pose.onTrack && !this.cine && !gulp;
     this.trauma = Math.max(0, this.trauma - realDt * 2.2);
     this.fovKick *= Math.exp(-realDt * 5);
     const fov = this.baseFov + this.fovKick - (1 - this.timeScale) * 8;
@@ -2841,6 +2882,8 @@ export class GolfGame {
         bp.z = pp.z + (bp.z - pp.z) * a;
       }
       b.mesh.position.set(bp.x, bp.y - b.sinkT * 0.3, bp.z);
+      const down = this.#swallowPose(b, b.ball);
+      if (down) b.mesh.position.copy(down);
       const v = Math.hypot(b.ball.vx, b.ball.vz);
       if (v > 0) b.mesh.rotateOnWorldAxis(this.#axis.set(-b.ball.vz, 0, b.ball.vx).normalize(), (v * dt) / BALL_R);
       b.label.position.set(bp.x, bp.y + 0.37, bp.z);
@@ -2853,7 +2896,7 @@ export class GolfGame {
     }
     this.#declutterLabels();
     this.ballGlow.position.set(pose.x, pose.ground + 0.006, pose.z);
-    this.ballGlow.visible = !this.sunk && !pose.onTrack;
+    this.ballGlow.visible = !this.sunk && !pose.onTrack && !gulp;
     this.ballGlow.material.opacity = isMoving(this.ball) ? 0.15 : 0.35 + Math.sin(this.t * 4) * 0.15;
 
     this.course.spinners.forEach((sp, i) => {

@@ -90,7 +90,9 @@ CUENCA_DER = (RECTO[0] - .15, Z_SALA[1] - .01, 17.3, 3.0)
 HW_RODEO = 1.3
 RODEO = suave([(9.8, ZG), (12, ZG - .1), (17.2, -7.2), (17.4, -4.2), (13.8, -1.9), (17.6, .8), (17.2, 4.3), (13, 4.3), (10.0, 4.3)])
 REMOLINOS = [(7.1, -2.9, .97), (10.35, -4.2, 1.2), (10.1, -1.85, .85), (10.35, .5, 1.2)]
-DERRAME = [(14.4, -1.9, 2.0, 2.4), (17.0, 1.4, 2.2, 1.6)]     # arena normal volcada en el rodeo, por el bordillo roto: x, z, w, d
+# aceleradores del rodeo, que va limpio de arena: seguidos y casi en línea por el hueco de la ese, para pisar los dos de un
+# golpe. x, z, w, d, dir, m/s
+TURBOS = [(15.5, -3.2, 1.1, .9, [0, 1], 6.5), (15.75, -.4, 1.3, 1.0, [0, 1], 6.5)]
 # ---------- D. trampas ----------
 ZC = 4.3                                        # eje del corredor
 HW_CORREDOR = 1.25                              # 2,2 m libres
@@ -201,7 +203,8 @@ hoyo = dict(
     minimap=True, roundWalls=True, liftTracks=True, aimYaw=1.5708,
     tee=list(SALIDA), cup=list(HOYO),
     outline=contorno, walls=muros,
-    sand=arenas() + [dict(x=x, z=z, w=w, d=d) for x, z, w, d in DERRAME],
+    sand=arenas(),
+    boosts=[dict(x=x, z=z, w=w, d=d, dir=dir, speed=v) for x, z, w, d, dir, v in TURBOS],
     pits=[*[dict(kind='quicksand', x=x, z=z, r=r, poly=poli(rueda(x, z, r))) for x, z, r in REMOLINOS],
           *[dict(kind='abyss', open=True, poly=poli(g)) for g in FOSOS]],
     slopes=[dict(x=round((a + b) / 2, 3), z=ZG, w=cm(b - a), d=cm(HW_GALERIA * 2), dir=[1, 0], base=h, accel=ACCEL) for (a, b), h in zip(CUESTAS, ALTURAS[1:])],
@@ -316,7 +319,9 @@ def plano(f, e=60):
     pol(contorno, '#3f9b4c')
     for q in hoyo['sand']:
         caja(rec(q), '#dcb878')
-    pol(ZONAS['rodeo'].difference(unary_union([box(*rec(q)) for q in hoyo['sand'][-len(DERRAME):]])).exterior.coords, '#3f9b4c')
+    pol(ZONAS['rodeo'].exterior.coords, '#3f9b4c')
+    for q in hoyo['boosts']:
+        caja(rec(q), '#2a4fa0', outline='#ffd76a', width=2 * K)
     for x0, x1 in ((SALA[0], RECTO[0]), (RECTO[1], 18)):      # la cuenca, sin los dientes de los rectángulos
         g = ZONAS['cuenca'].intersection(box(x0, -9, x1, 6))
         for h in getattr(g, 'geoms', [g]):

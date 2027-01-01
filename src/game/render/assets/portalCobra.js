@@ -24,7 +24,7 @@ export function makeCobraPortal(portal, { liftA = 0, liftB = 0, style, still = f
           float ring = exp(-pow((r - 0.15 - 0.75 * uK) * 14.0, 2.0)) * (1.0 - smoothstep(0.85, 1.0, r));
           float a = halo * (0.28 * uIdle + 0.75 * on) + on * (0.7 * star + 0.45 * ring);
           if (a < 0.004) discard;
-          gl_FragColor = vec4(mix(uColor, vec3(1.0, 0.97, 0.85), 0.5 * on * halo) * a, 1.0); // sin conversión de color: ver escarabajoHoyo.js
+          gl_FragColor = vec4(mix(uColor, vec3(1.0, 0.97, 0.85), 0.5 * on * halo) * a, 1.0); // sin conversión de color: en Bajo, que pinta directo en pantalla, la suma saldría quemada
         }`,
     }));
     mesh.name = 'cobra-flash';

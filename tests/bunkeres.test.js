@@ -34,8 +34,8 @@ const roundedSd = (x, y, hw, hd, r) => {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 };
 
-test('catálogo de pruebas: hay 88 búnkeres en 23 temas, y todos tienen ficha', () => {
-  assert.equal(SAND.length, 88); // 35 franjas de arena son de La Tumba del Faraón
+test('catálogo de pruebas: hay 86 búnkeres en 23 temas, y todos tienen ficha', () => {
+  assert.equal(SAND.length, 86); // 33 franjas de arena son de La Tumba del Faraón
   assert.equal(SAND_THEMES.length, 23);
   for (const id of SAND_THEMES) assert.ok(BUNKER_FICHAS[id], `ficha de ${id}`);
   // temas que siguen en el juego sin ningún hoyo que los use (hoyos retirados y desempate antiguo)

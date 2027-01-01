@@ -1,4 +1,4 @@
-// La Tumba del Faraón: su tema y lo que pone el motor (bloques, remolinos, cobra, hoyo y sonido).
+// La Tumba del Faraón: su tema y lo que pone el motor (bloques, remolinos, cobra y sonido).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,8 +12,7 @@ const ctx = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx()), 
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx(), addEventListener() {} }) };
 const { buildCourse } = await import('../src/game/render/course.js');
 const { makeMover, moverTop } = await import('../src/game/render/assets/obstaculos.js');
-const { LIP, funnelY, makeQuicksand } = await import('../src/game/render/assets/arenasMovedizas.js');
-const { SCARAB, makeCupScarab, scarabPose } = await import('../src/game/render/assets/escarabajoHoyo.js');
+const { GULP, LIP, SWALLOW, funnelY, makeQuicksand, swallowPose } = await import('../src/game/render/assets/arenasMovedizas.js');
 const { FLASH_S, isCobra, makeCobraPortal } = await import('../src/game/render/assets/portalCobra.js');
 
 const course = COURSE_SLOTS.find((c) => c?.name === 'La Tumba del Faraón'), theme = THEMES.tumba, decor = theme.decor;
@@ -29,9 +28,9 @@ test('tema: lo que lee el motor, atardecer cálido con relleno azul y sonido pro
   assert.ok(theme.terrainOffset < -5, 'el fondo del abismo queda lejos');
 });
 
-test('exclusivo: ningún otro tema lleva el efecto del hoyo, los remolinos, los bloques ni la cobra', () => {
-  assert.ok(decor.cupScarab && decor.quicksand && !decor.flag && decor.obstacles.kind === 'scarab' && isCobra(theme));
-  for (const [id, t] of otros) assert.ok(!t.decor?.cupScarab && !t.decor?.quicksand && !t.decor?.flag && t.decor?.obstacles?.kind !== 'scarab' && !isCobra(t), id);
+test('exclusivo: ningún otro tema lleva los remolinos, los bloques ni la cobra', () => {
+  assert.ok(decor.cupGlyphs && decor.quicksand && !decor.flag && decor.obstacles.kind === 'scarab' && isCobra(theme));
+  for (const [id, t] of otros) assert.ok(!t.decor?.cupGlyphs && !t.decor?.quicksand && !t.decor?.flag && t.decor?.obstacles?.kind !== 'scarab' && !isCobra(t), id);
 });
 
 test('bloques: cerrados y con la planta exacta de la física', () => {
@@ -74,40 +73,59 @@ test('la pista entera se monta sin modelo: cuatro remolinos, sin pozos ni tubo, 
   for (const o of names('quicksand')) assert.equal(o.userData.gcbLayer, undefined);
   assert.equal(scene.children.filter((o) => o.userData.gcbLayer === 'pits').length, 0);
   assert.equal(names('cobra-portal').length, 1);
-  assert.equal(names('cup-scarab').length, 1);
-  const cam = new THREE.Vector3(-10, 2, 3.4), ball = { x: -11, z: 3.4, vx: 0, vz: 0 }, bug = names('cup-scarab')[0].getObjectByName('cup-scarab-bug');
-  view.update(1, cam, ball, cam, false);
-  assert.equal(bug.visible, false);
-  assert.equal(view.onSink(), true);
-  for (const t of [1.1, 2, 3]) view.update(t, cam, ball, cam, false);
-  assert.ok(bug.visible && bug.position.y > 0.6);
-  view.update(9, cam, ball, cam, false);
-  assert.equal(bug.visible, false);
-  const otro = buildCourse(new THREE.Scene(), COURSE_SLOTS.find((c) => c && c.theme === 'meadowDay' && !c.race), THEMES.meadowDay);
-  assert.equal(otro.onSink(), false);
+  // sobre el hoyo no hay rayo de sol ni nada que brille, y al embocar la celebración es la de los demás mapas
+  const [hx, hz] = course.cup, brillos = [];
+  for (const o of scene.children) if (Math.hypot(o.position.x - hx, o.position.z - hz) < 0.1) o.traverse((q) => { if (q.material?.blending === THREE.AdditiveBlending) brillos.push(q.name); });
+  assert.deepEqual(brillos, []);
+  assert.equal(view.onSink, undefined);
+  for (const p of course.pits) view.swallow(p); // un foso sin remolino no molesta
 });
 
-test('hoyo: el escarabajo sube y abre las alas una vez, dentro del plano de celebración; el rayo no parpadea', () => {
-  let picos = 0, antes = -1, sube = true;
-  for (let t = 0; t <= SCARAB.end; t += 1 / 60) {
-    const { glow, y, scale } = scarabPose(t);
-    if (t <= 2.2) assert.ok(y <= 1.6, `a ${t.toFixed(2)} s está a ${y.toFixed(2)} m`);
-    assert.ok(scale >= 0 && scale <= 1);
-    if (glow < antes - 1e-9 && sube) picos++;
-    sube = glow >= antes;
-    antes = glow;
+test('arena movediza: la bola gira hacia el centro, se hunde del todo y el remolino se acelera sin marear', () => {
+  const [pit] = course.pits, { depth } = decor.quicksand, o = { depth, ballR: BALL_R }, x = pit.x + pit.r * 0.95, z = pit.z;
+  const en = (age, extra) => swallowPose(pit, x, z, age, { ...o, ...extra }), lejos = (p) => Math.hypot(p.x - pit.x, p.z - pit.z);
+  const a = en(0);
+  assert.ok(Math.hypot(a.x - x, a.z - z) < 1e-9 && Math.abs(a.y - BALL_R) < 0.03, 'empieza donde ha caído');
+  let antes = a, vueltas = 0;
+  for (let t = 1 / 60; t < SWALLOW.s; t += 1 / 60) {
+    const p = en(t);
+    assert.ok(lejos(p) <= lejos(antes) + 1e-9 && p.y <= antes.y + 1e-9, 'siempre hacia dentro y hacia abajo');
+    if (lejos(p) > 1e-3) { let d = Math.atan2(p.z - pit.z, p.x - pit.x) - Math.atan2(antes.z - pit.z, antes.x - pit.x); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; vueltas += d; }
+    antes = p;
   }
-  assert.equal(picos, 1);
-  assert.ok(SCARAB.flap <= 3);
-  assert.equal(scarabPose(1.5).open, 1);
-  assert.equal(scarabPose(1).y !== scarabPose(1.5).y && scarabPose(1, true).y === scarabPose(1.5, true).y, true, 'con movimiento reducido no se mueve');
-  let tris = 0;
+  assert.ok(vueltas < -Math.PI, 'da vueltas, en el sentido de la arena');
+  assert.ok(antes.y + BALL_R < funnelY(0, depth), 'al final no asoma');
+  assert.equal(en(SWALLOW.s), null);
+  assert.equal(en(-0.1), null);
+  // con movimiento reducido baja recta
+  for (const t of [0.2, 0.5, 0.7]) assert.ok(Math.abs(en(t, { still: true }).z - z) < 1e-9);
+  const { spin, arms } = decor.quicksand;
+  assert.ok(((spin + (1.5 * GULP.turn) / GULP.s) * arms * 4) / (2 * Math.PI) < 3, 'ni acelerado pasan más de 3 estrías por segundo');
+});
+
+test('hoyo: la arena escribe tres frases de ocho signos sin tapar el hoyo, y quieta con movimiento reducido', async () => {
+  const { GLYPHS, GLYPH_COUNT, GLYPH_RING, GLYPH_SLOTS, GLYPH_TIME, PHRASES, makeCupGlyphs, phraseAt, pointOn, toGround } = await import('../src/game/render/assets/arenaJeroglificos.js');
+  for (const s of Object.values(GLYPHS)) for (const p of s.flat()) assert.ok(Math.abs(p[0]) <= 0.5 && Math.abs(p[1]) <= 0.5);
+  for (const [k, f] of PHRASES.entries()) {
+    assert.equal(f.length, GLYPH_SLOTS);
+    assert.equal(new Set(f).size, GLYPH_SLOTS, 'sin signos repetidos en la frase');
+    f.forEach((g, i) => { assert.ok(GLYPHS[g], g); assert.notEqual(g, PHRASES[(k + 1) % 3][i], `sitio ${i}: cambia de signo`); });
+  }
+  // leído desde fuera hacia el hoyo, la cabeza del signo queda más cerca del hoyo
+  assert.ok(Math.hypot(...toGround([0, 0.5], 3)) < Math.hypot(...toGround([0, -0.5], 3)));
+  assert.deepEqual(pointOn([[[0, 0], [1, 0]], [[1, 0], [1, 1]]], 0.75), [1, 0.5]);
+  const { phrase, sweep, loose, flight } = GLYPH_TIME;
+  assert.ok(sweep + loose + flight < phrase - 2, 'cada frase se queda escrita más de 2 s');
+  assert.deepEqual([phraseAt(0).n, phraseAt(phrase).n, phraseAt(phrase * 3).n, phraseAt(20, true).n], [0, 1, 0, 0]);
   for (const level of LEVELS) {
-    const s = makeCupScarab({ level, style: decor.cupScarab }), n = [];
-    s.group.traverse((o) => { if (o.isMesh) n.push((o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3); });
-    const sum = n.reduce((a, b) => a + b, 0);
-    assert.ok(sum >= tris && sum < 9000, `${level}: ${sum}`);
-    tris = sum;
+    const g = makeCupGlyphs({ level, style: decor.cupGlyphs }), a = g.group.children[0].geometry.attributes;
+    assert.equal(a.position.count, GLYPH_COUNT[level]);
+    for (const k of ['position', 'aB', 'aC']) for (let i = 0; i < a[k].count; i++) {
+      const d = Math.hypot(a[k].getX(i), a[k].getZ(i));
+      assert.ok(d > 0.35 && d < GLYPH_RING.outer + 0.1, `${level} ${k}: ${d}`);
+    }
+    g.update(12, { x: 1, z: 1 });
+    g.dispose();
   }
 });
 
@@ -129,8 +147,9 @@ test('sonido, bola escondida y cámara: conectados en GolfGame', () => {
   assert.match(golf, /this\.fortSound\?\.foso\?\.\(lx, lz\)/);
   assert.match(golf, /if \(foso\) sfx\.splash\(foso\);\s+else sfx\.fall\(\);/);
   assert.match(golf, /ballRoot\.visible = !this\.cine && !cobra/);
-  assert.match(golf, /#cobraTarget\(\) \?\? this\.#followTarget\(\)/);
-  assert.match(golf, /genericFx\.sink && !ownFx/);
+  assert.match(golf, /#cobraTarget\(\) \?\? this\.#swallowTarget\(\) \?\? this\.#followTarget\(\)/);
+  assert.match(golf, /#startSwallow\(this, r\.lava\)/);
+  assert.match(golf, /#startSwallow\(b, r\.lava\)/);
 });
 
 test('cámara: el bloque se funde si tapa la bola, su aro o lo de delante, y no cuando es la trampa que viene', async () => {

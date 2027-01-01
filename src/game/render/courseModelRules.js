@@ -257,7 +257,6 @@ export function previewSceneryOf(course) {
 /** Piezas del motor (no del modelo) que se salen de la pista y la vista previa no dibuja: nombres exactos de objeto. */
 const PREVIEW_HIDDEN = Object.freeze({
   'La Gran Operación': Object.freeze(['asterisco-pano']), // el paño azul; se queda el asterisco, que es el obstáculo
-  'La Tumba del Faraón': Object.freeze(['cup-scarab']), // el rayo de sol sale negro sobre fondo transparente
 });
 export const previewHiddenOf = (course) => PREVIEW_HIDDEN[course?.name] ?? [];
 

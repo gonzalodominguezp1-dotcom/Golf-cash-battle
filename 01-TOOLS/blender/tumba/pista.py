@@ -21,11 +21,9 @@ SEGS = [*T.muros, *[[a, b] for a, b in zip(T.contorno, T.contorno[1:] + T.contor
 MUROS = unary_union([LineString(s) for s in SEGS]).buffer(T.MURO)
 FOSO = unary_union([Polygon(p['poly']) for p in T.hoyo['pits'] if p['kind'] == 'abyss'])
 REMOLINOS = unary_union([Point(x, z).buffer(r, 12) for x, z, r in T.REMOLINOS])
-_r = lambda q: box(q['x'] - q['w'] / 2, q['z'] - q['d'] / 2, q['x'] + q['w'] / 2, q['z'] + q['d'] / 2)
 _paso = box(T.RECTO[0], T.Z_SALA[1] - .02, T.RECTO[1], 9)
 CUENCA = T.ZONAS['cuenca'].buffer(.004).difference(_paso).intersection(T.suelo)
-DERRAME = unary_union([_r(q) for q in T.hoyo['sand'][-len(T.DERRAME):]]).intersection(T.suelo).difference(T.ZONAS['cuenca'])
-ARENA = unary_union([CUENCA, DERRAME]).difference(REMOLINOS)
+ARENA = CUENCA.difference(REMOLINOS)
 PISTA = T.suelo.difference(FOSO)                 # lo que se pisa, hasta el eje de los muros
 CESPED = PISTA.difference(unary_union([ARENA.buffer(1e-6), REMOLINOS, Point(HX, HZ).buffer(COPA, 16)]))
 LIBRE = PISTA.difference(MUROS)
@@ -60,9 +58,9 @@ def suelos():
     cu = box(-8.45, -9, 5.95, -5); C.suelo(m, CESPED.intersection(cu), altura, .15, .75, tc); C.suelo(m, CESPED.difference(cu), altura, .75, .75, tc)
     C.nodo('nocast_floor_cesped', m, dict(capa=2))
     m = C.Malla('arena'); C.suelo(m, ARENA, 0, .5, .5, tono_arena); C.nodo('nocast_floor_arena', m, dict(capa=2))
-    # hilo dorado, a 15 cm del borde: va recto ante los nichos y no hace caso de la arena volcada, que lo tapa
+    # hilo dorado, a 15 cm del borde: va recto ante los nichos
     borde = PISTA.difference(unary_union([MUROS, CUENCA, box(T.RECTO[1], 2.9, 10.1, 3.15), *[k.buffer(.17, join_style=2) for k in T.CASILLAS]])); borde = borde.buffer(-.28).buffer(.28)
-    h = borde.buffer(-.15).difference(borde.buffer(-.19)).difference(unary_union([DERRAME, REMOLINOS]))
+    h = borde.buffer(-.15).difference(borde.buffer(-.19)).difference(REMOLINOS)
     m = C.Malla('oro')
     for g, px in ((h.intersection(cu), .15), (h.difference(cu), 2)): C.suelo(m, g, lambda x, z: altura(x, z) + .011, px, 2 if px > 1 else .75, tuple(Z.ORO * 1.15))
     C.nodo('nocast_floor_hilo', m, dict(capa=3), ao=0, tal=True)

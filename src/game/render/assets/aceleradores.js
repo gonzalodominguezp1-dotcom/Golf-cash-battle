@@ -360,6 +360,7 @@ const FRAGMENT = [
  * @param {{ w: number, d: number, dir: [number, number], pieces?: object[] }} b el acelerador de courses.js. Con `pieces`
  *   (modo carrera) la placa sigue sus cuadriláteros convexos: curva, con el mismo marco, bisel y animación
  * @param {{ level?: string, style: object, cyber?: boolean }} opts calidad, ficha (theme.decor.boost) y hoyo 15
+ *   bias: gana al suelo de debajo de lejos (true, o cuántas capas)
  * @returns {{ group: THREE.Group, mesh: THREE.Mesh, update(t: number): void, dispose(): void }}
  */
 export function makeBoost(b, { level, style: ficha, cyber = false, bias = false } = {}) {
@@ -470,7 +471,7 @@ export function makeBoost(b, { level, style: ficha, cyber = false, bias = false 
     fragmentShader: FRAGMENT,
     fog: true,
     // hoyo 15: gana al césped a distancia (1 mm no basta con la profundidad de 24 bits), como el pad de antes
-    ...(cyber || bias ? { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 } : {}),
+    ...(cyber || bias ? { polygonOffset: true, polygonOffsetFactor: -Number(bias || 1), polygonOffsetUnits: -4 * Number(bias || 1) } : {}),
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'track-boost';
