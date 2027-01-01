@@ -6,7 +6,7 @@ tags: [sdd, verification, mapas, carrera]
 topic: sdd
 slug: circuito-montmelo
 timestamp: 2027-01-01T17:30:00Z
-source_state: el commit que añade esta ficha (árbol sin confirmar al medir)
+source_state: 8c4b307f (limpio; el commit siguiente solo cambia esta ficha)
 ---
 
 # Verificación — Circuito de Montmeló
@@ -16,8 +16,8 @@ source_state: el commit que añade esta ficha (árbol sin confirmar al medir)
 ![Plano medido: la línea roja es el plano original](../../../attachments/montmelo/capturas/plano-medido.webp)
 
 ## Controles
-- Pruebas: `node --test` sobre los 281 ficheros, en cinco partes. 3.048 pasan, 0 fallos, 0 canceladas, sobre el modelo final.
-- Compilación: `vite build` correcta. Se hizo antes de quitar los arbustos del paddock, que solo cambió el GLB.
+- Pruebas: `node --test` sobre los 281 ficheros, en cinco partes. 3.050 pasan, 0 fallos, 0 canceladas, sobre el modelo final.
+- Compilación: `vite build` correcta.
 - Seguridad: NO-APLICA. No hay entradas nuevas de usuario, permisos ni servidor.
 
 ## Criterios de aceptación
@@ -32,7 +32,7 @@ source_state: el commit que añade esta ficha (árbol sin confirmar al medir)
 - [x] Los otros circuitos siguen en verde, con el cambio de prueba que se explica abajo.
 
 ## Revisión visual en el motor
-Laboratorio `scripts/carrera-lab.html`, calidad alta y baja: general, cenital, doce puntos de la vuelta y los once turbos. Sin errores de consola. Se corrigió un defecto: el modelo ponía arbustos sobre el asfalto del paddock.
+Laboratorio `scripts/carrera-lab.html`, calidad alta y baja: general, cenital, doce puntos de la vuelta y los once turbos. Sin errores de consola. Tras juntar los cambios de la rama, que tocan el dibujo de los turbos, se volvieron a mirar los tres de la recta y la chicane. Se corrigió un defecto: el modelo ponía arbustos sobre el asfalto del paddock.
 
 | Calidad alta | Montmeló | Nürburgring |
 |---|---|---|
