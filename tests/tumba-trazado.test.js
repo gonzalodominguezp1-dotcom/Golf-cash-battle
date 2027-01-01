@@ -103,6 +103,23 @@ test('los remolinos rodean el paso recto y el puente no tiene bordillo', () => {
   for (let x = -9.8; x <= -3; x += 0.4) for (const s of [-1, 1]) assert.equal(rueda(c, x, c.cup[1], 0, 3 * s).fosos.length, 1, `x ${x.toFixed(1)}`);
 });
 
+test('aceleradores: de uno se llega al otro en un solo golpe', () => {
+  const [a, b] = c.boosts, en = (q, x, z) => Math.abs(x - q.x) <= q.w / 2 && Math.abs(z - q.z) <= q.d / 2;
+  for (const q of c.boosts) for (const i of [-1, 1]) for (const j of [-1, 1]) assert.ok(libre(q.x + (i * q.w) / 2, q.z + (j * q.d) / 2), 'la placa no pisa el bordillo');
+  const pisa = (x, z, yaw, p) => {
+    const v = shotVelocity(yaw, p), s = { x, z, vx: v.vx, vz: v.vz };
+    for (let i = 0; i < 1200 && isMoving(s); i++) { if (step(c, segs, s, i * DT, DT).pit) return false; if (en(b, s.x, s.z)) return true; }
+    return false;
+  };
+  // parada en cualquier sitio del primero, apuntando al segundo: con poca o media fuerza
+  for (const i of [-0.4, 0, 0.4]) for (const j of [-0.4, 0, 0.4]) {
+    const x = a.x + i * a.w, z = a.z + j * a.d;
+    assert.ok([0.1, 0.2, 0.3, 0.5].some((p) => pisa(x, z, Math.atan2(b.x - x, z - b.z), p)), `desde (${x.toFixed(2)}, ${z.toFixed(2)})`);
+  }
+  // y de una tirada, entrando desde arriba por el centro del primero
+  for (const p of [0.1, 0.2, 0.3, 0.5, 0.7]) assert.ok(pisa(a.x + 0.1, a.z - 0.9, Math.atan2(b.x - a.x - 0.1, a.z - 0.9 - b.z), p), `fuerza ${p}`);
+});
+
 // ---------- AC7 y AC8: los bloques ----------
 /** Hueco entre la cara del bloque y el muro de enfrente (su cara, sin contar la casilla). */
 const hueco = (m, t) => {

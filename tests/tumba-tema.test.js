@@ -29,8 +29,8 @@ test('tema: lo que lee el motor, atardecer cálido con relleno azul y sonido pro
 });
 
 test('exclusivo: ningún otro tema lleva los remolinos, los bloques ni la cobra', () => {
-  assert.ok(decor.quicksand && !decor.flag && decor.obstacles.kind === 'scarab' && isCobra(theme));
-  for (const [id, t] of otros) assert.ok(!t.decor?.quicksand && !t.decor?.flag && t.decor?.obstacles?.kind !== 'scarab' && !isCobra(t), id);
+  assert.ok(decor.cupGlyphs && decor.quicksand && !decor.flag && decor.obstacles.kind === 'scarab' && isCobra(theme));
+  for (const [id, t] of otros) assert.ok(!t.decor?.cupGlyphs && !t.decor?.quicksand && !t.decor?.flag && t.decor?.obstacles?.kind !== 'scarab' && !isCobra(t), id);
 });
 
 test('bloques: cerrados y con la planta exacta de la física', () => {
@@ -101,6 +101,32 @@ test('arena movediza: la bola gira hacia el centro, se hunde del todo y el remol
   for (const t of [0.2, 0.5, 0.7]) assert.ok(Math.abs(en(t, { still: true }).z - z) < 1e-9);
   const { spin, arms } = decor.quicksand;
   assert.ok(((spin + (1.5 * GULP.turn) / GULP.s) * arms * 4) / (2 * Math.PI) < 3, 'ni acelerado pasan más de 3 estrías por segundo');
+});
+
+test('hoyo: la arena escribe tres frases de ocho signos sin tapar el hoyo, y quieta con movimiento reducido', async () => {
+  const { GLYPHS, GLYPH_COUNT, GLYPH_RING, GLYPH_SLOTS, GLYPH_TIME, PHRASES, makeCupGlyphs, phraseAt, pointOn, toGround } = await import('../src/game/render/assets/arenaJeroglificos.js');
+  for (const s of Object.values(GLYPHS)) for (const p of s.flat()) assert.ok(Math.abs(p[0]) <= 0.5 && Math.abs(p[1]) <= 0.5);
+  for (const [k, f] of PHRASES.entries()) {
+    assert.equal(f.length, GLYPH_SLOTS);
+    assert.equal(new Set(f).size, GLYPH_SLOTS, 'sin signos repetidos en la frase');
+    f.forEach((g, i) => { assert.ok(GLYPHS[g], g); assert.notEqual(g, PHRASES[(k + 1) % 3][i], `sitio ${i}: cambia de signo`); });
+  }
+  // leído desde fuera hacia el hoyo, la cabeza del signo queda más cerca del hoyo
+  assert.ok(Math.hypot(...toGround([0, 0.5], 3)) < Math.hypot(...toGround([0, -0.5], 3)));
+  assert.deepEqual(pointOn([[[0, 0], [1, 0]], [[1, 0], [1, 1]]], 0.75), [1, 0.5]);
+  const { phrase, sweep, loose, flight } = GLYPH_TIME;
+  assert.ok(sweep + loose + flight < phrase - 2, 'cada frase se queda escrita más de 2 s');
+  assert.deepEqual([phraseAt(0).n, phraseAt(phrase).n, phraseAt(phrase * 3).n, phraseAt(20, true).n], [0, 1, 0, 0]);
+  for (const level of LEVELS) {
+    const g = makeCupGlyphs({ level, style: decor.cupGlyphs }), a = g.group.children[0].geometry.attributes;
+    assert.equal(a.position.count, GLYPH_COUNT[level]);
+    for (const k of ['position', 'aB', 'aC']) for (let i = 0; i < a[k].count; i++) {
+      const d = Math.hypot(a[k].getX(i), a[k].getZ(i));
+      assert.ok(d > 0.35 && d < GLYPH_RING.outer + 0.1, `${level} ${k}: ${d}`);
+    }
+    g.update(12, { x: 1, z: 1 });
+    g.dispose();
+  }
 });
 
 test('cobra: un destello en la boca y otro en el tesoro, con la bola de verdad', () => {

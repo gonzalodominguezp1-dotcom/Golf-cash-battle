@@ -37,6 +37,7 @@ import { makeCupSwirl } from './assets/espiralHoyo.js';
 import { cornerFit, makeWallCorner } from './assets/wallCorners.js';
 import { makeCupHalo } from './assets/haloHoyo.js';
 import { makeCupRim } from './assets/bordeHoyo.js';
+import { makeCupGlyphs } from './assets/arenaJeroglificos.js';
 import { makeRamp, rampStyleOf } from './assets/rampas.js';
 import { BOOST_LIFT, RACE_BOOST_LIFT, boostStyleOf, makeBoost } from './assets/aceleradores.js';
 import { makePit, pitEdges, pitStyleOf } from './assets/huecos.js';
@@ -280,9 +281,9 @@ export function buildCourse(scene, course, theme) {
   }
   // espiral de luz del tema (assets/espiralHoyo.js) almas que se traga el hoyo (assets/almasHoyo.js) o latido que sale de él (assets/pulsoHoyo.js): siguen, como el
   // dibujo del aro, el embudo que haya en el hoyo
-  const cupFx = decor.cupSwirl ?? decor.cupSouls ?? decor.cupPulse;
+  const cupFx = decor.cupSwirl ?? decor.cupSouls ?? decor.cupGlyphs ?? decor.cupPulse;
   const cupSwirl = cupFx && !cupless
-    ? (decor.cupSwirl ? makeCupSwirl : decor.cupSouls ? makeCupSouls : makeCupPulse)({ level: getQuality(), style: cupFx, drape: (x, z) => lift(hx + x, hz + z) - hc, still: reducedMotion() })
+    ? (decor.cupSwirl ? makeCupSwirl : decor.cupSouls ? makeCupSouls : decor.cupGlyphs ? makeCupGlyphs : makeCupPulse)({ level: getQuality(), style: cupFx, drape: (x, z) => lift(hx + x, hz + z) - hc, still: reducedMotion() })
     : null;
   if (cupSwirl) {
     cupSwirl.group.position.set(hx, hc, hz);
@@ -846,7 +847,7 @@ export function buildCourse(scene, course, theme) {
       attractions.forEach((a) => a.update(t, ball, cam));
       tubes.forEach((tb) => tb?.update(t, ballPos));
       cupRim?.update(t);
-      cupSwirl?.update(t);
+      cupSwirl?.update(t, ball);
       lavaCup?.update(t);
       boosts.forEach((m) => m.update(t, ball));
       ramps.forEach((rp) => rp.update(t));
